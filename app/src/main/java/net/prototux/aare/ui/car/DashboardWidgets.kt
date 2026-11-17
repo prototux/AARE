@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +53,42 @@ private fun weatherIcon(w: Weather): ImageVector = when (w.code) {
     in 71..77, 85, 86 -> Icons.Rounded.AcUnit
     in 95..99 -> Icons.Rounded.Thunderstorm
     else -> Icons.Rounded.Cloud
+}
+
+/** WMO weather codes (Open-Meteo) to a short label. */
+private fun weatherLabel(w: Weather): Int = when (w.code) {
+    0, 1 -> if (w.day) R.string.weather_clear else R.string.weather_clear_night
+    45, 48 -> R.string.weather_fog
+    in 51..57 -> R.string.weather_drizzle
+    in 61..67, in 80..82 -> R.string.weather_rain
+    in 71..77, 85, 86 -> R.string.weather_snow
+    in 95..99 -> R.string.weather_storm
+    else -> R.string.weather_cloudy
+}
+
+/**
+ * The weather as a strip under the player on the dashboard: icon, temperature and a short label.
+ * Android Auto keeps the weather in the bar only; on a dashboard with room to spare, this is
+ * easier to read at a glance.
+ */
+@Composable
+internal fun WeatherStrip(weather: Weather) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(weatherIcon(weather), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+        Text("${weather.temperature}${weather.unit}", style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(weatherLabel(weather)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** The temperature and sky, next to the clock like Android Auto's. */

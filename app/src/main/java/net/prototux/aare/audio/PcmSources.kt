@@ -57,7 +57,15 @@ object CaptureMethods {
         context.checkSelfPermission("android.permission.MODIFY_AUDIO_ROUTING") == PackageManager.PERMISSION_GRANTED
 
     /** Shizuku is running and AARE may use it (Android 12+, where the shell can attribute the recording). */
-    fun shizukuAvailable(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching {
+    fun shizukuAvailable(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && shizukuBinderReady()
+
+    /**
+     * Shizuku is running and AARE may use it, whatever the Android version: for the work that does
+     * not depend on the shell being able to attribute a recording (launching a phone app on the car
+     * screen, which only needs the binder).
+     */
+    fun shizukuBinderReady(): Boolean = runCatching {
         Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 

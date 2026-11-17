@@ -21,8 +21,9 @@ android {
         minSdk = 26
         targetSdk = 37
         // The release workflow passes the tag's version (-PversionName=1.2.3 -PversionCode=10203).
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 10000
-        versionName = providers.gradleProperty("versionName").orNull ?: "1.0.0"
+        // Local fork: a distinct name so the About page says which build is installed.
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 15000
+        versionName = providers.gradleProperty("versionName").orNull ?: "1.5.0-Ricardo"
     }
 
     signingConfigs {
@@ -131,4 +132,11 @@ dependencies {
     // vehicles.json is parsed with the platform's org.json, which unit tests only see as a stub.
     testImplementation(libs.org.json)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// aidl.exe writes the generated Java headers in the system encoding, and this Windows profile's
+// path has a non-ASCII character. Decode those files the same way instead of assuming UTF-8,
+// otherwise javac skips the AIDL stubs (IShellAudio, ILaunchHost) and the APK lacks them.
+tasks.withType(org.gradle.api.tasks.compile.JavaCompile::class.java).configureEach {
+    options.encoding = "windows-1252"
 }

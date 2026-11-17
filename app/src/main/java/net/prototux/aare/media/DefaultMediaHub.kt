@@ -48,6 +48,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     private val _current = MutableStateFlow<PlaybackSource?>(null)
     private val _playback = MutableStateFlow<PlaybackInfo?>(null)
+    private val _sessions = MutableStateFlow<Map<String, PlaybackInfo>>(emptyMap())
 
     override val apps: StateFlow<List<MediaApp>> = discovery.apps
 
@@ -58,6 +59,8 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     val sessionAccess: StateFlow<Boolean> = tracker.available
 
     override val playback: StateFlow<PlaybackInfo?> = _playback.asStateFlow()
+
+    override val sessions: StateFlow<Map<String, PlaybackInfo>> = _sessions.asStateFlow()
 
     init {
         discovery.start()
@@ -77,6 +80,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             val pick = all.firstOrNull { it.first.key == key }
             _current.value = pick?.first
             _playback.value = pick?.second?.info
+            _sessions.value = all.mapNotNull { (s, st) -> st.info?.let { s.packageName to it } }.toMap()
         }
     }
 

@@ -1,4 +1,4 @@
-package net.prototux.aare.host
+﻿package net.prototux.aare.host
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.car.app.CarContext
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.navigation.model.Trip
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -23,8 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +38,8 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
 import net.prototux.aare.car.DashboardInfo
+import net.prototux.aare.car.ProjectionLayout
+import net.prototux.aare.car.TouchCalibration
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
@@ -58,6 +63,8 @@ import net.prototux.aare.ui.car.NowPlaying
 import net.prototux.aare.ui.car.CarDataScreen
 import net.prototux.aare.ui.car.PhoneScreen
 import net.prototux.aare.ui.car.StandaloneAppScreen
+import net.prototux.aare.ui.car.TouchCalibrationOverlay
+import net.prototux.aare.ui.theme.CarDimens
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -101,10 +108,108 @@ class CarRuntime(
     var onAssistant: (() -> Unit)? = null
     /** The screen-capture consent (car audio), which also lets the phone screen be mirrored. */
     var projection: () -> MediaProjection? = { null }
-    /** Guidance from a navigation app on the phone (Google Maps, Waze…) changed, or ended (null). */
+    /** Guidance from a navigation app on the phone (Google Maps, Wazeâ€¦) changed, or ended (null). */
     var onPhoneGuidance: ((PhoneGuidance?) -> Unit)? = null
     /** Hands the screen back to the car's own UI; null (no "Exit to car" entry) without a head unit. Set before [start]. */
     var exitToCar: (() -> Unit)? = null
+
+    // ------------------------------------------------------------------ touch calibration
+
+    /** The projection layout of the current video (frame, margins and insets), for the targets. Set by the session. */
+    @Volatile var touchLayout: ProjectionLayout? = null
+
+    /**
+     * What a calibration is stored under: the session's stable head-unit key (Bluetooth address, USB
+     * accessory), so two cars that report the same display name do not share one. Falls back to the
+     * display name when there is none. Set by the session before [start].
+     */
+    @Volatile var touchCalibrationKey: String = ""
+
+    /** The key the touch calibration of this head unit is stored under. */
+    private val calibrationCar get() = touchCalibrationKey.ifBlank { ui.headUnitName }
+
+    /** The session sets this: turn raw-touch capture on and off in its TouchMapper. */
+    var captureTouches: ((Boolean) -> Unit)? = null
+
+    /** The session sets this: use a new mapping in the live TouchMapper. */
+    var applyTouchCalibration: ((TouchCalibration) -> Unit)? = null
+
+    private val calibrationRaw = ArrayList<Pair<Int, Int>>()
+
+    /** Where the four targets are, in frame pixels, in the order they are asked: TL, TR, BL, BR. */
+    private fun calibrationTargets(l: ProjectionLayout): List<Pair<Float, Float>> {
+        val x0 = l.padLeft + l.contentWidth * 0.12f
+        val x1 = l.padLeft + l.contentWidth * 0.88f
+        val y0 = l.padTop + l.contentHeight * 0.15f
+        val y1 = l.padTop + l.contentHeight * 0.85f
+        return listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1)
+    }
+
+    /** Ask the driver to touch four targets, to learn this head unit's touch mapping. */
+    fun beginTouchCalibration() {
+        if (touchLayout == null || calibrationCar.isBlank()) return
+        settings.touchCalibrationPending = false
+        calibrationRaw.clear()
+        ui.calibrationTap = null
+        ui.calibrationFailed = false
+        ui.calibrationStep = 0
+        captureTouches?.invoke(true)
+    }
+
+    /** The driver pressed Back: keep the current mapping and do not ask again on its own. */
+    fun cancelTouchCalibration() {
+        if (ui.calibrationStep < 0) return
+        finishTouchCalibration()
+        settings.markTouchCalibrationAsked(calibrationCar)
+    }
+
+    /** The session is going away: stop without recording anything. */
+    fun abortTouchCalibration() {
+        if (ui.calibrationStep < 0) return
+        finishTouchCalibration()
+    }
+
+    private fun finishTouchCalibration() {
+        ui.calibrationStep = -1
+        ui.calibrationTap = null
+        ui.calibrationFailed = false
+        captureTouches?.invoke(false)
+    }
+
+    /** A raw tap while calibrating: pair it with the target on screen, and fit the mapping when done. */
+    fun onCalibrationTap(rawX: Int, rawY: Int, frameX: Float, frameY: Float) {
+        val step = ui.calibrationStep
+        if (step !in 0..3) return
+        val l = touchLayout ?: return finishTouchCalibration()
+        ui.calibrationFailed = false
+        val dot = ((frameX - l.padLeft) / l.contentWidth) to ((frameY - l.padTop) / l.contentHeight)
+        ui.calibrationTap = dot
+        // The dot is feedback on the tap just made; do not leave it under the next target.
+        main.postDelayed({ if (ui.calibrationTap === dot) ui.calibrationTap = null }, 900)
+        calibrationRaw += rawX to rawY
+        if (step < 3) {
+            ui.calibrationStep = step + 1
+            return
+        }
+        val calibration = TouchCalibration.fit(
+            calibrationRaw.toList(),
+            calibrationTargets(l),
+            maxOf(l.contentWidth, l.contentHeight) * 0.25f,
+        )
+        if (calibration == null) {
+            // A tap that does not fit: start over rather than save a mapping that is just as wrong.
+            calibrationRaw.clear()
+            ui.calibrationTap = null
+            ui.calibrationFailed = true
+            ui.calibrationStep = 0
+            return
+        }
+        settings.setTouchCalibration(calibrationCar, calibration)
+        settings.markTouchCalibrationAsked(calibrationCar)
+        applyTouchCalibration?.invoke(calibration)
+        finishTouchCalibration()
+        Log.i(TAG, "touch calibration for \"${calibrationCar}\" (${ui.headUnitName}): ${calibration.encode()}")
+    }
 
     // ------------------------------------------------------------------ HostEnvironment
 
@@ -306,6 +411,7 @@ class CarRuntime(
             }
         }
         ui.railBottom = position == Settings.RAIL_BOTTOM
+        ui.railWidth = settings.railWidthDp.dp
         ui.driverOnRight = rightHandDrive
         ui.railOnRight = when (position) {
             Settings.RAIL_LEFT -> false
@@ -316,10 +422,12 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "dashboard_cards", "show_weather", "ignore_driving" -> main.post { applyScreenSettings() }
+            "car_theme", "rail_position", "rail_width_dp", "style_theme", "style_layout", "style_accent", "dark_bar", "dashboard_cards", "show_weather", "ignore_driving" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
-            // Apps shown or hidden from the phone: update the car's app list now.
-            "hidden_apps", "phone_screen", "assistant_pkg", "app_order" -> main.post { refreshApps() }
+            // Apps shown or hidden from the phone: update the car's app list now, so a toggle takes
+            // effect without waiting for the next connection.
+            "hidden_apps", "phone_screen", "assistant_pkg", "app_order",
+            "browser", "car_data_app", "standalone_apps", "standalone_app_pkgs" -> main.post { refreshApps() }
         }
     }
 
@@ -354,10 +462,20 @@ class CarRuntime(
         scope.launch {
             media.playback.collectLatest { p ->
                 ui.nowPlaying = p?.let {
-                    NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" · "),
+                    NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" Â· "),
                         it.art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs)
                 }
                 if (p != null && ui.activeMediaAppId == null) ui.activeMediaAppId = mediaId(p.packageName)
+            }
+        }
+        scope.launch {
+            media.sessions.collectLatest { sessions ->
+                val p = sessions[settings.secondaryMediaApp]
+                // Not when the player already shows it: nothing else is playing.
+                ui.secondaryNowPlaying = p?.takeIf { it.packageName != media.playback.value?.packageName }?.let {
+                    NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" Â· "),
+                        it.art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs)
+                }
             }
         }
     }
@@ -561,7 +679,7 @@ class CarRuntime(
         val n = (visibleCount[conn] ?: 1) - 1
         if (n <= 0) {
             visibleCount.remove(conn)
-            // Let the other copy (dashboard card ↔ full screen) take over before stopping the app.
+            // Let the other copy (dashboard card â†” full screen) take over before stopping the app.
             main.postDelayed({ if ((visibleCount[conn] ?: 0) == 0) conn.setVisible(false) }, 500)
         } else visibleCount[conn] = n
     }
@@ -689,39 +807,47 @@ class CarRuntime(
     fun Root(modifier: Modifier = Modifier) {
         val mediaApps by media.apps.collectAsState()
         CarTheme(night = ui.night, theme = ui.theme) {
-            CompositionLocalProvider(LocalCarDimens provides LocalCarDimens.current) {
-                CarShell(
-                    state = ui,
-                    actions = actions,
-                    appContent = { app, mod ->
-                        when (app.kind) {
-                            CarAppKind.MEDIA -> {
-                                val m = mediaApps.firstOrNull { it.packageName == app.packageName }
-                                if (m != null) media.Screen(m, ui.drivingRestricted, mod)
+            // Keep the theme's own dimensions and change only the rail's thickness, so a media
+            // update doesn't recompose every car screen that reads a dimension.
+            val dimens = LocalCarDimens.current
+            val withRail = remember(dimens, ui.railWidth) { dimens.copy(railWidth = ui.railWidth) }
+            CompositionLocalProvider(LocalCarDimens provides withRail) {
+                androidx.compose.foundation.layout.Box(modifier) {
+                    CarShell(
+                        state = ui,
+                        actions = actions,
+                        appContent = { app, mod ->
+                            when (app.kind) {
+                                CarAppKind.MEDIA -> {
+                                    val m = mediaApps.firstOrNull { it.packageName == app.packageName }
+                                    if (m != null) media.Screen(m, ui.drivingRestricted, mod)
+                                }
+                                CarAppKind.MESSAGING -> MessagingScreen(app, ui.drivingRestricted, this, mod)
+                                CarAppKind.PHONE_SCREEN -> MirrorScreen(this, ui.drivingRestricted, mod)
+                                CarAppKind.STANDALONE -> StandaloneAppScreen(this, ui.drivingRestricted, app.packageName, mod)
+                                CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
+                                CarAppKind.CAR_DATA -> CarDataScreen(mod)
+                                CarAppKind.PHONE -> PhoneScreen(this, mod)
+                                CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod) { beginTouchCalibration() }
+                                CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
+                                else -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod) }
                             }
-                            CarAppKind.MESSAGING -> MessagingScreen(app, ui.drivingRestricted, this, mod)
-                            CarAppKind.PHONE_SCREEN -> MirrorScreen(this, ui.drivingRestricted, mod)
-                            CarAppKind.STANDALONE -> StandaloneAppScreen(this, ui.drivingRestricted, app.packageName, mod)
-                            CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
-                            CarAppKind.CAR_DATA -> CarDataScreen(mod)
-                            CarAppKind.PHONE -> PhoneScreen(this, mod)
-                            CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod)
-                            CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
-                            else -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod) }
-                        }
-                    },
-                    navMap = { app, mod -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod, compact = true, onOpen = { actions.openApp(app) }) } },
-                    overlay = { mod ->
-                        val entry = ui.app(ui.assistantAppId)
-                        val conn = entry?.let { shownConnection(it.id) }
-                        if (entry != null && conn != null) {
-                            AssistantBar(entry, conn, this, mod,
-                                onClose = { ui.assistantAppId = null },
-                                onExpand = { ui.assistantAppId = null; ui.screen = CarScreen.App(entry.id) })
-                        }
-                    },
-                    modifier = modifier,
-                )
+                        },
+                        navMap = { app, mod -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod, compact = true, onOpen = { actions.openApp(app) }) } },
+                        overlay = { mod ->
+                            val entry = ui.app(ui.assistantAppId)
+                            val conn = entry?.let { shownConnection(it.id) }
+                            if (entry != null && conn != null) {
+                                AssistantBar(entry, conn, this, mod,
+                                    onClose = { ui.assistantAppId = null },
+                                    onExpand = { ui.assistantAppId = null; ui.screen = CarScreen.App(entry.id) })
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Above everything, including notices: while it is up, touches are swallowed.
+                    TouchCalibrationOverlay(ui, Modifier.fillMaxSize())
+                }
             }
         }
     }

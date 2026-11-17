@@ -41,6 +41,13 @@ interface MediaHub {
     /** The current playback, from the connected app or any active media session. */
     val playback: StateFlow<PlaybackInfo?>
 
+    /**
+     * What every tracked media session has loaded, by package name. The dashboard's second media
+     * card reads one of these: an app that reports data through a session without playing (a car
+     * status app) can sit under the player while another app plays.
+     */
+    val sessions: StateFlow<Map<String, PlaybackInfo>>
+
     /** Connects to [app] (if not already) and makes it the active one. */
     fun select(app: MediaApp)
 

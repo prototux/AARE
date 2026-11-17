@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.appIconFilter
@@ -72,7 +73,11 @@ internal fun DockShell(
                     }
                 }
             }
-            if (maxHeight > maxWidth) {
+            val immersive = (state.screen as? CarScreen.App)?.appId == CarRuntime.PHONE_SCREEN_ID
+            if (immersive) {
+                // The phone mirror: no dock, the whole screen for the phone.
+                content(Modifier.fillMaxSize())
+            } else if (maxHeight > maxWidth) {
                 // Portrait screens: the dock along the bottom, as in CarPlay on tall screens.
                 Column(Modifier.fillMaxSize()) {
                     content(Modifier.weight(1f).fillMaxWidth())

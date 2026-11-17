@@ -98,7 +98,7 @@ class CarSession(
     private val projection: () -> MediaProjection?,
     private val wireless: Boolean,
     /** Identifies the head unit among the trusted certificates: Bluetooth address, USB accessory, or "tcp". */
-    peerKey: String,
+    private val peerKey: String,
     /** Trust the head unit's first certificate without asking (Bluetooth bonding already was the user's consent). */
     trustOnFirstUse: Boolean,
     private val listener: Listener,
@@ -170,11 +170,17 @@ class CarSession(
         private set
 
     fun start() {
+        // Read once per session: a toggle flipped mid-drive applies to the next connection, so the
+        // file never gets half a session from one setting and half from another.
+        CarDataRecorder.setEnabled(settings.carDataRecording)
+        CarDataRecorder.sessionStart(context, peerKey, transport.name)
         // The head unit is waiting for our version answer: start the protocol before the UI work.
         aap.start()
         runtime.microphone = { sink, stopped -> micRouter.open(sink, stopped) }
         runtime.projection = projection
         runtime.exitToCar = ::exitToCar
+        // Per head unit, not per display name: two cars can report the same name.
+        runtime.touchCalibrationKey = peerKey
         runtime.onTrip = { _, trip ->
             guidanceChanged(hosted = true, guiding = trip != null)
             navBridge?.update(trip)
@@ -222,6 +228,7 @@ class CarSession(
             vehicleOverride?.let { DiagLog.add("vehicles.json override for \"$headUnitName\": $it") }
         }
         CarData.discovered(response, owner = this)
+        CarDataRecorder.discovery(response, headUnitName)
         val rhd = response.driverPosition == DriverPosition.DRIVER_POSITION_RIGHT
         main.post {
             runtime.ui.headUnitName = response.displayName.ifBlank { headUnitName }
@@ -381,6 +388,7 @@ class CarSession(
     override fun onClosed(session: AapSession, reason: String, error: Throwable?) {
         val rejected = session.certificateRefusal
         val refusal = session.pinRefusal
+        CarDataRecorder.sessionEnd(reason)
         main.post {
             teardown()
             listener.onEnded(this, reason, rejected, refusal)
@@ -487,6 +495,7 @@ class CarSession(
         }
         videoDescription = "${w}x$h@$fps ${dpi}dpi" + layout.describe()
         Log.i(TAG, "projection $videoDescription")
+        CarDataRecorder.video(videoDescription, videoCodec.label, dpi, touchSize, layout)
 
         val ch = video ?: return
         // lateinit: the sink below needs to know whether its encoder is still the current one.
@@ -549,7 +558,24 @@ class CarSession(
         // Pass the declared panel as-is (0 when the head unit declares none); the mapper resolves
         // the source resolution, including 0x0, visible-pixel and under-declared panels.
         val inputCh = touchSize
-        touch = TouchMapper(inputCh?.first ?: 0, inputCh?.second ?: 0, layout)
+        val mapper = TouchMapper(
+            inputCh?.first ?: 0, inputCh?.second ?: 0, layout,
+            settings.touchCalibration(peerKey.ifBlank { runtime.ui.headUnitName.ifBlank { headUnitName } }),
+        )
+        touch = mapper
+        // The input channel calls this on its reader thread; the runtime is main-thread only.
+        mapper.onTap = { x, y, fx, fy -> main.post { runtime.onCalibrationTap(x, y, fx, fy) } }
+        // Touch calibration: the targets are placed in the frame, and the runtime drives the mapper.
+        runtime.touchLayout = layout
+        runtime.captureTouches = { on -> mapper.capturing = on }
+        runtime.applyTouchCalibration = { calibration -> mapper.setCalibration(calibration) }
+        val carName = peerKey.ifBlank { runtime.ui.headUnitName.ifBlank { headUnitName } }
+        if (settings.needsTouchCalibration(carName)) {
+            // Once the first frame is up, so the driver sees the target rather than a black screen.
+            main.postDelayed({
+                if (!closed && runtime.ui.calibrationStep < 0) runtime.beginTouchCalibration()
+            }, 1500)
+        }
     }
 
     /** An encoder that fails again and again ends the session rather than restart forever. */
@@ -583,6 +609,12 @@ class CarSession(
 
     private fun teardownVideo() {
         main.removeCallbacks(stallCheck)
+        // A calibration in progress has no mapper once this returns: end it instead of leaving the
+        // overlay up while taps go through uncalibrated.
+        runtime.abortTouchCalibration()
+        runtime.touchLayout = null
+        runtime.captureTouches = null
+        runtime.applyTouchCalibration = null
         display?.release(); display = null
         encoder?.stop(); encoder = null
     }
@@ -634,6 +666,12 @@ class CarSession(
             if (!down) DiagLog.add("ignoring ${KeyEvent.keyCodeToString(code)} from the car: no car screen yet")
             return
         }
+        // While calibrating, only Back does something (it cancels): any other key would act on the
+        // UI behind the overlay, which the driver cannot see properly yet.
+        if (runtime.ui.calibrationStep >= 0) {
+            if (code == KeyEvent.KEYCODE_BACK && !down) runtime.cancelTouchCalibration()
+            return
+        }
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, longPress)
             KeyEvent.KEYCODE_BACK -> if (!down) back()
@@ -676,6 +714,7 @@ class CarSession(
     private val sensorListener = object : SensorChannel.Listener {
         override fun onSensors(batch: SensorBatch) {
             CarData.update(batch) // every sensor, for car apps and the assistant
+            CarDataRecorder.batch(batch)
             var carSensors = false
             batch.locationDataList.lastOrNull()?.let { l ->
                 runtime.carLocation = Location("car").apply {
@@ -1046,6 +1085,9 @@ class CarSession(
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
         internal const val MAX_RESTARTS = 3
         internal const val RESTART_WINDOW_MS = 10_000L
+
+        /** A car that doesn't state a frame rate gets 30: protobuf would read the missing field as the enum's first value, 60. */
+        fun fpsOf(c: VideoConfiguration): Int = if (c.hasFrameRate() && c.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30
 
         /** A car that doesn't state a frame rate gets 30: protobuf would read the missing field as the enum's first value, 60. */
         fun fpsOf(c: VideoConfiguration): Int = if (c.hasFrameRate() && c.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30

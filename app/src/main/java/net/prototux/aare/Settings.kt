@@ -3,6 +3,7 @@ package net.prototux.aare
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import net.prototux.aare.car.TouchCalibration
 import java.util.UUID
 
 /** User settings, in one SharedPreferences file. */
@@ -135,6 +136,23 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putString("style_accent", v) }
 
     /**
+     * The car screen's bar thickness, in dp: a side rail's width, or a bottom bar's height.
+     * Free-form within [RAIL_WIDTH_MIN]..[RAIL_WIDTH_MAX], because the right size depends on the
+     * unit and on the driver's eyesight. At 160 dpi (the common car density) 1 dp is 1 px, so a
+     * width measured in the car's pixels can be typed as is.
+     */
+    var railWidthDp: Int
+        get() = prefs.getInt("rail_width_dp", 0).takeIf { it > 0 }
+            // Older builds had four steps: keep the choice of anyone who made one.
+            ?: when (prefs.getString("rail_size", null)) {
+                "small" -> 80
+                "large" -> 120
+                "huge" -> 144
+                else -> RAIL_WIDTH_DEFAULT
+            }
+        set(v) = prefs.edit { putInt("rail_width_dp", v.coerceIn(RAIL_WIDTH_MIN, RAIL_WIDTH_MAX)) }
+
+    /**
      * Passenger mode: ignore the car's "driving" signal, so a passenger can type a destination or
      * browse long lists while moving. The driver must not use the screen then.
      */
@@ -237,8 +255,16 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putString("browser_url", v) }
     /** Also show the car data (speed, sensors…) as an app on the car screen, for diagnostics. */
     var carDataApp: Boolean
-        get() = prefs.getBoolean("car_data_app", false)
+        get() = prefs.getBoolean("car_data_app", true)
         set(v) = prefs.edit { putBoolean("car_data_app", v) }
+
+    /**
+     * Write what the car reports (service discovery and every sensor batch) to a file on the phone,
+     * for analysis. Off by default: it contains location and driving data.
+     */
+    var carDataRecording: Boolean
+        get() = prefs.getBoolean("car_data_recording", false)
+        set(v) = prefs.edit { putBoolean("car_data_recording", v) }
     /** Where the user dragged the in-call bar on the car screen (px offset from the top centre). */
     var callBarOffsetX: Float
         get() = prefs.getFloat("call_bar_x", 0f)
@@ -304,6 +330,39 @@ class Settings(context: Context) {
         prefs.edit { putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet()) }
     }
 
+    /** The touch mapping learnt for a head unit (see TouchCalibration), or null: work it out from what the car declares. */
+    fun touchCalibration(car: String): TouchCalibration? = touchCalibrations()[car]?.let(TouchCalibration::decode)
+
+    fun setTouchCalibration(car: String, calibration: TouchCalibration?) {
+        if (car.isBlank()) return
+        val map = touchCalibrations().toMutableMap()
+        if (calibration == null) map.remove(car) else map[car] = calibration.encode()
+        prefs.edit { putStringSet("touch_calibrations", map.map { (n, v) -> "$n\t$v" }.toSet()) }
+    }
+
+    private fun touchCalibrations(): Map<String, String> =
+        prefs.getStringSet("touch_calibrations", emptySet()).orEmpty().mapNotNull { e ->
+            val i = e.lastIndexOf('\t')
+            if (i <= 0) null else e.substring(0, i) to e.substring(i + 1)
+        }.toMap()
+
+    /** Head units already offered a touch calibration, so it is not asked again on every connection. */
+    fun touchCalibrationAsked(car: String): Boolean = prefs.getStringSet("touch_calib_asked", emptySet()).orEmpty().contains(car)
+
+    fun markTouchCalibrationAsked(car: String) {
+        if (car.isBlank()) return
+        prefs.edit { putStringSet("touch_calib_asked", prefs.getStringSet("touch_calib_asked", emptySet()).orEmpty() + car) }
+    }
+
+    /** Ask for a touch calibration on the next connection, even for a head unit already asked. One-shot. */
+    var touchCalibrationPending: Boolean
+        get() = prefs.getBoolean("touch_calib_pending", false)
+        set(v) = prefs.edit { putBoolean("touch_calib_pending", v) }
+
+    /** Whether to start a touch calibration when this head unit connects: never calibrated and never asked, or asked for. */
+    fun needsTouchCalibration(car: String): Boolean =
+        car.isNotBlank() && (touchCalibrationPending || (touchCalibration(car) == null && !touchCalibrationAsked(car)))
+
     /** Last navigation and media apps used, restored on the next connection. */
     var lastNavApp: String?
         get() = prefs.getString("last_nav", null)
@@ -311,6 +370,14 @@ class Settings(context: Context) {
     var lastMediaApp: String?
         get() = prefs.getString("last_media", null)
         set(v) = prefs.edit { putString("last_media", v) }
+
+    /**
+     * Package of the app whose media session data is shown in a second card under the player on the
+     * dashboard (a car status app such as CYBEX), while another app plays. Blank: no second card.
+     */
+    var secondaryMediaApp: String
+        get() = prefs.getString("secondary_media_app", SECONDARY_MEDIA_DEFAULT) ?: SECONDARY_MEDIA_DEFAULT
+        set(v) = prefs.edit { putString("secondary_media_app", v) }
 
     /** The car launcher's order: app keys (package names, or the built-in apps' ids), first first. */
     var appOrder: List<String>
@@ -362,12 +429,18 @@ class Settings(context: Context) {
         const val RAIL_LEFT = "left"
         const val RAIL_RIGHT = "right"
         const val RAIL_BOTTOM = "bottom"
+        /** The bar's thickness setting, in dp (a side rail's width or a bottom bar's height). */
+        const val RAIL_WIDTH_MIN = 56
+        const val RAIL_WIDTH_MAX = 240
+        const val RAIL_WIDTH_DEFAULT = 96
         const val THEME_AUTO = "auto"
         const val THEME_DARK = "dark"
         const val THEME_LIGHT = "light"
         const val WALLPAPER_CUSTOM = "custom"
         /** The user's wallpaper photo, in the app's files. */
         const val WALLPAPER_FILE = "wallpaper.jpg"
+        /** Default app for the dashboard's second media card. */
+        const val SECONDARY_MEDIA_DEFAULT = "net.mastik.cybex"
     }
 
     fun registerListener(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.registerOnSharedPreferenceChangeListener(l)

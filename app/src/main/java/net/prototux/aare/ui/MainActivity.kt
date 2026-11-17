@@ -54,6 +54,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -86,6 +87,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -105,11 +107,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
@@ -126,6 +130,7 @@ import net.prototux.aare.UpdateChecker
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.car.DrivingMode
+import net.prototux.aare.car.CarDataRecorder
 import net.prototux.aare.car.PhoneLocationFeed
 import net.prototux.aare.cert.CertificateDownload
 import net.prototux.aare.cert.CertificateStore
@@ -688,12 +693,14 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
     var layoutId by remember { mutableStateOf(settings.carLayoutId) }
     var accent by remember { mutableStateOf(settings.carAccent) }
     var rail by remember { mutableStateOf(settings.railPosition) }
+    var railWidth by remember { mutableIntStateOf(settings.railWidthDp) }
     var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
     var darkBar by remember { mutableStateOf(settings.darkBar) }
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var wallpaper by remember { mutableStateOf(settings.wallpaper) }
+    var calibrateTouch by remember { mutableStateOf(settings.touchCalibrationPending) }
     val scope = rememberCoroutineScope()
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
@@ -726,6 +733,8 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
             Choices(stringResource(R.string.setup_choice_bar), listOf(Settings.RAIL_AUTO to stringResource(R.string.setup_choice_bar_auto), Settings.RAIL_LEFT to stringResource(R.string.setup_choice_left), Settings.RAIL_RIGHT to stringResource(R.string.setup_choice_right), Settings.RAIL_BOTTOM to stringResource(R.string.setup_choice_bottom)), rail) {
                 rail = it; settings.railPosition = it
             }
+            Spacer(Modifier.height(12.dp))
+            RailWidthField(railWidth) { railWidth = it; settings.railWidthDp = it }
             Toggle(stringResource(R.string.setup_toggle_dark_bar_title), stringResource(R.string.setup_toggle_dark_bar_subtitle), darkBar) { darkBar = it; settings.darkBar = it }
         }
         Section(stringResource(R.string.setup_section_dashboard)) {
@@ -744,6 +753,11 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
         Section(stringResource(R.string.setup_section_driving)) {
             Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {
                 passenger = it; settings.ignoreDriving = it
+            }
+        }
+        Section(stringResource(R.string.setup_section_touch)) {
+            Toggle(stringResource(R.string.setup_toggle_touch_calibration_title), stringResource(R.string.setup_toggle_touch_calibration_subtitle), calibrateTouch) {
+                calibrateTouch = it; settings.touchCalibrationPending = it
             }
         }
         Section(stringResource(R.string.phone_section_title)) {
@@ -896,6 +910,61 @@ private fun AudioSettings(settings: Settings, state: ProjectionService.State, re
 
 private const val SHIZUKU_REQUEST = 42
 
+/**
+ * The car bar's thickness as a number, in dp: a field to type it (a numeric keyboard, with the
+ * unit as a suffix) and a slider for a quick change. At 160 dpi 1 dp is 1 px, so the value can be
+ * read straight off the car's screen.
+ */
+@Composable
+private fun RailWidthField(value: Int, onChange: (Int) -> Unit) {
+    var text by remember { mutableStateOf(value.toString()) }
+    var focused by remember { mutableStateOf(false) }
+    // Follow the setting when it changes elsewhere (the car's own settings screen), but never
+    // rewrite the field while it has the keyboard.
+    LaunchedEffect(value, focused) {
+        if (!focused && text.toIntOrNull() != value) text = value.toString()
+    }
+    Text(stringResource(R.string.setup_choice_bar_size), style = MaterialTheme.typography.bodyLarge)
+    Spacer(Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { raw ->
+                text = raw.filter(Char::isDigit).take(3)
+                // Only values inside the range are applied while typing, so "1" or "15" on the way
+                // to "150" doesn't jump to the minimum.
+                text.toIntOrNull()?.takeIf { it in Settings.RAIL_WIDTH_MIN..Settings.RAIL_WIDTH_MAX }?.let(onChange)
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            suffix = { Text(stringResource(R.string.setup_bar_size_unit)) },
+            modifier = Modifier.width(140.dp).onFocusChanged { state ->
+                if (focused && !state.isFocused) {
+                    val n = (text.toIntOrNull() ?: value).coerceIn(Settings.RAIL_WIDTH_MIN, Settings.RAIL_WIDTH_MAX)
+                    text = n.toString()
+                    if (n != value) onChange(n)
+                }
+                focused = state.isFocused
+            },
+        )
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { v ->
+                // In steps of 4 dp: fine enough to tune, coarse enough to land on round numbers.
+                val n = ((v / 4).roundToInt() * 4).coerceIn(Settings.RAIL_WIDTH_MIN, Settings.RAIL_WIDTH_MAX)
+                if (n != value) onChange(n)
+            },
+            valueRange = Settings.RAIL_WIDTH_MIN.toFloat()..Settings.RAIL_WIDTH_MAX.toFloat(),
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Text(
+        stringResource(R.string.setup_bar_size_hint, Settings.RAIL_WIDTH_MIN, Settings.RAIL_WIDTH_MAX),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** A labelled row of mutually exclusive options. */
 @Composable
 private fun Choices(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
@@ -1047,7 +1116,13 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
     var enabled by remember { mutableStateOf(settings.standaloneApps) }
     var keepAwake by remember { mutableStateOf(settings.standaloneKeepScreenAwake) }
     var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
-    val available = remember { AppLauncher.available(ctx) }
+    var refresh by remember { mutableStateOf(0) }
+    DisposableEffect(Unit) {
+        val l = Shizuku.OnRequestPermissionResultListener { _, _ -> refresh++ }
+        runCatching { Shizuku.addRequestPermissionResultListener(l) }
+        onDispose { runCatching { Shizuku.removeRequestPermissionResultListener(l) } }
+    }
+    val available = remember(refresh) { AppLauncher.available(ctx) }
     Section(stringResource(R.string.standalone_section_title)) {
         Text(stringResource(R.string.standalone_section_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(8.dp))
@@ -1057,6 +1132,11 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
         if (enabled && !available) {
             Text(stringResource(R.string.standalone_need_root), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            if (CaptureMethods.shizukuNeedsPermission()) {
+                TextButton(onClick = { runCatching { Shizuku.requestPermission(SHIZUKU_REQUEST) } }) {
+                    Text(stringResource(R.string.audio_shizuku_tap_allow))
+                }
+            }
         }
         if (enabled) {
             Toggle(
@@ -1307,6 +1387,8 @@ private fun CarDataCard() {
             Text(stringResource(R.string.car_data_not_connected), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    Spacer(Modifier.height(16.dp))
+    CarDataRecordingCard(ctx, settings)
     if (!car.connected) return
     Spacer(Modifier.height(16.dp))
     val on = stringResource(R.string.car_data_on); val off = stringResource(R.string.car_data_off)
@@ -1371,6 +1453,52 @@ private fun CarDataCard() {
 
 private fun xyz(v: CarData.Vector3): String? =
     listOf(v.x, v.y, v.z).let { if (it.all { c -> c == null }) null else it.joinToString(", ") { c -> c?.let { "%.2f".format(it) } ?: "–" } }
+
+private fun sizeText(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "%.0f KB".format(bytes / 1024.0)
+    else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+}
+
+/**
+ * Turns the car-data recording on and off, and saves/clears the file. The recording is what the car
+ * sent, undecoded (see CarDataRecorder), so the analysis script can read every field.
+ */
+@Composable
+private fun CarDataRecordingCard(ctx: Context, settings: Settings) {
+    var recording by remember { mutableStateOf(settings.carDataRecording) }
+    // The size is a plain file length: re-read it when the user acts or the car connects/disconnects.
+    var refresh by remember { mutableIntStateOf(0) }
+    val size = remember(refresh) { CarDataRecorder.size(ctx) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-ndjson")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val file = CarDataRecorder.file(ctx)
+            ctx.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+        }.onFailure { Toast.makeText(ctx, it.message, Toast.LENGTH_SHORT).show() }
+    }
+    Section(stringResource(R.string.car_data_recording_section)) {
+        Toggle(stringResource(R.string.car_data_recording_title), stringResource(R.string.car_data_recording_subtitle), recording) {
+            recording = it
+            settings.carDataRecording = it
+            CarDataRecorder.setEnabled(it)
+            refresh++
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.car_data_recording_size, sizeText(size)),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.car_data_recording_privacy),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row {
+            TextButton(onClick = { save.launch("car-data.ndjson") }, enabled = size > 0) {
+                Text(stringResource(R.string.setup_log_save))
+            }
+            TextButton(onClick = { CarDataRecorder.clear(ctx); refresh++ }, enabled = size > 0) {
+                Text(stringResource(R.string.common_clear))
+            }
+        }
+    }
+}
 
 @Composable
 private fun VehicleOverridesCard() {

@@ -45,6 +45,8 @@
     <!-- Do Not Disturb while driving (car/DrivingMode), once the user allows it. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Shizuku (adb rights without root): car audio on Android 12+, and phone apps on the car screen. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- The car's Phone app: recent calls, contacts, placing calls (through the car's Bluetooth). -->
@@ -103,6 +105,8 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
@@ -142,6 +146,11 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Shizuku user service: puts an ordinary phone app on the car screen (launch/AppLauncher). -->
+        <service
+            android:name=".launch.LaunchHostService"
+            android:exported="true" />
 
         <!-- Optional: touch for the phone screen shown in the car. -->
         <service

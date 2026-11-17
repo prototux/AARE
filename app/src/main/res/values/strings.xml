@@ -3,6 +3,7 @@
     <string name="app_name">AARE</string>
     <string name="mirror_touch_description">Lets you use the phone screen from the car: AARE replays the touches made on the car screen on the phone, and checks which app is in front so the phone screen stays paused while driving unless it shows a navigation app. AARE reads nothing else.</string>
     <string name="mirror_locked_placeholder">The phone screen is paused while the phone is locked. Unlock the phone to show it.</string>
+    <string name="mirror_exit_to_menu">Back to the menu</string>
     <string name="mirror_driving_no_accessibility">The phone screen is paused while driving. To show navigation apps while driving, turn on AARE in the phone\'s accessibility settings: it tells AARE which app is open.</string>
     <string name="mirror_driving_nav_only">The phone screen is paused while driving. It shows navigation apps only.</string>
     <string name="mirror_need_screen_capture">The phone screen needs Android\'s screen-capture permission. On the phone, open AARE\'s Car audio settings, tap Screen-capture permission and choose Entire screen.</string>
@@ -89,6 +90,11 @@
     <string name="car_data_app_label">Car data</string>
     <string name="car_data_show_in_car_title">Show on the car screen</string>
     <string name="car_data_show_in_car_subtitle">Add a diagnostics app in the car for this live data</string>
+    <string name="car_data_recording_section">Record car data</string>
+    <string name="car_data_recording_title">Record what the car reports</string>
+    <string name="car_data_recording_subtitle">Saves the car\'s capability sheet and every sensor batch to a file, to analyse off the phone. Can be turned on mid-drive.</string>
+    <string name="car_data_recording_size">File: %1$s</string>
+    <string name="car_data_recording_privacy">The file contains location and driving data. Only share it with people you trust.</string>
 
     <!-- about: the About page -->
     <string name="about_section_what_title">What AARE is</string>
@@ -175,6 +181,12 @@
     <string name="setup_choice_left">Left</string>
     <string name="setup_choice_right">Right</string>
     <string name="setup_choice_bottom">Bottom</string>
+    <string name="setup_choice_bar_size">Bar size</string>
+    <string name="setup_bar_size_value">%1$d dp</string>
+    <string name="setup_bar_size_unit">dp</string>
+    <string name="setup_bar_size_minus">−4</string>
+    <string name="setup_bar_size_plus">+4</string>
+    <string name="setup_bar_size_hint">Between %1$d and %2$d dp. At 160 dpi (most car screens) 1 dp is 1 pixel, so a width measured in pixels can be typed as is.</string>
     <string name="setup_toggle_dark_bar_title">Dark bar</string>
     <string name="setup_toggle_dark_bar_subtitle">Keep the bar dark even with day colors</string>
     <string name="setup_section_dashboard">Dashboard</string>
@@ -239,6 +251,16 @@
     <string name="setup_switch_passenger">Passenger mode: no driving restrictions (the driver must not use the screen)</string>
     <string name="setup_switch_message_notifications">Message notifications</string>
     <string name="setup_switch_audio_next_connection">Phone audio in the car (next connection)</string>
+    <string name="setup_section_touch">Touch screen</string>
+    <string name="setup_toggle_touch_calibration_title">Calibrate the touch screen on the next connection</string>
+    <string name="setup_toggle_touch_calibration_subtitle">Four targets on the car screen teach AARE where your finger really lands. You can also start it in the car\'s Settings.</string>
+    <string name="touch_calibration_title">Touch calibration</string>
+    <string name="touch_calibration_hint">Touch the circle, in the middle, with the tip of your finger. The red dot shows where the car thinks you touched.</string>
+    <string name="touch_calibration_failed">Those touches did not fit. Touch the first circle again.</string>
+    <string name="touch_calibration_progress">Touch %1$d of 4</string>
+    <string name="touch_calibration_cancel">Back cancels. You can calibrate again in the car\'s Settings.</string>
+    <string name="setup_touch_calibrate">Calibrate the touch screen</string>
+    <string name="setup_touch_calibrate_hint">Use this if taps land away from where you press</string>
     <string name="setup_nothing_to_open">This phone has no app that can open this</string>
     <string name="setup_wallpaper_failed">Couldn\'t use this photo as the wallpaper</string>
 
@@ -517,6 +539,15 @@
     <string name="phone_in_call_elapsed">%1$s · %2$s</string>
     <string name="dash_event_today">Today</string>
     <string name="dash_latest_label">Latest</string>
+    <!-- The weather strip under the player on the dashboard. -->
+    <string name="weather_clear">Clear</string>
+    <string name="weather_clear_night">Clear night</string>
+    <string name="weather_cloudy">Cloudy</string>
+    <string name="weather_fog">Fog</string>
+    <string name="weather_drizzle">Drizzle</string>
+    <string name="weather_rain">Rain</string>
+    <string name="weather_snow">Snow</string>
+    <string name="weather_storm">Thunderstorm</string>
     <string name="cluster_arrival_time">Arrival %1$s</string>
 
     <!-- kbd: on-screen car keyboard -->

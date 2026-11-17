@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,18 +31,20 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.media.Pill
 import net.prototux.aare.ui.theme.LocalCarDimens
+import kotlin.math.roundToInt
 
 /**
  * The car's own settings app: what drivers change from the car, like Android Auto's. The rest
  * stays in AARE on the phone.
  */
 @Composable
-internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
+internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onCalibrate: () -> Unit) {
     var theme by remember { mutableStateOf(settings.carTheme) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var themeId by remember { mutableStateOf(settings.carThemeId) }
     var layoutId by remember { mutableStateOf(settings.carLayoutId) }
     var accent by remember { mutableStateOf(settings.carAccent) }
+    var railWidth by remember { mutableStateOf(settings.railWidthDp) }
     var banners by remember { mutableStateOf(settings.messageBanners) }
     var aloud by remember { mutableStateOf(settings.readMessagesAloud) }
     var audio by remember { mutableStateOf(settings.carAudio) }
@@ -72,6 +75,10 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
                 onAccent = { accent = it; settings.carAccent = it },
             )
         }
+        item {
+            WidthChooser(railWidth) { railWidth = it; settings.railWidthDp = it }
+        }
+        }
         item { SwitchRow(stringResource(R.string.setup_switch_dark_bar), darkBar) { darkBar = it; settings.darkBar = it } }
         item {
             DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget) { cards = it; settings.dashboardCards = it.map(DashCard::id) }
@@ -80,6 +87,52 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
         item { SwitchRow(stringResource(R.string.setup_switch_message_notifications), banners) { banners = it; settings.messageBanners = it } }
         item { SwitchRow(stringResource(R.string.msg_toggle_read_aloud_title), aloud) { aloud = it; settings.readMessagesAloud = it } }
         item { SwitchRow(stringResource(R.string.setup_switch_audio_next_connection), audio) { audio = it; settings.carAudio = it } }
+        item {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget).clickable { onCalibrate() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.setup_touch_calibrate), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.setup_touch_calibrate_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The bar's thickness in dp, changed from the car: the current value, ±4 dp buttons for a precise
+ * nudge, and a slider to sweep the whole range. At 160 dpi 1 dp is 1 px, so a width measured on
+ * the car's screen is what the number says.
+ */
+@Composable
+private fun WidthChooser(value: Int, onChange: (Int) -> Unit) {
+    Column {
+        Text(stringResource(R.string.setup_choice_bar_size), style = MaterialTheme.typography.titleMedium)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Pill(stringResource(R.string.setup_bar_size_minus), false, onClick = { onChange((value - 4).coerceAtLeast(Settings.RAIL_WIDTH_MIN)) })
+            Slider(
+                value = value.toFloat(),
+                onValueChange = { v ->
+                    // In steps of 4 dp: fine enough to tune, coarse enough to land on round numbers.
+                    val n = ((v / 4).roundToInt() * 4).coerceIn(Settings.RAIL_WIDTH_MIN, Settings.RAIL_WIDTH_MAX)
+                    if (n != value) onChange(n)
+                },
+                valueRange = Settings.RAIL_WIDTH_MIN.toFloat()..Settings.RAIL_WIDTH_MAX.toFloat(),
+                modifier = Modifier.weight(1f),
+            )
+            Pill(stringResource(R.string.setup_bar_size_plus), false, onClick = { onChange((value + 4).coerceAtMost(Settings.RAIL_WIDTH_MAX)) })
+            Text(stringResource(R.string.setup_bar_size_value, value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(100.dp))
+        }
     }
 }
 

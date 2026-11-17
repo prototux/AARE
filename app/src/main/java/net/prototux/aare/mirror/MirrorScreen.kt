@@ -6,38 +6,55 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.SurfaceTexture
+import android.os.SystemClock
 import android.view.Surface
 import android.view.TextureView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.ui.car.CarScreen
 
 /**
  * The phone's screen on the car screen, for apps AARE can't host (Google Maps, Waze…). Touches
@@ -59,6 +76,20 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
     // The screen-capture consent. Car audio through Shizuku, root or an audio policy never asks
     // for it, so the phone screen can be the only thing that needs it (#159).
     val consent = ProjectionService.state.collectAsState().value.audioCapture
+    // The way out: this screen has no rail, so a touch anywhere brings up a floating button that
+    // goes back to the menu. It fades away by itself when the driver stops touching the screen.
+    var exitVisible by remember { mutableStateOf(false) }
+    var lastTouchMs by remember { mutableLongStateOf(0L) }
+    fun touched() {
+        exitVisible = true
+        lastTouchMs = SystemClock.elapsedRealtime()
+    }
+    LaunchedEffect(exitVisible, lastTouchMs) {
+        if (exitVisible) {
+            delay(EXIT_BALL_VISIBLE_MS)
+            exitVisible = false
+        }
+    }
 
     DisposableEffect(Unit) {
         val back: () -> Boolean = { MirrorTouchService.instance?.back() == true }
@@ -70,7 +101,13 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
         }
     }
 
-    Box(modifier.background(Color.Black)) {
+    Box(modifier.background(Color.Black).pointerInput(Unit) {
+        // Only reveals the floating button; the mirror's own handler below replays the touch.
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            touched()
+        }
+    }) {
         if (allowed) key(consent) {
             // A new view when the consent comes or goes, so the mirror starts as soon as it's given.
             AndroidView(
@@ -100,6 +137,7 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    touched()
                     val start = down.uptimeMillis
                     val points = arrayListOf(down.position)
                     while (true) {
@@ -125,6 +163,21 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
                 loading = false, icon = Icons.Rounded.PhoneAndroid, modifier = Modifier.background(Color.Black))
             MirrorTouchService.instance == null -> Placeholder(stringResource(R.string.mirror_need_accessibility),
                 loading = false, icon = Icons.Rounded.TouchApp, modifier = Modifier.fillMaxSize())
+        }
+        AnimatedVisibility(
+            visible = exitVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
+        ) {
+            Box(
+                Modifier.size(76.dp).clip(CircleShape).background(Color(0xCC000000))
+                    .clickable { runtime.ui.screen = CarScreen.Dashboard },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Home, stringResource(R.string.mirror_exit_to_menu),
+                    tint = Color.White, modifier = Modifier.size(36.dp))
+            }
         }
     }
 }
@@ -199,3 +252,6 @@ internal val KNOWN_NAVIGATION = setOf(
     "com.locnall.KimGiSa", // Kakao Navi
     "com.skt.tmap.ku", // TMAP
 )
+
+/** How long the floating way out stays on screen after the last touch. */
+private const val EXIT_BALL_VISIBLE_MS = 4_000L

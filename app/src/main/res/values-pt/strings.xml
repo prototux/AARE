@@ -3,6 +3,7 @@
     <string name="app_name">AARE</string>
     <string name="mirror_touch_description">Permite utilizar o ecrã do telemóvel a partir do carro: a AARE reproduz no telemóvel os toques feitos no ecrã do carro e verifica qual a aplicação em primeiro plano, para que o ecrã do telemóvel fique em pausa durante a condução, exceto quando mostra uma aplicação de navegação. A AARE não lê mais nada.</string>
     <string name="mirror_locked_placeholder">O ecrã do telemóvel está em pausa enquanto o telemóvel estiver bloqueado. Desbloqueie o telemóvel para o mostrar.</string>
+    <string name="mirror_exit_to_menu">Voltar ao menu</string>
     <string name="mirror_driving_no_accessibility">O ecrã do telemóvel está em pausa durante a condução. Para mostrar aplicações de navegação durante a condução, ative a AARE nas definições de acessibilidade do telemóvel: isso indica à AARE qual a aplicação aberta.</string>
     <string name="mirror_driving_nav_only">O ecrã do telemóvel está em pausa durante a condução. Mostra apenas aplicações de navegação.</string>
     <string name="mirror_need_screen_capture">O ecrã do telemóvel precisa da permissão de captura de ecrã do Android. No telemóvel, abra a página Áudio do carro da AARE, toque em Permissão de captura de ecrã e escolha Ecrã inteiro.</string>
@@ -83,6 +84,12 @@
     <string name="setup_choice_left">Esquerda</string>
     <string name="setup_choice_right">Direita</string>
     <string name="setup_choice_bottom">Fundo</string>
+    <string name="setup_choice_bar_size">Tamanho da barra</string>
+    <string name="setup_bar_size_value">%1$d dp</string>
+    <string name="setup_bar_size_unit">dp</string>
+    <string name="setup_bar_size_minus">−4</string>
+    <string name="setup_bar_size_plus">+4</string>
+    <string name="setup_bar_size_hint">Entre %1$d e %2$d dp. A 160 dpi (na maioria dos ecrãs de carro) 1 dp = 1 píxel, por isso pode escrever a largura em píxeis.</string>
     <string name="setup_toggle_dark_bar_title">Barra escura</string>
     <string name="setup_toggle_dark_bar_subtitle">Manter a barra escura mesmo com as cores de dia</string>
     <string name="setup_section_dashboard">Painel</string>
@@ -144,6 +151,16 @@
     <string name="setup_switch_passenger">Modo passageiro: sem restrições de condução (o condutor não deve utilizar o ecrã)</string>
     <string name="setup_switch_message_notifications">Notificações de mensagens</string>
     <string name="setup_switch_audio_next_connection">Áudio do telemóvel no carro (próxima ligação)</string>
+    <string name="setup_section_touch">Ecrã tátil</string>
+    <string name="setup_toggle_touch_calibration_title">Calibrar o ecrã tátil na próxima ligação</string>
+    <string name="setup_toggle_touch_calibration_subtitle">Quatro alvos no ecrã do carro ensinam à AARE onde o seu dedo cai na realidade. Também pode iniciar a calibração nas Definições do carro.</string>
+    <string name="touch_calibration_title">Calibração do ecrã tátil</string>
+    <string name="touch_calibration_hint">Toque no círculo, ao centro, com a ponta do dedo. O ponto vermelho mostra onde o carro pensa que tocou.</string>
+    <string name="touch_calibration_failed">Estes toques não encaixaram. Toque novamente no primeiro círculo.</string>
+    <string name="touch_calibration_progress">Toque %1$d de 4</string>
+    <string name="touch_calibration_cancel">Voltar cancela. Pode calibrar de novo nas Definições do carro.</string>
+    <string name="setup_touch_calibrate">Calibrar o ecrã tátil</string>
+    <string name="setup_touch_calibrate_hint">Use se os toques caírem longe de onde prime</string>
 
     <!-- cert: certificate management -->
     <string name="cert_section_title">Certificados do telemóvel</string>
@@ -349,6 +366,14 @@
     <string name="phone_in_call_elapsed">%1$s · %2$s</string>
     <string name="dash_event_today">Hoje</string>
     <string name="dash_latest_label">Mais recente</string>
+    <string name="weather_clear">Céu limpo</string>
+    <string name="weather_clear_night">Noite limpa</string>
+    <string name="weather_cloudy">Nublado</string>
+    <string name="weather_fog">Nevoeiro</string>
+    <string name="weather_drizzle">Chuvisco</string>
+    <string name="weather_rain">Chuva</string>
+    <string name="weather_snow">Neve</string>
+    <string name="weather_storm">Trovoada</string>
     <string name="cluster_arrival_time">Chegada %1$s</string>
 
     <!-- kbd: on-screen car keyboard -->
@@ -385,6 +410,11 @@
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Ligue-se a um carro para ver os seus dados.</string>
+    <string name="car_data_recording_section">Registar dados do carro</string>
+    <string name="car_data_recording_title">Registar o que o carro comunica</string>
+    <string name="car_data_recording_subtitle">Guarda a ficha de capacidades do carro e todos os lotes de sensores num ficheiro, para analisar fora do telemóvel. Pode ligar-se a meio da viagem.</string>
+    <string name="car_data_recording_size">Ficheiro: %1$s</string>
+    <string name="car_data_recording_privacy">O ficheiro contém localização e dados de condução. Partilhe-o apenas com quem confia.</string>
     <string name="car_data_section_car">Carro</string>
     <string name="car_data_section_live">Dados em tempo real</string>
     <string name="car_data_identity">Veículo</string>

@@ -45,7 +45,7 @@ class AppLauncher(private val context: Context) {
 
     /** Connects via Shizuku if available, else root. Blocks up to a few seconds; false if neither works. */
     fun connect(): Boolean {
-        if (CaptureMethods.shizukuAvailable()) return connectShizuku()
+        if (CaptureMethods.shizukuBinderReady()) return connectShizuku()
         return connectRoot()
     }
 
@@ -107,6 +107,6 @@ class AppLauncher(private val context: Context) {
         private const val TAG = "AareAppLauncher"
         /** Whether a privileged backend (Shizuku or allowed root) is available to run the launcher. */
         fun available(context: Context): Boolean =
-            CaptureMethods.shizukuAvailable() || CaptureMethods.rootAvailable(context)
+            CaptureMethods.shizukuBinderReady() || CaptureMethods.rootAvailable(context)
     }
 }

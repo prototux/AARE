@@ -167,16 +167,41 @@ class LaunchHostService : ILaunchHost.Stub {
 
     /** Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it. */
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
-        val dm = ctx.getSystemService(DisplayManager::class.java) ?: return null
-        // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
-        // if the framework rejects the hidden bits for this uid/version.
-        for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION)) {
-            val vd = runCatching { dm.createVirtualDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, flags) }
-                .onFailure { Log.w(TAG, "createVirtualDisplay(flags=$flags) failed: ${it.message}") }
-                .getOrNull()
-            if (vd != null) return vd
+        // The framework attributes the display to the package of the Context used to reach
+        // DisplayManager, and rejects it when that package's uid is not the calling uid
+        // ("packageName must match the calling uid"). This process runs with the shell uid when
+        // launched by Shizuku, so the app's own Context fails: use com.android.shell first.
+        val shellCtx = runCatching { ctx.createPackageContext("com.android.shell", 0) }
+            .onFailure { Log.w(TAG, "createPackageContext(com.android.shell) failed: ${it.message}") }
+            .getOrNull()
+        val contexts = listOfNotNull(shellCtx, ctx)
+        for (c in contexts) {
+            val dm = c.getSystemService(DisplayManager::class.java) ?: continue
+            // Preferred flags for hosting a foreign app interactively; fall back to the plain public
+            // ones if the framework rejects the hidden bits for this uid/version.
+            for (flags in flagSets()) {
+                val vd = runCatching { dm.createVirtualDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, flags) }
+                    .onFailure { Log.w(TAG, "createVirtualDisplay(${c.packageName}, flags=$flags) failed: ${it.message}") }
+                    .getOrNull()
+                if (vd != null) {
+                    Log.i(TAG, "virtual display ${vd.display.displayId} created (package=${c.packageName}, flags=$flags)")
+                    return vd
+                }
+            }
         }
         return null
+    }
+
+    /**
+     * Flag sets to try, best first. The hidden bits appeared in different versions — TRUSTED in 29,
+     * ALWAYS_UNLOCKED in 30, OWN_DISPLAY_GROUP in 31 — and asking for a bit this framework does not
+     * know can make the whole call fail, so only the ones this version has are requested.
+     */
+    private fun flagSets(): List<Int> {
+        val full = FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_TRUSTED or
+            (if (Build.VERSION.SDK_INT >= 30) FLAG_ALWAYS_UNLOCKED else 0) or
+            (if (Build.VERSION.SDK_INT >= 31) FLAG_OWN_DISPLAY_GROUP else 0)
+        return listOf(full, FLAG_PUBLIC or FLAG_PRESENTATION)
     }
 
     /** Launch [pkg]'s main activity onto [onDisplay]. */
@@ -242,6 +267,5 @@ class LaunchHostService : ILaunchHost.Stub {
         const val FLAG_TRUSTED = 1 shl 10 // hidden, API 29+
         const val FLAG_OWN_DISPLAY_GROUP = 1 shl 11 // hidden, API 31+
         const val FLAG_ALWAYS_UNLOCKED = 1 shl 12 // hidden, API 30+
-        const val FULL_FLAGS = FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_TRUSTED or FLAG_OWN_DISPLAY_GROUP or FLAG_ALWAYS_UNLOCKED
     }
 }

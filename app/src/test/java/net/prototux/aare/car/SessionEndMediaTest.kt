@@ -15,6 +15,7 @@ class SessionEndMediaTest {
         var pauses = 0
         override val apps = MutableStateFlow<List<MediaApp>>(emptyList())
         override val playback: StateFlow<PlaybackInfo?> = MutableStateFlow(playback)
+        override val sessions: StateFlow<Map<String, PlaybackInfo>> = MutableStateFlow(emptyMap())
         override fun select(app: MediaApp) {}
         override fun playPause() {}
         override fun next() {}

@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -115,7 +116,12 @@ fun CarShell(
             val portrait = maxHeight > maxWidth
             // The visible area, not LocalConfiguration: that is the whole codec frame, margins included.
             val area = DpSize(maxWidth, maxHeight)
-            if (portrait || state.railBottom) {
+            // The phone screen takes the whole screen: the mirror is more useful without the rail,
+            // and its own floating button (in MirrorScreen) takes the driver back.
+            val immersive = (state.screen as? CarScreen.App)?.appId == CarRuntime.PHONE_SCREEN_ID
+            if (immersive) {
+                ContentArea(state, actions, appContent, navMap, Modifier.fillMaxSize())
+            } else if (portrait || state.railBottom) {
                 Column(Modifier.fillMaxSize()) {
                     ContentArea(state, actions, appContent, navMap, Modifier.weight(1f))
                     Rail(state, actions, horizontal = true, area)
@@ -382,9 +388,23 @@ internal fun Dashboard(
             DashCard.WEATHER -> state.weather != null
         }
     }
+    // A second app's data under the player (a car status app), unless it is what already plays.
+    val secondary = state.secondaryNowPlaying?.takeIf { it.appId != state.nowPlaying?.appId }
     // Keyed by card, so reordering moves a card instead of re-creating it: the map card keeps the
-    // navigation app's surface (when it stays in the same row or column).
-    val slot: @Composable (DashCard, Modifier, Boolean) -> Unit = { card, m, compact -> key(card) { DashSlot(card, state, actions, navMap, m, compact) } }
+    // navigation app's surface (when it stays in the same row or column). A big music card gets the
+    // second app's card under it, the way a car status app (CYBEX) shows next to the player.
+    val slot: @Composable (DashCard, Modifier, Boolean) -> Unit = { card, m, compact ->
+        key(card) {
+            if (card == DashCard.MEDIA && secondary != null && !compact) {
+                Column(m, verticalArrangement = Arrangement.spacedBy(gutter)) {
+                    MediaCard(state, actions, compact = false, modifier = Modifier.weight(1.3f).fillMaxWidth())
+                    SecondaryMediaCard(secondary, state, actions, Modifier.weight(0.7f).fillMaxWidth())
+                }
+            } else {
+                DashSlot(card, state, actions, navMap, m, compact)
+            }
+        }
+    }
     // The user's cards in order (Settings > Dashboard), as many as the screen has room for: the
     // first gets the big space.
     BoxWithConstraints(modifier) {
@@ -452,6 +472,33 @@ private fun DashSlot(
             }
         }
         DashCard.WEATHER -> state.weather?.let { weather -> Card(modifier) { WeatherCard(weather) } }
+    }
+}
+
+/**
+ * A second media app's data under the player: an app that reports through a media session without
+ * playing (a car status app such as CYBEX). Tapping it opens the app.
+ */
+@Composable
+private fun SecondaryMediaCard(np: NowPlaying, state: CarUiState, actions: CarActions, modifier: Modifier) {
+    val app = state.app(np.appId)
+    Card(modifier, onClick = { app?.let(actions::openApp) }) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (app != null) {
+                AppIcon(app, 48)
+                Spacer(Modifier.width(16.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(np.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (np.subtitle.isNotEmpty()) {
+                    Text(np.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 
@@ -616,6 +663,11 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                     Spacer(Modifier.height(12.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { MediaButtons(np, actions) }
+                // Under the player, as on the HOME screen: the weather where the car is.
+                state.weather?.let {
+                    Spacer(Modifier.height(12.dp))
+                    WeatherStrip(it)
+                }
             }
         }
     }

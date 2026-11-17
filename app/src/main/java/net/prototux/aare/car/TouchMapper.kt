@@ -24,12 +24,17 @@ import kotlin.math.abs
  *  - plus a runtime guard: a coordinate past the declared panel proves the panel is too small, so
  *    that axis falls back to the visible area.
  *
- * Output is clamped to the visible area so a stray report never dispatches off the surface.
+ * All of that is a guess from what the car declared. A [TouchCalibration] learnt from the driver
+ * (four targets, see [TouchCalibration.fit]) replaces it entirely when there is one.
+ *
+ * Output is clamped to the visible area (or the frame, with a calibration) so a stray report never
+ * dispatches off the surface.
  */
 class TouchMapper(
     touchWidth: Int,
     touchHeight: Int,
     private val layout: ProjectionLayout,
+    calibration: TouchCalibration? = null,
 ) {
     private val visW = layout.visibleWidth.coerceAtLeast(1)
     private val visH = layout.visibleHeight.coerceAtLeast(1)
@@ -46,6 +51,23 @@ class TouchMapper(
 
     private var downTime = 0L
 
+    /** A mapping learnt from the driver: it replaces the panel heuristics above. */
+    @Volatile private var calibration: TouchCalibration? = calibration
+
+    /**
+     * While true, each DOWN is reported to [onTap] and swallowed: nothing reaches the car UI, so a
+     * calibration run sees raw reports without the driver's taps landing on whatever is behind.
+     */
+    @Volatile var capturing = false
+
+    /** During [capturing]: the raw report, and where it lands with the current mapping. */
+    @Volatile var onTap: ((rawX: Int, rawY: Int, frameX: Float, frameY: Float) -> Unit)? = null
+
+    /** Use [calibration] from now on; null goes back to the heuristics. */
+    fun setCalibration(calibration: TouchCalibration?) {
+        this.calibration = calibration
+    }
+
     /** The source resolution each axis is mapped from: the declared panel, or the visible area. */
     val panelWidth get() = srcX
     val panelHeight get() = srcY
@@ -56,15 +78,28 @@ class TouchMapper(
         if (declY > 0 && srcY == declY && y > declY) srcY = visH
     }
 
-    internal fun mapX(x: Int): Float = (x * (visW.toFloat() / srcX) + layout.marginLeft)
-        .coerceIn(layout.marginLeft.toFloat(), (layout.marginLeft + visW).toFloat())
+    internal fun mapX(x: Int): Float {
+        calibration?.let { return it.frameX(x).coerceIn(0f, (layout.width - 1).toFloat()) }
+        return (x * (visW.toFloat() / srcX) + layout.marginLeft)
+            .coerceIn(layout.marginLeft.toFloat(), (layout.marginLeft + visW).toFloat())
+    }
 
-    internal fun mapY(y: Int): Float = (y * (visH.toFloat() / srcY) + layout.marginTop)
-        .coerceIn(layout.marginTop.toFloat(), (layout.marginTop + visH).toFloat())
+    internal fun mapY(y: Int): Float {
+        calibration?.let { return it.frameY(y).coerceIn(0f, (layout.height - 1).toFloat()) }
+        return (y * (visH.toFloat() / srcY) + layout.marginTop)
+            .coerceIn(layout.marginTop.toFloat(), (layout.marginTop + visH).toFloat())
+    }
 
     fun map(e: TouchEvent): MotionEvent? {
         val n = e.pointerDataCount
         if (n == 0) return null
+        if (capturing) {
+            if (e.action == PointerAction.ACTION_DOWN) {
+                val p = e.getPointerData(0)
+                onTap?.invoke(p.x, p.y, mapX(p.x), mapY(p.y))
+            }
+            return null
+        }
         for (i in 0 until n) observe(e.getPointerData(i).x, e.getPointerData(i).y)
         val now = SystemClock.uptimeMillis()
         val index = e.actionIndex.coerceIn(0, n - 1)

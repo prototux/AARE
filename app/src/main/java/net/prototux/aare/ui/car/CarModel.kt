@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
 import net.prototux.aare.notify.PhoneGuidance
@@ -77,6 +78,8 @@ class CarUiState {
     var screen by mutableStateOf<CarScreen>(CarScreen.Dashboard)
     val apps = mutableStateListOf<CarAppEntry>()
     var nowPlaying by mutableStateOf<NowPlaying?>(null)
+    /** A second media app's data (e.g. a car status app), shown under the player on the dashboard. */
+    var secondaryNowPlaying by mutableStateOf<NowPlaying?>(null)
     /** The navigation app whose map is shown on the dashboard. */
     var activeNavAppId by mutableStateOf<String?>(null)
     /** The media app the dashboard's media card controls. */
@@ -122,8 +125,16 @@ class CarUiState {
     var theme by mutableStateOf(AareTheme)
     /** Where things go: a taskbar and dashboard, or a dock and app pages (a setting). */
     var layout by mutableStateOf(CarLayout.TASKBAR)
+    /** The rail's thickness: a side rail's width, or a bottom bar's height (a setting). */
+    var railWidth by mutableStateOf(96.dp)
     /** The rail runs along the bottom instead of a side. */
     var railBottom by mutableStateOf(false)
+    /** Touch calibration: the target the driver should touch next (0..3), or -1 when not calibrating. */
+    var calibrationStep by mutableStateOf(-1)
+    /** The last calibration tap, as a fraction of the car UI's area, to show how far off it landed. */
+    var calibrationTap by mutableStateOf<Pair<Float, Float>?>(null)
+    /** The last attempt did not fit the taps: the targets start over. */
+    var calibrationFailed by mutableStateOf(false)
 
     fun app(id: String?): CarAppEntry? = apps.firstOrNull { it.id == id }
 }
