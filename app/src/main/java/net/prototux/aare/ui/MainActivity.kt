@@ -641,7 +641,6 @@ private fun CarLinksSection(settings: Settings) {
         TextButton(onClick = { adding = true }) { Text(stringResource(R.string.setup_car_links_add)) }
     }
     if (adding || dialog != null) CarLinkDialog(
-        devices = devices,
         initial = dialog,
         onDismiss = { adding = false; dialog = null },
         onSave = { link ->
@@ -658,11 +657,13 @@ private fun CarLinksSection(settings: Settings) {
 /** Picks a car's Bluetooth trigger and its Android Auto device from the paired ones. */
 @Composable
 private fun CarLinkDialog(
-    devices: List<Pair<String, String>>,
     initial: CarConnection?,
     onDismiss: () -> Unit,
     onSave: (CarConnection) -> Unit,
 ) {
+    // Read when the dialog opens, so a device paired a moment ago is already in the list.
+    val ctx = LocalContext.current
+    val devices = remember(ctx) { bondedDevices(ctx) }
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var trigger by remember { mutableStateOf(initial?.trigger.orEmpty()) }
     var target by remember { mutableStateOf(initial?.target.orEmpty()) }
