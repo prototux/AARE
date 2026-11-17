@@ -1089,9 +1089,6 @@ class CarSession(
         /** A car that doesn't state a frame rate gets 30: protobuf would read the missing field as the enum's first value, 60. */
         fun fpsOf(c: VideoConfiguration): Int = if (c.hasFrameRate() && c.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30
 
-        /** A car that doesn't state a frame rate gets 30: protobuf would read the missing field as the enum's first value, 60. */
-        fun fpsOf(c: VideoConfiguration): Int = if (c.hasFrameRate() && c.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30
-
         /** The part of [c]'s resolution the car shows: the resolution less its declared margins. */
         fun visibleSize(c: VideoConfiguration): Pair<Int, Int> {
             val (w, h) = resolution(c.codecResolution)

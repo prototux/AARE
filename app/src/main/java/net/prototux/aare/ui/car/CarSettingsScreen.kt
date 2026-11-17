@@ -78,7 +78,6 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier, onCalibra
         item {
             WidthChooser(railWidth) { railWidth = it; settings.railWidthDp = it }
         }
-        }
         item { SwitchRow(stringResource(R.string.setup_switch_dark_bar), darkBar) { darkBar = it; settings.darkBar = it } }
         item {
             DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget) { cards = it; settings.dashboardCards = it.map(DashCard::id) }

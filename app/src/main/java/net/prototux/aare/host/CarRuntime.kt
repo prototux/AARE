@@ -822,23 +822,23 @@ class CarRuntime(
                                     val m = mediaApps.firstOrNull { it.packageName == app.packageName }
                                     if (m != null) media.Screen(m, ui.drivingRestricted, mod)
                                 }
-                                CarAppKind.MESSAGING -> MessagingScreen(app, ui.drivingRestricted, this, mod)
-                                CarAppKind.PHONE_SCREEN -> MirrorScreen(this, ui.drivingRestricted, mod)
-                                CarAppKind.STANDALONE -> StandaloneAppScreen(this, ui.drivingRestricted, app.packageName, mod)
-                                CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
+                                CarAppKind.MESSAGING -> MessagingScreen(app, ui.drivingRestricted, this@CarRuntime, mod)
+                                CarAppKind.PHONE_SCREEN -> MirrorScreen(this@CarRuntime, ui.drivingRestricted, mod)
+                                CarAppKind.STANDALONE -> StandaloneAppScreen(this@CarRuntime, ui.drivingRestricted, app.packageName, mod)
+                                CarAppKind.BROWSER -> BrowserScreen(this@CarRuntime, ui.drivingRestricted, settings.browserUrl, mod)
                                 CarAppKind.CAR_DATA -> CarDataScreen(mod)
-                                CarAppKind.PHONE -> PhoneScreen(this, mod)
+                                CarAppKind.PHONE -> PhoneScreen(this@CarRuntime, mod)
                                 CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod) { beginTouchCalibration() }
                                 CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
-                                else -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod) }
+                                else -> shownConnection(app.id)?.let { CarAppScreen(it, this@CarRuntime, mod) }
                             }
                         },
-                        navMap = { app, mod -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod, compact = true, onOpen = { actions.openApp(app) }) } },
+                        navMap = { app, mod -> shownConnection(app.id)?.let { CarAppScreen(it, this@CarRuntime, mod, compact = true, onOpen = { actions.openApp(app) }) } },
                         overlay = { mod ->
                             val entry = ui.app(ui.assistantAppId)
                             val conn = entry?.let { shownConnection(it.id) }
                             if (entry != null && conn != null) {
-                                AssistantBar(entry, conn, this, mod,
+                                AssistantBar(entry, conn, this@CarRuntime, mod,
                                     onClose = { ui.assistantAppId = null },
                                     onExpand = { ui.assistantAppId = null; ui.screen = CarScreen.App(entry.id) })
                             }
