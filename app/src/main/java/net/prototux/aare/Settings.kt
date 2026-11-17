@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import net.prototux.aare.car.TouchCalibration
+import net.prototux.aare.transport.wireless.CarConnection
 import java.util.UUID
 
 /** User settings, in one SharedPreferences file. */
@@ -50,6 +51,19 @@ class Settings(context: Context) {
     var wireless: Boolean
         get() = prefs.getBoolean("wireless", true)
         set(v) = prefs.edit { putBoolean("wireless", v) }
+
+    /**
+     * Cars the user set up (see [CarConnection]): when the phone connects to the car's radio over
+     * Bluetooth, start a wireless session to its Android Auto adapter. Stored as JSON in the
+     * prefs; the settings screen picks the addresses from the phone's paired devices.
+     */
+    var carConnections: List<CarConnection>
+        get() = CarConnection.decodeAll(prefs.getString("car_connections", null))
+        set(v) = prefs.edit { putString("car_connections", CarConnection.encodeAll(v)) }
+
+    /** The enabled rule that listens for [address] (a Bluetooth MAC), if any. */
+    fun carConnectionFor(address: String): CarConnection? =
+        carConnections.firstOrNull { it.enabled && it.matches(address) }
 
     /** Check GitHub for a newer release and warn on the home screen. Off never touches the network. */
     var checkUpdates: Boolean

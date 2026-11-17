@@ -52,9 +52,11 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -146,6 +148,7 @@ import net.prototux.aare.host.UnsupportedCarApp
 import net.prototux.aare.mirror.MirrorTouchService
 import androidx.core.graphics.drawable.toBitmap
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.transport.wireless.CarConnection
 import net.prototux.aare.car.CarData
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.car.DashCard
@@ -532,6 +535,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                 supportingText = { Text(stringResource(R.string.setup_bt_address_hint)) },
                 singleLine = true)
         }
+        CarLinksSection(settings)
         Section(stringResource(R.string.setup_section_updates)) {
             Toggle(stringResource(R.string.setup_toggle_updates_title), stringResource(R.string.setup_toggle_updates_subtitle), checkUpdates) {
                 checkUpdates = it; settings.checkUpdates = it; UpdateChecker.refresh(ctx)
@@ -588,6 +592,140 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             }
         }
     }
+}
+
+/**
+ * Cars with a Bluetooth rule: connecting to the car's radio starts Android Auto on its wireless
+ * adapter. Both ends are picked from the phone's paired devices, so nothing is typed in.
+ */
+@Composable
+private fun CarLinksSection(settings: Settings) {
+    val ctx = LocalContext.current
+    var links by remember { mutableStateOf(settings.carConnections) }
+    var dialog by remember { mutableStateOf<CarConnection?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val devices = remember { bondedDevices(ctx) }
+    Section(stringResource(R.string.setup_section_car_links)) {
+        Text(stringResource(R.string.setup_car_links_hint), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (links.isEmpty()) Text(stringResource(R.string.setup_car_links_empty), style = MaterialTheme.typography.bodyMedium)
+        links.forEach { link ->
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Bluetooth, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(link.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.setup_car_links_trigger_short, deviceName(devices, link.trigger)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.setup_car_links_target_short, deviceName(devices, link.address)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = link.enabled, onCheckedChange = { on ->
+                    links = links.map { if (it.trigger == link.trigger) it.copy(enabled = on) else it }
+                    settings.carConnections = links
+                })
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    ProjectionService.startWireless(ctx, link.address)
+                    Toast.makeText(ctx, ctx.getString(R.string.setup_car_links_testing, deviceName(devices, link.address)),
+                        Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.setup_car_links_test)) }
+                TextButton(onClick = { dialog = link }) { Text(stringResource(R.string.setup_car_links_edit)) }
+                TextButton(onClick = {
+                    links = links.filterNot { it.trigger == link.trigger }
+                    settings.carConnections = links
+                }) { Text(stringResource(R.string.setup_action_forget)) }
+            }
+        }
+        TextButton(onClick = { adding = true }) { Text(stringResource(R.string.setup_car_links_add)) }
+    }
+    if (adding || dialog != null) CarLinkDialog(
+        devices = devices,
+        initial = dialog,
+        onDismiss = { adding = false; dialog = null },
+        onSave = { link ->
+            val old = dialog
+            links = if (old == null) links.filterNot { it.trigger == link.trigger } + link
+            else links.map { if (it.trigger == old.trigger) link else it }
+            settings.carConnections = links
+            adding = false
+            dialog = null
+        },
+    )
+}
+
+/** Picks a car's Bluetooth trigger and its Android Auto device from the paired ones. */
+@Composable
+private fun CarLinkDialog(
+    devices: List<Pair<String, String>>,
+    initial: CarConnection?,
+    onDismiss: () -> Unit,
+    onSave: (CarConnection) -> Unit,
+) {
+    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var trigger by remember { mutableStateOf(initial?.trigger.orEmpty()) }
+    var target by remember { mutableStateOf(initial?.target.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (initial == null) R.string.setup_car_links_add else R.string.setup_car_links_edit)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (devices.isEmpty()) {
+                    Text(stringResource(R.string.setup_car_links_no_devices), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.setup_car_links_name_label)) },
+                        placeholder = { Text(stringResource(R.string.setup_car_links_name_hint)) }, singleLine = true)
+                    Spacer(Modifier.height(14.dp))
+                    Text(stringResource(R.string.setup_car_links_trigger_label), style = MaterialTheme.typography.bodyLarge)
+                    devices.forEach { (label, mac) -> DeviceChoice(label, mac, trigger == mac) { trigger = mac } }
+                    Spacer(Modifier.height(14.dp))
+                    Text(stringResource(R.string.setup_car_links_target_label), style = MaterialTheme.typography.bodyLarge)
+                    DeviceChoice(stringResource(R.string.setup_car_links_same), "", target.isEmpty()) { target = "" }
+                    devices.forEach { (label, mac) -> DeviceChoice(label, mac, target == mac) { target = mac } }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = trigger.isNotEmpty(), onClick = {
+                onSave(CarConnection(
+                    name = name.trim().ifEmpty { deviceName(devices, trigger) },
+                    trigger = trigger,
+                    target = target,
+                    enabled = initial?.enabled ?: true,
+                ))
+            }) { Text(stringResource(R.string.setup_car_links_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}
+
+@Composable
+private fun DeviceChoice(label: String, address: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            if (address.isNotEmpty()) Text(address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A paired device's name, or its address when it's no longer paired. */
+private fun deviceName(devices: List<Pair<String, String>>, address: String): String =
+    devices.firstOrNull { it.second.equals(address, ignoreCase = true) }?.first ?: address
+
+/** The phone's paired Bluetooth devices as (name, address), sorted by name. */
+@android.annotation.SuppressLint("MissingPermission") // without BLUETOOTH_CONNECT (Android 12+) this is empty, not a crash
+private fun bondedDevices(ctx: Context): List<Pair<String, String>> {
+    val adapter = runCatching { ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter }.getOrNull()
+        ?: return emptyList()
+    if (!runCatching { adapter.isEnabled }.getOrDefault(false)) return emptyList()
+    return runCatching { adapter.bondedDevices.orEmpty().map { (it.name ?: it.address) to it.address } }
+        .getOrDefault(emptyList())
+        .sortedBy { it.first.lowercase() }
 }
 
 /** A trusted head unit's key as the user knows it: the paired car's name, the USB accessory, or the developer server. */

@@ -2,8 +2,9 @@ package net.prototux.aare.host
 
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import android.view.TextureView
 import androidx.car.app.model.Alert
 import androidx.car.app.model.AlertCallback
 import androidx.car.app.model.CarIcon
@@ -197,17 +198,35 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
     override fun MapSurface(modifier: Modifier) {
         val owner = remember { Any() }
         val dpi = runtime.densityDpi
+        // A TextureView, not a SurfaceView: a SurfaceView is a separate compositor layer with a
+        // hole punched in the window behind it, and that hole is not repainted when the layout
+        // changes (the rail disappearing for a full-screen map left a black strip). A TextureView
+        // is drawn as part of the window, so whatever is under or over it composites correctly.
         AndroidView(
             modifier = modifier,
             factory = { ctx ->
-                SurfaceView(ctx).apply {
-                    holder.addCallback(object : SurfaceHolder.Callback {
-                        override fun surfaceCreated(holder: SurfaceHolder) = Unit
-                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                            conn.surfaceAvailable(owner, holder.surface, width, height, dpi)
+                var surface: Surface? = null
+                TextureView(ctx).apply {
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                            if (width <= 0 || height <= 0) return
+                            st.setDefaultBufferSize(width, height)
+                            surface = Surface(st)
+                            conn.surfaceAvailable(owner, surface!!, width, height, dpi)
                         }
-                        override fun surfaceDestroyed(holder: SurfaceHolder) = conn.surfaceDestroyed(owner)
-                    })
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
+                            if (width <= 0 || height <= 0) return
+                            st.setDefaultBufferSize(width, height)
+                            surface?.let { conn.surfaceAvailable(owner, it, width, height, dpi) }
+                        }
+                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                            conn.surfaceDestroyed(owner)
+                            surface?.release()
+                            surface = null
+                            return true
+                        }
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                    }
                 }
             },
         )

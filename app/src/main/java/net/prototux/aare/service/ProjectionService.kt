@@ -130,6 +130,7 @@ class ProjectionService : Service() {
         when (intent?.action) {
             ACTION_USB -> IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)?.let { openUsb(it) }
             ACTION_WIRELESS -> intent.getStringExtra(EXTRA_DEVICE)?.let { connectWireless(it) }
+            ACTION_WIRELESS_LOST -> { disconnectWireless(intent.getStringExtra(EXTRA_DEVICE)); return START_NOT_STICKY }
             ACTION_PROBE_WIRELESS -> probeConnectedWireless()
             ACTION_AUDIO_CONSENT -> acceptAudioConsent(intent)
             ACTION_DOWNLOAD_CERT -> downloadCertificate()
@@ -270,6 +271,33 @@ class ProjectionService : Service() {
         }
         log("wireless: ${runCatching { device.name }.getOrNull() ?: device.address} already connected over Bluetooth, connecting")
         connectWireless(device.address)
+    }
+
+    /**
+     * The Bluetooth link to a car went away (its radio, or its wireless adapter): end the session
+     * it started, so the phone doesn't keep Wi-Fi up for a car that left. A USB session is left
+     * alone, and so is a rule the user disabled.
+     */
+    private fun disconnectWireless(address: String?) {
+        if (address == null) { scheduleIdleStop(); return }
+        val target = settings.carConnectionFor(address)?.address ?: address
+        val sessionAddress = lastWirelessAddress
+        if (!lastSessionWireless || sessionAddress == null ||
+            !(sessionAddress.equals(target, true) || sessionAddress.equals(address, true))
+        ) {
+            scheduleIdleStop()
+            return
+        }
+        if (wirelessJob?.isActive == true) {
+            wirelessJob?.cancel()
+            wirelessJob = null
+            log("wireless: Bluetooth link to $address went away; stopped connecting")
+        }
+        session?.let {
+            log("wireless: Bluetooth link to $address went away; closing the session")
+            it.stop()
+        }
+        main.postDelayed({ if (idle()) stopEverything() }, 3_000)
     }
 
     private fun scheduleIdleStop() {
@@ -731,6 +759,7 @@ class ProjectionService : Service() {
         const val ACTION_STOP = "net.prototux.aare.STOP"
         const val ACTION_DOWNLOAD_CERT = "net.prototux.aare.DOWNLOAD_CERT"
         const val ACTION_WIRELESS = "net.prototux.aare.WIRELESS"
+        const val ACTION_WIRELESS_LOST = "net.prototux.aare.WIRELESS_LOST"
         const val ACTION_PROBE_WIRELESS = "net.prototux.aare.PROBE_WIRELESS"
         const val EXTRA_DEVICE = "device"
         const val ACTION_AUDIO_CONSENT = "net.prototux.aare.AUDIO_CONSENT"
@@ -800,6 +829,14 @@ class ProjectionService : Service() {
                 val pi = PendingIntent.getForegroundService(context, 2, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 nm.notify(2, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(context.getString(R.string.notif_car_nearby_title)).setContentText(context.getString(R.string.notif_car_nearby_text)).setContentIntent(pi).setAutoCancel(true).build())
+            }
+        }
+
+        /** A car's Bluetooth link went away: let a running session know, if it was that car's. */
+        fun wirelessLost(context: Context, address: String) {
+            runCatching {
+                context.startService(Intent(context, ProjectionService::class.java)
+                    .setAction(ACTION_WIRELESS_LOST).putExtra(EXTRA_DEVICE, address))
             }
         }
 

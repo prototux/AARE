@@ -21,13 +21,35 @@ import net.prototux.aare.transport.wireless.WirelessAutoStarter
  * Android caches a device's services from pairing time, and many cars only offer Android Auto
  * wireless later. So when a paired device connects without it, its services are queried again
  * (as Android Auto does) and the answer is awaited here.
+ *
+ * Cars the user set up in Settings > Connection > Car connections come first: their trigger is
+ * often a plain hands-free radio that advertises nothing, and the session goes to the wireless
+ * adapter the user picked.
  */
 class WirelessReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (!Settings(context).wireless) return
+        val settings = Settings(context)
+        if (!settings.wireless) return
+        val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        if (device != null) {
+            val car = settings.carConnectionFor(device.address)
+            if (car != null) {
+                when (intent.action) {
+                    BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                        DiagLog.add("wireless: ${nameOf(device)} (${car.name}) connected, opening ${car.address}")
+                        ProjectionService.startWireless(context, car.address)
+                        return
+                    }
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                        DiagLog.add("wireless: ${nameOf(device)} (${car.name}) disconnected")
+                        ProjectionService.wirelessLost(context, device.address)
+                        return
+                    }
+                }
+            }
+        }
         WirelessAutoStarter.headUnitIn(intent)?.let { start(context, it); return }
-        val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
-        if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED && bonded(device)) refreshServices(context, device)
+        if (device != null && intent.action == BluetoothDevice.ACTION_ACL_CONNECTED && bonded(device)) refreshServices(context, device)
     }
 
     private fun start(context: Context, device: BluetoothDevice) {
