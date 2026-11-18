@@ -21,6 +21,13 @@ data class CarConnection(
     /** Where the wireless session goes: the adapter, or the trigger itself. */
     val address: String get() = target.ifBlank { trigger }
 
+    /**
+     * Whether the radio and the Android Auto device are two different things (an aftermarket
+     * adapter). When they are the same, the Bluetooth link may drop by itself after the
+     * handover to Wi-Fi, so a drop says nothing about the car having left.
+     */
+    val separateTrigger: Boolean get() = target.isNotBlank() && !target.equals(trigger, ignoreCase = true)
+
     /** Whether [mac] is this car's radio or its Android Auto adapter. */
     fun matches(mac: String): Boolean = trigger.equals(mac, ignoreCase = true) || address.equals(mac, ignoreCase = true)
 

@@ -97,10 +97,6 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         return adapter.bondedDevices.orEmpty().filter { isHeadUnit(it) && isConnected(it) }
     }
 
-    private fun isConnected(device: BluetoothDevice): Boolean = runCatching {
-        BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
-    }.getOrDefault(false)
-
     /**
      * Connects to [device] and returns the AAP byte pipe. Cancelling the coroutine aborts the
      * attempt and releases everything it set up. Must run while the app is in the foreground (an
@@ -329,6 +325,15 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         /** Whether [device]'s cached SDP services include Android Auto wireless. Needs BLUETOOTH_CONNECT. */
         @SuppressLint("MissingPermission")
         fun isHeadUnit(device: BluetoothDevice): Boolean = hasAaUuid(device.uuids)
+
+        /**
+         * The Bluetooth stack's own link state (hidden isConnected()). False when it can't be read.
+         * Used to tell "the car left" from a link that came back while we were waiting.
+         */
+        @SuppressLint("MissingPermission")
+        fun isConnected(device: BluetoothDevice): Boolean = runCatching {
+            BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
+        }.getOrDefault(false)
 
         internal fun hasAaUuid(uuids: Array<out ParcelUuid>?): Boolean =
             uuids.orEmpty().any { it.uuid == AA_UUID || it.uuid == AA_UUID_REVERSED }

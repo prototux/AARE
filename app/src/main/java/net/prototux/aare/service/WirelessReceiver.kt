@@ -41,8 +41,13 @@ class WirelessReceiver : BroadcastReceiver() {
                         return
                     }
                     BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                        DiagLog.add("wireless: ${nameOf(device)} (${car.name}) disconnected")
-                        ProjectionService.wirelessLost(context, device.address)
+                        // Only the radio means the car left. The Android Auto adapter hangs up by
+                        // itself once it has handed over to Wi-Fi (some drop and come back while we
+                        // are still joining), so its drop must not end the session being set up.
+                        if (car.separateTrigger && car.trigger.equals(device.address, ignoreCase = true)) {
+                            DiagLog.add("wireless: ${nameOf(device)} (${car.name}) disconnected")
+                            ProjectionService.wirelessLost(context, device.address)
+                        }
                         return
                     }
                 }

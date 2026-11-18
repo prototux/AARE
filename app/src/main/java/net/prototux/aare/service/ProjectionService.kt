@@ -274,30 +274,46 @@ class ProjectionService : Service() {
     }
 
     /**
-     * The Bluetooth link to a car went away (its radio, or its wireless adapter): end the session
-     * it started, so the phone doesn't keep Wi-Fi up for a car that left. A USB session is left
-     * alone, and so is a rule the user disabled.
+     * A Bluetooth link went away. Only the car's radio says the car left: an Android Auto
+     * adapter hangs up by itself once it has handed over to Wi-Fi (and some drop and come back
+     * while we are still joining), so treating that as "gone" cancelled the very connection
+     * being set up and the adapter reconnected, over and over.
+     *
+     * So: never cancel an attempt, wait out a grace period, and close the session only if the
+     * radio is still away (a flapping link that came back means nothing).
      */
     private fun disconnectWireless(address: String?) {
-        if (address == null) { scheduleIdleStop(); return }
-        val target = settings.carConnectionFor(address)?.address ?: address
-        val sessionAddress = lastWirelessAddress
-        if (!lastSessionWireless || sessionAddress == null ||
-            !(sessionAddress.equals(target, true) || sessionAddress.equals(address, true))
-        ) {
+        val car = address?.let { settings.carConnectionFor(it) }
+        if (car == null || !car.separateTrigger || !car.trigger.equals(address, ignoreCase = true)) {
             scheduleIdleStop()
             return
         }
-        if (wirelessJob?.isActive == true) {
-            wirelessJob?.cancel()
-            wirelessJob = null
-            log("wireless: Bluetooth link to $address went away; stopped connecting")
-        }
-        session?.let {
-            log("wireless: Bluetooth link to $address went away; closing the session")
-            it.stop()
-        }
-        main.postDelayed({ if (idle()) stopEverything() }, 3_000)
+        val target = car.address
+        main.postDelayed({
+            if (destroyed) return@postDelayed
+            if (isBluetoothConnected(address)) {
+                log("wireless: $address came back; keeping the session")
+                scheduleIdleStop()
+                return@postDelayed
+            }
+            val sessionAddress = lastWirelessAddress
+            if (!lastSessionWireless || sessionAddress == null || !sessionAddress.equals(target, ignoreCase = true)) {
+                scheduleIdleStop()
+                return@postDelayed
+            }
+            session?.let {
+                log("wireless: $address left; closing the session with $target")
+                it.stop()
+            }
+            main.postDelayed({ if (idle()) stopEverything() }, 3_000)
+        }, CAR_LEFT_GRACE_MS)
+    }
+
+    /** The Bluetooth stack's link state for [address], false if it can't be read. */
+    private fun isBluetoothConnected(address: String): Boolean {
+        val adapter = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return false
+        val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return false
+        return net.prototux.aare.transport.wireless.WirelessConnector.isConnected(device)
     }
 
     private fun scheduleIdleStop() {
@@ -753,6 +769,8 @@ class ProjectionService : Service() {
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         private const val WIRELESS_RETRY_DELAY_MS = 10_000L
+        /** How long a radio may stay away before its session is closed (links flap at ignition). */
+        private const val CAR_LEFT_GRACE_MS = 20_000L
         const val ACTION_USB = "net.prototux.aare.USB"
         const val ACTION_USB_PERMISSION = "net.prototux.aare.USB_PERMISSION"
         const val ACTION_IDLE = "net.prototux.aare.IDLE"
