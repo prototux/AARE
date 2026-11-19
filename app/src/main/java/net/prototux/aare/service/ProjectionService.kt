@@ -223,32 +223,41 @@ class ProjectionService : Service() {
         lastWirelessAddress = address
         log("wireless: connecting to ${runCatching { device.name }.getOrNull() ?: address}")
         _state.update { it.copy(status = getString(R.string.notif_status_connecting_wirelessly)) }
+        // Bluetooth bootstrap + Wi-Fi join can take half a minute. The session's own wake lock only
+        // starts once the transport is up, so without this the CPU could be parked in the middle of
+        // the join when the phone is locked in a pocket, and the car gives up waiting.
+        acquireWakeLock()
         wirelessJob = scope.launch {
-            // Right after the Bluetooth link comes up some cars accept the connection but don't
-            // start Android Auto yet (the Mach-E hangs up after a few silent seconds, #74); a
-            // little later they do. The retries run in this job, so the service stays up meanwhile.
-            var retries = 0
-            while (true) {
-                try {
-                    val transport = connector.connect(device)
-                    startSession(transport, wireless = true, peerKey = address, trustOnFirstUse = true)
-                    return@launch
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    log("wireless: ${e.message}")
-                    val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating }
-                    if (carNotReady && retries < WIRELESS_RETRIES && session == null) {
-                        retries++
-                        val wait = WIRELESS_RETRY_DELAY_MS * retries
-                        log("wireless: the car didn't start Android Auto yet; trying again in ${wait / 1000} s ($retries/$WIRELESS_RETRIES)")
-                        delay(wait)
-                        if (session == null) continue
+            try {
+                // Right after the Bluetooth link comes up some cars accept the connection but don't
+                // start Android Auto yet (the Mach-E hangs up after a few silent seconds, #74); a
+                // little later they do. The retries run in this job, so the service stays up meanwhile.
+                var retries = 0
+                while (true) {
+                    try {
+                        val transport = connector.connect(device)
+                        startSession(transport, wireless = true, peerKey = address, trustOnFirstUse = true)
+                        return@launch
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log("wireless: ${e.message}")
+                        val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating }
+                        if (carNotReady && retries < WIRELESS_RETRIES && session == null) {
+                            retries++
+                            val wait = WIRELESS_RETRY_DELAY_MS * retries
+                            log("wireless: the car didn't start Android Auto yet; trying again in ${wait / 1000} s ($retries/$WIRELESS_RETRIES)")
+                            delay(wait)
+                            if (session == null) continue
+                            return@launch
+                        }
+                        _state.update { it.copy(status = getString(R.string.notif_status_not_connected), lastError = e.message) }
                         return@launch
                     }
-                    _state.update { it.copy(status = getString(R.string.notif_status_not_connected), lastError = e.message) }
-                    return@launch
                 }
+            } finally {
+                // startSession keeps the lock for the session; a failed or cancelled attempt must not.
+                if (session == null) releaseWakeLock()
             }
         }
     }
