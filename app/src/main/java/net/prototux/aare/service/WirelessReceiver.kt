@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import net.prototux.aare.DiagLog
@@ -31,6 +32,12 @@ class WirelessReceiver : BroadcastReceiver() {
         val settings = Settings(context)
         if (!settings.wireless) return
         val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        // Diagnosing a locked phone: note every Bluetooth connection made with the screen off. If a
+        // drive leaves nothing here, the broadcast never reached AARE (the phone blocked the
+        // background start), which is a different problem from the connection itself failing.
+        if (device != null && intent.action == BluetoothDevice.ACTION_ACL_CONNECTED && screenOff(context)) {
+            DiagLog.add("wireless: ${nameOf(device)} connected with the screen off")
+        }
         if (device != null) {
             val car = settings.carConnectionFor(device.address)
             if (car != null) {
@@ -92,6 +99,9 @@ class WirelessReceiver : BroadcastReceiver() {
 
     @SuppressLint("MissingPermission")
     private fun bonded(device: BluetoothDevice) = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
+
+    private fun screenOff(context: Context): Boolean =
+        runCatching { !context.getSystemService(PowerManager::class.java).isInteractive }.getOrDefault(false)
 
     @SuppressLint("MissingPermission")
     private fun nameOf(device: BluetoothDevice) = runCatching { device.name }.getOrNull() ?: device.address

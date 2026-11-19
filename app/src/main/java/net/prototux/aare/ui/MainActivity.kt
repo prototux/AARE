@@ -17,6 +17,7 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
 import android.widget.Toast
@@ -536,6 +537,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                 singleLine = true)
         }
         CarLinksSection(settings)
+        BackgroundStartSection(refresh)
         Section(stringResource(R.string.setup_section_updates)) {
             Toggle(stringResource(R.string.setup_toggle_updates_title), stringResource(R.string.setup_toggle_updates_subtitle), checkUpdates) {
                 checkUpdates = it; settings.checkUpdates = it; UpdateChecker.refresh(ctx)
@@ -653,6 +655,44 @@ private fun CarLinksSection(settings: Settings) {
         },
     )
 }
+
+/**
+ * Android only lets an app start a connection from the background while it is not being managed.
+ * Huawei's EMUI stops apps when the screen locks unless the user allows them, and drops that
+ * permission when the app is replaced; Android's own battery optimization does the same. Both
+ * switches are per app and live in system screens, so they are checked and opened from here.
+ */
+@Composable
+private fun BackgroundStartSection(refresh: Int) {
+    val ctx = LocalContext.current
+    val power = remember { ctx.getSystemService(PowerManager::class.java) }
+    // Read on every recomposition so coming back from the system screen re-checks the answer.
+    @Suppress("UNUSED_EXPRESSION") refresh
+    val unrestricted = power?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+    Section(stringResource(R.string.setup_section_background)) {
+        Text(stringResource(R.string.setup_background_hint), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Check(stringResource(R.string.setup_background_unrestricted),
+            stringResource(R.string.setup_background_unrestricted_hint), unrestricted) {
+            ctx.startSafely(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:${ctx.packageName}")))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.setup_background_huawei), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.setup_background_huawei_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = { ctx.startSafely(huaweiStartupManager(), appDetails(ctx)) }) {
+                Text(stringResource(R.string.setup_action_open))
+            }
+        }
+    }
+}
+
+/** Huawei's per-app background start list (EMUI). Other phones have no such screen: [startSafely] falls back. */
+private fun huaweiStartupManager() = Intent().setComponent(ComponentName(
+    "com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"))
 
 /** Picks a car's Bluetooth trigger and its Android Auto device from the paired ones. */
 @Composable
@@ -1018,7 +1058,7 @@ private fun AudioSettings(settings: Settings, state: ProjectionService.State, re
                 when {
                     shizuku -> stringResource(R.string.audio_shizuku_ready)
                     root -> stringResource(R.string.audio_root_ready)
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> stringResource(R.string.audio_shizuku_needs_android12)
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> stringResource(R.string.audio_shizuku_needs_adb)
                     shizukuAsk -> stringResource(R.string.audio_shizuku_tap_allow)
                     else -> stringResource(R.string.audio_shizuku_or_root_hint)
                 },

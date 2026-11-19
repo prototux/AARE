@@ -56,9 +56,13 @@ object CaptureMethods {
     fun audioPolicyAvailable(context: Context): Boolean =
         context.checkSelfPermission("android.permission.MODIFY_AUDIO_ROUTING") == PackageManager.PERMISSION_GRANTED
 
-    /** Shizuku is running and AARE may use it (Android 12+, where the shell can attribute the recording). */
-    fun shizukuAvailable(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && shizukuBinderReady()
+    /**
+     * Shizuku is running and AARE may use it. Older versions of AARE limited audio to Android 12+,
+     * because attributing a recording needed AudioRecord.Builder.setContext (API 31). The audio
+     * policy path builds its recorder inside the shell process, so it works on Android 10 too;
+     * [ShellAudioService.start] uses the legacy AudioRecord constructor there.
+     */
+    fun shizukuAvailable(): Boolean = shizukuBinderReady()
 
     /**
      * Shizuku is running and AARE may use it, whatever the Android version: for the work that does
@@ -75,8 +79,7 @@ object CaptureMethods {
     }.getOrDefault(false)
 
     /** The user allowed capturing car audio through su (a rooted phone), confirmed by [checkRoot]. */
-    fun rootAvailable(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Settings(context).rootAudio
+    fun rootAvailable(context: Context): Boolean = Settings(context).rootAudio
 
     /** Runs `su -c id` off the main thread; [onResult] gets true if root is granted (uid 0). */
     fun checkRoot(onResult: (Boolean) -> Unit) {

@@ -86,6 +86,13 @@
     <string name="setup_car_links_no_devices">Não há dispositivos Bluetooth emparelhados. Emparelhe primeiro o carro (ou o adaptador) nas definições de Bluetooth do telemóvel.</string>
     <string name="setup_car_links_save">Guardar</string>
     <string name="setup_car_links_testing">A tentar ligar a %1$s…</string>
+    <string name="setup_section_background">Arranque em segundo plano</string>
+    <string name="setup_background_hint">O Android pode impedir a AARE de arrancar com o ecrã bloqueado. Autorize aqui; sem isto, o Bluetooth do carro encontra um telemóvel que nunca responde.</string>
+    <string name="setup_background_unrestricted">Sem restrições de bateria</string>
+    <string name="setup_background_unrestricted_hint">Mantém a AARE fora do Doze, para entrar no carro com o telemóvel no bolso</string>
+    <string name="setup_background_huawei">Huawei: Arranque de aplicações</string>
+    <string name="setup_background_huawei_hint">Ponha a AARE em gestão manual e ligue os três interruptores (arranque automático, arranque secundário, execução em segundo plano). A Huawei esquece isto quando a app é atualizada.</string>
+    <string name="setup_action_open">Abrir</string>
     <string name="setup_section_trusted_head_units">Unidades principais de confiança</string>
     <string name="setup_trusted_head_units_hint">Um carro sem fios emparelhado passa a ser de confiança na primeira ligação; uma nova unidade principal USB ou de programador só depois de tocar em Confiar (na respetiva notificação ou no ecrã principal). Só confie numa unidade principal à qual esteja ligado neste momento. Se uma unidade principal mostrar mais tarde um certificado diferente, é pedido novamente: só confie nela se o respetivo software tiver sido atualizado.</string>
     <string name="setup_trusted_head_units_empty">Ainda nenhuma.</string>
@@ -241,6 +248,7 @@
     <string name="audio_policy_not_ready">Como no Android Auto: música e voz de navegação separadas, altifalante do telemóvel desligado. Requer um telemóvel com root: instale a AARE como aplicação do sistema com o módulo Magisk (consulte o README).</string>
     <string name="audio_shizuku_ready">Pronto. Tudo o que o telemóvel reproduz vai para o carro, incluindo a voz de navegação; o telemóvel fica em silêncio.</string>
     <string name="audio_shizuku_needs_android12">Requer Android 12 ou mais recente.</string>
+    <string name="audio_shizuku_needs_adb">Iniciar o Shizuku a partir de um PC com adb uma vez após cada reinício (Android 10/11); sem root.</string>
     <string name="audio_shizuku_tap_allow">O Shizuku está em execução: toque para permitir a AARE.</string>
     <string name="audio_shizuku_install_hint">Não é necessário root. Instale o Shizuku, inicie-o (depuração sem fios, uma vez por reinício) e volte aqui depois.</string>
     <string name="audio_playback_ready">Pronto. Apenas multimédia: sem voz de navegação, algumas aplicações optam por não participar, e o telemóvel continua também a reproduzir.</string>

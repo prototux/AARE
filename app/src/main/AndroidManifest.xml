@@ -48,6 +48,8 @@
     <!-- Shizuku (adb rights without root): car audio on Android 12+, and phone apps on the car screen. -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Ask to be left out of battery optimization: the Bluetooth trigger has to start us while locked. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- The car's Phone app: recent calls, contacts, placing calls (through the car's Bluetooth). -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
@@ -179,11 +181,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Re-arms wireless listening after a reboot, and after an update: some phones (EMUI) drop
+             the app from their background-start list when it is replaced. -->
         <receiver
             android:name=".service.BootReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

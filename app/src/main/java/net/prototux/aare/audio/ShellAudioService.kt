@@ -1,7 +1,6 @@
 package net.prototux.aare.audio
 
 import android.annotation.SuppressLint
-import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.media.AudioFormat
@@ -16,7 +15,6 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.Os
 import android.util.Log
-import androidx.annotation.RequiresApi
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.io.FileOutputStream
 import kotlin.system.exitProcess
@@ -26,8 +24,9 @@ import kotlin.system.exitProcess
  * "remote submix": everything the phone plays, navigation voice included. While it is recorded
  * the phone itself goes quiet, as it does with Android Auto. This is how scrcpy captures audio.
  *
- * Android 12+ only (the recording must be attributed to the shell, which needs AudioRecord's
- * setContext).
+ * Android 12+ uses AudioRecord.Builder.setContext to attribute the recording to the shell. On
+ * Android 10/11 the legacy constructor is used instead: the recorder is created inside the shell
+ * process, which already holds CAPTURE_AUDIO_OUTPUT. Either way there is no screen-capture consent.
  */
 class ShellAudioService : IShellAudio.Stub {
     private val context: Context?
@@ -45,7 +44,6 @@ class ShellAudioService : IShellAudio.Stub {
     @SuppressLint("MissingPermission", "WrongConstant")
     override fun start(sampleRate: Int, channels: Int): ParcelFileDescriptor? {
         stop()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         // Shizuku runs this as the shell (2000), which holds CAPTURE_AUDIO_OUTPUT; the su helper
         // (SuAudioMain via app_process) runs as uid 0, which doesn't — the permission is checked
         // against the recording uid, and being root isn't enough. Drop to the shell uid (gid before
@@ -53,18 +51,35 @@ class ShellAudioService : IShellAudio.Stub {
         if (Process.myUid() == 0) runCatching { Os.setgid(SHELL_UID); Os.setuid(SHELL_UID) }
             .onFailure { Log.w(TAG, "could not drop to the shell uid", it); return null }
         return try {
+            val channelMask = if (channels == 2) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO
             val format = AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(sampleRate)
-                .setChannelMask(if (channels == 2) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO)
+                .setChannelMask(channelMask)
                 .build()
             val chunk = sampleRate / 50 * channels * 2
-            val r = AudioRecord.Builder()
-                .setContext(ShellContext(context ?: systemContext()))
-                .setAudioSource(MediaRecorder.AudioSource.REMOTE_SUBMIX)
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(maxOf(chunk * 8, AudioRecord.getMinBufferSize(sampleRate, format.channelMask, format.encoding)))
-                .build()
+            val min = AudioRecord.getMinBufferSize(sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
+            val bufferSize = maxOf(chunk * 8, min)
+            val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                AudioRecord.Builder()
+                    .setContext(shellContext())
+                    .setAudioSource(MediaRecorder.AudioSource.REMOTE_SUBMIX)
+                    .setAudioFormat(format)
+                    .setBufferSizeInBytes(bufferSize)
+                    .build()
+            } else {
+                // This code already runs as the shell (uid 2000), which holds CAPTURE_AUDIO_OUTPUT.
+                // The legacy constructor exists on Android 10/11 and keeps that identity; the
+                // Builder variant with setContext() only exists from API 31.
+                @Suppress("DEPRECATION")
+                AudioRecord(
+                    MediaRecorder.AudioSource.REMOTE_SUBMIX,
+                    sampleRate,
+                    channelMask,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize,
+                )
+            }
             r.startRecording()
             record = r
             val (read, write) = ParcelFileDescriptor.createPipe()
@@ -105,7 +120,7 @@ class ShellAudioService : IShellAudio.Stub {
     override fun startPolicy(key: Int, sampleRate: Int, channels: Int, usages: IntArray): ParcelFileDescriptor? = asShell { synchronized(policies) {
         stopPolicyLocked(key)
         try {
-            val ctx = ShellContext(context ?: systemContext())
+            val ctx = shellContext()
             val handle = AudioPolicyCapture.open(ctx, shellAudioManager(ctx), usages, sampleRate, channels, policyLooper, recordContext = ctx)
             val stream = PolicyStream(handle)
             val (read, write) = ParcelFileDescriptor.createPipe()
@@ -191,14 +206,25 @@ class ShellAudioService : IShellAudio.Stub {
         return at.getMethod("getSystemContext").invoke(thread) as Context
     }
 
-    /** A context that says "the shell", so the recording is attributed to the uid running it. */
-    private class ShellContext(base: Context) : ContextWrapper(base) {
+    /**
+     * A context that says "the shell", so the recording is attributed to the uid running it.
+     * On Android 12+ [ShellAttributionContext] adds getAttributionSource(); it is loaded by name so
+     * Android 10 never has to resolve AttributionSource (an API 31 class) while verifying us.
+     */
+    private fun shellContext(): Context {
+        val base = context ?: systemContext()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                Class.forName("net.prototux.aare.audio.ShellAttributionContext")
+                    .getConstructor(Context::class.java).newInstance(base) as Context
+            }.getOrElse { ShellContext(base) }
+        } else ShellContext(base)
+    }
+
+    open internal class ShellContext(base: Context) : ContextWrapper(base) {
         override fun getPackageName() = SHELL_PACKAGE
         override fun getOpPackageName() = SHELL_PACKAGE
         override fun getApplicationContext(): Context = this
-        @RequiresApi(Build.VERSION_CODES.S) // only used from Android 12, see start()
-        override fun getAttributionSource(): AttributionSource =
-            AttributionSource.Builder(Process.myUid()).setPackageName(SHELL_PACKAGE).build()
     }
 
     private companion object {
