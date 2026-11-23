@@ -70,6 +70,22 @@ data class JellyfinItem(
  */
 data class JellyfinStream(val url: String, val playSessionId: String?, val note: String)
 
+/** One Live TV channel. [number] is null when the provider gives none; [nowPlaying] is the current programme's name. */
+data class JellyfinChannel(
+    val id: String,
+    val name: String,
+    val number: String?,
+    val nowPlaying: String?,
+    val hasImage: Boolean,
+    val favorite: Boolean,
+)
+
+/** A page of channels and how many there are in all. */
+data class JellyfinChannelPage(val channels: List<JellyfinChannel>, val total: Int)
+
+/** A channel being played: [url] is the HLS re-encode; close it with [JellyfinClient.closeLiveStream]. */
+data class JellyfinLiveStream(val url: String, val liveStreamId: String?, val playSessionId: String, val note: String)
+
 /** What a Jellyfin request failed with, in words for the car screen or the phone. */
 open class JellyfinException(message: String, val code: Int = 0) : IOException(message)
 
@@ -120,6 +136,10 @@ class UrlJellyfinHttp(
                     c.doOutput = true
                     c.setRequestProperty("Content-Type", "application/json")
                     c.outputStream.use { it.write(payload.toByteArray()) }
+                } else if (m == "POST") {
+                    c.setFixedLengthStreamingMode(0)
+                    c.doOutput = true
+                    c.outputStream.close()
                 }
                 val code = c.responseCode
                 if (code in 300..399 && code != 304) {
@@ -183,18 +203,144 @@ class JellyfinClient(private val account: JellyfinAccount, private val http: Jel
         if (maxKbps <= 0 || kbps <= 0 || kbps <= maxKbps * CAP_MARGIN) {
             return JellyfinStream(streamUrl(itemId), null, if (kbps > 0) "the file as it is ($kbps kbps)" else "the file as it is")
         }
-        val sourceId = source?.optString("Id")?.takeIf { it.isNotEmpty() } ?: itemId
-        val audioIndex = source?.optJSONArray("MediaStreams")?.let { streams ->
-            (0 until streams.length()).mapNotNull { streams.optJSONObject(it) }
-                .firstOrNull { it.optString("Type") == "Audio" && audioLanguage != null && it.optString("Language").equals(audioLanguage, ignoreCase = true) }
-                ?.optInt("Index", -1)?.takeIf { it >= 0 }
-        }
+        val sourceId = source?.optNonBlank("Id") ?: itemId
+        val audioIndex = findAudioStreamIndex(source, audioLanguage)
         val session = UUID.randomUUID().toString().replace("-", "")
         val totalBps = maxKbps * 1000L
         val url = "$base/Videos/${enc(itemId)}/master.m3u8?MediaSourceId=${enc(sourceId)}&DeviceId=${enc(account.deviceId)}&PlaySessionId=$session" +
             "&VideoCodec=h264&AudioCodec=aac&MaxAudioChannels=2&AudioBitrate=$AUDIO_BPS&VideoBitrate=${(totalBps - AUDIO_BPS).coerceAtLeast(500_000L)}" +
             "&SegmentContainer=ts&BreakOnNonKeyFrames=false" + (audioIndex?.let { "&AudioStreamIndex=$it" } ?: "") + "&ApiKey=${enc(account.token)}"
         return JellyfinStream(url, session, "re-encoded by the server: $kbps kbps file, at most $maxKbps kbps" + (audioIndex?.let { ", soundtrack $audioLanguage" } ?: ""))
+    }
+
+    /** One page of Live TV channels, ordered by name, with the current programme when known. */
+    fun channels(startIndex: Int, limit: Int): JellyfinChannelPage {
+        val json = get(
+            "/LiveTv/Channels?userId=${enc(account.userId)}&StartIndex=$startIndex&Limit=$limit" +
+                "&SortBy=SortName&AddCurrentProgram=true&EnableImageTypes=Primary&ImageTypeLimit=1",
+        )
+        val list = parseChannels(json)
+        return JellyfinChannelPage(list, json.optInt("TotalRecordCount", list.size))
+    }
+
+    /** The user's favourite Live TV channels (up to [PAGE]), ordered by name. */
+    fun favoriteChannels(): List<JellyfinChannel> = parseChannels(get(
+        "/LiveTv/Channels?userId=${enc(account.userId)}&IsFavorite=true&SortBy=SortName" +
+            "&AddCurrentProgram=true&EnableImageTypes=Primary&ImageTypeLimit=1&Limit=$PAGE",
+    ))
+
+    /** Live TV channels matching [term]; a blank term returns empty without contacting the server. */
+    fun searchChannels(term: String, limit: Int = 50): List<JellyfinChannel> {
+        val q = term.trim()
+        if (q.isEmpty()) return emptyList()
+        return parseChannels(get(
+            "/Items?userId=${enc(account.userId)}&searchTerm=${enc(q)}&IncludeItemTypes=TvChannel" +
+                "&Recursive=true&EnableImageTypes=Primary&ImageTypeLimit=1&Limit=$limit",
+        ))
+    }
+
+    /** The Live TV channels with [ids], returned in the same order with missing ones dropped. */
+    fun channelsById(ids: List<String>): List<JellyfinChannel> {
+        val clean = ids.filter { it.isNotBlank() }
+        if (clean.isEmpty()) return emptyList()
+        val json = get(
+            "/Items?userId=${enc(account.userId)}&Ids=${clean.distinct().joinToString(",") { enc(it) }}" +
+                "&EnableImageTypes=Primary&ImageTypeLimit=1",
+        )
+        val byId = parseChannels(json).associateBy { it.id }
+        return clean.mapNotNull { byId[it] }
+    }
+
+    /** Marks or unmarks [channelId] as a favourite for the signed-in user. */
+    fun setFavorite(channelId: String, favorite: Boolean) {
+        val method = if (favorite) "POST" else "DELETE"
+        val headers = authHeaders(account.token)
+        try {
+            send(method, "$base/UserFavoriteItems/${enc(channelId)}?userId=${enc(account.userId)}", null, headers)
+        } catch (e: JellyfinException) {
+            // Servers before 10.9 only have the older route.
+            if (e.code != 404) throw e
+            send(method, "$base/Users/${enc(account.userId)}/FavoriteItems/${enc(channelId)}", null, headers)
+        }
+    }
+
+    /**
+     * Opens a Live TV channel for playback, always asking the server for an HLS H.264/AAC stereo
+     * re-encode (broadcast streams are interlaced and often AC3/MP2). Close with [closeLiveStream].
+     */
+    fun openLiveStream(channelId: String, maxKbps: Int, audioLanguage: String?): JellyfinLiveStream {
+        val effectiveKbps = if (maxKbps <= 0) DEFAULT_LIVE_KBPS else maxKbps
+        val bps = effectiveKbps * 1000L
+        val transcodingProfile = JSONObject()
+            .put("Container", "ts")
+            .put("Type", "Video")
+            .put("VideoCodec", "h264")
+            .put("AudioCodec", "aac")
+            .put("Protocol", "hls")
+            .put("Context", "Streaming")
+            .put("MaxAudioChannels", "2")
+            .put("BreakOnNonKeyFrames", false)
+        val profile = JSONObject()
+            .put("MaxStreamingBitrate", bps)
+            .put("DirectPlayProfiles", JSONArray())
+            .put("TranscodingProfiles", JSONArray().put(transcodingProfile))
+        val body = JSONObject()
+            .put("UserId", account.userId)
+            .put("DeviceId", account.deviceId)
+            .put("MaxStreamingBitrate", bps)
+            .put("AutoOpenLiveStream", true)
+            .put("EnableDirectPlay", false)
+            .put("EnableDirectStream", false)
+            .put("EnableTranscoding", true)
+            .put("DeviceProfile", profile)
+            .toString()
+        val json = call(
+            "POST",
+            "$base/Items/${enc(channelId)}/PlaybackInfo?userId=${enc(account.userId)}" +
+                "&AutoOpenLiveStream=true&MaxStreamingBitrate=$bps&EnableDirectPlay=false&EnableDirectStream=false",
+            body,
+            authHeaders(account.token),
+        )
+        val sources = json.optJSONArray("MediaSources")
+        val source = sources?.let { arr ->
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .firstOrNull { it.optNonBlank("TranscodingUrl") != null }
+                ?: arr.optJSONObject(0)
+        }
+        val rawUrl = source?.optNonBlank("TranscodingUrl")
+            ?: throw JellyfinException("The server can't re-encode this channel")
+        var url = when {
+            rawUrl.startsWith("http://", ignoreCase = true) || rawUrl.startsWith("https://", ignoreCase = true) -> rawUrl
+            rawUrl.startsWith("/") -> base + rawUrl
+            else -> "$base/$rawUrl"
+        }
+        if (!hasQueryParam(url, "ApiKey", "api_key")) {
+            url = setQueryParam(url, "ApiKey", enc(account.token))
+        }
+        val lang = audioLanguage?.trim()?.takeIf { it.isNotEmpty() }
+        val audioIndex = findAudioStreamIndex(source, lang)
+        if (audioIndex != null) {
+            url = setQueryParam(url, "AudioStreamIndex", audioIndex.toString())
+        }
+        val liveStreamId = source.optNonBlank("LiveStreamId")
+        val playSessionId = json.optNonBlank("PlaySessionId")
+            ?: UUID.randomUUID().toString().replace("-", "")
+        val note = "live, re-encoded by the server at most $effectiveKbps kbps" +
+            (audioIndex?.let { ", soundtrack $lang" } ?: "")
+        return JellyfinLiveStream(url, liveStreamId, playSessionId, note)
+    }
+
+    /** Closes a live stream opened by [openLiveStream] and ends its server transcode (best effort, never throws). */
+    fun closeLiveStream(stream: JellyfinLiveStream) {
+        val liveId = stream.liveStreamId?.takeIf { it.isNotBlank() }
+        if (liveId != null) {
+            try {
+                send("POST", "$base/LiveStreams/Close?liveStreamId=${enc(liveId)}", null, authHeaders(account.token))
+            } catch (_: Exception) {}
+        }
+        try {
+            stopEncoding(stream.playSessionId)
+        } catch (_: Exception) {}
     }
 
     /**
@@ -236,12 +382,18 @@ class JellyfinClient(private val account: JellyfinAccount, private val http: Jel
         return Companion.call(http, method, url, body, headers)
     }
 
+    private fun send(method: String, url: String, body: String?, headers: Map<String, String>): ByteArray {
+        HomeNetwork.plainHttpRefusal(URL(url), account.allowLanHttp)?.let { throw it }
+        return Companion.send(http, method, url, body, headers)
+    }
+
     private fun authHeaders(token: String?) = authHeaders(account.deviceId, token)
 
     companion object {
         const val DEFAULT_SERVER = "https://"
         private const val PAGE = 500
         private const val AUDIO_BPS = 192_000L
+        private const val DEFAULT_LIVE_KBPS = 8_000
         private const val CAP_MARGIN = 1.15
         private val images = LruCache<String, Bitmap>(48)
         private val VIDEO_TYPES = setOf("Movie", "Episode", "Video", "MusicVideo", "Trailer")
@@ -306,7 +458,7 @@ class JellyfinClient(private val account: JellyfinAccount, private val http: Jel
 
         private fun quote(s: String) = s.replace("\"", "'")
 
-        private fun call(http: JellyfinHttp, method: String, url: String, body: String?, headers: Map<String, String>): JSONObject {
+        private fun send(http: JellyfinHttp, method: String, url: String, body: String?, headers: Map<String, String>): ByteArray {
             val (code, bytes) = try {
                 http.request(method, url, headers, body)
             } catch (e: JellyfinException) {
@@ -315,6 +467,11 @@ class JellyfinClient(private val account: JellyfinAccount, private val http: Jel
                 throw JellyfinException("Can't reach the server (${e.javaClass.simpleName})")
             }
             if (code !in 200..299) throw JellyfinException("The server answered $code", code)
+            return bytes
+        }
+
+        private fun call(http: JellyfinHttp, method: String, url: String, body: String?, headers: Map<String, String>): JSONObject {
+            val bytes = send(http, method, url, body, headers)
             return try {
                 JSONObject(String(bytes))
             } catch (e: Exception) {
@@ -343,6 +500,53 @@ class JellyfinClient(private val account: JellyfinAccount, private val http: Jel
                     hasImage = o.optJSONObject("ImageTags")?.has("Primary") == true,
                 )
             }
+        }
+
+        /** Live TV channels of a `/LiveTv/Channels` or `/Items` answer. */
+        fun parseChannels(json: JSONObject): List<JellyfinChannel> {
+            val arr: JSONArray = json.optJSONArray("Items") ?: return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optNonBlank("Id") ?: return@mapNotNull null
+                JellyfinChannel(
+                    id = id,
+                    name = o.optNonBlank("Name") ?: id,
+                    number = o.optNonBlank("ChannelNumber") ?: o.optNonBlank("Number"),
+                    nowPlaying = o.optJSONObject("CurrentProgram")?.optNonBlank("Name"),
+                    hasImage = o.optJSONObject("ImageTags")?.optNonBlank("Primary") != null,
+                    favorite = o.optJSONObject("UserData")?.optBoolean("IsFavorite", false) == true,
+                )
+            }
+        }
+
+        private fun findAudioStreamIndex(source: JSONObject?, audioLanguage: String?): Int? {
+            val lang = audioLanguage?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val streams = source?.optJSONArray("MediaStreams") ?: return null
+            return (0 until streams.length()).mapNotNull { streams.optJSONObject(it) }
+                .firstOrNull { it.optNonBlank("Type") == "Audio" && it.optNonBlank("Language").equals(lang, ignoreCase = true) }
+                ?.optInt("Index", -1)?.takeIf { it >= 0 }
+        }
+
+        private fun JSONObject.optNonBlank(key: String): String? =
+            if (isNull(key)) null else optString(key).trim().ifEmpty { null }
+
+        private fun hasQueryParam(url: String, vararg names: String): Boolean {
+            val query = url.substringAfter('?', "")
+            if (query.isEmpty()) return false
+            return query.split('&').any { part ->
+                val key = part.substringBefore('=')
+                names.any { key.equals(it, ignoreCase = true) }
+            }
+        }
+
+        private fun setQueryParam(url: String, name: String, value: String): String {
+            val q = url.indexOf('?')
+            if (q < 0) return "$url?$name=$value"
+            val baseUrl = url.substring(0, q)
+            val parts = url.substring(q + 1).split('&').filter { it.isNotEmpty() }.toMutableList()
+            val idx = parts.indexOfFirst { it.substringBefore('=').equals(name, ignoreCase = true) }
+            if (idx >= 0) parts[idx] = "$name=$value" else parts += "$name=$value"
+            return "$baseUrl?${parts.joinToString("&")}"
         }
 
         /** Percent-encodes for a path segment or a query value (a space is %20, not the form encoding's +). */
