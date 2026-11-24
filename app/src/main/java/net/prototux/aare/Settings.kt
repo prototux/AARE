@@ -478,6 +478,11 @@ class Settings(context: Context) {
         get() = prefs.getInt("video_zoom_pct", 0)
         set(v) = prefs.edit { putInt("video_zoom_pct", v) }
 
+    /** Live TV channels watched last, newest first (Jellyfin ids, comma-separated). */
+    var liveTvRecent: String
+        get() = prefs.getString("live_tv_recent", "") ?: ""
+        set(v) = prefs.edit { putString("live_tv_recent", v) }
+
     /** Jellyfin videos above this bitrate (kbps) are re-encoded by the server to fit; 0 plays every file as it is. */
     var jellyfinMaxKbps: Int
         get() = prefs.getInt("jellyfin_max_kbps", 4_000)

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
@@ -62,7 +63,10 @@ sealed interface VideoPage {
     data object Recent : VideoPage
     data class Folder(val folder: VideoFolder) : VideoPage
     data class Jellyfin(val parentId: String?, val title: String) : VideoPage
-    data class Playing(val item: VideoItem) : VideoPage
+    /** Jellyfin's Live TV: favourites, recent, search and all channels ([LiveTvPane]). */
+    data object LiveTv : VideoPage
+    /** [item] playing; [queue] is the list it came from, which next and previous step through (live channels). */
+    data class Playing(val item: VideoItem, val queue: List<VideoItem> = emptyList()) : VideoPage
 }
 
 /**
@@ -119,7 +123,12 @@ internal fun VideosScreen(runtime: CarRuntime, driving: Boolean, settings: Setti
     fun up() { if (stack.size > 1) go(stack.dropLast(1)) }
 
     if (page is VideoPage.Playing) {
-        VideoPlayerScreen(runtime, driving, page.item, settings, onClose = ::up, modifier = modifier)
+        val queue = page.queue
+        val step: ((Int) -> Unit)? = if (queue.size > 1) { d ->
+            val at = queue.indexOfFirst { it.uri == page.item.uri }.coerceAtLeast(0)
+            go(stack.dropLast(1) + VideoPage.Playing(queue[(at + d).mod(queue.size)], queue))
+        } else null
+        VideoPlayerScreen(runtime, driving, page.item, settings, onClose = ::up, onStep = step, modifier = modifier)
         return
     }
     DisposableEffect(page) {
@@ -133,12 +142,13 @@ internal fun VideosScreen(runtime: CarRuntime, driving: Boolean, settings: Setti
         VideoPage.Recent -> stringResource(R.string.videos_recent)
         is VideoPage.Folder -> page.folder.name
         is VideoPage.Jellyfin -> page.title
+        VideoPage.LiveTv -> stringResource(R.string.live_tv)
         is VideoPage.Playing -> page.item.title
     }
     // Read again on each page: signing in or out on the phone shows the next time a list loads.
     val jellyfin = JellyfinAccount.load(settings)
     val rows by produceState<Result<List<VideoRow>>?>(null, page) {
-        value = withContext(Dispatchers.IO) { runCatching { rowsFor(context, page, jellyfin) } }
+        value = if (page == VideoPage.LiveTv) Result.success(emptyList()) else withContext(Dispatchers.IO) { runCatching { rowsFor(context, page, jellyfin) } }
     }
     Column(modifier.background(MaterialTheme.colorScheme.background)) {
         Row(
@@ -156,6 +166,11 @@ internal fun VideosScreen(runtime: CarRuntime, driving: Boolean, settings: Setti
             val r = rows
             when {
                 driving -> Placeholder(stringResource(R.string.videos_parked_only), loading = false, icon = Icons.Rounded.Movie)
+                page == VideoPage.LiveTv -> if (jellyfin == null) Placeholder(stringResource(R.string.videos_jellyfin_not_set_up), loading = false, icon = Icons.Rounded.LiveTv)
+                    else {
+                        val client = remember(jellyfin) { JellyfinClient(jellyfin) }
+                        LiveTvPane(client, settings, onPlay = { item, queue -> open(VideoPage.Playing(item, queue)) }, Modifier.fillMaxSize())
+                    }
                 r == null -> Placeholder(stringResource(R.string.common_loading), loading = true)
                 r.isFailure -> {
                     val ex = r.exceptionOrNull()
@@ -198,8 +213,12 @@ private suspend fun rowsFor(context: android.content.Context, page: VideoPage, j
         val account = jellyfin ?: error(context.getString(R.string.videos_jellyfin_not_set_up))
         val client = JellyfinClient(account)
         val items = if (page.parentId == null) client.views() else client.items(page.parentId)
-        items.map { jellyfinRow(client, it) }
+        // Live TV isn't a library of files: its own page, when the server has channels.
+        val live = page.parentId == null && runCatching { client.channels(0, 1).total > 0 }.getOrDefault(false)
+        (if (live) listOf(VideoRow("jf:livetv", context.getString(R.string.live_tv), null, Icons.Rounded.LiveTv, open = VideoPage.LiveTv)) else emptyList()) +
+            items.map { jellyfinRow(client, it) }
     }
+    VideoPage.LiveTv -> emptyList()
     is VideoPage.Playing -> emptyList()
 }
 

@@ -374,7 +374,7 @@ class JellyfinClientTest {
         assertEquals("ls99", stream.liveStreamId)
         assertEquals("ps42", stream.playSessionId)
         assertEquals(
-            "https://jf.example:8096/videos/ch1/master.m3u8?DeviceId=dev9&PlaySessionId=ps42&AudioStreamIndex=2&ApiKey=tok123",
+            "https://jf.example:8096/videos/ch1/master.m3u8?DeviceId=dev9&PlaySessionId=ps42&AudioStreamIndex=2&ApiKey=tok123&AudioBitrate=192000&VideoBitrate=3808000",
             stream.url,
         )
         assertEquals("live, re-encoded by the server at most 4000 kbps, soundtrack ENG", stream.note)
@@ -413,7 +413,7 @@ class JellyfinClientTest {
         val stream = JellyfinClient(account, http).openLiveStream("ch2", maxKbps = 0, audioLanguage = "fra")
         assertNull(stream.liveStreamId)
         assertTrue(stream.playSessionId.isNotBlank())
-        assertEquals("https://jf.example:8096/videos/ch2/master.m3u8?api_key=tok123&VideoCodec=h264", stream.url)
+        assertEquals("https://jf.example:8096/videos/ch2/master.m3u8?api_key=tok123&VideoCodec=h264&AudioBitrate=192000&VideoBitrate=7808000", stream.url)
         assertEquals("live, re-encoded by the server at most 8000 kbps", stream.note)
 
         val r = http.requests.single()

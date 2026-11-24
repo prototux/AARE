@@ -317,6 +317,10 @@ class JellyfinClient(private val account: JellyfinAccount, private val http: Jel
         if (!hasQueryParam(url, "ApiKey", "api_key")) {
             url = setQueryParam(url, "ApiKey", enc(account.token))
         }
+        // The server splits the cap from codec guesses it can't make before a channel opens: it
+        // gave the sound 5 kbps. Stereo AAC at AUDIO_BPS, the picture the rest.
+        url = setQueryParam(url, "AudioBitrate", AUDIO_BPS.toString())
+        url = setQueryParam(url, "VideoBitrate", (bps - AUDIO_BPS).coerceAtLeast(500_000L).toString())
         val lang = audioLanguage?.trim()?.takeIf { it.isNotEmpty() }
         val audioIndex = findAudioStreamIndex(source, lang)
         if (audioIndex != null) {

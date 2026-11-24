@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,8 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,7 +90,10 @@ import net.prototux.aare.media.formatTime
  * Jellyfin video also has its [jellyfinId]: the player asks the server how to play it (as it is,
  * or re-encoded to the bitrate cap) and falls back to [uri].
  */
-data class VideoItem(val uri: String, val title: String, val subtitle: String? = null, val jellyfinId: String? = null)
+data class VideoItem(val uri: String, val title: String, val subtitle: String? = null, val jellyfinId: String? = null, val liveChannelId: String? = null) {
+    /** A Jellyfin Live TV channel: no end, no seeking, no carrying on where it was left. */
+    val live: Boolean get() = liveChannelId != null
+}
 
 /**
  * A video on the car screen, with AARE's own player ([CarVideoPlayer]).
@@ -110,7 +117,12 @@ data class VideoItem(val uri: String, val title: String, val subtitle: String? =
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, settings: Settings, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun VideoPlayerScreen(
+    runtime: CarRuntime, driving: Boolean, item: VideoItem, settings: Settings, onClose: () -> Unit,
+    /** Next (+1) or previous (-1) channel, for live TV picked from a list. */
+    onStep: ((Int) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     // One player per video: it's released when the video closes (below), never reused after that.
     val player = remember(item.uri) { CarVideoPlayer.create(context) }
@@ -144,7 +156,16 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
                 if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
                 if (state == Player.STATE_ENDED) controls = true
             }
-            override fun onPlayerError(e: PlaybackException) { error = e.errorCodeName }
+            override fun onPlayerError(e: PlaybackException) {
+                // Live, paused for long enough that the server dropped what was paused on: back to live.
+                if (item.live && e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    DiagLog.add("car video: fell behind the live stream, back to live")
+                    player.seekToDefaultPosition()
+                    player.prepare()
+                    return
+                }
+                error = e.errorCodeName
+            }
         }
         player.addListener(listener)
         CarPlayerAudio.setActive(true)
@@ -153,7 +174,7 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
         CarVideoPlayer.syncMs = settings.videoSyncMs
         onDispose {
             // Only once it started: a video closed while its stream was still being asked for keeps its place.
-            if (player.currentMediaItem != null) VideosMemory.save(item.uri, player.currentPosition, player.duration, player.playWhenReady, player.playbackState == Player.STATE_ENDED)
+            if (player.currentMediaItem != null && !item.live) VideosMemory.save(item.uri, player.currentPosition, player.duration, player.playWhenReady, player.playbackState == Player.STATE_ENDED)
             player.removeListener(listener)
             player.release()
             CarPlayerAudio.setActive(false)
@@ -166,8 +187,27 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
         var hls = false
         var headers: Map<String, String>? = null
         val id = item.jellyfinId
-        val account = if (id != null) JellyfinAccount.load(settings) else null
-        if (id != null && account != null) {
+        val liveId = item.liveChannelId
+        val account = if (id != null || liveId != null) JellyfinAccount.load(settings) else null
+        if (liveId != null) {
+            if (account == null) { error = context.getString(R.string.videos_jellyfin_not_set_up); return@LaunchedEffect }
+            val client = JellyfinClient(account)
+            headers = client.playbackHeaders()
+            val opened = withContext(Dispatchers.IO) {
+                runCatching { client.openLiveStream(liveId, settings.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
+            }
+            val s = opened.getOrElse { e ->
+                DiagLog.add("car video: Jellyfin couldn't open the channel: ${e.message}")
+                error = if (e is PlainHttpRefused) e.userMessage(context) else e.message ?: e.javaClass.simpleName
+                return@LaunchedEffect
+            }
+            // Closed with the video: an IPTV account often allows only one or two streams at once.
+            encodings[player] = { client.closeLiveStream(s) }
+            url = s.url
+            hls = true
+            LiveTvMemory.played(settings, liveId)
+            DiagLog.add("car video: Jellyfin, ${s.note}")
+        } else if (id != null && account != null) {
             val client = JellyfinClient(account)
             headers = client.playbackHeaders()
             val streamResult = withContext(Dispatchers.IO) {
@@ -204,13 +244,13 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
             val http = SameHostHttpDataSource.Factory(h, java.net.URL(account?.server ?: url), account?.allowLanHttp == true)
             player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(media.build()))
         } else player.setMediaItem(media.build())
-        val resume = VideosMemory.resumeAt(item.uri)
+        val resume = if (item.live) 0L else VideosMemory.resumeAt(item.uri)
         if (resume > 0) {
             player.seekTo(resume)
             DiagLog.add("car video: carrying on from ${formatTime(resume)}")
         }
         player.prepare()
-        player.playWhenReady = VideosMemory.wasPlaying(item.uri)
+        player.playWhenReady = item.live || VideosMemory.wasPlaying(item.uri)
     }
     // A server re-encode ends with the video.
     DisposableEffect(player) {
@@ -234,6 +274,7 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
     }
 
     fun seek(ms: Long) {
+        if (item.live) return
         val d = player.duration
         val to = (player.currentPosition + ms).coerceAtLeast(0L).let { if (d > 0) it.coerceAtMost(d) else it }
         player.seekTo(to)
@@ -290,7 +331,11 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
         // Held back by another app's sound (the keyboard's voice typing can keep it for a minute):
         // play means play, so take the phone's audio focus back instead of toggling.
         if (CarVideoPlayer.heldBack(player)) CarVideoPlayer.retakeFocus(player)
-        else player.playWhenReady = !player.playWhenReady
+        else {
+            // Live: play again means now, not where it was paused.
+            if (item.live && !player.playWhenReady) player.seekToDefaultPosition()
+            player.playWhenReady = !player.playWhenReady
+        }
         pokes++
     }
 
@@ -317,8 +362,8 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
                     KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down && player.playWhenReady) { player.playWhenReady = false; pokes++ }
                     KeyEvent.KEYCODE_MEDIA_REWIND -> if (down) seek(-SEEK_MS)
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (down) seek(SEEK_MS)
-                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) seek(-BIG_SEEK_MS)
-                    KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) seek(BIG_SEEK_MS)
+                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) { if (item.live) onStep?.invoke(-1) else seek(-BIG_SEEK_MS) }
+                    KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) { if (item.live) onStep?.invoke(1) else seek(BIG_SEEK_MS) }
                     else -> return false
                 }
                 return true
@@ -355,7 +400,7 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
         }
         AnimatedVisibility(controls || driving, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Controls(item, playing, position, duration, syncMs, fit, if (zoomPct > 0) zoomPct else fillPct, onZoom = ::zoomBy, onBack = onClose, onPlayPause = ::playPause, onSeek = ::seek, onSync = ::nudgeSync, onFit = ::nextFit,
-                onSeekTo = ::seekTo, onScrub = ::scrub)
+                onSeekTo = ::seekTo, onScrub = ::scrub, onStep = onStep)
         }
     }
 }
@@ -364,7 +409,7 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
 private fun Controls(
     item: VideoItem, playing: Boolean, position: Long, duration: Long, syncMs: Int, fit: VideoFit, zoomShown: Int, onZoom: (Int) -> Unit,
     onBack: () -> Unit, onPlayPause: () -> Unit, onSeek: (Long) -> Unit, onSync: (Int) -> Unit, onFit: () -> Unit,
-    onSeekTo: (Long) -> Unit, onScrub: (Int) -> Unit,
+    onSeekTo: (Long) -> Unit, onScrub: (Int) -> Unit, onStep: ((Int) -> Unit)?,
 ) {
     // Each time the controls come up, the knob starts on play/pause.
     val playFocus = remember { FocusRequester() }
@@ -386,7 +431,12 @@ private fun Controls(
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (item.live) Row(verticalAlignment = Alignment.CenterVertically) {
+                // No progress bar: a channel has no end to scrub to.
+                Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFE53935)))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.live_tv_live), color = Color.White, style = MaterialTheme.typography.labelLarge)
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.labelLarge)
                 SeekBar(position, duration, onSeekTo, onScrub, Modifier.weight(1f).padding(horizontal = 12.dp))
                 Text(if (duration > 0) formatTime(duration) else "--:--", color = Color.White, style = MaterialTheme.typography.labelLarge)
@@ -408,12 +458,15 @@ private fun Controls(
                         CircleButton(Icons.Rounded.Add, stringResource(R.string.video_zoom_in), onClick = { onZoom(1) })
                     }
                 }
-                CircleButton(Icons.Rounded.Replay10, stringResource(R.string.video_back_10), onClick = { onSeek(-SEEK_MS) })
+                // Live: the channels either side instead of seeking (when picked from a list).
+                if (!item.live) CircleButton(Icons.Rounded.Replay10, stringResource(R.string.video_back_10), onClick = { onSeek(-SEEK_MS) })
+                else if (onStep != null) CircleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.live_tv_previous_channel), onClick = { onStep(-1) })
                 Spacer(Modifier.width(24.dp))
                 CircleButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (playing) R.string.video_pause else R.string.video_play),
                     onClick = onPlayPause, filled = true, modifier = Modifier.focusRequester(playFocus))
                 Spacer(Modifier.width(24.dp))
-                CircleButton(Icons.Rounded.Forward10, stringResource(R.string.video_forward_10), onClick = { onSeek(SEEK_MS) })
+                if (!item.live) CircleButton(Icons.Rounded.Forward10, stringResource(R.string.video_forward_10), onClick = { onSeek(SEEK_MS) })
+                else if (onStep != null) CircleButton(Icons.Rounded.SkipNext, stringResource(R.string.live_tv_next_channel), onClick = { onStep(1) })
                 // Sound sync, on the right: earlier, the offset, later.
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     CircleButton(Icons.Rounded.Remove, stringResource(R.string.video_sync_earlier), onClick = { onSync(-SYNC_STEP_MS) })
