@@ -11,9 +11,11 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import net.prototux.aare.DiagAapLog
 import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
 import net.prototux.aare.transport.wireless.WirelessAutoStarter
+import net.prototux.aare.transport.wireless.WirelessConnector
 
 /**
  * A paired head unit offering wireless Android Auto just connected over Bluetooth (or its
@@ -23,9 +25,9 @@ import net.prototux.aare.transport.wireless.WirelessAutoStarter
  * wireless later. So when a paired device connects without it, its services are queried again
  * (as Android Auto does) and the answer is awaited here.
  *
- * Cars the user set up in Settings > Connection > Car connections come first: their trigger is
- * often a plain hands-free radio that advertises nothing, and the session goes to the wireless
- * adapter the user picked.
+ * With the global "open automatically" option (on by default) no car rule is needed: the paired
+ * Android Auto adapter is found by its service, whatever radio it came with. Car rules are only
+ * consulted when that option is off.
  */
 class WirelessReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -38,13 +40,10 @@ class WirelessReceiver : BroadcastReceiver() {
         if (device != null && intent.action == BluetoothDevice.ACTION_ACL_CONNECTED && screenOff(context)) {
             DiagLog.add("wireless: ${nameOf(device)} connected with the screen off")
         }
-        if (device != null) {
-            // A car rule that was switched off is an explicit "never auto-open for this car",
-            // even when the global "any Bluetooth device" option is on.
-            if (settings.carConnections.any { it.matches(device.address) && !it.enabled }) {
-                DiagLog.add("wireless: ${nameOf(device)} has auto-start disabled in its car rule, not opening")
-                return
-            }
+        // Global auto-open: no car rule is needed. Any paired device that publishes the Android
+        // Auto wireless service starts AARE by itself. Car rules are only used when the global
+        // option is off, for someone who deliberately wants per-car control.
+        if (device != null && !settings.autoOpenAnyBluetooth) {
             val car = settings.carConnectionFor(device.address)
             if (car != null) {
                 when (intent.action) {
@@ -90,10 +89,15 @@ class WirelessReceiver : BroadcastReceiver() {
             if (found != null) {
                 start(app, found)
             } else if (Settings(app).autoOpenAnyBluetooth) {
-                // Silent radios/dongles never advertise the Android Auto UUID. For those, dial the
-                // device that just connected; a configured car rule would have matched above.
-                DiagLog.add("wireless: ${nameOf(device)} connected, trying it as a wireless head unit (auto-open any Bluetooth)")
-                ProjectionService.startWireless(app, device.address)
+                // Never dial a plain radio, watch or headphones: only devices advertising Android
+                // Auto are head units. Ask every paired device for its services; the ACTION_UUID
+                // answer comes back to this receiver and starts the one that is a head unit.
+                DiagLog.add("wireless: ${nameOf(device)} connected, looking for an Android Auto head unit among paired devices")
+                runCatching {
+                    val connector = WirelessConnector(app, DiagAapLog)
+                    val headUnits = connector.findHeadUnits(refresh = true)
+                    headUnits.firstOrNull()?.let { start(app, it) }
+                }
             } else {
                 DiagLog.add("wireless: ${nameOf(device)} connected over Bluetooth but doesn't offer Android Auto wireless")
             }

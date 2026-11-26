@@ -501,18 +501,20 @@ class ProjectionService : Service() {
         val connector = WirelessConnector(this, DiagAapLog)
         if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
         val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList()).firstOrNull()
-        // A radio such as BT_OPEL advertises no Android Auto UUID, so findConnectedHeadUnits()
-        // can't see it. The car rule says which adapter to dial when that radio is connected.
-        val car = settings.carConnections.firstOrNull { it.enabled && isBluetoothConnected(it.trigger) }
-        // Universal auto-open: a silent radio/dongle advertises nothing, but it is still an active
-        // A2DP output. Try it as a head unit when no rule or Android Auto UUID identified a car.
-        val a2dpTarget = if (settings.autoOpenAnyBluetooth) connectedA2dpAddresses().firstOrNull { mac ->
-            // A rule switched off means "don't auto-open for this car", overriding the global option.
-            settings.carConnections.none { it.matches(mac) && !it.enabled }
-        } else null
-        val target = device?.address ?: car?.address ?: a2dpTarget
+        // Global auto-open does not use car rules: any paired device that advertises the Android
+        // Auto wireless service is a valid head unit. Rules are only consulted when the global
+        // option is off, for someone who deliberately wants per-car control.
+        val car = if (settings.autoOpenAnyBluetooth) null
+            else settings.carConnections.firstOrNull { it.enabled && isBluetoothConnected(it.trigger) }
+        val target = device?.address ?: car?.address
         if (target == null) {
-            log("wireless: no Android Auto car, configured car trigger or A2DP device connected over Bluetooth to probe")
+            // Nothing advertises Android Auto yet. Many dongles publish their services only after
+            // the phone has asked; refresh them all. The ACTION_UUID answer is handled by
+            // WirelessReceiver, which starts the session without any rule.
+            if (settings.autoOpenAnyBluetooth) {
+                log("wireless: no head unit connected yet; refreshing services of paired devices")
+                runCatching { connector.findHeadUnits(refresh = true) }
+            }
             scheduleIdleStop()
             return
         }
@@ -558,14 +560,6 @@ class ProjectionService : Service() {
             main.postDelayed({ if (idle()) stopEverything() }, 3_000)
         }, CAR_LEFT_GRACE_MS)
     }
-
-    /** Connected Bluetooth A2DP outputs, for universal auto-open on a silent car radio. */
-    @android.annotation.SuppressLint("MissingPermission")
-    private fun connectedA2dpAddresses(): List<String> = runCatching {
-        (getSystemService(android.bluetooth.BluetoothManager::class.java)
-            ?.getConnectedDevices(android.bluetooth.BluetoothProfile.A2DP) ?: emptyList())
-            .map { it.address }
-    }.getOrDefault(emptyList())
 
     /** The Bluetooth stack's link state for [address], false if it can't be read. */
     private fun isBluetoothConnected(address: String): Boolean {

@@ -56,7 +56,7 @@
     <string name="setup_toggle_wireless_title">Sem fios</string>
     <string name="setup_toggle_wireless_subtitle">Ligar a carros emparelhados por Wi-Fi quando entram no alcance do Bluetooth</string>
     <string name="setup_toggle_auto_open_bt_title">Abrir automaticamente em qualquer carro</string>
-    <string name="setup_toggle_auto_open_bt_subtitle">Tenta ligar a qualquer dispositivo Bluetooth emparelhado que se ligue, mesmo que não anuncie Android Auto. As regras de carro configuradas continuam a ter prioridade.</string>
+    <string name="setup_toggle_auto_open_bt_subtitle">Arranca automaticamente com qualquer dispositivo emparelhado que anuncie Android Auto sem fios. Não é precisa nenhuma regra por carro. Desliga apenas se quiser usar regras por carro.</string>
     <string name="setup_choice_wireless_compat">Compatibilidade sem fios</string>
     <string name="setup_choice_wireless_compat_auto">Automático</string>
     <string name="setup_choice_wireless_compat_builtin">Integrada</string>
@@ -85,7 +85,7 @@
     <string name="setup_car_last_connected">Última ligação: %1$s</string>
     <string name="setup_action_forget">Esquecer</string>
     <string name="setup_section_car_links">Ligações por carro</string>
-    <string name="setup_car_links_hint">Arranque automático por carro. Escolha o Bluetooth do rádio (gatilho) e o dispositivo Android Auto sem fios (alvo, ou "o mesmo dispositivo" se for uma só unidade). O interruptor desliga o arranque automático desse carro mesmo com "Abrir automaticamente em qualquer carro" ligado. O modo sem fios tem de estar ligado.</string>
+    <string name="setup_car_links_hint">Opcional: só é preciso quando "Abrir automaticamente em qualquer carro" está desligado. Escolha o Bluetooth do rádio (gatilho) e o dispositivo Android Auto sem fios (alvo, ou "o mesmo dispositivo" se for uma só unidade). O modo sem fios tem de estar ligado.</string>
     <string name="setup_car_links_empty">Ainda não há carros configurados.</string>
     <string name="setup_car_links_add">Adicionar carro</string>
     <string name="setup_car_links_edit">Editar carro</string>

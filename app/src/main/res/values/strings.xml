@@ -205,7 +205,7 @@
     <string name="setup_toggle_wireless_title">Wireless</string>
     <string name="setup_toggle_wireless_subtitle">Connect to paired cars over Wi-Fi when they come into Bluetooth range</string>
     <string name="setup_toggle_auto_open_bt_title">Open automatically for any car</string>
-    <string name="setup_toggle_auto_open_bt_subtitle">Try any paired Bluetooth device that connects, even if it does not announce Android Auto. Configured car rules still take priority.</string>
+    <string name="setup_toggle_auto_open_bt_subtitle">Start automatically for any paired device that publishes wireless Android Auto. No per-car rule is needed. Turn it off only to use car rules instead.</string>
     <string name="setup_choice_wireless_compat">Wireless compatibility</string>
     <string name="setup_choice_wireless_compat_auto">Auto</string>
     <string name="setup_choice_wireless_compat_builtin">Built-in</string>
@@ -258,7 +258,7 @@
     <string name="setup_car_last_connected">Last connected %1$s</string>
     <string name="setup_action_forget">Forget</string>
     <string name="setup_section_car_links">Car connections</string>
-    <string name="setup_car_links_hint">Per-car automatic start. Pick the radio\'s Bluetooth (trigger) and the wireless Android Auto device (target, or "same device" if it is one unit). The switch turns auto-start off for that car even when "Open automatically for any car" is on. Wireless must be on.</string>
+    <string name="setup_car_links_hint">Optional: only needed when global auto-open is off. Pick the radio\'s Bluetooth (trigger) and the wireless Android Auto device (target, or "same device" if it is one unit). Wireless must be on.</string>
     <string name="setup_car_links_empty">No cars set up yet.</string>
     <string name="setup_car_links_add">Add car</string>
     <string name="setup_car_links_edit">Edit car</string>
