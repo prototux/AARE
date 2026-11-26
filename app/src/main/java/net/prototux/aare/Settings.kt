@@ -59,6 +59,15 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("wireless", v) }
 
     /**
+     * Try to open AARE for any bonded Bluetooth device that connects, not just for cars listed in
+     * [carConnections] or head units advertising wireless Android Auto. Needed for cars whose radio
+     * or adapter is silent until the phone dials it. Configured car rules always win.
+     */
+    var autoOpenAnyBluetooth: Boolean
+        get() = prefs.getBoolean("auto_open_any_bt", true)
+        set(v) = prefs.edit { putBoolean("auto_open_any_bt", v) }
+
+    /**
      * Cars the user set up (see [CarConnection]): when the phone connects to the car's radio over
      * Bluetooth, start a wireless session to its Android Auto adapter. Stored as JSON in the
      * prefs; the settings screen picks the addresses from the phone's paired devices.

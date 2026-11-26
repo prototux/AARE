@@ -81,8 +81,16 @@ class WirelessReceiver : BroadcastReceiver() {
             done = true
             main.removeCallbacksAndMessages(null)
             runCatching { app.unregisterReceiver(answer) }
-            if (found != null) start(app, found)
-            else DiagLog.add("wireless: ${nameOf(device)} connected over Bluetooth but doesn't offer Android Auto wireless")
+            if (found != null) {
+                start(app, found)
+            } else if (Settings(app).autoOpenAnyBluetooth) {
+                // Silent radios/dongles never advertise the Android Auto UUID. For those, dial the
+                // device that just connected; a configured car rule would have matched above.
+                DiagLog.add("wireless: ${nameOf(device)} connected, trying it as a wireless head unit (auto-open any Bluetooth)")
+                ProjectionService.startWireless(app, device.address)
+            } else {
+                DiagLog.add("wireless: ${nameOf(device)} connected over Bluetooth but doesn't offer Android Auto wireless")
+            }
             pending.finish()
         }
         answer = object : BroadcastReceiver() {

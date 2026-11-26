@@ -623,6 +623,7 @@ private fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
 @Composable
 private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var wireless by remember { mutableStateOf(settings.wireless) }
+    var autoOpenAnyBluetooth by remember { mutableStateOf(settings.autoOpenAnyBluetooth) }
     var wirelessCompat by remember { mutableStateOf(settings.wirelessCompatibility) }
     var checkUpdates by remember { mutableStateOf(settings.checkUpdates) }
     // What "Check now" found, shown next to it; [checking] while it asks.
@@ -660,6 +661,9 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                 ), wirelessCompat) { wirelessCompat = it; settings.wirelessCompatibility = it }
                 Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
+            }
+            Toggle(stringResource(R.string.setup_toggle_auto_open_bt_title), stringResource(R.string.setup_toggle_auto_open_bt_subtitle), autoOpenAnyBluetooth) {
+                autoOpenAnyBluetooth = it; settings.autoOpenAnyBluetooth = it
             }
             Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
             Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker) {

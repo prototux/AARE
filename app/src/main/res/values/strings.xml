@@ -204,6 +204,8 @@
     <string name="setup_section_connecting">Connecting</string>
     <string name="setup_toggle_wireless_title">Wireless</string>
     <string name="setup_toggle_wireless_subtitle">Connect to paired cars over Wi-Fi when they come into Bluetooth range</string>
+    <string name="setup_toggle_auto_open_bt_title">Open automatically for any car</string>
+    <string name="setup_toggle_auto_open_bt_subtitle">Try any paired Bluetooth device that connects, even if it does not announce Android Auto. Configured car rules still take priority.</string>
     <string name="setup_choice_wireless_compat">Wireless compatibility</string>
     <string name="setup_choice_wireless_compat_auto">Auto</string>
     <string name="setup_choice_wireless_compat_builtin">Built-in</string>
