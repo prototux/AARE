@@ -53,7 +53,8 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 /**
  * Phone calls over whatever is on the car screen, like Android Auto: a big card with Answer and
  * Decline while it rings, then a small strip with the caller, the duration and Hang up. Tapping
- * the strip opens the Phone app.
+ * the strip opens the Phone app. Not while a phone card is on the dashboard: it shows the call
+ * itself (in every car-screen layout, Dock and Classic too).
  */
 @Composable
 internal fun CallOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {

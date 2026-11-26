@@ -162,7 +162,8 @@ and portrait, and one arrangement can't suit them all. Saved layouts answer that
 screen: several layouts per car, to switch between.
 
 - A layout is a split tree (`DashNode`: rows and columns of cards, each split with its weights), made
-  in the layout editor on the car (Settings, *Personalize layout*): resize by dragging a divider (or
+  in the layout editor on the car (Settings, *Personalize layout*) or on the phone (Car screen,
+  Dashboard layout: Custom), which draws the car's screen to scale: resize by dragging a divider (or
   grabbing it with the knob and turning), swap, add and remove cards, *hide when empty* per card.
 - Layouts are saved per head unit (`HeadUnitKey`: its name and screen size in dp), several per car,
   named, one of them active (`DashLayoutStore`, the `dashboard_layouts` setting, in the backup). A
