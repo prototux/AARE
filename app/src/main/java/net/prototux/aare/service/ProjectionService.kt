@@ -61,6 +61,7 @@ import net.prototux.aare.transport.LocalSocketTransport
 import net.prototux.aare.transport.TcpServer
 import net.prototux.aare.transport.UsbAccessoryTransport
 import net.prototux.aare.transport.UsbReattach
+import net.prototux.aare.audio.A2dpGuard
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.transport.wireless.CarCompanion
@@ -132,6 +133,9 @@ class ProjectionService : Service() {
     /** Kept in a field: SharedPreferences holds its listeners weakly. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "wireless" && !settings.wireless) wirelessTurnedOff()
+        if (key == "a2dp_guard") {
+            if (settings.a2dpGuard) A2dpGuard.start(scope, this, ::log) else A2dpGuard.stop()
+        }
     }
     /** Reconnecting a wireless link that dropped mid-drive ([reconnectWireless]). */
     private var reconnectJob: Job? = null
@@ -154,6 +158,7 @@ class ProjectionService : Service() {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        if (settings.a2dpGuard) A2dpGuard.start(scope, this, ::log)
         certs = CertificateStore(this)
         media = MediaHub(this, scope)
         // No session runs yet: undo a Do Not Disturb left on by a drive that crashed, now rather than at the next drive.
@@ -190,6 +195,7 @@ class ProjectionService : Service() {
         main.removeCallbacksAndMessages(null)
         wirelessJob?.cancel()
         reconnectJob?.cancel()
+        A2dpGuard.stop()
         unwatchBluetooth()
         usbPermissionReceiver?.let { runCatching { unregisterReceiver(it) } }
         usbPermissionReceiver = null

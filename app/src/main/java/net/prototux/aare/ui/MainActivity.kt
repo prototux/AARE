@@ -1328,6 +1328,7 @@ private fun decodeWallpaper(context: android.content.Context, uri: Uri, maxPx: I
 private fun AudioSettings(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit) {
     val ctx = LocalContext.current
     var enabled by remember { mutableStateOf(settings.carAudio) }
+    var a2dpGuard by remember { mutableStateOf(settings.a2dpGuard) }
     var carMic by remember { mutableStateOf(settings.carMicForPhoneApps) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == android.app.Activity.RESULT_OK && r.data != null) ProjectionService.giveAudioConsent(ctx, r.resultCode, r.data!!)
@@ -1358,6 +1359,9 @@ private fun AudioSettings(settings: Settings, state: ProjectionService.State, re
         Section(stringResource(R.string.audio_settings_title)) {
             Toggle(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), enabled) {
                 enabled = it; settings.carAudio = it
+            }
+            Toggle(stringResource(R.string.audio_a2dp_guard_title), stringResource(R.string.audio_a2dp_guard_subtitle), a2dpGuard) {
+                a2dpGuard = it; settings.a2dpGuard = it
             }
             Spacer(Modifier.height(4.dp))
             Text(best?.let { stringResource(R.string.audio_using_method, stringResource(it.title)) } ?: stringResource(R.string.audio_no_method),

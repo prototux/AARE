@@ -307,6 +307,8 @@
     <string name="audio_page_subtitle">Como o som do telemóvel chega ao carro</string>
     <string name="audio_toggle_enable_title">Áudio do telemóvel no carro</string>
     <string name="audio_toggle_enable_subtitle">Música, podcasts, o assistente e, dependendo do método, a voz de navegação</string>
+    <string name="audio_a2dp_guard_title">Manter áudio Bluetooth ligado</string>
+    <string name="audio_a2dp_guard_subtitle">Impede que outras apps passem o som para o altifalante durante a viagem; música e voz de navegação continuam juntas no carro</string>
     <string name="audio_using_method">A utilizar: %1$s</string>
     <string name="audio_no_method">Ainda nenhum método configurado: escolha um abaixo.</string>
     <string name="audio_section_methods">Métodos, por ordem de preferência</string>

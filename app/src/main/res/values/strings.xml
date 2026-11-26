@@ -503,6 +503,8 @@
     <string name="audio_page_subtitle">How the phone\'s sound reaches the car</string>
     <string name="audio_toggle_enable_title">Phone audio in the car</string>
     <string name="audio_toggle_enable_subtitle">Music, podcasts, the assistant and, depending on the method, navigation voice</string>
+    <string name="audio_a2dp_guard_title">Keep Bluetooth audio on</string>
+    <string name="audio_a2dp_guard_subtitle">Other apps cannot silently switch the phone back to the speaker while driving; music and navigation voice stay together in the car</string>
     <string name="audio_using_method">Using: %1$s</string>
     <string name="audio_no_method">No method is set up yet: choose one below.</string>
     <string name="audio_section_methods">Methods, best first</string>

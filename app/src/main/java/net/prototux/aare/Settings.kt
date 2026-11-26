@@ -324,6 +324,15 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("car_audio", v) }
 
     /**
+     * Keep FOR_MEDIA on Bluetooth while AARE runs, even if another app calls
+     * setBluetoothA2dpOn(false). Needed when the phone's music/radio app and navigation voice
+     * should both be heard in the car at the same time (see A2dpGuard).
+     */
+    var a2dpGuard: Boolean
+        get() = prefs.getBoolean("a2dp_guard", true)
+        set(v) = prefs.edit { putBoolean("a2dp_guard", v) }
+
+    /**
      * The phone's own Bluetooth MAC, for the car's in-session pairing handshake. Android hides it
      * from apps on most devices, and some head units withhold the projected screen until they know
      * which phone is connected, so the user can set it (Settings > About phone > Status). Empty: try
