@@ -113,6 +113,14 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theDashboardLayoutsMove() {
+        val layouts = """{"v":1,"hus":[{"hu":"Mazda","w":1706,"h":640,"layouts":[{"id":"demo","name":"Demo!","root":{"t":"l","id":"map","c":"map"}}],"active":"demo"}]}"""
+        val back = SettingsBackup.import(JSONObject(SettingsBackup.export(mapOf("dashboard_layouts" to layouts)).toString()))
+        assertEquals(layouts, back.values["dashboard_layouts"])
+        assertTrue(back.skipped.isEmpty())
+    }
+
+    @Test
     fun unknownKeysAreSkipped() {
         val restored = SettingsBackup.import(
             file(JSONObject().put("instance_id", entry("s", "not-mine")).put("no_such_setting", entry("b", true)).put("wireless", entry("b", true))),

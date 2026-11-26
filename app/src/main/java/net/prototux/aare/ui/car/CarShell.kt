@@ -62,6 +62,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +104,7 @@ import net.prototux.aare.host.templates.CarKeyboard
 import net.prototux.aare.host.templates.CarTextField
 import net.prototux.aare.host.templates.KeyboardMode
 import net.prototux.aare.host.templates.KeyboardSink
+import kotlin.math.roundToInt
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.CarTheme
@@ -541,66 +544,68 @@ internal fun Dashboard(
     // Whether the OBD2 adapter is reading (the car card), without redrawing the dashboard on every reading.
     val obdReading by remember { net.prototux.aare.obdapp.ObdApp.snapshot.map { it.readings != null }.distinctUntilChanged() }.collectAsState(false)
     // The map and the music always have something to show (a "where to?", "nothing playing").
-    val shown: (DashCard) -> Boolean = { card ->
-        when (card) {
-            DashCard.MAP, DashCard.MEDIA -> true
-            DashCard.CALENDAR -> state.nextEvents.isNotEmpty()
-            DashCard.NOTIFICATION -> state.history.isNotEmpty()
-            DashCard.WEATHER -> state.weather != null
-            DashCard.HOME -> !state.home.isEmpty
-            DashCard.CAR -> obdReading
+    val hasContent: (String) -> Boolean = { id ->
+        when (id) {
+            DashCard.MAP.id, DashCard.MEDIA.id -> true
+            DashCard.CALENDAR.id -> state.nextEvents.isNotEmpty()
+            DashCard.NOTIFICATION.id -> state.history.isNotEmpty()
+            DashCard.WEATHER.id -> state.weather != null
+            DashCard.HOME.id -> !state.home.isEmpty
+            DashCard.CAR.id -> obdReading
+            else -> false
         }
     }
-    // Keyed by card, so reordering moves a card instead of re-creating it: the map card keeps the
-    // navigation app's surface (when it stays in the same row or column).
-    val slot: @Composable (DashCard, Modifier, Boolean) -> Unit = { card, m, compact -> key(card) { DashSlot(card, state, actions, navMap, m, compact) } }
-    // The user's cards in order (Settings > Dashboard), as many as the screen has room for: the
-    // first gets the big space, or the map wherever it is with Map always big.
+    val known: (String) -> Boolean = { id -> DashCard.entries.any { it.id == id } }
     BoxWithConstraints(modifier) {
-        val narrow = maxWidth < 560.dp
-        if (maxHeight > maxWidth * 1.2f && maxHeight >= 700.dp) {
-            // portrait screens (720x1280, 1080x1920…): the cards stacked, the first two sharing the height
-            val layout = dashboardLayout(state.dashboardCards, 3, state.dashboardMapBig, shown)
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                layout.cards.forEachIndexed { i, card ->
-                    slot(card, when (layout.rank(i)) {
-                        0 -> Modifier.weight(1.6f).fillMaxWidth()
-                        1 -> Modifier.weight(1f).fillMaxWidth()
-                        else -> Modifier.fillMaxWidth().height(180.dp)
-                    }, false)
-                }
-            }
-        } else if (narrow) {
-            // small screens: one big card, the other as a strip
-            val layout = dashboardLayout(state.dashboardCards, 2, state.dashboardMapBig, shown)
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                layout.cards.forEachIndexed { i, card ->
-                    val rank = layout.rank(i)
-                    slot(card, if (rank == 0) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(112.dp), rank > 0)
-                }
-            }
-        } else if (maxWidth > maxHeight * 2.1f) {
-            // very wide screens (1920x720, 2560x720…): three cards side by side, like Android Auto's
-            val layout = dashboardLayout(state.dashboardCards, 3, state.dashboardMapBig, shown)
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gutter)) {
-                layout.cards.forEachIndexed { i, card ->
-                    slot(card, Modifier.weight(when (layout.rank(i)) { 0 -> 1.6f; 1 -> 1f; else -> 0.9f }).fillMaxHeight(), false)
-                }
-            }
-        } else {
-            // the big card, and the others stacked beside it, the first of them taller
-            val layout = dashboardLayout(state.dashboardCards, 3, state.dashboardMapBig, shown)
-            val cards = layout.cards
-            val bigSlot: @Composable RowScope.() -> Unit = { slot(cards[layout.big], Modifier.weight(1.65f).fillMaxHeight(), false) }
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gutter)) {
-                if (layout.bigFirst) bigSlot()
-                if (cards.size > 1) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                    cards.filterIndexed { i, _ -> i != layout.big }.forEachIndexed { i, card ->
-                        slot(card, Modifier.weight(if (i == 0 && cards.size > 2) 1.3f else 1f).fillMaxWidth(), false)
+        val w = maxWidth.value
+        val h = maxHeight.value
+        val key = state.headUnitKey
+        // The phone's layout editor draws at this size: the screen minus the rail and margins.
+        if (key != null) LaunchedEffect(key, w.roundToInt(), h.roundToInt()) {
+            val next = state.dashLayouts.rememberContentSize(key, w.roundToInt(), h.roundToInt())
+            if (next !== state.dashLayouts) actions.saveDashLayouts(next.toJson())
+        }
+        // The layout editor (opened from the car's settings) lays its controls over the same cards.
+        val editor = if (state.editingLayout && key != null) rememberDashEditor(state, actions, key, w, h, gutter.value, hasContent) else null
+        // The layout made for this car in the layout editor, if any and it still fits, every card in
+        // its place (one with nothing to show says so: the user put it there); otherwise
+        // the automatic one: the screen's shape decides, the user's cards in order (Settings >
+        // Dashboard), as many as there is room for, the first getting the big space.
+        val automatic = defaultDashLayout(w, h, gutter.value, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
+        val resolved = editor?.tree
+            ?: if (key == null || !state.dashboardCustom) automatic
+            else state.dashLayouts.resolveLayout(key, w, h, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
+                emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig).root
+        // A card set to hide when empty that always shows a little (the phone, between calls) shrinks to a strip
+        // instead. Not in the editor, which shows every card at its size.
+        val minimized = if (editor != null) emptySet() else resolved.leaves()
+            .filter { it.hideWhenEmpty && it.cardId in MINIMIZING_CARDS && state.call == null }.mapTo(HashSet()) { it.id }
+        val tree = minimizeLeaves(resolved, minimized, w, h, gutter.value)
+        val geometry = remember(tree, w, h, gutter) { layoutGeometry(tree, w, h, gutter.value) }
+        val primaryMap = tree.leaves().firstOrNull { it.cardId == DashCard.MAP.id }?.id
+        // A saved layout's cards fit their text and controls to any size (see LocalDashFit). The
+        // automatic layout draws them exactly as before the editor, a small screen's strip compact.
+        val fit = editor != null || tree != automatic
+        val strip = !fit && dashboardLayout(w, h, gutter.value) == DashLayout.NARROW && geometry.leaves.size > 1
+        val big = geometry.leaves.maxByOrNull { it.rect.width * it.rect.height }?.leaf?.id
+        Box(Modifier.fillMaxSize().onFocusChanged { editor?.dashFocused = it.hasFocus }) {
+            // All the cards side by side under one parent, keyed by card, the same with or without the
+            // editor: moving or resizing one, or opening the editor, doesn't re-create it, so the map
+            // card keeps the navigation app's surface.
+            geometry.leaves.forEachIndexed { i, (leaf, rect) ->
+                key(leaf.id) {
+                    Box(Modifier.offset(rect.left.dp, rect.top.dp).size(rect.width.dp, rect.height.dp).editorDrag(editor, leaf.id)) {
+                        CompositionLocalProvider(LocalDashEditing provides (editor != null), LocalDashFit provides fit) {
+                            // A strip too low for the full card (a small screen's second card) gets the compact one.
+                            val compact = if (fit) rect.height < 140f else strip && leaf.id != big
+                            if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
+                        }
+                        if (editor != null) EditorVeil(editor, leaf, i, rect, geometry)
                     }
                 }
-                if (!layout.bigFirst) bigSlot()
             }
+            if (editor != null) EditorOverlay(editor, geometry)
         }
     }
 }
@@ -608,15 +613,23 @@ internal fun Dashboard(
 /** One dashboard card in its slot ([modifier] sizes it); [compact] for a thin strip. */
 @Composable
 private fun DashSlot(
-    card: DashCard,
+    cardId: String,
+    /** The first map card: it shows the navigation app (there is one map surface); another shows a plain tile. */
+    primaryMap: Boolean,
     state: CarUiState,
     actions: CarActions,
     navMap: @Composable (CarAppEntry, Modifier) -> Unit,
     modifier: Modifier,
     compact: Boolean,
 ) {
-    when (card) {
-        DashCard.MAP -> NavCard(state, actions, navMap, modifier)
+    when (DashCard.entries.firstOrNull { it.id == cardId }) {
+        null -> Unit
+        DashCard.MAP -> if (primaryMap) NavCard(state, actions, navMap, modifier) else Card(modifier, onClick = { state.app(state.activeNavAppId)?.let(actions::openApp) }) {
+            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.dash_layout_map_elsewhere), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         DashCard.MEDIA -> MediaCard(state, actions, compact = compact, modifier = modifier)
         DashCard.CALENDAR -> state.nextEvents.takeIf { it.isNotEmpty() }?.let { events -> Card(modifier) { CalendarAgendaCard(events, actions::navigateTo, Modifier.fillMaxSize()) } }
         DashCard.NOTIFICATION -> state.history.firstOrNull()?.let { latest ->
@@ -637,8 +650,36 @@ private fun DashSlot(
     }
 }
 
+/** True inside the layout editor: the cards are shown but not used, so they aren't knob panes. */
+internal val LocalDashEditing = staticCompositionLocalOf { false }
+
+/**
+ * True on a saved layout (and in the editor), where a card can be any size: its text shrinks to
+ * fit and a narrow card tightens up. False on the automatic layout, which draws the cards exactly
+ * as it always has.
+ */
+internal val LocalDashFit = staticCompositionLocalOf { false }
+
+/**
+ * A card with nothing to show now (no event, no notification): in the layout editor, so it can be
+ * moved; and on a saved layout where every card is empty, so the dashboard isn't blank.
+ */
 @Composable
-private fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
+    // Some cards say why they're empty; the rest say there's nothing now.
+    val message = when (cardId) {
+        DashCard.CAR.id -> R.string.dash_car_none
+        else -> R.string.common_nothing_to_show
+    }
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        FitText(stringResource(cardLabel(cardId)), MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, minSize = 12.sp)
+        FitText(stringResource(message), MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center, minSize = 11.sp, maxLines = 3)
+    }
+}
+
+@Composable
+internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val r = LocalCarDimens.current.cardRadius
     val border = LocalCarTheme.current.cardBorder
     Box(
@@ -771,19 +812,23 @@ fun AppIcon(app: CarAppEntry, sizeDp: Int) {
 private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, modifier: Modifier) {
     val np = state.nowPlaying
     val media = state.app(np?.appId ?: state.activeMediaAppId)
-    Card(modifier, onClick = { media?.let(actions::openApp) ?: actions.openLauncher() }) {
+    Card(modifier, onClick = { media?.let(actions::openApp) ?: actions.openLauncher() }) { BoxWithConstraints(Modifier.fillMaxSize()) {
+        // A narrow card (a saved layout): less padding, smaller art and buttons, so three always fit.
+        val narrow = LocalDashFit.current && !compact && maxWidth < 280.dp
+        val pad = if (narrow) 14.dp else 24.dp
+        val touch = LocalCarDimens.current.touchTarget
+        val buttonSize = if (LocalDashFit.current) minOf(touch, (maxWidth - pad * 2) / 3) else touch
         if (np?.art != null && !compact) {
             Image(np.art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.35f)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer))))
         }
         val content: @Composable () -> Unit = {
             if (np != null) {
-                Text(np.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(np.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CardText(np.title, MaterialTheme.typography.titleMedium, minSize = 12.sp)
+                CardText(np.subtitle, MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp)
             } else {
-                Text(media?.label ?: stringResource(R.string.media_fallback_label), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.media_nothing_playing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CardText(media?.label ?: stringResource(R.string.media_fallback_label), MaterialTheme.typography.titleMedium, minSize = 12.sp, ellipsis = false)
+                CardText(stringResource(R.string.media_nothing_playing), MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp, ellipsis = false)
             }
         }
         if (compact) {
@@ -794,15 +839,15 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                 MediaButtons(np, actions)
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(24.dp)) {
+            Column(Modifier.fillMaxSize().padding(pad)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Art(np, 72)
-                    Spacer(Modifier.width(16.dp))
-                    if (media != null) AppIcon(media, 28)
+                    Art(np, if (narrow) 56 else 72)
+                    Spacer(Modifier.width(if (narrow) 10.dp else 16.dp))
+                    if (media != null) AppIcon(media, if (narrow) 24 else 28)
                 }
                 Spacer(Modifier.weight(1f))
                 content()
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (narrow) 8.dp else 12.dp))
                 if (np != null && np.durationMs > 0) {
                     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
                     LaunchedEffect(np.playing, np.updatedAtMs) {
@@ -816,12 +861,12 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                         progress = { mediaProgress(np.positionMs, np.durationMs, np.playing, np.updatedAtMs, now) },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (narrow) 8.dp else 12.dp))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { MediaButtons(np, actions) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { MediaButtons(np, actions, buttonSize) }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -837,19 +882,20 @@ private fun Art(np: NowPlaying?, sizeDp: Int) {
 }
 
 @Composable
-private fun MediaButtons(np: NowPlaying?, actions: CarActions) {
-    RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
-    RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true) { actions.mediaPlayPause() }
-    RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false) { actions.mediaNext() }
+private fun MediaButtons(np: NowPlaying?, actions: CarActions, size: Dp = LocalCarDimens.current.touchTarget) {
+    RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false, size = size) { actions.mediaPrevious() }
+    RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true, size = size) { actions.mediaPlayPause() }
+    RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false, size = size) { actions.mediaNext() }
 }
 
 @Composable
-fun RoundIcon(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {
+fun RoundIcon(icon: ImageVector, label: String, filled: Boolean, size: Dp = LocalCarDimens.current.touchTarget, onClick: () -> Unit) {
     val d = LocalCarDimens.current
     val bg = if (filled) MaterialTheme.colorScheme.primary else Color.Transparent
     val fg = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    Box(Modifier.size(d.touchTarget).clip(CircleShape).background(bg).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, label, tint = fg, modifier = Modifier.size(d.iconSize))
+    val iconSize = if (size >= d.touchTarget) d.iconSize else d.iconSize * (size / d.touchTarget)
+    Box(Modifier.size(size).clip(CircleShape).background(bg).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = fg, modifier = Modifier.size(iconSize))
     }
 }
 

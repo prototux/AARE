@@ -291,6 +291,23 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_map_big", false)
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
+    /**
+     * The dashboard layouts made in the layout editor, per remembered head unit (`DashLayoutStore`
+     * as JSON). Without one, a head unit gets the automatic layout from [dashboardCards].
+     */
+    var dashboardLayouts: String?
+        get() = prefs.getString("dashboard_layouts", null)
+        set(v) = prefs.edit { putString("dashboard_layouts", v) }
+
+    /**
+     * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
+     * Unset (before this switch existed): custom when a car already has a chosen layout.
+     */
+    var dashboardCustom: Boolean
+        get() = if (prefs.contains("dashboard_custom")) prefs.getBoolean("dashboard_custom", false)
+            else net.prototux.aare.ui.car.DashLayoutStore.fromJson(dashboardLayouts).hasActiveLayout()
+        set(v) = prefs.edit { putBoolean("dashboard_custom", v) }
+
     /** Car screen colors: follow the car's day/night signal ([THEME_AUTO]), or always [THEME_DARK] / [THEME_LIGHT]. */
     var carTheme: String
         get() = prefs.getString("car_theme", THEME_AUTO) ?: THEME_AUTO
