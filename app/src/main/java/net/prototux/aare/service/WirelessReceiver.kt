@@ -39,6 +39,12 @@ class WirelessReceiver : BroadcastReceiver() {
             DiagLog.add("wireless: ${nameOf(device)} connected with the screen off")
         }
         if (device != null) {
+            // A car rule that was switched off is an explicit "never auto-open for this car",
+            // even when the global "any Bluetooth device" option is on.
+            if (settings.carConnections.any { it.matches(device.address) && !it.enabled }) {
+                DiagLog.add("wireless: ${nameOf(device)} has auto-start disabled in its car rule, not opening")
+                return
+            }
             val car = settings.carConnectionFor(device.address)
             if (car != null) {
                 when (intent.action) {

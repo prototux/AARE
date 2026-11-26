@@ -85,7 +85,7 @@
     <string name="setup_car_last_connected">Última ligação: %1$s</string>
     <string name="setup_action_forget">Esquecer</string>
     <string name="setup_section_car_links">Ligações por carro</string>
-    <string name="setup_car_links_hint">Quando o telemóvel se liga ao Bluetooth de um carro, inicia o Android Auto no respetivo adaptador sem fios. Escolha os dois dispositivos a partir dos emparelhados: o telemóvel pode ficar no bolso. O modo sem fios tem de estar ligado.</string>
+    <string name="setup_car_links_hint">Arranque automático por carro. Escolha o Bluetooth do rádio (gatilho) e o dispositivo Android Auto sem fios (alvo, ou "o mesmo dispositivo" se for uma só unidade). O interruptor desliga o arranque automático desse carro mesmo com "Abrir automaticamente em qualquer carro" ligado. O modo sem fios tem de estar ligado.</string>
     <string name="setup_car_links_empty">Ainda não há carros configurados.</string>
     <string name="setup_car_links_add">Adicionar carro</string>
     <string name="setup_car_links_edit">Editar carro</string>

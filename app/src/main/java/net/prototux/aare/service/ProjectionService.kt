@@ -506,7 +506,10 @@ class ProjectionService : Service() {
         val car = settings.carConnections.firstOrNull { it.enabled && isBluetoothConnected(it.trigger) }
         // Universal auto-open: a silent radio/dongle advertises nothing, but it is still an active
         // A2DP output. Try it as a head unit when no rule or Android Auto UUID identified a car.
-        val a2dpTarget = if (settings.autoOpenAnyBluetooth) connectedA2dpAddresses().firstOrNull() else null
+        val a2dpTarget = if (settings.autoOpenAnyBluetooth) connectedA2dpAddresses().firstOrNull { mac ->
+            // A rule switched off means "don't auto-open for this car", overriding the global option.
+            settings.carConnections.none { it.matches(mac) && !it.enabled }
+        } else null
         val target = device?.address ?: car?.address ?: a2dpTarget
         if (target == null) {
             log("wireless: no Android Auto car, configured car trigger or A2DP device connected over Bluetooth to probe")

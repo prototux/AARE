@@ -258,7 +258,7 @@
     <string name="setup_car_last_connected">Last connected %1$s</string>
     <string name="setup_action_forget">Forget</string>
     <string name="setup_section_car_links">Car connections</string>
-    <string name="setup_car_links_hint">When the phone connects to a car\'s Bluetooth, start Android Auto on its wireless adapter. Pick both from the phone\'s paired devices: the phone can stay in your pocket. Wireless must be on.</string>
+    <string name="setup_car_links_hint">Per-car automatic start. Pick the radio\'s Bluetooth (trigger) and the wireless Android Auto device (target, or "same device" if it is one unit). The switch turns auto-start off for that car even when "Open automatically for any car" is on. Wireless must be on.</string>
     <string name="setup_car_links_empty">No cars set up yet.</string>
     <string name="setup_car_links_add">Add car</string>
     <string name="setup_car_links_edit">Edit car</string>
