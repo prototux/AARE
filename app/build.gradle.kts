@@ -24,8 +24,8 @@ android {
         targetSdk = 37
         // The release workflow passes the tag's version (-PversionName=1.2.3 -PversionCode=10203).
         // Local fork: a distinct name so the About page says which build is installed.
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 16000
-        versionName = providers.gradleProperty("versionName").orNull ?: "1.6.0-Ricardo"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 16010
+        versionName = providers.gradleProperty("versionName").orNull ?: "1.6.1-Ricardo"
     }
 
     signingConfigs {
