@@ -138,8 +138,9 @@ stand-in for the navigation app's map. `tools/mockups.sh` renders them and copie
 ## Configurable dashboard
 
 The dashboard is an ordered list of cards (`DashCard`: map, music, next calendar event, latest
-notification, weather, smart home, the OBD2 car card), each shown or hidden and moved up or down in
-the settings, in the car and on the phone. By default the screen shape decides the arrangement
+notification, weather, smart home, the OBD2 car card, the next turn and arrival, clock, phone,
+speed, car health and music queue), each shown or hidden and moved up or down in the settings, in
+the car and on the phone. By default the screen shape decides the arrangement
 (`dashboardSlots`, now also written as `defaultDashLayout`), and the order only decides which card
 goes where: the first gets the big space, the others fill what is left (3 cards at most; 2 on small
 screens). A card with nothing to show gives its place to the next, the map stands in when nothing is

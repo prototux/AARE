@@ -488,10 +488,10 @@ class DashLayoutTest {
 
     @Test
     fun swappedCardBelowItsEditorMinimumStillShowsTheSavedLayout() {
-        // From a car test: a card (the calendar, min 120 wide) swapped into a narrow slot meant for a smaller one.
+        // The user's car-test case: the trip card (min 120 wide) swapped into a narrow slot meant for the speed.
         val car = HeadUnitKey("Mazda", 1700, 640)
         val tree = DashNode.Split(SplitAxis.HORIZONTAL,
-            listOf(DashNode.Leaf("a", DashCard.WEATHER.id), DashNode.Leaf("b", DashCard.CALENDAR.id), DashNode.Leaf("c", DashCard.MEDIA.id)),
+            listOf(DashNode.Leaf("a", DashCard.SPEED.id), DashNode.Leaf("b", DashCard.TRIP.id), DashNode.Leaf("c", DashCard.MEDIA.id)),
             listOf(0.44f, 0.06f, 0.5f))
         val store = DashLayoutStore().saveLayout(car, NamedDashLayout("l", "Swapped", tree))
         assertFalse(fits(tree, 1580f, 616f, DEFAULT_GUTTER_DP, DEFAULT_MIN_SIZES))

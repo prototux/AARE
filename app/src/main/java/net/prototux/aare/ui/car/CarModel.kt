@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,6 +47,10 @@ class NowPlaying(
     val durationMs: Long,
     val updatedAtMs: Long,
 )
+
+/** A track of the playing app's queue, for the dashboard's queue card. */
+@Immutable
+data class QueueTrack(val id: Long, val title: String, val subtitle: String, val current: Boolean)
 
 /** The car UI's navigation: the dashboard, the app grid, or one app full screen. */
 sealed interface CarScreen {
@@ -96,6 +101,8 @@ class CarUiState {
     /** What the app grid and launcher list show: [apps] without the ones in [launcherHidden]. */
     val launcherApps: List<CarAppEntry> get() = apps.withoutLauncherHidden(launcherHidden)
     var nowPlaying by mutableStateOf<NowPlaying?>(null)
+    /** The playing app's queue around the current track; empty when it shares none. */
+    var mediaQueue by mutableStateOf<List<QueueTrack>>(emptyList())
     /** The navigation app whose map is shown on the dashboard. */
     var activeNavAppId by mutableStateOf<String?>(null)
     /** The media app the dashboard's media card controls. */
@@ -167,6 +174,8 @@ class CarUiState {
     /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
     var screenWidthDp by mutableStateOf(0)
     var screenHeightDp by mutableStateOf(0)
+    /** Phone cards on screen now: while there is one, it shows the call instead of the floating strip. */
+    var phoneCardsShown by mutableIntStateOf(0)
     /** The dashboard shows the layout editor. */
     var editingLayout by mutableStateOf(false)
     /** Set by the layout editor while it's open: Back first closes what's open in it (true if it did). */
@@ -248,6 +257,8 @@ interface CarActions {
     fun runHomeAction(id: String)
     /** Save the dashboard layouts (the layout editor, and the dashboard's size for the phone's editor). */
     fun saveDashLayouts(json: String) {}
+    /** Play this track of [CarUiState.mediaQueue]. */
+    fun mediaSkipTo(track: QueueTrack) {}
 }
 
 /** The app a message from [packageName] opens: its conversations where the car screen has them, else any app of it. */

@@ -71,6 +71,9 @@ import net.prototux.aare.ui.car.CarPane
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarSettingsScreen
 import net.prototux.aare.ui.car.CarShell
+import net.prototux.aare.ui.car.DashCardHooks
+import net.prototux.aare.ui.car.QueueTrack
+import net.prototux.aare.ui.car.LocalDashCardHooks
 import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.headUnitKey
 import net.prototux.aare.ui.car.CarUiState
@@ -561,6 +564,9 @@ class CarRuntime(
             }
         }
         scope.launch {
+            media.queue.collect { q -> ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current) } }
+        }
+        scope.launch {
             media.playback.collectLatest { p ->
                 ui.nowPlaying = p?.let {
                     NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" · "),
@@ -978,6 +984,7 @@ class CarRuntime(
         override fun mediaPlayPause() = media.playPause()
         override fun mediaNext() = media.next()
         override fun mediaPrevious() = media.previous()
+        override fun mediaSkipTo(track: QueueTrack) = media.skipTo(track.id)
         override fun dismissNotice(notice: CarNotice) { ui.notices.remove(notice) }
         override fun answerCall() = Calls.answer(context)
         override fun endCall() = Calls.end(context)
@@ -1149,9 +1156,11 @@ class CarRuntime(
         val mediaApps by media.apps.collectAsState()
         // Ambient, not reset by a nested CarTheme (the dark-bar rail calls it again): see LocalCarControlScale.
         val baseDensity = LocalDensity.current
+        val dashCardHooks = androidx.compose.runtime.remember { DashCardHooks(icon = icons::load) }
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
+            LocalDashCardHooks provides dashCardHooks,
         ) {
             CarTheme(night = ui.night, theme = ui.theme) {
                 CarShell(

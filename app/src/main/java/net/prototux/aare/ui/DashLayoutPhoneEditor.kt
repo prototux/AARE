@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Button
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.TurnRight
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.CarRepair
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -1240,6 +1245,12 @@ private fun cardIcon(cardId: String): ImageVector = when (cardId) {
     DashCard.WEATHER.id -> Icons.Rounded.WbSunny
     DashCard.HOME.id -> Icons.Rounded.Home
     DashCard.CAR.id -> Icons.Rounded.CarRepair
+    DashCard.TRIP.id -> Icons.Rounded.TurnRight
+    DashCard.CLOCK.id -> Icons.Rounded.Schedule
+    DashCard.PHONE.id -> Icons.Rounded.PhoneAndroid
+    DashCard.SPEED.id -> Icons.Rounded.Speed
+    DashCard.VEHICLE.id -> Icons.Rounded.DirectionsCar
+    DashCard.QUEUE.id -> Icons.AutoMirrored.Rounded.QueueMusic
     else -> Icons.Rounded.Widgets
 }
 
@@ -1252,5 +1263,11 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.WEATHER.id -> stringResource(R.string.dash_card_weather)
     DashCard.HOME.id -> stringResource(R.string.dash_card_home)
     DashCard.CAR.id -> stringResource(R.string.obd_dash_card)
+    DashCard.TRIP.id -> stringResource(R.string.dash_card_trip)
+    DashCard.CLOCK.id -> stringResource(R.string.dash_card_clock)
+    DashCard.PHONE.id -> stringResource(R.string.dash_card_phone)
+    DashCard.SPEED.id -> stringResource(R.string.dash_card_speed)
+    DashCard.VEHICLE.id -> stringResource(R.string.dash_card_vehicle)
+    DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
     else -> cardId
 }

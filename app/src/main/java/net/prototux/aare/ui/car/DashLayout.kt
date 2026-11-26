@@ -176,6 +176,12 @@ internal val DEFAULT_MIN_SIZES = DashMinSizes(
         DashCard.WEATHER.id to CardMinSize(minWidth = 90f, minHeight = 50f),
         DashCard.HOME.id to CardMinSize(minWidth = 120f, minHeight = 70f),
         DashCard.CAR.id to CardMinSize(minWidth = 140f, minHeight = 80f),
+        DashCard.TRIP.id to CardMinSize(minWidth = 120f, minHeight = 60f),
+        DashCard.CLOCK.id to CardMinSize(minWidth = 80f, minHeight = 50f),
+        DashCard.PHONE.id to CardMinSize(minWidth = 90f, minHeight = 44f),
+        DashCard.SPEED.id to CardMinSize(minWidth = 70f, minHeight = 50f),
+        DashCard.VEHICLE.id to CardMinSize(minWidth = 120f, minHeight = 70f),
+        DashCard.QUEUE.id to CardMinSize(minWidth = 130f, minHeight = 80f),
     ),
     fallback = DEFAULT_CARD_MIN_SIZE,
 )
@@ -825,10 +831,10 @@ internal fun defaultDashLayout(
 // ---------------------------------------------------------------- minimized cards
 
 /**
- * Cards that, set to hide when empty, shrink to a strip instead, because they always have a little
- * to show and only sometimes more. None of today's cards; [minimizeLeaves] is ready for them.
+ * Cards that, set to hide when empty, shrink to a strip instead: they always have a little to show
+ * (the phone: battery and signal), the rest only sometimes (the phone: a call).
  */
-internal val MINIMIZING_CARDS: Set<String> = emptySet()
+internal val MINIMIZING_CARDS: Set<String> = setOf(DashCard.PHONE.id)
 
 /** A minimized card's size along its split: one line in a column of cards, a narrow column in a row. */
 internal const val MINIMIZED_ROW_DP = 52f

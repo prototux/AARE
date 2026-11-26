@@ -59,6 +59,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 @Composable
 internal fun CallOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {
     val call = state.call ?: return
+    if (state.phoneCardsShown > 0) return
     if (call.ringing) Ringing(call, actions, modifier) else InCall(call, state, actions, modifier)
 }
 
