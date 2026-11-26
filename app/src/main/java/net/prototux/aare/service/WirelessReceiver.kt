@@ -11,11 +11,9 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import net.prototux.aare.DiagAapLog
 import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
 import net.prototux.aare.transport.wireless.WirelessAutoStarter
-import net.prototux.aare.transport.wireless.WirelessConnector
 
 /**
  * A paired head unit offering wireless Android Auto just connected over Bluetooth (or its
@@ -89,15 +87,10 @@ class WirelessReceiver : BroadcastReceiver() {
             if (found != null) {
                 start(app, found)
             } else if (Settings(app).autoOpenAnyBluetooth) {
-                // Never dial a plain radio, watch or headphones: only devices advertising Android
-                // Auto are head units. Ask every paired device for its services; the ACTION_UUID
-                // answer comes back to this receiver and starts the one that is a head unit.
-                DiagLog.add("wireless: ${nameOf(device)} connected, looking for an Android Auto head unit among paired devices")
-                runCatching {
-                    val connector = WirelessConnector(app, DiagAapLog)
-                    val headUnits = connector.findHeadUnits(refresh = true)
-                    headUnits.firstOrNull()?.let { start(app, it) }
-                }
+                // Only a device that actually connected and advertises Android Auto is a head unit.
+                // Don't dial a plain radio, watch or headphones, and don't dial a paired device that
+                // is not here: the adapter's own ACL_CONNECTED / ACTION_UUID will start it.
+                DiagLog.add("wireless: ${nameOf(device)} connected, waiting for an Android Auto head unit to connect")
             } else {
                 DiagLog.add("wireless: ${nameOf(device)} connected over Bluetooth but doesn't offer Android Auto wireless")
             }

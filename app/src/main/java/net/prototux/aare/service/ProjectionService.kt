@@ -508,13 +508,9 @@ class ProjectionService : Service() {
             else settings.carConnections.firstOrNull { it.enabled && isBluetoothConnected(it.trigger) }
         val target = device?.address ?: car?.address
         if (target == null) {
-            // Nothing advertises Android Auto yet. Many dongles publish their services only after
-            // the phone has asked; refresh them all. The ACTION_UUID answer is handled by
-            // WirelessReceiver, which starts the session without any rule.
-            if (settings.autoOpenAnyBluetooth) {
-                log("wireless: no head unit connected yet; refreshing services of paired devices")
-                runCatching { connector.findHeadUnits(refresh = true) }
-            }
+            // No Android Auto head unit is connected right now. The one that connects later
+            // announces itself and WirelessReceiver starts AARE, with no rule involved.
+            log("wireless: no Android Auto head unit connected over Bluetooth to probe")
             scheduleIdleStop()
             return
         }
