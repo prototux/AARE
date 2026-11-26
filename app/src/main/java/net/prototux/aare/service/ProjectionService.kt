@@ -302,16 +302,22 @@ class ProjectionService : Service() {
                         throw e
                     } catch (e: Exception) {
                         log("wireless: ${e.message}")
-                        val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating }
+                        val bootstraps = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<WirelessBootstrapException>().toList()
+                        val carNotReady = bootstraps.any { it.whileNegotiating }
+                        // Android 10 can let the Wi-Fi approval dialog expire while we're joining. That is a
+                        // separate failure from "the car isn't ready yet", but it's just as worth redialling:
+                        // the car is still there and the network may have been approved a moment later.
+                        val joinNotReady = bootstraps.any { it.whileJoining }
                         // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
                         if (carNotReady && e is WirelessException && e.quickTry && session == null) {
                             log("wireless: redialling the adapter after its quick first try")
                             continue
                         }
-                        if (carNotReady && retryWhenNotReady && retries < WIRELESS_RETRIES && session == null) {
+                        if ((carNotReady || joinNotReady) && retryWhenNotReady && retries < WIRELESS_RETRIES && session == null) {
                             retries++
                             val wait = WIRELESS_RETRY_DELAY_MS * retries
-                            log("wireless: the car didn't start Android Auto yet; trying again in ${wait / 1000} s ($retries/$WIRELESS_RETRIES)")
+                            val why = if (carNotReady) "the car didn't start Android Auto yet" else "the car's Wi-Fi wasn't joined yet"
+                            log("wireless: $why; trying again in ${wait / 1000} s ($retries/$WIRELESS_RETRIES)")
                             delay(wait)
                             if (session == null) continue
                             return@launch
@@ -479,8 +485,9 @@ class ProjectionService : Service() {
 
     /**
      * The car was already connected over Bluetooth when AARE opened, so the ACL-connect broadcast
-     * that normally starts wireless never fired (#56). Find a connected wireless head unit and
-     * start the flow. No-op (with a clear log) if a session is up or nothing is connected.
+     * that normally starts wireless never fired (#56). Find a connected wireless head unit, or a
+     * configured car whose plain radio trigger is already connected, and start the flow. No-op
+     * (with a clear log) if a session is up or nothing is connected.
      */
     private fun probeConnectedWireless() {
         if (!settings.wireless || wirelessJob?.isActive == true) { scheduleIdleStop(); return }
@@ -488,13 +495,20 @@ class ProjectionService : Service() {
         val connector = WirelessConnector(this, DiagAapLog)
         if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
         val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList()).firstOrNull()
-        if (device == null) {
-            log("wireless: no Android Auto car connected over Bluetooth to probe")
+        // A radio such as BT_OPEL advertises no Android Auto UUID, so findConnectedHeadUnits()
+        // can't see it. The car rule says which adapter to dial when that radio is connected.
+        val car = settings.carConnections.firstOrNull { it.enabled && isBluetoothConnected(it.trigger) }
+        val target = device?.address ?: car?.address
+        if (target == null) {
+            log("wireless: no Android Auto car or configured car trigger connected over Bluetooth to probe")
             scheduleIdleStop()
             return
         }
-        log("wireless: ${runCatching { device.name }.getOrNull() ?: device.address} already connected over Bluetooth, connecting")
-        connectWireless(device.address)
+        val label = device?.let { runCatching { it.name }.getOrNull() }
+            ?: car?.name?.ifBlank { car.address }
+            ?: target
+        log("wireless: $label already connected over Bluetooth, connecting")
+        connectWireless(target)
     }
 
     /**
@@ -1056,7 +1070,7 @@ class ProjectionService : Service() {
         private const val CERT_DOWNLOAD_NOTIFICATION_ID = 4
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
         private const val USB_RETRY_RESET_MS = 60_000L
-        /** Wireless attempts after a car that wasn't ready yet, waiting this much longer each time. */
+        /** Initial wireless attempts after a car wasn't ready yet or its Wi-Fi join failed, waiting longer each time. */
         private const val WIRELESS_RETRIES = 2
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2

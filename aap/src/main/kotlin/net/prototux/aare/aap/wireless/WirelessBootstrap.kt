@@ -75,6 +75,11 @@ class WirelessBootstrapException(
      */
     val whileNegotiating: Boolean = false,
     /**
+     * Failed after the head unit gave us its network, while joining that Wi-Fi (the Android 10
+     * approval dialog can expire here). A caller may retry once Wi-Fi has become available.
+     */
+    val whileJoining: Boolean = false,
+    /**
      * The head unit answered our version response but sent no WifiStartRequest before the message
      * timeout: one that waits for the phone to ask, see [WirelessBootstrap.Options.phoneStartDelayMs].
      */
@@ -666,7 +671,10 @@ class WirelessBootstrap(
     }
 
     private fun fail(message: String, status: Int = WppStatus.WIFI_NETWORK_UNAVAILABLE, cause: Throwable? = null, noStartRequest: Boolean = false) =
-        WirelessBootstrapException(message, status, cause, whileNegotiating = state == State.NEGOTIATING, noStartRequest = noStartRequest)
+        WirelessBootstrapException(message, status, cause,
+            whileNegotiating = state == State.NEGOTIATING,
+            whileJoining = state == State.JOINING,
+            noStartRequest = noStartRequest)
             .also { log.e("wireless: $message", cause) }
 
     private fun now() = System.nanoTime() / 1_000_000

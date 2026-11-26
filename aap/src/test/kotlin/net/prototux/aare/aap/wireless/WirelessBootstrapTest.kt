@@ -231,6 +231,7 @@ class WirelessBootstrapTest {
         val e = failure as WirelessBootstrapException
         assertEquals(WppStatus.PHONE_WIFI_DISABLED, e.status)
         assertFalse("a Wi-Fi problem on the phone isn't the car not being ready", e.whileNegotiating)
+        assertTrue("a failed Wi-Fi join can be retried", e.whileJoining)
         assertNull(phone.ready.poll())
         assertNull("the phone closes the link after a failure", readWppFrame(phoneToHu.input))
     }
