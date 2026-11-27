@@ -1333,6 +1333,7 @@ private fun AudioSettings(settings: Settings, state: ProjectionService.State, re
     val ctx = LocalContext.current
     var enabled by remember { mutableStateOf(settings.carAudio) }
     var a2dpGuard by remember { mutableStateOf(settings.a2dpGuard) }
+    var navTts by remember { mutableStateOf(settings.guidanceTts) }
     var carMic by remember { mutableStateOf(settings.carMicForPhoneApps) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == android.app.Activity.RESULT_OK && r.data != null) ProjectionService.giveAudioConsent(ctx, r.resultCode, r.data!!)
@@ -1366,6 +1367,9 @@ private fun AudioSettings(settings: Settings, state: ProjectionService.State, re
             }
             Toggle(stringResource(R.string.audio_a2dp_guard_title), stringResource(R.string.audio_a2dp_guard_subtitle), a2dpGuard) {
                 a2dpGuard = it; settings.a2dpGuard = it
+            }
+            Toggle(stringResource(R.string.audio_nav_tts_title), stringResource(R.string.audio_nav_tts_subtitle), navTts) {
+                navTts = it; settings.guidanceTts = it
             }
             Spacer(Modifier.height(4.dp))
             Text(best?.let { stringResource(R.string.audio_using_method, stringResource(it.title)) } ?: stringResource(R.string.audio_no_method),

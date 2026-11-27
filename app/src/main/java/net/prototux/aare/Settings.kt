@@ -333,6 +333,15 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("car_audio", v) }
 
     /**
+     * Read the navigation app's instruction with text-to-speech and send it to the car's guidance
+     * channel, without capturing the phone's audio. Needs no capture consent, Shizuku or root. The
+     * phone's own navigation voice is paused by the ducking focus while AARE speaks.
+     */
+    var guidanceTts: Boolean
+        get() = prefs.getBoolean("guidance_tts", false)
+        set(v) = prefs.edit { putBoolean("guidance_tts", v) }
+
+    /**
      * Keep FOR_MEDIA on Bluetooth while AARE runs, even if another app calls
      * setBluetoothA2dpOn(false). Needed when the phone's music/radio app and navigation voice
      * should both be heard in the car at the same time (see A2dpGuard).

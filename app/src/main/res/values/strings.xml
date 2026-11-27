@@ -507,6 +507,8 @@
     <string name="audio_toggle_enable_subtitle">Music, podcasts, the assistant and, depending on the method, navigation voice</string>
     <string name="audio_a2dp_guard_title">Keep Bluetooth audio on</string>
     <string name="audio_a2dp_guard_subtitle">Other apps cannot silently switch the phone back to the speaker while driving; music and navigation voice stay together in the car</string>
+    <string name="audio_nav_tts_title">Navigation voice on the car channel</string>
+    <string name="audio_nav_tts_subtitle">AARE reads the turn instruction and speaks it through Android Auto\'s navigation channel, lowering the music. No capture permission, Shizuku or root. Experimental: the voice is the phone\'s, not Waze\'s recorded one.</string>
     <string name="audio_using_method">Using: %1$s</string>
     <string name="audio_no_method">No method is set up yet: choose one below.</string>
     <string name="audio_section_methods">Methods, best first</string>
