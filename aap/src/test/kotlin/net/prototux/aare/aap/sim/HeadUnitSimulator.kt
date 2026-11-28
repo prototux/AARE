@@ -151,6 +151,8 @@ class HeadUnitSimulator(
     @Volatile var ackVideo = true
     val pingsAnswered = AtomicInteger()
     val focusRequests = AtomicInteger()
+    /** On the video channel, in order: "start" for each START received, "focus" for each focus notification sent. */
+    val videoEvents = LinkedBlockingQueue<String>()
     val sensorRequests = ConcurrentHashMap.newKeySet<SensorType>()
     /** Every sensor request in arrival order: (type, min_update_period). */
     val sensorRequestLog = java.util.concurrent.LinkedBlockingQueue<Pair<SensorType, Long>>()
@@ -316,7 +318,7 @@ class HeadUnitSimulator(
                 val start = Start.parseFrom(m.bodyBytes())
                 starts.computeIfAbsent(m.channel) { LinkedBlockingQueue() }.add(start)
                 sessionIds[m.channel] = start.sessionId
-                if (m.channel == video) videoStart = start
+                if (m.channel == video) { videoStart = start; videoEvents.add("start") }
             }
             MediaMsg.UPDATE_UI_CONFIG_REPLY -> {
                 framesAtUiConfigReply.add(videoFrames.get())
@@ -325,6 +327,7 @@ class HeadUnitSimulator(
             MediaMsg.VIDEO_FOCUS_REQUEST -> {
                 focusRequests.incrementAndGet()
                 val r = VideoFocusRequestNotification.parseFrom(m.bodyBytes())
+                videoEvents.add("focus")
                 send(video, MediaMsg.VIDEO_FOCUS_NOTIFICATION, VideoFocusNotification.newBuilder()
                     .setFocus(if (r.mode == VideoFocusMode.VIDEO_FOCUS_NATIVE) VideoFocusMode.VIDEO_FOCUS_NATIVE else VideoFocusMode.VIDEO_FOCUS_PROJECTED)
                     .setUnsolicited(false).build())

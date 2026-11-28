@@ -8,6 +8,12 @@
     },
 
     {
+      "_comment": "Mazda Connect (Visteon Connectivity Master Unit, protocol 1.5, 800x480). With a START sent as soon as its video Config came, it took the stream, acked every frame, said it showed the projection, and kept its own menu; choosing Android Auto there did nothing. Started only once it hands over its screen, the picture shows. Like the VW Visteon unit, it gets no SETUP on the microphone channel.",
+      "match": { "make": "Mazda", "name": "Visteon" },
+      "apply": { "startVideoOnFocus": true, "micSetup": false }
+    },
+
+    {
       "_comment": "Non-square pixels on head units older than protocol 1.2, which can't report them.",
       "optIn": true,
       "match": { "exact": true, "make": "MITSUBISHI MOTORS", "year": "2015", "maxProtocol": "1.1",
