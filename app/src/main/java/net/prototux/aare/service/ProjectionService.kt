@@ -411,6 +411,8 @@ class ProjectionService : Service() {
                 updateNotification(status)
                 delay(wait)
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
+                // Its Bluetooth is already gone (the disconnect came before the watch started): nothing to dial.
+                if (session == null && carBluetoothConnected(address) == false) { endReconnecting("the car's Bluetooth is not connected"); return@launch }
                 if (session == null) {
                     connectWireless(address, retryWhenNotReady = false)
                     wirelessJob?.join()
@@ -420,6 +422,13 @@ class ProjectionService : Service() {
             endReconnecting("no link after ${WirelessReconnect.ATTEMPTS} attempts")
         }
     }
+
+    /** Whether the car at [address] has a Bluetooth link now; null when Android won't say. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun carBluetoothConnected(address: String): Boolean? = runCatching {
+        val device = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.getRemoteDevice(address) ?: return null
+        android.bluetooth.BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
+    }.getOrNull()
 
     /** Ends a reconnect series (or the watch of a session not reconnected); [why] is logged if there was one. */
     private fun endReconnecting(why: String?) {
@@ -448,8 +457,16 @@ class ProjectionService : Service() {
                 val device = IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
                 if (destroyed || device?.address?.equals(address, ignoreCase = true) != true) return
                 bluetoothDownAt = SystemClock.elapsedRealtime()
-                // Waiting for the next attempt: stop now. An attempt under way fails by itself, and the next is not made.
-                if (reconnectJob?.isActive == true && wirelessJob?.isActive != true && session == null) endReconnecting("the car's Bluetooth disconnected")
+                // The car went away (ignition off): stop reconnecting now, the attempt under way too. That
+                // attempt would only fail, after up to a minute of Bluetooth timeouts, with the
+                // "reconnecting" notification up all along.
+                if (reconnectJob?.isActive == true && session == null) {
+                    if (wirelessJob?.isActive == true) {
+                        log("wireless: the car's Bluetooth disconnected, cancelling the reconnect attempt")
+                        wirelessJob?.cancel()
+                    }
+                    endReconnecting("the car's Bluetooth disconnected")
+                }
             }
         }
         // Sent by the Bluetooth stack, which is not our uid: exported.
