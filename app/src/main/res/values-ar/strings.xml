@@ -617,6 +617,17 @@
     <string name="quirks_wireless_subtitle">تلقائي: الاتصال لاسلكيًا إلا إذا قالت إصلاحات السيارات المدمجة أو vehicles.json إن هذه الوحدة الرأسية لا تستطيع. سماح: الاتصال لاسلكيًا حتى في هذه الحالة. حظر: عدم الاتصال لاسلكيًا بهذه السيارة مطلقًا؛ لا يؤثر ذلك على السيارات الأخرى أو مفتاح الاتصال اللاسلكي.</string>
     <string name="quirks_wireless_allow">سماح</string>
     <string name="quirks_wireless_block">حظر</string>
+    <string name="ble_knob_title">مقبض بلوتوث</string>
+    <string name="ble_knob_hint">مقبض خاص بك لشاشة سيارة بلا مقبض: ESP32 أو ما شابه يعمل ببروتوكول مقبض AARE (docs/ble-knob.md). يعمل تدويره وأزراره مثل مقبض السيارة. يتصل به AARE أثناء العرض. في Android 11 والإصدارات الأقدم، يتطلب العثور عليه تشغيل الموقع.</string>
+    <string name="ble_knob_scan">البحث عن مقبض</string>
+    <string name="ble_knob_scanning">جارٍ البحث عن مقابض…</string>
+    <string name="ble_knob_paired">مقترن: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">متصل</string>
+    <string name="ble_knob_not_connected">غير متصل: يتصل به AARE أثناء العرض</string>
+    <string name="ble_knob_forget">نسيان المقبض</string>
+    <string name="ble_knob_buttons_hint">بعد الضغط عليها مرة، تظهر أزراره في متقدم ← أزرار السيارة، حيث يمكن اختيار إجراء لكل منها.</string>
+    <string name="ble_knob_none_found">لم يُعثر على مقبض. هل هو قيد التشغيل وقريب؟</string>
+    <string name="ble_knob_scan_failed">تعذّر البحث عن مقابض: تحقّق من إذن البلوتوث، ومن تشغيل البلوتوث (والموقع في Android 11 والإصدارات الأقدم).</string>
     <string name="quirks_force_electric_title">إجبار الكهربائية</string>
     <string name="quirks_force_electric_subtitle">مفعّل: إخبار التطبيقات بأن السيارة كهربائية حتى لو لم تبلّغ عن نوع وقود أو بلّغت عن نوع غير معروف. معطّل: استخدام ما تبلّغ به السيارة.</string>
     <string name="quirks_exit_to_car_title">عنصر الخروج إلى السيارة</string>

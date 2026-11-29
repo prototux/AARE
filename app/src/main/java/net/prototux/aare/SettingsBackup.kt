@@ -149,6 +149,7 @@ object SettingsBackup {
         "wireless_handshakes", // what worked with each car's adapter, by Bluetooth address
         "car_audio_full_volume_left", // recovery state for an interrupted capture
         "obd_adapter_address", // a Bluetooth device paired with this phone
+        "ble_knob_address", "ble_knob_name", // the same
         "obd_simulated", // debug builds only
         "developer_mode", // writes log files on this phone
         "home_actions", // home-automation entities: personal, and tied to the servers that stay out

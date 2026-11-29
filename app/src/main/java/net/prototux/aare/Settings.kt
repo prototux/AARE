@@ -484,6 +484,14 @@ class Settings(context: Context) {
     var obdAdapterAddress: String?
         get() = prefs.getString("obd_adapter_address", null)
         set(v) = prefs.edit { if (v == null) remove("obd_adapter_address") else putString("obd_adapter_address", v) }
+    /** The Bluetooth LE knob the user paired (knob.BleKnob), by address; null: none. */
+    var bleKnobAddress: String?
+        get() = prefs.getString("ble_knob_address", null)
+        set(v) = prefs.edit { if (v == null) remove("ble_knob_address") else putString("ble_knob_address", v) }
+    /** That knob's name when it was paired, for the settings page. */
+    var bleKnobName: String?
+        get() = prefs.getString("ble_knob_name", null)
+        set(v) = prefs.edit { if (v == null) remove("ble_knob_name") else putString("ble_knob_name", v) }
     /** Debug builds: a pretend adapter instead of a real one, to try the Car data page without a car. */
     var obdSimulated: Boolean
         get() = prefs.getBoolean("obd_simulated", false)
