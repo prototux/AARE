@@ -302,6 +302,7 @@ private fun Home() {
                         Page.CAR_SCREEN -> {
                             item { CarScreenSettings(settings, refresh) }
                             item { TouchCalibrationCard() }
+                            item { BleKnobCard(settings) }
                         }
                         Page.APPS -> item { AppsCard(settings) }
                         Page.ASSISTANT -> item { AssistantCard(settings) }
@@ -2140,6 +2141,66 @@ private fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
 private const val CAR_BUTTON_DEFAULT = "default"
 
 /** Lets the user remap a key the car has sent (CarSession.onKey) to one of AARE's own actions. */
+/**
+ * The Bluetooth LE knob (knob.BleKnob), for head units without one: find it, pick it, forget it.
+ * AARE connects to the one picked while it projects.
+ */
+@Composable
+private fun BleKnobCard(settings: Settings) {
+    val ctx = LocalContext.current
+    var address by remember { mutableStateOf(settings.bleKnobAddress) }
+    var name by remember { mutableStateOf(settings.bleKnobName) }
+    val connected by net.prototux.aare.knob.BleKnob.connected.collectAsState()
+    var scanner by remember { mutableStateOf<net.prototux.aare.knob.BleKnobScanner?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val found = remember { androidx.compose.runtime.mutableStateListOf<Pair<String, String?>>() }
+    fun scan() {
+        found.clear(); failed = false; scanning = true
+        scanner = net.prototux.aare.knob.BleKnobScanner(ctx,
+            onFound = { a, n -> found += a to n },
+            onDone = { started -> scanning = false; if (!started) failed = true },
+        ).also { it.start() }
+    }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) scan() else failed = true
+    }
+    DisposableEffect(Unit) { onDispose { scanner?.stop() } }
+    Section(stringResource(R.string.ble_knob_title)) {
+        Text(stringResource(R.string.ble_knob_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        address?.let { a ->
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.ble_knob_paired, name ?: a, a), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(if (connected) R.string.ble_knob_connected else R.string.ble_knob_not_connected),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ble_knob_buttons_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            TextButton(onClick = {
+                settings.bleKnobAddress = null; settings.bleKnobName = null; address = null; name = null
+            }) { Text(stringResource(R.string.ble_knob_forget)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(enabled = !scanning, onClick = {
+            if (net.prototux.aare.knob.BleKnobScanner.permitted(ctx)) scan()
+            else permissions.launch(net.prototux.aare.knob.BleKnobScanner.permissions())
+        }) { Text(stringResource(if (scanning) R.string.ble_knob_scanning else R.string.ble_knob_scan)) }
+        found.forEach { (a, n) ->
+            Row(Modifier.fillMaxWidth().clickable {
+                scanner?.stop()
+                settings.bleKnobAddress = a; settings.bleKnobName = n; address = a; name = n
+                found.clear()
+            }.padding(vertical = 10.dp)) {
+                Text("${n ?: a}  ·  $a", style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        if (failed) {
+            Text(stringResource(R.string.ble_knob_scan_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        } else if (!scanning && scanner != null && found.isEmpty() && address == null) {
+            Text(stringResource(R.string.ble_knob_none_found), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable
 private fun CarButtonsCard(settings: Settings) {
     val seen = remember { settings.carKeysSeen }

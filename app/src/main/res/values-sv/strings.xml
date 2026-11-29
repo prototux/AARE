@@ -633,6 +633,17 @@
     <string name="quirks_wireless_subtitle">Automatiskt: anslut trådlöst om inte de inbyggda bilkorrigeringarna eller din vehicles.json säger att denna huvudenhet inte kan. Tillåt: anslut trådlöst även då. Blockera: anslut aldrig trådlöst till denna bil; andra bilar och Trådlöst-reglaget påverkas inte.</string>
     <string name="quirks_wireless_allow">Tillåt</string>
     <string name="quirks_wireless_block">Blockera</string>
+    <string name="ble_knob_title">Bluetooth-vred</string>
+    <string name="ble_knob_hint">Ett eget vred för en bilskärm utan: en ESP32 eller liknande med AAREs vredprotokoll (docs/ble-knob.md). Vridningar och knappar fungerar som bilens vred. AARE ansluter till det medan det projicerar. På Android 11 och äldre måste plats vara på för att hitta det.</string>
+    <string name="ble_knob_scan">Hitta vred</string>
+    <string name="ble_knob_scanning">Söker efter vred…</string>
+    <string name="ble_knob_paired">Parkopplat: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Anslutet</string>
+    <string name="ble_knob_not_connected">Inte anslutet: AARE ansluter under projicering</string>
+    <string name="ble_knob_forget">Glöm vredet</string>
+    <string name="ble_knob_buttons_hint">När du har tryckt på dem en gång visas knapparna under Avancerat → Bilens knappar, där varje knapp kan få en åtgärd.</string>
+    <string name="ble_knob_none_found">Inget vred hittades. Är det på och i närheten?</string>
+    <string name="ble_knob_scan_failed">Kunde inte söka efter vred: kontrollera Bluetooth-behörigheten och att Bluetooth (och på Android 11 och äldre plats) är på.</string>
     <string name="quirks_force_electric_title">Tvinga elektrisk</string>
     <string name="quirks_force_electric_subtitle">På: tala om för apparna att bilen är elektrisk även om den inte rapporterar någon bränsletyp eller rapporterar en okänd. Av: använd det bilen rapporterar.</string>
     <string name="quirks_exit_to_car_title">Posten Avsluta till bilen</string>

@@ -43,7 +43,9 @@ Services, no account.
 **Made for driving**
 
 - Android Auto's driving restrictions, with a **passenger mode** to lift them.
-- Touch, **rotary controllers** and the steering-wheel keys (voice, media, home, back).
+- Touch, **rotary controllers** and the steering-wheel keys (voice, media, home, back). A
+  touch-only screen can get a **Bluetooth knob** of your own: an ESP32 and a few buttons
+  ([docs/ble-knob.md](docs/ble-knob.md)).
 - The **car's GPS** for your navigation apps, and Do Not Disturb with an automatic reply while
   you drive.
 
@@ -557,6 +559,7 @@ What's implemented, and how far it has been tried.
 | Adaptive video bitrate: lower when the car or a weak wireless link falls behind, back up when it catches up | new, untested on hardware |
 | Portrait head units: bottom bar, stacked dashboard, dock layout | done, works on the Mustang Mach-E's portrait screen |
 | Touch, keys, rotary controller, steering-wheel voice/media/home/back keys | done |
+| A Bluetooth LE knob for screens without one (protocol and ESP32 template) | new, tested over the template's serial keys on an aftermarket screen |
 | Sensors: driving restrictions, night mode, car GPS and compass (passed to nav apps) | done |
 | Every other sensor the car offers (RPM, odometer, fuel and range, temperature, HVAC, doors, lights, tyres, accelerometer, gyroscope…) for car apps (car hardware API), the assistant and the car data app | new, tested only with the desktop head unit's fake car |
 | Car App Library host: handshake, templates, map surface, navigation trips, alerts, car hardware, microphone | done |
@@ -760,6 +763,7 @@ in Android Studio works too.
 | `app/.../ui/` | phone UI, car shell (rail, dashboard, launcher), theme |
 | `headunit/` | the desktop head unit (`./headunit.sh`) |
 | `tools/magisk/` | Magisk module that installs AARE as a privileged app |
+| `tools/ble-knob-esp32/` | template firmware for a Bluetooth knob (ESP32, Arduino) |
 | `xposed/` | the optional host-shims module for rooted phones |
 | `docs/` | certificates, per-vehicle overrides, decisions; `docs/research/`: protocol notes |
 

@@ -73,6 +73,8 @@ import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
+import net.prototux.aare.knob.BleKnob
+import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.ui.car.CalibrationOverlay
@@ -426,6 +428,7 @@ class CarSession(
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
             drivingMode.start()
+            startBleKnob()
             locationSwitch.start(settings.locationOnInCar)
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
             if (settings.obdAdapter) net.prototux.aare.obdapp.ObdApp.attach(context)
@@ -989,20 +992,46 @@ class CarSession(
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
                 }
-                // Rotary controller: each detent moves focus to the next/previous element in layout
-                // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
-                // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
-                for (r in report.relativeEvent.dataList) {
-                    val meta = if (r.delta < 0) KeyEvent.META_SHIFT_ON else 0
-                    repeat(kotlin.math.abs(r.delta)) {
-                        val t = SystemClock.uptimeMillis()
-                        display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
-                        display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
-                    }
-                }
+                for (r in report.relativeEvent.dataList) rotate(r.delta)
             }
             if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
         }
+    }
+
+    /**
+     * Rotary controller: each detent moves focus to the next/previous element in layout order,
+     * like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to "focus previous" (not
+     * D-pad up/down, which is 2D spatial and wrong for a knob). The car's knob and a Bluetooth one.
+     */
+    private fun rotate(delta: Int) {
+        val meta = if (delta < 0) KeyEvent.META_SHIFT_ON else 0
+        repeat(kotlin.math.abs(delta)) {
+            val t = SystemClock.uptimeMillis()
+            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
+            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
+        }
+    }
+
+    /**
+     * The Bluetooth knob paired in the settings (Settings.bleKnobAddress), for head units without
+     * a knob of their own: its turns and keys go where the car's would.
+     */
+    private var bleKnob: BleKnob? = null
+    /** The session is running: a knob picked in the settings now connects at once (main thread). */
+    private var bleKnobWanted = false
+
+    private fun startBleKnob() {
+        bleKnobWanted = true
+        val address = settings.bleKnobAddress ?: return
+        bleKnob = BleKnob(context, address) { e ->
+            main.post {
+                if (closed) return@post
+                when (e) {
+                    is KnobEvent.Rotate -> rotate(e.steps)
+                    is KnobEvent.Key -> keys.onKey(e.code, e.down, 0, false)
+                }
+            }
+        }.also { it.start() }
     }
 
     /** HOME goes to the dashboard; held, it hands the screen back to the car. */
@@ -1019,6 +1048,12 @@ class CarSession(
         when (key) {
             "car_key_map" -> main.post { carKeyMap = settings.carKeyMap }
             "car_keys_seen" -> main.post { carKeysSeen = settings.carKeysSeen.keys }
+            // A knob picked or forgotten while projecting: connect to the new one now, not next session.
+            "ble_knob_address" -> main.post {
+                if (closed || !bleKnobWanted) return@post
+                bleKnob?.stop(); bleKnob = null
+                startBleKnob()
+            }
         }
     }
 
@@ -1417,6 +1452,7 @@ class CarSession(
         CaptureStatus.live.value = null
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
+        bleKnob?.stop(); bleKnob = null
         settings.unregisterListener(carKeyPrefsListener)
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA))

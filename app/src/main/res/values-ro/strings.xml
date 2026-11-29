@@ -633,6 +633,17 @@
     <string name="quirks_wireless_subtitle">Automat: conectare wireless, cu excepția cazului în care corecțiile auto integrate sau vehicles.json spun că această unitate principală nu poate. Permite: conectare wireless chiar și atunci. Blochează: nu te conecta niciodată wireless la această mașină; celelalte mașini și comutatorul Wireless nu sunt afectate.</string>
     <string name="quirks_wireless_allow">Permite</string>
     <string name="quirks_wireless_block">Blochează</string>
+    <string name="ble_knob_title">Buton rotativ Bluetooth</string>
+    <string name="ble_knob_hint">Un buton rotativ propriu pentru un ecran de mașină fără unul: un ESP32 sau similar cu protocolul de buton al AARE (docs/ble-knob.md). Rotirile și butoanele funcționează ca butonul rotativ al unei mașini. AARE se conectează la el în timpul proiecției. Pe Android 11 și mai vechi, pentru a-l găsi trebuie activată locația.</string>
+    <string name="ble_knob_scan">Caută buton</string>
+    <string name="ble_knob_scanning">Se caută butoane…</string>
+    <string name="ble_knob_paired">Asociat: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Conectat</string>
+    <string name="ble_knob_not_connected">Neconectat: AARE se conectează la el în timpul proiecției</string>
+    <string name="ble_knob_forget">Uită butonul</string>
+    <string name="ble_knob_buttons_hint">După ce le apeși o dată, butoanele lui apar în Avansat → Butoanele mașinii, unde fiecăruia i se poate alege o acțiune.</string>
+    <string name="ble_knob_none_found">Niciun buton găsit. Este pornit și aproape?</string>
+    <string name="ble_knob_scan_failed">Nu s-au putut căuta butoane: verifică permisiunea Bluetooth și că Bluetooth (și pe Android 11 și mai vechi locația) este activat.</string>
     <string name="quirks_force_electric_title">Forțează electric</string>
     <string name="quirks_force_electric_subtitle">Pornit: spune aplicațiilor că mașina este electrică, chiar dacă aceasta nu raportează niciun tip de combustibil sau raportează unul necunoscut. Oprit: folosește ce raportează mașina.</string>
     <string name="quirks_exit_to_car_title">Opțiunea Ieșire către mașină</string>

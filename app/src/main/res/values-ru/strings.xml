@@ -633,6 +633,17 @@
     <string name="quirks_wireless_subtitle">Автоматически: подключаться по беспроводной сети, если встроенные исправления для автомобилей или ваш vehicles.json не говорят, что это головное устройство не может. Разрешить: подключаться по беспроводной сети даже в этом случае. Блокировать: никогда не подключаться по беспроводной сети к этому автомобилю; другие автомобили и переключатель По беспроводной сети не затрагиваются.</string>
     <string name="quirks_wireless_allow">Разрешить</string>
     <string name="quirks_wireless_block">Блокировать</string>
+    <string name="ble_knob_title">Bluetooth-контроллер</string>
+    <string name="ble_knob_hint">Свой поворотный контроллер для экрана автомобиля без него: ESP32 или аналог с протоколом контроллера AARE (docs/ble-knob.md). Повороты и кнопки работают как контроллер автомобиля. AARE подключается к нему во время проецирования. На Android 11 и старше для поиска нужно включить геолокацию.</string>
+    <string name="ble_knob_scan">Найти контроллер</string>
+    <string name="ble_knob_scanning">Поиск контроллеров…</string>
+    <string name="ble_knob_paired">Сопряжён: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Подключён</string>
+    <string name="ble_knob_not_connected">Не подключён: AARE подключается во время проецирования</string>
+    <string name="ble_knob_forget">Забыть контроллер</string>
+    <string name="ble_knob_buttons_hint">После первого нажатия его кнопки появятся в разделе Дополнительно → Кнопки автомобиля, где каждой можно назначить действие.</string>
+    <string name="ble_knob_none_found">Контроллер не найден. Он включён и рядом?</string>
+    <string name="ble_knob_scan_failed">Не удалось искать контроллеры: проверьте разрешение Bluetooth и что Bluetooth (а на Android 11 и старше — геолокация) включён.</string>
     <string name="quirks_force_electric_title">Принудительно электрический</string>
     <string name="quirks_force_electric_subtitle">Вкл: приложениям сообщается, что автомобиль электрический, даже если он не сообщает тип топлива или сообщает неизвестный. Выкл: используется то, что сообщает автомобиль.</string>
     <string name="quirks_exit_to_car_title">Пункт Выйти в автомобиль</string>
