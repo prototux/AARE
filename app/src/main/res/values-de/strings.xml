@@ -675,6 +675,17 @@
     <string name="quirks_wireless_block">Blockieren</string>
     <string name="quirks_changing_wifi_title">Jedes Mal ein neuer WLAN-Name</string>
     <string name="quirks_changing_wifi_subtitle">Für Nachrüst-Bildschirme, deren WLAN bei jeder Verbindung anders heißt (carplay_wifi_…). An: warten, bis das Handy dieses Netz sieht, bevor Android gebeten wird, sich zu verbinden, und etwa drei Minuten lang erneut versuchen, solange der Bildschirm per Bluetooth verbunden bleibt. Aus: wie bei jedem Auto.</string>
+    <string name="ble_knob_title">Bluetooth-Drehregler</string>
+    <string name="ble_knob_hint">Ein eigener Drehregler für einen Autobildschirm ohne: ein ESP32 o. Ä. mit dem AARE-Drehreglerprotokoll (docs/ble-knob.md). Drehen und Tasten wirken wie der Dreh-Drück-Steller eines Autos. AARE verbindet sich während der Projektion damit. Unter Android 11 und älter muss zum Finden der Standort eingeschaltet sein.</string>
+    <string name="ble_knob_scan">Drehregler suchen</string>
+    <string name="ble_knob_scanning">Suche nach Drehreglern…</string>
+    <string name="ble_knob_paired">Gekoppelt: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Verbunden</string>
+    <string name="ble_knob_not_connected">Nicht verbunden: AARE verbindet sich während der Projektion</string>
+    <string name="ble_knob_forget">Drehregler entfernen</string>
+    <string name="ble_knob_buttons_hint">Sobald du sie einmal gedrückt hast, stehen seine Tasten unter Erweitert → Tasten im Auto, wo jeder eine Aktion zugewiesen werden kann.</string>
+    <string name="ble_knob_none_found">Kein Drehregler gefunden. Ist er eingeschaltet und in der Nähe?</string>
+    <string name="ble_knob_scan_failed">Suche nach Drehreglern nicht möglich: Bluetooth-Berechtigung prüfen und ob Bluetooth (unter Android 11 und älter auch der Standort) an ist.</string>
     <string name="quirks_force_electric_title">Elektro erzwingen</string>
     <string name="quirks_force_electric_subtitle">Ein: teilt Apps mit, dass das Auto elektrisch ist, selbst wenn es keinen oder einen unbekannten Kraftstofftyp meldet. Aus: verwendet das, was das Auto meldet.</string>
     <string name="quirks_exit_to_car_title">Eintrag Zurück zum Auto</string>

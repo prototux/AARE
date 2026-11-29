@@ -656,6 +656,17 @@
     <string name="quirks_wireless_block">Chặn</string>
     <string name="quirks_changing_wifi_title">Tên Wi-Fi mới mỗi lần</string>
     <string name="quirks_changing_wifi_subtitle">Dành cho màn hình gắn thêm có Wi-Fi mang tên mới ở mỗi lần kết nối (carplay_wifi_…). Bật: đợi đến khi điện thoại thấy mạng đó rồi mới yêu cầu Android kết nối, và tiếp tục thử lại khoảng ba phút khi màn hình vẫn kết nối qua Bluetooth. Tắt: như với mọi xe.</string>
+    <string name="ble_knob_title">Núm xoay Bluetooth</string>
+    <string name="ble_knob_hint">Núm xoay riêng cho màn hình xe không có núm: ESP32 hoặc tương tự chạy giao thức núm xoay của AARE (docs/ble-knob.md). Thao tác xoay và các nút hoạt động như núm xoay của xe. AARE kết nối với nó khi đang chiếu. Trên Android 11 trở xuống, cần bật vị trí để tìm thấy nó.</string>
+    <string name="ble_knob_scan">Tìm núm xoay</string>
+    <string name="ble_knob_scanning">Đang tìm núm xoay…</string>
+    <string name="ble_knob_paired">Đã ghép nối: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Đã kết nối</string>
+    <string name="ble_knob_not_connected">Chưa kết nối: AARE kết nối với nó khi đang chiếu</string>
+    <string name="ble_knob_forget">Quên núm xoay</string>
+    <string name="ble_knob_buttons_hint">Sau khi bạn nhấn một lần, các nút của nó sẽ xuất hiện trong Nâng cao → Nút trên xe, nơi có thể chọn hành động cho từng nút.</string>
+    <string name="ble_knob_none_found">Không tìm thấy núm xoay. Nó đã bật và ở gần chưa?</string>
+    <string name="ble_knob_scan_failed">Không thể tìm núm xoay: hãy kiểm tra quyền Bluetooth, và Bluetooth (cùng vị trí trên Android 11 trở xuống) đã bật.</string>
     <string name="quirks_force_electric_title">Buộc là xe điện</string>
     <string name="quirks_force_electric_subtitle">Bật: báo cho ứng dụng rằng xe là xe điện ngay cả khi xe không báo loại nhiên liệu hoặc báo loại không xác định. Tắt: dùng những gì xe báo cáo.</string>
     <string name="quirks_exit_to_car_title">Mục Quay lại màn hình xe</string>

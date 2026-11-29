@@ -656,6 +656,17 @@
     <string name="quirks_wireless_block">Blokkeren</string>
     <string name="quirks_changing_wifi_title">Elke keer een nieuwe wifinaam</string>
     <string name="quirks_changing_wifi_subtitle">Voor aftermarketschermen waarvan de wifi bij elke verbinding een nieuwe naam krijgt (carplay_wifi_…). Aan: wacht tot de telefoon dat netwerk ziet voordat Android wordt gevraagd ermee te verbinden, en blijf ongeveer drie minuten opnieuw proberen zolang het scherm via Bluetooth verbonden blijft. Uit: zoals bij elke auto.</string>
+    <string name="ble_knob_title">Bluetooth-draaiknop</string>
+    <string name="ble_knob_hint">Een eigen draaiknop voor een autoscherm zonder: een ESP32 of vergelijkbaar met het AARE-draaiknopprotocol (docs/ble-knob.md). Draaien en knoppen werken als de draaiknop van een auto. AARE maakt verbinding tijdens het projecteren. Op Android 11 en ouder moet locatie aan staan om hem te vinden.</string>
+    <string name="ble_knob_scan">Draaiknop zoeken</string>
+    <string name="ble_knob_scanning">Zoeken naar draaiknoppen…</string>
+    <string name="ble_knob_paired">Gekoppeld: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Verbonden</string>
+    <string name="ble_knob_not_connected">Niet verbonden: AARE maakt verbinding tijdens het projecteren</string>
+    <string name="ble_knob_forget">Draaiknop vergeten</string>
+    <string name="ble_knob_buttons_hint">Zodra je ze één keer hebt ingedrukt, staan de knoppen onder Geavanceerd → Knoppen in de auto, waar je elke knop een actie kunt geven.</string>
+    <string name="ble_knob_none_found">Geen draaiknop gevonden. Staat hij aan en in de buurt?</string>
+    <string name="ble_knob_scan_failed">Kon niet naar draaiknoppen zoeken: controleer de Bluetooth-toestemming en of Bluetooth (en op Android 11 en ouder locatie) aan staat.</string>
     <string name="quirks_force_electric_title">Geforceerd elektrisch</string>
     <string name="quirks_force_electric_subtitle">Aan: vertelt apps dat de auto elektrisch is, ook als deze geen brandstoftype of een onbekend type opgeeft. Uit: gebruikt wat de auto opgeeft.</string>
     <string name="quirks_exit_to_car_title">Item Terug naar de auto</string>

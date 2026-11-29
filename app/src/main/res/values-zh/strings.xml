@@ -640,6 +640,17 @@
     <string name="quirks_wireless_block">禁止</string>
     <string name="quirks_changing_wifi_title">每次都是新的 Wi-Fi 名称</string>
     <string name="quirks_changing_wifi_subtitle">适用于每次连接时 Wi-Fi 都换新名称的后装屏幕（carplay_wifi_…）。开启：等手机看到该网络后再请求 Android 连接，并在屏幕保持蓝牙连接期间持续重试约三分钟。关闭：与其他车辆相同。</string>
+    <string name="ble_knob_title">蓝牙旋钮</string>
+    <string name="ble_knob_hint">为没有旋钮的车机屏幕自制旋钮：运行 AARE 旋钮协议（docs/ble-knob.md）的 ESP32 或类似设备。其旋转和按键的作用与汽车旋钮相同。AARE 在投屏时连接它。在 Android 11 及更早版本上，查找它需要开启位置信息。</string>
+    <string name="ble_knob_scan">查找旋钮</string>
+    <string name="ble_knob_scanning">正在查找旋钮…</string>
+    <string name="ble_knob_paired">已配对：%1$s（%2$s）</string>
+    <string name="ble_knob_connected">已连接</string>
+    <string name="ble_knob_not_connected">未连接：AARE 会在投屏时连接它</string>
+    <string name="ble_knob_forget">忘记旋钮</string>
+    <string name="ble_knob_buttons_hint">按下一次后，它的按键会出现在 高级 → 车辆按键 中，可在那里为每个按键选择操作。</string>
+    <string name="ble_knob_none_found">未找到旋钮。它是否已开启并在附近？</string>
+    <string name="ble_knob_scan_failed">无法查找旋钮：请检查蓝牙权限，以及蓝牙（Android 11 及更早版本还需位置信息）是否已开启。</string>
     <string name="quirks_force_electric_title">强制电动</string>
     <string name="quirks_force_electric_subtitle">开：即使车辆未报告燃料类型或报告为未知类型，也告知应用该车为电动车。关：使用车辆报告的内容。</string>
     <string name="quirks_exit_to_car_title">退出到车机条目</string>

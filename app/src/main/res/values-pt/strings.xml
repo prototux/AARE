@@ -658,6 +658,17 @@
     <string name="quirks_wireless_block">Bloquear</string>
     <string name="quirks_changing_wifi_title">Nome de Wi-Fi novo todas as vezes</string>
     <string name="quirks_changing_wifi_subtitle">Para ecrãs aftermarket cuja Wi-Fi tem um nome novo em cada ligação (carplay_wifi_…). Ligado: espera até o telemóvel ver essa rede antes de pedir ao Android para se ligar, e continua a tentar durante cerca de três minutos enquanto o ecrã estiver ligado por Bluetooth. Desligado: como em qualquer carro.</string>
+    <string name="ble_knob_title">Comando rotativo Bluetooth</string>
+    <string name="ble_knob_hint">Um comando rotativo seu, para um ecrã de carro que não o tem: um ESP32 ou semelhante com o protocolo de comando do AARE (docs/ble-knob.md). As rotações e botões funcionam como o comando de um carro. O AARE liga-se a ele durante a projeção. No Android 11 e anteriores, encontrá-lo requer a localização ativada.</string>
+    <string name="ble_knob_scan">Procurar comando</string>
+    <string name="ble_knob_scanning">A procurar comandos…</string>
+    <string name="ble_knob_paired">Emparelhado: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Ligado</string>
+    <string name="ble_knob_not_connected">Não ligado: o AARE liga-se a ele durante a projeção</string>
+    <string name="ble_knob_forget">Esquecer comando</string>
+    <string name="ble_knob_buttons_hint">Depois de premidos uma vez, os botões aparecem em Avançado → Botões do carro, onde se pode escolher uma ação para cada um.</string>
+    <string name="ble_knob_none_found">Nenhum comando encontrado. Está ligado e por perto?</string>
+    <string name="ble_knob_scan_failed">Não foi possível procurar comandos: verifique a permissão de Bluetooth e se o Bluetooth (e no Android 11 e anteriores a localização) está ativado.</string>
     <string name="quirks_force_electric_title">Forçar elétrico</string>
     <string name="quirks_force_electric_subtitle">Ligado: diz às aplicações que o carro é elétrico mesmo que não comunique tipo de combustível ou comunique um desconhecido. Desligado: usa o que o carro comunica.</string>
     <string name="quirks_exit_to_car_title">Entrada Sair para o carro</string>
