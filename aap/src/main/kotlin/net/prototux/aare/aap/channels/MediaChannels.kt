@@ -319,6 +319,11 @@ class VideoChannel(
     val codec: MediaCodecType = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP,
     /** Allow drop overflow mode on this head unit (see [dropsOverflow]); off by default. */
     private val allowDropOverflow: Boolean = false,
+    /**
+     * START the stream only once the head unit gives the projection focus, not as soon as it sends
+     * its Config (vehicles.json `startVideoOnFocus`). Off by default.
+     */
+    private val startOnFocus: Boolean = false,
 ) : MediaSinkChannel(service, "video", codec) {
 
     interface Listener {
@@ -417,11 +422,15 @@ class VideoChannel(
         startIndex = index
         focusHeard = false
         synchronized(lock) { sentAt.clear() }
-        startStream(index)
+        // A Mazda Connect unit (Visteon) that got START before focus took every frame, acked it, and
+        // kept its own screen. With [startOnFocus], [setFocus] starts the stream once the car hands
+        // over its screen, the codec config and a key frame following.
+        if (!startOnFocus || (focused && !started)) startStream(index)
         listener.onVideoStart(index, configs[index])
         earlyUiRequest?.let { earlyUiRequest = null; onUiConfigRequest(it) }
         // Ask to be shown; head units answer with a focus notification. At the data priority so
-        // it follows START: the head unit must not be asked to show a stream it hasn't started.
+        // it follows START (when the stream starts here): the head unit must not be asked to show
+        // a stream it hasn't started.
         send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
             .setMode(VideoFocusMode.VIDEO_FOCUS_PROJECTED).setReason(VideoFocusReason.UNKNOWN).build(), dataPriority)
     }
@@ -486,7 +495,8 @@ class VideoChannel(
             // Some head units throw their decoder away while they show their own screen (the
             // reverse camera on LG GEN5, #109) and only build a new one on a START: if we stopped
             // the stream for a full native focus, start a fresh session now so the picture returns.
-            if (!started) startStream(startIndex)
+            // With [startOnFocus], a focus before the Config waits for it: [startFromConfig] starts then.
+            if (!started && (!startOnFocus || configured)) startStream(startIndex)
             synchronized(lock) { needKeyFrame = true; while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) } }
             // Resend the codec config after the (re)start, the same as at connection.
             codecConfig?.let { sendCodecConfigData(it, 0, it.size, Priority.VIDEO) }

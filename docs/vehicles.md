@@ -96,6 +96,7 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `dropOverflow` | true/false | Stream video (head units 6.0 and later) and audio (5.0 and later) in drop overflow mode: the head unit drops what it can't take instead of pacing the phone with acks (default: false). Try it on a car whose picture or sound stalls because it stops acking. |
 | `pairAgainWhenRunning` | true/false | Send the Bluetooth pairing request again once the session runs, for a car that drops the phone's hands-free link when projection starts (default: false). |
 | `videoHeadersOnce` | true/false | Send the video's SPS/PPS only in the codec config, not again before every key frame (default: false). Try it on a car that plays the sound and acks every frame but shows no picture. |
+| `startVideoOnFocus` | true/false | Send the video's START only once the car gives the projection focus, not as soon as it sends its video Config (default: false). Try it on a car that acks every frame but keeps its own screen, and where choosing Android Auto in its menu does nothing. Built in for Mazda Connect (Visteon). |
 | `sensorChannelFirst` | true/false | Open the sensor channel first and the other channels once the car has answered it, or after 1 s (default: false, all at once). |
 
 Services are named as the connection log writes them after `services:`: `video`, `mic`,
