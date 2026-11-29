@@ -606,7 +606,7 @@
     <string name="vehicles_import">Importar archivo…</string>
     <string name="vehicles_template">Escribir plantilla</string>
     <string name="vehicles_builtin_fixes_title">Correcciones de coche integradas</string>
-    <string name="vehicles_builtin_fixes_subtitle">Correcciones que AARE incluye para unidades principales concretas: sin conexión inalámbrica donde falla, tamaño de vídeo, voz de navegación, coches eléctricos, forma de los píxeles de la pantalla, nombre de Salir. Desactivado: cada coche funciona como antes. Una regla de vehicles.json puede activarlas para un coche (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Correcciones que AARE incluye para unidades principales concretas: sin conexión inalámbrica donde falla, tamaño de vídeo, voz de navegación, coches eléctricos, forma de los píxeles de la pantalla, nombre de Salir, Wi-Fi que cambia de nombre cada vez. Desactivado: cada coche funciona como antes. Una regla de vehicles.json puede activarlas para un coche (builtInFixes).</string>
     <string name="quirks_section_title">Rarezas del coche</string>
     <string name="quirks_subtitle">Esto, es la lista de rarezas.</string>
     <string name="quirks_hint">Anula las rarezas de vehicles.json para un coche: la unidad principal conectada más recientemente. Automático conserva lo que las correcciones de coche integradas y tu vehicles.json indican para él. Los demás coches no se ven afectados.</string>
@@ -633,6 +633,8 @@
     <string name="quirks_wireless_subtitle">Automático: se conecta de forma inalámbrica salvo que las correcciones de coche integradas o tu vehicles.json indiquen que esta unidad principal no puede. Permitir: se conecta de forma inalámbrica aun así. Bloquear: nunca se conecta de forma inalámbrica a este coche; los demás coches y el interruptor Inalámbrica no se ven afectados.</string>
     <string name="quirks_wireless_allow">Permitir</string>
     <string name="quirks_wireless_block">Bloquear</string>
+    <string name="quirks_changing_wifi_title">Wi-Fi con nombre nuevo cada vez</string>
+    <string name="quirks_changing_wifi_subtitle">Para pantallas genéricas cuya Wi-Fi cambia de nombre en cada conexión (carplay_wifi_…). Activado: espera a que el móvil vea esa red antes de pedir a Android que se conecte, y sigue reintentando unos tres minutos mientras la pantalla siga conectada por Bluetooth. Desactivado: como con cualquier coche.</string>
     <string name="quirks_force_electric_title">Forzar eléctrico</string>
     <string name="quirks_force_electric_subtitle">Activado: indica a las apps que el coche es eléctrico aunque no informe tipo de combustible o informe uno desconocido. Desactivado: usa lo que informa el coche.</string>
     <string name="quirks_exit_to_car_title">Entrada Salir al coche</string>
