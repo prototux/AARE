@@ -272,12 +272,17 @@ class ProjectionService : Service() {
             log("wireless: ${denied.name.ifBlank { address }} doesn't do wireless Android Auto (vehicles.json), not connecting")
             return
         }
+        // An aftermarket screen that names its Wi-Fi anew each time (vehicles.json `changingWifi`, or
+        // the car's "Car quirks" page): known before the session from who it said it was last time.
+        val changingWifi = VehicleOverrides.effective(known.get(address)?.let { VehicleOverrides.forHeadUnit(this, it) }, quirks)
+            ?.changingWifi == true
+        if (changingWifi) log("wireless: this car names its Wi-Fi anew each time: waiting for it in a scan, retrying longer while it is connected")
         val name = runCatching { device.name }.getOrNull()
         val handshake = wirelessHandshake(address)
         // One connector for the whole series of attempts below: it keeps what it learnt from one
         // attempt for the next (which head units wait for the phone to ask them to start, an
         // adapter's one quick first try), and the handshake stays the same throughout.
-        val connector = wirelessConnector(address, handshake, runCatching { adapter.name }.getOrNull())
+        val connector = wirelessConnector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi)
         val missing = connector.missingPermissions()
         if (missing.isNotEmpty()) {
             log("wireless: missing permissions ${missing.joinToString { it.substringAfterLast('.') }}")
@@ -301,7 +306,10 @@ class ProjectionService : Service() {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating }
+                    // Not ready: it hung up or stayed silent while negotiating, or (changingWifi screens, still
+                    // starting up) its Android Auto service didn't take the Bluetooth connection at all.
+                    val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating } ||
+                        (changingWifi && e is WirelessException && e.serviceUnreachable)
                     // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
                     if (carNotReady && e is WirelessException && e.quickTry && session == null) {
                         log("wireless: redialling the adapter after its quick first try")
@@ -315,10 +323,13 @@ class ProjectionService : Service() {
                         log("wireless: redialling at once ($restartRedials/$WIRELESS_RESTART_REDIALS)")
                         continue
                     }
-                    if (carNotReady && retryWhenNotReady && retries < WIRELESS_RETRIES && session == null) {
+                    // A changingWifi screen still connected over Bluetooth is there, only slow (they can take
+                    // minutes to get their Android Auto side going): keep trying longer.
+                    val budget = if (changingWifi && WirelessConnector.isConnected(device)) WIRELESS_RETRIES_WHILE_CONNECTED else WIRELESS_RETRIES
+                    if (carNotReady && retryWhenNotReady && retries < budget && session == null) {
                         retries++
-                        val wait = WIRELESS_RETRY_DELAY_MS * retries
-                        log("wireless: the car didn't start Android Auto yet; trying again in ${wait / 1000} s ($retries/$WIRELESS_RETRIES)")
+                        val wait = WIRELESS_RETRY_DELAY_MS * minOf(retries, WIRELESS_RETRIES)
+                        log("wireless: the car didn't start Android Auto yet; trying again in ${wait / 1000} s ($retries/$budget)")
                         delay(wait)
                         if (session == null) continue
                         return@launch
@@ -353,11 +364,11 @@ class ProjectionService : Service() {
      * The adapter handshake leaves both out. A car associated as a companion device can have its
      * Wi-Fi request approved without Android's dialog ([approveWifi]).
      */
-    private fun wirelessConnector(address: String, handshake: WirelessHandshake, phoneName: String?) =
+    private fun wirelessConnector(address: String, handshake: WirelessHandshake, phoneName: String?, changingWifi: Boolean = false) =
         WirelessConnector(this, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.instanceId, instanceId = settings.instanceId, deviceName = phoneName,
             phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
-            preApproveWifi = { credentials -> approveWifi(address, credentials) }))
+            preApproveWifi = { credentials -> approveWifi(address, credentials) }, awaitWifiScan = changingWifi))
 
     /**
      * The handshake for a connection to [address] (Wireless compatibility), logged with why when it
@@ -411,6 +422,8 @@ class ProjectionService : Service() {
                 updateNotification(status)
                 delay(wait)
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
+                // Its Bluetooth is already gone (the disconnect came before the watch started): nothing to dial.
+                if (session == null && carBluetoothConnected(address) == false) { endReconnecting("the car's Bluetooth is not connected"); return@launch }
                 if (session == null) {
                     connectWireless(address, retryWhenNotReady = false)
                     wirelessJob?.join()
@@ -420,6 +433,13 @@ class ProjectionService : Service() {
             endReconnecting("no link after ${WirelessReconnect.ATTEMPTS} attempts")
         }
     }
+
+    /** Whether the car at [address] has a Bluetooth link now; null when Android won't say. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun carBluetoothConnected(address: String): Boolean? = runCatching {
+        val device = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.getRemoteDevice(address) ?: return null
+        android.bluetooth.BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
+    }.getOrNull()
 
     /** Ends a reconnect series (or the watch of a session not reconnected); [why] is logged if there was one. */
     private fun endReconnecting(why: String?) {
@@ -448,8 +468,16 @@ class ProjectionService : Service() {
                 val device = IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
                 if (destroyed || device?.address?.equals(address, ignoreCase = true) != true) return
                 bluetoothDownAt = SystemClock.elapsedRealtime()
-                // Waiting for the next attempt: stop now. An attempt under way fails by itself, and the next is not made.
-                if (reconnectJob?.isActive == true && wirelessJob?.isActive != true && session == null) endReconnecting("the car's Bluetooth disconnected")
+                // The car went away (ignition off): stop reconnecting now, the attempt under way too. That
+                // attempt would only fail, after up to a minute of Bluetooth timeouts, with the
+                // "reconnecting" notification up all along.
+                if (reconnectJob?.isActive == true && session == null) {
+                    if (wirelessJob?.isActive == true) {
+                        log("wireless: the car's Bluetooth disconnected, cancelling the reconnect attempt")
+                        wirelessJob?.cancel()
+                    }
+                    endReconnecting("the car's Bluetooth disconnected")
+                }
             }
         }
         // Sent by the Bluetooth stack, which is not our uid: exported.
@@ -1021,6 +1049,8 @@ class ProjectionService : Service() {
         private const val USB_RETRY_RESET_MS = 60_000L
         /** Wireless attempts after a car that wasn't ready yet, waiting this much longer each time. */
         private const val WIRELESS_RETRIES = 2
+        /** The same for a `changingWifi` screen that stays connected over Bluetooth: about three minutes in all. */
+        private const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         private const val WIRELESS_RETRY_DELAY_MS = 10_000L

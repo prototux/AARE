@@ -141,7 +141,7 @@
     <string name="vehicles_import">Import file…</string>
     <string name="vehicles_template">Write template</string>
     <string name="vehicles_builtin_fixes_title">Built-in car fixes</string>
-    <string name="vehicles_builtin_fixes_subtitle">Fixes AARE ships for specific head units: no wireless where it fails, video size, navigation voice, electric cars, screen pixel shape, the Exit label. Off: every car works as before. A vehicles.json rule can turn them on for one car (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Fixes AARE ships for specific head units: no wireless where it fails, video size, navigation voice, electric cars, screen pixel shape, the Exit label, Wi-Fi that changes name each time. Off: every car works as before. A vehicles.json rule can turn them on for one car (builtInFixes).</string>
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Car quirks</string>
@@ -170,6 +170,8 @@
     <string name="quirks_wireless_subtitle">Automatic: connect wirelessly unless the built-in car fixes or your vehicles.json say this head unit can\'t. Allow: connect wirelessly even then. Block: never connect wirelessly to this car; other cars and the Wireless switch are not affected.</string>
     <string name="quirks_wireless_allow">Allow</string>
     <string name="quirks_wireless_block">Block</string>
+    <string name="quirks_changing_wifi_title">New Wi-Fi name each time</string>
+    <string name="quirks_changing_wifi_subtitle">For aftermarket screens whose Wi-Fi is called something new on every connection (carplay_wifi_…). On: wait until the phone sees that network before asking Android to join it, and keep retrying for about three minutes while the screen stays connected over Bluetooth. Off: as for any car.</string>
     <string name="quirks_force_electric_title">Force electric</string>
     <string name="quirks_force_electric_subtitle">On: tell apps the car is electric even if it reports no fuel type or an unknown one. Off: use what the car reports.</string>
     <string name="quirks_exit_to_car_title">Exit-to-car entry</string>
