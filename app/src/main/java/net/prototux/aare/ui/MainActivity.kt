@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings as AndroidSettings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -152,6 +153,7 @@ import net.prototux.aare.root.Root
 import net.prototux.aare.audio.CarMicForApps
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.CarKeyAction
+import net.prototux.aare.car.carKeyLabelRes
 import net.prototux.aare.car.DrivingMode
 import net.prototux.aare.car.PhoneLocationFeed
 import net.prototux.aare.car.QuirkChoice
@@ -477,7 +479,9 @@ private fun StatusCard(state: ProjectionService.State) {
             Pill(stringResource(R.string.setup_trust_fingerprint_suffix, trustLabel, p.fingerprint.take(16)), null) { ProjectionService.trust(ctx, p.peerKey, p.fingerprint) }
         }
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Disconnect goes below the preview when both don't fit: squeezed beside it, it had no
+        // room left and its label wrapped a letter a line.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(R.string.setup_preview_car_screen), Icons.Rounded.Tv) { ctx.startActivity(Intent(ctx, CarPreviewActivity::class.java)) }
             if (state.connected) Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.stop(ctx) }
         }
@@ -2151,9 +2155,20 @@ private fun CarButtonsCard(settings: Settings) {
         if (seen.isEmpty()) {
             Text(stringResource(R.string.setup_car_buttons_empty), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         }
-        seen.toList().sortedBy { (_, name) -> name }.forEach { (code, name) ->
+        val ctx = LocalContext.current
+        // A readable name for each key ("Back", "Button 1"), the stored one ("KEYCODE_…") for the rest.
+        val labelled = seen.map { (code, name) ->
+            val res = carKeyLabelRes(code)
+            code to when {
+                res == null -> name.removePrefix("KEYCODE_")
+                code in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 -> ctx.getString(res, code - KeyEvent.KEYCODE_BUTTON_1 + 1)
+                else -> ctx.getString(res)
+            }
+        }
+        // Eleven actions don't fit a row of Choices: a drop-down each.
+        labelled.sortedBy { (_, label) -> label }.forEach { (code, label) ->
             Spacer(Modifier.height(12.dp))
-            Choices(name, options, map[code] ?: CAR_BUTTON_DEFAULT) { choice ->
+            Select(label, options, map[code] ?: CAR_BUTTON_DEFAULT) { choice ->
                 map = if (choice == CAR_BUTTON_DEFAULT) map - code else map + (code to choice)
                 settings.carKeyMap = map
             }
