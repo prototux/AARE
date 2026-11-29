@@ -153,6 +153,13 @@
     },
 
     {
+      "_comment": "Aftermarket screens (Bluetooth 'CarKit-XXXX', Wi-Fi 'carplay_wifi_XXXX') that name their Wi-Fi anew on each connection and start over after ~16 s without the phone.",
+      "optIn": true,
+      "match": { "exact": true, "make": "Google", "model": "Linux Sink" },
+      "apply": { "changingWifi": true }
+    },
+
+    {
       "_comment": "No 'Exit to car' entry in the app list.",
       "optIn": true,
       "match": { "exact": true, "make": "xiaomi" },

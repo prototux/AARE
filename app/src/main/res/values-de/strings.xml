@@ -647,7 +647,7 @@
     <string name="vehicles_import">Datei importieren…</string>
     <string name="vehicles_template">Vorlage schreiben</string>
     <string name="vehicles_builtin_fixes_title">Mitgelieferte Fahrzeugkorrekturen</string>
-    <string name="vehicles_builtin_fixes_subtitle">Korrekturen, die AARE für bestimmte Head Units mitbringt: kein Kabellos, wo es scheitert, Videogröße, Navigationsansagen, Elektroautos, Pixelform des Bildschirms, Name des Beenden-Eintrags. Aus: jedes Auto verhält sich wie bisher. Eine Regel in vehicles.json kann sie für ein Auto einschalten (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Korrekturen, die AARE für bestimmte Head Units mitbringt: kein Kabellos, wo es scheitert, Videogröße, Navigationsansagen, Elektroautos, Pixelform des Bildschirms, Name des Beenden-Eintrags, WLAN, das jedes Mal anders heißt. Aus: jedes Auto verhält sich wie bisher. Eine Regel in vehicles.json kann sie für ein Auto einschalten (builtInFixes).</string>
     <string name="quirks_section_title">Auto-Eigenheiten</string>
     <string name="quirks_subtitle">Das, ist die Liste der Eigenheiten.</string>
     <string name="quirks_hint">Überschreibt die Eigenheiten aus vehicles.json für ein Auto: die zuletzt verbundene Head Unit. Automatisch behält, was die mitgelieferten Fahrzeugkorrekturen und deine vehicles.json dafür festlegen. Andere Autos sind nicht betroffen.</string>
@@ -674,6 +674,8 @@
     <string name="quirks_wireless_subtitle">Automatisch: verbindet sich kabellos, außer die mitgelieferten Fahrzeugkorrekturen oder deine vehicles.json sagen, dass diese Head Unit es nicht kann. Erlauben: verbindet sich trotzdem kabellos. Blockieren: verbindet sich nie kabellos mit diesem Auto; andere Autos und der Schalter Kabellos sind nicht betroffen.</string>
     <string name="quirks_wireless_allow">Erlauben</string>
     <string name="quirks_wireless_block">Blockieren</string>
+    <string name="quirks_changing_wifi_title">Jedes Mal ein neuer WLAN-Name</string>
+    <string name="quirks_changing_wifi_subtitle">Für Nachrüst-Bildschirme, deren WLAN bei jeder Verbindung anders heißt (carplay_wifi_…). An: warten, bis das Handy dieses Netz sieht, bevor Android gebeten wird, sich zu verbinden, und etwa drei Minuten lang erneut versuchen, solange der Bildschirm per Bluetooth verbunden bleibt. Aus: wie bei jedem Auto.</string>
     <string name="quirks_force_electric_title">Elektro erzwingen</string>
     <string name="quirks_force_electric_subtitle">Ein: teilt Apps mit, dass das Auto elektrisch ist, selbst wenn es keinen oder einen unbekannten Kraftstofftyp meldet. Aus: verwendet das, was das Auto meldet.</string>
     <string name="quirks_exit_to_car_title">Eintrag Zurück zum Auto</string>

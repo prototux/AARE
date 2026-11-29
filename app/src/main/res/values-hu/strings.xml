@@ -628,7 +628,7 @@
     <string name="vehicles_import">Fájl importálása…</string>
     <string name="vehicles_template">Sablon írása</string>
     <string name="vehicles_builtin_fixes_title">Beépített autójavítások</string>
-    <string name="vehicles_builtin_fixes_subtitle">Az AARE által adott javítások bizonyos fejegységekhez: nincs vezeték nélküli kapcsolat, ahol nem működik, videóméret, navigációs hang, elektromos autók, a képernyő pixeleinek alakja, a Kilépés elem neve. Ki: minden autó úgy működik, mint eddig. Egy vehicles.json-szabály egy autóhoz bekapcsolhatja őket (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Az AARE által adott javítások bizonyos fejegységekhez: nincs vezeték nélküli kapcsolat, ahol nem működik, videóméret, navigációs hang, elektromos autók, a képernyő pixeleinek alakja, a Kilépés elem neve, minden alkalommal más nevű Wi-Fi. Ki: minden autó úgy működik, mint eddig. Egy vehicles.json-szabály egy autóhoz bekapcsolhatja őket (builtInFixes).</string>
     <string name="quirks_section_title">Autós furcsaságok</string>
     <string name="quirks_subtitle">Ez, a furcsaságok listája.</string>
     <string name="quirks_hint">A vehicles.json furcsaságait felülírja egy autóra: a legutóbb csatlakoztatott fejegységre. Az Automatikus megtartja, amit róla a beépített autójavítások és a vehicles.json mond. Más autókra nincs hatással.</string>
@@ -655,6 +655,8 @@
     <string name="quirks_wireless_subtitle">Automatikus: vezeték nélkül csatlakozik, kivéve ha a beépített autójavítások vagy a vehicles.json szerint ez a fejegység nem képes rá. Engedélyezés: ekkor is csatlakozik vezeték nélkül. Letiltás: soha nem csatlakozik vezeték nélkül ehhez az autóhoz; más autókra és a Vezeték nélküli kapcsolóra nincs hatással.</string>
     <string name="quirks_wireless_allow">Engedélyezés</string>
     <string name="quirks_wireless_block">Letiltás</string>
+    <string name="quirks_changing_wifi_title">Minden alkalommal új Wi-Fi-név</string>
+    <string name="quirks_changing_wifi_subtitle">Utólag beszerelt kijelzőkhöz, amelyek Wi-Fi-je minden kapcsolódáskor új nevet kap (carplay_wifi_…). Be: megvárja, amíg a telefon látja a hálózatot, mielőtt kéri az Androidot, hogy csatlakozzon, és körülbelül három percig újrapróbálkozik, amíg a kijelző Bluetooth-on csatlakozva marad. Ki: mint bármely autónál.</string>
     <string name="quirks_force_electric_title">Elektromos kényszerítése</string>
     <string name="quirks_force_electric_subtitle">Be: azt jelzi az alkalmazásoknak, hogy az autó elektromos, még akkor is, ha nem jelez üzemanyagtípust, vagy ismeretlent jelez. Ki: azt használja, amit az autó jelez.</string>
     <string name="quirks_exit_to_car_title">Kilépés az autóhoz elem</string>

@@ -630,7 +630,7 @@
     <string name="vehicles_import">Importar ficheiro…</string>
     <string name="vehicles_template">Escrever modelo</string>
     <string name="vehicles_builtin_fixes_title">Correções de carro integradas</string>
-    <string name="vehicles_builtin_fixes_subtitle">Correções que o AARE traz para unidades principais específicas: sem ligação sem fios onde falha, tamanho do vídeo, voz de navegação, carros elétricos, forma dos píxeis do ecrã, nome da entrada Sair. Desligado: cada carro funciona como antes. Uma regra no vehicles.json pode ativá-las para um carro (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Correções que o AARE traz para unidades principais específicas: sem ligação sem fios onde falha, tamanho do vídeo, voz de navegação, carros elétricos, forma dos píxeis do ecrã, nome da entrada Sair, Wi-Fi que muda de nome todas as vezes. Desligado: cada carro funciona como antes. Uma regra no vehicles.json pode ativá-las para um carro (builtInFixes).</string>
     <string name="quirks_section_title">Manias do carro</string>
     <string name="quirks_subtitle">Isto, é a lista de manias.</string>
     <string name="quirks_hint">Substitui as manias do vehicles.json para um carro: a unidade principal ligada mais recentemente. Automático mantém o que as correções de carro integradas e o seu vehicles.json dizem para ele. Os outros carros não são afetados.</string>
@@ -657,6 +657,8 @@
     <string name="quirks_wireless_subtitle">Automático: liga sem fios, a menos que as correções de carro integradas ou o seu vehicles.json digam que esta unidade principal não pode. Permitir: liga sem fios mesmo assim. Bloquear: nunca liga sem fios a este carro; os outros carros e o interruptor Sem fios não são afetados.</string>
     <string name="quirks_wireless_allow">Permitir</string>
     <string name="quirks_wireless_block">Bloquear</string>
+    <string name="quirks_changing_wifi_title">Nome de Wi-Fi novo todas as vezes</string>
+    <string name="quirks_changing_wifi_subtitle">Para ecrãs aftermarket cuja Wi-Fi tem um nome novo em cada ligação (carplay_wifi_…). Ligado: espera até o telemóvel ver essa rede antes de pedir ao Android para se ligar, e continua a tentar durante cerca de três minutos enquanto o ecrã estiver ligado por Bluetooth. Desligado: como em qualquer carro.</string>
     <string name="quirks_force_electric_title">Forçar elétrico</string>
     <string name="quirks_force_electric_subtitle">Ligado: diz às aplicações que o carro é elétrico mesmo que não comunique tipo de combustível ou comunique um desconhecido. Desligado: usa o que o carro comunica.</string>
     <string name="quirks_exit_to_car_title">Entrada Sair para o carro</string>

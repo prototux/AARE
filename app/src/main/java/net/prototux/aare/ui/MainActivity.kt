@@ -2019,6 +2019,9 @@ private fun CarQuirkRows(car: String, known: KnownHeadUnits) {
         stringResource(R.string.quirks_wireless_allow), stringResource(R.string.quirks_wireless_block)) {
         set(q.copy(wireless = it))
     }
+    QuirkRow(stringResource(R.string.quirks_changing_wifi_title), stringResource(R.string.quirks_changing_wifi_subtitle), q.changingWifi, on, off) {
+        set(q.copy(changingWifi = it))
+    }
     QuirkRow(stringResource(R.string.quirks_force_electric_title), stringResource(R.string.quirks_force_electric_subtitle), q.forceElectric, on, off) {
         set(q.copy(forceElectric = it))
     }

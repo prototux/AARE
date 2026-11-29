@@ -222,6 +222,9 @@ class VehicleOverridesTest {
             assertEquals(true, it.singleChannelCapture)
             assertEquals(false, it.pauseOnGuidanceOnly)
         }
+        // Aftermarket screens that name their Wi-Fi anew each time.
+        assertEquals(true, shipped(hu(make = "Google", model = "Linux Sink", year = "2014", protocol = 1 to 4))!!.changingWifi)
+        assertEquals(null, shipped(hu(make = "Google", model = "Desktop Head Unit"))?.changingWifi)
         // Exit to car.
         assertEquals(false, shipped(hu(make = "Xiaomi"))!!.exitToCar)
         assertEquals("default", shipped(hu(make = "Chevrolet"))!!.exitLabel)
@@ -305,6 +308,15 @@ class VehicleOverridesTest {
         assertEquals(null, VehicleOverrides.effective(null, QuirkSettings()))
     }
 
+    @Test fun changingWifiFromARuleOrTheSetting() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Google"},"apply":{"changingWifi":true}}]}""").single().override
+        assertEquals(true, rule.changingWifi)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings())?.changingWifi)
+        assertEquals(false, VehicleOverrides.effective(rule, QuirkSettings(changingWifi = QuirkChoice.OFF))?.changingWifi)
+        // On the "Car quirks" page of a car no rule matched.
+        assertEquals(true, VehicleOverrides.effective(null, QuirkSettings(changingWifi = QuirkChoice.ON))?.changingWifi)
+    }
+
     @Test fun offForcesTheNeutralValueForAMagnitudeQuirk() {
         // No single "on" value for a count or a list: Off disables it (no silence, no resolution
         // limit); On behaves like Automatic, passing the rule (or nothing) through.
@@ -368,7 +380,7 @@ class VehicleOverridesTest {
     @Test fun quirkChoicesRoundTripByName() {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(12, stored.size)
+        assertEquals(13, stored.size)
         assertEquals(q, QuirkSettings.of { QuirkChoice.of(stored[it]) })
         assertEquals(QuirkSettings(), QuirkSettings.of { QuirkChoice.of(null) })
     }

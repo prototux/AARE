@@ -264,6 +264,9 @@ class CarSession(
      * be an adapter that passes the head unit's identity through, and a rule for the head unit
      * must not keep the adapter from connecting. That address is only marked as one wireless works
      * with, which no rule overrides. Head units are looked up this way before wireless starts.
+     * One that announces no address (aftermarket screens) is kept by the one its wireless session
+     * came in on instead, so that its quirks (`changingWifi`) are known before the next one; that
+     * address is marked as working wirelessly too, so a `wireless: false` rule still can't block it.
      */
     private fun rememberHeadUnit(response: ServiceDiscoveryResponse, id: HeadUnitIdentity) {
         // The car list's name for it (Settings.rememberCar), so that forgetting the car forgets this.
@@ -272,7 +275,11 @@ class CarSession(
         val wirelessPeer = peerKey.trim().uppercase().takeIf { wireless && BluetoothAdapter.checkBluetoothAddress(it) }
         runCatching {
             val store = KnownHeadUnits(context)
-            if (announced != null) store.put(announced, id, carName) else store.name(peerKey, carName)
+            when {
+                announced != null -> store.put(announced, id, carName)
+                wirelessPeer != null -> store.put(wirelessPeer, id, carName)
+                else -> store.name(peerKey, carName)
+            }
             wirelessPeer?.let { store.markWirelessWorked(it, carName) }
             settings.lastHeadUnit = carKey(response)
         }.onFailure { Log.w(TAG, "can't remember the head unit", it) }

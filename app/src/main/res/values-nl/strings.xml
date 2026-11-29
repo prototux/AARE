@@ -628,7 +628,7 @@
     <string name="vehicles_import">Bestand importeren…</string>
     <string name="vehicles_template">Sjabloon schrijven</string>
     <string name="vehicles_builtin_fixes_title">Ingebouwde autocorrecties</string>
-    <string name="vehicles_builtin_fixes_subtitle">Correcties die AARE meelevert voor bepaalde head units: geen draadloos waar het mislukt, videoformaat, navigatiestem, elektrische auto\'s, pixelvorm van het scherm, naam van Afsluiten. Uit: elke auto werkt zoals voorheen. Een regel in vehicles.json kan ze voor één auto inschakelen (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Correcties die AARE meelevert voor bepaalde head units: geen draadloos waar het mislukt, videoformaat, navigatiestem, elektrische auto\'s, pixelvorm van het scherm, naam van Afsluiten, wifi die elke keer anders heet. Uit: elke auto werkt zoals voorheen. Een regel in vehicles.json kan ze voor één auto inschakelen (builtInFixes).</string>
     <string name="quirks_section_title">Autokuren</string>
     <string name="quirks_subtitle">Dit, is de lijst met kuren.</string>
     <string name="quirks_hint">Overschrijft de kuren van vehicles.json voor één auto: de head unit die het laatst verbonden was. Automatisch houdt aan wat de ingebouwde autocorrecties en uw vehicles.json daarvoor zeggen. Andere auto\'s worden niet beïnvloed.</string>
@@ -655,6 +655,8 @@
     <string name="quirks_wireless_subtitle">Automatisch: maak draadloos verbinding, tenzij de ingebouwde autocorrecties of uw vehicles.json zeggen dat deze head unit dat niet kan. Toestaan: maak dan toch draadloos verbinding. Blokkeren: nooit draadloos verbinden met deze auto; andere auto\'s en de schakelaar Draadloos worden niet beïnvloed.</string>
     <string name="quirks_wireless_allow">Toestaan</string>
     <string name="quirks_wireless_block">Blokkeren</string>
+    <string name="quirks_changing_wifi_title">Elke keer een nieuwe wifinaam</string>
+    <string name="quirks_changing_wifi_subtitle">Voor aftermarketschermen waarvan de wifi bij elke verbinding een nieuwe naam krijgt (carplay_wifi_…). Aan: wacht tot de telefoon dat netwerk ziet voordat Android wordt gevraagd ermee te verbinden, en blijf ongeveer drie minuten opnieuw proberen zolang het scherm via Bluetooth verbonden blijft. Uit: zoals bij elke auto.</string>
     <string name="quirks_force_electric_title">Geforceerd elektrisch</string>
     <string name="quirks_force_electric_subtitle">Aan: vertelt apps dat de auto elektrisch is, ook als deze geen brandstoftype of een onbekend type opgeeft. Uit: gebruikt wat de auto opgeeft.</string>
     <string name="quirks_exit_to_car_title">Item Terug naar de auto</string>

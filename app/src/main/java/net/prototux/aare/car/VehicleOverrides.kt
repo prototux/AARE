@@ -43,6 +43,13 @@ data class VehicleOverride(
     val pauseOnGuidanceOnly: Boolean? = null,
     /** Whether to connect to this head unit wirelessly (AARE's default: yes). */
     val wireless: Boolean? = null,
+    /**
+     * The head unit names its Wi-Fi network anew on every connection and starts its setup over
+     * when the phone hasn't joined within a few seconds (aftermarket screens, `carplay_wifi_XXXX`):
+     * wait for its network to show up in a scan before asking Android for it, and keep retrying
+     * longer while it is still connected over Bluetooth (AARE's default: no).
+     */
+    val changingWifi: Boolean? = null,
     /** Whether the app list has the "Exit to car" entry (AARE's default: yes). */
     val exitToCar: Boolean? = null,
     /** What the "Exit to car" entry is called: [ExitLabel.NAME], [ExitLabel.MAKE] or [ExitLabel.DEFAULT]. */
@@ -85,6 +92,7 @@ data class VehicleOverride(
         mediaOnGainTransient = mediaOnGainTransient ?: base.mediaOnGainTransient,
         pauseOnGuidanceOnly = pauseOnGuidanceOnly ?: base.pauseOnGuidanceOnly,
         wireless = wireless ?: base.wireless,
+        changingWifi = changingWifi ?: base.changingWifi,
         exitToCar = exitToCar ?: base.exitToCar,
         exitLabel = exitLabel ?: base.exitLabel,
         builtInFixes = builtInFixes ?: base.builtInFixes,
@@ -105,7 +113,7 @@ data class VehicleOverride(
         "videoResolutions" to videoResolutions, "pixelAspect" to pixelAspect, "reportedPixelAspect" to reportedPixelAspect, "singleChannelCapture" to singleChannelCapture,
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
         "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "mediaOnGainTransient" to mediaOnGainTransient,
-        "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "wireless" to wireless, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
+        "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "wireless" to wireless, "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
@@ -265,6 +273,7 @@ data class QuirkSettings(
     val mediaOnGainTransient: QuirkChoice = QuirkChoice.AUTOMATIC,
     val pauseOnGuidanceOnly: QuirkChoice = QuirkChoice.AUTOMATIC,
     val wireless: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val changingWifi: QuirkChoice = QuirkChoice.AUTOMATIC,
     val forceElectric: QuirkChoice = QuirkChoice.AUTOMATIC,
     val exitToCar: QuirkChoice = QuirkChoice.AUTOMATIC,
     val micSetup: QuirkChoice = QuirkChoice.AUTOMATIC,
@@ -275,6 +284,7 @@ data class QuirkSettings(
         "pixel_aspect" to pixelAspect, "video_resolutions" to videoResolutions, "single_channel_capture" to singleChannelCapture,
         "wifi_media_start_silence" to wifiMediaStartSilence, "wifi_guidance_start_silence" to wifiGuidanceStartSilence,
         "media_on_gain_transient" to mediaOnGainTransient, "pause_on_guidance_only" to pauseOnGuidanceOnly, "wireless" to wireless,
+        "changing_wifi" to changingWifi,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
         "video_headers_once" to videoHeadersOnce,
     )
@@ -285,7 +295,8 @@ data class QuirkSettings(
             pixelAspect = choice("pixel_aspect"), videoResolutions = choice("video_resolutions"),
             singleChannelCapture = choice("single_channel_capture"), wifiMediaStartSilence = choice("wifi_media_start_silence"),
             wifiGuidanceStartSilence = choice("wifi_guidance_start_silence"), mediaOnGainTransient = choice("media_on_gain_transient"),
-            pauseOnGuidanceOnly = choice("pause_on_guidance_only"), wireless = choice("wireless"), forceElectric = choice("force_electric"),
+            pauseOnGuidanceOnly = choice("pause_on_guidance_only"), wireless = choice("wireless"),
+            changingWifi = choice("changing_wifi"), forceElectric = choice("force_electric"),
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
             videoHeadersOnce = choice("video_headers_once"),
         )
@@ -373,6 +384,7 @@ object VehicleOverrides {
             mediaOnGainTransient = forced(quirks.mediaOnGainTransient, base.mediaOnGainTransient),
             pauseOnGuidanceOnly = forced(quirks.pauseOnGuidanceOnly, base.pauseOnGuidanceOnly),
             wireless = forced(quirks.wireless, base.wireless),
+            changingWifi = forced(quirks.changingWifi, base.changingWifi),
             forceElectric = forced(quirks.forceElectric, base.forceElectric),
             exitToCar = forced(quirks.exitToCar, base.exitToCar),
             micSetup = forced(quirks.micSetup, base.micSetup),
@@ -475,7 +487,7 @@ object VehicleOverrides {
                 forceElectric = bool(a, "forceElectric"), wifiMediaStartSilence = int(a, "wifiMediaStartSilence"),
                 wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), wireless = bool(a, "wireless"),
-                exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
+                changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"),
             ),
             optIn = r.optBoolean("optIn", false),
