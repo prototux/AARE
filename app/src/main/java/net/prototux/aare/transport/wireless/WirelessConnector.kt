@@ -261,14 +261,25 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 // UUID is resolved over SDP by connect().
                 val socket = device.createRfcommSocketToServiceRecord(AA_UUID)
                 rfcomm = socket
+                // connect() has no timeout of its own and can hang for a minute or more on a head unit
+                // that is busy; closing the socket is the only way to end it.
+                val timedOut = AtomicBoolean(false)
+                val guard = WATCHDOG.schedule({
+                    timedOut.set(true)
+                    runCatching { socket.close() }
+                }, RFCOMM_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 try {
                     socket.connect()
+                    // The guard went off just as the connect succeeded: the socket is closed.
+                    if (!guard.cancel(false)) throw IOException("closed after ${RFCOMM_CONNECT_TIMEOUT_MS / 1000} s")
                     log.i("wireless: RFCOMM connected to ${device.address}")
                     return socket
                 } catch (e: IOException) {
+                    guard.cancel(false)
                     last = e
                     runCatching { socket.close() }
-                    log.w("wireless: RFCOMM attempt $attempt/${options.rfcommAttempts} to ${device.address} failed: ${e.message}")
+                    val why = if (timedOut.get()) "no answer within ${RFCOMM_CONNECT_TIMEOUT_MS / 1000} s" else e.message
+                    log.w("wireless: RFCOMM attempt $attempt/${options.rfcommAttempts} to ${device.address} failed: $why")
                     if (attempt < options.rfcommAttempts) Thread.sleep(1_000L * attempt)
                 }
             }
@@ -423,6 +434,11 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
 
     companion object {
         val AA_UUID: UUID = UUID.fromString(AA_WIRELESS_UUID)
+        /** Longest wait for one RFCOMM connect; they normally take a second or two. */
+        private const val RFCOMM_CONNECT_TIMEOUT_MS = 15_000L
+        private val WATCHDOG = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "aa-rfcomm-watchdog").apply { isDaemon = true }
+        }
         /** Some Android versions report 128-bit SDP UUIDs byte-reversed; Gearhead accepts both. */
         private val AA_UUID_REVERSED: UUID = UUID.fromString("669a0c20-0008-f4bd-e611-cb52007ae14d")
 
