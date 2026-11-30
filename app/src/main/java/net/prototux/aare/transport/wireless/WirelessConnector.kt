@@ -189,6 +189,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         @Volatile private var setupRestart: WirelessBootstrapException? = null
         /** This attempt is an adapter's quick first try (see [bootstrapOptions]). */
         private var quickTry = false
+        private var headUnitModel: String? = null
 
         fun run(): Transport {
             requirePermissions(requiredPermissions())
@@ -280,6 +281,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         private fun bootstrap(socket: BluetoothSocket, net: HeadUnitNetwork): Pair<String, Int> {
             val ready = CompletableFuture<Pair<String, Int>>()
             val b = WirelessBootstrap(socket.inputStream, socket.outputStream, object : WirelessBootstrap.Listener {
+                override fun onHeadUnitModel(model: String) { headUnitModel = model }
+
                 override fun connectWifi(credentials: WifiCredentials): JoinResult = net.join(credentials)
                 override fun onReady(ip: String, port: Int) {
                     ready.complete(ip to port)
@@ -324,7 +327,9 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 else throw IllegalArgumentException(ip)
             }.getOrElse { network.getByName(ip) }
             var last: IOException? = null
-            for (attempt in 1..options.tcpAttempts) {
+            // This Haval can advertise the AAP port before it starts accepting TCP connections.
+            val attempts = if (WirelessBootstrap.isHavalHeadUnit(headUnitModel)) maxOf(options.tcpAttempts, 8) else options.tcpAttempts
+            for (attempt in 1..attempts) {
                 checkNotAborted()
                 checkSetupNotRestarted()
                 // Bound to the head unit's network: it is not the default network (no internet).
@@ -345,8 +350,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     runCatching { socket.close() }
                     // Closed by the restart: say so rather than "Socket closed".
                     checkSetupNotRestarted()
-                    log.w("wireless: TCP attempt $attempt/${options.tcpAttempts} to $ip:$port failed: ${e.message}")
-                    if (attempt < options.tcpAttempts) Thread.sleep(1_000)
+                    log.w("wireless: TCP attempt $attempt/$attempts to $ip:$port failed: ${e.message}")
+                    if (attempt < attempts) Thread.sleep(1_000)
                 }
             }
             throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last)
