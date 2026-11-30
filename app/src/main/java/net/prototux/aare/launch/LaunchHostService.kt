@@ -228,7 +228,11 @@ class LaunchHostService : ILaunchHost.Stub {
 
     /** Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it. */
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
-        val dm = ctx.getSystemService(DisplayManager::class.java) ?: return null
+        // A DisplayManager of [ctx] itself: one from getSystemService belongs to the base context, which
+        // sends the base's op package (AARE's through Shizuku), refused for the shell uid on Android 17.
+        val dm = runCatching { DisplayManager::class.java.getDeclaredConstructor(Context::class.java).newInstance(ctx) }
+            .onFailure { Log.w(TAG, "DisplayManager(context) unavailable: ${(it.cause ?: it).message}") }
+            .getOrNull() ?: ctx.getSystemService(DisplayManager::class.java) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
         for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
@@ -348,8 +352,24 @@ class LaunchHostService : ILaunchHost.Stub {
     private fun callerContext(): Context? {
         val ctx = injectedContext ?: systemContext() ?: return null
         if (android.os.Process.myUid() != android.os.Process.SHELL_UID) return ctx
-        return runCatching { ctx.createPackageContext("com.android.shell", 0) }
+        return runCatching { ShellContext(ctx.createPackageContext(SHELL_PACKAGE, 0)) }
             .onFailure { Log.w(TAG, "no shell context: ${it.message}") }.getOrDefault(ctx)
+    }
+
+    /**
+     * The shell's package in every name a system service checks. A package context keeps the op package
+     * and attribution of the context it was made from (AARE's, as Shizuku injects it), and Android 17's
+     * DisplayManagerService refuses a virtual display whose package isn't the caller's uid's ("packageName
+     * must match the owner uid"). Like scrcpy's FakeContext.
+     */
+    private class ShellContext(base: Context) : android.content.ContextWrapper(base) {
+        override fun getPackageName(): String = SHELL_PACKAGE
+        override fun getOpPackageName(): String = SHELL_PACKAGE
+        override fun getApplicationContext(): Context = this
+
+        @SuppressLint("NewApi")
+        override fun getAttributionSource(): android.content.AttributionSource =
+            android.content.AttributionSource.Builder(android.os.Process.SHELL_UID).setPackageName(SHELL_PACKAGE).build()
     }
 
     /** The system context of this (app_process) process, when Shizuku did not inject one. */
@@ -385,6 +405,7 @@ class LaunchHostService : ILaunchHost.Stub {
         // VirtualDisplay flags (public + hidden bits). Hidden ones let a foreign app run and take focus.
         /** How long `cmd location` may take before the switch gives up. */
         const val LOCATION_TIMEOUT_S = 10L
+        const val SHELL_PACKAGE = "com.android.shell"
         const val FLAG_PUBLIC = 1 shl 0
         const val FLAG_PRESENTATION = 1 shl 1
         const val FLAG_OWN_CONTENT_ONLY = 1 shl 3 // without it an empty public display mirrors the phone's screen
