@@ -307,6 +307,19 @@ class CarSession(
         vehicleOverride = VehicleOverrides.effective(VehicleOverrides.forHeadUnit(context, id),
             runCatching { KnownHeadUnits(context).quirks(carKey(response)) }.getOrDefault(QuirkSettings()))
         vehicleOverride?.let { DiagLog.add("vehicles.json override for \"$headUnitName\": $it") }
+        // List every channel the head unit advertised, with the audio stream it offers, so the
+        // car's channels can be read in the in-app connection log even before anything opens.
+        for (s in response.channelsList) {
+            val kind = AapSession.serviceKind(s)
+            val detail = if (s.hasMediaSinkService()) {
+                val sink = s.mediaSinkService
+                val audio = sink.audioType.name.removePrefix("AUDIO_STREAM_")
+                val codec = sink.availableType.name.removePrefix("MEDIA_CODEC_AUDIO_")
+                val video = if (sink.videoConfigsCount > 0) " + video" else ""
+                " audio=$audio(#${sink.audioType.number}) codec=$codec$video"
+            } else ""
+            DiagLog.add("car channel $kind#${s.id}$detail")
+        }
         rememberHeadUnit(response, id)
         CarData.discovered(response, owner = this, forceElectric = vehicleOverride?.forceElectric == true)
         CarDataRecorder.discovery(response, headUnitName)
