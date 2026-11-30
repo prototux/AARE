@@ -41,6 +41,7 @@ object SettingsBackup {
         "constant_bitrate_video" to Type.BOOLEAN,
         "calls_on_phone_speaker" to Type.BOOLEAN,
         "resume_after_call" to Type.BOOLEAN,
+        "calls_to_car" to Type.BOOLEAN,
         "rail_position" to Type.STRING,
         "rail_right" to Type.BOOLEAN, // before rail_position; Settings still reads it when that's unset
         "style_theme" to Type.STRING,
