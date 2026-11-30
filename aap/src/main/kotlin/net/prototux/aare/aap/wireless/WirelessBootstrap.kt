@@ -116,6 +116,9 @@ class WirelessBootstrap(
     private val options: Options = Options(),
 ) {
     interface Listener {
+        /** Model advertised by the head unit in its WPP version request. */
+        fun onHeadUnitModel(model: String) = Unit
+
         /**
          * Join the head unit's access point and block until the phone has an address on it, or
          * it failed. Called on the [run] thread; it must bound its own wait (the head unit will
@@ -358,11 +361,15 @@ class WirelessBootstrap(
             }
             when (frame.id) {
                 WppMessageId.VERSION_REQUEST -> {
-                    answerVersionRequest(frame.payload)
+                    val model = answerVersionRequest(frame.payload)
                     versionAnswered = true
                     // Each exchange (re)starts the wait for the head unit's own request.
                     phoneStartFirstAt = 0L
-                    phoneStartDueAt = if (start == null && options.phoneStartDelayMs > 0) now() + options.phoneStartDelayMs else Long.MAX_VALUE
+                    // This built-in Haval waits for the phone on the very first Bluetooth connection.
+                    val delay = if (!adapterOrder && isHavalHeadUnit(model)) {
+                        options.phoneStartDelayMs.takeIf { it in 1L..HAVAL_PHONE_START_DELAY_MS } ?: HAVAL_PHONE_START_DELAY_MS
+                    } else options.phoneStartDelayMs
+                    phoneStartDueAt = if (start == null && delay > 0) now() + delay else Long.MAX_VALUE
                     deadline = now() + options.messageTimeoutMs
                 }
                 WppMessageId.START_REQUEST -> {
@@ -427,9 +434,11 @@ class WirelessBootstrap(
         throw fail("head unit sent an invalid port $port", WppStatus.INVALID_HOST)
     }
 
-    /** Answers a WifiVersionRequest, always with SUCCESS. */
-    private fun answerVersionRequest(payload: ByteArray) {
+    /** Answers a WifiVersionRequest, always with SUCCESS, and returns the advertised head unit model. */
+    private fun answerVersionRequest(payload: ByteArray): String? {
         val request = runCatching { WifiVersionRequest.parseFrom(payload) }.getOrNull()
+        val model = request?.takeIf { it.hasCarInfo() }?.carInfo?.headUnitModel
+        if (model != null) listener.onHeadUnitModel(model)
         if (request == null) {
             log.w("wireless: unparsable WifiVersionRequest (${payload.size} B), answering anyway")
         } else {
@@ -447,7 +456,7 @@ class WirelessBootstrap(
         if (adapterOrder) {
             send(WppMessageId.VERSION_RESPONSE, WifiVersionResponse.newBuilder()
                 .setMajor(6).setMinor(1).setStatus(WppStatus.SUCCESS).build().toByteArray())
-            return
+            return model
         }
         // Gearhead's answer: echo the version, the device serial, phone_info and the Wi-Fi channel
         // type the head unit said it supports. Some strict OEM head units (e.g. Toyota, #46) withhold
@@ -465,6 +474,7 @@ class WirelessBootstrap(
         request?.takeIf { it.hasSupportedWifiChannelType() }?.let { response.setSelectedWifiChannelType(it.supportedWifiChannelType) }
         send(WppMessageId.VERSION_RESPONSE, response.build().toByteArray())
         startLinkPinger()
+        return model
     }
 
     /**
@@ -727,6 +737,10 @@ class WirelessBootstrap(
     }
 
     companion object {
+        private const val HAVAL_PHONE_START_DELAY_MS = 1_000L
+
+        fun isHavalHeadUnit(model: String?): Boolean = model.equals("GWMV3.5GWM202401Oversea", ignoreCase = true)
+
         private val MAC = Regex("^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
         private const val FAIL_LINGER_MS = 300L
 
