@@ -64,6 +64,18 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
+    /**
+     * What the phone says about video focus once the stream starts: "request" (ask to be shown,
+     * then ask again a few times if the car says nothing: AARE's default), "wait" (ask for nothing,
+     * the car offers the screen when it shows Android Auto), or "native" (say the car's own screen
+     * stays up, then wait the same way). Some head units answer an early "request" with projected
+     * focus but keep their own menu on screen (Mazda CMU).
+     */
+    val videoFocusAtStart: String? = null,
+    /** The car's media key (65537) also asks the car for the screen, as projected (AARE's default: no). */
+    val focusOnMediaKey: Boolean? = null,
+    /** On gaining projected focus, START a fresh video stream instead of carrying on with the one already running (AARE's default: no). */
+    val restartVideoOnFocus: Boolean? = null,
 ) {
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
@@ -92,6 +104,9 @@ data class VehicleOverride(
         pairAgainWhenRunning = pairAgainWhenRunning ?: base.pairAgainWhenRunning,
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
+        videoFocusAtStart = videoFocusAtStart ?: base.videoFocusAtStart,
+        focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
+        restartVideoOnFocus = restartVideoOnFocus ?: base.restartVideoOnFocus,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -107,6 +122,8 @@ data class VehicleOverride(
         "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "mediaOnGainTransient" to mediaOnGainTransient,
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "wireless" to wireless, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce,
+        "videoFocusAtStart" to videoFocusAtStart, "focusOnMediaKey" to focusOnMediaKey,
+        "restartVideoOnFocus" to restartVideoOnFocus,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -477,6 +494,9 @@ object VehicleOverrides {
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), wireless = bool(a, "wireless"),
                 exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"),
+                videoFocusAtStart = str(a, "videoFocusAtStart")?.lowercase(),
+                focusOnMediaKey = bool(a, "focusOnMediaKey"),
+                restartVideoOnFocus = bool(a, "restartVideoOnFocus"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
