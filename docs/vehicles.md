@@ -99,6 +99,7 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `sensorChannelFirst` | true/false | Open the sensor channel first and the other channels once the car has answered it, or after 1 s (default: false, all at once). |
 | `videoFocusAtStart` | "request" / "wait" / "native" | What the phone says about video focus once the video stream starts. "request" (default) asks to be shown and asks again a few times if the car says nothing. "wait" asks for nothing and waits for the car to offer the screen (when the driver picks Android Auto in its menu). "native" says the car's own screen stays up, then waits the same way. Try "wait" or "native" on a car that answers "projected" but keeps its own menu on screen (Mazda CMU). |
 | `focusOnMediaKey` | true/false | The car's media key (65537) also asks the car for the screen (default: false). For a car that sends this key when the driver picks Android Auto in its menu. |
+| `restartVideoOnFocus` | true/false | When the car hands over its screen, end the running video stream and START a fresh one, instead of carrying on with the stream started while the car showed its own screen (default: false). For a car that switches to Android Auto but shows only black although it acks every frame (Mazda CMU). |
 
 Services are named as the connection log writes them after `services:`: `video`, `mic`,
 `input`, `sensors`, `bluetooth`, `navstatus`, `playback`, `phonestatus`, `mediabrowser`,

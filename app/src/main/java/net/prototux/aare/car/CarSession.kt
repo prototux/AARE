@@ -340,8 +340,10 @@ class CarSession(
                             val focusAtStart = VideoChannel.FocusAtStart.of(quirks?.videoFocusAtStart)
                             if (focusAtStart != VideoChannel.FocusAtStart.REQUEST)
                                 DiagLog.add("video focus at start: ${focusAtStart.name.lowercase()} (vehicles.json)")
+                            val restartOnFocus = quirks?.restartVideoOnFocus == true
+                            if (restartOnFocus) DiagLog.add("video: a fresh stream on each projected focus (vehicles.json)")
                             video = VideoChannel(s, videoListener(rhd), videoType(videoCodec), allowDropOverflow = quirks?.dropOverflow == true,
-                                focusAtStart = focusAtStart).also { channels += it }
+                                focusAtStart = focusAtStart, restartOnFocus = restartOnFocus).also { channels += it }
                         }
                         1 -> if (cluster == null) cluster = ClusterDisplay(context, runtime).also { channels += it.open(s, allowDropOverflow = quirks?.dropOverflow == true) }
                     }

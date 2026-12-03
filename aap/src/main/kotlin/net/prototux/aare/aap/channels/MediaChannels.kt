@@ -321,6 +321,12 @@ class VideoChannel(
     private val allowDropOverflow: Boolean = false,
     /** What to say about video focus once the stream starts (see [FocusAtStart]). */
     val focusAtStart: FocusAtStart = FocusAtStart.REQUEST,
+    /**
+     * On gaining projected focus, end the running stream and START a fresh one, as a phone that
+     * only starts streaming once it is shown does. For head units that take every frame sent
+     * while they show their own screen but show only black once they switch (Mazda CMU).
+     */
+    private val restartOnFocus: Boolean = false,
 ) : MediaSinkChannel(service, "video", codec) {
 
     /** What the phone says about video focus right after START. */
@@ -514,6 +520,12 @@ class VideoChannel(
             // Some head units throw their decoder away while they show their own screen (the
             // reverse camera on LG GEN5, #109) and only build a new one on a START: if we stopped
             // the stream for a full native focus, start a fresh session now so the picture returns.
+            // With [restartOnFocus], a stream started while the head unit showed its own screen
+            // is replaced by a new session too.
+            if (restartOnFocus && started && changed) {
+                session.log.i("video: projected focus, restarting the stream")
+                stopStream()
+            }
             if (!started) startStream(startIndex)
             synchronized(lock) { needKeyFrame = true; while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) } }
             // Resend the codec config after the (re)start, the same as at connection.

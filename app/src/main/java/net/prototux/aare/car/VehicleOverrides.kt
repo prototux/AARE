@@ -74,6 +74,8 @@ data class VehicleOverride(
     val videoFocusAtStart: String? = null,
     /** The car's media key (65537) also asks the car for the screen, as projected (AARE's default: no). */
     val focusOnMediaKey: Boolean? = null,
+    /** On gaining projected focus, START a fresh video stream instead of carrying on with the one already running (AARE's default: no). */
+    val restartVideoOnFocus: Boolean? = null,
 ) {
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
@@ -104,6 +106,7 @@ data class VehicleOverride(
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
         videoFocusAtStart = videoFocusAtStart ?: base.videoFocusAtStart,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
+        restartVideoOnFocus = restartVideoOnFocus ?: base.restartVideoOnFocus,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -120,6 +123,7 @@ data class VehicleOverride(
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "wireless" to wireless, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce,
         "videoFocusAtStart" to videoFocusAtStart, "focusOnMediaKey" to focusOnMediaKey,
+        "restartVideoOnFocus" to restartVideoOnFocus,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -492,6 +496,7 @@ object VehicleOverrides {
                 videoHeadersOnce = bool(a, "videoHeadersOnce"),
                 videoFocusAtStart = str(a, "videoFocusAtStart")?.lowercase(),
                 focusOnMediaKey = bool(a, "focusOnMediaKey"),
+                restartVideoOnFocus = bool(a, "restartVideoOnFocus"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
