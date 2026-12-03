@@ -6,6 +6,11 @@
       "match": { "make": "Volkswagen", "name": "MIB Regio" },
       "apply": { "micSetup": false, "pairAgainWhenRunning": true }
     },
+    {
+      "_comment": "Mazda Connect (Visteon Connectivity Master Unit, MAZ_CMU-150, protocol 1.5), e.g. the 2021 Mazda 6: answers the focus request sent with START with projected focus but keeps its own menu up; picking Android Auto in that menu only sends KEYCODE_MEDIA, and once it switches it shows black until the stream is started afresh.",
+      "match": { "make": "Mazda", "headUnitMake": "Visteon", "headUnitModel": "Connectivity Master Unit" },
+      "apply": { "videoFocusAtStart": "wait", "focusOnMediaKey": true, "restartVideoOnFocus": true }
+    },
 
     {
       "_comment": "Non-square pixels on head units older than protocol 1.2, which can't report them.",
