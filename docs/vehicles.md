@@ -97,6 +97,8 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `pairAgainWhenRunning` | true/false | Send the Bluetooth pairing request again once the session runs, for a car that drops the phone's hands-free link when projection starts (default: false). |
 | `videoHeadersOnce` | true/false | Send the video's SPS/PPS only in the codec config, not again before every key frame (default: false). Try it on a car that plays the sound and acks every frame but shows no picture. |
 | `sensorChannelFirst` | true/false | Open the sensor channel first and the other channels once the car has answered it, or after 1 s (default: false, all at once). |
+| `videoFocusAtStart` | "request" / "wait" / "native" | What the phone says about video focus once the video stream starts. "request" (default) asks to be shown and asks again a few times if the car says nothing. "wait" asks for nothing and waits for the car to offer the screen (when the driver picks Android Auto in its menu). "native" says the car's own screen stays up, then waits the same way. Try "wait" or "native" on a car that answers "projected" but keeps its own menu on screen (Mazda CMU). |
+| `focusOnMediaKey` | true/false | The car's media key (65537) also asks the car for the screen (default: false). For a car that sends this key when the driver picks Android Auto in its menu. |
 
 Services are named as the connection log writes them after `services:`: `video`, `mic`,
 `input`, `sensors`, `bluetooth`, `navstatus`, `playback`, `phonestatus`, `mediabrowser`,

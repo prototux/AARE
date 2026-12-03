@@ -337,7 +337,11 @@ class CarSession(
                         0 -> if (video == null) {
                             mainDisplayId = s.mediaSinkService.displayId
                             videoCodec = pickVideoCodec(s.mediaSinkService.videoConfigsList)
-                            video = VideoChannel(s, videoListener(rhd), videoType(videoCodec), allowDropOverflow = quirks?.dropOverflow == true).also { channels += it }
+                            val focusAtStart = VideoChannel.FocusAtStart.of(quirks?.videoFocusAtStart)
+                            if (focusAtStart != VideoChannel.FocusAtStart.REQUEST)
+                                DiagLog.add("video focus at start: ${focusAtStart.name.lowercase()} (vehicles.json)")
+                            video = VideoChannel(s, videoListener(rhd), videoType(videoCodec), allowDropOverflow = quirks?.dropOverflow == true,
+                                focusAtStart = focusAtStart).also { channels += it }
                         }
                         1 -> if (cluster == null) cluster = ClusterDisplay(context, runtime).also { channels += it.open(s, allowDropOverflow = quirks?.dropOverflow == true) }
                     }
@@ -626,7 +630,12 @@ class CarSession(
                     startProjection(config, rightHandDrive)
                     videoFocusAsks = 0
                     main.removeCallbacks(videoFocusCheck)
-                    main.postDelayed(videoFocusCheck, VIDEO_FOCUS_RETRY_MS)
+                    // Asking again only makes sense when we asked at all (vehicles.json videoFocusAtStart).
+                    if (video?.focusAtStart == VideoChannel.FocusAtStart.REQUEST) {
+                        main.postDelayed(videoFocusCheck, VIDEO_FOCUS_RETRY_MS)
+                    } else {
+                        DiagLog.add("video focus: waiting for the car to offer the screen")
+                    }
                 } catch (e: Exception) {
                     // Never crash the app over one car: end this session and say why.
                     Log.e(TAG, "can't start the projection", e)
@@ -1058,7 +1067,15 @@ class CarSession(
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) { pausedForRecording = false; media.pause() }
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) media.next()
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) media.previous()
-            KEYCODE_MEDIA -> if (!down) runtime.ui.app(runtime.ui.activeMediaAppId)?.let(runtime.actions::openApp)
+            KEYCODE_MEDIA -> if (!down) {
+                // Some head units (Mazda CMU) send this when the driver picks Android Auto in their
+                // menu, while they keep their own screen up: ask for the screen again (vehicles.json).
+                if (vehicleOverride?.focusOnMediaKey == true) video?.let { ch ->
+                    DiagLog.add("video focus: media key, asking the car for the screen")
+                    ch.requestProjectedFocus()
+                }
+                runtime.ui.app(runtime.ui.activeMediaAppId)?.let(runtime.actions::openApp)
+            }
             KEYCODE_NAVIGATION, KEYCODE_TURN_CARD -> if (!down) runtime.ui.app(runtime.ui.activeNavAppId)?.let(runtime.actions::openApp)
             // The car's dedicated Phone button opens the phone app; the Call/Endcall keys answer and hang up.
             KEYCODE_TEL -> if (!down) runtime.ui.app(CarRuntime.PHONE_ID)?.let(runtime.actions::openApp)

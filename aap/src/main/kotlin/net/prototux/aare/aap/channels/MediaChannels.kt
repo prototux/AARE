@@ -319,7 +319,28 @@ class VideoChannel(
     val codec: MediaCodecType = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP,
     /** Allow drop overflow mode on this head unit (see [dropsOverflow]); off by default. */
     private val allowDropOverflow: Boolean = false,
+    /** What to say about video focus once the stream starts (see [FocusAtStart]). */
+    val focusAtStart: FocusAtStart = FocusAtStart.REQUEST,
 ) : MediaSinkChannel(service, "video", codec) {
+
+    /** What the phone says about video focus right after START. */
+    enum class FocusAtStart {
+        /** Ask to be shown (projected); the head unit answers with a focus notification. */
+        REQUEST,
+        /** Ask for nothing: wait for the head unit to offer projected focus on its own. */
+        WAIT,
+        /** Say the head unit's own screen stays up (native), then wait for it to offer projected focus. */
+        NATIVE;
+
+        companion object {
+            /** From vehicles.json `videoFocusAtStart`: "request", "wait" or "native"; anything else is [REQUEST]. */
+            fun of(name: String?): FocusAtStart = when (name?.trim()?.lowercase()) {
+                "wait" -> WAIT
+                "native" -> NATIVE
+                else -> REQUEST
+            }
+        }
+    }
 
     interface Listener {
         /** Choose among the head unit's configurations; return the index into [configs]. */
@@ -422,8 +443,15 @@ class VideoChannel(
         earlyUiRequest?.let { earlyUiRequest = null; onUiConfigRequest(it) }
         // Ask to be shown; head units answer with a focus notification. At the data priority so
         // it follows START: the head unit must not be asked to show a stream it hasn't started.
-        send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
-            .setMode(VideoFocusMode.VIDEO_FOCUS_PROJECTED).setReason(VideoFocusReason.UNKNOWN).build(), dataPriority)
+        // Some head units take an early request as answered without showing us (Mazda CMU): for
+        // those, vehicles.json can say to wait for the head unit's offer instead.
+        when (focusAtStart) {
+            FocusAtStart.REQUEST -> send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
+                .setMode(VideoFocusMode.VIDEO_FOCUS_PROJECTED).setReason(VideoFocusReason.UNKNOWN).build(), dataPriority)
+            FocusAtStart.NATIVE -> send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
+                .setMode(VideoFocusMode.VIDEO_FOCUS_NATIVE).setReason(VideoFocusReason.LAUNCH_NATIVE).build(), dataPriority)
+            FocusAtStart.WAIT -> Unit
+        }
     }
 
     override fun onOtherMessage(msg: AapMessage) {
