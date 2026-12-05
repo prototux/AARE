@@ -54,11 +54,13 @@ internal class CallToCarPlan(private val route: Boolean) {
     fun devices(now: Long, available: List<Device>, current: Device?, carAddress: String?): List<Step> {
         if (start == null) return emptyList()
         val out = ArrayList<Step>()
+        val car = pickCar(available, carAddress)
         if (!currentKnown || current?.id != this.current?.id) {
             currentKnown = true
             this.current = current
             out += Step.Log("call to car: call device now ${current?.name ?: "none"} +${ms(now)} ms")
-            if (current != null && current.type == TYPE_BLUETOOTH_SCO) {
+            // The car's own device only: a watch or headset is hands-free too, and not the car.
+            if (current != null && current.id == car?.id) {
                 if (!onCar) {
                     onCar = true
                     out += Step.Log("call to car: on the car's hands-free +${ms(now)} ms" + if (requests == 0) " (Android did it)" else "")
@@ -68,12 +70,12 @@ internal class CallToCarPlan(private val route: Boolean) {
                 leftCar = true
             }
         }
-        val car = pickCar(available, carAddress) ?: return out
+        if (car == null) return out
         if (!carSeen) {
             carSeen = true
             out += Step.Log("call to car: car hands-free available +${ms(now)} ms (${car.name})")
         }
-        if (shouldRequest(current) && requests == 0) {
+        if (shouldRequest(current, car) && requests == 0) {
             requests = 1
             out += Step.Request(car, again = false)
             out += Step.ScheduleRetry
@@ -85,7 +87,7 @@ internal class CallToCarPlan(private val route: Boolean) {
     fun retry(available: List<Device>, current: Device?, carAddress: String?): List<Step> {
         if (start == null || requests != 1) return emptyList()
         val car = pickCar(available, carAddress) ?: return emptyList()
-        if (!shouldRequest(current)) return emptyList()
+        if (!shouldRequest(current, car)) return emptyList()
         requests = 2
         return listOf(Step.Request(car, again = true))
     }
@@ -104,8 +106,8 @@ internal class CallToCarPlan(private val route: Boolean) {
     /** Relative ms since the call started, for a caller's own log line. */
     fun ms(now: Long): Long = now - (start ?: now)
 
-    private fun shouldRequest(current: Device?) =
-        route && !onCar && !leftCar && current?.type != TYPE_BLUETOOTH_SCO
+    private fun shouldRequest(current: Device?, car: Device) =
+        route && !onCar && !leftCar && current?.id != car.id
 
     private fun reset() {
         start = null; carSeen = false; requests = 0; onCar = false; leftCar = false; current = null; currentKnown = false
@@ -117,17 +119,24 @@ internal class CallToCarPlan(private val route: Boolean) {
         /** How long after the first request it asks once more, once Bluetooth has settled (as CallSpeaker). */
         const val SETTLE_MS = 1_500L
 
+        private val MAC = Regex("[0-9A-F]{2}(:[0-9A-F]{2}){5}")
+        /** What Android or a head unit reports when it won't give the real address. */
+        private val PLACEHOLDERS = setOf("00:00:00:00:00:00", "02:00:00:00:00:00")
+        /** How Android shows an address it hides all but the last two bytes of. */
+        private const val MASKED = "XX:XX:XX:XX:"
+
         /**
          * The car's hands-free device among [available]: the Bluetooth SCO one with [carAddress].
          * Android may hide all but the last two bytes of the address ("XX:XX:XX:XX:AB:CD"), so those
-         * are matched too. No address or no match: none. A watch or headset stays connected as a
+         * are matched too, but only on an address Android masked. No usable address or no match: none. A watch or headset stays connected as a
          * hands-free device too, and "the first one" sent a call to a watch.
          */
         fun pickCar(available: List<Device>, carAddress: String?): Device? {
-            val want = carAddress?.trim()?.uppercase()?.takeIf { it.length == 17 } ?: return null
+            val want = carAddress?.trim()?.uppercase()?.takeIf { MAC.matches(it) && it !in PLACEHOLDERS } ?: return null
             val sco = available.filter { it.type == TYPE_BLUETOOTH_SCO }
             return sco.firstOrNull { it.address.equals(want, ignoreCase = true) }
-                ?: sco.firstOrNull { it.address.length == 17 && it.address.takeLast(5).equals(want.takeLast(5), ignoreCase = true) }
+                ?: sco.firstOrNull { it.address.startsWith(MASKED, ignoreCase = true) && it.address.length == 17 &&
+                    it.address.takeLast(5).equals(want.takeLast(5), ignoreCase = true) }
         }
     }
 }

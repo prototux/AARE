@@ -119,4 +119,36 @@ class CallToCarPlanTest {
         assertTrue(plan.devices(20, listOf(earpiece), earpiece, CAR).isEmpty())
         assertEquals(listOf("call to car: call device now phone speaker +30 ms"), plan.devices(30, listOf(earpiece, speaker), speaker, CAR).logs())
     }
+
+    @Test
+    fun noUsableAddressPicksNothing() {
+        for (bad in listOf("00:00:00:00:00:00", "02:00:00:00:00:00", "not-a-mac-addres!"))
+            assertNull(bad, CallToCarPlan.pickCar(listOf(car.copy(address = bad)), bad))
+    }
+
+    @Test
+    fun lastTwoBytesOnlyForAMaskedAddress() {
+        val watch = headset.copy(address = "AA:BB:CC:DD:44:55")
+        assertNull(CallToCarPlan.pickCar(listOf(watch), CAR))
+        val masked = car.copy(address = "xx:xx:xx:xx:44:55")
+        assertEquals(masked, CallToCarPlan.pickCar(listOf(watch, masked), CAR))
+    }
+
+    @Test
+    fun aCallOnTheWatchIsMovedToTheCar() {
+        val plan = CallToCarPlan(route = true)
+        plan.offHook(0, atSessionStart = false)
+        val steps = plan.devices(10, listOf(earpiece, headset, car), headset, CAR)
+        assertEquals(listOf(Step.Request(car, again = false)), steps.requests())
+        assertFalse(steps.logs().any { it.contains("on the car's hands-free") })
+    }
+
+    @Test
+    fun aWatchIsNeverCalledTheCar() {
+        val plan = CallToCarPlan(route = true)
+        plan.offHook(0, atSessionStart = false)
+        val steps = plan.devices(10, listOf(earpiece, headset), headset, null)
+        assertTrue(steps.requests().isEmpty())
+        assertFalse(steps.logs().any { it.contains("on the car's hands-free") })
+    }
 }
