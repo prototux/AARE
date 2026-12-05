@@ -118,19 +118,16 @@ internal class CallToCarPlan(private val route: Boolean) {
         const val SETTLE_MS = 1_500L
 
         /**
-         * The car's hands-free device among [available]: a Bluetooth SCO one, preferably the one with
-         * [carAddress]. Android may hide all but the last two bytes of the address
-         * ("XX:XX:XX:XX:AB:CD"), so those are matched too. With no match, the first SCO device:
-         * during a car session that is almost always the car.
+         * The car's hands-free device among [available]: the Bluetooth SCO one with [carAddress].
+         * Android may hide all but the last two bytes of the address ("XX:XX:XX:XX:AB:CD"), so those
+         * are matched too. No address or no match: none. A watch or headset stays connected as a
+         * hands-free device too, and "the first one" sent a call to a watch.
          */
         fun pickCar(available: List<Device>, carAddress: String?): Device? {
+            val want = carAddress?.trim()?.uppercase()?.takeIf { it.length == 17 } ?: return null
             val sco = available.filter { it.type == TYPE_BLUETOOTH_SCO }
-            if (sco.isEmpty()) return null
-            val want = carAddress?.trim()?.uppercase()?.takeIf { it.length == 17 }
-                ?: return sco.first()
             return sco.firstOrNull { it.address.equals(want, ignoreCase = true) }
                 ?: sco.firstOrNull { it.address.length == 17 && it.address.takeLast(5).equals(want.takeLast(5), ignoreCase = true) }
-                ?: sco.first()
         }
     }
 }
