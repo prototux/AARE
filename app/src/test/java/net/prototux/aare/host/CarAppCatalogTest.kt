@@ -74,4 +74,12 @@ class CarAppListingTest {
         // AARE runs on phones without the Google app.
         assertTrue(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_MESSAGING)))
     }
+
+    @Test
+    fun aServiceOnlyAndroidAutoMayBindIsSkipped() {
+        // Google's Assistant: its car service needs gearhead's START_PROJECTED_ACTIVITY.
+        assertFalse(CarAppCatalog.canBind("com.google.android.gms.permission.START_PROJECTED_ACTIVITY") { false })
+        assertTrue(CarAppCatalog.canBind("some.permission.AARE.holds") { true })
+        assertTrue(CarAppCatalog.canBind(null) { false })
+    }
 }
