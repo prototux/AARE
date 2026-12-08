@@ -128,12 +128,12 @@ fun CarShell(
     modifier: Modifier = Modifier,
 ) {
     when (state.layout) {
-        CarLayout.DOCK -> { DockShell(state, actions, appContent, navMap, overlay, modifier); return }
-        CarLayout.CLASSIC -> { ClassicShell(state, actions, appContent, navMap, overlay, modifier); return }
+        CarLayout.DOCK -> { DockShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
+        CarLayout.CLASSIC -> { ClassicShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
         CarLayout.TASKBAR -> Unit
     }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
-        BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(modifier).rotaryWrap()) {
             val portrait = maxHeight > maxWidth
             // The visible area, not LocalConfiguration: that is the whole codec frame, margins included.
             val area = DpSize(maxWidth, maxHeight)
@@ -177,11 +177,23 @@ internal fun ContentArea(
     val inputMode = LocalInputModeManager.current.inputMode
     LaunchedEffect(state.screen) { runCatching { focusEntry.requestFocus() } }
     LaunchedEffect(inputMode) { if (!contentFocused) runCatching { focusEntry.requestFocus() } }
+    // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
+    // item that held focus, and focus falls off the screen: the next knob turn would start from
+    // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
+    // or a banner: some area holds it then), put it back.
+    LaunchedEffect(contentFocused, state.screen) {
+        if (contentFocused || !CarFocusVisibility.rotary) return@LaunchedEffect
+        delay(FOCUS_LOST_GRACE_MS)
+        if (RotaryAreas.focused() == null) {
+            val ok = runCatching { focusEntry.requestFocus() }.getOrDefault(false)
+            android.util.Log.d("AareFocus", "screen ${state.screen}: focus fell off the screen, back into the content (ok=$ok)")
+        }
+    }
     AnimatedContent(
         targetState = state.screen,
         transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
         modifier = modifier.fillMaxHeight().onFocusChanged { contentFocused = it.hasFocus }
-            .focusRequester(focusEntry).focusGroup(),
+            .focusRequester(focusEntry).rotaryArea(),
         label = "screen",
     ) { screen ->
         when (screen) {
@@ -387,7 +399,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     }
     if (horizontal) {
         Row(
-            Modifier.fillMaxWidth().height(railSize).background(container).padding(horizontal = outerPadding),
+            Modifier.fillMaxWidth().height(railSize).background(container).padding(horizontal = outerPadding).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {
@@ -411,7 +423,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     } else {
         val fit = sideRailFit(area.height - 32.dp)
         Column(
-            Modifier.fillMaxHeight().width(railSize).background(container).padding(vertical = outerPadding),
+            Modifier.fillMaxHeight().width(railSize).background(container).padding(vertical = outerPadding).rotaryArea(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Short on room: only the clock stays, the rest (and the network icons) give up their place.
@@ -643,6 +655,8 @@ private fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Co
     val border = LocalCarTheme.current.cardBorder
     Box(
         modifier
+            // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
+            .rotaryArea()
             .clip(RoundedCornerShape(r))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .let { if (border > 0.dp) it.border(border, MaterialTheme.colorScheme.outline, RoundedCornerShape(r)) else it }
@@ -916,15 +930,28 @@ internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier
 
 // ---------------------------------------------------------------- notices
 
+/** How long a banner stays: on a touch screen, and on a car with a knob (it stays while focused). */
+private const val NOTICE_MS = 8_000L
+private const val NOTICE_KNOB_MS = 15_000L
+
+/** How long focus may be nowhere (an app swapping its items) before it's put back into the content. */
+private const val FOCUS_LOST_GRACE_MS = 150L
+
 @Composable
 internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {
     val notice = state.notices.firstOrNull() ?: return
-    LaunchedEffect(notice.key) {
-        delay(8_000)
+    // Stays while the knob is on it (to reach "Read aloud"), and longer on a car with a knob: getting
+    // to a banner takes a tilt and a turn or two, more than a glance and a tap.
+    var focused by remember(notice.key) { mutableStateOf(false) }
+    LaunchedEffect(notice.key, focused) {
+        if (focused) return@LaunchedEffect
+        delay(if (CarFocusVisibility.rotary) NOTICE_KNOB_MS else NOTICE_MS)
         actions.dismissNotice(notice)
     }
     Row(
-        modifier.padding(16.dp).fillMaxWidth(0.6f).clip(MaterialTheme.shapes.large)
+        // Floats over the screen like the call strip; a knob tilt up goes straight to it from anywhere.
+        modifier.padding(16.dp).fillMaxWidth(0.6f).onFocusChanged { focused = it.hasFocus }
+            .clip(MaterialTheme.shapes.large).rotaryArea(floating = true, upFirst = true)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .carClickable(MaterialTheme.shapes.large, onClick = notice.open?.let { open -> { open(); actions.dismissNotice(notice) } }).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,

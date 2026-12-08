@@ -992,6 +992,8 @@ class CarSession(
                 // Rotary controller: each detent moves focus to the next/previous element in layout
                 // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
                 // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
+                // A knob: from now on a tilt jumps between the screen's areas (CarFocus.rotaryArea).
+                if (report.relativeEvent.dataCount > 0) main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.rotary = true }
                 for (r in report.relativeEvent.dataList) {
                     val meta = if (r.delta < 0) KeyEvent.META_SHIFT_ON else 0
                     repeat(kotlin.math.abs(r.delta)) {
@@ -1414,6 +1416,7 @@ class CarSession(
 
     private fun teardown() {
         closed = true
+        net.prototux.aare.ui.car.CarFocusVisibility.rotary = false // the next car may have no knob
         CaptureStatus.live.value = null
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null

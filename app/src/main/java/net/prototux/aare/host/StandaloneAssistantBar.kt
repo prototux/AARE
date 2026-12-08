@@ -1,5 +1,6 @@
 package net.prototux.aare.host
 
+import net.prototux.aare.ui.car.rotaryArea
 import net.prototux.aare.ui.car.carClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,7 +62,7 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
         ui.railOnRight -> Modifier.padding(end = d.railWidth + 12.dp, start = 12.dp, bottom = 12.dp)
         else -> Modifier.padding(start = d.railWidth + 12.dp, end = 12.dp, bottom = 12.dp)
     }
-    Box(modifier.then(outer)) {
+    Box(modifier.then(outer).rotaryArea(floating = true)) {
         Box(
             Modifier.widthIn(max = 960.dp).fillMaxWidth().height(420.dp)
                 .clip(MaterialTheme.shapes.large).background(Color.Black),
