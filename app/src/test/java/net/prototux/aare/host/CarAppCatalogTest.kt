@@ -48,8 +48,11 @@ class CarAppListingTest {
     }
 
     @Test
-    fun zoomMeetingServicesAreNever() {
+    fun hiddenServicesAreNeverListed() {
         assertFalse(listedAsCarApp("us.zoom.videomeetings", "com.zipow.videobox.auto.ZmAutoMeetingService", emptySet()))
+        // Google Messages' car screen crashes outside Google's Android Auto: AARE's own screen instead.
+        assertFalse(listedAsCarApp("com.google.android.apps.messaging", "com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule",
+            setOf(CarAppInfo.CATEGORY_MESSAGING)))
         assertFalse(listedAsCarApp("us.zoom.videomeetingsforgood", "com.zipow.videobox.auto.ZmAutoMeetingServiceV2", emptySet()))
         // Another service of the same app is.
         assertTrue(listedAsCarApp("us.zoom.videomeetings", "com.zipow.videobox.auto.OtherService", emptySet()))

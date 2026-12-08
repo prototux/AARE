@@ -82,10 +82,13 @@ object AppQuirks {
     val FORCE_ICON_TINT = AppList.of("com.nhn.android.nmap::")
 
     /**
-     * Car App Library services never listed or started: Zoom's meeting services
-     * ("package/class").
+     * Car App Library services never listed or started ("package/class"): Zoom's meeting services,
+     * and Google Messages' car screen, which only runs under Google's Android Auto (it crashes
+     * here). Without it, Messages gets AARE's own conversations screen, replying through its
+     * notification like Android Auto does.
      */
     val HIDDEN_CAR_APP_SERVICES = setOf(
+        "com.google.android.apps.messaging/com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule",
         "us.zoom.videomeetings/com.zipow.videobox.auto.ZmAutoMeetingService",
         "us.zoom.videomeetings/com.zipow.videobox.auto.ZmAutoMeetingServiceV2",
         "us.zoom.videomeetings4intune/com.zipow.videobox.auto.ZmAutoMeetingService",
