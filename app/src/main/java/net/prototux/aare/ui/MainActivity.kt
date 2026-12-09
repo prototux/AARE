@@ -171,12 +171,12 @@ import net.prototux.aare.host.CarAppInfo
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.host.PhoneApp
 import net.prototux.aare.host.UnsupportedCarApp
-import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.StandaloneDrivingRule
 import net.prototux.aare.launch.effectiveDrivingRule
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.mirror.MirrorTouchService
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.setup.SetupPermissions
 import net.prototux.aare.setup.ShizukuSetup
 import net.prototux.aare.setup.ShizukuSetupClient
@@ -260,10 +260,12 @@ private fun Home() {
     // showing (and, on the next tap, writing back) the values it remembered from before.
     var settingsGeneration by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { ProjectionService.startIdleIfEnabled(ctx); ProjectionService.probeUsb(ctx); ProjectionService.probeWireless(ctx); CertificateUpdates.refresh(ctx) }
-    // Re-check permissions and capture methods whenever the user comes back to the app.
+    // Re-check permissions, capture methods, Shizuku and root whenever the user comes back to the app.
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refresh++ }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { Privileged.refresh(ctx); refresh++ }
+        }
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
@@ -525,7 +527,8 @@ private fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> U
     @Suppress("UNUSED_EXPRESSION") refresh
     val perms = runtimePerms.all(::granted)
     val notificationAccess = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
-    val audio = CaptureMethods.audioPolicyAvailable(ctx) || CaptureMethods.shizukuAvailable() || CaptureMethods.rootAvailable(ctx) || state.audioCapture
+    val privileged = rememberPrivileged()
+    val audio = CaptureMethods.audioPolicyAvailable(ctx) || privileged.audioShizuku || privileged.audioRoot || state.audioCapture
     // Shown even once everything is granted: the result is the confirmation.
     var granted by remember { mutableStateOf<List<ShizukuSetupClient.Item>?>(null) }
     granted?.let { ShizukuGrantResult(it) { granted = null } }
@@ -534,7 +537,7 @@ private fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> U
     val scope = rememberCoroutineScope()
     var granting by remember { mutableStateOf(false) }
     Section(stringResource(R.string.setup_finish_title)) {
-        if ((!perms || !notificationAccess) && ShizukuSetupClient.available()) {
+        if ((!perms || !notificationAccess) && privileged.setupGrants) {
             Check(stringResource(R.string.shizuku_setup_title),
                 stringResource(if (granting) R.string.shizuku_setup_working else R.string.shizuku_setup_subtitle), false) {
                 if (granting) return@Check
@@ -719,7 +722,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             }
         }
         Section(stringResource(R.string.setup_section_location)) {
-            if (remember { AppLauncher.available(ctx) }) {
+            if (rememberPrivileged().locationSwitch) {
                 var locationOn by remember { mutableStateOf(settings.locationOnInCar) }
                 Toggle(stringResource(R.string.setup_toggle_location_on_title), stringResource(R.string.setup_toggle_location_on_subtitle), locationOn) {
                     locationOn = it; settings.locationOnInCar = it
@@ -873,7 +876,7 @@ private fun AndroidAutoCard(refresh: Int) {
     var changed by remember { mutableIntStateOf(0) }
     val state = remember(refresh, changed) { client.androidAutoState() }
     if (state == ShizukuSetup.AndroidAutoState.NOT_INSTALLED) return
-    val shizuku = ShizukuSetupClient.available()
+    val shizuku = rememberPrivileged().setupGrants
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
@@ -1335,7 +1338,8 @@ private fun AppsCard(settings: Settings) {
         settings.registerListener(listener)
         onDispose { settings.unregisterListener(listener) }
     }
-    val lists by produceState<LauncherLists?>(null, picks) {
+    val launcher = rememberPrivileged().appLauncher
+    val lists by produceState<LauncherLists?>(null, picks, launcher) {
         value = withContext(Dispatchers.IO) {
             val car = CarAppCatalog.query(ctx)
             val carPkgs = car.mapTo(HashSet()) { it.packageName }
@@ -1344,7 +1348,7 @@ private fun AppsCard(settings: Settings) {
             val media = AndroidAutoApps.mediaApps(ctx).filter { it.packageName !in carPkgs && it.packageName !in messagingOnly }
             val shown = carPkgs + media.map { it.packageName }
             val messages = messaging.filter { it.packageName !in shown }
-            val launched = launchedCandidates(settings.standaloneApps && AppLauncher.available(ctx), settings.standaloneAppPackages,
+            val launched = launchedCandidates(settings.standaloneApps && launcher, settings.standaloneAppPackages,
                 shown + messages.map { it.packageName })
             LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched })
         }
@@ -1623,7 +1627,7 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
     var mediaVideo by remember { mutableStateOf(settings.mediaVideo) }
     var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
     var rules by remember { mutableStateOf(settings.standaloneDrivingRules) }
-    val available = remember { AppLauncher.available(ctx) }
+    val available = rememberPrivileged(ctx).appLauncher
     Section(stringResource(R.string.standalone_section_title)) {
         Text(stringResource(R.string.standalone_section_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(8.dp))
@@ -1752,7 +1756,7 @@ private fun AssistantCard(settings: Settings) {
     val phoneDefault = remember { Assistants.phoneDefault(ctx) }
     var chosen by remember { mutableStateOf(settings.assistantPackage) }
     var onCarScreen by remember { mutableStateOf(settings.assistantOnCarScreen) }
-    val launcherAvailable = remember { AppLauncher.available(ctx) }
+    val launcherAvailable = rememberPrivileged().appLauncher
     fun choose(pkg: String?) { chosen = pkg; settings.assistantPackage = pkg }
     Section(stringResource(R.string.assistant_settings_title)) {
         val defaultLabel = phoneDefault?.let { pkg -> choices.firstOrNull { it.packageName == pkg }?.label ?: Assistants.label(ctx, pkg) ?: pkg }

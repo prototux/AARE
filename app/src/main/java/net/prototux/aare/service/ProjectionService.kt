@@ -59,12 +59,12 @@ import net.prototux.aare.cert.CertificateDownload
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.cert.CertificateUpdates
 import net.prototux.aare.media.MediaHub
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.transport.LocalSocketTransport
 import net.prototux.aare.transport.TcpServer
 import net.prototux.aare.transport.UsbAccessoryTransport
 import net.prototux.aare.transport.UsbPeerKey
 import net.prototux.aare.transport.UsbReattach
-import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.ShellWifi
@@ -477,7 +477,7 @@ class ProjectionService : Service() {
     private fun approveWifi(address: String, credentials: WifiCredentials): AutoCloseable? {
         val associated = CarCompanion.addresses(this)
         if (associated.isEmpty()) return null
-        return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, CaptureMethods.shizukuAvailable())) {
+        return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, Privileged.now(this).wifiApproval)) {
             WifiApproval.Way.COMPANION -> { log("wireless: the car's access point is an associated device: Android approves it by itself"); null }
             WifiApproval.Way.SHIZUKU -> ShellWifi.approve(this, DiagAapLog)
             WifiApproval.Way.DIALOG -> null

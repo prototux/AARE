@@ -6,6 +6,7 @@ import android.os.Looper
 import java.io.File
 import java.util.concurrent.TimeUnit
 import net.prototux.aare.Settings
+import net.prototux.aare.privileged.Privileged
 
 /**
  * Root, as one permission for the whole app: car audio, phone apps and the assistant on the car
@@ -40,6 +41,7 @@ object Root {
                 out.contains("uid=0")
             }.getOrDefault(false)
             if (granted) settings.rootAllowed = true
+            Privileged.refresh(context.applicationContext)
             Handler(Looper.getMainLooper()).post { onResult(granted) }
         }.apply { isDaemon = true }.start()
     }
@@ -47,5 +49,6 @@ object Root {
     /** No more root: nothing starts a root helper from now on. */
     fun forbid(context: Context) {
         Settings(context).rootAllowed = false
+        Privileged.refresh(context)
     }
 }

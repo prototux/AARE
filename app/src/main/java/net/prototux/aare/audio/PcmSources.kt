@@ -26,7 +26,8 @@ import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.root.Root
+import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.privileged.PrivilegedState
 import net.prototux.aare.root.RootHandover
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.shizuku.Shizuku
@@ -64,44 +65,34 @@ object CaptureMethods {
     fun audioPolicyAvailable(context: Context): Boolean =
         context.checkSelfPermission("android.permission.MODIFY_AUDIO_ROUTING") == PackageManager.PERMISSION_GRANTED
 
-    /** Shizuku is running and AARE may use it (Android 12+, where the shell can attribute the recording). */
-    fun shizukuAvailable(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && shizukuReady()
-
-    /** Shizuku is running and AARE may use it, whatever the Android version (each use checks its own). */
-    fun shizukuReady(): Boolean = runCatching {
-        Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-    }.getOrDefault(false)
-
-    /** Shizuku is running but AARE hasn't been allowed yet. */
-    fun shizukuNeedsPermission(): Boolean = runCatching {
-        Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
-    }.getOrDefault(false)
-
-    /** Root is allowed (see Root), on Android 12+, where the helper can record as the shell. */
-    fun rootAvailable(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Root.allowed(context)
-
-    /** What the phone offers now, in detail, for the car audio screen ([CaptureStatus]). */
-    fun setup(context: Context, playbackConsent: Boolean): CaptureStatus.Setup = CaptureStatus.Setup(
-        sdk = Build.VERSION.SDK_INT,
-        privileged = audioPolicyAvailable(context),
-        rootFound = Root.found(),
-        rootAllowed = Root.allowed(context),
-        shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
-        shizukuRunning = runCatching { Shizuku.pingBinder() && !Shizuku.isPreV11() }.getOrDefault(false),
-        shizukuAllowed = shizukuReady(),
-        consent = playbackConsent,
-    )
+    /**
+     * What the phone offers now, in detail, for the car audio screen ([CaptureStatus]); Shizuku and
+     * root as [privileged] says (a screen passes the state it collects, see [Privileged.state]).
+     */
+    fun setup(context: Context, playbackConsent: Boolean, privileged: PrivilegedState = Privileged.now(context)): CaptureStatus.Setup =
+        CaptureStatus.Setup(
+            sdk = Build.VERSION.SDK_INT,
+            privileged = audioPolicyAvailable(context),
+            rootFound = privileged.rootFound,
+            rootAllowed = privileged.rootAllowed,
+            shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
+            shizukuRunning = privileged.shizukuRunning,
+            shizukuAllowed = privileged.shizukuReady,
+            consent = playbackConsent,
+        )
 
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
     /** What the phone offers now, for [CaptureOrder]; [playbackConsent]: a screen-capture consent is held. */
-    fun env(context: Context, playbackConsent: Boolean): CaptureOrder.Env = CaptureOrder.Env(
-        privileged = audioPolicyAvailable(context),
-        shizuku = shizukuAvailable(),
-        root = rootAvailable(context),
-        playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
-    )
+    fun env(context: Context, playbackConsent: Boolean): CaptureOrder.Env {
+        val p = Privileged.now(context)
+        return CaptureOrder.Env(
+            privileged = audioPolicyAvailable(context),
+            shizuku = p.audioShizuku,
+            root = p.audioRoot,
+            playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+        )
+    }
 
     /** The method to use now (see [CaptureOrder.best]), skipping [exclude] (methods that already failed). */
     fun best(context: Context, projection: MediaProjection?, exclude: Set<CaptureMethod> = emptySet()): CaptureMethod? =
@@ -349,7 +340,7 @@ internal object ShellAudio : AudioHelper {
 
     /** The helper, bound if needed; null if Shizuku can't start it. Pair with [release]. */
     override fun acquire(context: Context): IShellAudio? {
-        if (!CaptureMethods.shizukuReady()) return null
+        if (!Privileged.now(context).shellAudioHelper) return null
         val b = synchronized(lock) {
             if (users++ == 0) {
                 val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellAudioService::class.java.name))
@@ -397,7 +388,7 @@ internal object RootAudio : AudioHelper {
 
     /** Starts the helper if none runs (blocks up to a few seconds: the capture thread's start()). */
     override fun acquire(context: Context): IShellAudio? = synchronized(lock) {
-        if (!CaptureMethods.rootAvailable(context)) return null
+        if (!Privileged.now(context).audioRoot) return null
         val running = service?.takeIf { it.asBinder().isBinderAlive }
         val s = running ?: run {
             // Gone (it died, or never started): its captures fail over, and their releases no

@@ -10,9 +10,9 @@ object CaptureOrder {
     data class Env(
         /** AARE holds MODIFY_AUDIO_ROUTING itself (the privileged install). */
         val privileged: Boolean,
-        /** Shizuku runs and AARE may use it, on Android 12+ ([CaptureMethods.shizukuAvailable]). */
+        /** Shizuku runs and AARE may use it, on Android 12+ ([net.prototux.aare.privileged.PrivilegedState.audioShizuku]). */
         val shizuku: Boolean,
-        /** The user allowed root, on Android 12+ ([CaptureMethods.rootAvailable]). */
+        /** The user allowed root, on Android 12+ ([net.prototux.aare.privileged.PrivilegedState.audioRoot]). */
         val root: Boolean,
         /** A screen-capture consent is held, on Android 10+ (capturing other apps' sound came then). */
         val playbackCapture: Boolean,

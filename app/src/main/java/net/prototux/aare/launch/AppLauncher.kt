@@ -8,7 +8,7 @@ import android.os.IBinder
 import android.util.Log
 import android.view.Surface
 import net.prototux.aare.BuildConfig
-import net.prototux.aare.audio.CaptureMethods
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.root.RootHandover
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 class AppLauncher(private val context: Context, key: String = "launch") {
     @Volatile private var host: ILaunchHost? = null
 
-    // --- Shizuku path --- (only built when connectShizuku() runs, itself behind shizukuAvailable())
+    // --- Shizuku path --- (only built when connectShizuku() runs, itself behind PrivilegedState.launcherShizuku)
     // One helper per [key]: Shizuku tells user services apart by their tag only, so two launchers
     // with the same key would share one helper, its display, and its end when one releases it.
     private val args by lazy {
@@ -46,7 +46,7 @@ class AppLauncher(private val context: Context, key: String = "launch") {
 
     /** Connects via Shizuku if available, else root. Blocks up to a few seconds; false if neither works. */
     fun connect(): Boolean {
-        if (CaptureMethods.shizukuAvailable()) return connectShizuku()
+        if (Privileged.now(context).launcherShizuku) return connectShizuku()
         return connectRoot()
     }
 
@@ -104,8 +104,5 @@ class AppLauncher(private val context: Context, key: String = "launch") {
         private const val TAG = "AareAppLauncher"
         /** A process name suffix for the helper of [key]: letters, digits and underscores only. */
         internal fun helperName(key: String) = key.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")
-        /** Whether a privileged backend (Shizuku or allowed root) is available to run the launcher. */
-        fun available(context: Context): Boolean =
-            CaptureMethods.shizukuAvailable() || CaptureMethods.rootAvailable(context)
     }
 }
