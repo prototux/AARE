@@ -995,21 +995,28 @@ class CarSession(
                 // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
                 // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
                 // A screen intercepting the knob (the video player waking hidden controls) gets it first.
+                // Only then does a turn hop through the main thread first: otherwise it goes straight to
+                // the display, so a quick turn then press keep their order.
                 for (r in report.relativeEvent.dataList) {
                     val delta = r.delta
-                    main.post {
+                    if (runtime.screenInput == null) rotaryAsTabs(delta)
+                    else main.post {
                         if (closed) return@post
-                        if (runtime.screenInput?.onRotary(delta) == true) return@post
-                        val meta = if (delta < 0) KeyEvent.META_SHIFT_ON else 0
-                        repeat(kotlin.math.abs(delta)) {
-                            val t = SystemClock.uptimeMillis()
-                            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
-                            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
-                        }
+                        if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
                     }
                 }
             }
             if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
+        }
+    }
+
+    /** A knob turn of [delta] detents as Tab (next) or Shift+Tab (previous) presses on the car screen. Any thread. */
+    private fun rotaryAsTabs(delta: Int) {
+        val meta = if (delta < 0) KeyEvent.META_SHIFT_ON else 0
+        repeat(kotlin.math.abs(delta)) {
+            val t = SystemClock.uptimeMillis()
+            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
+            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
         }
     }
 

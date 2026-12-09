@@ -34,7 +34,7 @@ import java.nio.ByteBuffer
 @OptIn(UnstableApi::class)
 object CarVideoPlayer {
     private const val TAG = "AareVideo"
-    /** The car's media format when no car has said yet (the usual Android Auto media channel). */
+    /** The car's media format when no car has said yet (the usual media channel format: 48 kHz stereo). */
     val DEFAULT_FORMAT = PcmFormat(48_000, 2)
 
     /**

@@ -1461,13 +1461,15 @@ private fun JellyfinSettings(settings: Settings) {
                 busy = false
                 result.onSuccess {
                     it.save(settings)
-                    DiagLog.add("jellyfin: signed in to ${it.serverLabel} as ${it.userName}")
+                    // No server or user name: people post this log in issues.
+                    DiagLog.add("jellyfin: signed in")
                     password = ""
                     account = it
                 }.onFailure {
                     // The message never holds the password or the token (JellyfinClient).
                     error = (it as? net.prototux.aare.player.PlainHttpRefused)?.userMessage(ctx) ?: it.message ?: it.javaClass.simpleName
-                    DiagLog.add("jellyfin: sign-in failed: $error")
+                    // The class only: a message can name the server.
+                    DiagLog.add("jellyfin: sign-in failed (${it.javaClass.simpleName})")
                 }
             }
         }) { Text(stringResource(if (busy) R.string.jellyfin_signing_in else R.string.jellyfin_sign_in)) }

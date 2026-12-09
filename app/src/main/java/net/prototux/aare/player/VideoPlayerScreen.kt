@@ -66,7 +66,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -92,7 +91,7 @@ data class VideoItem(val uri: String, val title: String, val subtitle: String? =
 /**
  * A video on the car screen, with AARE's own player ([CarVideoPlayer]).
  *
- * Like Android Auto, the picture is for parked use only: while driving it is hidden behind a
+ * The picture is for parked use only: while driving it is hidden behind a
  * notice and the sound carries on (a film becomes an audiobook). Knob: turning moves between the
  * on-screen buttons (back 10 s, play/pause, forward 10 s, the sound sync, the progress bar) and
  * pressing presses the one in focus. On the progress bar ([carAdjustable]), pressing Select starts
@@ -149,7 +148,8 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
         }
         player.addListener(listener)
         CarPlayerAudio.setActive(true)
-        DiagLog.add("car video: playing ${item.title}")
+        // Not the title: people post this log in issues.
+        DiagLog.add("car video: playing ${if (item.jellyfinId != null) "a Jellyfin video" else "a video from the phone"}")
         CarVideoPlayer.syncMs = settings.videoSyncMs
         onDispose {
             // Only once it started: a video closed while its stream was still being asked for keeps its place.
@@ -185,7 +185,7 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
                     DiagLog.add("car video: Jellyfin, ${s.note}")
                     s.playSessionId?.let { session -> encodings[player] = { runCatching { client.stopEncoding(session) } } }
                 }
-                .onFailure { DiagLog.add("car video: Jellyfin didn't say how to play it (${it.message}), playing the file as it is") }
+                .onFailure { DiagLog.add("car video: Jellyfin didn't say how to play it (${it.javaClass.simpleName}), playing the file as it is") }
             val urlCheck = withContext(Dispatchers.IO) {
                 runCatching { HomeNetwork.requireHomeAddress(java.net.URL(url), account.allowLanHttp) }
             }
@@ -199,8 +199,9 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
         if (hls) media.setMimeType(MimeTypes.APPLICATION_M3U8)
         val h = headers
         if (h != null) {
-            // Jellyfin: every request (playlists, segments, the file) carries the sign-in.
-            val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(h)
+            // Jellyfin: every request (playlists, segments, the file) carries the sign-in, so a
+            // redirect is followed only on the same server (SameHostHttpDataSource).
+            val http = SameHostHttpDataSource.Factory(h, account?.allowLanHttp == true)
             player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(media.build()))
         } else player.setMediaItem(media.build())
         val resume = VideosMemory.resumeAt(item.uri)
