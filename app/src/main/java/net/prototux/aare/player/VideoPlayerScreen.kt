@@ -75,6 +75,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.prototux.aare.DiagLog
@@ -170,7 +172,7 @@ fun VideoPlayerScreen(
         player.addListener(listener)
         CarPlayerAudio.setActive(true)
         // Not the title: people post this log in issues.
-        DiagLog.add("car video: playing ${if (item.jellyfinId != null) "a Jellyfin video" else "a video from the phone"}")
+        DiagLog.add("car video: playing ${when { item.liveChannelId != null -> "a Live TV channel"; item.jellyfinId != null -> "a Jellyfin video"; else -> "a video from the phone" }}")
         CarVideoPlayer.syncMs = settings.videoSyncMs
         onDispose {
             // Only once it started: a video closed while its stream was still being asked for keeps its place.
@@ -193,8 +195,18 @@ fun VideoPlayerScreen(
             if (account == null) { error = context.getString(R.string.videos_jellyfin_not_set_up); return@LaunchedEffect }
             val client = JellyfinClient(account)
             headers = client.playbackHeaders()
-            val opened = withContext(Dispatchers.IO) {
-                runCatching { client.openLiveStream(liveId, settings.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
+            // A channel flip or Back while the server opens the stream: the opening runs to its end
+            // (not cancellable), and if the screen has gone by then, withContext throws instead of
+            // returning it, so the stream is closed here, or the account's stream slot stays taken.
+            var justOpened: JellyfinLiveStream? = null
+            val opened = try {
+                withContext(Dispatchers.IO + NonCancellable) {
+                    runCatching { client.openLiveStream(liveId, settings.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
+                        .also { justOpened = it.getOrNull() }
+                }
+            } catch (e: CancellationException) {
+                justOpened?.let { s -> Thread({ runCatching { client.closeLiveStream(s) } }, "jellyfin-stop").start() }
+                throw e
             }
             val s = opened.getOrElse { e ->
                 DiagLog.add("car video: Jellyfin couldn't open the channel: ${e.message}")

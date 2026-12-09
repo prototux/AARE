@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -128,7 +129,11 @@ internal fun VideosScreen(runtime: CarRuntime, driving: Boolean, settings: Setti
             val at = queue.indexOfFirst { it.uri == page.item.uri }.coerceAtLeast(0)
             go(stack.dropLast(1) + VideoPage.Playing(queue[(at + d).mod(queue.size)], queue))
         } else null
-        VideoPlayerScreen(runtime, driving, page.item, settings, onClose = ::up, onStep = step, modifier = modifier)
+        // Keyed on the video: a channel step starts a fresh player screen (its picture view, error
+        // and buffering state), not the last channel's with a new player behind it.
+        key(page.item.uri) {
+            VideoPlayerScreen(runtime, driving, page.item, settings, onClose = ::up, onStep = step, modifier = modifier)
+        }
         return
     }
     DisposableEffect(page) {
