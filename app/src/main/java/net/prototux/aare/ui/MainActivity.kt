@@ -939,6 +939,8 @@ private fun RootCard(settings: Settings) {
     var allowed by remember { mutableStateOf(settings.rootAllowed) }
     var asking by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
+    // No answer in time (a prompt left open) isn't a refusal: say so, and root stays unmarked.
+    var noAnswer by remember { mutableStateOf(false) }
     val found = remember { Root.found() }
     val usable = allowed && !privileged.rootRefused
     Section(stringResource(R.string.root_title)) {
@@ -946,6 +948,7 @@ private fun RootCard(settings: Settings) {
             asking -> R.string.root_asking
             usable -> R.string.root_allowed
             refused || privileged.rootRefused -> R.string.root_refused
+            noAnswer -> R.string.root_no_answer
             found -> R.string.root_found
             else -> R.string.root_not_found
         }), usable) { on ->
@@ -955,7 +958,14 @@ private fun RootCard(settings: Settings) {
             } else if (!asking) {
                 asking = true
                 refused = false
-                Root.ask(ctx) { granted -> asking = false; allowed = granted; refused = !granted }
+                noAnswer = false
+                Root.ask(ctx) { granted ->
+                    asking = false
+                    allowed = granted
+                    // Root.ask marks a clear no in Privileged before calling back; anything else timed out.
+                    refused = !granted && Privileged.state.value.rootRefused
+                    noAnswer = !granted && !refused
+                }
             }
         }
     }

@@ -530,6 +530,7 @@
     <string name="root_not_found">No root found. If this phone is rooted, turn on to try: your root manager asks you to confirm.</string>
     <string name="root_asking">Asking your root manager…</string>
     <string name="root_allowed">Allowed: car audio, phone apps on the car screen and the other features that need root use it.</string>
+    <string name="root_no_answer">No answer from your root manager. Try again, and answer its prompt.</string>
     <string name="root_refused">Refused. Allow AARE in your root manager, then try again.</string>
     <string name="audio_status_title">Status</string>
     <string name="audio_status_title_expected">Status · expected next drive</string>
