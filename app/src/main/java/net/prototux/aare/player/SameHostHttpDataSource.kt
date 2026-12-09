@@ -6,6 +6,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import net.prototux.aare.home.HomeHttp
@@ -16,19 +17,20 @@ import java.net.InetAddress
 import java.net.URL
 
 /**
- * Plays a Jellyfin stream over HTTP like ExoPlayer's own data source, but follows redirects only on
- * the same host and never from https down to http, as the API calls do ([UrlJellyfinHttp]): the
- * sign-in header goes with every request, and a redirect to another server must not take it there.
- * Each hop is checked with [HomeNetwork.requireHomeAddress] too.
+ * Plays a Jellyfin stream over HTTP like ExoPlayer's own data source, but only from the Jellyfin
+ * server ([origin]): the sign-in header goes with every request, so neither a URL in a playlist nor
+ * a redirect may take it to another host, or from https down to http ([HomeHttp.redirectAllowed],
+ * as the API calls do in [UrlJellyfinHttp]). Each hop is checked with [HomeNetwork.requireHomeAddress] too.
  */
 @UnstableApi
 class SameHostHttpDataSource(
     private val headers: Map<String, String>,
+    private val origin: URL,
     private val allowLanHttp: Boolean,
 ) : BaseDataSource(/* isNetwork = */ true) {
 
-    class Factory(private val headers: Map<String, String>, private val allowLanHttp: Boolean) : DataSource.Factory {
-        override fun createDataSource(): DataSource = SameHostHttpDataSource(headers, allowLanHttp)
+    class Factory(private val headers: Map<String, String>, private val origin: URL, private val allowLanHttp: Boolean) : DataSource.Factory {
+        override fun createDataSource(): DataSource = SameHostHttpDataSource(headers, origin, allowLanHttp)
     }
 
     private var connection: HttpURLConnection? = null
@@ -36,36 +38,54 @@ class SameHostHttpDataSource(
     private var uri: Uri? = null
     private var remaining = C.LENGTH_UNSET.toLong()
     private var opened = false
+    private var spec: DataSpec? = null
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
+        spec = dataSpec
         transferInitializing(dataSpec)
         val (c, at) = try {
-            connect(URL(dataSpec.uri.toString()), headers + dataSpec.httpRequestHeaders, range(dataSpec.position, dataSpec.length), allowLanHttp)
+            val requested = URL(dataSpec.uri.toString())
+            // A playlist naming another server: the sign-in doesn't go there.
+            if (!HomeHttp.redirectAllowed(origin, requested)) throw RedirectRefused("a URL on another server or over plain http refused")
+            connect(requested, headers + dataSpec.httpRequestHeaders, range(dataSpec.position, dataSpec.length), allowLanHttp)
         } catch (e: RedirectRefused) {
-            throw HttpDataSource.HttpDataSourceException(e.message ?: "redirect refused", e, dataSpec,
+            throw HttpDataSource.HttpDataSourceException(e.message ?: "refused", e, dataSpec,
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, HttpDataSource.HttpDataSourceException.TYPE_OPEN)
         } catch (e: IOException) {
             throw HttpDataSource.HttpDataSourceException.createForIOException(e, dataSpec, HttpDataSource.HttpDataSourceException.TYPE_OPEN)
         }
-        val code = c.responseCode
-        if (code !in 200..299) {
-            val fields = c.headerFields.filterKeys { it != null }
+        try {
+            val code = c.responseCode
+            if (code == 416 && dataSpec.position > 0) {
+                // Asked from past the end (a seek or probe there): out of range, which ExoPlayer handles.
+                throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+            }
+            if (code !in 200..299) {
+                throw HttpDataSource.InvalidResponseCodeException(code, c.responseMessage, null,
+                    c.headerFields.filterKeys { it != null }, dataSpec, ByteArray(0))
+            }
+            uri = Uri.parse(at.toString())
+            val stream = c.inputStream
+            // A server that ignored the range answers 200 from the start: skip to the position.
+            if (code == 200 && dataSpec.position > 0) skipFully(stream, dataSpec.position, dataSpec)
+            val length = c.getHeaderField("Content-Length")?.toLongOrNull()
+            val available = when {
+                length == null -> C.LENGTH_UNSET.toLong()
+                code == 200 -> (length - dataSpec.position).coerceAtLeast(0)
+                else -> length
+            }
+            remaining = when {
+                dataSpec.length == C.LENGTH_UNSET.toLong() -> available
+                available == C.LENGTH_UNSET.toLong() -> dataSpec.length
+                else -> minOf(dataSpec.length, available)
+            }
+            connection = c
+            input = stream
+        } catch (e: IOException) {
             c.disconnect()
-            throw HttpDataSource.InvalidResponseCodeException(code, c.responseMessage, null, fields, dataSpec, ByteArray(0))
-        }
-        connection = c
-        uri = Uri.parse(at.toString())
-        val stream = c.inputStream
-        input = stream
-        // A server that ignored the range answers 200 from the start: skip to the position.
-        if (code == 200 && dataSpec.position > 0) skipFully(stream, dataSpec.position, dataSpec)
-        val length = c.getHeaderField("Content-Length")?.toLongOrNull()
-        remaining = when {
-            dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-            length == null -> C.LENGTH_UNSET.toLong()
-            code == 200 -> (length - dataSpec.position).coerceAtLeast(0)
-            else -> length
+            if (e is DataSourceException) throw e
+            throw HttpDataSource.HttpDataSourceException.createForIOException(e, dataSpec, HttpDataSource.HttpDataSourceException.TYPE_OPEN)
         }
         opened = true
         transferStarted(dataSpec)
@@ -76,7 +96,12 @@ class SameHostHttpDataSource(
         if (length == 0) return 0
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
         val want = if (remaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), remaining).toInt()
-        val n = (input ?: return C.RESULT_END_OF_INPUT).read(buffer, offset, want)
+        val stream = input ?: return C.RESULT_END_OF_INPUT
+        val n = try {
+            stream.read(buffer, offset, want)
+        } catch (e: IOException) {
+            throw HttpDataSource.HttpDataSourceException.createForIOException(e, spec ?: throw e, HttpDataSource.HttpDataSourceException.TYPE_READ)
+        }
         if (n == -1) return C.RESULT_END_OF_INPUT
         if (remaining != C.LENGTH_UNSET.toLong()) remaining -= n
         bytesTransferred(n)
@@ -95,6 +120,7 @@ class SameHostHttpDataSource(
             connection?.disconnect()
             input = null
             connection = null
+            spec = null
             if (opened) {
                 opened = false
                 transferEnded()

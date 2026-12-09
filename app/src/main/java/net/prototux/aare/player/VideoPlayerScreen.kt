@@ -201,7 +201,7 @@ fun VideoPlayerScreen(runtime: CarRuntime, driving: Boolean, item: VideoItem, se
         if (h != null) {
             // Jellyfin: every request (playlists, segments, the file) carries the sign-in, so a
             // redirect is followed only on the same server (SameHostHttpDataSource).
-            val http = SameHostHttpDataSource.Factory(h, account?.allowLanHttp == true)
+            val http = SameHostHttpDataSource.Factory(h, java.net.URL(account?.server ?: url), account?.allowLanHttp == true)
             player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(media.build()))
         } else player.setMediaItem(media.build())
         val resume = VideosMemory.resumeAt(item.uri)
