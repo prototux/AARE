@@ -1021,3 +1021,16 @@ authorization is offered only when no other method can work.
   the user turned it off.
 - **The car's notice** when only screen capture is left and it isn't authorized: open AARE on the
   phone, where Android asks.
+
+## A USB head unit's serial that changes at each connection
+
+A trusted certificate is kept under the accessory strings the head unit reports (`UsbPeerKey`):
+maker, model and serial. Some head units send a Java array reference as their serial (`[B@1a2b3c`),
+new at each connection, so they asked for *Trust* every time (#452).
+
+- **Such a serial is left out of the key;** every other serial is kept, so no car trusted today
+  loses its trust.
+- Safe because the key only says where to look: a new certificate under a known key still needs
+  the user's *Trust*.
+- Rejected: dropping the serial for every car (two cars of the same make and model would then share
+  one key, for no gain on cars whose serial is stable).
