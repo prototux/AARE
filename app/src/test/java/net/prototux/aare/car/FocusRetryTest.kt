@@ -116,4 +116,44 @@ class FocusRetryTest {
         }
         assertEquals(FocusRetry.Action.GiveUp(asked = 16), retry.due(at))
     }
+
+    @Test
+    fun aRefusalIsAskedAgainAFewTimes() {
+        retry.onRequested(0)
+        for (n in 1..3) {
+            retry.onAnswered()
+            val at = n * 10_000L
+            assert(retry.onRefused(at))
+            assertEquals(at + 2_000, retry.nextCheckAtMs())
+            assertEquals(FocusRetry.Action.Ask, retry.due(at + 2_000))
+        }
+        retry.onAnswered()
+        assert(!retry.onRefused(40_000))
+        assertNull(retry.nextCheckAtMs())
+        // A new request starts the count again.
+        retry.onRequested(50_000)
+        retry.onAnswered()
+        assert(retry.onRefused(50_100))
+    }
+
+    @Test
+    fun aGrantCountsRefusalsFromZeroAgain() {
+        retry.onRequested(0)
+        repeat(3) { retry.onAnswered(); assert(retry.onRefused(1_000)); retry.onAnswered(); retry.onGranted() }
+        retry.onAnswered()
+        assert(retry.onRefused(9_000))
+    }
+
+    @Test
+    fun theAnswerToARearmsReleaseIsMarkedOnce() {
+        retry.onRequested(0)
+        assert(retry.awaitingAnswer)
+        assertEquals(FocusRetry.Action.Ask, retry.due(1_000))
+        assert(!retry.takeRearmRelease())
+        assertEquals(FocusRetry.Action.Rearm, retry.due(3_000))
+        assert(retry.takeRearmRelease())
+        assert(!retry.takeRearmRelease())
+        retry.onAnswered()
+        assert(!retry.awaitingAnswer)
+    }
 }

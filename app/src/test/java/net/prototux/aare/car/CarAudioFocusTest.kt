@@ -135,4 +135,57 @@ class CarAudioFocusTest {
         check.run()
         assertEquals(before, sent.size)
     }
+
+    @Test fun aRefusalOfTheMusicsOwnRequestIsAskedAgainAFewTimes() {
+        // The Mazda, right after the phone's mic closed: a plain LOSS answering the music's GAIN.
+        focus.media.request(true)
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
+        val before = sent.size
+        advanceTo(2_000)
+        assertEquals(listOf(AUDIO_FOCUS_GAIN), sentSince(before))
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN)
+        assertTrue(focus.media.granted)
+    }
+
+    @Test fun refusalsStopAfterThree() {
+        focus.media.request(true)
+        repeat(3) {
+            car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
+            advanceTo(now + 2_000)
+        }
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
+        val before = sent.size
+        advanceTo(now + 60_000)
+        assertEquals(emptyList<AudioFocusRequestType>(), sentSince(before))
+    }
+
+    @Test fun aLossNobodyAskedForIsNoRefusal() {
+        focus.media.request(true)
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN)
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS) // the car's radio, without "unsolicited"
+        val before = sent.size
+        advanceTo(60_000)
+        assertEquals(emptyList<AudioFocusRequestType>(), sentSince(before))
+    }
+
+    @Test fun aLossWhenTheMusicStoppedIsNoRefusal() {
+        focus.media.request(true)
+        focus.media.request(false)
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
+        val before = sent.size
+        advanceTo(60_000)
+        assertEquals(emptyList<AudioFocusRequestType>(), sentSince(before))
+    }
+
+    @Test fun theLossAnsweringTheReleaseAfterACallIsNoRefusal() {
+        focus.media.request(true)
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN)
+        focus.askAgainAfterCall()
+        val before = sent.size
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS) // answers the RELEASE; the GAIN's answer is late
+        advanceTo(5_000)
+        assertEquals("not asked again as for a refusal", emptyList<AudioFocusRequestType>(), sentSince(before))
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN)
+        assertTrue(focus.media.granted)
+    }
 }
