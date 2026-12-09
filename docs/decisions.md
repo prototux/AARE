@@ -1105,3 +1105,26 @@ name and remove flag (the Shizuku audio helper still stays up after its last use
   behaviour change left for later.
 - AIDL files and transaction ids are unchanged. The state machine is tested on the JVM with a fake
   transport (late answer, timeout, death, double release).
+
+**Step 3: process hygiene, and root that stops working.** `privileged/runFixed` runs a fixed command
+without a shell, reads its output on a thread of its own while it runs, kills it at the timeout
+(asked to end, then forced) and keeps only the start of the output. Plain JVM, so the app and the
+helper processes share it, and it is tested with real commands of the build host.
+
+- **The timeouts now fire.** Root.ask (10 s, the root manager's prompt included) and the setup helper
+  (15 s) read to the end before their timed wait, so a hung command blocked them for ever; the
+  display wake-up had no timeout and now has 5 s. The location switch (10 s) and the Wi-Fi approval
+  (5 s) keep theirs. A root helper's stdout is drained as well as its stderr.
+- **A root refused by su is unavailable until asked again.** When su refuses AARE (Root.ask gets a
+  clear no, or a root helper ends with su's denial or su can't be run), `Privileged` marks root
+  refused for this run: `PrivilegedState.rootRefused`, and every root gate reads `rootUsable`. So the
+  Shizuku paths take over, the car audio screen offers to allow root again, and the root card shows
+  it off and refused. Asking again (the card, the audio screen) or AARE's next start checks su again;
+  the stored setting doesn't change. A prompt left unanswered, or a helper that fails otherwise, is
+  not a refusal.
+- **The mixed car audio method ("Shizuku or root") records with Shizuku** when root is refused or
+  root's own method already failed in the session (`CaptureOrder.mixedHelper`, tested): before, it
+  took root whenever the setting was on, and a drive with su refusing lost its sound once Shizuku's
+  own method died.
+- **A Wi-Fi approval left on by a killed run** is tried back at five starts at most, then the note is
+  dropped (logged once): the next join ends with "no" anyway.
