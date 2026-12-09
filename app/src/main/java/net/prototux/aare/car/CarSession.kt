@@ -1,5 +1,6 @@
 package net.prototux.aare.car
 
+import aap_protobuf.service.media.video.message.VideoFocusModeOuterClass.VideoFocusMode
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
 import aap_protobuf.service.control.message.NavFocusTypeOuterClass.NavFocusType
@@ -651,6 +652,10 @@ class CarSession(
                     display?.invalidate()
                 }
             }
+        }
+
+        override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {
+            DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} ${mode.name.removePrefix("VIDEO_FOCUS_")}")
         }
 
         override fun onKeyFrameNeeded() {
