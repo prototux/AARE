@@ -1081,3 +1081,27 @@ This is step 1 of 6 of a refactor of the privileged helpers, each its own pull r
 4. hardening;
 5. fixed commands, including the phone-location bridge (#424) and the assistant's voice session;
 6. a registry of permissions and capabilities (each one's check, gate and fix).
+
+**Step 2: one helper-binding layer.** `privileged/HelperBinding` is how every privileged helper is
+bound: a small state machine (idle, binding, bound, dead, released) over a `HelperTransport`, either
+`ShizukuHelper` (a user service: its args, its own connection, the remove flag the caller chooses) or
+`RootHelper` (the su handover). Both watch the helper's binder for death. The audio helpers (shared,
+reference-counted), the setup grant, the Wi-Fi approval, Bluetooth pairing and the app launcher all
+use it, each keeping its own wait (8 s launcher and setup, 5 s audio, Wi-Fi and Bluetooth), process
+name and remove flag (the Shizuku audio helper still stays up after its last user).
+
+- **An answer after release is ignored, and its helper ended.** Only the audio helper guarded this
+  before. The launcher also reconnects after a release or a death (its single-use latch made a second
+  connect return with no helper), and connecting while connected no longer starts a second root helper.
+- **A helper's death reaches its caller**, never after a release (removing a helper kills it on
+  purpose): the standalone app screen shows that the app stopped (the existing placeholder) until a
+  new surface starts it again, the assistant bar opens the assistant on the phone as for a failed
+  start, a Bluetooth pairing is left to Android's dialog, and the audio helpers log it (their captures
+  already failed over through the closed pipes).
+- **The assistant bar has its own launcher helper** (key `assistant`; the location switch keeps
+  `location`): sharing the launched app's made `startAssistant`, which stops the helper's display
+  first, close that app's display.
+- **No fallback from Shizuku to root**: a failed Shizuku bind still gives up. Adding one is a
+  behaviour change left for later.
+- AIDL files and transaction ids are unchanged. The state machine is tested on the JVM with a fake
+  transport (late answer, timeout, death, double release).
