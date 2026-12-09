@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 import net.prototux.aare.BuildConfig
+import net.prototux.aare.privileged.Privileged
 
 /**
  * How a root helper of AARE's own (`su` + `app_process`, the scrcpy way) hands its binder to the
@@ -34,6 +35,12 @@ object RootHandover {
     const val EXTRA_BUNDLE = "bundle"
     const val EXTRA_BINDER = "binder"
     private const val TOKEN_BYTES = 32
+    /** How long a helper that gave no binder gets to show whether it ended by itself. */
+    private const val END_WAIT_MS = 200L
+    /** How much of su's and the helper's output is kept to explain a failure. */
+    private const val KEPT_OUTPUT = 500
+    /** su's exit code when the root manager denies the request (EACCES). */
+    private const val SU_DENIED_EXIT = 13
 
     fun newToken(random: SecureRandom = SecureRandom()): String =
         ByteArray(TOKEN_BYTES).also(random::nextBytes).joinToString("") { "%02x".format(it) }
@@ -53,7 +60,8 @@ object RootHandover {
 
     /**
      * Starts [mainClass] (in AARE's APK) as root with [args], and waits up to [timeoutS] seconds for
-     * its binder, sent as [action]. Null if su refused, the helper failed, or nothing came in time.
+     * its binder, sent as [action]. Null if su refused, the helper failed, or nothing came in time;
+     * su refusing (or gone) also marks root refused for this run ([Privileged.rootRefused]).
      * Blocks: call it off the main thread.
      */
     fun start(context: Context, mainClass: String, action: String, args: List<String>, timeoutS: Long = 8): Helper? {
@@ -77,30 +85,72 @@ object RootHandover {
         try {
             val apk = context.applicationInfo.sourceDir
             val cmd = "CLASSPATH='$apk' app_process / $mainClass ${args.joinToString(" ")}"
-            val p = runCatching { ProcessBuilder("su", "-c", cmd).start() }
-                .onFailure { Log.w(TAG, "su launch failed", it) }.getOrNull() ?: return null
-            // Drain stderr so a chatty app_process can't fill its pipe and stall the helper.
-            Thread { runCatching { p.errorStream.bufferedReader().forEachLine { if (BuildConfig.DEBUG) Log.d(TAG, "su: $it") } } }
-                .apply { isDaemon = true }.start()
-            try {
-                p.outputStream.write("$token\n".toByteArray())
-                p.outputStream.flush()
+            val p = try {
+                // stdout and stderr together: one drain empties both.
+                ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
             } catch (e: IOException) {
-                Log.w(TAG, "the helper's stdin closed before the token", e)
-                p.destroy()
+                // No su to run any more: root was taken away.
+                Log.w(TAG, "su launch failed", e)
+                Privileged.rootRefused(context)
                 return null
             }
-            val handed = if (awaitWhileAlive(got, p, timeoutS)) binder.get() else null
+            val said = StringBuilder()
+            val reader = drain(p, said)
+            val sent = try {
+                p.outputStream.write("$token\n".toByteArray())
+                p.outputStream.flush()
+                true
+            } catch (e: IOException) {
+                Log.w(TAG, "the helper's stdin closed before the token", e)
+                false
+            }
+            val handed = if (sent && awaitWhileAlive(got, p, timeoutS)) binder.get() else null
             if (handed == null) {
-                Log.w(TAG, "no binder from $mainClass")
+                // Ended by itself (su said no, or the helper failed), or still running (no answer in time).
+                val exit = runCatching { if (p.waitFor(END_WAIT_MS, TimeUnit.MILLISECONDS)) p.exitValue() else null }.getOrNull()
                 runCatching { p.outputStream.close() }
                 p.destroy()
+                // Ended: its output ends with it, so let the reader catch up before reading why.
+                if (exit != null) runCatching { reader.join(END_WAIT_MS) }
+                val output = synchronized(said) { said.toString().trim() }
+                if (exit != null && suRefused(exit, output)) {
+                    Log.w(TAG, "su refused $mainClass (exit $exit): $output")
+                    Privileged.rootRefused(context)
+                } else {
+                    Log.w(TAG, "no binder from $mainClass (${exit?.let { "exit $it" } ?: "no answer in time"})${if (output.isEmpty()) "" else ": $output"}")
+                }
                 return null
             }
             return Helper(p, handed)
         } finally {
             runCatching { context.unregisterReceiver(receiver) }
         }
+    }
+
+    /**
+     * Reads what su and the helper print (stdout and stderr together) on a thread of its own, so a
+     * chatty helper can't fill a pipe and stall; logged in debug builds. The start of it is kept in
+     * [kept] (lock it to read), to tell su refusing from the helper failing.
+     */
+    private fun drain(p: Process, kept: StringBuilder): Thread =
+        Thread {
+            runCatching {
+                p.inputStream.bufferedReader().forEachLine { line ->
+                    if (BuildConfig.DEBUG) Log.d(TAG, "su: $line")
+                    synchronized(kept) { if (kept.length < KEPT_OUTPUT) kept.append(line.take(KEPT_OUTPUT - kept.length)).append('\n') }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+
+    /**
+     * Whether su itself refused, from how it ended before any binder came ([exit], and the start
+     * of what it printed): the exit code root managers give for a denial (EACCES), or "Permission
+     * denied" as the first thing said. A helper that started and failed (an exception, any other
+     * exit) is not a refusal, nor is no answer in time (a prompt left open).
+     */
+    fun suRefused(exit: Int, output: String): Boolean {
+        val first = output.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        return exit == SU_DENIED_EXIT || first.endsWith("permission denied", ignoreCase = true)
     }
 
     /**

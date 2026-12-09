@@ -18,6 +18,7 @@ import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import net.prototux.aare.privileged.runFixed
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import kotlin.system.exitProcess
 
@@ -215,13 +216,9 @@ class LaunchHostService : ILaunchHost.Stub {
         Thread {
             runCatching {
                 Thread.sleep(500)
-                val process = ProcessBuilder("/system/bin/cmd", "power", "wakeup")
-                    .redirectErrorStream(true)
-                    .start()
-                val output = process.inputStream.bufferedReader().use { it.readText().trim() }
-                val exit = process.waitFor()
-                if (exit == 0) Log.i(TAG, "woke phone to keep display $virtualDisplayId active")
-                else Log.w(TAG, "phone wake failed for display $virtualDisplayId (exit=$exit): $output")
+                val r = runFixed(listOf("/system/bin/cmd", "power", "wakeup"), WAKEUP_TIMEOUT_MS)
+                if (r.ok) Log.i(TAG, "woke phone to keep display $virtualDisplayId active")
+                else Log.w(TAG, "phone wake failed for display $virtualDisplayId (${r.outcome}): ${r.output}")
             }.onFailure { Log.w(TAG, "phone wake failed for display $virtualDisplayId", it) }
         }.apply { name = "AARE-display-wakeup"; isDaemon = true }.start()
     }
@@ -240,13 +237,12 @@ class LaunchHostService : ILaunchHost.Stub {
         return null
     }
 
-    override fun setLocationEnabled(on: Boolean): Boolean = runCatching {
-        val cmd = ProcessBuilder("cmd", "location", "set-location-enabled", on.toString()).redirectErrorStream(true).start()
+    override fun setLocationEnabled(on: Boolean): Boolean {
         // Bounded: a hanging command would hold every later switch, which wait on one thread.
-        if (!cmd.waitFor(LOCATION_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)) { cmd.destroy(); Log.w(TAG, "location not switched: timed out"); return@runCatching false }
-        val out = cmd.inputStream.bufferedReader().readText()
-        (cmd.exitValue() == 0).also { if (!it) Log.w(TAG, "location not switched: $out") }
-    }.onFailure { Log.w(TAG, "location not switched: ${it.message}") }.getOrDefault(false)
+        val r = runFixed(listOf("cmd", "location", "set-location-enabled", on.toString()), LOCATION_TIMEOUT_MS)
+        if (!r.ok) Log.w(TAG, "location not switched (${r.outcome}): ${r.output}")
+        return r.ok
+    }
 
     /** Launch [pkg]'s main activity onto [onDisplay]. */
     @SuppressLint("QueryPermissionsNeeded")
@@ -382,9 +378,11 @@ class LaunchHostService : ILaunchHost.Stub {
         const val DISPLAY_IME_POLICY_FALLBACK_DISPLAY = 1 // WindowManager.DISPLAY_IME_POLICY_FALLBACK_DISPLAY, hidden
         const val USER_CURRENT = -2
 
-        // VirtualDisplay flags (public + hidden bits). Hidden ones let a foreign app run and take focus.
         /** How long `cmd location` may take before the switch gives up. */
-        const val LOCATION_TIMEOUT_S = 10L
+        const val LOCATION_TIMEOUT_MS = 10_000L
+        /** How long `cmd power wakeup` may take: it answers at once, so a few seconds is plenty. */
+        const val WAKEUP_TIMEOUT_MS = 5_000L
+        // VirtualDisplay flags (public + hidden bits). Hidden ones let a foreign app run and take focus.
         const val FLAG_PUBLIC = 1 shl 0
         const val FLAG_PRESENTATION = 1 shl 1
         const val FLAG_OWN_CONTENT_ONLY = 1 shl 3 // without it an empty public display mirrors the phone's screen

@@ -69,7 +69,7 @@ object CaptureMethods {
             sdk = Build.VERSION.SDK_INT,
             privileged = audioPolicyAvailable(context),
             rootFound = privileged.rootFound,
-            rootAllowed = privileged.rootAllowed,
+            rootAllowed = privileged.rootUsable,
             shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
             shizukuRunning = privileged.shizukuRunning,
             shizukuAllowed = privileged.shizukuReady,

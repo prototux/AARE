@@ -929,30 +929,43 @@ private fun headUnitLabel(ctx: android.content.Context, key: String): String = w
 
 /**
  * Root for the whole app (see Root): off until the user turns it on, which asks the root manager
- * once. Before that AARE only looks for su, to say whether there is any.
+ * once. Before that AARE only looks for su, to say whether there is any. Allowed but refused by su
+ * since (in this run) shows as off and refused, so turning it on asks again.
  */
 @Composable
 private fun RootCard(settings: Settings) {
     val ctx = LocalContext.current
+    val privileged = rememberPrivileged()
     var allowed by remember { mutableStateOf(settings.rootAllowed) }
     var asking by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
+    // No answer in time (a prompt left open) isn't a refusal: say so, and root stays unmarked.
+    var noAnswer by remember { mutableStateOf(false) }
     val found = remember { Root.found() }
+    val usable = allowed && !privileged.rootRefused
     Section(stringResource(R.string.root_title)) {
         Toggle(stringResource(R.string.root_toggle_title), stringResource(when {
             asking -> R.string.root_asking
-            allowed -> R.string.root_allowed
-            refused -> R.string.root_refused
+            usable -> R.string.root_allowed
+            refused || privileged.rootRefused -> R.string.root_refused
+            noAnswer -> R.string.root_no_answer
             found -> R.string.root_found
             else -> R.string.root_not_found
-        }), allowed) { on ->
+        }), usable) { on ->
             if (!on) {
                 Root.forbid(ctx)
                 allowed = false
             } else if (!asking) {
                 asking = true
                 refused = false
-                Root.ask(ctx) { granted -> asking = false; allowed = granted; refused = !granted }
+                noAnswer = false
+                Root.ask(ctx) { granted ->
+                    asking = false
+                    allowed = granted
+                    // Root.ask marks a clear no in Privileged before calling back; anything else timed out.
+                    refused = !granted && Privileged.state.value.rootRefused
+                    noAnswer = !granted && !refused
+                }
             }
         }
     }

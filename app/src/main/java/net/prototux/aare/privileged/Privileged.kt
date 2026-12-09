@@ -6,6 +6,7 @@ import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import net.prototux.aare.DiagLog
 import net.prototux.aare.root.Root
 import rikka.shizuku.Shizuku
 
@@ -30,6 +31,29 @@ object Privileged {
         now(context)
     }
 
+    /** su refused AARE in this run (see [PrivilegedState.rootRefused]); never stored. */
+    @Volatile private var suRefused = false
+
+    /**
+     * su refused AARE (the root manager said no, or su is gone): root counts as unavailable for the
+     * rest of this run, so the features that use it fall back or stay off instead of asking su again
+     * at each start. The stored setting stays: [rootGranted] (the user asking again) or AARE's next
+     * start checks again. Any thread.
+     */
+    fun rootRefused(context: Context) {
+        if (!suRefused) {
+            suRefused = true
+            DiagLog.add("root: su refused AARE; root stays unused until it is allowed again or AARE restarts")
+        }
+        refresh(context)
+    }
+
+    /** su granted root again (Root.ask): the features that use it may again. */
+    fun rootGranted(context: Context) {
+        suRefused = false
+        refresh(context)
+    }
+
     private fun read(context: Context): PrivilegedState = PrivilegedState.read(
         sdk = Build.VERSION.SDK_INT,
         // Below API 24 Shizuku's provider is disabled, so there is never a binder: pingBinder is
@@ -38,6 +62,7 @@ object Privileged {
         allows = { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED },
         rootAllowed = Root.allowed(context),
         rootFound = Root.found(),
+        rootRefused = suRefused,
     )
 
     // --- watching: Shizuku's listeners, added for the first watcher and removed after the last ---

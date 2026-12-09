@@ -19,6 +19,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object ShellWifi {
     private const val KEY_LEFT_ON = "approval_left_on"
+    /** How many starts have tried to take back the approval [KEY_LEFT_ON] notes. */
+    private const val KEY_RECOVER_TRIES = "recover_tries"
+    /** Starts that may try to take back a left-on approval before [recover] gives up on it. */
+    const val MAX_RECOVER_TRIES = 5
     /** The Android build ([Build.FINGERPRINT]) whose Wi-Fi service refused the command to the shell. */
     private const val KEY_REFUSED_BUILD = "shell_refused_build"
 
@@ -42,7 +46,7 @@ internal object ShellWifi {
         val helper = Helper.bind(context, log) ?: return null
         // Written before the approval exists (commit, not apply): a process killed from here on
         // leaves the note for recover() at the next start.
-        state(context).edit().putBoolean(KEY_LEFT_ON, true).commit()
+        state(context).edit().putBoolean(KEY_LEFT_ON, true).remove(KEY_RECOVER_TRIES).commit()
         live++
         var handedOver = false
         try {
@@ -69,20 +73,31 @@ internal object ShellWifi {
     /**
      * Takes back an approval an earlier process gave and couldn't take back (killed or crashed
      * mid-join). Call when the service starts; does nothing without one. If Shizuku isn't usable
-     * now, the note stays and the next start tries again. Blocks; not on the main thread.
+     * now, the note stays and the next start tries again. After [MAX_RECOVER_TRIES] starts that
+     * tried and failed, it gives up (logged once) rather than start the helper at every start:
+     * the next join's own approval is taken back as usual, which ends it too. Blocks; not on the
+     * main thread.
      */
     fun recover(context: Context, log: AapLog) {
         synchronized(lock) {
             if (live > 0 || !state(context).getBoolean(KEY_LEFT_ON, false)) return
             if (refusedOnThisBuild(context)) {
                 // The shell can't give the approval on this build either, so there is none of ours to take back.
-                state(context).edit().remove(KEY_LEFT_ON).commit()
+                state(context).edit().remove(KEY_LEFT_ON).remove(KEY_RECOVER_TRIES).commit()
                 return
             }
             if (!Privileged.now(context).wifiApproval) {
                 log.w("wireless: a Wi-Fi approval was left on by an earlier run, and Shizuku isn't available to take it back; trying at the next start")
                 return
             }
+            val tries = state(context).getInt(KEY_RECOVER_TRIES, 0)
+            if (giveUpRecovering(tries)) {
+                log.w("wireless: couldn't take back the Wi-Fi approval left on by an earlier run in $tries tries; giving up (the next join takes it back)")
+                state(context).edit().remove(KEY_LEFT_ON).remove(KEY_RECOVER_TRIES).commit()
+                return
+            }
+            // Counted before trying: a start that dies while trying counts too.
+            state(context).edit().putInt(KEY_RECOVER_TRIES, tries + 1).commit()
             val helper = Helper.bind(context, log) ?: return
             live++
             log.i("wireless: taking back a Wi-Fi approval left on by an earlier run")
@@ -98,7 +113,7 @@ internal object ShellWifi {
                 // Refused: the shell can't change the approval on this Android at all, so it didn't
                 // give one either; trying again at each start would only fail the same way.
                 if (error != null) state(context).edit().putString(KEY_REFUSED_BUILD, Build.FINGERPRINT).commit()
-                if (live == 1) state(context).edit().remove(KEY_LEFT_ON).commit()
+                if (live == 1) state(context).edit().remove(KEY_LEFT_ON).remove(KEY_RECOVER_TRIES).commit()
             } else {
                 log.w("wireless: Shizuku couldn't take the network approval back ($error); trying again at the next start")
             }
@@ -114,6 +129,9 @@ internal object ShellWifi {
      * that may pass next time (no answer, an older Android without the command).
      */
     fun shellRefused(error: String): Boolean = "java.lang.SecurityException" in error
+
+    /** Whether [recover] stops trying, after [tries] starts that tried. */
+    fun giveUpRecovering(tries: Int): Boolean = tries >= MAX_RECOVER_TRIES
 
     private fun refusedOnThisBuild(context: Context): Boolean =
         state(context).getString(KEY_REFUSED_BUILD, null) == Build.FINGERPRINT

@@ -87,4 +87,22 @@ class PrivilegedStateTest {
         assertFalse(s.shizukuReady)
         assertFalse(s.shizukuNeedsPermission)
     }
+
+    @Test fun refusedRootClosesTheRootGatesOnly() {
+        val refused = PrivilegedState.read(36, running = { true }, allows = { true }, rootAllowed = true, rootFound = true, rootRefused = true)
+        assertTrue(refused.rootAllowed)
+        assertFalse(refused.rootUsable)
+        assertFalse(refused.audioRoot)
+        assertFalse(refused.carMicRoot)
+        assertFalse(refused.launcherRoot)
+        // Shizuku's gates stay as they are, so its paths take over.
+        assertEquals(state(36, running = true, allows = true).gates(), refused.gates())
+    }
+
+    @Test fun rootAllowedAndNotRefusedIsUsable() {
+        val root = state(31, root = true)
+        assertTrue(root.rootUsable)
+        assertTrue(root.audioRoot)
+        assertFalse(root.rootRefused)
+    }
 }
