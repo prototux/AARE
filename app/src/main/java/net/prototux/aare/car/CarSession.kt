@@ -475,6 +475,8 @@ class CarSession(
 
     /** Music or a video AARE paused because a phone app records: it plays on once the app is done. */
     private var pausedForRecording = false
+    /** The phone's music was going to its own speaker when [pausedForRecording] paused it (main). */
+    private var speakerAtRecordingPause = false
     /** When a phone app records and when it is done, a moment's break (a recording moving to the car's mic) not counted. */
     private val recordingPause = MicTakeover(holdMs = RECORDING_DONE_HOLD_MS)
     private val recordingDone = Runnable {
@@ -490,6 +492,11 @@ class CarSession(
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
         if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
         pausedForRecording = false
+        // The car's Bluetooth went while the app recorded (walked away, car off): it would play on the phone.
+        if (!mayResumeAfterMic(speakerAtRecordingPause, mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java)))) {
+            DiagLog.add("car audio: the recording ended, but the phone's sound now goes to its own speaker; not playing again")
+            return@Runnable
+        }
         // Already playing (the driver pressed play), or the car's focus loss paused it and its focus answer brings it back.
         if (!pausedByCar && media.playback.value?.playing != true) media.playPause()
     }
@@ -509,7 +516,10 @@ class CarSession(
             )
             if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
                 main.removeCallbacks(resumeAfterRecording)
-                pausedForRecording = pausedForRecording || media.playback.value?.playing == true
+                if (!pausedForRecording && media.playback.value?.playing == true) {
+                    pausedForRecording = true
+                    speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
+                }
                 if (pausedForRecording) media.pause()
             }
             scheduleRecordingDone()
