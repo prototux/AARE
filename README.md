@@ -182,7 +182,7 @@ The list of cars people tried AARE in is on the wiki: [Tested head units](https:
 
 ### When something's off
 
-On the wiki: [Troubleshooting](https://github.com/prototux/AARE/wiki/Troubleshooting#whens-somethings-off).
+On the wiki: [Troubleshooting](https://github.com/prototux/AARE/wiki/Troubleshooting#when-somethings-off).
 
 ### VPN
 
