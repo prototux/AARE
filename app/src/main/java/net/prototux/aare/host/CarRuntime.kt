@@ -1,5 +1,6 @@
 package net.prototux.aare.host
 
+import kotlinx.coroutines.flow.first
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -71,6 +72,11 @@ import net.prototux.aare.ui.car.CarPane
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarSettingsScreen
 import net.prototux.aare.ui.car.CarShell
+import net.prototux.aare.ui.car.DashCardHooks
+import net.prototux.aare.ui.car.QueueTrack
+import net.prototux.aare.ui.car.LocalDashCardHooks
+import net.prototux.aare.ui.car.DashLayoutStore
+import net.prototux.aare.ui.car.headUnitKey
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.HomeButton
@@ -436,6 +442,11 @@ class CarRuntime(
         ui.darkBar = settings.darkBar
         ui.dashboardCards = DashCard.parse(settings.dashboardCards)
         ui.dashboardMapBig = settings.dashboardMapBig
+        ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboardLayouts)
+        ui.dashboardCustom = settings.dashboardCustom
+        // Driving without Passenger mode: no layout editing.
+        // The classic style has no dashboard to edit.
+        if (ui.drivingRestricted || ui.layout == CarLayout.CLASSIC) ui.editingLayout = false
         ui.weatherInBar = settings.showWeather
         ui.chrome = CarChrome.shown(settings.carChrome, headUnitChrome)
         ui.railWidgets = RailWidget.parse(settings.railWidgets)
@@ -486,7 +497,7 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "dashboard_cards", "dashboard_map_big", "show_weather", "car_chrome", "ignore_driving",
+            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
@@ -553,6 +564,9 @@ class CarRuntime(
                 ui.phoneGuidance = shown
                 onPhoneGuidance?.invoke(shown)
             }
+        }
+        scope.launch {
+            media.queue.collect { q -> ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current) } }
         }
         scope.launch {
             media.playback.collectLatest { p ->
@@ -715,16 +729,21 @@ class CarRuntime(
         while (true) {
             val now = System.currentTimeMillis()
             // For the bar's clock or the dashboard's weather card.
-            if (!settings.showWeather && DashCard.WEATHER !in ui.dashboardCards) ui.weather = null
+            if (!settings.showWeather && !ui.dashboardUses(DashCard.WEATHER)) ui.weather = null
             else if (now - lastWeather > 30 * 60_000) {
                 val where = carLocation ?: DashboardInfo.phoneLocation(context)
                 if (where != null) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.weather(where) }?.let { ui.weather = it; lastWeather = now }
                 }
             }
-            ui.nextEvents = if (DashCard.CALENDAR in ui.dashboardCards)
+            ui.nextEvents = if (ui.dashboardUses(DashCard.CALENDAR))
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) } else emptyList()
-            kotlinx.coroutines.delay(5 * 60_000)
+            // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
+            val uses = { ui.dashboardUses(DashCard.WEATHER) to ui.dashboardUses(DashCard.CALENDAR) }
+            val before = uses()
+            kotlinx.coroutines.withTimeoutOrNull(5 * 60_000L) {
+                androidx.compose.runtime.snapshotFlow(uses).first { it != before }
+            }
         }
     }
 
@@ -973,11 +992,16 @@ class CarRuntime(
         override fun mediaPlayPause() = media.playPause()
         override fun mediaNext() = media.next()
         override fun mediaPrevious() = media.previous()
+        override fun mediaSkipTo(track: QueueTrack) = media.skipTo(track.id)
         override fun dismissNotice(notice: CarNotice) { ui.notices.remove(notice) }
         override fun answerCall() = Calls.answer(context)
         override fun endCall() = Calls.end(context)
         override fun navigateTo(place: String) {
             if (!this@CarRuntime.navigateTo(place)) notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_no_app_text))
+        }
+        override fun saveDashLayouts(json: String) {
+            ui.dashLayouts = DashLayoutStore.fromJson(json)
+            settings.dashboardLayouts = json
         }
 
         override fun openBeside(app: CarAppEntry) {
@@ -1129,6 +1153,10 @@ class CarRuntime(
             if (conn == null || backClosesPane(conn.status == CarAppConnection.Status.READY, conn.screens)) actions.closeSplit() else conn.back()
             return
         }
+        if (ui.editingLayout && ui.screen == CarScreen.Dashboard) {
+            if (ui.layoutEditorBack?.invoke() != true) ui.editingLayout = false
+            return
+        }
         when (val s = ui.screen) {
             is CarScreen.App -> {
                 if (screenBacks[s.appId]?.invoke() == true) return
@@ -1150,9 +1178,11 @@ class CarRuntime(
         val mediaApps by media.apps.collectAsState()
         // Ambient, not reset by a nested CarTheme (the dark-bar rail calls it again): see LocalCarControlScale.
         val baseDensity = LocalDensity.current
+        val dashCardHooks = androidx.compose.runtime.remember { DashCardHooks(icon = icons::load) }
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
+            LocalDashCardHooks provides dashCardHooks,
         ) {
             CarTheme(night = ui.night, theme = ui.theme) {
                 CarShell(
@@ -1180,7 +1210,14 @@ class CarRuntime(
                             CarAppKind.HOME -> HomeScreen(ui.home, actions, mod)
                             CarAppKind.OBD -> net.prototux.aare.ui.car.obd.ObdAppScreen(mod, ui.drivingRestricted, location = { carLocation })
                             CarAppKind.PHONE -> PhoneScreen(this, mod)
-                            CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod)
+                            CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
+                                layoutEditorShown = ui.layout != CarLayout.CLASSIC) {
+                                // Personalizing means using the layouts: switch the dashboard to them.
+                                if (!settings.dashboardCustom) settings.dashboardCustom = true
+                                ui.dashboardCustom = true
+                                ui.editingLayout = true
+                                ui.screen = CarScreen.Dashboard
+                            }
                             CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
                             else -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod) }
                         }

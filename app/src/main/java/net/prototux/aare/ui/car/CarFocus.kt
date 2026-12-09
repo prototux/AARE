@@ -353,3 +353,12 @@ private fun tiltToArea(type: KeyEventType, dir: FocusDirection): Boolean {
     // Nothing to land on: let the tilt move focus as usual.
     return to != null
 }
+
+/**
+ * Something on the car screen that takes the knob's keys before the focus moves (main thread): the
+ * dashboard's layout editor, which steps through its own controls. The handler returns null for a
+ * key it leaves alone, which then goes to the car screen as usual. See ProjectionDisplay.
+ */
+internal object CarKnobCapture {
+    var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean?)? = null
+}
