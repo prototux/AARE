@@ -903,6 +903,7 @@ class CarRuntime(
 
     /** The phone notification [source] was read or removed: drop its entries from the notification centre. */
     fun forget(source: String) {
+        ui.unseen = unseenAfterForget(ui.history.map { it.source }, ui.unseen, source)
         ui.history.removeAll { it.source == source }
         // Its banner too, if still up.
         ui.notices.removeAll { it.source == source }
@@ -1242,4 +1243,14 @@ class CarRuntime(
          */
         val active: CarRuntime? get() = running.lastOrNull { it.primary } ?: running.lastOrNull()
     }
+}
+
+/**
+ * The bell's unseen count once [source]'s entries leave the notification centre (read, or gone on
+ * the phone). [sources] is the centre's entries' sources, newest first: the unseen ones are the
+ * newest [unseen], so only those of [source] among them come off the count.
+ */
+internal fun unseenAfterForget(sources: List<String?>, unseen: Int, source: String): Int {
+    val newest = sources.take(unseen.coerceAtLeast(0))
+    return (newest.size - newest.count { it == source }).coerceAtLeast(0)
 }
