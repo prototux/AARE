@@ -58,6 +58,16 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theDeveloperLogsSwitchesStayOutOfFiles() {
+        // A file must not turn the developer log's privacy filter off on another phone.
+        val all = mapOf("developer_mode" to true, "developer_log_privacy" to false, "wireless" to true)
+        assertEquals(listOf("wireless"), SettingsBackup.export(all).getJSONObject("settings").keys().asSequence().toList())
+        val restored = SettingsBackup.import(file(JSONObject().put("developer_log_privacy", entry("b", false)).put("wireless", entry("b", true))))
+        assertEquals(mapOf("wireless" to true), restored.values)
+        assertTrue(restored.blocked.isEmpty())
+    }
+
+    @Test
     fun blockedKeysAreNeverExportedNorImported() {
         val blocked = SettingsBackup.BLOCKED.associateWith { true }
         assertEquals(0, SettingsBackup.export(blocked).getJSONObject("settings").length())
@@ -97,7 +107,8 @@ class SettingsBackupTest {
     @Test
     fun theSafetyAndNetworkKeysAreBlockedAndNoneIsAllowed() {
         for (key in listOf("hu_server", "hu_server_lan", "hu_server_lan_once", "head_unit_server_mirror", "ignore_driving", "root_allowed", "root_audio", "assistant_links",
-            "assistant_on_car_screen", "media_video", "car_mic_for_phone_apps", "auto_pair_car_bluetooth", "companion_wifi_shizuku", "standalone_driving_rules")) {
+            "assistant_on_car_screen", "media_video", "car_mic_for_phone_apps", "auto_pair_car_bluetooth", "companion_wifi_shizuku", "standalone_driving_rules",
+            "jellyfin_allow_lan_http")) {
             assertTrue(key, key in SettingsBackup.BLOCKED)
         }
         assertTrue(SettingsBackup.BLOCKED.intersect(SettingsBackup.ALLOWED.keys).isEmpty())
