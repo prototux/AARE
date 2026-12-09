@@ -791,6 +791,16 @@
     <string name="notif_parked_only_text">Park to use this</string>
     <string name="notif_empty">No notifications</string>
     <string name="notif_title">Notifications</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_kmh_value">%1$s km/h</string>
+    <string name="unit_km_value">%1$s km</string>
+    <string name="unit_kpa_value">%1$s kPa</string>
+    <string name="unit_ms2_value">%1$s m/s²</string>
+    <string name="unit_rads_value">%1$s rad/s</string>
+    <string name="unit_rpm">rpm</string>
+    <string name="unit_cm3">cm³</string>
+    <string name="unit_litre">L</string>
+    <string name="car_data_trip_km">trip %1$s km</string>
     <string name="notif_clear_all">Clear all</string>
     <string name="notif_new_message_placeholder">New message</string>
     <string name="notif_unseen_overflow">9+</string>
@@ -798,6 +808,8 @@
     <!-- dash: car shell / dashboard chrome -->
     <string name="dash_menu_apps">Apps</string>
     <string name="dash_menu_home">Home</string>
+    <string name="dash_menu_dashboard">Dashboard</string>
+    <string name="dash_menu_voice">Voice</string>
     <string name="dash_menu_exit_to_car">Exit to car</string>
 
     <!-- nav: navigation feature (dashboard card and templates) -->
