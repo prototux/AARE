@@ -98,6 +98,7 @@ class CarAudioOutTest {
         granted: Boolean = true,
         starts: Boolean = true,
         sink: FakeSink = FakeSink(stream),
+        holdThroughStalls: Boolean = false,
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
@@ -106,7 +107,7 @@ class CarAudioOutTest {
         val failed = CountDownLatch(1)
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { failures.incrementAndGet(); failed.countDown() },
-            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 })
+            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, holdThroughStalls = holdThroughStalls)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -140,12 +141,26 @@ class CarAudioOutTest {
         assertEquals((0..19).toList(), r.sink.sent)
     }
 
-    @Test fun musicThroughAStalledLinkComesLateButWhole() {
+    @Test fun musicThroughAStalledWirelessLinkComesLateButWhole() {
         // The link stalls from message 6 to 15 (640 ms), then catches up: without the bigger hold
         // the live backlog (4) would lose 6 of them.
         val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
-        val (r, _) = run(sounds(0..29), sink = sink) { _, i -> sink.stalled = i in 6..15 }
+        val (r, _) = run(sounds(0..29), sink = sink, holdThroughStalls = true) { _, i -> sink.stalled = i in 6..15 }
         assertEquals((0..29).toList(), r.sink.sent)
+    }
+
+    @Test fun aSecondStallAfterCatchingUpIsHeldToo() {
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val (r, _) = run(sounds(0..59), sink = sink, holdThroughStalls = true) { _, i -> sink.stalled = i in 6..15 || i in 36..45 }
+        assertEquals((0..59).toList(), r.sink.sent)
+    }
+
+    @Test fun withoutTheHoldAStallKeepsOnlyTheLiveBacklog() {
+        // USB, or AARE's own player: as before, the oldest go so the music stays near real time.
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val (r, _) = run(sounds(0..29), sink = sink) { _, i -> sink.stalled = i in 6..15 }
+        assertTrue("some of the stall was let go", r.sink.sent.size < 30)
+        assertEquals((16..29).toList(), r.sink.sent.filter { it >= 16 })
     }
 
     @Test fun threeSecondsOfSilenceCloseTheStream() {
