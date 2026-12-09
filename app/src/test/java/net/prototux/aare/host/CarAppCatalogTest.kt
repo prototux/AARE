@@ -76,7 +76,7 @@ class CarAppListingTest {
     }
 
     @Test
-    fun aServiceOnlyAndroidAutoMayBindIsSkipped() {
+    fun aServiceOnlyGooglesCarAppMayBindIsSkipped() {
         // Google's Assistant: its car service needs gearhead's START_PROJECTED_ACTIVITY.
         assertFalse(CarAppCatalog.canBind("com.google.android.gms.permission.START_PROJECTED_ACTIVITY") { false })
         assertTrue(CarAppCatalog.canBind("some.permission.AARE.holds") { true })

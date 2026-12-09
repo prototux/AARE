@@ -93,7 +93,7 @@ object CarAppCatalog {
         return found.mapNotNull { ri ->
             val si = ri.serviceInfo ?: return@mapNotNull null
             if (si.packageName == context.packageName) return@mapNotNull null
-            // Some car services only let Android Auto bind them (Google's own Assistant, behind
+            // Some car services only let Google's own car app bind them (Google's own Assistant, behind
             // gearhead's START_PROJECTED_ACTIVITY): listed, they would only ever fail to start.
             if (!canBind(si.permission) { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return@mapNotNull null
             val categories = buildSet {
