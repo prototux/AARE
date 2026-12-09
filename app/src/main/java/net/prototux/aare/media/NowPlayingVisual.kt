@@ -44,6 +44,8 @@ interface NowPlayingVisual {
 object NowPlayingVisuals {
     val all: List<NowPlayingVisual> = listOf(SpectrumVisual)
     fun byId(id: String): NowPlayingVisual? = all.firstOrNull { it.id == id }
+    /** Now playing's visual: none while [driving], so the plain player and its controls stay. */
+    fun onNowPlaying(id: String, driving: Boolean): NowPlayingVisual? = if (driving) null else byId(id)
     /** The one full screen and the dashboard card draw: now playing's, or the first when that's off. */
     fun style(settings: Settings): NowPlayingVisual = byId(settings.nowPlayingVisual) ?: all.first()
 }

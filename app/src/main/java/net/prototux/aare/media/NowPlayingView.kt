@@ -99,7 +99,9 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
     }
     Box(Modifier.fillMaxSize()) {
         // a soft backdrop of the art, fading into the background
-        if (info.art != null && (NowPlayingVisuals.byId(hub.settings.nowPlayingVisual) == null || hub.settings.visualizerArtBackground)) {
+        // While driving there's no visual at all: the plain player, its controls always there.
+        val visualOn = NowPlayingVisuals.onNowPlaying(hub.settings.nowPlayingVisual, driving) != null
+        if (info.art != null && (!visualOn || hub.settings.visualizerArtBackground)) {
             Image(info.art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))))
         }
@@ -107,7 +109,7 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
             val portrait = maxHeight > maxWidth
             val settings = hub.settings
             @Suppress("UNUSED_EXPRESSION") hub.visualSettings // recompose when they change
-            val visual = NowPlayingVisuals.byId(settings.nowPlayingVisual)
+            val visual = NowPlayingVisuals.onNowPlaying(settings.nowPlayingVisual, driving)
             // The bars behind the details, and the full-screen button once there's sound to show.
             var frames by remember { mutableStateOf<SpectrumFrames?>(null) }
             val strip: @Composable (Modifier) -> Unit = { mod ->
