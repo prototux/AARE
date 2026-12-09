@@ -1021,3 +1021,20 @@ authorization is offered only when no other method can work.
   the user turned it off.
 - **The car's notice** when only screen capture is left and it isn't authorized: open AARE on the
   phone, where Android asks.
+
+## The notification's Stop becomes Disconnect during a drive; the capture consent outlives it
+
+Screen capture is the only car-audio method without root or Shizuku, and Android asks for its consent
+on the phone each time the service that holds it starts. Before this, the notification's Stop ended the
+drive and released the consent with the service, so the next drive asked again, on a phone that is
+usually out of reach by then. This changes it for everyone, not only for people who turn the new
+options on:
+
+- **While connected, the action is Disconnect** (`ProjectionService.disconnect()`): it ends the drive
+  and stops reconnecting, like Stop did, but keeps the service while it holds the consent. Without a
+  consent the service goes away as before.
+- **Between drives, Stop** releases the consent and ends the service, as before. The waiting
+  notification uses its own channel at minimum importance (no status bar icon), and Android still
+  lists the service under Active apps, where it can be stopped too.
+- **The cost of waiting is next to nothing:** no wakelock and no capture outside a session; only the
+  service and its notification.
