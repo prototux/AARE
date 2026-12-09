@@ -22,6 +22,7 @@ import android.system.Os
 import android.util.Log
 import androidx.annotation.RequiresApi
 import net.prototux.aare.privileged.HelperCaller
+import net.prototux.aare.privileged.HelperInput
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.io.FileOutputStream
 import kotlin.system.exitProcess
@@ -63,6 +64,7 @@ class ShellAudioService : IShellAudio.Stub {
     override fun start(sampleRate: Int, channels: Int): ParcelFileDescriptor? {
         stop()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (!HelperInput.pcm(sampleRate, channels)) { Log.w(TAG, "refused capture at $sampleRate Hz, $channels channels"); return null }
         // The su helper runs as root, which can't record the remote submix: see dropRootToShell.
         runCatching { dropRootToShell() }.onFailure { Log.w(TAG, "could not drop to the shell uid", it); return null }
         return try {
@@ -104,6 +106,12 @@ class ShellAudioService : IShellAudio.Stub {
     private val policyLooper: Looper by lazy { HandlerThread("aare-shell-policy").apply { start() }.looper }
 
     override fun startPolicy(key: Int, sampleRate: Int, channels: Int, usages: IntArray, volume: Int): ParcelFileDescriptor? = asShell {
+        // Only the car's channels: never a call's sound, whoever asks.
+        if (!HelperInput.policyUsages(usages) || !HelperInput.pcm(sampleRate, channels) || !HelperInput.policyVolume(volume)) {
+            lastFailure = "refused: usages ${usages.contentToString()}, $sampleRate Hz, $channels channels, volume $volume"
+            Log.w(TAG, "audio policy $lastFailure")
+            return@asShell null
+        }
         try {
             openPolicy(key, sampleRate, channels, usages, volume)
         } catch (e: Throwable) {
@@ -146,6 +154,11 @@ class ShellAudioService : IShellAudio.Stub {
     override fun startMicInjection(pcm: ParcelFileDescriptor, sampleRate: Int, channels: Int, listener: IShellMicListener): Boolean {
         // Read before clearing: the caller is AARE, whose own recordings aren't taken over.
         val caller = Binder.getCallingUid()
+        if (!HelperInput.pcm(sampleRate, channels)) {
+            Log.w(TAG, "refused car mic at $sampleRate Hz, $channels channels")
+            runCatching { pcm.close() }
+            return false
+        }
         return asShell { synchronized(micLock) {
             stopMicLocked()
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { pcm.close(); return@synchronized false }
