@@ -638,8 +638,8 @@ under `minSdk 23`; `AndroidManifest.xml`'s `<uses-sdk tools:overrideLibrary="rik
 lifts that check. This is safe here because the override only removes a build-time refusal, not a
 runtime guarantee, and nothing in AARE calls into Shizuku below API 24 regardless: every call site
 is either behind an explicit `SDK_INT` check at or above Shizuku's own floor (Android 12,
-`CaptureMethods.shizukuAvailable`/`shizukuNeedsPermission`'s callers in `MainActivity`, the Shizuku
-Wi-Fi approval and Bluetooth auto-pairing paths) or behind `Shizuku.pingBinder()` finding a live
+`PrivilegedState`'s car audio, launcher, Wi-Fi approval and Bluetooth pairing gates, read through
+`Privileged`) or behind `Shizuku.pingBinder()` finding a live
 binder — which it never can below API 24, because `ShizukuProvider` (the component that would set
 that binder) is declared `android:enabled="@bool/shizuku_provider_enabled"`, false in
 `values/bools.xml` and true only from `values-v24/bools.xml`, so it never starts with the app
@@ -1053,3 +1053,31 @@ new at each connection, so they asked for *Trust* every time (#452).
   Jellyfin, including the server's HLS re-encodes. It's AndroidX's player, already used through
   `media3-session` for the media controls, so it adds no new vendor. Android's `MediaPlayer` gives
   no access to its decoded sound, which `CarVideoPlayer` taps to send to the car's media channel.
+
+## One privileged state for Shizuku and root
+
+`privileged/Privileged` is the one place that knows what AARE may do with elevated rights now:
+Shizuku (its binder answers, version 11+, and it allows AARE) and root (allowed by the user, an su
+binary found), with a named gate for each feature that uses them (`PrivilegedState`: car audio,
+the Shizuku audio helper, the car mic for phone apps, the app launcher, the location switch, the
+Wi-Fi approval, Bluetooth pairing, the setup grants).
+
+- **Code about to use a helper reads it now** (`Privileged.now`), as each feature did before with
+  its own copy of the Shizuku check. **Screens collect `Privileged.state`** (`rememberPrivileged`),
+  which Shizuku's binder-received, binder-dead and permission-result listeners keep current while
+  a screen watches it, and `Root.ask`/`forbid` and every resume refresh. So the location, standalone
+  apps and assistant options follow Shizuku being granted or revoked without leaving the screen.
+- **The gates are the ones the features had, unchanged.** Some look stricter than needed (the
+  launcher, location switch, Wi-Fi approval and Bluetooth pairing share car audio's Android 12+
+  gate; the car mic's root path needs 12+ where its Shizuku path needs 10+). Loosening one is a
+  behaviour change of its own, not part of this.
+- The gate logic is pure (`PrivilegedState.read` with injected answers) and tested on the JVM.
+- The listeners are added only from API 24, Shizuku's own floor (see the `minSdk 23` section above).
+
+This is step 1 of 6 of a refactor of the privileged helpers, each its own pull request:
+1. this shared state;
+2. one helper-binding layer (Shizuku and root) with timeouts and binder-death handling;
+3. process hygiene (commands that time out, drained output);
+4. hardening;
+5. fixed commands, including the phone-location bridge (#424) and the assistant's voice session;
+6. a registry of permissions and capabilities (each one's check, gate and fix).
