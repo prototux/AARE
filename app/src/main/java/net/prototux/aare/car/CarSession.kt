@@ -524,7 +524,8 @@ class CarSession(
 
     override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) {
         val quirks = vehicleOverride
-        audioFocus.onCarFocus(notification, mediaOnGainTransient = quirks?.mediaOnGainTransient == true)
+        audioFocus.onCarFocus(notification, mediaOnGainTransient = quirks?.mediaOnGainTransient == true,
+            askAgainWhenRefused = quirks?.askAgainWhenRefused == true)
         val state = notification.focusState
         when {
             // The car keeps only navigation voice for now: pause the phone's music, unless a

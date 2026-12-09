@@ -166,6 +166,8 @@
     <string name="quirks_media_on_gain_transient_subtitle">On: music keeps playing when the car answers a navigation prompt\'s request with GAIN_TRANSIENT. Off: only navigation voice plays then. A GAIN_TRANSIENT answering the music\'s own request, or sent by the car on its own, always lets music play.</string>
     <string name="quirks_pause_on_guidance_only_title">Pause music on guidance-only</string>
     <string name="quirks_pause_on_guidance_only_subtitle">On: an unsolicited guidance-only grant from the car pauses the phone\'s music, which plays again on the car\'s next gain. Off: music keeps playing.</string>
+    <string name="quirks_ask_again_when_refused_title">Ask again when the car refuses the music</string>
+    <string name="quirks_ask_again_when_refused_subtitle">On: when the car answers the music\'s request with a plain loss (some cars do right after voice typing), AARE asks again 2 s later, at most 3 times. Off: the loss ends the asking, and the music waits for the car.</string>
     <string name="quirks_wireless_title">Wireless with this car</string>
     <string name="quirks_wireless_subtitle">Automatic: connect wirelessly unless the built-in car fixes or your vehicles.json say this head unit can\'t. Allow: connect wirelessly even then. Block: never connect wirelessly to this car; other cars and the Wireless switch are not affected.</string>
     <string name="quirks_wireless_allow">Allow</string>

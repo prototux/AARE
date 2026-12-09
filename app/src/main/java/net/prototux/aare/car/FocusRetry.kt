@@ -30,8 +30,8 @@ class FocusRetry(
 
     /** [withRelease]: a RELEASE went out just before the request, so a LOSS may answer it, not refuse. */
     fun onRequested(nowMs: Long, withRelease: Boolean = false) {
+        // refusals stay: they count for the whole request, until it's granted or withdrawn.
         retries = 0
-        refusals = 0
         rearmRelease = withRelease
         nextAtMs = nowMs + firstWaitMs
     }
@@ -48,7 +48,8 @@ class FocusRetry(
     /**
      * The car answered a request still wanted with a plain LOSS: right after the phone's mic closed
      * (voice typing) the Mazda sometimes refuses once, and the music would play into silence. Ask
-     * again after [refusedWaitMs], at most [maxRefusals] times per request. After [onAnswered].
+     * again after [refusedWaitMs], at most [maxRefusals] times per request (asking again while it's still wanted doesn't start
+     * the count over; a grant or a withdrawal does). After [onAnswered].
      * Returns whether it will ask again.
      */
     fun onRefused(nowMs: Long): Boolean {
@@ -67,7 +68,7 @@ class FocusRetry(
         return asked
     }
 
-    fun onWithdrawn() { nextAtMs = null; rearmRelease = false }
+    fun onWithdrawn() { nextAtMs = null; rearmRelease = false; refusals = 0 }
 
     /** Not now: check again in [retryEveryMs], without counting it as a retry. */
     fun postpone(nowMs: Long) {

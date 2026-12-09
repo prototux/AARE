@@ -86,9 +86,10 @@ internal class CarAudioFocus(
 
     /**
      * The car's word on focus, an answer or its own decision (radio, a call). [mediaOnGainTransient]:
-     * the vehicles.json rule that a GAIN_TRANSIENT means music too.
+     * the vehicles.json rule that a GAIN_TRANSIENT means music too. [askAgainWhenRefused]: the
+     * vehicles.json rule that a LOSS answering the music's own request is a refusal for now.
      */
-    fun onCarFocus(notification: AudioFocusNotification, mediaOnGainTransient: Boolean) {
+    fun onCarFocus(notification: AudioFocusNotification, mediaOnGainTransient: Boolean, askAgainWhenRefused: Boolean = false) {
         val state = notification.focusState
         val answersGuidance = !notification.unsolicited && guidancePlaying
         val musicAllowed = mediaAllowed(state, gainTransientIsMedia(answersGuidance, quirk = mediaOnGainTransient))
@@ -99,7 +100,7 @@ internal class CarAudioFocus(
             // A plain LOSS answering the music's own pending request, still wanted: the car said no
             // for now. Not a LOSS nobody asked for (a car that leaves out "unsolicited"), nor the
             // answer to a rearm's RELEASE.
-            refused = !notification.unsolicited && !guidancePlaying && mediaPlaying && mediaRetry.awaitingAnswer &&
+            refused = askAgainWhenRefused && !notification.unsolicited && !guidancePlaying && mediaPlaying && mediaRetry.awaitingAnswer &&
                 state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS && !mediaRetry.takeRearmRelease()
             mediaRetry.onAnswered().also {
                 if (refused) askAgain = mediaRetry.onRefused(clock())

@@ -130,7 +130,12 @@ class FocusRetryTest {
         retry.onAnswered()
         assert(!retry.onRefused(40_000))
         assertNull(retry.nextCheckAtMs())
-        // A new request starts the count again.
+        // Asking again while still wanted keeps the count.
+        retry.onRequested(45_000)
+        retry.onAnswered()
+        assert(!retry.onRefused(45_100))
+        // A new request after a withdrawal starts it again.
+        retry.onWithdrawn()
         retry.onRequested(50_000)
         retry.onAnswered()
         assert(retry.onRefused(50_100))

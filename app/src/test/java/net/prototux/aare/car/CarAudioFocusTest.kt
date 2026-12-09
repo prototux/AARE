@@ -34,8 +34,8 @@ class CarAudioFocusTest {
         now = ms
     }
 
-    private fun car(state: AudioFocusStateType, unsolicited: Boolean = false, quirk: Boolean = false) =
-        focus.onCarFocus(AudioFocusNotification.newBuilder().setFocusState(state).setUnsolicited(unsolicited).build(), quirk)
+    private fun car(state: AudioFocusStateType, unsolicited: Boolean = false, quirk: Boolean = false, askAgain: Boolean = true) =
+        focus.onCarFocus(AudioFocusNotification.newBuilder().setFocusState(state).setUnsolicited(unsolicited).build(), quirk, askAgain)
 
     private fun sentSince(from: Int) = sent.drop(from).map { it.first }
 
@@ -153,6 +153,27 @@ class CarAudioFocusTest {
             car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
             advanceTo(now + 2_000)
         }
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
+        val before = sent.size
+        advanceTo(now + 60_000)
+        assertEquals(emptyList<AudioFocusRequestType>(), sentSince(before))
+    }
+
+    @Test fun withoutTheQuirkALossEndsTheAsking() {
+        focus.media.request(true)
+        car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS, askAgain = false)
+        val before = sent.size
+        advanceTo(60_000)
+        assertEquals("other cars: as before", emptyList<AudioFocusRequestType>(), sentSince(before))
+    }
+
+    @Test fun askingAgainWhileStillWantedKeepsTheRefusalCount() {
+        focus.media.request(true)
+        repeat(3) {
+            car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
+            advanceTo(now + 2_000)
+        }
+        focus.media.request(true) // the capture side asks again
         car(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS)
         val before = sent.size
         advanceTo(now + 60_000)
