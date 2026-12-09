@@ -492,8 +492,10 @@ class CarSession(
         // An assistant's spoken answer or a call still going: music now would talk over it.
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
         if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) {
-            // A call: the full-screen visualizer stays closed after it.
-            if (mode == android.media.AudioManager.MODE_IN_CALL) runtime.voiceCancelled()
+            // A call (ringing, on the phone or an app's): the full-screen visualizer stays closed after it.
+            if (mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
+                mode == android.media.AudioManager.MODE_RINGTONE || Calls.state(context) != android.telephony.TelephonyManager.CALL_STATE_IDLE
+            ) runtime.voiceCancelled()
             main.postDelayed(resumeAfterRecording, CALL_CHECK_MS)
             return@Runnable
         }

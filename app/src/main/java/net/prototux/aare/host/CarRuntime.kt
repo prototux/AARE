@@ -1134,7 +1134,8 @@ class CarRuntime(
     @Composable
     private fun FullScreenAfterVoiceEffect() {
         val playing = media.playback.collectAsState().value?.playing == true
-        val active = micVoice || ui.assistantAppId != null || ui.assistantStandalonePkg != null
+        // A phone app recording, a car app listening on the car's mic, or the assistant's bar up.
+        val active = micVoice || ui.listening || ui.assistantAppId != null || ui.assistantStandalonePkg != null
         LaunchedEffect(ui.screen, playing, active) {
             if (afterVoice.shouldReopen(ui.screen, playing, active, android.os.SystemClock.uptimeMillis())) media.enterFullScreen(ui.drivingRestricted)
         }
