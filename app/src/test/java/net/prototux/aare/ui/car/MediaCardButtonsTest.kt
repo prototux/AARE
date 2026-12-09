@@ -14,3 +14,15 @@ class MediaCardButtonsTest {
         assertFalse(mediaSkipsFit(227.dp, 76.dp))
     }
 }
+
+class QueueCardTest {
+    private val queue = (0..19).toList()
+
+    @Test fun parkedShowsTheWholeQueue() = org.junit.Assert.assertEquals(queue, queueShown(queue, 5, driving = false))
+
+    @Test fun drivingShowsTheCurrentTrackAndAFewNext() =
+        org.junit.Assert.assertEquals((5..10).toList(), queueShown(queue, 5, driving = true))
+
+    @Test fun drivingNearTheEndShowsWhatIsLeft() =
+        org.junit.Assert.assertEquals(listOf(18, 19), queueShown(queue, 18, driving = true))
+}

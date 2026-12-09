@@ -65,6 +65,7 @@ import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Calls
 import net.prototux.aare.host.templates.CarFormat
 import net.prototux.aare.host.templates.maneuverVector
+import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarColors
 import java.util.Locale
 
@@ -402,7 +403,8 @@ internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier
 @Composable
 private fun CallButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: androidx.compose.ui.graphics.Color,
                        modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.size(56.dp).clip(CircleShape).background(color).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
+    // The buttons drivers use most: the full touch target, as on the call strip this card replaces.
+    Box(modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).background(color).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = LocalCarColors.current.onCall)
     }
 }
@@ -423,9 +425,12 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
         }
         return@Card
     }
-    val current = queue.indexOfFirst { it.current }.coerceAtLeast(0)
+    val playing = queue.indexOfFirst { it.current }.coerceAtLeast(0)
+    // While driving: the current track and the next ones, a few at most, like the other lists.
+    val shown = queueShown(queue, playing, state.drivingRestricted)
+    val current = if (state.drivingRestricted) 0 else playing
     val list = rememberLazyListState(initialFirstVisibleItemIndex = current)
-    LaunchedEffect(current, queue.size) { list.scrollToItem(current) }
+    LaunchedEffect(current, shown.size) { list.scrollToItem(current) }
     val editing = LocalDashEditing.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // One text size for every row (per-row fitting made them uneven): from the card's width.
@@ -436,10 +441,10 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list) {
             // keyed on the position too: buggy apps repeat queue ids, and duplicate keys crash the list
-            itemsIndexed(queue, key = { i, t -> "$i:${t.id}" }) { _, track ->
+            itemsIndexed(shown, key = { i, t -> "$i:${t.id}" }) { _, track ->
                 val shape = MaterialTheme.shapes.medium
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
+                    Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget).clip(shape)
                         .background(if (track.current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         .carClickable(shape, enabled = !editing && !track.current) { actions.mediaSkipTo(track) }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -464,6 +469,13 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
     }
     }
 }
+
+/** Rows the queue card shows while driving at most. */
+internal const val QUEUE_DRIVING_ROWS = 6
+
+/** The queue card's tracks: all of them parked; while [driving], [current] and the next ones, [QUEUE_DRIVING_ROWS] at most. */
+internal fun <T> queueShown(queue: List<T>, current: Int, driving: Boolean): List<T> =
+    if (driving) queue.drop(current.coerceIn(0, queue.size)).take(QUEUE_DRIVING_ROWS) else queue
 
 /**
  * Thickens a one-color glyph (a turn arrow) by drawing it again around a small circle of [radius]:
