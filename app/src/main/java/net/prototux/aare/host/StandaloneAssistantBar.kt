@@ -47,8 +47,9 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 @Composable
 internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, modifier: Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
+    // A helper of its own: sharing the launched app's would close that app's display when this opens.
     val launcher = remember(packageName) {
-        AppLauncher(context) {
+        AppLauncher(context, AppLauncher.KEY_ASSISTANT) {
             // Died while open: as when it couldn't start, the assistant opens on the phone instead
             // (the bar then closes, and its release lets the dead helper go).
             Handler(Looper.getMainLooper()).post { runtime.assistantStandaloneFailed(packageName) }

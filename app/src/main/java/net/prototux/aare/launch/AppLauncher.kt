@@ -16,7 +16,8 @@ import net.prototux.aare.root.RootHandover
  * a broadcast only this start's token opens, see [RootHandover]). One instance per launched app.
  *
  * One helper per [key]: Shizuku tells user services apart by their tag only, so two launchers with
- * the same key would share one helper, its display, and its end when one releases it.
+ * the same key would share one helper, its display, and its end when one releases it. Hence
+ * [KEY_ASSISTANT] for the assistant bar, which can open over a launched app.
  *
  * [onDeath] is called (on a binder thread) when the helper dies while connected, not after
  * [release]: the display is gone and every call fails. [connect] again starts a new one.
@@ -99,6 +100,8 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
         private const val TAG = "AareAppLauncher"
         /** The launched apps' helper. */
         const val KEY_APP = "launch"
+        /** The assistant bar's: it opens over a launched app, whose display a shared helper would close. */
+        const val KEY_ASSISTANT = "assistant"
         /** The phone location switch's. */
         const val KEY_LOCATION = "location"
         /** A process name suffix for the helper of [key]: letters, digits and underscores only. */
