@@ -135,4 +135,17 @@ object CarFocusVisibility {
      * focus traversal. Reset when the session ends, as the next car may have no knob.
      */
     var rotary by mutableStateOf(false)
+
+    /**
+     * Whether the car has sent a tilt (a D-pad direction) this session. A knob that only turns and
+     * presses can't move a cursor, and its turns must keep walking the focus out of a pane as on
+     * main: the cursor needs both. Reset when the session ends.
+     */
+    var tilt by mutableStateOf(false)
+
+    /** Touch-only screens get the knob's cursor: the car's knob both turns and tilts. */
+    val cursor: Boolean get() = rotary && tilt
+
+    /** A car key that is a tilt: D-pad up, down, left or right. */
+    fun isTilt(keycode: Int): Boolean = keycode in android.view.KeyEvent.KEYCODE_DPAD_UP..android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 }

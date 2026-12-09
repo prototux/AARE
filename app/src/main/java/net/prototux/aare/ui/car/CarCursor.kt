@@ -51,8 +51,9 @@ import kotlin.math.abs
  * a D-pad press would from any other element.
  *
  * The cursor's touches go into the car screen like the head unit's own, so [content] needs nothing
- * more than the touch handling it already has. Cars without a knob (touch screens, D-pads) never
- * see any of it: until the car sends a knob turn ([CarFocusVisibility.rotary]) this is a plain box.
+ * more than the touch handling it already has. Cars without a knob (touch screens, D-pads), or with
+ * a knob that only turns and presses, never see any of it: until the car sends both a knob turn and
+ * a tilt ([CarFocusVisibility.cursor]) this is a plain box, and turns walk the focus as before.
  * The knob's keys reach the cursor through [CarCursors.onKey], before the car screen sees them.
  */
 @Composable
@@ -66,7 +67,7 @@ internal fun CursorPane(modifier: Modifier = Modifier, content: @Composable BoxS
         CarCursors.panes += cursor
         onDispose { CarCursors.panes -= cursor; cursor.cancel() }
     }
-    val knob = CarFocusVisibility.rotary
+    val knob = CarFocusVisibility.cursor
     val shown = knob && cursor.focused && CarFocusVisibility.keyInput
     Box(
         modifier
@@ -122,7 +123,7 @@ internal class CarCursor(
     /** A touch of ours is down on the screen (a press or a scroll). */
     private var touching = false
 
-    val active: Boolean get() = focused && CarFocusVisibility.rotary && !bounds.isEmpty && position.isSpecified
+    val active: Boolean get() = focused && CarFocusVisibility.cursor && !bounds.isEmpty && position.isSpecified
 
     fun place(b: Rect) {
         bounds = b

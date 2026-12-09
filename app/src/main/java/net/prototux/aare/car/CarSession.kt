@@ -981,13 +981,16 @@ class CarSession(
                 display?.dispatchTouch(ev)
             }
             if (report.hasKeyEvent()) {
+                // A tilt: with a knob turn too, touch-only screens get a cursor, see CursorPane.
+                if (report.keyEvent.keysList.any { it.down && CarFocusVisibility.isTilt(it.keycode) })
+                    main.post { if (!closed) CarFocusVisibility.tilt = true }
                 for (k in report.keyEvent.keysList) {
                     Log.d(TAG, "input key: code=${k.keycode} down=${k.down} meta=${k.metastate} long=${k.longpress}")
                     main.post { if (!closed) keys.onKey(k.keycode, k.down, k.metastate, k.longpress) }
                 }
             }
             if (report.hasRelativeEvent()) {
-                // A knob is present: touch-only screens now get a cursor, see CursorPane.
+                // A knob is present: with a tilt too, touch-only screens get a cursor, see CursorPane.
                 main.post { if (!closed) CarFocusVisibility.rotary = true }
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
@@ -1427,6 +1430,7 @@ class CarSession(
         main.removeCallbacks(videoFocusCheck)
         keys.clear()
         CarFocusVisibility.rotary = false // the next car may have no knob
+        CarFocusVisibility.tilt = false
         net.prototux.aare.notify.CarNotificationListener.sink = null
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         phoneBridge?.stop(); phoneBridge = null
