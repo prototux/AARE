@@ -78,6 +78,9 @@ data class CarGeometry(
     val railStart: Boolean = true,
 )
 
+/** How many notifications the notification centre keeps. */
+internal const val HISTORY_MAX = 30
+
 /**
  * All state the car UI reads. The session and hosts write it from the main thread.
  */
@@ -106,6 +109,20 @@ class CarUiState {
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
+    private var cleared: List<CarNotice> = emptyList()
+    /** Empties [history] but keeps what it held for [restoreHistory], so "Clear all" can be undone. */
+    fun clearHistory() { if (history.isNotEmpty()) cleared = history.toList(); history.clear() }
+    /** Puts back what [clearHistory] removed, under anything that arrived since; false when there is nothing to restore. */
+    fun restoreHistory(): Boolean {
+        if (cleared.isEmpty()) return false
+        val back = cleared
+        cleared = emptyList()
+        history.addAll(back.filter { old -> history.none { it.key == old.key } })
+        while (history.size > HISTORY_MAX) history.removeAt(history.lastIndex)
+        return true
+    }
+    /** Lets go of what [clearHistory] kept, once the undo is no longer offered. */
+    fun discardCleared() { cleared = emptyList() }
     /** Notifications not seen in the notification centre yet. */
     var unseen by mutableStateOf(0)
     /** The dashboard's wallpaper: a built-in name, or "custom" with [wallpaperImage]. */
