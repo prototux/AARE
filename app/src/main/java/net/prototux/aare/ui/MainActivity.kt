@@ -646,6 +646,8 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var resumeAfterCall by remember { mutableStateOf(settings.resumeAfterCall) }
     var autoPair by remember { mutableStateOf(settings.autoPairCarBluetooth) }
     var cars by remember { mutableStateOf(settings.knownCars) }
+    // The car "Forget" was pressed for, asked about first.
+    var forgetting by remember { mutableStateOf<String?>(null) }
     var carGps by remember { mutableStateOf(settings.carGpsForPhone) }
     var btAddr by remember { mutableStateOf(settings.phoneBluetoothAddress) }
     val ctx = LocalContext.current
@@ -766,8 +768,21 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                         Text(stringResource(R.string.setup_car_last_connected, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(time)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { settings.forgetCar(name); cars = settings.knownCars }) { Text(stringResource(R.string.setup_action_forget)) }
+                    TextButton(onClick = { forgetting = name }) { Text(stringResource(R.string.setup_action_forget)) }
                 }
+            }
+            forgetting?.let { name ->
+                AlertDialog(
+                    onDismissRequest = { forgetting = null },
+                    title = { Text(stringResource(R.string.setup_forget_car_title, name)) },
+                    text = { Text(stringResource(R.string.setup_forget_car_body)) },
+                    confirmButton = {
+                        TextButton(onClick = { settings.forgetCar(name); cars = settings.knownCars; forgetting = null }) {
+                            Text(stringResource(R.string.setup_action_forget))
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.common_cancel)) } },
+                )
             }
         }
         Section(stringResource(R.string.setup_section_trusted_head_units)) {
