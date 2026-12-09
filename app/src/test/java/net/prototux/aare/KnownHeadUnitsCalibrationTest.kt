@@ -3,6 +3,7 @@ package net.prototux.aare
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.calibration.TouchCalibration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -40,6 +41,20 @@ class KnownHeadUnitsCalibrationTest {
         assertNull(known.calibration("00:14:09:A6:C1:A7"))
         assertEquals("Citroen", known.carName("00:14:09:A6:C1:A7"))
         assertEquals(emptyMap<String, String>(), known.calibrated())
+    }
+
+    @Test fun theTimeToAskForTheProjectionIsKeptAndForgotten() {
+        val car = "00:14:09:A6:C1:A7"
+        known.name(car, "Mazda")
+        known.setQuirks(car, QuirkSettings(askProjectionSeconds = 90))
+        assertEquals(90, known.quirks(car).askProjectionSeconds)
+        known.setQuirks(car, QuirkSettings(askProjectionSeconds = 0))
+        assertEquals(0, known.quirks(car).askProjectionSeconds)
+        known.setQuirks(car, QuirkSettings())
+        assertNull(known.quirks(car).askProjectionSeconds)
+        known.setQuirks(car, QuirkSettings(askProjectionSeconds = 120))
+        known.forgetCar("Mazda")
+        assertNull(known.quirks(car).askProjectionSeconds)
     }
 
     /** SharedPreferences in memory: unit tests only see the platform's stubs. */

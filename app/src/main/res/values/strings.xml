@@ -177,10 +177,10 @@
     <string name="quirks_mic_setup_title">Microphone SETUP message</string>
     <string name="quirks_mic_setup_subtitle">On: send SETUP when the microphone channel opens. Off: never send it.</string>
     <string name="quirks_video_headers_once_title">Video headers only once</string>
+    <string name="quirks_video_headers_once_subtitle">Try On when the car plays the sound but shows no picture. On: the video\'s SPS/PPS goes out only at the start. Off: before every key frame, as usual. Some head units can\'t decode that.</string>
     <string name="quirks_ask_projection_title">Ask to be shown at connection</string>
     <string name="quirks_ask_projection_subtitle">Try it when the screen stays black after connecting with the car busy (its reverse camera up) until you go to the car\'s screen and back. AARE asks the car again every 5 s to show the projection, for as long as chosen. Off: it asks once, as usual.</string>
     <string name="quirks_seconds">%1$d s</string>
-    <string name="quirks_video_headers_once_subtitle">Try On when the car plays the sound but shows no picture. On: the video\'s SPS/PPS goes out only at the start. Off: before every key frame, as usual. Some head units can\'t decode that.</string>
     <string name="vehicles_malformed_at">vehicles.json has an error at line %1$d, column %2$d (%3$s): its rules are ignored.</string>
     <string name="vehicles_malformed">vehicles.json can\'t be used (%1$s): its rules are ignored.</string>
     <string name="setup_tagline">Open-source car projection</string>
