@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,11 +60,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -79,6 +83,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
@@ -706,19 +712,72 @@ private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
     }
 }
 
+/**
+ * A dashboard card. On a car with a rotary knob, whenever focus enters the card's area (a tilt,
+ * a turn on a turn-only knob, or focus returning to the dashboard) the card glows for
+ * [CARD_GLOW_MS] (or until the next turn or tilt), then the focus ring on the focused item—or on
+ * the card itself when it's a single clickable item—stays visible. Cards with nothing focusable
+ * stay non-focusable, and touch or D-pad-only head units keep the plain focus ring with no glow.
+ */
 @Composable
 internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val r = LocalCarDimens.current.cardRadius
+    val shape = RoundedCornerShape(r)
     val border = LocalCarTheme.current.cardBorder
-    Box(
-        modifier
-            // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
-            .rotaryArea()
-            .clip(RoundedCornerShape(r))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .let { if (border > 0.dp) it.border(border, MaterialTheme.colorScheme.outline, RoundedCornerShape(r)) else it }
-            .carClickable(RoundedCornerShape(r), onClick = onClick),
-    ) { content() }
+    val editing = LocalDashEditing.current
+    var focusState by remember { mutableStateOf(CardFocusState()) }
+    var expiredGlowId by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusState.glowId, CarFocusVisibility.keyInput, editing) {
+        val id = focusState.glowId
+        if (id == 0 || focusState.landedOn < 0) return@LaunchedEffect
+        if (!CarFocusVisibility.keyInput || editing) { expiredGlowId = id; return@LaunchedEffect }
+        delay(CARD_GLOW_MS)
+        expiredGlowId = id
+    }
+    val glowing by remember(editing) {
+        derivedStateOf {
+            cardShouldGlow(
+                rotary = CarFocusVisibility.rotary,
+                keyInput = CarFocusVisibility.keyInput,
+                editing = editing,
+                fresh = focusState.glowId != expiredGlowId,
+                landedOn = focusState.landedOn,
+                knobMoves = CarFocusVisibility.knobMoves,
+            )
+        }
+    }
+    val glow by animateFloatAsState(if (glowing) 1f else 0f, tween(if (glowing) 120 else 350), label = "cardGlow")
+    val color = MaterialTheme.colorScheme.primary
+    CompositionLocalProvider(LocalCardGlowing provides glowing) {
+        Box(
+            modifier
+                .onFocusChanged {
+                    focusState = nextCardFocusState(
+                        current = focusState,
+                        hasFocus = it.hasFocus,
+                        knobMoves = CarFocusVisibility.knobMoves,
+                        rotary = CarFocusVisibility.rotary,
+                        wrapping = RotaryAreas.wrapping,
+                        editing = editing,
+                    )
+                }
+                // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
+                .rotaryArea()
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .let { if (border > 0.dp) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
+                .drawWithContent {
+                    drawContent()
+                    if (glow > 0f) {
+                        val outline = shape.createOutline(size, layoutDirection, this)
+                        drawOutline(outline, color.copy(alpha = 0.14f * glow))
+                        // Half of the stroke is clipped off: 4 dp inside the card's edge.
+                        drawOutline(outline, color.copy(alpha = glow), style = Stroke(8.dp.toPx()))
+                    }
+                }
+                .carClickable(shape, onClick = onClick),
+        ) { content() }
+    }
 }
 
 @Composable

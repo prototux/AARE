@@ -115,6 +115,8 @@ class ProjectionDisplay(
         // but only if it did leave it: a refused switch must not eat every key.
         val navigation = event.action == KeyEvent.ACTION_DOWN && isNavigationKey(event.keyCode)
         if (navigation) CarFocusVisibility.keyInput = true
+        // A turn or a tilt: a dashboard card's glow (see Card) lasts until the next one.
+        if (navigation && CarFocusVisibility.isMoveKey(event.keyCode)) CarFocusVisibility.knobMoves++
         if (navigation && decor.isInTouchMode) {
             decor.requestFocusFromTouch()
             if (!decor.isInTouchMode) return true
