@@ -1,9 +1,7 @@
 package net.prototux.aare.audio
 
 import android.annotation.SuppressLint
-import android.content.ComponentName
 import android.content.Context
-import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -13,24 +11,21 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
 import android.os.Build
-import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.annotation.StringRes
 import java.io.IOException
 import java.io.InputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.privileged.PrivilegedState
-import net.prototux.aare.root.RootHandover
+import net.prototux.aare.privileged.RootHelper
+import net.prototux.aare.privileged.ShizukuHelper
 import org.lsposed.hiddenapibypass.HiddenApiBypass
-import rikka.shizuku.Shizuku
 
 /** A stream of 16-bit PCM captured from the phone, for one car audio channel. */
 interface PcmSource {
@@ -320,58 +315,38 @@ internal object ShellAudio : AudioHelper {
     override val name = "Shizuku"
     private val lock = Any()
     private var users = 0
-    @Volatile private var service: IShellAudio? = null
-    private var binding: Binding? = null
-
-    /** One bind: its own connection, so callbacks from an earlier, torn-down helper are ignored. */
-    private class Binding(val args: Shizuku.UserServiceArgs) : ServiceConnection {
-        val bound = CountDownLatch(1)
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            synchronized(lock) {
-                if (binding === this) service = binder?.takeIf { it.pingBinder() }?.let(IShellAudio.Stub::asInterface)
-            }
-            bound.countDown()
-        }
-        // The helper's pipes close with it, so each stream reads -1 and its output fails over.
-        override fun onServiceDisconnected(name: ComponentName?) {
-            synchronized(lock) { if (binding === this) service = null }
-        }
-    }
+    /** One bind per first user: callbacks of an earlier, torn-down one are ignored (see [HelperBinding]). */
+    private var binding: HelperBinding<IShellAudio>? = null
 
     /** The helper, bound if needed; null if Shizuku can't start it. Pair with [release]. */
     override fun acquire(context: Context): IShellAudio? {
         if (!Privileged.now(context).shellAudioHelper) return null
         val b = synchronized(lock) {
             if (users++ == 0) {
-                val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellAudioService::class.java.name))
-                    .daemon(false)
-                    .processNameSuffix("audio")
-                    .debuggable(BuildConfig.DEBUG)
-                    .version(BuildConfig.VERSION_CODE)
-                val nb = Binding(args)
-                binding = nb
-                runCatching { Shizuku.bindUserService(args, nb) }.onFailure {
-                    Log.w(TAG, "Shizuku bind", it)
-                    users--
-                    binding = null
-                    return null
+                val args = ShizukuHelper.args(context, ShellAudioService::class.java, "audio")
+                // Leave the helper running when the last user goes (it ends with AARE's process):
+                // removing it and binding again straight away, as a failover does, can leave the
+                // new bind never connecting.
+                binding = HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface, remove = false)) {
+                    // Its pipes close with it, so each stream reads -1 and its output fails over.
+                    DiagLog.add("car audio: the Shizuku helper stopped")
                 }
             }
             binding!!
         }
-        if (!b.bound.await(5, TimeUnit.SECONDS)) { release(); return null }
-        return service ?: run { release(); null }
+        return b.connect(5_000) ?: run {
+            b.bindError?.let { Log.w(TAG, "Shizuku bind", it) }
+            release()
+            null
+        }
     }
 
     override fun release(service: IShellAudio) = release()
 
     fun release() = synchronized(lock) {
         if (users == 0 || --users > 0) return@synchronized
-        // Leave the helper running (it ends with AARE's process): removing it and binding again
-        // straight away, as a failover does, can leave the new bind never connecting.
-        binding?.let { b -> runCatching { Shizuku.unbindUserService(b.args, b, false) } }
+        binding?.release()
         binding = null
-        service = null
     }
 }
 
@@ -383,7 +358,8 @@ internal object RootAudio : AudioHelper {
     override val name = "root"
     private val lock = Any()
     private var users = 0
-    private var helper: RootHandover.Helper? = null
+    private var binding: HelperBinding<IShellAudio>? = null
+    /** The helper this binding handed out, kept after it dies so its users' releases still count. */
     private var service: IShellAudio? = null
 
     /** Starts the helper if none runs (blocks up to a few seconds: the capture thread's start()). */
@@ -393,16 +369,22 @@ internal object RootAudio : AudioHelper {
         val s = running ?: run {
             // Gone (it died, or never started): its captures fail over, and their releases no
             // longer count (see release).
-            helper?.stop()
-            helper = null
+            binding?.release()
+            binding = null
+            service = null
             users = 0
-            val h = RootHandover.start(context, SuAudioMain::class.java.name, SuAudioMain.ACTION, listOf(context.packageName))
-            if (h == null) {
+            val b = HelperBinding(
+                RootHelper(context, SuAudioMain::class.java.name, SuAudioMain.ACTION, listOf(context.packageName), IShellAudio.Stub::asInterface),
+            ) { DiagLog.add("car audio: the root helper stopped") }
+            // Root answers before connect returns (the handover has its own 8 s), so this wait is a formality.
+            val started = b.connect(8_000)
+            if (started == null) {
+                b.release()
                 DiagLog.add("car audio: the root helper could not be started")
                 return null
             }
-            helper = h
-            IShellAudio.Stub.asInterface(h.binder).also { service = it }
+            binding = b
+            started.also { service = it }
         }
         users++
         s
@@ -411,8 +393,8 @@ internal object RootAudio : AudioHelper {
     override fun release(service: IShellAudio) = synchronized(lock) {
         if (service !== this.service || users == 0 || --users > 0) return@synchronized
         // Its stdin closes: it stops every capture and exits.
-        helper?.stop()
-        helper = null
+        binding?.release()
+        binding = null
         this.service = null
     }
 }
