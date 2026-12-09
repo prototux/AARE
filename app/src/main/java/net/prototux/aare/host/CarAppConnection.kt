@@ -154,11 +154,16 @@ class CarAppConnection(
     @Volatile private var mic: MicPipe? = null
     /** Counts [connect] attempts, so a timeout only ends the attempt it was started for. */
     private var connectSeq = 0
+    /** Set by [release]: this connection never binds again. */
+    private var released = false
 
     // ------------------------------------------------------------------ public API (main thread)
 
     /** Binds the app. [intent] is delivered to its Session.onCreateScreen (e.g. a navigation request). */
     fun connect(intent: Intent? = null) {
+        // Released (the car left, or the app was removed): nothing tracks this connection any more, so
+        // a bind now would never be undone and keep the app running. A screen still holding it can ask.
+        if (released) { net.prototux.aare.DiagLog.add("car apps: ${info.packageName} asked for after it was released; not started"); return }
         if (status == Status.CONNECTING || status == Status.READY) {
             intent?.let { newIntent(it) }
             return
@@ -239,6 +244,7 @@ class CarAppConnection(
     }
 
     fun release() {
+        released = true
         visible = false
         if (status == Status.READY) applyVisibility()
         surfaceOwner?.let { surfaceDestroyed(it) }
