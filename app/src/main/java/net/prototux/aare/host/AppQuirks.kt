@@ -83,9 +83,9 @@ object AppQuirks {
 
     /**
      * Car App Library services never listed or started ("package/class"): Zoom's meeting services,
-     * and Google Messages' car screen, which only runs under Google's Android Auto (it crashes
+     * and Google Messages' car screen, which only runs under Google's own host (it crashes
      * here). Without it, Messages gets AARE's own conversations screen, replying through its
-     * notification like Android Auto does.
+     * notification.
      */
     val HIDDEN_CAR_APP_SERVICES = setOf(
         "com.google.android.apps.messaging/com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule",
