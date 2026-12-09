@@ -42,4 +42,20 @@ class RotaryAreasTest {
         // Only up: sideways it's an ordinary floating area.
         assertEquals(listOf("media", "banner"), from(map, FocusDirection.Right, banner, media))
     }
+
+    @Test
+    fun turnsStayInAnAreaOnlyOnAKnobThatAlsoTilts() {
+        assertEquals(true, turnsStayInArea(rotary = true, tilt = true))
+        // A knob that only turns and presses: turns walk the whole screen, or it'd be stuck in the rail.
+        assertEquals(false, turnsStayInArea(rotary = true, tilt = false))
+        // A D-pad alone.
+        assertEquals(false, turnsStayInArea(rotary = false, tilt = true))
+        assertEquals(false, turnsStayInArea(rotary = false, tilt = false))
+    }
+
+    @Test
+    fun onlyTheFourDirectionsAreTilts() {
+        for (k in 19..22) assertEquals(true, CarFocusVisibility.isTilt(k))
+        for (k in listOf(23, 66, 3, 4, 84, 65536)) assertEquals(false, CarFocusVisibility.isTilt(k))
+    }
 }

@@ -940,12 +940,15 @@ private const val FOCUS_LOST_GRACE_MS = 150L
 @Composable
 internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {
     val notice = state.notices.firstOrNull() ?: return
-    // Stays while the knob is on it (to reach "Read aloud"), and longer on a car with a knob: getting
-    // to a banner takes a tilt and a turn or two, more than a glance and a tap.
+    // On a car with a knob it stays while the knob is on it (to reach "Read aloud"), and longer:
+    // getting to a banner takes a tilt and a turn or two, more than a glance and a tap. Other cars
+    // keep today's timing.
     var focused by remember(notice.key) { mutableStateOf(false) }
-    LaunchedEffect(notice.key, focused) {
-        if (focused) return@LaunchedEffect
-        delay(if (CarFocusVisibility.rotary) NOTICE_KNOB_MS else NOTICE_MS)
+    val knob = CarFocusVisibility.rotary
+    val held = focused && knob
+    LaunchedEffect(notice.key, held) {
+        if (held) return@LaunchedEffect
+        delay(if (knob) NOTICE_KNOB_MS else NOTICE_MS)
         actions.dismissNotice(notice)
     }
     Row(

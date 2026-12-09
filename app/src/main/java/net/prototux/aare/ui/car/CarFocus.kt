@@ -159,14 +159,24 @@ object CarFocusVisibility {
      */
     var rotary by mutableStateOf(false)
 
+    /**
+     * Whether the car has sent a tilt (a D-pad direction) this session. A knob that only turns and
+     * presses has no other way out of an area: its turns walk the whole screen, as before, until
+     * the car tilts. Reset when the session ends.
+     */
+    var tilt by mutableStateOf(false)
+
+    /** A car key that is a tilt: D-pad up, down, left or right. */
+    fun isTilt(keycode: Int): Boolean = keycode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
+
     /** A [carAdjustable] control is adjusting: the knob's turns and tilts go to it, not to [rotaryWrap]. */
     var adjusting = false
 }
 
 /**
- * One knob area, like Android Auto's focus areas: turning the knob (Tab and Shift+Tab, see
+ * One knob area: turning the knob (Tab and Shift+Tab, see
  * CarSession) moves focus only among this area's items, looping from the last back to the first,
- * see [rotaryWrap]. Tilting the knob (the D-pad) moves to the next area that way, except in an
+ * see [rotaryWrap] (on a car whose knob also tilts). Tilting the knob (the D-pad) moves to the next area that way, except in an
  * area laid out as a grid ([tiltWithin], a keyboard), where it moves from key to key and leaves at
  * the edge.
  *
@@ -267,6 +277,9 @@ private const val EDGE_SLACK = 24f
  * do this: a vetoed move counts as a failed one, and Compose then wraps around the whole screen.)
  * With no area focused yet (touch mode), the turn goes through as usual, so the first detent
  * still finds the screen's starting point. A tilt goes to the next area, see [tiltToArea].
+ *
+ * Only once the car has sent both a turn and a tilt ([turnsStayInArea]): a knob that can't tilt
+ * would otherwise never leave its first area (the rail, a ringing call's Answer, a keyboard).
  */
 fun Modifier.rotaryWrap(): Modifier = composed {
     val focus = LocalFocusManager.current
@@ -281,6 +294,7 @@ fun Modifier.rotaryWrap(): Modifier = composed {
         }
         if (tilt != null) return@onPreviewKeyEvent tiltToArea(e.type, tilt)
         if (e.key != Key.Tab) return@onPreviewKeyEvent false
+        if (!turnsStayInArea(CarFocusVisibility.rotary, CarFocusVisibility.tilt)) return@onPreviewKeyEvent false
         val area = RotaryAreas.focused() ?: return@onPreviewKeyEvent false
         if (e.type == KeyEventType.KeyDown) {
             val dir = if (e.isShiftPressed) FocusDirection.Previous else FocusDirection.Next
@@ -310,12 +324,18 @@ fun Modifier.rotaryWrap(): Modifier = composed {
     }
 }
 
+/**
+ * Whether a knob turn stays inside its area ([rotaryWrap]): only on a car with a knob that has
+ * also tilted. A turn-and-press knob, or a D-pad alone, walks the whole screen as on main.
+ */
+internal fun turnsStayInArea(rotary: Boolean, tilt: Boolean): Boolean = rotary && tilt
+
 /** How many items a backward wrap walks at most: past that, a long list stops short of its end. */
 private const val MAX_WRAP_STEPS = 200
 
 /**
  * A knob tilt (D-pad) on a car with a knob: focus jumps to the next area that way, whatever item
- * it was on, like Android Auto; the turn then moves within it. With no area that way, the tilt
+ * it was on; the turn then moves within it. With no area that way, the tilt
  * moves focus as usual (a list or a hosted app inside the area). Cars without a knob, whose D-pad
  * is the only way to move between items, keep the usual D-pad behaviour.
  */
