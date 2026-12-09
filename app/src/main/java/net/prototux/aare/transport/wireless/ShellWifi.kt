@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.IBinder
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.aap.AapLog
@@ -23,6 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object ShellWifi {
     private const val KEY_LEFT_ON = "approval_left_on"
+    /** The Android build ([Build.FINGERPRINT]) whose Wi-Fi service refused the command to the shell. */
+    private const val KEY_REFUSED_BUILD = "shell_refused_build"
 
     /** Held while an approval is given, taken back or recovered, so [recover] never undoes a live one. */
     private val lock = Any()
@@ -37,6 +40,10 @@ internal object ShellWifi {
      */
     fun approve(context: Context, log: AapLog): AutoCloseable? = synchronized(lock) {
         if (!CaptureMethods.shizukuAvailable()) return null
+        if (refusedOnThisBuild(context)) {
+            log.i("wireless: this Android doesn't let Shizuku approve the car's network; Android will ask")
+            return null
+        }
         val helper = Helper.bind(context, log) ?: return null
         // Written before the approval exists (commit, not apply): a process killed from here on
         // leaves the note for recover() at the next start.
@@ -46,7 +53,12 @@ internal object ShellWifi {
         try {
             val error = runCatching { helper.service.setNetworkRequestsApproved(true) }.getOrElse { it.toString() }
             if (error != null) {
-                log.w("wireless: Shizuku couldn't approve the network request ($error); Android will ask")
+                if (shellRefused(error)) {
+                    state(context).edit().putString(KEY_REFUSED_BUILD, Build.FINGERPRINT).commit()
+                    log.w("wireless: this Android doesn't let Shizuku approve the car's network ($error); Android will ask, and AARE stops trying until the next system update")
+                } else {
+                    log.w("wireless: Shizuku couldn't approve the network request ($error); Android will ask")
+                }
                 return null
             }
             log.i("wireless: AARE's network requests approved through Shizuku while it joins the car's network")
@@ -67,6 +79,11 @@ internal object ShellWifi {
     fun recover(context: Context, log: AapLog) {
         synchronized(lock) {
             if (live > 0 || !state(context).getBoolean(KEY_LEFT_ON, false)) return
+            if (refusedOnThisBuild(context)) {
+                // The shell can't give the approval on this build either, so there is none of ours to take back.
+                state(context).edit().remove(KEY_LEFT_ON).commit()
+                return
+            }
             if (!CaptureMethods.shizukuAvailable()) {
                 log.w("wireless: a Wi-Fi approval was left on by an earlier run, and Shizuku isn't available to take it back; trying at the next start")
                 return
@@ -82,7 +99,10 @@ internal object ShellWifi {
     private fun revoke(context: Context, helper: Helper, log: AapLog) {
         try {
             val error = runCatching { helper.service.setNetworkRequestsApproved(false) }.getOrElse { it.toString() }
-            if (error == null) {
+            if (error == null || shellRefused(error)) {
+                // Refused: the shell can't change the approval on this Android at all, so it didn't
+                // give one either; trying again at each start would only fail the same way.
+                if (error != null) state(context).edit().putString(KEY_REFUSED_BUILD, Build.FINGERPRINT).commit()
                 if (live == 1) state(context).edit().remove(KEY_LEFT_ON).commit()
             } else {
                 log.w("wireless: Shizuku couldn't take the network approval back ($error); trying again at the next start")
@@ -92,6 +112,16 @@ internal object ShellWifi {
             helper.unbind()
         }
     }
+
+    /**
+     * True when [error] (from [ShellWifiService.setNetworkRequestsApproved]) says the Wi-Fi service
+     * refuses this command to the shell, as Android 17 does: a permission refusal, not a failure
+     * that may pass next time (no answer, an older Android without the command).
+     */
+    fun shellRefused(error: String): Boolean = "java.lang.SecurityException" in error
+
+    private fun refusedOnThisBuild(context: Context): Boolean =
+        state(context).getString(KEY_REFUSED_BUILD, null) == Build.FINGERPRINT
 
     private fun state(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences("shell_wifi", Context.MODE_PRIVATE)

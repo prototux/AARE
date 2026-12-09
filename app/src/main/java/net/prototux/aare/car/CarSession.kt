@@ -1,5 +1,6 @@
 package net.prototux.aare.car
 
+import aap_protobuf.service.media.video.message.VideoFocusModeOuterClass.VideoFocusMode
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
 import aap_protobuf.service.control.message.NavFocusTypeOuterClass.NavFocusType
@@ -96,6 +97,8 @@ import net.prototux.aare.audio.MicRouter
 import net.prototux.aare.audio.MicTakeover
 import net.prototux.aare.audio.PhoneAppsMic
 import net.prototux.aare.audio.PhoneRecording
+import net.prototux.aare.aap.pcm.PcmFormat
+import net.prototux.aare.player.CarPlayerAudio
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
@@ -475,8 +478,10 @@ class CarSession(
 
     /** Music or a video AARE paused because a phone app records: it plays on once the app is done. */
     private var pausedForRecording = false
+    /** The phone's music was going to its own speaker when [pausedForRecording] paused it (main). */
+    private var speakerAtRecordingPause = false
     /** When a phone app records and when it is done, a moment's break (a recording moving to the car's mic) not counted. */
-    private val recordingPause = MicTakeover()
+    private val recordingPause = MicTakeover(holdMs = RECORDING_DONE_HOLD_MS)
     private val recordingDone = Runnable {
         if (closed) return@Runnable
         if (recordingPause.onTick(SystemClock.uptimeMillis()) == MicTakeover.Action.CLOSE) main.post(resumeAfterRecording)
@@ -490,6 +495,11 @@ class CarSession(
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
         if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
         pausedForRecording = false
+        // The car's Bluetooth went while the app recorded (walked away, car off): it would play on the phone.
+        if (!mayResumeAfterMic(speakerAtRecordingPause, mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java)))) {
+            DiagLog.add("car audio: the recording ended, but the phone's sound now goes to its own speaker; not playing again")
+            return@Runnable
+        }
         // Already playing (the driver pressed play), or the car's focus loss paused it and its focus answer brings it back.
         if (!pausedByCar && media.playback.value?.playing != true) media.playPause()
     }
@@ -509,7 +519,10 @@ class CarSession(
             )
             if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
                 main.removeCallbacks(resumeAfterRecording)
-                pausedForRecording = pausedForRecording || media.playback.value?.playing == true
+                if (!pausedForRecording && media.playback.value?.playing == true) {
+                    pausedForRecording = true
+                    speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
+                }
                 if (pausedForRecording) media.pause()
             }
             scheduleRecordingDone()
@@ -539,7 +552,8 @@ class CarSession(
             // does, and play again when a transient loss ends.
             notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
                 val playing = media.playback.value?.playing == true
-                pausedByCar = state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT && playing
+                pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
+                if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
                 // for one: it plays on once that ends (see modeChanged), if chosen.
                 pausedForCall = settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall()
@@ -557,7 +571,8 @@ class CarSession(
                     pausedByCar = false
                     pausedForCall = false
                     pausedForGuidance = false
-                    if (resume && media.playback.value?.playing != true) media.playPause()
+                    // Still recording (voice typing): the recording ending plays it instead.
+                    if (resume && !pausedForRecording && media.playback.value?.playing != true) media.playPause()
                 }
             }
         }
@@ -649,6 +664,10 @@ class CarSession(
                     display?.invalidate()
                 }
             }
+        }
+
+        override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {
+            DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} ${mode.name.removePrefix("VIDEO_FOCUS_")}")
         }
 
         override fun onKeyFrameNeeded() {
@@ -992,16 +1011,29 @@ class CarSession(
                 // Rotary controller: each detent moves focus to the next/previous element in layout
                 // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
                 // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
+                // A screen intercepting the knob (the video player waking hidden controls) gets it first.
+                // Only then does a turn hop through the main thread first: otherwise it goes straight to
+                // the display, so a quick turn then press keep their order.
                 for (r in report.relativeEvent.dataList) {
-                    val meta = if (r.delta < 0) KeyEvent.META_SHIFT_ON else 0
-                    repeat(kotlin.math.abs(r.delta)) {
-                        val t = SystemClock.uptimeMillis()
-                        display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
-                        display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
+                    val delta = r.delta
+                    if (runtime.screenInput == null) rotaryAsTabs(delta)
+                    else main.post {
+                        if (closed) return@post
+                        if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
                     }
                 }
             }
             if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
+        }
+    }
+
+    /** A knob turn of [delta] detents as Tab (next) or Shift+Tab (previous) presses on the car screen. Any thread. */
+    private fun rotaryAsTabs(delta: Int) {
+        val meta = if (delta < 0) KeyEvent.META_SHIFT_ON else 0
+        repeat(kotlin.math.abs(delta)) {
+            val t = SystemClock.uptimeMillis()
+            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
+            display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
         }
     }
 
@@ -1049,10 +1081,15 @@ class CarSession(
             if (!down) performCarKeyAction(action)
             return
         }
+        // A screen taking car keys itself (the video player) gets them before the default actions; Home and Back always stay with the shell.
+        if (code != KeyEvent.KEYCODE_HOME && code != KeyEvent.KEYCODE_BACK && runtime.screenInput?.onKey(code, down, longPress) == true) return
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, key.longPress)
             KeyEvent.KEYCODE_BACK -> if (!down) back()
-            KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST -> if (!down) runtime.assistant()
+            // Cars that send no Call keys (Mazda) send Search from the wheel's pick-up
+            // button: while a call rings it answers. During a call it does nothing: an assistant
+            // would take the microphone from the call. No call: the assistant, as before.
+            KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST -> if (!down && !callKey()) runtime.assistant()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) media.playPause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && runtime.ui.nowPlaying?.playing != true) media.playPause()
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) { pausedForRecording = false; media.pause() }
@@ -1094,6 +1131,21 @@ class CarSession(
             CarKeyAction.OPEN_MEDIA -> runtime.ui.app(runtime.ui.activeMediaAppId)?.let(runtime.actions::openApp)
             CarKeyAction.OPEN_PHONE -> runtime.ui.app(CarRuntime.PHONE_ID)?.let(runtime.actions::openApp)
             CarKeyAction.NOTHING -> Unit
+        }
+    }
+
+    /** For the voice key: answers a ringing call; true (handled) while there is any call. */
+    private fun callKey(): Boolean {
+        val state = Calls.state(context)
+        val call = runtime.ui.call
+        return when {
+            state == android.telephony.TelephonyManager.CALL_STATE_RINGING || call?.ringing == true -> {
+                Log.i(TAG, "voice key: answering the ringing call"); runtime.actions.answerCall(); true
+            }
+            state == android.telephony.TelephonyManager.CALL_STATE_OFFHOOK || call != null -> {
+                Log.i(TAG, "voice key: ignored during a call"); true
+            }
+            else -> false
         }
     }
 
@@ -1153,10 +1205,21 @@ class CarSession(
 
     private val audioListener = object : AudioChannel.Listener {
         override fun onAudioReady(channel: AudioChannel, config: aap_protobuf.service.media.shared.message.AudioConfigurationOuterClass.AudioConfiguration) {
-            if (!settings.carAudio) return
-            if (channel.streamType != AudioStreamType.AUDIO_STREAM_MEDIA && channel.streamType != AudioStreamType.AUDIO_STREAM_GUIDANCE) return
+            val type = channel.streamType
+            if (type != AudioStreamType.AUDIO_STREAM_MEDIA && type != AudioStreamType.AUDIO_STREAM_GUIDANCE) return
             if (!isPrimary(channel)) return
-            main.post { startAudio(channel) }
+            main.post {
+                if (closed) return@post
+                // AARE's own video player needs no capture: its sound takes the media channel while it's playing.
+                if (type == AudioStreamType.AUDIO_STREAM_MEDIA) {
+                    mediaChannel = channel
+                    CarPlayerAudio.mediaFormat = PcmFormat(config.samplingRate, config.numberOfChannels)
+                    CarPlayerAudio.listener = playerAudioListener
+                    if (CarPlayerAudio.wantsChannel) { startPlayerAudio(channel); return@post }
+                }
+                if (!settings.carAudio) return@post
+                startAudio(channel)
+            }
         }
         override fun onUnderflow(channel: AudioChannel) { if (isPrimary(channel)) audioOuts[channel.streamType]?.onUnderflow() }
     }
@@ -1222,13 +1285,61 @@ class CarSession(
                 // Split capture gone: the other channel goes to the next method too (the mixed
                 // stream needs the media channel alone, or nav voice would play twice).
                 if (method in CaptureOrder.FAILURE_MOVES_BOTH) {
-                    audio.filter { it.streamType != channel.streamType && isPrimary(it) && audioOuts.containsKey(it.streamType) }.forEach { other ->
+                    audio.filter {
+                        it.streamType != channel.streamType && isPrimary(it) && audioOuts.containsKey(it.streamType) &&
+                            !(it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)
+                    }.forEach { other ->
                         audioOuts.remove(other.streamType)?.stop()
                         startAudio(other)
                     }
                 }
             }
         }, onStarted = { main.post { captureWorks(method) } })
+        audioOuts[channel.streamType] = out.also { it.start() }
+        if (channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA) playerHasMedia = false
+    }
+
+    /** The car's media channel, once set up (main thread). */
+    private var mediaChannel: AudioChannel? = null
+    /** True while [audioOuts] holds the video player's own stream on the media channel (main thread). */
+    private var playerHasMedia = false
+
+    /** AARE's video player started or stopped playing: its sound takes the media channel, or the capture comes back. */
+    private val playerAudioListener: () -> Unit = {
+        main.post {
+            val ch = mediaChannel
+            if (!closed && ch != null) {
+                // Only switch when the owner changes: a repeat call mustn't restart the stream.
+                if (CarPlayerAudio.wantsChannel) {
+                    if (!playerHasMedia) startPlayerAudio(ch)
+                } else if (playerHasMedia) {
+                    audioOuts.remove(AudioStreamType.AUDIO_STREAM_MEDIA)?.stop()
+                    playerHasMedia = false
+                    if (settings.carAudio) {
+                        DiagLog.add("car video: ${if (CarPlayerAudio.active) "not playing" else "closed"}, the capture has the media channel")
+                        startAudio(ch)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startPlayerAudio(channel: AudioChannel) {
+        val cfg = channel.config ?: return
+        audioOuts.remove(channel.streamType)?.stop()
+        playerHasMedia = true
+        DiagLog.add("car video: the player's sound goes to the car's media channel (${cfg.samplingRate} Hz x ${cfg.numberOfChannels})")
+        val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
+            vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
+        lateinit var out: CarAudioOut
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = {
+            main.post {
+                if (audioOuts.remove(channel.streamType, out)) {
+                    playerHasMedia = false
+                    DiagLog.add("car video: the player's sound stream stopped")
+                }
+            }
+        })
         audioOuts[channel.streamType] = out.also { it.start() }
     }
 
@@ -1425,6 +1536,9 @@ class CarSession(
         keys.clear()
         net.prototux.aare.notify.CarNotificationListener.sink = null
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
+        playerHasMedia = false
+        if (CarPlayerAudio.listener === playerAudioListener) { CarPlayerAudio.listener = null; CarPlayerAudio.mediaFormat = null }
+        mediaChannel = null
         phoneBridge?.stop(); phoneBridge = null
         btPairing?.stop(); btPairing = null
         callSpeaker?.stop(); callSpeaker = null
@@ -1507,6 +1621,8 @@ class CarSession(
         private const val STALL_CHECK_MS = 500L
         /** How often a paused resume looks again whether the phone's call or assistant answer ended. */
         private const val CALL_CHECK_MS = 1_000L
+        /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
+        private const val RECORDING_DONE_HOLD_MS = 5_000L
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
         internal const val MAX_RESTARTS = 3
         internal const val RESTART_WINDOW_MS = 10_000L
@@ -1545,6 +1661,14 @@ class CarSession(
          * its own does; a gain answering a request only after a pause for navigation voice.
          */
         fun resumesAfterCarPause(unsolicited: Boolean, pausedForGuidance: Boolean): Boolean = unsolicited || pausedForGuidance
+
+        /**
+         * Whether the car's loss leaves the music waiting for the car's gain. Voice typing over
+         * Bluetooth pauses the music a moment before the car takes the audio for the phone's mic:
+         * it was playing all the same, and without the wait the car never hands the audio back.
+         */
+        fun waitsForCarAfterLoss(transient: Boolean, playing: Boolean, pausedForRecording: Boolean): Boolean =
+            transient && (playing || pausedForRecording)
 
         /**
          * Picks the best configuration the phone can encode comfortably: the largest one within
