@@ -26,6 +26,21 @@ class KnobProtocolTest {
         assertNull(KnobProtocol.parse(bytes(0x02, 0, 0, 0)))
     }
 
+    @Test fun aTurnMovesAtMostMaxSteps() {
+        assertEquals(KnobEvent.Rotate(KnobProtocol.MAX_STEPS), KnobProtocol.parse(bytes(0x02, 127, 0, 0)))
+        assertEquals(KnobEvent.Rotate(-KnobProtocol.MAX_STEPS), KnobProtocol.parse(bytes(0x02, 0x80, 0, 0)))
+    }
+
+    @Test fun keysStillDownAreReleasedOnce() {
+        val held = HeldKeys()
+        held.track(KnobEvent.Key(KeyEvent.KEYCODE_HOME, true))
+        held.track(KnobEvent.Key(KeyEvent.KEYCODE_BACK, true))
+        held.track(KnobEvent.Key(KeyEvent.KEYCODE_BACK, false))
+        held.track(KnobEvent.Rotate(2))
+        assertEquals(listOf(KnobEvent.Key(KeyEvent.KEYCODE_HOME, false)), held.releaseAll())
+        assertEquals(emptyList<KnobEvent.Key>(), held.releaseAll())
+    }
+
     @Test fun anythingElseIsDropped() {
         assertNull(KnobProtocol.parse(null))
         assertNull(KnobProtocol.parse(bytes(0x01, 23, 0)))

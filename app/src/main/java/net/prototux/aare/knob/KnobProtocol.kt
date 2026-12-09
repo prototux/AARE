@@ -16,7 +16,7 @@ internal sealed interface KnobEvent {
  * subscribes to one characteristic, whose notifications are 4-byte packets:
  * - `01 kk kk kk` / `03 kk kk kk`: a key down / up; `kk kk kk` is its code, little endian: an
  *   Android key code, or one of the car keys past 65535 (MEDIA, NAVIGATION, TEL…).
- * - `02 dd 00 00`: a turn; `dd` is the signed number of detents (int8).
+ * - `02 dd 00 00`: a turn; `dd` is the signed number of detents (int8), at most [MAX_STEPS] each way.
  */
 internal object KnobProtocol {
     val SERVICE: UUID = UUID.fromString("4e179f0f-476c-44d7-befb-715f5bb30b9d")
@@ -28,6 +28,11 @@ internal object KnobProtocol {
     private const val KIND_ROTATE = 0x02
     private const val KIND_KEY_UP = 0x03
     const val PACKET_SIZE = 4
+    /**
+     * The most detents one turn packet moves: a knob sends a packet per detent or a few, so more
+     * is a broken or hostile one, and 127 TAB keys would sweep the focus across the whole screen.
+     */
+    const val MAX_STEPS = 10
 
     /**
      * The keys a knob may send: the ones a car's knob and buttons send too (with the car's own
@@ -54,8 +59,26 @@ internal object KnobProtocol {
                 val code = (packet[1].toInt() and 0xff) or ((packet[2].toInt() and 0xff) shl 8) or ((packet[3].toInt() and 0xff) shl 16)
                 if (code in KEYS) KnobEvent.Key(code, down = packet[0].toInt() == KIND_KEY_DOWN) else null
             }
-            KIND_ROTATE -> packet[1].toInt().takeIf { it != 0 }?.let { KnobEvent.Rotate(it) } // toInt keeps the sign
+            // toInt keeps the sign.
+            KIND_ROTATE -> packet[1].toInt().takeIf { it != 0 }?.let { KnobEvent.Rotate(it.coerceIn(-MAX_STEPS, MAX_STEPS)) }
             else -> null
         }
     }
+}
+
+/**
+ * The knob's keys that are down, to release them when it goes away: a key held as the knob
+ * disconnects never gets its own key-up, and the car session would take it as still held (a
+ * long press of HOME, say). Not thread-safe: [BleKnob] uses it from the GATT callbacks only.
+ */
+internal class HeldKeys {
+    private val down = LinkedHashSet<Int>()
+
+    /** Notes [e] as it goes to the session. */
+    fun track(e: KnobEvent) {
+        if (e is KnobEvent.Key) if (e.down) down += e.code else down -= e.code
+    }
+
+    /** The key-ups for every key still down, and forgets them. */
+    fun releaseAll(): List<KnobEvent.Key> = down.map { KnobEvent.Key(it, down = false) }.also { down.clear() }
 }
