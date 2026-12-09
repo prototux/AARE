@@ -77,6 +77,9 @@ private fun isSettingsOnly(categories: Set<String>): Boolean =
 
 /** Finds Car App Library apps: services answering `androidx.car.app.CarAppService`. */
 object CarAppCatalog {
+    /** Whether AARE may bind a car service guarded by [permission] (null: anyone may). */
+    internal fun canBind(permission: String?, granted: (String) -> Boolean): Boolean = permission == null || granted(permission)
+
     private const val TAG = "CarAppCatalog"
     // Packages already logged as category-only, so a package manager refresh doesn't repeat it.
     private val loggedCategoryOnly = HashSet<String>()
@@ -90,6 +93,9 @@ object CarAppCatalog {
         return found.mapNotNull { ri ->
             val si = ri.serviceInfo ?: return@mapNotNull null
             if (si.packageName == context.packageName) return@mapNotNull null
+            // Some car services only let Google's own car app bind them (Google's own Assistant, behind
+            // gearhead's START_PROJECTED_ACTIVITY): listed, they would only ever fail to start.
+            if (!canBind(si.permission) { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return@mapNotNull null
             val categories = buildSet {
                 ri.filter?.categoriesIterator()?.forEach { add(it) }
             }
