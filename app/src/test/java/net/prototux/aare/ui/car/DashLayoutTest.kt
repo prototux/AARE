@@ -865,4 +865,21 @@ class DashLayoutTest {
             }
         }
     }
+
+    @Test
+    fun aNewColumnOrRowSpansTheWholeDashboard() {
+        val map = DashNode.Leaf("map", DashCard.MAP.id)
+        val media = DashNode.Leaf("media", DashCard.MEDIA.id)
+        val row = DashNode.Split(SplitAxis.HORIZONTAL, listOf(map, media), listOf(0.5f, 0.5f))
+        // Already columns: one more, an equal share.
+        val cols = addEdgeCard(row, DashCard.CLOCK.id, SplitAxis.HORIZONTAL) as DashNode.Split
+        assertEquals(3, cols.children.size)
+        assertEquals(1f / 3f, cols.weights.last(), 0.001f)
+        assertEquals(1f, cols.weights.sum(), 0.001f)
+        // A row under everything: the old layout above, the new card a third below.
+        val rows = addEdgeCard(row, DashCard.CLOCK.id, SplitAxis.VERTICAL) as DashNode.Split
+        assertEquals(SplitAxis.VERTICAL, rows.axis)
+        assertEquals(row, rows.children.first())
+        assertEquals(DashCard.CLOCK.id, (rows.children.last() as DashNode.Leaf).cardId)
+    }
 }
