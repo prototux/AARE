@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -215,7 +216,7 @@ private fun EntryRow(title: String, subtitle: String, onClick: () -> Unit) {
 private fun Choice(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     Column {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             options.forEach { (value, label) -> Pill(label, selected = value == selected, onClick = { onSelect(value) }) }
         }

@@ -1022,6 +1022,38 @@ authorization is offered only when no other method can work.
 - **The car's notice** when only screen capture is left and it isn't authorized: open AARE on the
   phone, where Android asks.
 
+## A USB head unit's serial that changes at each connection
+
+A trusted certificate is kept under the accessory strings the head unit reports (`UsbPeerKey`):
+maker, model and serial. Some head units send a Java array reference as their serial (`[B@1a2b3c`),
+new at each connection, so they asked for *Trust* every time (#452).
+
+- **Such a serial is left out of the key;** every other serial is kept, so no car trusted today
+  loses its trust.
+- Safe because the key only says where to look: a new certificate under a known key still needs
+  the user's *Trust*.
+- Rejected: dropping the serial for every car (two cars of the same make and model would then share
+  one key, for no gain on cars whose serial is stable).
+
+## Videos: cleartext allowed in the manifest, the browser still blocks it; media3 for the player
+
+- **Cleartext is allowed app-wide** (`res/xml/network_security_config.xml`, system CAs only). Jellyfin
+  defaults to https://, but many home servers only speak http://, and a network security config
+  can't limit cleartext to an address the user types in. So the manifest allows it, and AARE's own
+  code decides: Jellyfin goes to plain http:// only when the user turned on "allow plain http on my
+  home network" for that server and the address is on the home network (`HomeNetwork`, checked
+  before every connection and every redirect hop, playback included).
+- **The car Browser blocks plain http:// pages itself** (`BrowserScreen`, in its `WebViewClient`):
+  the manifest no longer does it for the Browser, and a page from the open internet over http is
+  never loaded.
+- **Redirects carry the sign-in only on the same server:** API calls and playback
+  (`SameHostHttpDataSource`) follow a redirect only to the same host, and never from https down to
+  http.
+- **media3 ExoPlayer (+ HLS) is the new dependency** for the car's video player: local files and
+  Jellyfin, including the server's HLS re-encodes. It's AndroidX's player, already used through
+  `media3-session` for the media controls, so it adds no new vendor. Android's `MediaPlayer` gives
+  no access to its decoded sound, which `CarVideoPlayer` taps to send to the car's media channel.
+
 ## Now playing visualizer: a tap on what the car plays, parked only
 
 - **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
@@ -1038,5 +1070,5 @@ authorization is offered only when no other method can work.
   driver never needs two taps to pause.
 - **After a voice input the full screen comes back** (within 30 s, music playing, the same screen):
   the voice button, the assistant or a car app on the car's mic close it so it doesn't cover them.
-- Rejected: Android's `Visualizer` effect on the phone's output session. It needs
-  `RECORD_AUDIO`, and with the phone's own output muted or routed elsewhere it sees nothing.
+- Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
+  not what goes to the car (AARE's own players, a capture with the phone muted).
