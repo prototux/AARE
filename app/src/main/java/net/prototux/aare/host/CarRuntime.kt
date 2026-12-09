@@ -52,7 +52,7 @@ import net.prototux.aare.media.pickDefaultMediaApp
 import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
-import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.launch.isStandaloneNavigation
@@ -645,7 +645,7 @@ class CarRuntime(
             entries += CarAppEntry(PHONE_SCREEN_ID, context.packageName, context.getString(R.string.phone_section_title), builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
         }
         // Ordinary phone apps the user allowed onto the car screen (parked only by default; needs root/Shizuku).
-        if (settings.standaloneApps && AppLauncher.available(context)) {
+        if (settings.standaloneApps && Privileged.now(context).appLauncher) {
             val rules = settings.standaloneDrivingRules
             for (pkg in settings.standaloneAppPackages) {
                 if (pkg in hidden) continue
@@ -1049,7 +1049,7 @@ class CarRuntime(
             conn.connect(Intent(Intent.ACTION_VOICE_COMMAND).setComponent(conn.info.service))
             return
         }
-        if (settings.assistantOnCarScreen && !ui.drivingRestricted && AppLauncher.available(context)) {
+        if (settings.assistantOnCarScreen && !ui.drivingRestricted && Privileged.now(context).appLauncher) {
             ui.assistantStandalonePkg = pkg
             return
         }

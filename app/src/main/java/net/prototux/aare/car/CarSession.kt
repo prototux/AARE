@@ -76,6 +76,7 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.audio.AudioChannelSink
@@ -1264,7 +1265,7 @@ class CarSession(
                     else -> PolicySource(context, RootAudio, usages, rate, ch, captureVolume())
                 }
             }
-            CaptureMethod.SHIZUKU -> OutputSource(context, if (CaptureMethods.rootAvailable(context)) RootAudio else ShellAudio, rate, ch)
+            CaptureMethod.SHIZUKU -> OutputSource(context, if (Privileged.now(context).audioRoot) RootAudio else ShellAudio, rate, ch)
             CaptureMethod.PLAYBACK_CAPTURE -> PlaybackCaptureSource(p ?: return, rate, ch)
         }
         DiagLog.add(if (guidance) "car audio, navigation channel (${rate} Hz, $ch ch): ${method.label}" else "car audio: ${method.label}")
@@ -1495,7 +1496,7 @@ class CarSession(
             context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty()
                 .any { it.address.equals(carAddress, ignoreCase = true) }
         }.getOrDefault(false)
-        val shizuku = CaptureMethods.shizukuAvailable()
+        val shizuku = Privileged.now(context).bluetoothPairing
         if (!AutoPairing.shouldStart(settings.autoPairCarBluetooth, shizuku, carAddress, alreadyPaired, bonded)) {
             if (settings.autoPairCarBluetooth && !alreadyPaired && !bonded) {
                 DiagLog.add("car bluetooth: not pairing automatically (${AutoPairing.whyNot(Build.VERSION.SDK_INT, shizuku)})")

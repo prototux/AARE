@@ -8,7 +8,7 @@ import android.os.Build
 import android.os.IBinder
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.aap.AapLog
-import net.prototux.aare.audio.CaptureMethods
+import net.prototux.aare.privileged.Privileged
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -39,7 +39,7 @@ internal object ShellWifi {
      * (Shizuku answers the bind there).
      */
     fun approve(context: Context, log: AapLog): AutoCloseable? = synchronized(lock) {
-        if (!CaptureMethods.shizukuAvailable()) return null
+        if (!Privileged.now(context).wifiApproval) return null
         if (refusedOnThisBuild(context)) {
             log.i("wireless: this Android doesn't let Shizuku approve the car's network; Android will ask")
             return null
@@ -84,7 +84,7 @@ internal object ShellWifi {
                 state(context).edit().remove(KEY_LEFT_ON).commit()
                 return
             }
-            if (!CaptureMethods.shizukuAvailable()) {
+            if (!Privileged.now(context).wifiApproval) {
                 log.w("wireless: a Wi-Fi approval was left on by an earlier run, and Shizuku isn't available to take it back; trying at the next start")
                 return
             }

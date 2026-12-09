@@ -1,7 +1,6 @@
 package net.prototux.aare.audio
 
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
@@ -11,6 +10,7 @@ import android.util.Log
 import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
 import net.prototux.aare.DiagLog
+import net.prototux.aare.privileged.Privileged
 
 /**
  * The car's microphone for the phone's other apps while connected (Settings.carMicForPhoneApps):
@@ -179,12 +179,13 @@ class CarMicForApps(
          * The helper to use: Shizuku when it runs and is allowed, on Android 10+ (the recording
          * details the shell needs), else root when allowed (Android 12+, see RootAudio); null if none.
          */
-        internal fun helper(context: Context): AudioHelper? = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && CaptureMethods.shizukuReady() -> ShellAudio
-            CaptureMethods.rootAvailable(context) -> RootAudio
-            else -> null
+        internal fun helper(context: Context): AudioHelper? {
+            val p = Privileged.now(context)
+            return when {
+                p.carMicShizuku -> ShellAudio
+                p.carMicRoot -> RootAudio
+                else -> null
+            }
         }
-
-        fun available(context: Context): Boolean = helper(context) != null
     }
 }

@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
+import net.prototux.aare.privileged.Privileged
 import rikka.shizuku.Shizuku
 
 /**
@@ -81,7 +82,7 @@ class ShizukuSetupClient(context: Context) {
 
     /** Binds the helper, runs [block], and removes the helper again (it isn't needed afterwards). */
     private fun <T> withHelper(block: (IShellSetup) -> T): T? {
-        if (!available()) return null
+        if (!Privileged.now(context).setupGrants) return null
         val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellSetupService::class.java.name))
             .daemon(false)
             .processNameSuffix("setup")
@@ -112,10 +113,5 @@ class ShizukuSetupClient(context: Context) {
 
     companion object {
         private const val TAG = "AareShizukuSetup"
-
-        /** Shizuku is running and AARE is allowed to use it, on any Android version AARE runs on. */
-        fun available(): Boolean = runCatching {
-            Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-        }.getOrDefault(false)
     }
 }
