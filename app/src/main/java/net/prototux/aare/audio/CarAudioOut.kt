@@ -26,6 +26,8 @@ class CarAudioOut(
     private val onFailed: () -> Unit = {},
     /** The source started (on the audio thread): its method works on this phone. */
     private val onStarted: () -> Unit = {},
+    /** Silence that closes the car's stream: [SILENCE_MS], or [VOICE_ENGINE_SILENCE_MS] for AARE's own voice engine. */
+    private val silenceMs: Long = SILENCE_MS,
     /** elapsedRealtime, and its nanoseconds for the stream's timestamps: replaced in tests. */
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val nanoClock: () -> Long = SystemClock::elapsedRealtimeNanos,
@@ -46,13 +48,7 @@ class CarAudioOut(
     private val queueLimit = chunksFor(MAX_QUEUED_MS)
     private val primeChunks = chunksFor(PRIME_MS)
     private val underflowBacklog = chunksFor(UNDERFLOW_BACKLOG_MS)
-    private val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
-    private val baseBacklog = if (guidance) queueLimit else chunksFor(LIVE_BACKLOG_MS)
-    /**
-     * Silence that closes the car's stream. Prompts give the car's sound back quickly (Android Auto
-     * waits about 130 ms on guidance); music gets longer, so a pause between tracks doesn't.
-     */
-    private val silenceMs = if (guidance) GUIDANCE_SILENCE_MS else SILENCE_MS
+    private val baseBacklog = if (channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE) queueLimit else chunksFor(LIVE_BACKLOG_MS)
     /** Until when (elapsedRealtime) to keep the larger backlog after the car reported an underflow. */
     @Volatile private var underflowUntil = 0L
     /** Whether we're actually feeding the car sound right now (read from [onUnderflow], written by the capture thread). */
@@ -253,9 +249,12 @@ class CarAudioOut(
 
     companion object {
         private const val TAG = "AareAudioOut"
-        private const val SILENCE_MS = 3_000L
-        /** Long enough for the pause between two sentences of one prompt. */
-        private const val GUIDANCE_SILENCE_MS = 800L
+        const val SILENCE_MS = 3_000L
+        /**
+         * For AARE's voice engine, which sends only finished prompts: the car's own sound comes back
+         * soon after one ends, and this is still long enough for the pause between two sentences.
+         */
+        const val VOICE_ENGINE_SILENCE_MS = 800L
         /** Sound kept while waiting for the car's focus grant. */
         private const val MAX_QUEUED_MS = 1_000
         /** Backlog kept once media plays. */

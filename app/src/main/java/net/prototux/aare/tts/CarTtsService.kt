@@ -22,7 +22,7 @@ import java.util.Locale
  * hand their prompts to whatever engine the user chose. With AARE chosen, each prompt is spoken by
  * the user's real engine ([DelegateEngine]), then:
  *  - with a car connected, sent to the car's navigation guidance channel ([CarVoice]), where the
- *    car ducks its own sound around it like with Android Auto, and nothing plays on the phone;
+ *    car ducks its own sound around it, as for any navigation prompt, and nothing plays on the phone;
  *  - otherwise played on the phone like any engine does.
  *
  * Requests arrive one at a time on the framework's synthesis thread.

@@ -94,6 +94,7 @@ class CarAudioOutTest {
         stream: AudioStreamType = AudioStreamType.AUDIO_STREAM_MEDIA,
         granted: Boolean = true,
         starts: Boolean = true,
+        silenceMs: Long = CarAudioOut.SILENCE_MS,
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
@@ -103,7 +104,7 @@ class CarAudioOutTest {
         val failed = CountDownLatch(1)
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { failures.incrementAndGet(); failed.countDown() },
-            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 })
+            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -145,12 +146,22 @@ class CarAudioOutTest {
         assertFalse(r.sink.started)
     }
 
-    @Test fun guidanceClosesAfterEightHundredMsOfSilence() {
+    @Test fun theVoiceEnginesGuidanceClosesAfterEightHundredMsOfSilence() {
         // 15 quiet messages at 64 ms each are 960 ms (> 800 ms, well under 3 s).
-        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = AudioStreamType.AUDIO_STREAM_GUIDANCE)
+        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = AudioStreamType.AUDIO_STREAM_GUIDANCE,
+            silenceMs = CarAudioOut.VOICE_ENGINE_SILENCE_MS)
         assertEquals(listOf(true, false), r.focus.requests)
         assertEquals(1, r.sink.events.count { it == "stop" })
         assertFalse(r.sink.started)
+    }
+
+    @Test fun capturedGuidanceKeepsTheThreeSecondSilence() {
+        // Root, Shizuku or screen capture of navigation voice: unchanged, 960 ms of silence doesn't close it.
+        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = AudioStreamType.AUDIO_STREAM_GUIDANCE)
+        // The stream stays open through all of it: only the test's own stop closes it, at the end.
+        assertEquals("start", r.sink.events.first())
+        assertEquals(15, r.sink.events.count { it == "-" })
+        assertEquals(listOf("stop"), r.sink.events.filter { it == "start" || it == "stop" }.drop(1))
     }
 
     @Test fun losingFocusMidStreamClosesItAndOpensANewOneWithAFreshLead() {
