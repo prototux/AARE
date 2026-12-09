@@ -46,7 +46,7 @@ class PhoneLocationSwitch(private val context: Context) {
     }
 
     private fun set(on: Boolean): Boolean {
-        val launcher = AppLauncher(context, "location")
+        val launcher = AppLauncher(context, AppLauncher.KEY_LOCATION)
         return try {
             launcher.connect() && launcher.setLocationEnabled(on)
         } finally {

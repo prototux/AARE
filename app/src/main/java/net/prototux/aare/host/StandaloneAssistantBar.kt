@@ -1,6 +1,8 @@
 package net.prototux.aare.host
 
 import net.prototux.aare.ui.car.carClickable
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -45,7 +47,13 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 @Composable
 internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, modifier: Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
-    val launcher = remember(packageName) { AppLauncher(context) }
+    val launcher = remember(packageName) {
+        AppLauncher(context) {
+            // Died while open: as when it couldn't start, the assistant opens on the phone instead
+            // (the bar then closes, and its release lets the dead helper go).
+            Handler(Looper.getMainLooper()).post { runtime.assistantStandaloneFailed(packageName) }
+        }
+    }
     var started by remember(packageName) { mutableStateOf(false) }
 
     // No Back handler of its own: the car's Back closes the bar (CarRuntime.back), and one installed
