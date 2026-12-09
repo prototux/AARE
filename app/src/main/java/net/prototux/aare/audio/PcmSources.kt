@@ -205,7 +205,12 @@ internal object AudioPolicyCapture {
                 // rather than the policy's ~60 ms, which a late reader overruns; without it, fall back.
                 val withBuilder = runCatching { p.javaClass.getMethod("createAudioRecordSink", mixClass, AudioRecord.Builder::class.java) }.getOrNull()
                 if (withBuilder != null) withBuilder.invoke(p, mix, AudioRecord.Builder().setContext(recordContext).setBufferSizeInBytes(bufferBytes(rate, channels))) as AudioRecord?
-                else p.javaClass.getMethod("createAudioRecordSink", mixClass).invoke(p, mix) as AudioRecord?
+                else {
+                    // This overload records under the process's own package, not recordContext's: in
+                    // Shizuku's process that is AARE, which Android 16 refuses for the shell uid.
+                    runCatching { actAsShellApp(recordContext) }.onFailure { Log.w(TAG, "could not act as the shell app", it) }
+                    p.javaClass.getMethod("createAudioRecordSink", mixClass).invoke(p, mix) as AudioRecord?
+                }
             } else {
                 p.javaClass.getMethod("createAudioRecordSink", mixClass).invoke(p, mix) as AudioRecord?
             }
