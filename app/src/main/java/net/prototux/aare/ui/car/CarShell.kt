@@ -734,10 +734,12 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
         delay(CARD_GLOW_MS)
         expiredGlowId = id
     }
-    val glowing by remember(editing) {
+    val savedLayout = LocalDashFit.current
+    val glowing by remember(editing, savedLayout) {
         derivedStateOf {
             cardShouldGlow(
                 rotary = CarFocusVisibility.rotary,
+                savedLayout = savedLayout,
                 keyInput = CarFocusVisibility.keyInput,
                 editing = editing,
                 fresh = focusState.glowId != expiredGlowId,

@@ -16,6 +16,8 @@ class CardGlowTest {
         assertTrue(cardShouldGlow(rotary = true, keyInput = true, editing = false, fresh = true, landedOn = 5, knobMoves = 5))
         // Touch-only and D-pad-only head units never glow.
         assertFalse(cardShouldGlow(rotary = false, keyInput = true, editing = false, fresh = true, landedOn = 5, knobMoves = 5))
+        // The automatic dashboard stays as on main: no glow.
+        assertFalse(cardShouldGlow(rotary = true, keyInput = true, editing = false, fresh = true, landedOn = 5, knobMoves = 5, savedLayout = false))
         assertFalse(cardShouldGlow(rotary = true, keyInput = false, editing = false, fresh = true, landedOn = 5, knobMoves = 5))
         // Not in the layout editor, not after the glow window, not after the next turn or tilt, not when unfocused.
         assertFalse(cardShouldGlow(rotary = true, keyInput = true, editing = true, fresh = true, landedOn = 5, knobMoves = 5))

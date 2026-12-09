@@ -236,7 +236,8 @@ internal fun nextCardFocusState(
 }
 
 /**
- * Whether a dashboard card should glow right now: only on a knob car ([rotary]), while driven by
+ * Whether a dashboard card should glow right now: only on a knob car ([rotary]), on a saved
+ * layout ([savedLayout]: the automatic dashboard stays as before), while driven by
  * keys ([keyInput]), outside the layout editor ([editing]), during the initial glow window
  * ([fresh]), and before the next turn or tilt ([knobMoves] still equal to [landedOn]).
  */
@@ -247,7 +248,8 @@ internal fun cardShouldGlow(
     fresh: Boolean,
     landedOn: Int,
     knobMoves: Int,
-): Boolean = rotary && keyInput && !editing && fresh && landedOn >= 0 && knobMoves == landedOn
+    savedLayout: Boolean = true,
+): Boolean = rotary && savedLayout && keyInput && !editing && fresh && landedOn >= 0 && knobMoves == landedOn
 
 /**
  * One knob area: turning the knob (Tab and Shift+Tab, see
