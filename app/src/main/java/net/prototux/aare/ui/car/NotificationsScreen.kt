@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /** The notification centre: the latest messages, newest first, with their actions. */
 @Composable
