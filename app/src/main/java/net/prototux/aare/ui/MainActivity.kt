@@ -2031,6 +2031,26 @@ private fun CarQuirkRows(car: String, known: KnownHeadUnits) {
     QuirkRow(stringResource(R.string.quirks_video_headers_once_title), stringResource(R.string.quirks_video_headers_once_subtitle), q.videoHeadersOnce, on, off) {
         set(q.copy(videoHeadersOnce = it))
     }
+    AskProjectionRow(q.askProjectionSeconds) { set(q.copy(askProjectionSeconds = it)) }
+}
+
+/** "Ask to be shown at connection": Automatic (null), Off (0), or how many seconds to keep asking. */
+@Composable
+private fun AskProjectionRow(value: Int?, onSelect: (Int?) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text(stringResource(R.string.quirks_ask_projection_title), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.quirks_ask_projection_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        val options = listOf<Pair<Int?, String>>(null to stringResource(R.string.quirks_automatic), 0 to stringResource(R.string.quirks_off)) +
+            QuirkSettings.ASK_PROJECTION_CHOICES.map { it to stringResource(R.string.quirks_seconds, it) }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, (v, label) ->
+                SegmentedButton(selected = v == value, onClick = { onSelect(v) }, shape = SegmentedButtonDefaults.itemShape(i, options.size)) {
+                    Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
 }
 
 @Composable

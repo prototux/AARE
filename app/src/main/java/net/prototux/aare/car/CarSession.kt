@@ -252,6 +252,9 @@ class CarSession(
         val ch = video ?: return
         if (aap.state != AapSession.State.RUNNING || !ch.opened) return
         DiagLog.add("asking the car for its own screen")
+        // Before the request: a retry due now must not ask for the projection back.
+        startFocusAsk?.stop()
+        main.removeCallbacks(startFocusCheck)
         ch.requestNativeFocus()
     }
 
@@ -627,6 +630,7 @@ class CarSession(
                 if (closed) return@post
                 try {
                     startProjection(config, rightHandDrive)
+                    startFocusAsk?.videoStarted(SystemClock.uptimeMillis())
                     videoFocusAsks = 0
                     main.removeCallbacks(videoFocusCheck)
                     main.postDelayed(videoFocusCheck, VIDEO_FOCUS_RETRY_MS)
@@ -647,6 +651,8 @@ class CarSession(
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
                 lastFrameMs = SystemClock.elapsedRealtime()
                 if (projected) {
+                    startFocusAsk?.stop()
+                    main.removeCallbacks(startFocusCheck)
                     startVideoReports()
                     encoder?.requestKeyFrame()
                     display?.invalidate()
@@ -656,6 +662,14 @@ class CarSession(
 
         override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {
             DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} ${mode.name.removePrefix("VIDEO_FOCUS_")}")
+            // Its own screen, answering us before the projection was ever shown (askProjectionSeconds):
+            // ask again until it hands it over. Not when the car itself asks for its own screen.
+            if (mode == VideoFocusMode.VIDEO_FOCUS_NATIVE && !asked) main.post {
+                val ask = startFocusAsk ?: return@post
+                if (closed || !ask.shouldAsk(SystemClock.uptimeMillis())) return@post
+                main.removeCallbacks(startFocusCheck)
+                main.postDelayed(startFocusCheck, ask.everyMs)
+            }
         }
 
         override fun onKeyFrameNeeded() {
@@ -1278,6 +1292,32 @@ class CarSession(
     // The head unit normally answers the focus request sent with START. Some setups (Mazda with an
     // AAWireless dongle) sometimes never do, and the car screen stays black until the driver
     // switches to the car's own screen and back: ask again a few times while it has said nothing.
+    /**
+     * The car answered with its own screen at connection: ask to be shown again (StartFocusAsk),
+     * only for a car whose vehicles.json or Car quirks say so (askProjectionSeconds).
+     */
+    private val startFocusAsk: StartFocusAsk? by lazy {
+        vehicleOverride?.askProjectionSeconds?.takeIf { it > 0 }?.let { StartFocusAsk(windowMs = it * 1000L) }
+    }
+    private val startFocusCheck = object : Runnable {
+        override fun run() {
+            val ch = video ?: return
+            val ask = startFocusAsk ?: return
+            if (closed || ch.focused || !ask.started) return
+            val now = SystemClock.uptimeMillis()
+            if (!ask.shouldAsk(now)) {
+                if (!ask.stopped) {
+                    ask.stop()
+                    DiagLog.add("video focus: still the car's own screen after ${ask.windowSeconds} s, no more asking")
+                }
+                return
+            }
+            DiagLog.add("video focus: the car shows its own screen, asking to be shown (${ask.secondsIn(now)} s of ${ask.windowSeconds} s)")
+            ch.requestProjectedFocus()
+            main.postDelayed(this, ask.everyMs)
+        }
+    }
+
     private var videoFocusAsks = 0
     private val videoFocusCheck = object : Runnable {
         override fun run() {
@@ -1447,6 +1487,7 @@ class CarSession(
         pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA))
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
+        main.removeCallbacks(startFocusCheck)
         keys.clear()
         net.prototux.aare.notify.CarNotificationListener.sink = null
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()

@@ -296,6 +296,15 @@ class VehicleOverridesTest {
         assertEquals(false, VehicleOverrides.effective(rule, QuirkSettings())?.micSetup)
     }
 
+    @Test fun askProjectionSecondsFromARuleOrTheSetting() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"askProjectionSeconds":90}}]}""").single().override
+        assertEquals(90, rule.askProjectionSeconds)
+        assertEquals(90, VehicleOverrides.effective(rule, QuirkSettings())?.askProjectionSeconds)
+        assertEquals(0, VehicleOverrides.effective(rule, QuirkSettings(askProjectionSeconds = 0))?.askProjectionSeconds)
+        assertEquals(120, VehicleOverrides.effective(null, QuirkSettings(askProjectionSeconds = 120))?.askProjectionSeconds)
+        assertEquals(null, VehicleOverrides.effective(null, QuirkSettings())?.askProjectionSeconds)
+    }
+
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {
         val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{"videoHeadersOnce":true}}]}""").single().override
         assertEquals(true, rule.videoHeadersOnce)
@@ -369,8 +378,11 @@ class VehicleOverridesTest {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF)
         val stored = q.byName().mapValues { it.value.pref }
         assertEquals(12, stored.size)
-        assertEquals(q, QuirkSettings.of { QuirkChoice.of(stored[it]) })
-        assertEquals(QuirkSettings(), QuirkSettings.of { QuirkChoice.of(null) })
+        assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))
+        assertEquals(QuirkSettings(), QuirkSettings.of({ QuirkChoice.of(null) }))
+        // The time to ask for the projection is a number, stored apart.
+        val timed = q.copy(askProjectionSeconds = 90)
+        assertEquals(timed, QuirkSettings.of({ QuirkChoice.of(stored[it]) }, { if (it == QuirkSettings.ASK_PROJECTION_SECONDS) 90 else null }))
     }
 
     /** Android's org.json quotes the whole input after the position: the problem keeps neither. */
