@@ -156,7 +156,8 @@ class CarRuntime(
     var touchscreen by mutableStateOf(true)
     @Volatile override var carLocation: Location? = null
     @Volatile override var carHeading: Float? = null
-    @Volatile override var carLocationShared: Boolean = true
+    // From the setting at once: an app asking before the car's first sensor batch must get the right answer.
+    @Volatile override var carLocationShared: Boolean = settings.carGpsForPhone
 
     override fun contentLimit(type: Int): Int = when (type) {
         // Android Auto's usual limits: generous when parked, shorter lists while driving.

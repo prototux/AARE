@@ -1166,7 +1166,8 @@ class CarSession(
                         DiagLog.add("car gps: first fix, accuracy ${if (l.hasAccuracyE3()) "${l.accuracyE3 / 1e3f} m" else "not given"}, ${if (shared) "shared with car apps" else "not shared (Use the car's GPS is off)"}")
                     }
                 }
-                location = true
+                // Not shared: apps were told once (sharingChanged); nothing to push on every fix.
+                if (shared) location = true
             }
             batch.compassDataList.lastOrNull()?.let { runtime.carHeading = it.bearingE6 / 1e6f; compass = true }
             if (location || compass) runtime.carSensorsChanged(location, compass)
