@@ -7,13 +7,23 @@ item, and the D-pad and select keys work as they do on a car with a knob.
 
 AARE connects to the knob picked under *Car screen → Bluetooth knob*, by its address, while it
 projects. The knob can be switched on before or after the car connects, and picked while
-projecting. If it goes away, AARE connects again when it is back.
+projecting. If it goes away, AARE connects again when it is back, and releases any key that was
+still down.
+
+Picking the knob pairs the phone with it; Android asks once. AARE only takes events from a
+paired knob, and only once the link is encrypted, which needs the key from pairing: a device that
+copies the knob's address can connect, but what it sends is dropped. Android doesn't encrypt a
+link to a paired device by itself, only when the device asks, so AARE checks. A knob unpaired in
+Android's Bluetooth settings, or whose own pairing data was erased, is paired again with *Pair*
+under its name (or by accepting Android's pairing request, which the knob asks for).
 
 The knob talks to AARE, not to Android, so it doesn't type into apps on the phone.
 
 ## Protocol, version 1
 
 The knob is a GATT server (peripheral). It advertises the service so that *Find knob* lists it.
+It accepts pairing with bonding ("Just Works" is enough: a knob has no screen to show a code) and
+its characteristic needs an encrypted link, so it sends nothing before the phone has encrypted.
 
 | | UUID |
 |---|---|
@@ -26,7 +36,7 @@ AARE turns the characteristic's notifications on. Each notification is one 4-byt
 |---|---|
 | `01 kk kk kk` | A key goes down. `kk kk kk` is its code, little endian. |
 | `03 kk kk kk` | That key goes up. |
-| `02 dd 00 00` | A turn of `dd` detents, signed (int8): negative to the left, the previous item. |
+| `02 dd 00 00` | A turn of `dd` detents, signed (int8): negative to the left, the previous item. AARE moves at most 10 per packet. |
 
 AARE drops other packets, and keys it doesn't take. These are the keys it takes:
 
@@ -65,6 +75,9 @@ template, configured at the top of the file:
   told apart by its voltage. Pressing `c` on the serial monitor shows the pin's millivolts, to
   write down each button's;
 - keys typed on the USB serial port, to try it without wiring anything (`?` lists them).
+
+It pairs with no code and keeps the phone's key in its flash, so uploading a new version of the
+sketch keeps the pairing; erasing the whole flash doesn't.
 
 A car's controller read over CAN (or anything else) would call the same `press()` and `turn()`.
 
