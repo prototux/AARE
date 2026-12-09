@@ -17,11 +17,19 @@ data class PrivilegedState(
     val shizukuRunning: Boolean,
     /** Whether Shizuku allows AARE; null when Shizuku doesn't run or its answer couldn't be read. */
     val shizukuPermission: Boolean?,
-    /** The user allowed root and su granted it (see Root.ask); never re-checked with su. */
+    /** The user allowed root and su granted it (see Root.ask): the stored setting. */
     val rootAllowed: Boolean,
     /** An su binary is there (Root.found): a hint for the setup screens, root is used only once [rootAllowed]. */
     val rootFound: Boolean,
+    /**
+     * su refused AARE in this run (the root manager said no, or su is gone), although [rootAllowed]:
+     * root counts as unavailable until the user asks for it again or AARE starts again. Not stored.
+     */
+    val rootRefused: Boolean = false,
 ) {
+    /** Root can be used now: allowed, and not refused since. Every root gate starts from this. */
+    val rootUsable: Boolean get() = rootAllowed && !rootRefused
+
     /** Shizuku runs and allows AARE, whatever the Android version: each feature adds its own gate. */
     val shizukuReady: Boolean get() = shizukuRunning && shizukuPermission == true
 
@@ -32,7 +40,7 @@ data class PrivilegedState(
     val audioShizuku: Boolean get() = sdk >= Build.VERSION_CODES.S && shizukuReady
 
     /** Car audio through root: Android 12+, where the helper can record as the shell. */
-    val audioRoot: Boolean get() = sdk >= Build.VERSION_CODES.S && rootAllowed
+    val audioRoot: Boolean get() = sdk >= Build.VERSION_CODES.S && rootUsable
 
     /** The Shizuku audio helper itself, for whichever feature: no version gate, its callers have theirs. */
     val shellAudioHelper: Boolean get() = shizukuReady
@@ -81,7 +89,14 @@ data class PrivilegedState(
          * [allows] only when it runs, as Shizuku's permission check needs its binder. A call that
          * throws reads as "no" for [running] and as unknown for [allows].
          */
-        fun read(sdk: Int, running: () -> Boolean, allows: () -> Boolean, rootAllowed: Boolean, rootFound: Boolean): PrivilegedState {
+        fun read(
+            sdk: Int,
+            running: () -> Boolean,
+            allows: () -> Boolean,
+            rootAllowed: Boolean,
+            rootFound: Boolean,
+            rootRefused: Boolean = false,
+        ): PrivilegedState {
             val up = runCatching(running).getOrDefault(false)
             return PrivilegedState(
                 sdk = sdk,
@@ -89,6 +104,7 @@ data class PrivilegedState(
                 shizukuPermission = if (up) runCatching(allows).getOrNull() else null,
                 rootAllowed = rootAllowed,
                 rootFound = rootFound,
+                rootRefused = rootRefused,
             )
         }
     }
