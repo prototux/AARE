@@ -83,8 +83,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -145,7 +147,10 @@ import net.prototux.aare.ui.car.DASH_GAP_STEP
 import net.prototux.aare.ui.car.DEFAULT_CARD_BORDER
 import net.prototux.aare.ui.car.DEFAULT_GUTTER_DP
 import net.prototux.aare.ui.car.DEFAULT_MIN_SIZES
+import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.ui.car.DashCard
+import net.prototux.aare.ui.car.FaceCard
+import net.prototux.aare.ui.car.LocalOwnCards
 import net.prototux.aare.ui.car.DashGeometry
 import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.DashNode
@@ -450,6 +455,16 @@ private data class RenameTarget(
  */
 @Composable
 internal fun DashLayoutPhoneEditor(settings: Settings) {
+    // The user's cards can be placed like AARE's (listed by their own names).
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) { FaceStore.load(ctx) }
+    val own by FaceStore.own.collectAsState()
+    val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { FaceCard(f.id).id to it.name } }.toMap() }
+    CompositionLocalProvider(LocalOwnCards provides ownCards) { PhoneEditor(settings) }
+}
+
+@Composable
+private fun PhoneEditor(settings: Settings) {
     val ctx = LocalContext.current
     var store by remember { mutableStateOf(DashLayoutStore.fromJson(settings.dashboardLayouts)) }
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
@@ -1310,14 +1325,14 @@ internal fun PhoneLayoutEditorContent(
             onPick = { card, side ->
                 cardPickerMode = null
                 when (mode) {
-                    CardPickerMode.CHANGE -> if (selId != null) applyTree(changeCard(tree, selId, card.id), selectLeaf = selId)
+                    CardPickerMode.CHANGE -> if (selId != null) applyTree(changeCard(tree, selId, card), selectLeaf = selId)
                     CardPickerMode.ADD -> if (selId != null) {
                         val s = side ?: defaultSide
-                        if (!canAddCard(tree, selId, card.id, contentW, contentH, gap, axis = s.axis, minSizes = DEFAULT_MIN_SIZES)) {
+                        if (!canAddCard(tree, selId, card, contentW, contentH, gap, axis = s.axis, minSizes = DEFAULT_MIN_SIZES)) {
                             feedbackMessage = tooSmallText
                         } else {
                             val beforeIds = tree.leaves().mapTo(HashSet()) { it.id }
-                            val next = addCard(tree, selId, card.id, axis = s.axis, after = s.after, widthDp = contentW, heightDp = contentH, gutterDp = gap)
+                            val next = addCard(tree, selId, card, axis = s.axis, after = s.after, widthDp = contentW, heightDp = contentH, gutterDp = gap)
                             val addedId = next.leaves().firstOrNull { it.id !in beforeIds }?.id ?: selId
                             applyTree(next, selectLeaf = addedId)
                         }
@@ -1325,7 +1340,7 @@ internal fun PhoneLayoutEditorContent(
                     CardPickerMode.ADD_COLUMN, CardPickerMode.ADD_ROW -> {
                         val axis = if (mode == CardPickerMode.ADD_COLUMN) SplitAxis.HORIZONTAL else SplitAxis.VERTICAL
                         val beforeIds = tree.leaves().mapTo(HashSet()) { it.id }
-                        val next = addEdgeCard(tree, card.id, axis)
+                        val next = addEdgeCard(tree, card, axis)
                         if (!fits(next, contentW, contentH, gap, DEFAULT_MIN_SIZES)) {
                             feedbackMessage = tooSmallText
                         } else {
@@ -1765,26 +1780,26 @@ private fun CardTray(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            DashCard.entries.forEach { card ->
+            (DashCard.entries.map { it.id } + LocalOwnCards.current.keys).forEach { cardId ->
                 var origin by remember { mutableStateOf(Offset.Zero) }
                 val onDragStartLatest by rememberUpdatedState(onDragStart)
                 val onDragLatest by rememberUpdatedState(onDrag)
                 val onDragEndLatest by rememberUpdatedState(onDragEnd)
                 val onDragCancelLatest by rememberUpdatedState(onDragCancel)
                 TrayChip(
-                    card.id,
+                    cardId,
                     Modifier
                         .onGloballyPositioned { origin = it.positionInRoot() }
-                        .alpha(if (dragging == card.id) 0.4f else 1f)
-                        .pointerInput(card.id) {
+                        .alpha(if (dragging == cardId) 0.4f else 1f)
+                        .pointerInput(cardId) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { at -> onDragStartLatest(card.id, origin + at) },
+                                onDragStart = { at -> onDragStartLatest(cardId, origin + at) },
                                 onDrag = { change, amount -> change.consume(); onDragLatest(amount) },
                                 onDragEnd = { onDragEndLatest() },
                                 onDragCancel = { onDragCancelLatest() },
                             )
                         }
-                        .clickable { onTap(card.id) },
+                        .clickable { onTap(cardId) },
                 )
             }
         }
@@ -1893,7 +1908,7 @@ private fun CardPickerDialog(
     title: String,
     /** Adding: the side to start with, and the Left / Right / Above / Below choice is shown. Null: changing a card. */
     initialSide: AddSide?,
-    onPick: (DashCard, AddSide?) -> Unit,
+    onPick: (String, AddSide?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var side by remember { mutableStateOf(initialSide) }
@@ -1919,14 +1934,14 @@ private fun CardPickerDialog(
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider()
                 }
-                DashCard.entries.forEach { card ->
+                (DashCard.entries.map { it.id } + LocalOwnCards.current.keys).forEach { cardId ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(card, side) }.padding(horizontal = 8.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(cardId, side) }.padding(horizontal = 8.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(dashCardIcon(card.id), null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(dashCardIcon(cardId), null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
-                        Text(cardLabel(card.id), style = MaterialTheme.typography.bodyLarge)
+                        Text(cardLabel(cardId), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -1953,7 +1968,8 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.VISUALIZER.id -> stringResource(R.string.dash_card_visualizer)
     DashCard.VEHICLE.id -> stringResource(R.string.dash_card_vehicle)
     DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
-    else -> cardId
+    // One of the user's cards, by its own name.
+    else -> LocalOwnCards.current[cardId] ?: cardId
 }
 
 /**

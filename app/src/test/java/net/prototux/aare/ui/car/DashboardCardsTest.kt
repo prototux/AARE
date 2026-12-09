@@ -103,4 +103,19 @@ class DashboardCardsTest {
         assertEquals(DashSlots(listOf(CALENDAR, MAP, MEDIA), 1, bigFirst = false), dashboardLayout(order, 3, mapBig = true) { true })
         assertEquals(DashSlots(listOf(MAP, MEDIA), 0, bigFirst = false), dashboardLayout(order, 3, mapBig = true) { it != CALENDAR })
     }
+
+    @Test
+    fun theUsersOwnCardsAreKeptInTheOrder() {
+        val order = DashCard.parse(listOf("map", "face:ab12", "clock", "face:ab12", "face:"))
+        assertEquals(listOf(MAP, FaceCard("ab12"), DashCard.CLOCK), order)
+        assertEquals(listOf("map", "face:ab12", "clock"), order.map(DashItem::id))
+    }
+
+    @Test
+    fun aCardNotListedKeepsItsPlaceWhenTheOthersMove() {
+        // A card of the user's whose file is gone stays in the saved order; the list moves the others around it.
+        val gone = FaceCard("gone")
+        val order = listOf(MEDIA, gone, WEATHER)
+        assertEquals(listOf(WEATHER, gone, MEDIA), order.movedAmong(order - gone, 1, -1))
+    }
 }

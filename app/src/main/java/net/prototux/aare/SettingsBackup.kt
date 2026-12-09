@@ -59,6 +59,7 @@ object SettingsBackup {
         "dashboard_cards" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
+        "clock_face" to Type.STRING,
         "dashboard_media_first" to Type.BOOLEAN, // before dashboard_cards, same
         "show_calendar" to Type.BOOLEAN, // before dashboard_cards, same
         "car_theme" to Type.STRING,

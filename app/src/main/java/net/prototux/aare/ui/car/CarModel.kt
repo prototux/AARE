@@ -13,6 +13,8 @@ import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
 import net.prototux.aare.host.PhoneAssistantShown
+import net.prototux.aare.faces.FaceNeed
+import net.prototux.aare.faces.FaceSpec
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.AareTheme
 
@@ -185,7 +187,7 @@ class CarUiState {
     /** The space between the rail's apps in dp (a setting; null = the standard one, [railGapDp]). */
     var railSpacing by mutableStateOf<Int?>(null)
     /** The dashboard's cards, in order (a setting). */
-    var dashboardCards by mutableStateOf(DashCard.DEFAULT)
+    var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
     /** The layouts made in the layout editor, per head unit (a setting). */
@@ -197,8 +199,25 @@ class CarUiState {
      * Whether the dashboard can show [card]: in the automatic card list, or in this car's chosen layout.
      * What the car fetches (weather, calendar) follows it, so a card placed only in a layout gets its data.
      */
-    fun dashboardUses(card: DashCard): Boolean =
-        card in dashboardCards || dashboardCustom && headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.any { it.cardId == card.id } } == true
+    fun dashboardUses(card: DashItem): Boolean = card.id in dashboardCardIds()
+
+    /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
+    fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
+        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { add(it.cardId) } }
+    }
+
+    /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
+    fun dashboardFaceNeeds(): Set<FaceNeed> = dashboardCardIds().flatMapTo(HashSet()) { id ->
+        when {
+            id == DashCard.CLOCK.id -> clockFace?.needs.orEmpty()
+            else -> FaceCard.of(id)?.let { faces[it.faceId]?.needs }.orEmpty()
+        }
+    }
+
+    /** The clock card's style (a setting): one of the bundled designs, or null for the plain clock. */
+    var clockFace by mutableStateOf<FaceSpec?>(null)
+    /** The user's own cards, by id; one whose file can't be read isn't here. */
+    var faces by mutableStateOf<Map<String, FaceSpec>>(emptyMap())
     /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
     var screenWidthDp by mutableStateOf(0)
     var screenHeightDp by mutableStateOf(0)

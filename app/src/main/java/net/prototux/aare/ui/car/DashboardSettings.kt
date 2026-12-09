@@ -22,24 +22,35 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import net.prototux.aare.R
 
 /**
  * The dashboard's cards, for the car's and the phone's settings: each can be shown or hidden, and
- * the shown ones moved up or down (the first gets the most room). [rowHeight] is the touch target:
- * the car's is bigger than the phone's.
+ * the shown ones moved up or down (the first gets the most room). [own]: the user's own cards, by
+ * card id with their names, listed like the others. [rowHeight] is the touch target: the car's is
+ * bigger than the phone's.
  */
 @Composable
-internal fun DashboardCardsEditor(order: List<DashCard>, rowHeight: Dp, available: List<DashCard> = DashCard.entries, onChange: (List<DashCard>) -> Unit) {
+internal fun DashboardCardsEditor(
+    order: List<DashItem>,
+    rowHeight: Dp,
+    available: List<DashCard> = DashCard.entries,
+    own: Map<String, String> = emptyMap(),
+    onChange: (List<DashItem>) -> Unit,
+) {
+    val all: List<DashItem> = available + own.keys.mapNotNull(FaceCard::of)
+    // A card saved in the order may not be listed now (its file is gone, the adapter's card): it keeps its place.
+    val listed = order.filter { it in all }
     Column {
         Text(stringResource(R.string.dash_cards_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.dash_cards_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // The shown cards in their order, then the hidden ones.
-        (order.filter { it in available } + available.filter { it !in order }).forEach { card ->
-            val i = order.indexOf(card)
+        (listed + all.filter { it !in order }).forEach { card ->
+            val i = listed.indexOf(card)
             val shown = i >= 0
             // The last shown card can't be hidden: an empty dashboard is no use.
-            val canToggle = !(shown && order.size == 1)
+            val canToggle = !(shown && listed.size == 1)
             Row(Modifier.fillMaxWidth().heightIn(min = rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).heightIn(min = rowHeight)
@@ -50,13 +61,14 @@ internal fun DashboardCardsEditor(order: List<DashCard>, rowHeight: Dp, availabl
                     // the knob focus highlight, see the allowlist in CarScreenReachabilityCheckTest.
                     Checkbox(checked = shown, onCheckedChange = null, enabled = canToggle)
                     Spacer(Modifier.width(12.dp))
-                    Text(stringResource(card.label), style = MaterialTheme.typography.bodyLarge)
+                    Text(own[card.id] ?: (card as? DashCard)?.let { stringResource(it.label) }.orEmpty(), style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (shown) {
-                    IconButton(onClick = { onChange(order.movedBy(i, -1)) }, enabled = i > 0, modifier = Modifier.size(rowHeight)) {
+                    IconButton(onClick = { onChange(order.movedAmong(listed, i, -1)) }, enabled = i > 0, modifier = Modifier.size(rowHeight)) {
                         Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.common_up))
                     }
-                    IconButton(onClick = { onChange(order.movedBy(i, 1)) }, enabled = i < order.lastIndex, modifier = Modifier.size(rowHeight)) {
+                    IconButton(onClick = { onChange(order.movedAmong(listed, i, 1)) }, enabled = i < listed.lastIndex, modifier = Modifier.size(rowHeight)) {
                         Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.common_down))
                     }
                 }

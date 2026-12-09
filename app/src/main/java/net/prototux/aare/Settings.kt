@@ -339,6 +339,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_map_big", false)
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
+    /** The clock card's style: [net.prototux.aare.faces.FaceStore.PLAIN_CLOCK] or one of the bundled designs. */
+    var clockFace: String
+        get() = prefs.getString("clock_face", null) ?: net.prototux.aare.faces.FaceStore.PLAIN_CLOCK
+        set(v) = prefs.edit { putString("clock_face", v) }
+
     /**
      * The dashboard layouts made in the layout editor, per remembered head unit (`DashLayoutStore`
      * as JSON). Without one, a head unit gets the automatic layout from [dashboardCards].
