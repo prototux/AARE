@@ -789,6 +789,21 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             Text(stringResource(R.string.setup_trusted_head_units_hint),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (pins.isEmpty()) Text(stringResource(R.string.setup_trusted_head_units_empty), style = MaterialTheme.typography.bodyMedium)
+            // The trusted head unit "Forget" was pressed for (its key), asked about first.
+            var forgettingPin by remember { mutableStateOf<String?>(null) }
+            forgettingPin?.let { key ->
+                AlertDialog(
+                    onDismissRequest = { forgettingPin = null },
+                    title = { Text(stringResource(R.string.setup_forget_car_title, headUnitLabel(ctx, key))) },
+                    text = { Text(stringResource(R.string.setup_forget_trusted_body)) },
+                    confirmButton = {
+                        TextButton(onClick = { pinned.forget(key); pins = pinned.all; forgettingPin = null }) {
+                            Text(stringResource(R.string.setup_action_forget))
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { forgettingPin = null }) { Text(stringResource(R.string.common_cancel)) } },
+                )
+            }
             pins.entries.sortedBy { it.key }.forEach { (key, shas) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -797,7 +812,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                         val fpTemplate = stringResource(R.string.setup_sha256_fingerprint)
                         Text(shas.joinToString { fpTemplate.format(it.take(16)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { pinned.forget(key); pins = pinned.all }) { Text(stringResource(R.string.setup_action_forget)) }
+                    TextButton(onClick = { forgettingPin = key }) { Text(stringResource(R.string.setup_action_forget)) }
                 }
             }
         }

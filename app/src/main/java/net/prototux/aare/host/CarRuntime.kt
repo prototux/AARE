@@ -63,6 +63,7 @@ import net.prototux.aare.player.VideosScreen
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
+import net.prototux.aare.ui.car.HISTORY_MAX
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarCall
 import net.prototux.aare.ui.car.CarLayout
@@ -901,7 +902,7 @@ class CarRuntime(
     /** Keeps a notification (a message) for the notification centre. */
     fun remember(title: String, text: String, icon: Bitmap?, actions: List<Pair<String, () -> Unit>>, open: (() -> Unit)? = null) {
         ui.history.add(0, CarNotice("h${++noticeSeq}", title, text, icon, actions, open = open))
-        while (ui.history.size > 30) ui.history.removeAt(ui.history.lastIndex)
+        while (ui.history.size > HISTORY_MAX) ui.history.removeAt(ui.history.lastIndex)
         if ((ui.screen as? CarScreen.App)?.appId != NOTIFICATIONS_ID) ui.unseen++
     }
 
