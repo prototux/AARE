@@ -1,17 +1,12 @@
 package net.prototux.aare.transport.wireless
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.ServiceConnection
 import android.content.SharedPreferences
 import android.os.Build
-import android.os.IBinder
-import net.prototux.aare.BuildConfig
 import net.prototux.aare.aap.AapLog
+import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.Privileged
-import rikka.shizuku.Shizuku
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import net.prototux.aare.privileged.ShizukuHelper
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -127,44 +122,25 @@ internal object ShellWifi {
         context.applicationContext.getSharedPreferences("shell_wifi", Context.MODE_PRIVATE)
 
     /** A bound [ShellWifiService]. */
-    private class Helper(val service: IShellWifi, private val args: Shizuku.UserServiceArgs, private val connection: Connection) {
-        fun unbind() {
-            runCatching { Shizuku.unbindUserService(args, connection, true) }
-        }
+    private class Helper(val service: IShellWifi, private val binding: HelperBinding<IShellWifi>) {
+        fun unbind() = binding.release()
 
         companion object {
             fun bind(context: Context, log: AapLog): Helper? {
-                val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellWifiService::class.java.name))
-                    .daemon(false).processNameSuffix("wifi").debuggable(BuildConfig.DEBUG).version(BuildConfig.VERSION_CODE)
-                val connection = Connection()
-                runCatching { Shizuku.bindUserService(args, connection) }.onFailure {
-                    log.w("wireless: can't start the Shizuku Wi-Fi helper", it)
-                    return null
-                }
-                val service = connection.await()
+                val args = ShizukuHelper.args(context, ShellWifiService::class.java, "wifi")
+                val binding = HelperBinding(ShizukuHelper(args, IShellWifi.Stub::asInterface, remove = true))
+                val service = binding.connect(5_000)
                 if (service == null) {
+                    binding.bindError?.let {
+                        log.w("wireless: can't start the Shizuku Wi-Fi helper", it)
+                        return null
+                    }
                     log.w("wireless: the Shizuku Wi-Fi helper didn't start; Android will ask to approve the network")
-                    runCatching { Shizuku.unbindUserService(args, connection, true) }
+                    binding.release()
                     return null
                 }
-                return Helper(service, args, connection)
+                return Helper(service, binding)
             }
         }
-    }
-
-    private class Connection : ServiceConnection {
-        private val bound = CountDownLatch(1)
-        @Volatile private var service: IShellWifi? = null
-
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            service = binder?.takeIf { it.pingBinder() }?.let(IShellWifi.Stub::asInterface)
-            bound.countDown()
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            service = null
-        }
-
-        fun await(): IShellWifi? = if (bound.await(5, TimeUnit.SECONDS)) service else null
     }
 }
