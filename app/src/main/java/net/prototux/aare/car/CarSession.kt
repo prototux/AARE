@@ -1265,7 +1265,14 @@ class CarSession(
                     else -> PolicySource(context, RootAudio, usages, rate, ch, captureVolume())
                 }
             }
-            CaptureMethod.SHIZUKU -> OutputSource(context, if (Privileged.now(context).audioRoot) RootAudio else ShellAudio, rate, ch)
+            CaptureMethod.SHIZUKU -> {
+                // Shizuku when root is refused, or root's own method already failed here.
+                val helper = when (CaptureOrder.mixedHelper(CaptureMethods.env(context, p != null), failedCapture)) {
+                    CaptureOrder.MixedHelper.ROOT -> RootAudio
+                    else -> ShellAudio
+                }
+                OutputSource(context, helper, rate, ch)
+            }
             CaptureMethod.PLAYBACK_CAPTURE -> PlaybackCaptureSource(p ?: return, rate, ch)
         }
         DiagLog.add(if (guidance) "car audio, navigation channel (${rate} Hz, $ch ch): ${method.label}" else "car audio: ${method.label}")
