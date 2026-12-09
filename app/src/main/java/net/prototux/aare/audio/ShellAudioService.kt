@@ -277,11 +277,11 @@ internal fun dropRootToShell() {
 }
 
 /**
- * Makes this app_process (the root helper, run as the shell) report `com.android.shell` as its
- * application, the way scrcpy does: what Android builds without a context of ours (the audio
+ * Makes this helper process (root's or Shizuku's, run as the shell) report `com.android.shell` as
+ * its application, the way scrcpy does: what Android builds without a context of ours (the audio
  * policy's recorder, AttributionSource.myAttributionSource) takes the process's package, otherwise
- * the system context's "android", which Android 16's audio server refuses for the shell uid
- * ("invalid attr ... uid: 2000 ... packageName: android"). Shizuku's process is the shell's already.
+ * "android" (root's) or AARE's (Shizuku's), which Android 16's audio server refuses for the shell
+ * uid ("invalid attr ... uid: 2000 ... packageName: ...").
  */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
 internal fun actAsShellApp(systemContext: Context) {

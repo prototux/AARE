@@ -62,6 +62,7 @@ import net.prototux.aare.media.MediaHub
 import net.prototux.aare.transport.LocalSocketTransport
 import net.prototux.aare.transport.TcpServer
 import net.prototux.aare.transport.UsbAccessoryTransport
+import net.prototux.aare.transport.UsbPeerKey
 import net.prototux.aare.transport.UsbReattach
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.aap.wireless.WifiCredentials
@@ -605,12 +606,9 @@ class ProjectionService : Service() {
         }, 120_000)
     }
 
-    /**
-     * What a trusted certificate is keyed on for USB: the accessory strings the head unit reports.
-     * The head unit chooses them, so a new certificate under a known key still needs the user's Trust.
-     */
+    /** What a trusted certificate is keyed on for USB: see [UsbPeerKey]. */
     private fun usbPeerKey(accessory: UsbAccessory) =
-        "usb:${accessory.manufacturer}|${accessory.model}|${runCatching { accessory.serial }.getOrNull().orEmpty()}"
+        UsbPeerKey.of(accessory.manufacturer, accessory.model, runCatching { accessory.serial }.getOrNull())
 
     /**
      * [trustOnFirstUse] only for wireless, where the head unit was bonded over Bluetooth by the user:
