@@ -2368,10 +2368,10 @@ private fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
 
 private const val CAR_BUTTON_DEFAULT = "default"
 
-/** Lets the user remap a key the car has sent (CarSession.onKey) to one of AARE's own actions. */
 /**
- * The Bluetooth LE knob (knob.BleKnob), for head units without one: find it, pick it, forget it.
- * AARE connects to the one picked while it projects.
+ * The Bluetooth LE knob (knob.BleKnob), for head units without one: find it, pick it (which
+ * pairs with it, as AARE only connects to a paired knob), forget it. AARE connects to the one
+ * picked while it projects.
  */
 @Composable
 private fun BleKnobCard(settings: Settings) {
@@ -2379,6 +2379,9 @@ private fun BleKnobCard(settings: Settings) {
     var address by remember { mutableStateOf(settings.bleKnobAddress) }
     var name by remember { mutableStateOf(settings.bleKnobName) }
     val connected by net.prototux.aare.knob.BleKnob.connected.collectAsState()
+    var bonded by remember(address) { mutableStateOf(address?.let { net.prototux.aare.knob.BleKnob.bonded(ctx, it) } ?: false) }
+    var pairing by remember { mutableStateOf<net.prototux.aare.knob.BleKnobPairing?>(null) }
+    var pairFailed by remember { mutableStateOf(false) }
     var scanner by remember { mutableStateOf<net.prototux.aare.knob.BleKnobScanner?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -2390,45 +2393,83 @@ private fun BleKnobCard(settings: Settings) {
             onDone = { started -> scanning = false; if (!started) failed = true },
         ).also { it.start() }
     }
+    // Saved once it's paired: AARE takes no events from an unpaired knob.
+    fun pair(a: String, n: String?) {
+        pairFailed = false
+        pairing = net.prototux.aare.knob.BleKnobPairing(ctx, a) { ok ->
+            pairing = null
+            if (ok) {
+                settings.bleKnobAddress = a; settings.bleKnobName = n; address = a; name = n; bonded = true
+            } else {
+                pairFailed = true
+            }
+        }.also { it.start() }
+    }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.all { it }) scan() else failed = true
     }
-    DisposableEffect(Unit) { onDispose { scanner?.stop() } }
+    DisposableEffect(Unit) { onDispose { scanner?.stop(); pairing?.cancel() } }
+    // Paired some other way meanwhile (the knob asked, Android's own dialog): told by its connection.
+    LaunchedEffect(connected, address) {
+        address?.let { bonded = net.prototux.aare.knob.BleKnob.bonded(ctx, it) }
+        if (bonded) pairFailed = false
+    }
     Section(stringResource(R.string.ble_knob_title)) {
         Text(stringResource(R.string.ble_knob_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         address?.let { a ->
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.ble_knob_paired, name ?: a, a), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(if (connected) R.string.ble_knob_connected else R.string.ble_knob_not_connected),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ble_knob_picked, name ?: a, a), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(when {
+                    !bonded -> R.string.ble_knob_not_bonded
+                    connected -> R.string.ble_knob_connected
+                    else -> R.string.ble_knob_not_connected
+                }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.ble_knob_buttons_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-            TextButton(onClick = {
-                settings.bleKnobAddress = null; settings.bleKnobName = null; address = null; name = null
-            }) { Text(stringResource(R.string.ble_knob_forget)) }
+            Row {
+                // Paired again by its address: while AARE is connected to it, it doesn't advertise,
+                // so Find knob wouldn't list it.
+                if (!bonded) {
+                    TextButton(enabled = pairing == null, onClick = { pair(a, name) }) { Text(stringResource(R.string.ble_knob_pair)) }
+                }
+                TextButton(onClick = {
+                    settings.bleKnobAddress = null; settings.bleKnobName = null; address = null; name = null
+                }) { Text(stringResource(R.string.ble_knob_forget)) }
+            }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(enabled = !scanning, onClick = {
+        OutlinedButton(enabled = !scanning && pairing == null, onClick = {
+            pairFailed = false
             if (net.prototux.aare.knob.BleKnobScanner.permitted(ctx)) scan()
             else permissions.launch(net.prototux.aare.knob.BleKnobScanner.permissions())
-        }) { Text(stringResource(if (scanning) R.string.ble_knob_scanning else R.string.ble_knob_scan)) }
+        }) {
+            Text(stringResource(when {
+                pairing != null -> R.string.ble_knob_pairing
+                scanning -> R.string.ble_knob_scanning
+                else -> R.string.ble_knob_scan
+            }))
+        }
         found.forEach { (a, n) ->
             Row(Modifier.fillMaxWidth().clickable {
                 scanner?.stop()
-                settings.bleKnobAddress = a; settings.bleKnobName = n; address = a; name = n
                 found.clear()
+                pair(a, n)
             }.padding(vertical = 10.dp)) {
                 Text("${n ?: a}  ·  $a", style = MaterialTheme.typography.bodyLarge)
             }
         }
+        if (pairFailed) {
+            Text(stringResource(R.string.ble_knob_pair_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
         if (failed) {
             Text(stringResource(R.string.ble_knob_scan_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        } else if (!scanning && scanner != null && found.isEmpty() && address == null) {
+        } else if (!scanning && scanner != null && found.isEmpty() && address == null && pairing == null && !pairFailed) {
             Text(stringResource(R.string.ble_knob_none_found), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+/** Lets the user remap a key the car has sent (CarSession.onKey) to one of AARE's own actions. */
 @Composable
 private fun CarButtonsCard(settings: Settings) {
     val seen = remember { settings.carKeysSeen }

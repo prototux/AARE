@@ -112,19 +112,32 @@ static const char* EVENTS_UUID = "c8afb5f6-c58b-4469-9810-add7b2990256";
 
 static NimBLECharacteristic* events = nullptr;
 static volatile bool connected = false;
+static volatile bool secured = false;  // the link is encrypted with a bonded phone's key
 
 static void led(bool on) { digitalWrite(LED, on == LED_ON_LOW ? LOW : HIGH); }
 
 class ServerCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer* server, NimBLEConnInfo& info) override {
     connected = true;
-    led(true);
     // A short interval (7.5-15 ms): turns show at once.
     server->updateConnParams(info.getConnHandle(), 6, 12, 0, 200);
-    Serial.printf("connected: %s\n", info.getAddress().toString().c_str());
+    Serial.printf("connected: %s, encrypting\n", info.getAddress().toString().c_str());
+    // Ask for encryption at once: a paired phone uses its key, a new one is asked to pair.
+    NimBLEDevice::startSecurity(info.getConnHandle());
+  }
+  void onAuthenticationComplete(NimBLEConnInfo& info) override {
+    if (!info.isEncrypted()) {
+      // Not disconnecting: the phone can pair over this same connection (Pair in AARE).
+      Serial.println("not encrypted (not paired yet?): sending nothing");
+      return;
+    }
+    secured = true;
+    led(true);
+    Serial.printf("encrypted%s: sending\n", info.isBonded() ? ", paired" : "");
   }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override {
     connected = false;
+    secured = false;
     led(false);
     Serial.printf("disconnected (reason %d), advertising again\n", reason);
     NimBLEDevice::startAdvertising();
@@ -132,8 +145,8 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 };
 
 static void send(uint8_t kind, uint32_t value) {
-  if (!connected) {
-    Serial.println("  (not connected, not sent)");
+  if (!secured) {
+    Serial.println(connected ? "  (not encrypted yet, not sent)" : "  (not connected, not sent)");
     return;
   }
   uint8_t packet[4] = {kind, (uint8_t)value, (uint8_t)(value >> 8), (uint8_t)(value >> 16)};
@@ -258,7 +271,7 @@ static void readEncoders() {
 static void help() {
   Serial.println();
   Serial.printf("AARE knob \"%s\" (%s): %s\n", NAME, NimBLEDevice::getAddress().toString().c_str(),
-                connected ? "connected" : "waiting for the phone");
+                secured ? "connected" : connected ? "connected, not encrypted yet" : "waiting for the phone");
   // The wheel first, on its own line: it's what gets used most.
   char left = 0, right = 0;
   for (size_t i = 0; i < COUNT(SERIAL_KEYS); i++) {
@@ -340,10 +353,15 @@ void setup() {
   }
 
   NimBLEDevice::init(NAME);
+  // Pairing with no code ("Just Works": a knob has no screen to show one), bonded, so the phone
+  // keeps the key and every later connection is encrypted with it; LE Secure Connections.
+  NimBLEDevice::setSecurityAuth(true, false, true);
+  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
   NimBLEServer* server = NimBLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks());
   NimBLEService* service = server->createService(SERVICE_UUID);
-  events = service->createCharacteristic(EVENTS_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
+  events = service->createCharacteristic(EVENTS_UUID,
+      NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::NOTIFY);  // encrypted only
 
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
   adv->setName(NAME);
