@@ -273,10 +273,7 @@ class ProjectionService : Service() {
             log("wireless: ${denied.name.ifBlank { address }} doesn't do wireless Android Auto (vehicles.json), not connecting")
             return
         }
-        // An aftermarket screen that names its Wi-Fi anew each time (vehicles.json `changingWifi`, or
-        // the car's "Car quirks" page): known before the session from who it said it was last time.
-        val changingWifi = VehicleOverrides.effective(known.get(address)?.let { VehicleOverrides.forHeadUnit(this, it) }, quirks)
-            ?.changingWifi == true
+        val changingWifi = changingWifi(address)
         if (changingWifi) log("wireless: this car names its Wi-Fi anew each time: waiting for it in a scan, retrying longer while it is connected")
         val name = runCatching { device.name }.getOrNull()
         val handshake = wirelessHandshake(address)
@@ -387,6 +384,17 @@ class ProjectionService : Service() {
     }
 
     /**
+     * Whether the car at [address] is an aftermarket screen that names its Wi-Fi anew each time
+     * (vehicles.json `changingWifi`, or its "Car quirks" page): known before the session from who
+     * it said it was last time.
+     */
+    private fun changingWifi(address: String): Boolean {
+        val known = KnownHeadUnits(this)
+        return VehicleOverrides.effective(known.get(address)?.let { VehicleOverrides.forHeadUnit(this, it) }, known.quirks(address))
+            ?.changingWifi == true
+    }
+
+    /**
      * Whether a wireless session to [address] that ended ([linkDropped] says how) should be
      * reconnected, or a reconnect series go on. See [WirelessReconnect].
      */
@@ -423,6 +431,13 @@ class ProjectionService : Service() {
                 updateNotification(status)
                 delay(wait)
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
+                // A changingWifi screen keeps its Bluetooth up while it's on: with none, it was switched
+                // off (the disconnect may have come before the watch started), and an attempt would
+                // only go through its Bluetooth timeouts. Other cars and adapters may drop Bluetooth
+                // once Wi-Fi is up and still reconnect, so they're dialled as before.
+                if (session == null && changingWifi(address) && !carBluetoothConnected(address)) {
+                    endReconnecting("the car's Bluetooth is not connected"); return@launch
+                }
                 if (session == null) {
                     connectWireless(address, retryWhenNotReady = false)
                     wirelessJob?.join()
@@ -432,6 +447,11 @@ class ProjectionService : Service() {
             endReconnecting("no link after ${WirelessReconnect.ATTEMPTS} attempts")
         }
     }
+
+    /** Whether the car at [address] has a Bluetooth link now ([WirelessConnector.isConnected]). */
+    private fun carBluetoothConnected(address: String): Boolean = runCatching {
+        getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
+    }.getOrNull()?.let(WirelessConnector::isConnected) ?: false
 
     /** Ends a reconnect series (or the watch of a session not reconnected); [why] is logged if there was one. */
     private fun endReconnecting(why: String?) {
@@ -460,8 +480,16 @@ class ProjectionService : Service() {
                 val device = IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
                 if (destroyed || device?.address?.equals(address, ignoreCase = true) != true) return
                 bluetoothDownAt = SystemClock.elapsedRealtime()
+                if (reconnectJob?.isActive != true || session != null) return
                 // Waiting for the next attempt: stop now. An attempt under way fails by itself, and the next is not made.
-                if (reconnectJob?.isActive == true && wirelessJob?.isActive != true && session == null) endReconnecting("the car's Bluetooth disconnected")
+                if (wirelessJob?.isActive != true) { endReconnecting("the car's Bluetooth disconnected"); return }
+                // A changingWifi screen switched off (ignition off): its attempt would only go through
+                // a minute of Bluetooth timeouts, with "reconnecting" up all along. Stop it too.
+                if (changingWifi(address)) {
+                    log("wireless: the car's Bluetooth disconnected, cancelling the reconnect attempt")
+                    wirelessJob?.cancel()
+                    endReconnecting("the car's Bluetooth disconnected")
+                }
             }
         }
         // Sent by the Bluetooth stack, which is not our uid: exported.
