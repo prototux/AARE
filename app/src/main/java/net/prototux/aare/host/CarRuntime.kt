@@ -351,6 +351,7 @@ class CarRuntime(
     private val clusterConnections = HashMap<String, CarAppConnection>()
 
     fun clusterConnection(nav: CarAppEntry): CarAppConnection? {
+        if (stopped) return null // see connection()
         clusterConnections[nav.id]?.let { return it }
         // Some versions of some apps get no cluster session (AppQuirks.CLUSTER_DISABLED).
         val info = carApps[nav.id]?.takeIf {
@@ -837,6 +838,9 @@ class CarRuntime(
 
     /** The connection for a car app entry, created on first use. */
     fun connection(id: String): CarAppConnection? {
+        // The car has gone: the screen, still drawn for a moment, can ask for its map again. A
+        // connection made now is never released, and kept the app (and its GPS) running for hours.
+        if (stopped) { DiagLog.add("car apps: $id asked for after the car left; not started"); return null }
         finished.remove(id)
         connections[id]?.let { return it }
         val info = carApps[id] ?: return null
