@@ -70,6 +70,12 @@ internal data class ResolvedDashLayout(
  */
 internal data class DashLayoutStore(
     val entries: Map<HeadUnitKey, HeadUnitLayouts> = emptyMap(),
+    /**
+     * The setting holds layouts from a newer app (a backup restored into this one): they read as
+     * none, and nothing is saved over them on its own ([rememberContentSize]). Only the user
+     * saving a layout in an editor replaces them.
+     */
+    val fromNewerVersion: Boolean = false,
 ) {
     /** All remembered head units (including ones with no custom layouts yet), in insertion order. */
     fun knownHeadUnits(): List<HeadUnitKey> = entries.keys.toList()
@@ -100,7 +106,7 @@ internal data class DashLayoutStore(
      * store unchanged when nothing changed, so the caller can skip saving.
      */
     fun rememberContentSize(key: HeadUnitKey, widthDp: Int, heightDp: Int): DashLayoutStore {
-        if (widthDp <= 0 || heightDp <= 0) return this
+        if (widthDp <= 0 || heightDp <= 0 || fromNewerVersion) return this
         val known = rememberHeadUnit(key)
         val current = known.entries[key] ?: return this
         if (current.contentWidthDp == widthDp && current.contentHeightDp == heightDp) return known
@@ -268,6 +274,7 @@ internal data class DashLayoutStore(
             if (raw.isNullOrBlank()) return DashLayoutStore()
             val root = runCatching { JSONObject(raw) }.getOrNull() ?: return DashLayoutStore()
             val version = root.optInt("v", -1)
+            if (version > FORMAT_VERSION) return DashLayoutStore(fromNewerVersion = true)
             if (version != FORMAT_VERSION) return DashLayoutStore()
             val hus = root.optJSONArray("hus") ?: return DashLayoutStore()
 

@@ -813,11 +813,12 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
     val np = state.nowPlaying
     val media = state.app(np?.appId ?: state.activeMediaAppId)
     Card(modifier, onClick = { media?.let(actions::openApp) ?: actions.openLauncher() }) { BoxWithConstraints(Modifier.fillMaxSize()) {
-        // A narrow card (a saved layout): less padding, smaller art and buttons, so three always fit.
+        // A narrow card (a saved layout): less padding and smaller art. The buttons keep their full
+        // size: without room for three, only play/pause shows.
         val narrow = LocalDashFit.current && !compact && maxWidth < 280.dp
         val pad = if (narrow) 14.dp else 24.dp
         val touch = LocalCarDimens.current.touchTarget
-        val buttonSize = if (LocalDashFit.current) minOf(touch, (maxWidth - pad * 2) / 3) else touch
+        val skips = !LocalDashFit.current || mediaSkipsFit(maxWidth - pad * 2, touch)
         if (np?.art != null && !compact) {
             Image(np.art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.35f)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer))))
@@ -863,7 +864,7 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                     )
                     Spacer(Modifier.height(if (narrow) 8.dp else 12.dp))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { MediaButtons(np, actions, buttonSize) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { MediaButtons(np, actions, skips = skips) }
             }
         }
     } }
@@ -882,11 +883,14 @@ private fun Art(np: NowPlaying?, sizeDp: Int) {
 }
 
 @Composable
-private fun MediaButtons(np: NowPlaying?, actions: CarActions, size: Dp = LocalCarDimens.current.touchTarget) {
-    RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false, size = size) { actions.mediaPrevious() }
-    RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true, size = size) { actions.mediaPlayPause() }
-    RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false, size = size) { actions.mediaNext() }
+private fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean = true) {
+    if (skips) RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
+    RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true) { actions.mediaPlayPause() }
+    if (skips) RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false) { actions.mediaNext() }
 }
+
+/** Whether previous, play/pause and next all fit across [width] at full touch size [touch]; else only play/pause shows. */
+internal fun mediaSkipsFit(width: Dp, touch: Dp): Boolean = width >= touch * 3
 
 @Composable
 fun RoundIcon(icon: ImageVector, label: String, filled: Boolean, size: Dp = LocalCarDimens.current.touchTarget, onClick: () -> Unit) {

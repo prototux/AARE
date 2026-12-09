@@ -3,6 +3,7 @@ package net.prototux.aare.ui.car
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -656,11 +657,22 @@ class DashLayoutTest {
     }
 
     @Test
+    fun layoutsFromANewerVersionAreNeverSavedOverOnTheirOwn() {
+        // A backup from a newer app: its layouts read as none, and recording the screen size
+        // (which saves the store) leaves the setting alone.
+        val newer = DashLayoutStore.fromJson("""{"v":2,"hus":[{"hu":"Mazda","w":1700,"h":640,"layouts":[]}]}""")
+        assertTrue(newer.fromNewerVersion)
+        assertTrue(newer.entries.isEmpty())
+        val key = HeadUnitKey("Mazda", 1700, 640)
+        assertSame(newer, newer.rememberContentSize(key, 1500, 600))
+    }
+
+    @Test
     fun fromJsonHandlesGarbageUnsupportedVersionsCorruptEntriesAndDuplicateLeafIds() {
         assertEquals(DashLayoutStore(), DashLayoutStore.fromJson(null))
         assertEquals(DashLayoutStore(), DashLayoutStore.fromJson(""))
         assertEquals(DashLayoutStore(), DashLayoutStore.fromJson("not json at all {{{"))
-        assertEquals(DashLayoutStore(), DashLayoutStore.fromJson("""{"v":99,"hus":[]}"""))
+        assertEquals(DashLayoutStore(fromNewerVersion = true), DashLayoutStore.fromJson("""{"v":99,"hus":[]}"""))
         assertEquals(DashLayoutStore(), DashLayoutStore.fromJson("""{"hus":[]}"""))
 
         // Mix of corrupt and valid entries: corrupt ones are skipped, valid ones load,

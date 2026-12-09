@@ -159,7 +159,7 @@ left, and the last card can't be hidden.
 
 This used to say "no free placement or sizes", because car screens range from 800×480 to 2560×720
 and portrait, and one arrangement can't suit them all. Saved layouts answer that by belonging to one
-screen: Android Auto lets you keep several layouts and switch between them, and AARE now can too.
+screen: several layouts per car, to switch between.
 
 - A layout is a split tree (`DashNode`: rows and columns of cards, each split with its weights), made
   in the layout editor on the car (Settings, *Personalize layout*): resize by dragging a divider (or
@@ -174,7 +174,14 @@ screen: Android Auto lets you keep several layouts and switch between them, and 
   falls back to the automatic one rather than drawing cards too small to use. A malformed setting
   never throws: it reads as no layout.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
-  automatic layout the cards keep their fixed sizes.
+  automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
+  a media card too narrow for previous, play/pause and next shows play/pause alone.
+- **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
+  version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
+  read and write it; a change that older apps can't read gets a new version. A setting without a
+  version, or with an older one, reads as no layouts. One from a newer version also reads as none,
+  and is never saved over on its own (`fromNewerVersion`): restoring a newer backup into this app
+  keeps those layouts for the newer one. Only the user saving a layout in an editor replaces them.
 - The editor works with the knob (every control is `carClickable`; the knob steps through the
   editor's controls only, `CarKnobCapture`) and is closed while driving without Passenger mode.
 
