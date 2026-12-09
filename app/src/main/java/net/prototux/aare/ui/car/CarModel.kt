@@ -178,6 +178,9 @@ class CarUiState {
     var phoneCardsShown by mutableIntStateOf(0)
     /** The dashboard shows the layout editor. */
     var editingLayout by mutableStateOf(false)
+
+    /** The dashboard's layout picker is open (Home on the dashboard), see DashLayoutSwitch. */
+    var layoutPickerOpen by mutableStateOf(false)
     /** Set by the layout editor while it's open: Back first closes what's open in it (true if it did). */
     var layoutEditorBack: (() -> Boolean)? = null
     /** The weather next to the clock (a setting; the weather card is one of [dashboardCards]). */
@@ -257,6 +260,8 @@ interface CarActions {
     fun runHomeAction(id: String)
     /** Save the dashboard layouts (the layout editor, and the dashboard's size for the phone's editor). */
     fun saveDashLayouts(json: String) {}
+    /** Shows saved layout [layoutId] on the dashboard, or the automatic one for null. */
+    fun switchDashLayout(layoutId: String?) {}
     /** Play this track of [CarUiState.mediaQueue]. */
     fun mediaSkipTo(track: QueueTrack) {}
 }

@@ -19,6 +19,8 @@ enum class CarKeyAction(val id: String, @StringRes val labelRes: Int) {
     OPEN_NAVIGATION("open_navigation", R.string.setup_car_action_open_navigation),
     OPEN_MEDIA("open_media", R.string.setup_car_action_open_media),
     OPEN_PHONE("open_phone", R.string.setup_car_action_open_phone),
+    /** The dashboard's next saved layout (Automatic among them), see the dashboard's layout switch. */
+    NEXT_LAYOUT("next_layout", R.string.setup_car_action_next_layout),
     NOTHING("nothing", R.string.setup_car_action_nothing),
     ;
 

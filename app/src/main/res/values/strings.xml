@@ -357,6 +357,9 @@
     <string name="dash_layout_personalize_hint">Resize, add, remove and swap the dashboard\'s cards, saved for this car</string>
     <string name="dash_layout_personalize_parked">When parked, or with Passenger mode on</string>
     <string name="dash_layout_automatic">Automatic</string>
+    <string name="dash_layout_switch">Dashboard layout</string>
+    <string name="dash_layout_favorite">Star</string>
+    <string name="dash_layout_unfavorite">Starred</string>
     <string name="dash_layout_name">Layout %1$d</string>
     <string name="dash_layout_new">New</string>
     <string name="dash_layout_delete">Delete</string>
@@ -456,6 +459,7 @@
     <string name="setup_car_action_open_navigation">Open navigation app</string>
     <string name="setup_car_action_open_media">Open media app</string>
     <string name="setup_car_action_open_phone">Open phone app</string>
+    <string name="setup_car_action_next_layout">Next dashboard layout</string>
     <string name="setup_car_action_nothing">Nothing</string>
     <string name="setup_car_key_up">Up</string>
     <string name="setup_car_key_down">Down</string>

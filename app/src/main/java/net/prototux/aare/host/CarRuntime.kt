@@ -1003,6 +1003,16 @@ class CarRuntime(
             ui.dashLayouts = DashLayoutStore.fromJson(json)
             settings.dashboardLayouts = json
         }
+        override fun switchDashLayout(layoutId: String?) {
+            val key = ui.headUnitKey ?: return
+            val store = ui.dashLayouts.selectLayout(key, layoutId)
+            if (store !== ui.dashLayouts) saveDashLayouts(store.toJson())
+            // A saved layout shows only with the dashboard set to Custom.
+            if (layoutId != null && !ui.dashboardCustom) {
+                settings.dashboardCustom = true
+                ui.dashboardCustom = true
+            }
+        }
 
         override fun openBeside(app: CarAppEntry) {
             val primaryId = (ui.screen as? CarScreen.App)?.appId

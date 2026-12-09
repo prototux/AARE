@@ -175,6 +175,12 @@ screen: several layouts per car, to switch between.
 - A saved layout that no longer fits (a card below `DISPLAY_MIN_SIZES`, the screen got smaller)
   falls back to the automatic one rather than drawing cards too small to use. A malformed setting
   never throws: it reads as no layout.
+- Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
+  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic and the layouts
+  starred in the editor, or every saved one while none is starred. No rail button: the rail stays
+  as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
+  wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
+  no dashboard, so neither there.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
   a media card too narrow for previous, play/pause and next shows play/pause alone.
