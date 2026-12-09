@@ -1028,6 +1028,8 @@ class CarRuntime(
      */
     fun assistant() {
         onAssistant?.invoke()
+        // Before the assistant's bar or screen: one that isn't a message opens full screen, before the mic.
+        makeWayForVoice()
         // A press while the assistant is on stops it, like Back (unless the chosen style is the red
         // stop with the voice button asking again): the assistant opened on the car screen closes, the
         // assistant bar closes and its app loses the car's microphone.
@@ -1110,6 +1112,34 @@ class CarRuntime(
      * knob press leave it. It holds the focus and keeps the knob's turns and the D-pad, so they
      * can't move the focus on the screen hidden under it. Leaving the screen it was opened from closes it.
      */
+    private val afterVoice = FullScreenAfterVoice<CarScreen>()
+    /** A phone app records for a voice input (CarSession). */
+    private var micVoice by mutableStateOf(false)
+
+    /** A voice input starts: the full-screen visualizer makes way, and comes back after (see [FullScreenAfterVoice]). Main thread. */
+    private fun makeWayForVoice() {
+        afterVoice.begin(if (media.fullScreen) ui.screen else null, android.os.SystemClock.uptimeMillis())
+        media.exitFullScreen()
+    }
+
+    /** A phone app started recording (the assistant, voice typing). Main thread. */
+    fun voiceStarted() { makeWayForVoice(); micVoice = true }
+
+    /** The recording is done. Main thread. */
+    fun voiceEnded() { micVoice = false }
+
+    /** A call took over from the voice input: the full screen stays closed. Main thread. */
+    fun voiceCancelled() = afterVoice.cancel()
+
+    @Composable
+    private fun FullScreenAfterVoiceEffect() {
+        val playing = media.playback.collectAsState().value?.playing == true
+        val active = micVoice || ui.assistantAppId != null || ui.assistantStandalonePkg != null
+        LaunchedEffect(ui.screen, playing, active) {
+            if (afterVoice.shouldReopen(ui.screen, playing, active, android.os.SystemClock.uptimeMillis())) media.enterFullScreen(ui.drivingRestricted)
+        }
+    }
+
     @Composable
     private fun MediaFullScreen(modifier: Modifier) {
         val openedOn = remember { ui.screen }
@@ -1214,6 +1244,7 @@ class CarRuntime(
                     },
                     // The assistant bar can sit over a navigation app's map: solid in a glass theme.
                     overlay = { mod ->
+                        FullScreenAfterVoiceEffect()
                         if (media.fullScreen) MediaFullScreen(mod)
                         OverMap {
                         val entry = ui.app(ui.assistantAppId)

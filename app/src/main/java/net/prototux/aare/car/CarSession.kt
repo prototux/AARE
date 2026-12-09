@@ -479,7 +479,10 @@ class CarSession(
     private val recordingPause = MicTakeover()
     private val recordingDone = Runnable {
         if (closed) return@Runnable
-        if (recordingPause.onTick(SystemClock.uptimeMillis()) == MicTakeover.Action.CLOSE) main.post(resumeAfterRecording)
+        if (recordingPause.onTick(SystemClock.uptimeMillis()) == MicTakeover.Action.CLOSE) {
+            runtime.voiceEnded()
+            main.post(resumeAfterRecording)
+        }
         scheduleRecordingDone()
     }
 
@@ -488,7 +491,12 @@ class CarSession(
         if (closed || !pausedForRecording) return@Runnable
         // An assistant's spoken answer or a call still going: music now would talk over it.
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
-        if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
+        if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) {
+            // A call: the full-screen visualizer stays closed after it.
+            if (mode == android.media.AudioManager.MODE_IN_CALL) runtime.voiceCancelled()
+            main.postDelayed(resumeAfterRecording, CALL_CHECK_MS)
+            return@Runnable
+        }
         pausedForRecording = false
         // Already playing (the driver pressed play), or the car's focus loss paused it and its focus answer brings it back.
         if (!pausedByCar && media.playback.value?.playing != true) media.playPause()
@@ -508,6 +516,7 @@ class CarSession(
                 emptySet(),
             )
             if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
+                runtime.voiceStarted()
                 main.removeCallbacks(resumeAfterRecording)
                 pausedForRecording = pausedForRecording || media.playback.value?.playing == true
                 if (pausedForRecording) media.pause()
