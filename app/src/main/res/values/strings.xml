@@ -145,7 +145,7 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Car quirks</string>
-    <string name="quirks_subtitle">This, is the quirks list.</string>
+    <string name="quirks_subtitle">Fixes for the car that connected last</string>
     <string name="quirks_hint">Override vehicles.json\'s quirks for one car: the head unit connected last. Automatic keeps what the built-in car fixes and your vehicles.json say for it. Other cars are not affected.</string>
     <string name="quirks_for_car">For %1$s</string>
     <string name="quirks_no_car">Connect to a car once: its quirks can then be changed here.</string>
