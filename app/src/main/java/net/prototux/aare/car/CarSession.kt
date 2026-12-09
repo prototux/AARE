@@ -1051,7 +1051,7 @@ class CarSession(
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, key.longPress)
             KeyEvent.KEYCODE_BACK -> if (!down) back()
-            // Cars without Call keys over Android Auto (Mazda) send Search from the wheel's pick-up
+            // Cars that send no Call keys (Mazda) send Search from the wheel's pick-up
             // button: while a call rings it answers. During a call it does nothing: an assistant
             // would take the microphone from the call. No call: the assistant, as before.
             KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST -> if (!down && !callKey()) runtime.assistant()
