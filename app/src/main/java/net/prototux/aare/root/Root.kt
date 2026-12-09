@@ -18,7 +18,8 @@ object Root {
     private val KNOWN_DIRS = listOf("/system/bin", "/system/xbin", "/sbin", "/su/bin", "/product/bin", "/debug_ramdisk")
 
     /** How long [ask] waits for su, the root manager's prompt included. */
-    private const val ASK_TIMEOUT_MS = 10_000L
+    // Longer than a root manager's own prompt (Magisk: 10 s by default), so the user's answer is what we read.
+    private const val ASK_TIMEOUT_MS = 30_000L
 
     /**
      * Whether an su binary is there, without running it. Only a hint: a root manager may hide it
