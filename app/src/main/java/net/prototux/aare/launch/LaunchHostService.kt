@@ -12,12 +12,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Parcel
 import android.os.PowerManager
 import android.util.Log
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.privileged.runFixed
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import kotlin.system.exitProcess
@@ -36,6 +38,8 @@ import kotlin.system.exitProcess
  */
 class LaunchHostService : ILaunchHost.Stub {
     private val injectedContext: Context?
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
     @Volatile private var display: VirtualDisplay? = null
     @Volatile private var displayId: Int = -1
     @Volatile private var keyboardInCar = false
@@ -45,10 +49,19 @@ class LaunchHostService : ILaunchHost.Stub {
 
     constructor() : this(null)
 
-    /** Shizuku passes a Context when the service has this constructor; the su helper passes null. */
-    constructor(context: Context?) {
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) : this(context, HelperCaller.ofShizuku(context))
+
+    /** The su helper ([LaunchMain]) passes no context, and [appUid], which it looks up from AARE's package. */
+    constructor(context: Context?, appUid: Int) {
         this.injectedContext = context
+        this.appUid = appUid
         exemptHiddenApis()
+    }
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
     }
 
     override fun start(

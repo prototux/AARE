@@ -6,7 +6,9 @@ import android.bluetooth.BluetoothDevice
 import android.content.AttributionSource
 import android.content.Context
 import android.os.Build
+import android.os.Parcel
 import android.os.Process
+import net.prototux.aare.privileged.HelperCaller
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import kotlin.system.exitProcess
 
@@ -17,11 +19,20 @@ import kotlin.system.exitProcess
  * app then leaves the pairing to Android's dialog.
  */
 class ShellBluetoothService : IShellBluetooth.Stub {
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
+
     constructor() : this(null)
 
-    /** Shizuku passes a Context when the service has this constructor. */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(context: Context?)
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) {
+        appUid = HelperCaller.ofShizuku(context)
+    }
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
+    }
 
     // The shell holds the Bluetooth permissions; lint only sees AARE's manifest.
     @SuppressLint("MissingPermission")
@@ -64,6 +75,7 @@ class ShellBluetoothService : IShellBluetooth.Stub {
     }
 
     private companion object {
+        const val TAG = "AareShellBluetooth"
         const val SHELL_PACKAGE = "com.android.shell"
     }
 }

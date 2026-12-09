@@ -15,11 +15,13 @@ import android.os.Binder
 import android.os.Build
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.Os
 import android.util.Log
 import androidx.annotation.RequiresApi
+import net.prototux.aare.privileged.HelperCaller
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.io.FileOutputStream
 import kotlin.system.exitProcess
@@ -35,14 +37,25 @@ import kotlin.system.exitProcess
  */
 class ShellAudioService : IShellAudio.Stub {
     private val context: Context?
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
     @Volatile private var record: AudioRecord? = null
     private var pump: Thread? = null
 
     constructor() : this(null)
 
-    /** Shizuku passes a Context when the service has this constructor. */
-    constructor(context: Context?) {
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) : this(context, HelperCaller.ofShizuku(context))
+
+    /** [appUid]: AARE's, which the root helper ([SuAudioMain]) looks up from the package it is given. */
+    constructor(context: Context?, appUid: Int) {
         this.context = context
+        this.appUid = appUid
+    }
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
     }
 
     // The shell holds RECORD_AUDIO and CAPTURE_AUDIO_OUTPUT; REMOTE_SUBMIX isn't in AudioRecord's public list.
@@ -243,17 +256,20 @@ class ShellAudioService : IShellAudio.Stub {
     }
 
     /** The system context of this (app_process) process. */
-    @SuppressLint("PrivateApi")
-    internal fun systemContext(): Context {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/app/ActivityThread;")
-        val at = Class.forName("android.app.ActivityThread")
-        val thread = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
-        return at.getMethod("getSystemContext").invoke(thread) as Context
-    }
+    internal fun systemContext(): Context = helperSystemContext()
 
     private companion object {
         const val TAG = "AareShellAudio"
     }
+}
+
+/** The system context of a helper (app_process) process. */
+@SuppressLint("PrivateApi")
+internal fun helperSystemContext(): Context {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/app/ActivityThread;")
+    val at = Class.forName("android.app.ActivityThread")
+    val thread = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
+    return at.getMethod("getSystemContext").invoke(thread) as Context
 }
 
 /** The root cause of [e], for the connection log: reflection wraps the system's refusal. */

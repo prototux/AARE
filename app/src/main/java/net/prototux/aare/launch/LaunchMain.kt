@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Looper
 import android.util.Log
+import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.root.RootHandover
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
@@ -27,9 +28,11 @@ object LaunchMain {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             runCatching { HiddenApiBypass.addHiddenApiExemptions("Landroid/app/ActivityThread;") }
         Looper.prepareMainLooper()
-        val service = LaunchHostService(null)
         val ctx = systemContext()
-        if (ctx != null) RootHandover.handBack(ctx, ACTION_HOST, appPackage, token, service)
+        // Serves AARE's uid only: without it, no helper (AARE sees no binder come).
+        val appUid = ctx?.let { HelperCaller.ofPackage(it, appPackage) } ?: HelperCaller.UNKNOWN
+        if (ctx == null || appUid == HelperCaller.UNKNOWN) { System.err.println("no uid for $appPackage"); return }
+        RootHandover.handBack(ctx, ACTION_HOST, appPackage, token, LaunchHostService(null, appUid))
         RootHandover.exitWithApp()
         Looper.loop()
     }
