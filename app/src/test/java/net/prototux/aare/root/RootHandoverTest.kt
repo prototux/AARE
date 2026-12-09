@@ -23,4 +23,19 @@ class RootHandoverTest {
         assertFalse(RootHandover.matches(t, t.dropLast(1)))
         assertFalse(RootHandover.matches(t, RootHandover.newToken()))
     }
+
+    @Test fun suSayingNoIsARefusal() {
+        // A root manager's denial: EACCES, with or without saying it.
+        assertTrue(RootHandover.suRefused(13, ""))
+        assertTrue(RootHandover.suRefused(13, "Permission denied"))
+        assertTrue(RootHandover.suRefused(1, "Permission denied\n"))
+        assertTrue(RootHandover.suRefused(1, "su: permission denied"))
+    }
+
+    @Test fun aHelperFailingIsNotARefusal() {
+        assertFalse(RootHandover.suRefused(1, ""))
+        assertFalse(RootHandover.suRefused(0, ""))
+        assertFalse(RootHandover.suRefused(1, "java.lang.SecurityException: Permission Denial: not allowed\n\tat android.os.Parcel"))
+        assertFalse(RootHandover.suRefused(137, "could not act as the shell app: Permission denied somewhere"))
+    }
 }
