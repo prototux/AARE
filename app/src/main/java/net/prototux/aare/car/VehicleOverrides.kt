@@ -76,6 +76,11 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
+    /**
+     * While the car answers that it shows its own screen at connection (before the projection was
+     * ever shown), ask it again to show the projection every 5 s, for this many seconds. 0 or unset: don't.
+     */
+    val askProjectionSeconds: Int? = null,
     /** START the video only once the car gives the projection focus, not on its Config (AARE's default: on the Config). */
     val startVideoOnFocus: Boolean? = null,
     /** The car's media key (65537) also asks the car for its screen (AARE's default: it only opens the media app). */
@@ -110,6 +115,7 @@ data class VehicleOverride(
         pairAgainWhenRunning = pairAgainWhenRunning ?: base.pairAgainWhenRunning,
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
+        askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
     )
@@ -128,7 +134,7 @@ data class VehicleOverride(
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless,
         "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "startVideoOnFocus" to startVideoOnFocus,
-        "focusOnMediaKey" to focusOnMediaKey,
+        "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -293,9 +299,11 @@ data class QuirkSettings(
     val exitToCar: QuirkChoice = QuirkChoice.AUTOMATIC,
     val micSetup: QuirkChoice = QuirkChoice.AUTOMATIC,
     val videoHeadersOnce: QuirkChoice = QuirkChoice.AUTOMATIC,
+    /** How long to ask for the projection at connection ([VehicleOverride.askProjectionSeconds]): null is Automatic, 0 is Off. */
+    val askProjectionSeconds: Int? = null,
     val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
-    /** Every choice by its stored name (see [of]). */
+    /** Every choice by its stored name (see [of]); [askProjectionSeconds] is stored apart, as a number. */
     fun byName(): Map<String, QuirkChoice> = mapOf(
         "pixel_aspect" to pixelAspect, "video_resolutions" to videoResolutions, "single_channel_capture" to singleChannelCapture,
         "wifi_media_start_silence" to wifiMediaStartSilence, "wifi_guidance_start_silence" to wifiGuidanceStartSilence,
@@ -306,8 +314,15 @@ data class QuirkSettings(
     )
 
     companion object {
-        /** From the choices [byName] stored: [choice] gives each one by name. */
-        fun of(choice: (String) -> QuirkChoice) = QuirkSettings(
+        /** The stored name of [askProjectionSeconds]. */
+        const val ASK_PROJECTION_SECONDS = "ask_projection_seconds"
+
+        /** The times offered on the page, in seconds (Off is 0). */
+        val ASK_PROJECTION_CHOICES = listOf(60, 90, 120)
+
+        /** From the choices [byName] stored: [choice] gives each one by name, [number] the numbers. */
+        fun of(choice: (String) -> QuirkChoice, number: (String) -> Int? = { null }) = QuirkSettings(
+            askProjectionSeconds = number(ASK_PROJECTION_SECONDS),
             pixelAspect = choice("pixel_aspect"), videoResolutions = choice("video_resolutions"),
             singleChannelCapture = choice("single_channel_capture"), wifiMediaStartSilence = choice("wifi_media_start_silence"),
             wifiGuidanceStartSilence = choice("wifi_guidance_start_silence"), mediaOnGainTransient = choice("media_on_gain_transient"),
@@ -407,6 +422,7 @@ object VehicleOverrides {
             exitToCar = forced(quirks.exitToCar, base.exitToCar),
             micSetup = forced(quirks.micSetup, base.micSetup),
             videoHeadersOnce = forced(quirks.videoHeadersOnce, base.videoHeadersOnce),
+            askProjectionSeconds = quirks.askProjectionSeconds ?: base.askProjectionSeconds,
             startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
@@ -508,7 +524,7 @@ object VehicleOverrides {
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), askAgainWhenRefused = bool(a, "askAgainWhenRefused"), wireless = bool(a, "wireless"),
                 changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"), startVideoOnFocus = bool(a, "startVideoOnFocus"),
-                focusOnMediaKey = bool(a, "focusOnMediaKey"),
+                focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
@@ -526,7 +542,7 @@ object VehicleOverrides {
                 "dpi": 160, "widthMargin": 0, "heightMargin": 0, "maxHeight": 1080, "prefer60fps": true,
                 "skipServices": [], "openServices": [], "micSetup": true, "dropOverflow": false,
                 "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false,
-                "startVideoOnFocus": false
+                "startVideoOnFocus": false, "askProjectionSeconds": 0
               }
             }
           ]
