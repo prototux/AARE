@@ -1,5 +1,6 @@
 package net.prototux.aare.car
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -7,11 +8,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import net.prototux.aare.DiagLog
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.ShizukuHelper
 import java.util.concurrent.Executors
@@ -81,8 +84,11 @@ internal class BluetoothAutoPair(context: Context, private val carAddress: Strin
      * Starts the bond with the app's own permission (BLUETOOTH_CONNECT; no shell needed). Null when
      * started, or when there is nothing to start: already paired, or the car started it itself.
      */
-    @SuppressLint("MissingPermission") // wrapped: a SecurityException is returned as the error
+    @SuppressLint("MissingPermission") // checked first; any other SecurityException is returned as the error
     private fun startBond(): String? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !Capability.hasPermission(context, Manifest.permission.BLUETOOTH_CONNECT)) {
+            return "AARE lacks the Bluetooth permission"
+        }
         val device = context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(carAddress) ?: return "no Bluetooth adapter"
         when {
             device.bondState == BluetoothDevice.BOND_BONDED || device.bondState == BluetoothDevice.BOND_BONDING -> null
