@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">Nessuna app di navigazione in auto</string>
     <string name="notif_assistant_title">Assistente</string>
     <string name="notif_assistant_choose_text">Scegli un assistente vocale nelle impostazioni di AARE sul telefono</string>
-    <string name="notif_assistant_no_car_screen">%1$s non ha uno schermo per l\'auto: si è aperto sul telefono</string>
     <string name="notif_assistant_cant_open">%1$s non può essere aperto. Scegli un altro assistente nelle impostazioni di AARE</string>
     <string name="notif_parked_only_title">Non disponibile durante la guida</string>
     <string name="notif_parked_only_text">Parcheggia per usarlo</string>

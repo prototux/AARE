@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
 import net.prototux.aare.notify.CarNotificationListener
+import net.prototux.aare.permissions.Capability
 
 /**
  * What changes on the phone while it drives the car, like Android Auto's driving settings: Do Not
@@ -13,14 +14,15 @@ import net.prototux.aare.notify.CarNotificationListener
  * who write, once per conversation per drive.
  */
 class DrivingMode(context: Context, private val settings: Settings) {
+    private val context = context.applicationContext
     private val nm = context.getSystemService(NotificationManager::class.java)
     private val prefs = state(context)
     private var previousFilter: Int? = null
     private val replied = HashSet<String>()
 
     fun start() {
-        restoreLeftOver(nm, prefs)
-        if (!settings.dndWhileDriving || !nm.isNotificationPolicyAccessGranted) return
+        restoreLeftOver(context, nm, prefs)
+        if (!settings.dndWhileDriving || !Capability.DO_NOT_DISTURB.granted(context)) return
         val current = nm.currentInterruptionFilter
         // Already quieter than "priority only": leave it.
         if (current != NotificationManager.INTERRUPTION_FILTER_ALL) return
@@ -33,7 +35,7 @@ class DrivingMode(context: Context, private val settings: Settings) {
     }
 
     fun stop() {
-        previousFilter?.let { f -> runCatching { if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(f) } }
+        previousFilter?.let { f -> runCatching { if (Capability.DO_NOT_DISTURB.granted(context)) nm.setInterruptionFilter(f) } }
         if (previousFilter != null) prefs.edit().remove(KEY_PREVIOUS_FILTER).apply()
         previousFilter = null
         replied.clear()
@@ -51,23 +53,21 @@ class DrivingMode(context: Context, private val settings: Settings) {
     companion object {
         private const val KEY_PREVIOUS_FILTER = "previous_interruption_filter"
 
-        fun accessGranted(context: Context) = context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
-
         /**
          * Undoes a Do Not Disturb left on by a drive that never ended (the app was killed or
          * crashed mid-drive). Call it when the app or service starts, never while a session runs.
          */
-        fun recover(context: Context) = restoreLeftOver(context.getSystemService(NotificationManager::class.java), state(context))
+        fun recover(context: Context) = restoreLeftOver(context, context.getSystemService(NotificationManager::class.java), state(context))
 
         private fun state(context: Context): SharedPreferences =
             context.applicationContext.getSharedPreferences("driving_mode", Context.MODE_PRIVATE)
 
-        private fun restoreLeftOver(nm: NotificationManager, prefs: SharedPreferences) {
+        private fun restoreLeftOver(context: Context, nm: NotificationManager, prefs: SharedPreferences) {
             if (!prefs.contains(KEY_PREVIOUS_FILTER)) return
             val f = prefs.getInt(KEY_PREVIOUS_FILTER, NotificationManager.INTERRUPTION_FILTER_ALL)
             // Only if it's still the "priority only" we set: the user may have changed it since.
             runCatching {
-                if (nm.isNotificationPolicyAccessGranted && nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
+                if (Capability.DO_NOT_DISTURB.granted(context) && nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
                     nm.setInterruptionFilter(f)
                     DiagLog.add("driving: Do Not Disturb left on by an earlier drive, now off")
                 }

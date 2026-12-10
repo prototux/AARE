@@ -414,7 +414,7 @@ class Settings(context: Context) {
      * For an assistant without a car app: show its voice UI on the car screen (through the same
      * launcher as standalone apps) instead of opening it on the phone, while parked or in passenger
      * mode. Off by default (today's behaviour); needs root or Shizuku, checked separately
-     * ([net.prototux.aare.launch.AppLauncher.available]).
+     * ([net.prototux.aare.privileged.PrivilegedState.appLauncher]).
      */
     var assistantOnCarScreen: Boolean
         get() = prefs.getBoolean("assistant_on_car_screen", false)
@@ -615,6 +615,15 @@ class Settings(context: Context) {
     var callBarOffsetY: Float
         get() = prefs.getFloat("call_bar_y", 0f)
         set(v) = prefs.edit { putFloat("call_bar_y", v) }
+
+    /**
+     * When a drive starts, Shizuku or root starts the location bridge (LocationBridgeService), so car
+     * apps that only have the location while in use get the position although AARE started by
+     * itself. On by default: it only acts where Shizuku or root is allowed.
+     */
+    var locationForCarApps: Boolean
+        get() = prefs.getBoolean("location_for_car_apps", true)
+        set(v) = prefs.edit { putBoolean("location_for_car_apps", v) }
 
     /** When a car connects, the phone's location goes on (with Shizuku or root). */
     var locationOnInCar: Boolean

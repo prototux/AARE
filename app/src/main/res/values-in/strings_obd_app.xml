@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obd_app_label">Cockpit</string>
+    <string name="obd_tab_dash">Dasbor</string>
+    <string name="obd_tab_trip">Perjalanan</string>
+    <string name="obd_tab_history">Riwayat</string>
+    <string name="obd_tab_settings">Pengaturan</string>
+    <string name="obd_simulated_badge">Adaptor pura-pura</string>
+    <string name="obd_waiting">Menunggu adaptor…</string>
+    <string name="obd_gear">Gigi</string>
+    <string name="obd_oil">Oli</string>
+    <string name="obd_fuel_use">Konsumsi BBM</string>
+    <string name="obd_pedal">Pedal</string>
+    <string name="obd_peak">puncak %1$s</string>
+    <string name="obd_unit_kmpl">km/L</string>
+    <string name="obd_trip_distance">Jarak</string>
+    <string name="obd_trip_time">Waktu</string>
+    <string name="obd_trip_average">Rata-rata</string>
+    <string name="obd_trip_now">Sekarang</string>
+    <string name="obd_trip_range">Jangkauan</string>
+    <string name="obd_trip_reset">Atur ulang perjalanan</string>
+    <string name="obd_trip_note">Perjalanan adalah koneksi ke mobil ini; masuk ke Riwayat saat mobil terputus atau saat Atur ulang. Konsumsi BBM adalah perkiraan kecuali dilaporkan mobil. Jangkauan = sisa BBM × rata-rata perjalanan (ukuran tangki di Pengaturan).</string>
+    <string name="obd_history_recent">Terbaru</string>
+    <string name="obd_history_empty">Belum ada. Perjalanan 1 km atau lebih disimpan di sini.</string>
+    <string name="obd_history_trip">Perjalanan</string>
+    <string name="obd_history_clear">Hapus riwayat</string>
+    <string name="obd_history_clear_confirm">Ketuk lagi untuk menghapus</string>
+    <string name="obd_set_engine">Pengukur kedua</string>
+    <string name="obd_set_engine_auto">Otomatis</string>
+    <string name="obd_set_engine_turbo">Turbo (boost)</string>
+    <string name="obd_set_engine_na">Aspirasi alami (beban)</string>
+    <string name="obd_set_rpm_max">Tachometer hingga</string>
+    <string name="obd_set_redline">Garis merah / lampu pindah gigi</string>
+    <string name="obd_set_displacement">Ukuran mesin</string>
+    <string name="obd_set_tank">Tangki</string>
+    <string name="obd_set_fuel">Bahan bakar</string>
+    <string name="obd_set_fuel_petrol">Bensin</string>
+    <string name="obd_set_fuel_diesel">Diesel</string>
+    <string name="obd_set_ethanol">Etanol (tanpa sensor)</string>
+    <string name="obd_set_gears">Gigi yang dipelajari: %1$d</string>
+    <string name="obd_set_gears_forget">Lupakan</string>
+    <string name="obd_coolant_short">Pendingin</string>
+    <string name="obd_dash_card">Mobil</string>
+    <string name="obd_set_card">Kartu mobil (dasbor)</string>
+    <string name="obd_set_card_pick">Pilih</string>
+    <string name="obd_set_card_hint">Ketuk nilai sesuai urutan yang Anda inginkan, hingga %1$d. Nilai tampil di kartu Mobil pada dasbor.</string>
+    <string name="obd_done">Selesai</string>
+    <string name="obd_card_gauge">Boost / beban</string>
+    <string name="obd_card_now">Konsumsi BBM saat ini</string>
+    <string name="obd_track_parked">Hanya saat parkir: Lintasan, Lap, dan Dyno untuk lintasan atau area tertutup. Mode penumpang mencabut batasan ini, dengan tanggung jawab Anda sendiri.</string>
+    <string name="obd_set_page_car">Mobil</string>
+    <string name="obd_set_page_gauges">Pengukur</string>
+    <string name="obd_set_note_car">Ukuran mesin: untuk konsumsi BBM pada mobil tanpa sensor aliran udara. Etanol: jika mobil tidak punya sensor (0 bensin biasa, 27 bensin Brasil, 100 etanol). Tahan − atau + untuk langkah lebih besar.</string>
+    <string name="obd_set_note_gauges">Otomatis: beban mesin sampai terlihat boost, lalu pengukur turbo. Tahan − atau + untuk langkah lebih besar.</string>
+</resources>
