@@ -1486,6 +1486,54 @@ encodes the car's video in software:
 - Costs more CPU and battery than the hardware encoder; it is a workaround for one kind of car,
   not a default.
 
+## A session that ends late leaves the newer session's state
+
+A car session's teardown runs a moment after the session is let go (after its goodbye to the car),
+on the main thread. When the service replaces a session, or is destroyed and started again, a new
+session can already be running by then, and the old teardown reset state the new one had set: the
+capture status of the car audio page, the notification sink (no more message banners for that
+drive) and the full-volume marker (no repair after a kill).
+
+- **One helper, `car/OwnedSlot.kt`** (pure, JVM-tested): a value with the owner that set it last,
+  `clear(owner)` does nothing unless that owner still holds it. The owner is the `CarSession`,
+  compared by identity, as `CarData.reset(owner)` and `ObdReader.stop(owner)` already do.
+- **Capture status**: `CaptureStatus.publish(owner) { change }` and `clear(owner)`; the screen
+  reads `live` as before. A session's first change starts from an empty state instead of the
+  previous session's (with one session at a time that state was already empty).
+- **Notification sink**: the session keeps its sink in a field and clears `sink` and `removed`
+  only while `sink` is still that one (as for `CarPlayerAudio.listener`).
+- **Full-volume marker** (`car/FullVolumeMarker.kt`): the session whose captures set
+  `carAudioFullVolumeLeft` holds it. An ending session clears the setting as before, also when it
+  only repaired or never captured, except while a newer session holds it. The setting stays the
+  only thing that survives a kill: the repair at the next capture is unchanged.
+- **The media hub needs no guard on destroy**: after `release()` its playback is null and it has
+  no target, so the late teardown's pause-if-feeding-the-car does nothing (read, not changed).
+  The hub belongs to the service, so on the replace path it is not released: see "Not covered".
+- `OwnedSlot` has no lock of its own (its two users call it under theirs) and lives in `car`,
+  which `audio/CaptureStatus.kt` now depends on. Accepted for this step; a neutral package is
+  worth it once the phone location feed uses the helper too.
+- The order of the teardown is unchanged. Rejected: a list of closing sessions, and waiting for
+  the teardown in `onDestroy` (the goodbye can take seconds; the service must not block on it).
+- Not covered: "the last one to set it owns it" still fails for an old session that sets again.
+  A session only knows it ended in its teardown (`closed`), so between the service letting it go
+  and that teardown it can still act, and its teardown then clears what the new session had set.
+  Behaviour there is as before this step. A session that knows it was let go is the fix, in a
+  later step; no extra `closed` check helps (every caller already returns on `closed`).
+  - Capture status: any publish by the old session (a capture restart or a failure) takes the
+    status over. The new session's next change then starts from an empty state (its earlier
+    failures are not shown, and `active` is empty until it publishes a method again), and the
+    old teardown clears the page if it comes first.
+  - Full-volume marker: an old capture restart takes the marker, and the old teardown clears the
+    setting while the new session records at full volume (no repair after a kill). Two JVM tests
+    named `knownGap...` pin this and the capture status case.
+  - Notification sink: an old session that only reaches "running" after the new one overwrites
+    its sink, and the old teardown clears it: no message banners for that drive.
+  - Music: on the replace path the old teardown still pauses the player when the old session was
+    feeding it to the car, also when the new session already plays it there.
+  - The phone location feed is a later step.
+- Not verified on a phone: the two-session order is only covered by the helpers' JVM tests. The
+  sink guard and the two marker call sites in `CarSession` are compiled, not tested.
+
 ## Car apps: answers of an ended session are dropped
 
 A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's
