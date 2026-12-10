@@ -977,6 +977,7 @@
     <string name="notif_cant_open">Can\'t open that from the car</string>
     <string name="notif_navigation_title">Navigation</string>
     <string name="notif_navigation_no_app_text">No navigation app in the car</string>
+    <string name="notif_navigation_not_opened_text">The navigation app didn\'t open the destination</string>
     <string name="notif_assistant_title">Assistant</string>
     <string name="notif_assistant_choose_text">Choose a voice assistant in AARE\'s settings on the phone</string>
     <string name="notif_assistant_open_aare_once">%1$s can\'t open on the phone while AARE is in the background: open AARE once on the phone</string>

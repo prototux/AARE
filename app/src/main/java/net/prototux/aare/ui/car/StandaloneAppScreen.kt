@@ -120,7 +120,7 @@ internal fun StandaloneAppScreen(
             withContext(Dispatchers.IO + NonCancellable) {
                 val opened = launcher.view(effect.uri, packageName)
                 Handler(Looper.getMainLooper()).post {
-                    if (LaunchEffect.DestinationLost in model.send(LaunchEvent.ViewResult(opened))) runtime.noticeNoNavigation()
+                    if (LaunchEffect.DestinationLost in model.send(LaunchEvent.ViewResult(opened))) runtime.noticeDestinationNotOpened()
                 }
             }
         }

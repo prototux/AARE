@@ -836,6 +836,10 @@ class CarRuntime(
     fun noticeNoNavigation() =
         notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_no_app_text))
 
+    /** A launched navigation app on screen didn't take the place it was sent. */
+    fun noticeDestinationNotOpened() =
+        notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_not_opened_text))
+
     /**
      * URIs (geo: places) waiting for a launched phone app, by package: its screen opens them on the
      * app's display once it's up (see StandaloneAppScreen). Main thread.
