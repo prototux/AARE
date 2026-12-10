@@ -16,9 +16,10 @@ import net.prototux.aare.permissions.Capability
  * which AARE gives car apps, with the phone's own fix, and the map jumps between the two.
  *
  * Android only allows it for the app chosen as "mock location app" in Developer options
- * ([Capability.MOCK_LOCATION]).
+ * ([Capability.MOCK_LOCATION]), checked before the providers are added.
  */
 class PhoneLocationFeed(context: Context) {
+    private val context = context.applicationContext
     private val lm = context.getSystemService(LocationManager::class.java)
     private val providers = PROVIDERS
     private val active = HashSet<String>()
@@ -47,6 +48,12 @@ class PhoneLocationFeed(context: Context) {
     @Suppress("DEPRECATION")
     @SuppressLint("WrongConstant")
     private fun start() {
+        // Not the mock location app: Android would refuse each provider. Don't keep trying for every fix.
+        if (!Capability.MOCK_LOCATION.granted(context)) {
+            Log.w(TAG, "not the mock location app: the car's position stays off the phone's providers")
+            failed = true
+            return
+        }
         for (p in providers) {
             runCatching {
                 lm.addTestProvider(p, false, false, false, false, true, true, true, Criteria.POWER_LOW, Criteria.ACCURACY_FINE)
@@ -54,7 +61,7 @@ class PhoneLocationFeed(context: Context) {
                 active += p
             }.onFailure { Log.w(TAG, "addTestProvider $p", it) }
         }
-        // Not the mock location app: don't keep trying for every fix.
+        // Refused all the same: don't keep trying for every fix.
         if (active.isEmpty()) failed = true
     }
 
