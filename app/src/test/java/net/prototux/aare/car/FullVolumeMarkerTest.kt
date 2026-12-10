@@ -1,5 +1,6 @@
 package net.prototux.aare.car
 
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,6 +9,12 @@ import org.junit.Test
 class FullVolumeMarkerTest {
     private val old = Any()
     private val new = Any()
+
+    /** The marker's holder is process-wide: a failed test must not leave one for the next. */
+    @After fun release() {
+        FullVolumeMarker.release(old)
+        FullVolumeMarker.release(new)
+    }
 
     @Test fun theSessionThatSetItClearsIt() {
         FullVolumeMarker.hold(old)
@@ -36,5 +43,17 @@ class FullVolumeMarkerTest {
         FullVolumeMarker.hold(old)
         assertTrue(FullVolumeMarker.release(old))
         assertTrue(FullVolumeMarker.release(new))
+    }
+
+    /**
+     * Known gap (docs/decisions.md): a replaced session whose capture restarts before its teardown
+     * takes the marker back, and its end then clears it although the new session still records at
+     * full volume. Pinned here so the step that closes the gap shows as a test change.
+     */
+    @Test fun knownGapAnOldSessionThatHoldsAgainClearsTheNewSessionsMarker() {
+        FullVolumeMarker.hold(old)
+        FullVolumeMarker.hold(new)
+        FullVolumeMarker.hold(old)
+        assertTrue(FullVolumeMarker.release(old))
     }
 }

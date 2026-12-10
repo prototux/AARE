@@ -1506,13 +1506,33 @@ drive) and the full-volume marker (no repair after a kill).
   `carAudioFullVolumeLeft` holds it. An ending session clears the setting as before, also when it
   only repaired or never captured, except while a newer session holds it. The setting stays the
   only thing that survives a kill: the repair at the next capture is unchanged.
-- **The media hub needs no guard**: after `release()` its playback is null and it has no target,
-  so the late teardown's pause-if-feeding-the-car does nothing (read, not changed).
+- **The media hub needs no guard on destroy**: after `release()` its playback is null and it has
+  no target, so the late teardown's pause-if-feeding-the-car does nothing (read, not changed).
+  The hub belongs to the service, so on the replace path it is not released: see "Not covered".
+- `OwnedSlot` has no lock of its own (its two users call it under theirs) and lives in `car`,
+  which `audio/CaptureStatus.kt` now depends on. Accepted for this step; a neutral package is
+  worth it once the phone location feed uses the helper too.
 - The order of the teardown is unchanged. Rejected: a list of closing sessions, and waiting for
   the teardown in `onDestroy` (the goodbye can take seconds; the service must not block on it).
-- Not covered: an old session that publishes a capture failure after the new one published takes
-  the status over until the new one publishes again. The phone location feed is a later step.
-  Not verified on a phone: the two-session order is only covered by the helpers' JVM tests.
+- Not covered: "the last one to set it owns it" still fails for an old session that sets again.
+  A session only knows it ended in its teardown (`closed`), so between the service letting it go
+  and that teardown it can still act, and its teardown then clears what the new session had set.
+  Behaviour there is as before this step. A session that knows it was let go is the fix, in a
+  later step; no extra `closed` check helps (every caller already returns on `closed`).
+  - Capture status: any publish by the old session (a capture restart or a failure) takes the
+    status over. The new session's next change then starts from an empty state (its earlier
+    failures are not shown, and `active` is empty until it publishes a method again), and the
+    old teardown clears the page if it comes first.
+  - Full-volume marker: an old capture restart takes the marker, and the old teardown clears the
+    setting while the new session records at full volume (no repair after a kill). Two JVM tests
+    named `knownGap...` pin this and the capture status case.
+  - Notification sink: an old session that only reaches "running" after the new one overwrites
+    its sink, and the old teardown clears it: no message banners for that drive.
+  - Music: on the replace path the old teardown still pauses the player when the old session was
+    feeding it to the car, also when the new session already plays it there.
+  - The phone location feed is a later step.
+- Not verified on a phone: the two-session order is only covered by the helpers' JVM tests. The
+  sink guard and the two marker call sites in `CarSession` are compiled, not tested.
 
 ## Car apps: answers of an ended session are dropped
 

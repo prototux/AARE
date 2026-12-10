@@ -46,6 +46,19 @@ class CaptureStatusOwnerTest {
         assertEquals(CaptureStatus.Live(PLAYBACK_CAPTURE), CaptureStatus.live.value)
     }
 
+    /**
+     * Known gap (docs/decisions.md): a replaced session that publishes again before its teardown
+     * takes the state back, and its end then clears what the new session had shown. Pinned here so
+     * the step that closes the gap shows as a test change.
+     */
+    @Test fun knownGapAnOldSessionThatPublishesAgainClearsTheNewSessionsState() {
+        CaptureStatus.publish(a) { it.copy(active = ROOT_POLICY) }
+        CaptureStatus.publish(b) { it.copy(active = SHIZUKU_POLICY) }
+        CaptureStatus.publish(a) { it.copy(active = ROOT_POLICY) }
+        CaptureStatus.clear(a)
+        assertNull(CaptureStatus.live.value)
+    }
+
     @Test fun clearingWithNothingPublishedIsHarmless() {
         CaptureStatus.clear(a)
         assertNull(CaptureStatus.live.value)
