@@ -6,8 +6,8 @@ enum class LaunchPhase { STARTING, STARTED, DIED }
 /**
  * Where a launched phone app's screen is: the decisions of
  * [net.prototux.aare.ui.car.StandaloneAppScreen] and its surface, as a pure function. The screen
- * keeps the threads and the helper calls; it sends each [LaunchEvent] to [on] and does the
- * [LaunchEffect]s that come back, in order.
+ * keeps the threads and the helper calls; it sends each [LaunchEvent] to [on] (through a
+ * [LaunchModel]) and does the [LaunchEffect]s that come back, in order.
  */
 data class LaunchState(
     val started: Boolean = false,
@@ -29,9 +29,11 @@ data class LaunchState(
     fun on(event: LaunchEvent): Pair<LaunchState, List<LaunchEffect>> = when (event) {
         is LaunchEvent.SurfaceAvailable ->
             // The app kept running on its display through a drive: it gets the new surface rather
-            // than a restart, which would end a video, or the sound of an "audio only" app.
+            // than a restart, which would end a video, or the sound of an "audio only" app. (Today
+            // the screen's caller has "audio only" off again by the time the surface is back, so
+            // such an app is restarted all the same: see the test.)
             if (started && (event.resumeAfterDrive || event.audioOnly)) effects(LaunchEffect.Resize)
-            else effects(LaunchEffect.Connect(surface))
+            else effects(LaunchEffect.SpawnWorker(event.surface))
         LaunchEvent.SurfaceResized -> effects(LaunchEffect.Resize)
         LaunchEvent.SurfaceDestroyed -> effects()
         is LaunchEvent.WorkerStarted -> effects(if (shows(event.surface)) LaunchEffect.Connect(event.surface) else LaunchEffect.Release)
@@ -47,10 +49,9 @@ data class LaunchState(
             effects(if (shows(event.surface)) LaunchEffect.Report(event.surface, event.id) else LaunchEffect.Release)
         is LaunchEvent.StartReported -> reported(event)
         LaunchEvent.HelperDied -> copy(started = false, helperDied = true) to emptyList()
-        is LaunchEvent.Driving ->
-            // A drive takes the surface away and leaves the app on its display: no release.
-            if (event.on) copy(shown = false) to emptyList()
-            else copy(surface = surface + 1, shown = true) to emptyList()
+        LaunchEvent.SurfaceShown -> copy(surface = surface + 1, shown = true) to emptyList()
+        // A drive takes the surface away and leaves the app on its display: no release.
+        LaunchEvent.SurfaceGone -> copy(shown = false) to emptyList()
         is LaunchEvent.DrivingRestricted -> if (started) effects(LaunchEffect.KeyboardInCar(!event.on)) else effects()
         LaunchEvent.Disposed -> copy(shown = false) to listOf(LaunchEffect.Release)
         is LaunchEvent.PendingDestination ->
@@ -75,11 +76,11 @@ data class LaunchState(
 
 /** What happened to a launched app's screen. Main thread, but for the three a worker sends. */
 sealed interface LaunchEvent {
-    /** The surface is there, with the caller's wishes as they are now. */
-    data class SurfaceAvailable(val resumeAfterDrive: Boolean = false, val audioOnly: Boolean = false) : LaunchEvent
+    /** Surface number [surface] has its picture to draw into, with the caller's wishes as they are now. */
+    data class SurfaceAvailable(val surface: Int, val resumeAfterDrive: Boolean = false, val audioOnly: Boolean = false) : LaunchEvent
     data object SurfaceResized : LaunchEvent
     data object SurfaceDestroyed : LaunchEvent
-    /** The worker of [LaunchEffect.Connect] runs (worker thread). */
+    /** The worker of [LaunchEffect.SpawnWorker] runs (worker thread). */
     data class WorkerStarted(val surface: Int) : LaunchEvent
     /** Worker thread. */
     data class ConnectResult(val surface: Int, val connected: Boolean) : LaunchEvent
@@ -88,8 +89,10 @@ sealed interface LaunchEvent {
     /** [StartResult], back on the main thread ([LaunchEffect.Report]). */
     data class StartReported(val surface: Int, val id: Int) : LaunchEvent
     data object HelperDied : LaunchEvent
-    /** The surface leaves the screen ([on]: for a drive, or with the screen, and [Disposed] follows), or comes (back) to it. */
-    data class Driving(val on: Boolean) : LaunchEvent
+    /** A surface comes (back) to the screen: it is the next number. */
+    data object SurfaceShown : LaunchEvent
+    /** The surface leaves the screen: for a drive, or with the screen, and then [Disposed] follows. */
+    data object SurfaceGone : LaunchEvent
     /** The driving restriction, which can be on with the app shown (a navigation app); sent again once started. */
     data class DrivingRestricted(val on: Boolean) : LaunchEvent
     data object Disposed : LaunchEvent
@@ -99,11 +102,9 @@ sealed interface LaunchEvent {
 
 /** What the screen does next. */
 sealed interface LaunchEffect {
-    /**
-     * From [LaunchEvent.SurfaceAvailable]: start a worker thread, which sends
-     * [LaunchEvent.WorkerStarted]. From that: connect the helper (it blocks) and send
-     * [LaunchEvent.ConnectResult].
-     */
+    /** Start a worker thread, which sends [LaunchEvent.WorkerStarted]. */
+    data class SpawnWorker(val surface: Int) : LaunchEffect
+    /** Connect the helper (it blocks, so on the worker) and send [LaunchEvent.ConnectResult]. */
     data class Connect(val surface: Int) : LaunchEffect
     /** Create the display and launch the app, on the worker; send [LaunchEvent.StartResult]. */
     data class Start(val surface: Int) : LaunchEffect

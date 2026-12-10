@@ -19,10 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,10 +39,11 @@ import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.LaunchEffect
 import net.prototux.aare.launch.LaunchEvent
+import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchPhase
-import net.prototux.aare.launch.LaunchState
 import net.prototux.aare.media.Placeholder
 import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.withContext
 
 /**
@@ -83,7 +82,7 @@ internal fun StandaloneAppScreen(
     val launcher = remember(packageName) {
         AppLauncher(context) { Handler(Looper.getMainLooper()).post { model.send(LaunchEvent.HelperDied) } }
     }
-    val started = model.state.started
+    val started = model.started
 
     val backOverride by rememberUpdatedState(onBack)
     DisposableEffect(packageName) {
@@ -106,6 +105,8 @@ internal fun StandaloneAppScreen(
     }
 
     // A destination for a navigation app ("navigate to"), opened on its display once that is up.
+    // (The model answers from "started" as it is when the effect runs, not as it was composed:
+    // they differ only when the helper dies in between, and then nothing is sent to it.)
     val pendingView = runtime.standaloneViews[packageName]
     LaunchedEffect(started, pendingView) {
         for (effect in model.send(LaunchEvent.PendingDestination(pendingView))) if (effect is LaunchEffect.View) {
@@ -136,7 +137,7 @@ internal fun StandaloneAppScreen(
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 3.dp),
             )
-            when (model.state.phase) {
+            when (model.phase) {
                 LaunchPhase.DIED -> {
                     val label = remember(packageName) { Assistants.label(context, packageName) ?: packageName }
                     Placeholder(stringResource(R.string.carapp_error_stopped, label), loading = false)
@@ -148,27 +149,6 @@ internal fun StandaloneAppScreen(
             if (audioOnly) Placeholder(stringResource(R.string.standalone_audio_only_driving), loading = false, icon = Icons.Rounded.Headphones)
             else Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)
         }
-    }
-}
-
-/**
- * A [LaunchState] the composition can read. Events come from the main thread and from the workers
- * that connect and start; only the main thread's change the state, a worker's just ask what to do.
- */
-internal class LaunchModel {
-    private var current = LaunchState()
-    var state by mutableStateOf(current)
-        private set
-
-    /** Takes [event] in, and gives what to do about it, in order. */
-    @Synchronized
-    fun send(event: LaunchEvent): List<LaunchEffect> {
-        val (next, effects) = current.on(event)
-        if (next != current) {
-            current = next
-            state = next
-        }
-        return effects
     }
 }
 
@@ -197,9 +177,11 @@ internal fun LaunchedAppSurface(
     resumeAfterDrive: Boolean = false,
     audioOnly: Boolean = false,
 ) {
+    // This surface's number: what a view that outlived it sends still belongs to it, not to the next.
+    val number = remember(model) { AtomicInteger() }
     DisposableEffect(model) {
-        model.send(LaunchEvent.Driving(false))
-        onDispose { model.send(LaunchEvent.Driving(true)) }
+        number.set(model.show())
+        onDispose { model.send(LaunchEvent.SurfaceGone) }
     }
     val latestStart by rememberUpdatedState(start)
     val latestOnStarted by rememberUpdatedState(onStarted)
@@ -212,9 +194,9 @@ internal fun LaunchedAppSurface(
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                         val surface = Surface(st)
-                        for (effect in model.send(LaunchEvent.SurfaceAvailable(latestResumeAfterDrive, latestAudioOnly))) when (effect) {
+                        for (effect in model.send(LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly))) when (effect) {
                             LaunchEffect.Resize -> launcher.resize(surface, w, h, latestDpi)
-                            is LaunchEffect.Connect -> Thread {
+                            is LaunchEffect.SpawnWorker -> Thread {
                                 onWorker(model.send(LaunchEvent.WorkerStarted(effect.surface)), surface, w, h)
                             }.apply { isDaemon = true }.start()
                             else -> Unit

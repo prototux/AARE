@@ -34,8 +34,8 @@ import net.prototux.aare.R
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.LaunchEffect
 import net.prototux.aare.launch.LaunchEvent
+import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.media.Placeholder
-import net.prototux.aare.ui.car.LaunchModel
 import net.prototux.aare.ui.car.LaunchedAppSurface
 import net.prototux.aare.ui.theme.LocalCarDimens
 
@@ -58,6 +58,8 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
             Handler(Looper.getMainLooper()).post { runtime.assistantStandaloneFailed(packageName) }
         }
     }
+    // The model only runs the surface's steps here: its own "started" is not read. The bar's is
+    // the one that counts, as a failed start releases the helper and gives up.
     val model = remember(packageName) { LaunchModel() }
     var started by remember(packageName) { mutableStateOf(false) }
 
