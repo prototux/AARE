@@ -564,6 +564,7 @@ internal fun Dashboard(
             DashCard.SPEED.id -> car.speed != null
             DashCard.VEHICLE.id -> car.hasVehicleData()
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
+            DashCard.VISUALIZER.id -> state.nowPlaying?.playing == true && !state.drivingRestricted
             else -> false
         }
     }
@@ -665,6 +666,7 @@ private fun DashSlot(
         DashCard.SPEED -> SpeedCard(CarData.state.collectAsState().value, modifier)
         DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
         DashCard.QUEUE -> QueueCard(state, actions, modifier)
+        DashCard.VISUALIZER -> VisualizerCard(state, actions, modifier)
     }
 }
 

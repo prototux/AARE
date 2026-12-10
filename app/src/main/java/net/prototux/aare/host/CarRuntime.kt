@@ -1006,6 +1006,11 @@ class CarRuntime(
         override fun mediaNext() = media.next()
         override fun mediaPrevious() = media.previous()
         override fun mediaSkipTo(track: QueueTrack) = media.skipTo(track.id)
+        override fun openVisualizer(app: CarAppEntry) {
+            openApp(app)
+            // Leaving it (a tap, Back, the knob) lands in the player.
+            media.enterFullScreen(ui.drivingRestricted)
+        }
         override fun dismissNotice(notice: CarNotice) { ui.notices.remove(notice) }
         override fun answerCall() = Calls.answer(context)
         override fun endCall() = Calls.end(context)
@@ -1259,8 +1264,10 @@ class CarRuntime(
         val mediaApps by media.apps.collectAsState()
         // Ambient, not reset by a nested CarTheme (the dark-bar rail calls it again): see LocalCarControlScale.
         val baseDensity = LocalDensity.current
-        val dashCardHooks = androidx.compose.runtime.remember { DashCardHooks(icon = icons::load) }
-        // No bars on the media card while driving (the sound tap is let go too).
+        // No bars while driving (the sound tap is let go too).
+        val dashCardHooks = androidx.compose.runtime.remember {
+            DashCardHooks(icon = icons::load, visualizer = { mod -> if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true) })
+        }
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * ui.textScale),

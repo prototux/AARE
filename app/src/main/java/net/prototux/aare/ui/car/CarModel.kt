@@ -264,6 +264,8 @@ interface CarActions {
     fun switchDashLayout(layoutId: String?) {}
     /** Play this track of [CarUiState.mediaQueue]. */
     fun mediaSkipTo(track: QueueTrack) {}
+    /** Opens [app] (the music player) with the full-screen visualizer over it, where that's allowed; else just the player. */
+    fun openVisualizer(app: CarAppEntry) = openApp(app)
 }
 
 /** The app a message from [packageName] opens: its conversations where the car screen has them, else any app of it. */

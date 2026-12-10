@@ -1241,5 +1241,6 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.SPEED.id -> stringResource(R.string.dash_card_speed)
     DashCard.VEHICLE.id -> stringResource(R.string.dash_card_vehicle)
     DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
+    DashCard.VISUALIZER.id -> stringResource(R.string.dash_card_visualizer)
     else -> cardId
 }

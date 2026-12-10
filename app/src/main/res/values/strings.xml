@@ -334,6 +334,7 @@
     <string name="dash_card_phone">Phone</string>
     <string name="dash_card_speed">Speed</string>
     <string name="dash_card_vehicle">Car health</string>
+    <string name="dash_card_visualizer">Visualizer</string>
     <string name="dash_trip_none">No route</string>
     <string name="dash_trip_arrival">Arrive %1$s</string>
     <string name="dash_trip_arrival_label">Arrival</string>

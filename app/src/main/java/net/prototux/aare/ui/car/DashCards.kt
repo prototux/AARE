@@ -71,11 +71,13 @@ import java.util.Locale
 
 /**
  * What the dashboard's newer cards need from the car runtime, which the shell doesn't know:
- * the navigation app's turn icons. The default draws without them.
+ * the navigation app's turn icons and the music visualizer. The defaults draw without them.
  */
 internal class DashCardHooks(
     /** The navigation app's own icon (a maneuver arrow) at this size in px, from that app's package. */
     val icon: (CarIcon, Int, String?) -> ImageBitmap? = { _, _, _ -> null },
+    /** The visualizer, filling the modifier, while music plays. */
+    val visualizer: @Composable (Modifier) -> Unit = {},
 )
 
 internal val LocalDashCardHooks = staticCompositionLocalOf { DashCardHooks() }
@@ -353,6 +355,25 @@ internal fun SpeedCard(car: CarData.State, modifier: Modifier) = Card(modifier) 
             Text(value, style = MaterialTheme.typography.displayLarge.copy(fontSize = size.sp, lineHeight = (size * 1.05f).sp, fontWeight = FontWeight.Medium), maxLines = 1)
             Text(stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- visualizer
+
+/** The music visualizer on its own card, while music plays. */
+@Composable
+internal fun VisualizerCard(state: CarUiState, actions: CarActions, modifier: Modifier) {
+    val media = state.app(state.nowPlaying?.appId ?: state.activeMediaAppId)
+    // A tap opens the full-screen visualizer in the player, or the player where that isn't allowed.
+    Card(modifier, onClick = media?.let { { actions.openVisualizer(it) } }) {
+        LocalDashCardHooks.current.visualizer(Modifier.fillMaxSize().padding(12.dp))
+        // What's playing, small, so the card says what it is between songs and in quiet parts.
+        state.nowPlaying?.let { np ->
+            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopStart) {
+                Text(np.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
