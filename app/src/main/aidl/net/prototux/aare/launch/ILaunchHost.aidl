@@ -49,6 +49,27 @@ interface ILaunchHost {
     /** Turns the phone's location on or off, as the shell may. False if it can't. */
     boolean setLocationEnabled(boolean on) = 15;
 
+    /**
+     * Starts AARE's location bridge service as the shell or root (a fixed command, AARE's own
+     * package): a foreground service started so gets the while-in-use location. False if it can't.
+     */
+    boolean startLocationBridge() = 16;
+
+    /**
+     * Opens [packageName]'s voice session on the phone, as the shell or root may from the
+     * background: the active voice interaction service's session if it is that one's, else its
+     * voice command activity. Only an installed package with a voice command activity. False if
+     * nothing opened.
+     */
+    boolean showVoiceSession(String packageName) = 17;
+
+    /**
+     * Hides the voice session [showVoiceSession] showed: only when [packageName] is an installed
+     * package and the active voice interaction service's, so it never closes another assistant's.
+     * False if nothing was hidden (an assistant opened by its voice command activity can't be).
+     */
+    boolean hideVoiceSession(String packageName) = 18;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }
