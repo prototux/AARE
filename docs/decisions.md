@@ -1260,6 +1260,19 @@ worked is started again before the next method is tried (below).
   - The restart starts "what's best now" (`startAudio`), which is the same method unless it was
     refused or lost what it needs during the wait. A consent change during the wait leaves the
     waiting channel to the restart, and takes over a waiting screen-capture restart itself.
+  - **During the wait** (2 s at most) the channel has no stream. One that something else started
+    meanwhile (a new offer from the car, the video player giving the channel back) is not started
+    a second time; a method refused meanwhile takes its waiting channels to the next method at
+    once. The car audio screen keeps showing the method (no flicker to "none"), and a session that
+    ends then still pauses the music.
+  - **Known limits of these numbers:**
+    - A restart whose start is refused (the new helper isn't up after the delay) is a refusal like
+      any other: next method, remembered. The 1 s and 2 s delays are only reached when the
+      restarted capture starts and dies again. Whether the helper is always back within 0.5 s is
+      **to confirm on a phone**; if not, the table edit is "a refused restart attempt is a restart
+      candidate while the limiter allows".
+    - A method that dies less often than three times a minute never fills the window: it is
+      restarted for the whole session (a short gap each time) and never left.
 - **`hadWorked`** is "the source's `start()` succeeded in this session", from `onStarted`: the pump
   has no first-sound signal, and a capture of a silent phone reads silence, not nothing. It is kept
   per method, not per channel (a split method that started on the media channel has worked for a
