@@ -613,8 +613,9 @@ bar rather than full screen.
 What a launched app's screen does next (connect, start, hand over a surface, open a place, move the
 keyboard, release) is decided by `launch/LaunchState.kt`, a pure function of state and event that
 gives the next state and a list of effects, tested in `LaunchStateTest`. `StandaloneAppScreen`,
-`LaunchedAppSurface` and the assistant bar keep the threads and the helper calls, and only run the
-effects: a change to the launch flow goes in the model, with its test, not in a composable.
+`LaunchedAppSurface` and the assistant bar only run the effects (the helper calls among them
+through a `LaunchSession`, see below): a change to the launch flow goes in the model, with its
+test, not in a composable.
 `launch/LaunchModel.kt` holds the state for the composition, which reads `started`, `phase` and `failure`.
 
 - The first step changed no behaviour, so it kept the quirks of before, each pinned by a test and
