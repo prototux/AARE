@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">V autě není navigační aplikace</string>
     <string name="notif_assistant_title">Asistent</string>
     <string name="notif_assistant_choose_text">Vyberte hlasového asistenta v nastavení AARE na telefonu</string>
-    <string name="notif_assistant_no_car_screen">%1$s nemá obrazovku pro auto: otevřel se na telefonu</string>
     <string name="notif_assistant_cant_open">%1$s nelze otevřít. Vyberte jiného asistenta v nastavení AARE</string>
     <string name="notif_parked_only_title">Nedostupné za jízdy</string>
     <string name="notif_parked_only_text">Zaparkujte, abyste to mohli použít</string>
@@ -628,7 +627,7 @@
     <string name="vehicles_import">Importovat soubor…</string>
     <string name="vehicles_template">Napsat šablonu</string>
     <string name="vehicles_builtin_fixes_title">Vestavěné opravy pro auta</string>
-    <string name="vehicles_builtin_fixes_subtitle">Opravy, které AARE dodává pro konkrétní jednotky: bez bezdrátového připojení tam, kde selhává, velikost videa, hlas navigace, elektromobily, tvar pixelů obrazovky, název položky Ukončit. Vypnuto: každé auto funguje jako dřív. Pravidlo ve vehicles.json je může zapnout pro jedno auto (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Opravy, které AARE dodává pro konkrétní jednotky: bez bezdrátového připojení tam, kde selhává, velikost videa, hlas navigace, elektromobily, tvar pixelů obrazovky, název položky Ukončit, Wi-Fi, která pokaždé mění název. Vypnuto: každé auto funguje jako dřív. Pravidlo ve vehicles.json je může zapnout pro jedno auto (builtInFixes).</string>
     <string name="quirks_section_title">Zvláštnosti auta</string>
     <string name="quirks_subtitle">Toto, je seznam zvláštností.</string>
     <string name="quirks_hint">Přepíše zvláštnosti ze souboru vehicles.json pro jedno auto: jednotku připojenou jako poslední. Automaticky zachová to, co o něm říkají vestavěné opravy pro auta a váš vehicles.json. Ostatní auta nejsou ovlivněna.</string>
@@ -655,6 +654,8 @@
     <string name="quirks_wireless_subtitle">Automaticky: připojí se bezdrátově, pokud vestavěné opravy pro auta nebo váš vehicles.json neříkají, že to tato jednotka neumí. Povolit: připojí se bezdrátově i tehdy. Blokovat: k tomuto autu se bezdrátově nikdy nepřipojí; ostatní auta a přepínač Bezdrátově nejsou ovlivněny.</string>
     <string name="quirks_wireless_allow">Povolit</string>
     <string name="quirks_wireless_block">Blokovat</string>
+    <string name="quirks_changing_wifi_title">Pokaždé nový název Wi-Fi</string>
+    <string name="quirks_changing_wifi_subtitle">Pro neoriginální obrazovky, jejichž Wi-Fi se při každém připojení jmenuje jinak (carplay_wifi_…). Zapnuto: počká, až telefon tuto síť uvidí, než požádá Android o připojení, a zkouší to znovu asi tři minuty, dokud je obrazovka připojená přes Bluetooth. Vypnuto: jako u každého auta.</string>
     <string name="quirks_force_electric_title">Vynutit elektromobil</string>
     <string name="quirks_force_electric_subtitle">Zapnuto: aplikacím oznámí, že auto je elektromobil, i když nehlásí typ paliva nebo hlásí neznámý. Vypnuto: použije se to, co auto hlásí.</string>
     <string name="quirks_exit_to_car_title">Položka Zpět na obrazovku auta</string>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
@@ -60,7 +62,7 @@ internal fun ClassicShell(
     modifier: Modifier = Modifier,
 ) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
-        Box(Modifier.fillMaxSize().then(modifier)) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (state.chrome.clock) Clock()
@@ -68,7 +70,13 @@ internal fun ClassicShell(
                     PhoneStatusIcons(state.chrome)
                 }
                 ContentArea(state, actions, appContent, navMap, Modifier.weight(1f).fillMaxWidth(), launcherHome = true)
-                BottomBar(state, actions)
+                if (!state.barHideable) BottomBar(state, actions)
+            }
+            // The bar hidden behind its button (a setting): the content reaches the bottom of the screen.
+            if (state.barHideable) {
+                HiddenBar(state, actions, DpSize(maxWidth, maxHeight), barButtonDefaultX(bottom = true, onRight = false), Alignment.BottomCenter) {
+                    BottomBar(state, actions)
+                }
             }
             overlay(Modifier.align(Alignment.BottomCenter))
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
@@ -81,7 +89,7 @@ internal fun ClassicShell(
 private fun BottomBar(state: CarUiState, actions: CarActions) {
     val d = LocalCarDimens.current
     Row(
-        Modifier.fillMaxWidth().height(d.touchTarget + 8.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().height(d.touchTarget + 8.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp).rotaryArea(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

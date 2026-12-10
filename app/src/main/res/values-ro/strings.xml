@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">Nicio aplicație de navigație în mașină</string>
     <string name="notif_assistant_title">Asistent</string>
     <string name="notif_assistant_choose_text">Alege un asistent vocal în setările AARE de pe telefon</string>
-    <string name="notif_assistant_no_car_screen">%1$s nu are ecran pentru mașină: s-a deschis pe telefon</string>
     <string name="notif_assistant_cant_open">%1$s nu poate fi deschis. Alege alt asistent în setările AARE</string>
     <string name="notif_parked_only_title">Indisponibil în timpul condusului</string>
     <string name="notif_parked_only_text">Parchează pentru a folosi această funcție</string>
@@ -628,7 +627,7 @@
     <string name="vehicles_import">Importă fișier…</string>
     <string name="vehicles_template">Scrie șablon</string>
     <string name="vehicles_builtin_fixes_title">Corecții auto integrate</string>
-    <string name="vehicles_builtin_fixes_subtitle">Corecții livrate de AARE pentru anumite unități principale: fără wireless unde eșuează, dimensiunea video, vocea navigației, mașini electrice, forma pixelilor ecranului, numele intrării Ieșire. Dezactivat: fiecare mașină funcționează ca înainte. O regulă din vehicles.json le poate activa pentru o mașină (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Corecții livrate de AARE pentru anumite unități principale: fără wireless unde eșuează, dimensiunea video, vocea navigației, mașini electrice, forma pixelilor ecranului, numele intrării Ieșire, Wi-Fi care își schimbă numele de fiecare dată. Dezactivat: fiecare mașină funcționează ca înainte. O regulă din vehicles.json le poate activa pentru o mașină (builtInFixes).</string>
     <string name="quirks_section_title">Particularitățile mașinii</string>
     <string name="quirks_subtitle">Asta, e lista particularităților.</string>
     <string name="quirks_hint">Suprascrie particularitățile din vehicles.json pentru o singură mașină: unitatea principală conectată ultima. Automat păstrează ce spun corecțiile auto integrate și vehicles.json pentru ea. Celelalte mașini nu sunt afectate.</string>
@@ -655,6 +654,8 @@
     <string name="quirks_wireless_subtitle">Automat: conectare wireless, cu excepția cazului în care corecțiile auto integrate sau vehicles.json spun că această unitate principală nu poate. Permite: conectare wireless chiar și atunci. Blochează: nu te conecta niciodată wireless la această mașină; celelalte mașini și comutatorul Wireless nu sunt afectate.</string>
     <string name="quirks_wireless_allow">Permite</string>
     <string name="quirks_wireless_block">Blochează</string>
+    <string name="quirks_changing_wifi_title">Nume Wi-Fi nou de fiecare dată</string>
+    <string name="quirks_changing_wifi_subtitle">Pentru ecranele aftermarket a căror rețea Wi-Fi are un nume nou la fiecare conectare (carplay_wifi_…). Activat: așteaptă până când telefonul vede rețeaua înainte de a cere Android să se conecteze și reîncearcă aproximativ trei minute cât timp ecranul rămâne conectat prin Bluetooth. Dezactivat: ca pentru orice mașină.</string>
     <string name="quirks_force_electric_title">Forțează electric</string>
     <string name="quirks_force_electric_subtitle">Pornit: spune aplicațiilor că mașina este electrică, chiar dacă aceasta nu raportează niciun tip de combustibil sau raportează unul necunoscut. Oprit: folosește ce raportează mașina.</string>
     <string name="quirks_exit_to_car_title">Opțiunea Ieșire către mașină</string>

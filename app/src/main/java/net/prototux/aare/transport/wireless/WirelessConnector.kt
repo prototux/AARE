@@ -42,7 +42,13 @@ import kotlin.concurrent.thread
  * Wireless connection setup failed; [message] says at which step. [quickTry]: it was an adapter's
  * quick first try (see [WirelessBootstrap.isDongle]), which is meant to be redialled at once.
  */
-class WirelessException(message: String, cause: Throwable? = null, val quickTry: Boolean = false) : IOException(message, cause)
+class WirelessException(
+    message: String,
+    cause: Throwable? = null,
+    val quickTry: Boolean = false,
+    /** Nothing on the head unit took the Bluetooth connection: often it hasn't finished starting up. */
+    val serviceUnreachable: Boolean = false,
+) : IOException(message, cause)
 
 /** Runtime permissions the user has not granted (yet). Request [missing] and try again. */
 /**
@@ -81,6 +87,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
          * Android's dialog; the handle it returns is closed once the request is answered.
          */
         val preApproveWifi: ((WifiCredentials) -> AutoCloseable?)? = null,
+        /** Wait for the head unit's network to show up in a scan before requesting it (vehicles.json `changingWifi`). */
+        val awaitWifiScan: Boolean = false,
     )
 
     private val context = context.applicationContext
@@ -201,7 +209,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             }
             try {
                 val socket = openRfcomm(adapter)
-                val net = HeadUnitNetwork(context, log, options.joinTimeoutMs, options.matchBssid, options.preApproveWifi).also { network = it }
+                val net = HeadUnitNetwork(context, log, options.joinTimeoutMs, options.matchBssid, options.preApproveWifi,
+                    awaitScan = options.awaitWifiScan).also { network = it }
                 val (ip, port) = bootstrap(socket, net)
                 val headUnitNetwork = net.network ?: throw WirelessException("lost the head unit's network")
                 val tcpSocket = connectTcp(headUnitNetwork, ip, port)
@@ -273,7 +282,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 }
             }
             throw WirelessException("cannot reach the Android Auto service of ${device.address} over Bluetooth " +
-                "(is wireless Android Auto enabled on the head unit? re-pairing can help)", last)
+                "(is wireless Android Auto enabled on the head unit? re-pairing can help)", last, serviceUnreachable = true)
         }
 
         /** Runs the RFCOMM exchange on its own thread, which then keeps the link for the session. */
@@ -434,6 +443,11 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         fun isConnected(device: BluetoothDevice): Boolean = runCatching {
             BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
         }.getOrDefault(false)
+
+        /** [isConnected], or null when Android won't say (the hidden call is blocked or failed). */
+        fun connectedOrUnknown(device: BluetoothDevice): Boolean? = runCatching {
+            BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
+        }.getOrNull()
 
         internal fun hasAaUuid(uuids: Array<out ParcelUuid>?): Boolean =
             uuids.orEmpty().any { it.uuid == AA_UUID || it.uuid == AA_UUID_REVERSED }

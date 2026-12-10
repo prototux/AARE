@@ -8,6 +8,12 @@
     },
 
     {
+      "_comment": "Mazda Connect (Visteon Connectivity Master Unit), e.g. the 2020 CX-5 (#457) and the 2021 Mazda 6 (#476, #477). With a START sent as soon as its video Config came, it took the stream, acked every frame, said it showed the projection, and kept its own menu; picking the phone there did nothing. Started only once it hands over its screen, the picture shows. If it never answers the focus request, the stream starts anyway after the last retry.",
+      "match": { "exact": true, "make": "Mazda", "headUnitMake": "Visteon", "headUnitModel": "Connectivity Master Unit" },
+      "apply": { "startVideoOnFocus": true }
+    },
+
+    {
       "_comment": "Non-square pixels on head units older than protocol 1.2, which can't report them.",
       "optIn": true,
       "match": { "exact": true, "make": "MITSUBISHI MOTORS", "year": "2015", "maxProtocol": "1.1",
@@ -119,6 +125,11 @@
       "apply": { "mediaOnGainTransient": true }
     },
     {
+      "_comment": "Refuses the music's request once right after the phone's mic closed (voice typing): ask again.",
+      "match": { "make": "Mazda", "headUnitMake": "Panasonic", "headUnitModel": "CMU3A" },
+      "apply": { "askAgainWhenRefused": true }
+    },
+    {
       "_comment": "An unsolicited GAIN_TRANSIENT_GUIDANCE_ONLY doesn't stop the phone's music.",
       "match": { "exact": true, "make": "SYNC" },
       "apply": { "pauseOnGuidanceOnly": false }
@@ -150,6 +161,13 @@
       "optIn": true,
       "match": { "headUnitMake": "ALPINE", "headUnitModel": ["iLX-F905D", "iLX-705D", "iLX-F115D"] },
       "apply": { "wireless": false }
+    },
+
+    {
+      "_comment": "Aftermarket screens (Bluetooth 'CarKit-XXXX', Wi-Fi 'carplay_wifi_XXXX') that name their Wi-Fi anew on each connection and start over after ~16 s without the phone.",
+      "optIn": true,
+      "match": { "exact": true, "make": "Google", "model": "Linux Sink" },
+      "apply": { "changingWifi": true }
     },
 
     {

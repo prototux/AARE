@@ -39,10 +39,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
-import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.ui.rememberPrivileged
 import net.prototux.aare.media.AppBadge
 import net.prototux.aare.media.MediaApp
 
@@ -70,7 +71,7 @@ internal fun mediaVideoOffered(enabled: Boolean, launcherAvailable: Boolean, dri
 internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boolean, modifier: Modifier) {
     val settings = runtime.settings
     val enabled = settings.standaloneApps && settings.mediaVideo
-    val launcherAvailable = remember { AppLauncher.available(runtime.context) }
+    val launcherAvailable = rememberPrivileged(runtime.context).appLauncher
     var open by remember(app.packageName) { mutableStateOf(false) }
     var fullScreen by remember(app.packageName) { mutableStateOf(false) }
     val view = mediaVideoView(open && enabled, driving)
@@ -84,7 +85,7 @@ internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boole
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // Stays composed while driving, so the app (and its sound) keeps running under the art.
             StandaloneAppScreen(runtime, driving, app.packageName, Modifier.fillMaxSize(), onBack = { open = false; true }, resumeAfterDrive = true,
-                appId = CarRuntime.mediaId(app.packageName))
+                appId = CarRuntime.mediaId(app.packageName), helperKey = AppLauncher.videoKey(app.packageName))
             if (view == MediaVideoView.ART) {
                 // carBackdrop: a glass theme's background is transparent, and the paused app's screen is under it.
                 CoverArt(np, app, Modifier.fillMaxSize().carBackdrop().background(MaterialTheme.colorScheme.background))

@@ -56,11 +56,13 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 /**
  * Phone calls over whatever is on the car screen, like Android Auto: a big card with Answer and
  * Decline while it rings, then a small strip with the caller, the duration and Hang up. Tapping
- * the strip opens the Phone app.
+ * the strip opens the Phone app. Not while a phone card is on the dashboard: it shows the call
+ * itself (in every car-screen layout, Dock and Classic too).
  */
 @Composable
 internal fun CallOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {
     val call = state.call ?: return
+    if (state.phoneCardsShown > 0) return
     if (call.ringing) Ringing(call, actions, modifier) else InCall(call, state, actions, modifier)
 }
 
@@ -71,7 +73,8 @@ private fun Ringing(call: CarCall, actions: CarActions, modifier: Modifier) {
     val answer = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { answer.requestFocus() } }
     Row(
-        modifier.padding(16.dp).widthIn(max = 760.dp).clip(MaterialTheme.shapes.extraLarge)
+        // Over the screen like a banner: a tilt up reaches it from anywhere.
+        modifier.rotaryArea(floating = true, upFirst = true).padding(16.dp).widthIn(max = 760.dp).clip(MaterialTheme.shapes.extraLarge)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -115,6 +118,8 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
             Modifier.align(Alignment.TopCenter)
                 .offset { clamp(offset).let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }
                 .onSizeChanged { barSize = it }
+                // Floats over the screen: a knob tilt reaches it by its centre, see rotaryArea.
+                .rotaryArea(floating = true)
                 // Drag only repositions the strip on screen, a touch convenience with no knob
                 // equivalent (see the allowlist in CarScreenReachabilityCheckTest); the call itself
                 // stays fully usable from its default spot, and the strip's own tap and hang-up

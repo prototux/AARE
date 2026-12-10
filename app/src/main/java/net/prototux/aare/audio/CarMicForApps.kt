@@ -1,7 +1,6 @@
 package net.prototux.aare.audio
 
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
@@ -11,6 +10,7 @@ import android.util.Log
 import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
 import net.prototux.aare.DiagLog
+import net.prototux.aare.privileged.Privileged
 
 /**
  * The car's microphone for the phone's other apps while connected (Settings.carMicForPhoneApps):
@@ -44,17 +44,32 @@ class CarMicForApps(
     private val listener = object : IShellMicListener.Stub() {
         override fun onPhoneAppsRecording(recording: Boolean) { handler.post { onRecording(recording) } }
     }
-    private val death = IBinder.DeathRecipient { handler.post { if (service != null) { DiagLog.add("car mic for phone apps: the ${helper?.name} helper went away"); unbind() } } }
+    /**
+     * The setting or a phone assistant's session wants it, whether or not the helper is bound (this
+     * thread). Turning it off unbinds in the same post, so a bound helper's death always finds it
+     * set: [onHelperDied] passes it as a guard, not because it can be false there today.
+     */
+    private var enabled = false
+    private val rebinder = CarMicRebinder(SystemClock::elapsedRealtime, { task, delay -> handler.postDelayed(task, delay) }, handler::removeCallbacks, ::bind)
+    private val death = IBinder.DeathRecipient { handler.post(::onHelperDied) }
     private val tick = Runnable { act(takeover.onTick(SystemClock.uptimeMillis())); scheduleTick() }
 
-    fun start() { handler.post(::bind) }
+    fun start() { handler.post { enabled = true; bind() } }
 
     /**
      * The setting changed mid-session: binds or unbinds on this one thread, so turning it off and
      * on again quickly can't have an old unbind stop the helper's injection after a new bind.
      */
     fun setEnabled(on: Boolean) {
-        handler.post { if (on) bind() else { act(takeover.stop()); unbind() } }
+        handler.post {
+            enabled = on
+            // Called with an unchanged value too (a phone assistant's session starts or ends): a
+            // waiting rebind keeps its delay then, as a bind before it would find no helper yet
+            // and nothing would try again.
+            if (on && rebinder.pending) return@post
+            rebinder.cancel()
+            if (on) bind() else { act(takeover.stop()); unbind() }
+        }
     }
 
     fun stop() {
@@ -63,6 +78,8 @@ class CarMicForApps(
         // injecting, the car's mic open for phone apps and the writer thread waiting forever.
         writer?.interrupt()
         val posted = handler.post {
+            enabled = false
+            rebinder.cancel()
             act(takeover.stop())
             unbind()
             thread.quitSafely()
@@ -84,7 +101,8 @@ class CarMicForApps(
             DiagLog.add("car mic for phone apps: the system refused the audio policy, so phone apps keep the phone's mic")
             return
         }
-        runCatching { s.asBinder().linkToDeath(death, 0) }
+        // Already dead (it can't be watched): the same as dying right after, or nothing would ever say so.
+        runCatching { s.asBinder().linkToDeath(death, 0) }.onFailure { handler.post(::onHelperDied) }
         service = s
         helper = h
         val o = ParcelFileDescriptor.AutoCloseOutputStream(write)
@@ -99,6 +117,20 @@ class CarMicForApps(
             }
         }, "aare-apps-mic-pipe").apply { isDaemon = true; start() }
         DiagLog.add("car mic for phone apps: ready ($rate Hz, $channels ch)")
+    }
+
+    /**
+     * The helper died (Shizuku's or root's restarted): a new one usually works, so it is bound
+     * again while the feature is wanted, the helper's lease replacing the dead one.
+     */
+    private fun onHelperDied() {
+        if (service == null) return
+        when (val action = rebinder.onHelperDied(enabled)) {
+            is CarMicRecovery.Action.Rebind ->
+                DiagLog.add("car mic for phone apps: the helper stopped, binding it again (${action.attempt.number}/${CaptureRestartLimiter.MAX})")
+            CarMicRecovery.Action.Off -> DiagLog.add("car mic for phone apps: the ${helper?.name} helper went away")
+        }
+        unbind()
     }
 
     private fun onRecording(recording: Boolean) {
@@ -179,12 +211,13 @@ class CarMicForApps(
          * The helper to use: Shizuku when it runs and is allowed, on Android 10+ (the recording
          * details the shell needs), else root when allowed (Android 12+, see RootAudio); null if none.
          */
-        internal fun helper(context: Context): AudioHelper? = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && CaptureMethods.shizukuReady() -> ShellAudio
-            CaptureMethods.rootAvailable(context) -> RootAudio
-            else -> null
+        internal fun helper(context: Context): AudioHelper? {
+            val p = Privileged.now(context)
+            return when {
+                p.carMicShizuku -> ShellAudio
+                p.carMicRoot -> RootAudio
+                else -> null
+            }
         }
-
-        fun available(context: Context): Boolean = helper(context) != null
     }
 }

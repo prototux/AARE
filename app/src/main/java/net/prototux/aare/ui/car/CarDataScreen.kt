@@ -82,22 +82,22 @@ private fun carDataLines(car: CarData.State, proj: ProjectionService.State): Lis
     add(stringResource(R.string.car_data_video), proj.video.ifBlank { null })
     add(stringResource(R.string.car_data_driving), car.drivingStatus?.let { if (it.value == 0) stringResource(R.string.car_data_parked) else stringResource(R.string.car_data_moving) })
     add(stringResource(R.string.car_data_night), car.nightMode?.let { if (it.value) stringResource(R.string.car_data_night_on) else stringResource(R.string.car_data_night_off) })
-    add(stringResource(R.string.car_data_speed), car.speed?.let { "%.0f km/h".format(it.value.metersPerSecond * 3.6f) })
+    add(stringResource(R.string.car_data_speed), car.speed?.let { stringResource(R.string.unit_kmh_value, "%.0f".format(it.value.metersPerSecond * 3.6f)) })
     add(stringResource(R.string.car_data_cruise), car.speed?.value?.cruiseSetSpeed?.let { "$it" })
     add(stringResource(R.string.car_data_rpm), car.rpm?.let { "%.0f".format(it.value) })
     add(stringResource(R.string.car_data_gear), car.gearName)
     add(stringResource(R.string.car_data_parking_brake), onOff(car.parkingBrake?.value))
-    add(stringResource(R.string.car_data_odometer), car.odometer?.let { o -> "%.0f km".format(o.value.km) + (o.value.tripKm?.let { " · trip %.0f km".format(it) } ?: "") })
+    add(stringResource(R.string.car_data_odometer), car.odometer?.let { o -> stringResource(R.string.unit_km_value, "%.0f".format(o.value.km)) + (o.value.tripKm?.let { " · " + stringResource(R.string.car_data_trip_km, "%.0f".format(it)) } ?: "") })
     add(stringResource(R.string.car_data_fuel), car.fuel?.let { f ->
-        listOfNotNull(f.value.levelPercent?.let { "$it%" }, f.value.rangeKm?.let { "$it km" }, if (f.value.low == true) stringResource(R.string.car_data_low) else null).joinToString(" · ").ifBlank { null } })
+        listOfNotNull(f.value.levelPercent?.let { "$it%" }, f.value.rangeKm?.let { stringResource(R.string.unit_km_value, "$it") }, if (f.value.low == true) stringResource(R.string.car_data_low) else null).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_compass), car.compass?.let { "%.0f°".format(it.value.bearingDeg) })
     add(stringResource(R.string.car_data_satellites), car.satellites?.let { s -> "${s.value.inUse}" + (s.value.inView?.let { " / $it" } ?: "") })
     add(stringResource(R.string.car_data_environment), car.environment?.let { e ->
-        listOfNotNull(e.value.temperatureC?.let { "%.1f °C".format(it) }, e.value.pressureKpa?.let { "%.0f kPa".format(it) }, e.value.rain?.let { if (it > 0) stringResource(R.string.car_data_rain) else null }).joinToString(" · ").ifBlank { null } })
+        listOfNotNull(e.value.temperatureC?.let { "%.1f °C".format(it) }, e.value.pressureKpa?.let { stringResource(R.string.unit_kpa_value, "%.0f".format(it)) }, e.value.rain?.let { if (it > 0) stringResource(R.string.car_data_rain) else null }).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_climate), car.hvac?.let { h ->
         listOfNotNull(h.value.targetC?.let { "→ %.0f °C".format(it) }, h.value.currentC?.let { "%.0f °C".format(it) }).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_steering), car.deadReckoning?.value?.steeringAngleDeg?.let { "%.0f°".format(it) })
-    add(stringResource(R.string.car_data_tyres), car.tirePressuresKpa?.let { t -> t.value.joinToString(" · ") { "%.0f".format(it) } + " kPa" })
+    add(stringResource(R.string.car_data_tyres), car.tirePressuresKpa?.let { t -> stringResource(R.string.unit_kpa_value, t.value.joinToString(" · ") { "%.0f".format(it) }) })
     add(stringResource(R.string.car_data_doors), car.doors?.let { d ->
         val open = buildList {
             if (d.value.hoodOpen == true) add(stringResource(R.string.car_data_hood))
@@ -110,8 +110,8 @@ private fun carDataLines(car: CarData.State, proj: ProjectionService.State): Lis
             if (l.value.hazard == true) stringResource(R.string.car_data_hazard) else null).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_passenger), yesNo(car.passengerPresent?.value))
     add(stringResource(R.string.car_data_toll), yesNo(car.tollCardPresent?.value))
-    add(stringResource(R.string.car_data_accelerometer), car.accelerometer?.let { a -> xyz(a.value) }?.let { "$it m/s²" })
-    add(stringResource(R.string.car_data_gyroscope), car.gyroscope?.let { g -> xyz(g.value) }?.let { "$it rad/s" })
+    add(stringResource(R.string.car_data_accelerometer), car.accelerometer?.let { a -> xyz(a.value) }?.let { stringResource(R.string.unit_ms2_value, it) })
+    add(stringResource(R.string.car_data_gyroscope), car.gyroscope?.let { g -> xyz(g.value) }?.let { stringResource(R.string.unit_rads_value, it) })
     add(stringResource(R.string.car_data_dtc), dtcText(car.diagnostics?.value))
     return rows
 }
@@ -152,7 +152,7 @@ internal fun obdDataLines(status: ObdReader.Status, r: ObdReadings?): List<Pair<
     })
     if (r == null) return rows
     add(stringResource(R.string.obd_rpm), r.rpm?.let { "%.0f".format(it) })
-    add(stringResource(R.string.obd_speed), r.speed?.let { "%.0f km/h".format(it) })
+    add(stringResource(R.string.obd_speed), r.speed?.let { stringResource(R.string.unit_kmh_value, "%.0f".format(it)) })
     add(stringResource(R.string.obd_coolant), r.coolant?.let { "%.0f °C".format(it) })
     add(stringResource(R.string.obd_intake_air), r.intakeAir?.let { "%.0f °C".format(it) })
     add(stringResource(R.string.obd_outside), r.outside?.let { "%.0f °C".format(it) })

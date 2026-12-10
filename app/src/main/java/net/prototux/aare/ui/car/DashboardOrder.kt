@@ -14,7 +14,20 @@ enum class DashCard(
     HOME("home"),
 
     /** The car from the OBD2 adapter (the Cockpit app): only with that setting on, and while it reads. */
-    CAR("car");
+    CAR("car"),
+    /** The next turn and the trip (arrival, time and distance left) while a navigation app guides. */
+    TRIP("trip"),
+    CLOCK("clock"),
+    /** Battery, signal and calls; on the dashboard it replaces the floating call strip. */
+    PHONE("phone"),
+    /** The car's speed sensor. */
+    SPEED("speed"),
+    /** Fuel, range, odometer, tyres, doors…: what the car sends, if anything. */
+    VEHICLE("vehicle"),
+    /** The playing app's queue: what's next, press a track to play it. */
+    QUEUE("queue"),
+    /** The music visualizer on its own, while music plays. */
+    VISUALIZER("visualizer");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */
@@ -87,3 +100,23 @@ internal fun <T> List<T>.movedAmong(shown: List<T>, index: Int, by: Int): List<T
     val set = shown.toSet()
     return mapNotNull { if (it in set) queue.removeFirstOrNull() else it } + queue
 }
+
+/** How the automatic dashboard arranges its cards for a screen. */
+internal enum class DashLayout { PORTRAIT, NARROW, THREE_COLUMNS, BIG_AND_STACKED }
+
+/** The automatic arrangement for a dashboard [width] x [height] (dp): the screen's shape decides. */
+internal fun dashboardLayout(width: Float, height: Float, @Suppress("UNUSED_PARAMETER") gutter: Float): DashLayout = when {
+    // portrait screens (720x1280, 1080x1920…): the cards stacked, the first two sharing the height
+    height > width * 1.2f && height >= 700f -> DashLayout.PORTRAIT
+    // small screens: one big card, the other as a strip
+    width < 560f -> DashLayout.NARROW
+    // very wide screens (1920x720, 2560x720…): three cards side by side, like Android Auto's
+    width > height * 2.1f -> DashLayout.THREE_COLUMNS
+    // the big card, and the others stacked beside it, the first of them taller
+    else -> DashLayout.BIG_AND_STACKED
+}
+
+/** Weights of the three side-by-side cards. */
+internal const val BIG_WEIGHT = 1.6f
+internal const val MEDIA_WEIGHT = 1f
+internal const val THIRD_WEIGHT = 0.9f

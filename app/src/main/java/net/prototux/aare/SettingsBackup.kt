@@ -38,9 +38,11 @@ object SettingsBackup {
         "max_video_height" to Type.INT,
         "prefer_60fps" to Type.BOOLEAN,
         "force_h264" to Type.BOOLEAN,
+        "software_h264_encoder" to Type.BOOLEAN,
         "constant_bitrate_video" to Type.BOOLEAN,
         "calls_on_phone_speaker" to Type.BOOLEAN,
         "resume_after_call" to Type.BOOLEAN,
+        "calls_to_car" to Type.BOOLEAN,
         "rail_position" to Type.STRING,
         "rail_right" to Type.BOOLEAN, // before rail_position; Settings still reads it when that's unset
         "style_theme" to Type.STRING,
@@ -50,12 +52,22 @@ object SettingsBackup {
         "show_weather" to Type.BOOLEAN,
         "wallpaper" to Type.STRING,
         "dark_bar" to Type.BOOLEAN,
+        // The hidden bar and where its button was dragged: how the screen looks, nothing more.
+        "hide_bar" to Type.BOOLEAN,
+        "bar_button_x" to Type.FLOAT,
+        "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
+        "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
+        "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_media_first" to Type.BOOLEAN, // before dashboard_cards, same
         "show_calendar" to Type.BOOLEAN, // before dashboard_cards, same
         "car_theme" to Type.STRING,
+        "car_voice" to Type.BOOLEAN,
+        "voice_engine" to Type.STRING,
         "car_audio" to Type.BOOLEAN,
         "car_audio_full_volume" to Type.BOOLEAN,
+        "mute_phone_capturing" to Type.BOOLEAN,
+        "keep_notifications_capturing" to Type.BOOLEAN,
         "assistant_pkg" to Type.STRING,
         "assistant_stop" to Type.STRING,
         "phone_screen" to Type.BOOLEAN,
@@ -63,10 +75,17 @@ object SettingsBackup {
         "standalone_app_pkgs" to Type.STRING_SET,
         "browser" to Type.BOOLEAN,
         "browser_url" to Type.STRING,
+        "videos" to Type.BOOLEAN,
+        "video_sync_ms" to Type.INT,
+        "video_fit" to Type.STRING,
+        "video_zoom_pct" to Type.INT,
+        "jellyfin_max_kbps" to Type.INT,
         "car_data_app" to Type.BOOLEAN,
         "call_bar_x" to Type.FLOAT,
         "call_bar_y" to Type.FLOAT,
         "car_gps" to Type.BOOLEAN,
+        // Only acts through Shizuku or root, which a file can't allow; on is the default.
+        "location_for_car_apps" to Type.BOOLEAN,
         "resume_media" to Type.BOOLEAN,
         "pause_while_recording" to Type.BOOLEAN,
         "message_banners" to Type.BOOLEAN,
@@ -97,6 +116,17 @@ object SettingsBackup {
         "builtin_car_fixes" to Type.BOOLEAN,
         "wireless_compatibility" to Type.STRING,
         "obd_adapter" to Type.BOOLEAN,
+        // The visualizer: where it shows and how it looks.
+        "now_playing_visual" to Type.STRING,
+        "visualizer_full_screen" to Type.BOOLEAN,
+        "visualizer_colors" to Type.STRING,
+        "visualizer_bars" to Type.STRING,
+        "visualizer_opacity_pct" to Type.INT,
+        "visualizer_on_card" to Type.BOOLEAN,
+        "visualizer_peaks" to Type.BOOLEAN,
+        "visualizer_fall" to Type.STRING,
+        "visualizer_art_background" to Type.BOOLEAN,
+        "visualizer_delay_ms" to Type.INT,
     )
 
     /**
@@ -128,6 +158,7 @@ object SettingsBackup {
         "companion_wifi_shizuku",
         "standalone_driving_rules", // which phone apps show while driving
         "cert_auto_update", // a daily request to a third-party repository, replacing the certificate
+        "jellyfin_allow_lan_http", // permits plain unencrypted http:// on the home network: opt-in on this phone only
     )
 
     /**
@@ -152,6 +183,8 @@ object SettingsBackup {
         "developer_mode", // writes log files on this phone
         "developer_log_privacy", // the developer log's privacy filter: switched off by hand only, like developer_mode on
         "home_actions", // home-automation entities: personal, and tied to the servers that stay out
+        "jellyfin_server", "jellyfin_user_id", "jellyfin_user_name", "jellyfin_token", // Jellyfin server address and sign-in credentials
+        "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too
         "update_latest_version", "update_latest_url", "update_last_check_ms", "update_dismissed_version",
         "cert_index", "cert_update_last_check_ms", "cert_expiry_notified", "cert_expiry_dismissed",
         "old_android_notice_dismissed",

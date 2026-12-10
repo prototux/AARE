@@ -11,7 +11,7 @@ object CaptureStatus {
         val sdk: Int,
         /** AARE holds MODIFY_AUDIO_ROUTING itself (the privileged install). */
         val privileged: Boolean,
-        /** An su binary is there (Root.found), and the user allowed root. */
+        /** An su binary is there (Root.found), and the user allowed root (and su hasn't refused it since). */
         val rootFound: Boolean,
         val rootAllowed: Boolean,
         val shizukuInstalled: Boolean,
@@ -120,8 +120,25 @@ object CaptureStatus {
         }
     }
 
-    /** The session's state while connected (CarSession sets it, the car audio screen reads it); null when not. */
-    val live = kotlinx.coroutines.flow.MutableStateFlow<Live?>(null)
+    private val slot = net.prototux.aare.car.OwnedSlot<Live>()
+    private val shown = kotlinx.coroutines.flow.MutableStateFlow<Live?>(null)
+
+    /** The session's state while connected (CarSession publishes it, the car audio screen reads it); null when not. */
+    val live: kotlinx.coroutines.flow.StateFlow<Live?> = shown
+
+    /**
+     * [owner] (the car session) changes its state, which becomes the one shown. Its first change
+     * starts from an empty state, whatever an earlier session left there.
+     */
+    @Synchronized fun publish(owner: Any, change: (Live) -> Live) {
+        slot.set(owner, change(slot.valueOf(owner) ?: Live(null)))
+        shown.value = slot.value
+    }
+
+    /** [owner] ended: nothing is shown any more, unless a newer session published since. */
+    @Synchronized fun clear(owner: Any) {
+        if (slot.clear(owner)) shown.value = null
+    }
 
     /** [refused] as Settings keeps it: one "METHOD<tab>atMs<tab>reason" line each. */
     fun encode(refused: Map<CaptureMethod, Refusal>): String =

@@ -12,13 +12,20 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Parcel
 import android.os.PowerManager
 import android.util.Log
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HelperCaller
+import net.prototux.aare.privileged.HelperInput
+import net.prototux.aare.privileged.PrivilegedCommand
+import net.prototux.aare.privileged.HiddenApi
+import net.prototux.aare.BuildConfig
+import net.prototux.aare.audio.SHELL_PACKAGE
+import net.prototux.aare.audio.ShellContext
 import kotlin.system.exitProcess
 
 /**
@@ -35,8 +42,15 @@ import kotlin.system.exitProcess
  */
 class LaunchHostService : ILaunchHost.Stub {
     private val injectedContext: Context?
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
     @Volatile private var display: VirtualDisplay? = null
     @Volatile private var displayId: Int = -1
+    /** The display's size, which touches are kept within. */
+    @Volatile private var width = 0
+    @Volatile private var height = 0
+    /** Input with no display to take it was logged, once until the next display. */
+    @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
     private var screenOffReceiver: BroadcastReceiver? = null
@@ -44,10 +58,19 @@ class LaunchHostService : ILaunchHost.Stub {
 
     constructor() : this(null)
 
-    /** Shizuku passes a Context when the service has this constructor; the su helper passes null. */
-    constructor(context: Context?) {
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) : this(context, HelperCaller.ofShizuku(context))
+
+    /** The su helper ([LaunchMain]) passes no context, and [appUid], which it looks up from AARE's package. */
+    constructor(context: Context?, appUid: Int) {
         this.injectedContext = context
+        this.appUid = appUid
         exemptHiddenApis()
+    }
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
     }
 
     override fun start(
@@ -59,60 +82,94 @@ class LaunchHostService : ILaunchHost.Stub {
         keepDisplayAwake: Boolean,
     ): Int {
         stop()
-        val ctx = callerContext() ?: return -1
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return -1
-        display = vd
-        displayId = vd.display.displayId
+        val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
+        if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
+        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
+        shown(vd, width, height)
         keyboard(displayId, keyboardInCar)
         if (keepDisplayAwake) enableKeepAwakeFallback(ctx, displayId)
         if (!launch(ctx, packageName, displayId)) {
+            // No empty display, which the car would show as a black screen: the caller says why instead.
             Log.w(TAG, "created display ${displayId} but could not launch $packageName on it")
+            stop()
+            return LaunchCode.NOT_STARTED
         }
         return displayId
     }
 
     override fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, packageName: String): Int {
         stop()
-        val ctx = callerContext() ?: return -1
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return -1
-        display = vd
-        displayId = vd.display.displayId
+        val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
+        if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
+        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
+        shown(vd, width, height)
         keyboard(displayId, keyboardInCar)
         if (!launchAssistant(ctx, packageName, displayId)) {
-            // Unlike start(), no empty display: the caller opens the assistant on the phone instead.
+            // No empty display: the caller opens the assistant on the phone instead.
             Log.w(TAG, "created display $displayId but could not open $packageName's assistant on it")
             stop()
-            return -1
+            return LaunchCode.NOT_STARTED
         }
         return displayId
     }
 
     override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) {
-        val vd = display ?: return
+        val vd = display ?: return dropped("resize")
         runCatching { vd.resize(width, height, dpi) }
         runCatching { vd.surface = surface }
+        this.width = width
+        this.height = height
     }
 
     override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
+        // No display of ours: an event without one would reach the phone's own screen.
+        val target = displayId.takeIf { display != null && it >= 0 } ?: return dropped("touch")
+        if (!HelperInput.touch(action, x, y)) { Log.w(TAG, "refused touch $action at $x,$y"); return }
         // A finger, as the phone's own screen reports one: Compose apps ignore a tap of unknown tool type.
         val props = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
-        val coords = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f }
+        val coords = MotionEvent.PointerCoords().apply {
+            this.x = HelperInput.onDisplay(x, width); this.y = HelperInput.onDisplay(y, height); pressure = 1f; size = 1f
+        }
         val ev = MotionEvent.obtain(downTime, eventTime, action, 1, arrayOf(props), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, SOURCE_TOUCHSCREEN, 0)
-        setDisplayId(ev, displayId)
-        inject(ev)
+        if (setDisplayId(ev, target)) inject(ev) else dropped("touch, as it can't be sent to display $target")
         ev.recycle()
     }
 
     override fun key(eventTime: Long, action: Int, keyCode: Int) {
+        val target = displayId.takeIf { display != null && it >= 0 } ?: return dropped("key")
+        if (!HelperInput.key(action, keyCode, KeyEvent.getMaxKeyCode())) { Log.w(TAG, "refused key $keyCode ($action)"); return }
         val ev = KeyEvent(eventTime, eventTime, action, keyCode, 0, 0, -1, 0, 0, SOURCE_KEYBOARD)
-        setDisplayId(ev, displayId)
-        inject(ev)
+        if (setDisplayId(ev, target)) inject(ev) else dropped("key, as it can't be sent to display $target")
+    }
+
+    /** Input that came with no display to take it: dropped, and logged once until the next display. */
+    private fun dropped(what: String) {
+        if (droppedLogged) return
+        droppedLogged = true
+        Log.w(TAG, "no display: $what dropped (and any more until the next display)")
+    }
+
+    /** [vd] now takes the app and its input, at [w] x [h]. */
+    private fun shown(vd: VirtualDisplay, w: Int, h: Int) {
+        display = vd
+        displayId = vd.display.displayId
+        width = w
+        height = h
+        droppedLogged = false
+    }
+
+    /** Whether [pkg] looks like a package name and is installed: what start and view may open. */
+    private fun mayLaunch(ctx: Context, pkg: String): Boolean {
+        val ok = HelperInput.packageName(pkg) && runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+        if (!ok) Log.w(TAG, "refused to open package $pkg: not an installed package")
+        return ok
     }
 
     override fun view(uri: String, packageName: String): Boolean {
         val id = displayId
         if (id < 0 || !launcherMayView(uri)) return false
         val ctx = callerContext() ?: return false
+        if (!mayLaunch(ctx, packageName)) return false
         return runCatching {
             // No CLEAR_TASK, unlike launch(): the app keeps its task and gets the place as a new intent.
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(packageName)
@@ -215,20 +272,16 @@ class LaunchHostService : ILaunchHost.Stub {
         Thread {
             runCatching {
                 Thread.sleep(500)
-                val process = ProcessBuilder("/system/bin/cmd", "power", "wakeup")
-                    .redirectErrorStream(true)
-                    .start()
-                val output = process.inputStream.bufferedReader().use { it.readText().trim() }
-                val exit = process.waitFor()
-                if (exit == 0) Log.i(TAG, "woke phone to keep display $virtualDisplayId active")
-                else Log.w(TAG, "phone wake failed for display $virtualDisplayId (exit=$exit): $output")
+                val r = PrivilegedCommand.Wakeup.run()
+                if (PrivilegedCommand.Wakeup.succeeded(r)) Log.i(TAG, "woke phone to keep display $virtualDisplayId active")
+                else Log.w(TAG, "phone wake failed for display $virtualDisplayId (${r.outcome}): ${r.output}")
             }.onFailure { Log.w(TAG, "phone wake failed for display $virtualDisplayId", it) }
         }.apply { name = "AARE-display-wakeup"; isDaemon = true }.start()
     }
 
     /** Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it. */
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
-        val dm = ctx.getSystemService(DisplayManager::class.java) ?: return null
+        val dm = displayManager(ctx) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
         for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
@@ -240,13 +293,63 @@ class LaunchHostService : ILaunchHost.Stub {
         return null
     }
 
-    override fun setLocationEnabled(on: Boolean): Boolean = runCatching {
-        val cmd = ProcessBuilder("cmd", "location", "set-location-enabled", on.toString()).redirectErrorStream(true).start()
+    override fun setLocationEnabled(on: Boolean): Boolean {
         // Bounded: a hanging command would hold every later switch, which wait on one thread.
-        if (!cmd.waitFor(LOCATION_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)) { cmd.destroy(); Log.w(TAG, "location not switched: timed out"); return@runCatching false }
-        val out = cmd.inputStream.bufferedReader().readText()
-        (cmd.exitValue() == 0).also { if (!it) Log.w(TAG, "location not switched: $out") }
-    }.onFailure { Log.w(TAG, "location not switched: ${it.message}") }.getOrDefault(false)
+        val command = PrivilegedCommand.LocationEnabled(on)
+        val r = command.run()
+        val ok = command.succeeded(r)
+        if (!ok) Log.w(TAG, "location not switched (${r.outcome}): ${r.output}")
+        return ok
+    }
+
+    override fun startLocationBridge(): Boolean {
+        // AARE's own service only: the package is the one this helper was built with, never the caller's word.
+        val command = PrivilegedCommand.StartLocationBridge(BuildConfig.APPLICATION_ID)
+        val r = command.run()
+        val ok = command.succeeded(r)
+        if (ok) Log.i(TAG, "location bridge started") else Log.w(TAG, "location bridge not started (${r.outcome}): ${r.output}")
+        return ok
+    }
+
+    override fun showVoiceSession(packageName: String): Boolean {
+        val ctx = callerContext() ?: return false
+        if (!mayLaunch(ctx, packageName)) return false
+        if (!handlesVoiceCommand(ctx, packageName)) {
+            Log.w(TAG, "refused the voice session of $packageName: it has no voice command activity")
+            return false
+        }
+        // The active voice interaction service's own session, as its assistant gesture shows it; its
+        // voice command activity when it isn't the active one, or the session didn't show.
+        val active = PrivilegedCommand.ActiveVoiceService.run()
+        if (active.ok && PrivilegedCommand.voicePackage(active.output) == packageName) {
+            val r = PrivilegedCommand.ShowVoiceSession.run()
+            if (PrivilegedCommand.ShowVoiceSession.succeeded(r)) return true
+            Log.w(TAG, "voice session of $packageName not shown (${r.outcome}): ${r.output}")
+        }
+        val command = PrivilegedCommand.VoiceCommand(packageName)
+        val r = command.run()
+        val ok = command.succeeded(r)
+        if (!ok) Log.w(TAG, "voice command of $packageName not opened (${r.outcome}): ${r.output}")
+        return ok
+    }
+
+    override fun hideVoiceSession(packageName: String): Boolean {
+        val ctx = callerContext() ?: return false
+        if (!mayLaunch(ctx, packageName)) return false
+        // Only the session of the assistant AARE opened: hide acts on the active service, whoever it is.
+        val active = PrivilegedCommand.ActiveVoiceService.run()
+        if (!active.ok || PrivilegedCommand.voicePackage(active.output) != packageName) return false
+        val r = PrivilegedCommand.HideVoiceSession.run()
+        val ok = PrivilegedCommand.HideVoiceSession.succeeded(r)
+        if (!ok) Log.w(TAG, "voice session of $packageName not hidden (${r.outcome}): ${r.output}")
+        return ok
+    }
+
+    /** Whether [pkg] has an activity for ACTION_VOICE_COMMAND: what showVoiceSession may open. */
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun handlesVoiceCommand(ctx: Context, pkg: String): Boolean = runCatching {
+        ctx.packageManager.resolveActivity(Intent(Intent.ACTION_VOICE_COMMAND).setPackage(pkg), 0) != null
+    }.getOrDefault(false)
 
     /** Launch [pkg]'s main activity onto [onDisplay]. */
     @SuppressLint("QueryPermissionsNeeded")
@@ -339,17 +442,38 @@ class LaunchHostService : ILaunchHost.Stub {
         }
     }
 
-    private fun setDisplayId(event: InputEvent, id: Int) {
-        if (id < 0) return
-        runCatching { event.javaClass.getMethod("setDisplayId", Int::class.javaPrimitiveType).invoke(event, id) }
+    /** Sends [event] to display [id]; false if it can't (it would then go to the phone's own screen). */
+    private fun setDisplayId(event: InputEvent, id: Int): Boolean {
+        if (id < 0) return false
+        return runCatching { event.javaClass.getMethod("setDisplayId", Int::class.javaPrimitiveType).invoke(event, id) }.isSuccess
     }
 
     /** Whom this process acts as: the shell's own package through Shizuku, as its uid doesn't own AARE's. */
     private fun callerContext(): Context? {
         val ctx = injectedContext ?: systemContext() ?: return null
-        if (android.os.Process.myUid() != android.os.Process.SHELL_UID) return ctx
-        return runCatching { ctx.createPackageContext("com.android.shell", 0) }
-            .onFailure { Log.w(TAG, "no shell context: ${it.message}") }.getOrDefault(ctx)
+        val identity = callerIdentity(android.os.Process.myUid(), Build.VERSION.SDK_INT)
+        if (identity == CallerIdentity.OWN) return ctx
+        return runCatching {
+            val shell = ctx.createPackageContext(SHELL_PACKAGE, 0)
+            // A package context keeps the op package and attribution of the context it was made from
+            // (AARE's, as Shizuku injects it); from Android 17 the display service refuses those for
+            // the shell uid, so every name it checks must say the shell.
+            if (identity == CallerIdentity.SHELL_EVERYWHERE) ShellContext(shell) else shell
+        }.onFailure { Log.w(TAG, "no shell context: ${it.message}") }.getOrDefault(ctx)
+    }
+
+    /**
+     * The display service for [ctx]. getSystemService on a [ShellContext] answers with its base's
+     * manager, which sends the base's op package ("packageName must match the owner uid" from Android
+     * 17), so that one gets a manager of its own. Every other context keeps getSystemService.
+     */
+    private fun displayManager(ctx: Context): DisplayManager? {
+        if (ctx is ShellContext) {
+            runCatching { DisplayManager::class.java.getDeclaredConstructor(Context::class.java).newInstance(ctx) }
+                .onFailure { Log.w(TAG, "DisplayManager(context) unavailable: ${(it.cause ?: it).message}") }
+                .getOrNull()?.let { return it }
+        }
+        return ctx.getSystemService(DisplayManager::class.java)
     }
 
     /** The system context of this (app_process) process, when Shizuku did not inject one. */
@@ -363,7 +487,7 @@ class LaunchHostService : ILaunchHost.Stub {
     private fun exemptHiddenApis() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         runCatching {
-            HiddenApiBypass.addHiddenApiExemptions(
+            HiddenApi.exempt(
                 "Landroid/app/ActivityThread;", "Landroid/app/ActivityManager;", "Landroid/app/IActivityManager", "Landroid/app/IApplicationThread;",
                 "Landroid/app/ProfilerInfo;", "Landroid/hardware/input/InputManager;", "Landroid/hardware/input/InputManagerGlobal;",
                 "Landroid/hardware/display/DisplayManager;", "Landroid/os/PowerManager;",
@@ -383,8 +507,6 @@ class LaunchHostService : ILaunchHost.Stub {
         const val USER_CURRENT = -2
 
         // VirtualDisplay flags (public + hidden bits). Hidden ones let a foreign app run and take focus.
-        /** How long `cmd location` may take before the switch gives up. */
-        const val LOCATION_TIMEOUT_S = 10L
         const val FLAG_PUBLIC = 1 shl 0
         const val FLAG_PRESENTATION = 1 shl 1
         const val FLAG_OWN_CONTENT_ONLY = 1 shl 3 // without it an empty public display mirrors the phone's screen
@@ -393,6 +515,23 @@ class LaunchHostService : ILaunchHost.Stub {
         const val FLAG_ALWAYS_UNLOCKED = 1 shl 12 // hidden, API 30+
         const val FULL_FLAGS = FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY or FLAG_TRUSTED or FLAG_OWN_DISPLAY_GROUP or FLAG_ALWAYS_UNLOCKED
     }
+}
+
+/** How the launch helper names itself to system services. */
+internal enum class CallerIdentity {
+    /** Root, or anything not the shell: the context as it came. */
+    OWN,
+    /** The shell before Android 17: the shell's package context, as it has always been. */
+    SHELL,
+    /** The shell from Android 17: package, op package and attribution all say the shell. */
+    SHELL_EVERYWHERE,
+}
+
+/** Which [CallerIdentity] a helper running as [uid] on SDK level [sdk] uses; 37 is Android 17. */
+internal fun callerIdentity(uid: Int, sdk: Int): CallerIdentity = when {
+    uid != android.os.Process.SHELL_UID -> CallerIdentity.OWN
+    sdk >= 37 -> CallerIdentity.SHELL_EVERYWHERE
+    else -> CallerIdentity.SHELL
 }
 
 /** The display to focus before display [gone] goes: the top one of [displays] (top to bottom, repeats allowed) other than it, else the phone's. */

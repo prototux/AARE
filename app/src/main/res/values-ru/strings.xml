@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">В автомобиле нет навигационного приложения</string>
     <string name="notif_assistant_title">Ассистент</string>
     <string name="notif_assistant_choose_text">Выберите голосового ассистента в настройках AARE на телефоне</string>
-    <string name="notif_assistant_no_car_screen">У %1$s нет экрана для автомобиля: он открылся на телефоне</string>
     <string name="notif_assistant_cant_open">Не удаётся открыть %1$s. Выберите другого ассистента в настройках AARE</string>
     <string name="notif_parked_only_title">Недоступно во время движения</string>
     <string name="notif_parked_only_text">Остановитесь на парковке, чтобы использовать это</string>
@@ -628,7 +627,7 @@
     <string name="vehicles_import">Импортировать файл…</string>
     <string name="vehicles_template">Записать шаблон</string>
     <string name="vehicles_builtin_fixes_title">Встроенные исправления для автомобилей</string>
-    <string name="vehicles_builtin_fixes_subtitle">Исправления, которые AARE поставляет для отдельных головных устройств: без беспроводной связи там, где она не работает, размер видео, голос навигации, электромобили, форма пикселей экрана, название пункта выхода. Выключено: каждый автомобиль работает как раньше. Правило в vehicles.json может включить их для одного автомобиля (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Исправления, которые AARE поставляет для отдельных головных устройств: без беспроводной связи там, где она не работает, размер видео, голос навигации, электромобили, форма пикселей экрана, название пункта выхода, Wi-Fi, который каждый раз называется по-новому. Выключено: каждый автомобиль работает как раньше. Правило в vehicles.json может включить их для одного автомобиля (builtInFixes).</string>
     <string name="quirks_section_title">Особенности автомобиля</string>
     <string name="quirks_subtitle">Это, список особенностей.</string>
     <string name="quirks_hint">Переопределяет особенности из vehicles.json для одного автомобиля: головного устройства, подключённого последним. Автоматически сохраняет то, что для него говорят встроенные исправления для автомобилей и ваш vehicles.json. Другие автомобили не затрагиваются.</string>
@@ -655,6 +654,8 @@
     <string name="quirks_wireless_subtitle">Автоматически: подключаться по беспроводной сети, если встроенные исправления для автомобилей или ваш vehicles.json не говорят, что это головное устройство не может. Разрешить: подключаться по беспроводной сети даже в этом случае. Блокировать: никогда не подключаться по беспроводной сети к этому автомобилю; другие автомобили и переключатель По беспроводной сети не затрагиваются.</string>
     <string name="quirks_wireless_allow">Разрешить</string>
     <string name="quirks_wireless_block">Блокировать</string>
+    <string name="quirks_changing_wifi_title">Новое имя Wi-Fi каждый раз</string>
+    <string name="quirks_changing_wifi_subtitle">Для неоригинальных экранов, у которых Wi-Fi при каждом подключении называется по-новому (carplay_wifi_…). Включено: ждать, пока телефон увидит эту сеть, прежде чем просить Android подключиться, и повторять попытки около трёх минут, пока экран остаётся подключённым по Bluetooth. Выключено: как для любого автомобиля.</string>
     <string name="quirks_force_electric_title">Принудительно электрический</string>
     <string name="quirks_force_electric_subtitle">Вкл: приложениям сообщается, что автомобиль электрический, даже если он не сообщает тип топлива или сообщает неизвестный. Выкл: используется то, что сообщает автомобиль.</string>
     <string name="quirks_exit_to_car_title">Пункт Выйти в автомобиль</string>
