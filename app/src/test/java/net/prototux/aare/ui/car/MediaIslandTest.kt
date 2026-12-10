@@ -58,4 +58,11 @@ class MediaIslandTest {
         assertFalse(mediaCardUsesIsland(true, false, false, false, true, true, 240.dp, touch))
         assertTrue(mediaCardUsesIsland(true, false, false, false, true, true, 276.dp, touch))
     }
+
+    @Test
+    fun islandStaysUpWhilePaused() {
+        assertTrue(cardIslandUp(awake = false, playing = false))
+        assertTrue(cardIslandUp(awake = true, playing = true))
+        assertFalse(cardIslandUp(awake = false, playing = true))
+    }
 }

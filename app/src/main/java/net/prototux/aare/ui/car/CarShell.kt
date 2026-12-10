@@ -1019,8 +1019,8 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
     val np = state.nowPlaying
     val media = state.app(np?.appId ?: state.activeMediaAppId)
     // With the visualizer behind it (parked / passenger mode only), the buttons float as an island
-    // that sinks away when idle, as on now playing: the knob or a new track brings it back, and so
-    // does a tap while it's down (the next tap opens the player). While driving the buttons stay
+    // that sinks away when idle while playing, as on now playing: the knob or a new track brings it
+    // back, and so does a tap while it's down (the next tap opens the player). Paused, it stays up. While driving the buttons stay
     // fixed so pausing is always one tap.
     val backdrop = LocalMediaCardBackdrop.current
     var wokeAt by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
@@ -1038,7 +1038,7 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
     }
     val open = { media?.let(actions::openApp) ?: actions.openLauncher() }
     Card(modifier, onClick = {
-        if (hasIsland && !state.drivingRestricted && !awake) wokeAt = android.os.SystemClock.elapsedRealtime() else open()
+        if (hasIsland && !state.drivingRestricted && !cardIslandUp(awake, np?.playing == true)) wokeAt = android.os.SystemClock.elapsedRealtime() else open()
     }) { BoxWithConstraints(Modifier.fillMaxSize()) {
         // A narrow card (a saved layout): less padding and smaller art. The buttons keep their full
         // size: without room for three, only play/pause shows.
@@ -1110,7 +1110,7 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                     Spacer(Modifier.height(if (narrow) 8.dp else 12.dp))
                 }
                 if (island) {
-                    CardIsland(np, actions, touch, awake, Modifier.fillMaxWidth())
+                    CardIsland(np, actions, touch, cardIslandUp(awake, np?.playing == true), Modifier.fillMaxWidth())
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { MediaButtons(np, actions, skips = skips) }
                 }
@@ -1135,6 +1135,9 @@ internal fun mediaCardUsesIsland(
     touch: Dp,
 ): Boolean = hasBackdrop && !driving && !compact && !narrow && hasNowPlaying && skipsFit &&
     contentWidth >= touch * 3 + CARD_ISLAND_EXTRA_WIDTH
+
+/** Whether the media card's island is up: for a while after input, and all the time while paused (the visualizer has nothing to show then). */
+internal fun cardIslandUp(awake: Boolean, playing: Boolean): Boolean = awake || !playing
 
 /** Extra width needed by [CardIsland] over 3 × touchTarget (8 dp larger center button + 40 dp pill side padding). */
 private val CARD_ISLAND_EXTRA_WIDTH = 48.dp
