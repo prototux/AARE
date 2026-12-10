@@ -457,7 +457,17 @@ class CarSession(
             if (settings.resumeMedia) runtime.resumeMedia()
             startPlaybackStatus()
             phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
-            if (settings.pauseWhileRecording) context.getSystemService(android.media.AudioManager::class.java)?.registerAudioRecordingCallback(recordings, main)
+            if (settings.pauseWhileRecording) {
+                val am = context.getSystemService(AudioManager::class.java)
+                am?.registerAudioRecordingCallback(recordings, main)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am != null) {
+                    am.addOnModeChangedListener(context.mainExecutor, wakeWordModeListener)
+                    wakeWordModeRegistered = true
+                    // Only changes are reported: connecting mid-question counts too.
+                    val mode = am.mode
+                    main.post { wakeWordModeListener.onModeChanged(mode) }
+                }
+            }
             if (settings.callsOnPhoneSpeaker) callSpeaker = CallSpeaker(context).also { it.start() }
             if (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 context.getSystemService(AudioManager::class.java)?.addOnModeChangedListener(context.mainExecutor, modeChanged)
@@ -514,8 +524,24 @@ class CarSession(
     private var carMicOpen = false
     /** A phone app records speech, as [recordings] last saw it (main thread). */
     private var phoneRecording = false
-    /** Whether the last active mic was a car app's (shorter [CAR_MIC_HOLD_MS] resume hold than phone recordings). */
+    /** Whether the last active voice source uses the short [CAR_MIC_HOLD_MS] resume hold (car mic or wake word, vs 5 s for phone recordings). */
     private var lastMicWasCar = false
+    /**
+     * The phone's assistant is in a conversation ("Hey Google"): Android hides the wake word's own
+     * mic session from other apps, but the audio mode is public (Android 12+, no permission). Main thread.
+     */
+    private var assistantTalking = false
+    private var wakeWordModeRegistered = false
+    private val wakeWordModeListener by lazy {
+        AudioManager.OnModeChangedListener { mode ->
+            if (closed) return@OnModeChangedListener
+            val talking = isWakeWordMode(mode)
+            if (talking == assistantTalking) return@OnModeChangedListener
+            assistantTalking = talking
+            if (talking) DiagLog.add("car audio: the phone's assistant is listening (wake word)")
+            onMicStateChanged()
+        }
+    }
     /** The car's media sound is faded out ([CarAudioOut]'s hush) while a mic opens; read on the audio thread. */
     @Volatile private var hushMedia = false
     private val unhush = Runnable { hushMedia = false }
@@ -570,8 +596,8 @@ class CarSession(
      * answer. Main thread.
      */
     private fun onMicStateChanged() {
-        val active = carMicOpen || phoneRecording
-        if (active) lastMicWasCar = carMicOpen && !phoneRecording
+        val active = carMicOpen || phoneRecording || assistantTalking
+        if (active) lastMicWasCar = (carMicOpen || assistantTalking) && !phoneRecording
         val holdMs = if (lastMicWasCar) CAR_MIC_HOLD_MS else RECORDING_DONE_HOLD_MS
         if (recordingPause.onRecording(active, SystemClock.uptimeMillis(), holdMs) == MicTakeover.Action.OPEN) {
             runtime.voiceStarted()
@@ -584,7 +610,12 @@ class CarSession(
                 hushMedia = true
                 main.removeCallbacks(unhush)
                 main.postDelayed(unhush, HUSH_MS)
-                DiagLog.add("car audio: ${if (carMicOpen) "a car app" else "the phone"} is listening, pausing the music")
+                val who = when {
+                    carMicOpen -> "a car app"
+                    assistantTalking -> "the phone's assistant"
+                    else -> "the phone"
+                }
+                DiagLog.add("car audio: $who is listening, pausing the music")
                 media.pause()
             }
         }
@@ -1866,6 +1897,10 @@ class CarSession(
         phoneAppsMic?.stop(); phoneAppsMic = null
         // Throws when never added: a session that closed before it got that far, or with the setting off.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(modeChanged) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wakeWordModeRegistered) {
+            wakeWordModeRegistered = false
+            runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(wakeWordModeListener) }
+        }
         micRouter.shutdown()
         // The captures closed with the session (above): the loop back's volume is as it was,
         // unless a newer session's captures hold it at full volume.
@@ -2113,3 +2148,7 @@ internal fun videoReportDelayMs(n: Int): Long = longArrayOf(1_000, 2_000, 7_000,
 /** [length] bytes of [data] from [offset] in hex. */
 internal fun hex(data: ByteArray, offset: Int, length: Int): String =
     (offset until offset + length).joinToString("") { "%02x".format(data[it]) }
+
+/** Whether [mode] is the phone's assistant conversation mode ("Hey Google" wake word, Android 13+; older phones never report it). */
+@Suppress("InlinedApi")
+internal fun isWakeWordMode(mode: Int): Boolean = mode == AudioManager.MODE_ASSISTANT_CONVERSATION
