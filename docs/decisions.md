@@ -686,12 +686,23 @@ order per app are the ones of before.
   of that key. A screen that closed has its stop and unbind done before the same app's next screen
   binds, which closes the gap the section above left (A, B, A quickly: over Shizuku a late unbind
   removed the new screen's helper). Two keys never wait for each other. Threads come from a cached
-  pool, one only while a helper has something to do.
+  pool, one only while a helper has something to do. A call that throws is logged and the queue
+  goes on: a key's queue is for the life of the process.
 - A release is queued last: what was asked before it is done first, then `stop` (the focus
   hand-back to the phone), then the unbind. What is asked after it is dropped; a place to open
   still counts as lost and raises its notice. Leaving the screen returns before the helper has stopped.
+- Two things a release still does at once, as it did when it ran on the main thread. A helper
+  still being bound is given up (`abandonConnect`: the connect waiting for it returns, and the
+  session connects no more), so a screen closed on "Starting" does not hold its key's queue, and
+  the same app reopened, for the rest of the 8 s. A helper already bound is left for its stop. And
+  the screen hears no more of its helper: a death between the release and the unbind, which now
+  come apart, is not reported (the assistant bar would open the assistant on the phone for a bar
+  that has closed).
+- While a helper is let go (the stop, up to its 3 s, then the unbind) the session has none:
+  touches are dropped and Back goes to the car, as when the release took the helper first.
 - A `stop` that does not answer is waited for 3 s, then the helper is unbound all the same, which
-  ends its process (and the stuck call with it). A connect is bounded as before (8 s). A `start`
+  ends its process (and the stuck call with it). A connect is bounded as before (8 s, or the
+  release, see above; over root the bind itself blocks and is not cut short, as before). A `start`
   that hangs is not bounded: it holds its key's queue, so that app's screen stays on "Starting"
   when reopened, where before the main thread hung on the release behind it.
 - The steps of one start (connect, start, the stale-surface release) run as one piece of the
@@ -707,9 +718,11 @@ order per app are the ones of before.
 - The `Surface` made for each view callback is released once the next one was handed to the
   helper (which has its own copy), on the worker so no waiting call still needs it. The last one
   is left to the collector, as all of them were.
-- Tested in `TouchQueueTest` and `LaunchSessionTest` (fake transports, an executor the test
-  holds): order, stop before unbind, drops after release, a hung start, a hung stop, a reopen on
-  the same key with `FakeUserServices`. Not checked on a phone: the timing against a real helper,
+- Tested in `TouchQueueTest`, `HelperQueuesTest` and `LaunchSessionTest` (fake transports, an
+  executor the test holds, or real threads where the order across screens is the point): order,
+  stop before unbind, drops after release, a hung start, a hung stop, a stale surface's release, a
+  bind given up, a death after the release, and a reopen on the same key with `FakeUserServices`
+  while the old stop hangs. Not checked on a phone: the timing against a real helper,
   and that releasing a replaced `Surface` leaves the display's picture alone.
 
 ## Car microphone for phone apps
