@@ -448,16 +448,7 @@ class CarSession(
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
             if (settings.obdAdapter) net.prototux.aare.obdapp.ObdApp.attach(context)
             if (settings.obdAdapter) net.prototux.aare.obd.ObdReader.start(context, simulated = settings.obdSimulated && BuildConfig.DEBUG, owner = this)
-            net.prototux.aare.notify.CarNotificationListener.sink = { m ->
-                // An app muted for the car doesn't answer in the driver's name either.
-                if (autoReplies(m.packageName, settings.mutedMessageApps)) drivingMode.onMessage(m.key, m.group)
-                if (showsMessage(m.packageName, m.group, settings.groupMessages, settings.mutedMessageApps)) {
-                    val open = runtime.opener(m.packageName)
-                    runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
-                    if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
-                    if (settings.readMessagesAloud) m.readAloud()
-                }
-            }
+            net.prototux.aare.notify.CarNotificationListener.sink = notificationSink
             net.prototux.aare.notify.CarNotificationListener.removed = { key -> runtime.forget(key) }
             if (settings.resumeMedia) runtime.resumeMedia()
             startPlaybackStatus()
@@ -1480,6 +1471,18 @@ class CarSession(
     /** True while [audioOuts] holds the video player's own stream on the media channel (main thread). */
     private var playerHasMedia = false
 
+    /** This session's CarNotificationListener.sink: a field, so teardown can tell it from a newer session's. */
+    private val notificationSink: (net.prototux.aare.notify.CarNotificationListener.Message) -> Unit = { m ->
+        // An app muted for the car doesn't answer in the driver's name either.
+        if (autoReplies(m.packageName, settings.mutedMessageApps)) drivingMode.onMessage(m.key, m.group)
+        if (showsMessage(m.packageName, m.group, settings.groupMessages, settings.mutedMessageApps)) {
+            val open = runtime.opener(m.packageName)
+            runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
+            if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
+            if (settings.readMessagesAloud) m.readAloud()
+        }
+    }
+
     /** AARE's video player started or stopped playing: its sound takes the media channel, or the capture comes back. */
     private val playerAudioListener: () -> Unit = {
         main.post {
@@ -1525,12 +1528,12 @@ class CarSession(
     /** The car audio screen's view of this session (CaptureStatus.live), main thread. */
     private fun publishCapture(active: CaptureMethod?) {
         if (closed) return
-        CaptureStatus.live.value = (CaptureStatus.live.value ?: CaptureStatus.Live(null)).copy(active = active)
+        CaptureStatus.publish(owner = this) { it.copy(active = active) }
     }
 
     /** [method] failed for [why]: shown now, and remembered for this phone (main thread). */
     private fun captureFailed(method: CaptureMethod, why: String?) {
-        CaptureStatus.live.value = (CaptureStatus.live.value ?: CaptureStatus.Live(null)).let { it.copy(failed = it.failed + (method to why)) }
+        CaptureStatus.publish(owner = this) { it.copy(failed = it.failed + (method to why)) }
         settings.captureRefusals = settings.captureRefusals + (method to CaptureStatus.Refusal(why, System.currentTimeMillis()))
     }
 
@@ -1698,6 +1701,7 @@ class CarSession(
      */
     private fun captureVolume(): Int = when {
         settings.carAudioFullVolume && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            FullVolumeMarker.hold(owner = this)
             settings.carAudioFullVolumeLeft = true
             net.prototux.aare.audio.AudioPolicyCapture.VOLUME_FULL
         }
@@ -1710,7 +1714,7 @@ class CarSession(
         net.prototux.aare.ui.car.CarFocusVisibility.rotary = false // the next car may have no knob
         net.prototux.aare.ui.car.CarFocusVisibility.tilt = false
         net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = true
-        CaptureStatus.live.value = null
+        CaptureStatus.clear(owner = this)
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
         settings.unregisterListener(carKeyPrefsListener)
@@ -1719,8 +1723,11 @@ class CarSession(
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         keys.clear()
-        net.prototux.aare.notify.CarNotificationListener.sink = null
-        net.prototux.aare.notify.CarNotificationListener.removed = null
+        // Only this session's: a newer session's sink stays (removed is set and cleared with it).
+        if (net.prototux.aare.notify.CarNotificationListener.sink === notificationSink) {
+            net.prototux.aare.notify.CarNotificationListener.sink = null
+            net.prototux.aare.notify.CarNotificationListener.removed = null
+        }
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         readyAudio.clear(); audioMethods.clear()
         phoneMute.set(false)
@@ -1743,8 +1750,9 @@ class CarSession(
         // Throws when never added: a session that closed before it got that far, or with the setting off.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(modeChanged) }
         micRouter.shutdown()
-        // The captures closed with the session (above): the loop back's volume is as it was.
-        settings.carAudioFullVolumeLeft = false
+        // The captures closed with the session (above): the loop back's volume is as it was,
+        // unless a newer session's captures hold it at full volume.
+        if (FullVolumeMarker.release(owner = this)) settings.carAudioFullVolumeLeft = false
         calibration.close()
         teardownVideo()
         runtime.stop()

@@ -1486,6 +1486,34 @@ encodes the car's video in software:
 - Costs more CPU and battery than the hardware encoder; it is a workaround for one kind of car,
   not a default.
 
+## A session that ends late leaves the newer session's state
+
+A car session's teardown runs a moment after the session is let go (after its goodbye to the car),
+on the main thread. When the service replaces a session, or is destroyed and started again, a new
+session can already be running by then, and the old teardown reset state the new one had set: the
+capture status of the car audio page, the notification sink (no more message banners for that
+drive) and the full-volume marker (no repair after a kill).
+
+- **One helper, `car/OwnedSlot.kt`** (pure, JVM-tested): a value with the owner that set it last,
+  `clear(owner)` does nothing unless that owner still holds it. The owner is the `CarSession`,
+  compared by identity, as `CarData.reset(owner)` and `ObdReader.stop(owner)` already do.
+- **Capture status**: `CaptureStatus.publish(owner) { change }` and `clear(owner)`; the screen
+  reads `live` as before. A session's first change starts from an empty state instead of the
+  previous session's (with one session at a time that state was already empty).
+- **Notification sink**: the session keeps its sink in a field and clears `sink` and `removed`
+  only while `sink` is still that one (as for `CarPlayerAudio.listener`).
+- **Full-volume marker** (`car/FullVolumeMarker.kt`): the session whose captures set
+  `carAudioFullVolumeLeft` holds it. An ending session clears the setting as before, also when it
+  only repaired or never captured, except while a newer session holds it. The setting stays the
+  only thing that survives a kill: the repair at the next capture is unchanged.
+- **The media hub needs no guard**: after `release()` its playback is null and it has no target,
+  so the late teardown's pause-if-feeding-the-car does nothing (read, not changed).
+- The order of the teardown is unchanged. Rejected: a list of closing sessions, and waiting for
+  the teardown in `onDestroy` (the goodbye can take seconds; the service must not block on it).
+- Not covered: an old session that publishes a capture failure after the new one published takes
+  the status over until the new one publishes again. The phone location feed is a later step.
+  Not verified on a phone: the two-session order is only covered by the helpers' JVM tests.
+
 ## Car apps: answers of an ended session are dropped
 
 A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's
