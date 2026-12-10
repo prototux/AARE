@@ -93,7 +93,7 @@ class CarPreviewActivity : ComponentActivity() {
             }
             if (!started) {
                 PhoneTheme(dark = isSystemInDarkTheme()) {
-                    PreviewAsDialog(cars, onPick = ::begin, onPhone = { begin(null) })
+                    PreviewAsDialog(cars, onPick = ::begin, onPhone = { begin(null) }, onDismiss = ::finish)
                 }
             }
         }
@@ -125,6 +125,8 @@ class CarPreviewActivity : ComponentActivity() {
             runtime.densityDpi = previewDpi(dm.widthPixels, dm.heightPixels, car.widthDp, car.heightDp)
         }
         runtime.start()
+        // The car's own density as last seen there (its layouts are loaded now): the editor steps a layout's density from it.
+        if (car != null) runtime.ui.carDensityDpi = runtime.ui.dashLayouts.forHeadUnit(car).carDensityDpi
         started = true
     }
 
@@ -161,9 +163,10 @@ internal fun previewScale(availW: Float, availH: Float, carW: Int, carH: Int): F
     if (carW <= 0 || carH <= 0 || availW <= 0f || availH <= 0f) 1f else minOf(availW / carW, availH / carH)
 
 @Composable
-private fun PreviewAsDialog(cars: List<HeadUnitKey>, onPick: (HeadUnitKey) -> Unit, onPhone: () -> Unit) {
+private fun PreviewAsDialog(cars: List<HeadUnitKey>, onPick: (HeadUnitKey) -> Unit, onPhone: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
-        onDismissRequest = onPhone,
+        // Back (or a tap outside) leaves the preview without starting it.
+        onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.car_preview_as_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
