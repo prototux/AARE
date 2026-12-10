@@ -483,7 +483,7 @@ private fun StatusCard(state: ProjectionService.State) {
         // room left and its label wrapped a letter a line.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(R.string.setup_preview_car_screen), Icons.Rounded.Tv) { ctx.startActivity(Intent(ctx, CarPreviewActivity::class.java)) }
-            if (state.connected) Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.stop(ctx) }
+            if (state.connected) Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.disconnect(ctx) }
         }
     }
 }
@@ -650,6 +650,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var pauseWhileRecording by remember { mutableStateOf(settings.pauseWhileRecording) }
     var callsOnSpeaker by remember { mutableStateOf(settings.callsOnPhoneSpeaker) }
     var resumeAfterCall by remember { mutableStateOf(settings.resumeAfterCall) }
+    var callsToCar by remember { mutableStateOf(settings.callsToCar) }
     var autoPair by remember { mutableStateOf(settings.autoPairCarBluetooth) }
     var cars by remember { mutableStateOf(settings.knownCars) }
     // The car "Forget" was pressed for, asked about first.
@@ -687,6 +688,11 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall) {
                     resumeAfterCall = it; settings.resumeAfterCall = it
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
+                Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
+                    callsToCar = it; settings.callsToCar = it
                 }
             }
             Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
@@ -2191,6 +2197,9 @@ private fun CarQuirkRows(car: String, known: KnownHeadUnits) {
     }
     QuirkRow(stringResource(R.string.quirks_pause_on_guidance_only_title), stringResource(R.string.quirks_pause_on_guidance_only_subtitle), q.pauseOnGuidanceOnly, on, off) {
         set(q.copy(pauseOnGuidanceOnly = it))
+    }
+    QuirkRow(stringResource(R.string.quirks_ask_again_when_refused_title), stringResource(R.string.quirks_ask_again_when_refused_subtitle), q.askAgainWhenRefused, on, off) {
+        set(q.copy(askAgainWhenRefused = it))
     }
     QuirkRow(stringResource(R.string.quirks_wireless_title), stringResource(R.string.quirks_wireless_subtitle), q.wireless,
         stringResource(R.string.quirks_wireless_allow), stringResource(R.string.quirks_wireless_block)) {

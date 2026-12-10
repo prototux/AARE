@@ -505,6 +505,22 @@ bar rather than full screen.
   `Assistants.startOnPhone`, same as when the setting is off.
 - It shares `LaunchedAppSurface` with `StandaloneAppScreen`, and installs no Back handler: the
   car's Back closes the bar first.
+
+## Launched apps: the screen's decisions live in `LaunchState`
+
+What a launched app's screen does next (connect, start, hand over a surface, open a place, move the
+keyboard, release) is decided by `launch/LaunchState.kt`, a pure function of state and event that
+gives the next state and a list of effects, tested in `LaunchStateTest`. `StandaloneAppScreen`,
+`LaunchedAppSurface` and the assistant bar keep the threads and the helper calls, and only run the
+effects: a change to the launch flow goes in the model, with its test, not in a composable.
+`launch/LaunchModel.kt` holds the state for the composition, which reads `started` and `phase`.
+
+- The first step changed no behaviour, so it kept today's quirks, each pinned by a test and to be
+  flipped on purpose in a later step: a start that fails (id -1, or no helper) still shows
+  "Starting" for ever; a dead helper's notice is only cleared by a start that works; an "audio
+  only" app is restarted after a drive, because its caller's `audioOnly` is false again by then.
+- The assistant bar shares the surface's steps only: it keeps its own "started", and gives up
+  (release, open on the phone) when the start fails.
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper
@@ -1073,6 +1089,23 @@ new at each connection, so they asked for *Trust* every time (#452).
 - Rejected: dropping the serial for every car (two cars of the same make and model would then share
   one key, for no gain on cars whose serial is stable).
 
+## The notification's Stop becomes Disconnect during a drive; the capture consent outlives it
+
+Screen capture is the only car-audio method without root or Shizuku, and Android asks for its consent
+on the phone each time the service that holds it starts. Before this, the notification's Stop ended the
+drive and released the consent with the service, so the next drive asked again, on a phone that is
+usually out of reach by then. This changes it for everyone, not only for people who turn the new
+options on:
+
+- **While connected, the action is Disconnect** (`ProjectionService.disconnect()`): it ends the drive
+  and stops reconnecting, like Stop did, but keeps the service while it holds the consent. Without a
+  consent the service goes away as before.
+- **Between drives, Stop** releases the consent and ends the service, as before. The waiting
+  notification uses its own channel at minimum importance (no status bar icon), and Android still
+  lists the service under Active apps, where it can be stopped too.
+- **The cost of waiting is next to nothing:** no wakelock and no capture outside a session; only the
+  service and its notification.
+
 ## Videos: cleartext allowed in the manifest, the browser still blocks it; media3 for the player
 
 - **Cleartext is allowed app-wide** (`res/xml/network_security_config.xml`, system CAs only). Jellyfin
@@ -1313,6 +1346,63 @@ nothing of the phone's screen is shown. `host/PhoneAssistantController.kt`, `Pho
   the bar says so; a failed open still gives its notice, and ends the session at once.
 - Not verified on a phone: that the shell may run `cmd voiceinteraction hide` on every Android
   version, and which usage each assistant speaks with (Google's uses the assistant usage).
+
+## Car apps: answers of an ended session are dropped
+
+A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's
+death is reported later still. `CarAppConnection` took whatever arrived for the session running at
+that moment, so after a restart (a new map size, "Try again") the previous session could act on the
+new one: a late failure failed the new connect, a late handshake success after the 10 s wait ran a
+second `onAppCreate`, and the old binder's death ended the new session.
+
+- **A token per session** (`host/ReplyGate.kt`, pure, JVM-tested): `connect()` opens the gate,
+  `cleanup()` closes it. `call()` and the death recipient keep the token they started under and do
+  nothing once it is stale (a stale failure still gets its logcat line); the recipient is unlinked
+  first thing in `cleanup()`, where the gate closes. Answers of the running session are handled as
+  before, on the same threads.
+- The latch of the surface wait counts down for a stale answer as well: the app did let go.
+- The connect timeout keeps its own counter (`connectSeq`): it has to tell attempts apart, and it
+  ends one with `fail()`, which closes the gate.
+- **A failed start and a stopped app write one line to the connection log**: the package and a
+  reason in AARE's words (no answer, not bound, refused, the API level, the call that failed with
+  the exception's class). Never the exception's text or a stack trace: they are the app's and may
+  hold anything, and the log is posted with reports.
+- Rejected: one sequence number for both the timeout and the answers. `connectSeq` only moves on a
+  new connect, so an answer between `cleanup()` and the next connect would still pass.
+- Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
+  before every new connect. Not verified on a phone.
+
+## One lease for the shared audio helper, Shizuku or root
+
+The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with
+different rules. They are now two configurations of `privileged/HelperLease` (JVM-tested with the
+fake transport of `HelperBindingTest`), which is the root one's rule: the first `acquire` binds, the
+last `release` unbinds, and a binding that is dead or released is let go and replaced at the next
+`acquire`, whatever its users still hold. `release(service)` counts only for the helper the current
+binding handed out, so the service is the generation token.
+
+- **What changes, Shizuku only:** after its helper died, the next capture binds a new one even
+  while the guidance stream or the car microphone hasn't released the old one yet (it got null at
+  once before, until every user had gone), and those users' late releases no longer count against
+  the new helper. The rebind is bounded by the same 5 s wait; the helper is still left running
+  (`remove = false`). The price: if that rebind hangs, each attempt made while the old users still
+  hold costs its thread the 5 s (it cost nothing before); for the car microphone that is its own
+  handler thread, so a stop asked meanwhile waits behind it.
+- **Root, two details differ from its own old code:** a helper counts as gone when its binding saw
+  the death, not when `isBinderAlive` says so (the same event, a moment later); and the lock is no
+  longer held during the start, so a second capture that asks while the first one's `su` start is
+  running waits for that same start and fails with it, instead of making a second attempt of its
+  own after it. Rejected: holding the lock through the bind for both (a release on the main thread
+  would wait behind a 5 s Shizuku bind), and a retry by the waiters (a Shizuku waiter would bind
+  again straight after a timeout, and wait twice).
+- **Root, three smaller ones, accepted:** the "may root audio run" check is read before the lock,
+  not under it. The line "the root helper could not be started" is now written once per capture
+  that got no helper, so also for each one that waited on a failed start, and for a helper that
+  started and died (or was replaced) before it could be handed out.
+- **Root's wait is 12 s.** Root answers before its bind returns, so the lease's wait only bounds a
+  capture that joins while another one starts the helper. 12 s covers the whole start (the process,
+  the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
+- Not verified on a phone: the Shizuku rebind after a real helper death.
 
 ## Now playing visualizer: a tap on what the car plays, parked only
 

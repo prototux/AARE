@@ -41,6 +41,7 @@ object SettingsBackup {
         "constant_bitrate_video" to Type.BOOLEAN,
         "calls_on_phone_speaker" to Type.BOOLEAN,
         "resume_after_call" to Type.BOOLEAN,
+        "calls_to_car" to Type.BOOLEAN,
         "rail_position" to Type.STRING,
         "rail_right" to Type.BOOLEAN, // before rail_position; Settings still reads it when that's unset
         "style_theme" to Type.STRING,
@@ -58,6 +59,8 @@ object SettingsBackup {
         "car_theme" to Type.STRING,
         "car_audio" to Type.BOOLEAN,
         "car_audio_full_volume" to Type.BOOLEAN,
+        "mute_phone_capturing" to Type.BOOLEAN,
+        "keep_notifications_capturing" to Type.BOOLEAN,
         "assistant_pkg" to Type.STRING,
         "assistant_stop" to Type.STRING,
         "phone_screen" to Type.BOOLEAN,
@@ -174,6 +177,7 @@ object SettingsBackup {
         "developer_log_privacy", // the developer log's privacy filter: switched off by hand only, like developer_mode on
         "home_actions", // home-automation entities: personal, and tied to the servers that stay out
         "jellyfin_server", "jellyfin_user_id", "jellyfin_user_name", "jellyfin_token", // Jellyfin server address and sign-in credentials
+        "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too
         "update_latest_version", "update_latest_url", "update_last_check_ms", "update_dismissed_version",
         "cert_index", "cert_update_last_check_ms", "cert_expiry_notified", "cert_expiry_dismissed",
         "old_android_notice_dismissed",

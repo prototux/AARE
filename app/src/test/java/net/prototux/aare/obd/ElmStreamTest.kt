@@ -34,12 +34,14 @@ class ElmStreamTest {
     @Test
     fun silenceEndsAtTheLimit() {
         val adapter = PipedOutputStream()
-        val stream = ElmStream(PipedInputStream(adapter), ByteArrayOutputStream())
+        // The adapter starts answering once the command is sent, as a real one does: written any
+        // earlier, the answer could be read before send() clears the leftovers, and be lost.
+        val toAdapter = object : ByteArrayOutputStream() {
+            override fun flush() { adapter.write("41".toByteArray()); adapter.flush() }
+        }
+        val stream = ElmStream(PipedInputStream(adapter), toAdapter)
         val start = System.currentTimeMillis()
-        assertEquals("41" + ObdLink.NO_ANSWER, run {
-            adapter.write("41".toByteArray()); adapter.flush()
-            stream.send("010C", 200)
-        })
+        assertEquals("41" + ObdLink.NO_ANSWER, stream.send("010C", 200))
         assertTrue(System.currentTimeMillis() - start in 190..1_500)
     }
 

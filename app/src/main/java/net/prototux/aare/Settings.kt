@@ -173,6 +173,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("resume_after_call", false)
         set(v) = prefs.edit { putBoolean("resume_after_call", v) }
 
+    /**
+     * Move a call to the car's Bluetooth hands-free link as soon as Android lists it, while
+     * connected (CallToCar). On by default: it only asks for the route a car call normally takes
+     * anyway, once (plus one retry), and never after the user moves the call elsewhere.
+     * "Calls on the phone's speaker" wins over it. Off: calls go where Android routes them.
+     */
+    var callsToCar: Boolean
+        get() = prefs.getBoolean("calls_to_car", true)
+        set(v) = prefs.edit { putBoolean("calls_to_car", v) }
+
     /** Where the car screen's bar goes: next to the driver ([RAIL_AUTO]), [RAIL_LEFT], [RAIL_RIGHT] or [RAIL_BOTTOM]. */
     var railPosition: String
         get() = prefs.getString("rail_position", null)
@@ -326,6 +336,23 @@ class Settings(context: Context) {
     var carAudio: Boolean
         get() = prefs.getBoolean("car_audio", true)
         set(v) = prefs.edit { putBoolean("car_audio", v) }
+
+    /**
+     * Phone media volume at 0 while the car plays a screen-capture copy of its sound (see PhoneMute).
+     * Off by default: most users capture with root or Shizuku, which don't leave the phone playing too.
+     */
+    var mutePhoneWhileCapturing: Boolean
+        get() = prefs.getBoolean("mute_phone_capturing", false)
+        set(v) = prefs.edit { putBoolean("mute_phone_capturing", v) }
+
+    /**
+     * Let the user share "A single app" when giving the screen-capture consent for car audio, so
+     * Android doesn't mute notifications as it does while the entire screen is shared. Off by default:
+     * asks for the entire screen, which the phone screen in the car needs.
+     */
+    var keepNotificationsWhileCapturing: Boolean
+        get() = prefs.getBoolean("keep_notifications_capturing", false)
+        set(v) = prefs.edit { putBoolean("keep_notifications_capturing", v) }
 
     /**
      * Car audio at full volume: the loop back AARE records from gets full volume while it records,
@@ -553,6 +580,11 @@ class Settings(context: Context) {
     var videoZoomPct: Int
         get() = prefs.getInt("video_zoom_pct", 0)
         set(v) = prefs.edit { putInt("video_zoom_pct", v) }
+
+    /** Live TV channels watched last, newest first (Jellyfin ids, comma-separated). */
+    var liveTvRecent: String
+        get() = prefs.getString("live_tv_recent", "") ?: ""
+        set(v) = prefs.edit { putString("live_tv_recent", v) }
 
     /** Jellyfin videos above this bitrate (kbps) are re-encoded by the server to fit; 0 plays every file as it is. */
     var jellyfinMaxKbps: Int
