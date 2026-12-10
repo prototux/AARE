@@ -22,7 +22,6 @@ import android.speech.tts.UtteranceProgressListener
 import android.telecom.TelecomManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import net.prototux.aare.R
 import net.prototux.aare.host.AppQuirks
 import net.prototux.aare.media.ArtLoader
+import net.prototux.aare.permissions.Capability
 import java.util.Locale
 
 /** One conversation, from a messaging app's MessagingStyle (or CarExtender) notification. */
@@ -115,6 +115,8 @@ class CarNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         _changes.update { it + 1 }
+        // Read on the phone, or marked read: the car's notification centre lets it go too.
+        removed?.invoke(sbn.key)
         if (sbn.key == callerKey) { callerKey = null; _caller.value = null }
         if (sbn.key == _guidance.value?.key) refreshGuidance()
     }
@@ -147,7 +149,7 @@ class CarNotificationListener : NotificationListenerService() {
         if (last.fromUser) return
         val actions = buildList<Pair<String, () -> Unit>> {
             add(getString(R.string.msg_action_read_aloud) to { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
-            c.markRead?.let { pi -> add(getString(R.string.msg_action_mark_read) to { runCatching { pi.send() } }) }
+            if (c.markRead != null) add(getString(R.string.msg_action_mark_read) to { markRead(sbn.key, c.markRead) })
         }
         val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
         val title = if (last.sender.isNotEmpty() && last.sender != c.title) "${c.title} · ${last.sender}" else c.title.ifEmpty { app }
@@ -195,6 +197,22 @@ class CarNotificationListener : NotificationListenerService() {
             if (ttsReady) runCatching { tts?.stop() }
             abandonSpeechFocus()
         }
+    }
+
+    /**
+     * Marks the conversation read, with the action of the notification as it is now (apps re-post
+     * it, and some cancel the old action's intent), and drops it from the notification centre even
+     * if the app keeps its notification up.
+     */
+    fun markRead(key: String, fallback: PendingIntent) {
+        val current = runCatching { activeNotifications }.getOrNull().orEmpty().firstOrNull { it.key == key }
+            ?.let {
+                actionWith(it.notification, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)?.actionIntent
+                    // Older apps give it only through the notification's CarExtender (see parseCarExtender).
+                    ?: runCatching { NotificationCompat.CarExtender(it.notification).unreadConversation?.readPendingIntent }.getOrNull()
+            }
+        runCatching { (current ?: fallback).send() }.onFailure { Log.w(TAG, "mark as read failed: $it") }
+        removed?.invoke(key)
     }
 
     /** The newest guidance notification still showing, if any. */
@@ -444,20 +462,19 @@ class CarNotificationListener : NotificationListenerService() {
         /** Set by the car session while connected; called on the main thread. */
         @Volatile var sink: ((Message) -> Unit)? = null
 
+        /** Set by the car session: a conversation (by notification key) was read or went away; main thread. */
+        @Volatile var removed: ((String) -> Unit)? = null
+
         private val _guidance = MutableStateFlow<PhoneGuidance?>(null)
         /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
         val guidance: StateFlow<PhoneGuidance?> = _guidance
-
-        /** Whether the user gave AARE notification access (the listener may still be unbound). */
-        fun accessGranted(context: Context): Boolean =
-            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
         /**
          * Access is granted but Android hasn't bound the listener (it can stay unbound after an
          * update): ask for it again. Harmless when it's already connected.
          */
         fun rebind(context: Context) {
-            if (instance == null && accessGranted(context)) {
+            if (instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
                 runCatching { requestRebind(ComponentName(context, CarNotificationListener::class.java)) }
             }
         }

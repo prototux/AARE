@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.Executors
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.privileged.Privileged
 
 /**
  * Turns the phone's location on when a car connects, as Android Auto asks the driver to, and off
@@ -29,7 +30,7 @@ class PhoneLocationSwitch(private val context: Context) {
 
     /** One after the other, each checking when it runs: an off, then an on right after (a quick reconnect) ends on. */
     private fun switch(on: Boolean, always: Boolean = false, wanted: () -> Boolean = { true }) {
-        if (!AppLauncher.available(context)) return
+        if (!Privileged.now(context).locationSwitch) return
         worker.execute {
             val lm = context.getSystemService(LocationManager::class.java) ?: return@execute
             val enabled = lm.isLocationEnabled
@@ -45,7 +46,7 @@ class PhoneLocationSwitch(private val context: Context) {
     }
 
     private fun set(on: Boolean): Boolean {
-        val launcher = AppLauncher(context, "location")
+        val launcher = AppLauncher(context, AppLauncher.KEY_LOCATION)
         return try {
             launcher.connect() && launcher.setLocationEnabled(on)
         } finally {

@@ -2,6 +2,10 @@ package net.prototux.aare.media
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +52,9 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     private val _current = MutableStateFlow<PlaybackSource?>(null)
     private val _playback = MutableStateFlow<PlaybackInfo?>(null)
+    private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
+    private val _publicQueue = MutableStateFlow<List<MediaQueueItem>>(emptyList())
+    override val queue: StateFlow<List<MediaQueueItem>> = _publicQueue.asStateFlow()
 
     override val apps: StateFlow<List<MediaApp>> = discovery.apps
 
@@ -77,6 +84,11 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             val pick = all.firstOrNull { it.first.key == key }
             _current.value = pick?.first
             _playback.value = pick?.second?.info
+            val q = pick?.second?.queue.orEmpty()
+            if (q != _queue.value) {
+                _queue.value = q
+                _publicQueue.value = q.map { MediaQueueItem(it.id, it.title, it.subtitle, it.current) }
+            }
         }
     }
 
@@ -118,11 +130,45 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         target()?.pause()
     }
 
+    override fun skipTo(id: Long) {
+        val entry = _queue.value.firstOrNull { it.id == id } ?: return
+        _current.value?.skipTo(entry)
+    }
+
     @Composable
     override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
         MediaAppScreen(this, app, driving, modifier, onShowVideo)
 
+    internal val settings = net.prototux.aare.Settings(this.context)
+
+    /** Bumped when a visualizer setting changes (from the phone too): read it to redraw with the new ones. */
+    internal var visualSettings by mutableIntStateOf(0)
+        private set
+    private val prefs = this.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "now_playing_visual" || key?.startsWith("visualizer_") == true) visualSettings++
+    }
+    init { prefs.registerOnSharedPreferenceChangeListener(prefsListener) }
+
+    /** The visualizer is open on the whole car screen (see [FullScreen]). */
+    internal var visualFullScreen by mutableStateOf(false)
+    override val fullScreen: Boolean get() = visualFullScreen
+    override fun exitFullScreen() { visualFullScreen = false }
+    override fun enterFullScreen(driving: Boolean): Boolean {
+        if (!settings.visualizerFullScreen || driving) return false
+        visualFullScreen = true
+        return true
+    }
+
+    @Composable
+    override fun CardVisual(modifier: Modifier, ownCard: Boolean, channel: net.prototux.aare.audio.Mix, bars: String?) =
+        MediaCardVisual(this, modifier, ownCard, channel = channel, bars = bars)
+
+    @Composable
+    override fun FullScreen(driving: Boolean, modifier: Modifier) = VisualizerFullScreen(this, driving, modifier)
+
     override fun release() {
+        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         discovery.release()
         tracker.release()
         _connection.value?.release()

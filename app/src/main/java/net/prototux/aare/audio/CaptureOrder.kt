@@ -10,9 +10,9 @@ object CaptureOrder {
     data class Env(
         /** AARE holds MODIFY_AUDIO_ROUTING itself (the privileged install). */
         val privileged: Boolean,
-        /** Shizuku runs and AARE may use it, on Android 12+ ([CaptureMethods.shizukuAvailable]). */
+        /** Shizuku runs and AARE may use it, on Android 12+ ([net.prototux.aare.privileged.PrivilegedState.audioShizuku]). */
         val shizuku: Boolean,
-        /** The user allowed root, on Android 12+ ([CaptureMethods.rootAvailable]). */
+        /** The user allowed root and su hasn't refused it since, on Android 12+ ([net.prototux.aare.privileged.PrivilegedState.audioRoot]). */
         val root: Boolean,
         /** A screen-capture consent is held, on Android 10+ (capturing other apps' sound came then). */
         val playbackCapture: Boolean,
@@ -53,6 +53,21 @@ object CaptureOrder {
         CaptureMethod.SHIZUKU_POLICY -> env.shizuku
         CaptureMethod.SHIZUKU -> env.root || env.shizuku
         CaptureMethod.PLAYBACK_CAPTURE -> env.playbackCapture
+    }
+
+    /** The helper the mixed-stream method ([CaptureMethod.SHIZUKU], Shizuku or root) records with. */
+    enum class MixedHelper { ROOT, SHIZUKU }
+
+    /**
+     * Which helper [CaptureMethod.SHIZUKU] uses, given the methods that already [failed] in this
+     * session: root ahead of Shizuku, as in [ORDER], unless root's own method failed and Shizuku is
+     * there (the root helper didn't start, or root is refused: both methods run the same helper).
+     * Root no longer usable is no longer in [env]. Null when neither is offered.
+     */
+    fun mixedHelper(env: Env, failed: Set<CaptureMethod>): MixedHelper? = when {
+        env.root && (!env.shizuku || CaptureMethod.ROOT_POLICY !in failed) -> MixedHelper.ROOT
+        env.shizuku -> MixedHelper.SHIZUKU
+        else -> null
     }
 
     /**

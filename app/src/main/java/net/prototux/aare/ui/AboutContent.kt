@@ -46,6 +46,9 @@ object AboutThanks {
                 "Pouch11", "taage", "cinaeco", "carelinus", "jackburton79", "Captainyamez",
                 "ThomasHawaii", "Lenrock67", "NitpickyPrick", "henkv1", "c1fr1", "wisemonkey",
                 "spawnedc", "linuxdoggo", "rgvxsthi", "masterjuggler", "fazlee712",
+                "Stuart2423", "uberhalit", "RogerAlbrecht", "kusznier", "5A52", "RuneFFF", "merdely",
+                "gguzzina", "WamuuWasAwaken", "Reikaze", "Jojo09092007", "balkie31", "Guarmanda",
+                "manugerahgunawan", "gogoSpace", "a-tse", "JackWeebguy", "toas-koas",
             ),
         ),
         ThanksGroup(

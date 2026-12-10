@@ -26,9 +26,16 @@ class CarAudioOut(
     private val onFailed: () -> Unit = {},
     /** The source started (on the audio thread): its method works on this phone. */
     private val onStarted: () -> Unit = {},
+    /** Silence that closes the car's stream: [SILENCE_MS], or [VOICE_ENGINE_SILENCE_MS] for AARE's own voice engine. */
+    private val silenceMs: Long = SILENCE_MS,
     /** elapsedRealtime, and its nanoseconds for the stream's timestamps: replaced in tests. */
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val nanoClock: () -> Long = SystemClock::elapsedRealtimeNanos,
+    /**
+     * A wireless session's music: when the link to the car stalls, keep up to [STALL_BACKLOG_MS]
+     * for a while instead of cutting (see [onCongested]). Off for USB, prompts and AARE's player.
+     */
+    private val holdThroughStalls: Boolean = false,
 ) {
     interface Focus {
         /** About to play (true) or done (false). */
@@ -46,9 +53,15 @@ class CarAudioOut(
     private val queueLimit = chunksFor(MAX_QUEUED_MS)
     private val primeChunks = chunksFor(PRIME_MS)
     private val underflowBacklog = chunksFor(UNDERFLOW_BACKLOG_MS)
-    private val baseBacklog = if (channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE) queueLimit else chunksFor(LIVE_BACKLOG_MS)
+    private val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
+    private val baseBacklog = if (guidance) queueLimit else chunksFor(LIVE_BACKLOG_MS)
     /** Until when (elapsedRealtime) to keep the larger backlog after the car reported an underflow. */
     @Volatile private var underflowUntil = 0L
+    private val stallBacklog = chunksFor(STALL_BACKLOG_MS)
+    /** Until when (elapsedRealtime) to keep [stallBacklog] after the link stalled (capture thread). */
+    private var stallUntil = 0L
+    /** A stall may start a hold: the queue has caught up since the last one (capture thread). */
+    private var stallArmed = true
     /** Whether we're actually feeding the car sound right now (read from [onUnderflow], written by the capture thread). */
     @Volatile private var playing = false
     /** When playback last stopped (elapsedRealtime): some head units underflow right after, not mid-stream. */
@@ -58,7 +71,13 @@ class CarAudioOut(
      * after an underflow, bigger, so a slow patch of acks doesn't turn into more gaps.
      */
     private val maxBacklog: Int
-        get() = if (clock() < underflowUntil) maxOf(baseBacklog, underflowBacklog) else baseBacklog
+        get() {
+            val now = clock()
+            var max = baseBacklog
+            if (now < underflowUntil) max = maxOf(max, underflowBacklog)
+            if (now < stallUntil) max = maxOf(max, stallBacklog)
+            return max
+        }
 
     /** The car ran out of sound on this stream: trim less for [UNDERFLOW_HOLD_MS]. */
     fun onUnderflow() {
@@ -71,6 +90,23 @@ class CarAudioOut(
         underflowUntil = now + UNDERFLOW_HOLD_MS
         if (!quiet) DiagLog.add("car audio ($label): the car ran out of sound ${(now - startedAtMs) / 1000.0} s into the stream")
         if (!quiet) Log.i(TAG,"car audio underflow on ${channel.streamType} (${channel.underflows} so far), keeping up to $underflowBacklog chunks")
+    }
+
+    /**
+     * After sending what the car had room for, [queued] chunks are still waiting. More than the
+     * live backlog: the link to the car stalled (its ack window stays full), so keep up to
+     * [STALL_BACKLOG_MS] for [STALL_HOLD_MS], and a few seconds of slow Wi-Fi delays the music
+     * instead of cutting it. One hold per stall: the next needs the queue to have caught up first
+     * (down to half the live backlog), so a car that always keeps a backlog isn't kept late for good.
+     * Only with [holdThroughStalls], and never for prompts (their backlog is already [MAX_QUEUED_MS]).
+     */
+    private fun onQueued(queued: Int, now: Long) {
+        if (!holdThroughStalls || channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE) return
+        if (queued <= baseBacklog / 2) { stallArmed = true; return }
+        if (queued <= baseBacklog || !stallArmed) return
+        stallArmed = false
+        stallUntil = now + STALL_HOLD_MS
+        DiagLog.add("car audio ($label): the link to the car is slow, holding up to $STALL_BACKLOG_MS ms for ${STALL_HOLD_MS / 1000} s (${channel.droppedChunks} chunks lost so far)")
     }
 
     fun start() {
@@ -110,6 +146,12 @@ class CarAudioOut(
             queued.addLast(buf.copyOf() to ts)
             while (queued.size > queueLimit) queued.removeFirst()
         }
+        // The visualizer's copy of the music (see PcmTap): only what the car got, when it got it.
+        if (!guidance) PcmTap.open(this, PcmTap.Format(rate, channels))
+        fun send(b: ByteArray, ts: Long) {
+            if (!channel.sendPcm(b, 10, chunk, ts)) return
+            if (!guidance) PcmTap.ring?.write(b, 10, chunk, clock())
+        }
         try {
             while (running) {
                 var got = 0
@@ -128,7 +170,7 @@ class CarAudioOut(
                 if (!playing && lastSound == now) {
                     focus.request(true)
                     playing = true
-                } else if (playing && now - lastSound > SILENCE_MS) {
+                } else if (playing && now - lastSound > silenceMs) {
                     noteDropped()
                     noteStream(now)
                     channel.stopPlayback()
@@ -136,6 +178,7 @@ class CarAudioOut(
                     playing = false
                     stoppedAtMs = now
                     queued.clear()
+                    if (!guidance) PcmTap.ring?.clear()
                 }
                 if (!playing) continue
                 if (!channel.started) {
@@ -168,6 +211,7 @@ class CarAudioOut(
                     channel.stopPlayback()
                     stoppedAtMs = now
                     queued.clear()
+                    if (!guidance) PcmTap.ring?.clear()
                     continue
                 }
                 if (priming) {
@@ -175,21 +219,22 @@ class CarAudioOut(
                     if (queued.size < primeChunks) continue
                     priming = false
                     if (queued.size > maxQueued) maxQueued = queued.size
-                    while (queued.isNotEmpty() && channel.hasRoom) queued.removeFirst().let { (b, t) -> channel.sendPcm(b, 10, chunk, t) }
+                    while (queued.isNotEmpty() && channel.hasRoom) queued.removeFirst().let { (b, t) -> send(b, t) }
                     continue
                 }
                 if (queued.isEmpty() && channel.hasRoom) {
                     // A copy: the writer thread sends the array later, and buf is refilled meanwhile.
-                    channel.sendPcm(buf.copyOf(), 10, chunk, ts)
+                    send(buf.copyOf(), ts)
                     continue
                 }
                 // Catching up: send the backlog in order, as fast as the car's ack window allows.
                 queue(ts)
                 if (queued.size > maxQueued) maxQueued = queued.size
-                while (queued.isNotEmpty() && channel.hasRoom) queued.removeFirst().let { (b, t) -> channel.sendPcm(b, 10, chunk, t) }
+                while (queued.isNotEmpty() && channel.hasRoom) queued.removeFirst().let { (b, t) -> send(b, t) }
+                onQueued(queued.size, now)
                 // The car stays behind (or never acks): stay close to real time. The oldest goes
                 // through sendPcm so dropped chunks still count towards ack-less detection.
-                while (queued.size > maxBacklog) queued.removeFirst().let { (b, t) -> channel.sendPcm(b, 10, chunk, t) }
+                while (queued.size > maxBacklog) queued.removeFirst().let { (b, t) -> send(b, t) }
             }
         } catch (e: Exception) {
             Log.w(TAG, "audio capture stopped", e)
@@ -197,6 +242,7 @@ class CarAudioOut(
             if (playing) { runCatching { noteStream(clock()); channel.stopPlayback() }; focus.request(false); stoppedAtMs = clock() }
             playing = false
             queued.clear()
+            if (!guidance) PcmTap.close(this)
             source.release()
             if (died) onFailed()
         }
@@ -247,7 +293,12 @@ class CarAudioOut(
 
     companion object {
         private const val TAG = "AareAudioOut"
-        private const val SILENCE_MS = 3_000L
+        const val SILENCE_MS = 3_000L
+        /**
+         * For AARE's voice engine, which sends only finished prompts: the car's own sound comes back
+         * soon after one ends, and this is still long enough for the pause between two sentences.
+         */
+        const val VOICE_ENGINE_SILENCE_MS = 800L
         /** Sound kept while waiting for the car's focus grant. */
         private const val MAX_QUEUED_MS = 1_000
         /** Backlog kept once media plays. */
@@ -264,6 +315,12 @@ class CarAudioOut(
         /** Backlog after an underflow: more latency, fewer gaps. Bounded by [MAX_QUEUED_MS]. */
         private const val UNDERFLOW_BACKLOG_MS = 500
         private const val UNDERFLOW_HOLD_MS = 30_000L
+        /**
+         * Backlog through a stalled wireless link ([holdThroughStalls]): a Wi-Fi stall seen in the
+         * car held the car's acks for up to 350 ms several times in a row.
+         */
+        private const val STALL_BACKLOG_MS = MAX_QUEUED_MS
+        private const val STALL_HOLD_MS = 10_000L
         /** A head unit's end-of-stream underflow lands within this long of us stopping: not a real gap. */
         private const val IGNORE_UNDERFLOW_AFTER_STOP_MS = 1_000L
 
