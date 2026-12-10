@@ -1372,6 +1372,38 @@ second `onAppCreate`, and the old binder's death ended the new session.
 - Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
   before every new connect. Not verified on a phone.
 
+## One lease for the shared audio helper, Shizuku or root
+
+The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with
+different rules. They are now two configurations of `privileged/HelperLease` (JVM-tested with the
+fake transport of `HelperBindingTest`), which is the root one's rule: the first `acquire` binds, the
+last `release` unbinds, and a binding that is dead or released is let go and replaced at the next
+`acquire`, whatever its users still hold. `release(service)` counts only for the helper the current
+binding handed out, so the service is the generation token.
+
+- **What changes, Shizuku only:** after its helper died, the next capture binds a new one even
+  while the guidance stream or the car microphone hasn't released the old one yet (it got null at
+  once before, until every user had gone), and those users' late releases no longer count against
+  the new helper. The rebind is bounded by the same 5 s wait; the helper is still left running
+  (`remove = false`). The price: if that rebind hangs, each attempt made while the old users still
+  hold costs its thread the 5 s (it cost nothing before); for the car microphone that is its own
+  handler thread, so a stop asked meanwhile waits behind it.
+- **Root, two details differ from its own old code:** a helper counts as gone when its binding saw
+  the death, not when `isBinderAlive` says so (the same event, a moment later); and the lock is no
+  longer held during the start, so a second capture that asks while the first one's `su` start is
+  running waits for that same start and fails with it, instead of making a second attempt of its
+  own after it. Rejected: holding the lock through the bind for both (a release on the main thread
+  would wait behind a 5 s Shizuku bind), and a retry by the waiters (a Shizuku waiter would bind
+  again straight after a timeout, and wait twice).
+- **Root, three smaller ones, accepted:** the "may root audio run" check is read before the lock,
+  not under it. The line "the root helper could not be started" is now written once per capture
+  that got no helper, so also for each one that waited on a failed start, and for a helper that
+  started and died (or was replaced) before it could be handed out.
+- **Root's wait is 12 s.** Root answers before its bind returns, so the lease's wait only bounds a
+  capture that joins while another one starts the helper. 12 s covers the whole start (the process,
+  the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
+- Not verified on a phone: the Shizuku rebind after a real helper death.
+
 ## Now playing visualizer: a tap on what the car plays, parked only
 
 - **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
