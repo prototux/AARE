@@ -690,9 +690,9 @@ class CarSession(
                 try {
                     startProjection(config, rightHandDrive)
                     startFocusAsk?.videoStarted(SystemClock.uptimeMillis())
-                    videoFocusAsks = 0
+                    videoWatch.onVideoStart()
                     main.removeCallbacks(videoFocusCheck)
-                    main.postDelayed(videoFocusCheck, VIDEO_FOCUS_RETRY_MS)
+                    main.postDelayed(videoFocusCheck, videoWatch.focusRetryMs)
                 } catch (e: Exception) {
                     // Never crash the app over one car: end this session and say why.
                     Log.e(TAG, "can't start the projection", e)
@@ -708,7 +708,7 @@ class CarSession(
                 if (projected) logNextKeyFrame = true
                 encoder?.setSuspended(!projected)
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
-                lastFrameMs = SystemClock.elapsedRealtime()
+                videoWatch.frameAt(SystemClock.elapsedRealtime())
                 if (projected) {
                     startFocusAsk?.stop()
                     main.removeCallbacks(startFocusCheck)
@@ -879,7 +879,7 @@ class CarSession(
             }
             override fun onFrame(data: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean) {
                 frames++
-                lastFrameMs = SystemClock.elapsedRealtime()
+                videoWatch.frameAt(SystemClock.elapsedRealtime())
                 if (frames == 1 || keyFrame && (frames < 100 || logNextKeyFrame) || frames % 600 == 0) {
                     // In the verbose log: whether frames flow, and whether the car had given focus (a black screen).
                     if (keyFrame) logNextKeyFrame = false
@@ -925,9 +925,9 @@ class CarSession(
         }
         display = pd
         pd.show()
-        lastFrameMs = SystemClock.elapsedRealtime()
+        videoWatch.frameAt(SystemClock.elapsedRealtime())
         main.removeCallbacks(stallCheck)
-        main.postDelayed(stallCheck, STALL_CHECK_MS)
+        main.postDelayed(stallCheck, videoWatch.stallCheckMs)
         // A restarted stream (encoder error, new layout) while the car shows it.
         if (ch.focused) startVideoReports()
     }
@@ -935,29 +935,25 @@ class CarSession(
     /** An encoder that fails again and again ends the session rather than restart forever. */
     private val encoderRestarts = RestartLimiter(MAX_RESTARTS, RESTART_WINDOW_MS)
 
-    /** When the encoder last produced a frame (elapsedRealtime), for [stallCheck]. */
-    @Volatile private var lastFrameMs = 0L
-    private var stalled = false
+    /** When to ask the car again for the video focus, and when to redraw a quiet screen (elapsedRealtime). */
+    private val videoWatch = VideoWatch()
 
     /**
      * Keeps frames coming on a still car screen. The encoder is asked to repeat the last frame
      * (KEY_REPEAT_PREVIOUS_FRAME_AFTER), but some encoders stop producing anything once the
      * picture doesn't change, and a head unit that gets no frames shows black. While the car shows
-     * AARE's screen and nothing came out for [STALL_MS], the screen is redrawn, which gives the
-     * encoder a new buffer. Main thread; runs while there is a projection.
+     * AARE's screen and nothing came out for a second ([VideoWatch]), the screen is redrawn, which
+     * gives the encoder a new buffer. Main thread; runs while there is a projection.
      */
     private val stallCheck = object : Runnable {
         override fun run() {
             if (closed || display == null) return
-            val quiet = SystemClock.elapsedRealtime() - lastFrameMs
-            if (video?.focused == true && quiet > STALL_MS) {
-                if (!stalled) DiagLog.add("video: no frame from the encoder for $quiet ms; redrawing the car screen")
-                stalled = true
+            val action = videoWatch.onStallTick(SystemClock.elapsedRealtime(), focused = video?.focused == true)
+            if (action is VideoWatch.StallAction.Redraw) {
+                action.line?.let { DiagLog.add(it) }
                 display?.invalidate()
-            } else if (quiet <= STALL_MS) {
-                stalled = false
             }
-            main.postDelayed(this, STALL_CHECK_MS)
+            main.postDelayed(this, videoWatch.stallCheckMs)
         }
     }
 
@@ -1706,20 +1702,19 @@ class CarSession(
     // switches to the car's own screen and back: ask again a few times while it has said nothing.
     // With vehicles.json startVideoOnFocus, the stream then starts anyway, as the car may be waiting
     // for video before it answers (from filipeniquini's VW Play fix, #162).
-    private var videoFocusAsks = 0
     private val videoFocusCheck = object : Runnable {
         override fun run() {
             val ch = video ?: return
-            if (closed || ch.focusHeard) return
-            if (videoFocusAsks >= VIDEO_FOCUS_RETRIES) {
-                DiagLog.add(if (ch.assumeProjectedIfUnanswered()) "video focus: the car never answered, starting the video anyway"
-                    else "video focus: the car never answered")
-                return
+            if (closed) return
+            when (val action = videoWatch.onFocusTick(ch.focusHeard)) {
+                is VideoWatch.FocusAction.None -> Unit
+                is VideoWatch.FocusAction.GaveUp -> DiagLog.add(action.line(startedAnyway = ch.assumeProjectedIfUnanswered()))
+                is VideoWatch.FocusAction.AskFocus -> {
+                    DiagLog.add(action.line)
+                    ch.requestProjectedFocus()
+                    main.postDelayed(this, videoWatch.focusRetryMs)
+                }
             }
-            videoFocusAsks++
-            DiagLog.add("video focus: no answer from the car, asking again ($videoFocusAsks/$VIDEO_FOCUS_RETRIES)")
-            ch.requestProjectedFocus()
-            main.postDelayed(this, VIDEO_FOCUS_RETRY_MS)
         }
     }
 
@@ -1965,21 +1960,16 @@ class CarSession(
 
     companion object {
         private const val TAG = "AareSession"
-        private const val VIDEO_FOCUS_RETRY_MS = 3_000L
         /** The keys that start, stop or skip media, which [onKey] ignores until there is a car screen. */
         private val MEDIA_KEYS = setOf(
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY,
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
         )
-        private const val VIDEO_FOCUS_RETRIES = 3
         const val KEYCODE_MEDIA = 65537
         const val KEYCODE_NAVIGATION = 65538
         const val KEYCODE_RADIO = 65539
         const val KEYCODE_TEL = 65540
         const val KEYCODE_TURN_CARD = 65544
-        /** A projected screen with no new frame for this long gets redrawn (see stallCheck). */
-        private const val STALL_MS = 1_000L
-        private const val STALL_CHECK_MS = 500L
         /** How often a paused resume looks again whether the phone's call or assistant answer ended. */
         private const val CALL_CHECK_MS = 1_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
