@@ -868,9 +868,11 @@ class CarSession(
             headersOnce = vehicleOverride?.videoHeadersOnce == true,
             softwareH264 = settings.forceH264 && settings.softwareH264Encoder, sink = object : VideoEncoder.Sink {
             private var frames = 0
+            private var sentConfig = false
             // Per stream: a restart (new config, encoder error) starts again from the full bitrate.
             private val abr = BitrateController(VideoEncoder.defaultBitrate(w, h, fps)) { encoder?.setBitrate(it) }
             override fun onCodecConfig(data: ByteArray, offset: Int, length: Int) {
+                sentConfig = true
                 // The stream's profile, level and size (SPS, PPS): what a car's decoder may refuse.
                 net.prototux.aare.SessionAapLog.i("video codec config, $length bytes: " + hex(data, offset, minOf(length, 64)))
                 ch.sendCodecConfig(data, offset, length)
@@ -882,6 +884,15 @@ class CarSession(
                     // In the verbose log: whether frames flow, and whether the car had given focus (a black screen).
                     if (keyFrame) logNextKeyFrame = false
                     net.prototux.aare.SessionAapLog.i("video frame $frames (${if (keyFrame) "key, " else ""}$length bytes), focused=${ch.focused}, dropped=${ch.droppedFrames}")
+                }
+                if (keyFrame && !sentConfig) {
+                    val n = leadingParamSets(data, offset, length)
+                    if (n > 0) {
+                        sentConfig = true
+                        net.prototux.aare.SessionAapLog.i("video: no codec config from the encoder; sending the SPS/PPS of the first key frame ($n bytes)")
+                        val cfg = data.copyOfRange(offset, offset + n)
+                        ch.sendCodecConfig(cfg, 0, cfg.size)
+                    }
                 }
                 ch.sendFrame(data, offset, length, ptsUs, keyFrame) { encoder?.recycle(it) }
                 abr.onFrame(ch)
@@ -2095,3 +2106,24 @@ internal fun videoReportDelayMs(n: Int): Long = longArrayOf(1_000, 2_000, 7_000,
 /** [length] bytes of [data] from [offset] in hex. */
 internal fun hex(data: ByteArray, offset: Int, length: Int): String =
     (offset until offset + length).joinToString("") { "%02x".format(data[it]) }
+
+private fun leadingParamSets(d: ByteArray, off: Int, len: Int): Int {
+    var i = off
+    val end = off + len
+    var sps = false
+    var pps = false
+    while (i + 4 < end) {
+        val sc3 = d[i] == 0.toByte() && d[i + 1] == 0.toByte() && d[i + 2] == 1.toByte()
+        val sc4 = d[i] == 0.toByte() && d[i + 1] == 0.toByte() && d[i + 2] == 0.toByte() && d[i + 3] == 1.toByte()
+        if (sc3 || sc4) {
+            val hdr = if (sc3) i + 3 else i + 4
+            when (d[hdr].toInt() and 0x1f) {
+                7 -> sps = true
+                8 -> pps = true
+                1, 5 -> return if (sps && pps) i - off else 0
+            }
+            i = hdr
+        } else i++
+    }
+    return 0
+}
