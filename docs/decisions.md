@@ -866,8 +866,9 @@ phone's apps were back on the phone's own position.
   same order, on the same threads (`PhoneLocationOwnerTest` pins them). Also kept: a new feed
   adds the providers itself at its first fix although the old one has them on, an old session's
   late fixes are still set while both run, and a `stop()` forgets a refusal.
-- **A new feed takes over what is on**, also a provider only the old feed could add, so its end
-  removes every one of them. A new feed that is refused takes nothing: the old one still removes.
+- **A new feed takes over what is on**, also a provider only the old feed could add, so it feeds
+  and its end removes every one of them (before, each feed set and removed only what it had added
+  itself). A new feed that is refused takes nothing and sets nothing: the old one still removes.
 - **One lock for all feeds** (the owner) instead of one per feed: two sessions' threads meet here.
 - **`TestProviders`** (add and enable, set a location, remove) is all the model sees of the
   location service. The real one, `LocationManagerProviders`, is a thin wrapper that only runs
@@ -876,9 +877,17 @@ phone's apps were back on the phone's own position.
   provider once when AARE is the mock location app. It has no marker of its own, unlike the
   full-volume one: removing a provider that is not on is refused and ignored.
 - The teardown order of `CarSession` is unchanged.
-- **Known gap**, pinned in `PhoneLocationOwnerTest`: a replaced session that stops sharing and
-  shares again before its teardown takes the providers back, and its end removes them although
-  the new session still feeds (the same shape as the full-volume marker's gap).
+- **Known gaps**, pinned in `PhoneLocationOwnerTest` (`knownGap...`). The providers go to the
+  feed that added them last, which is not always the newest session's:
+  - a replaced session that stops sharing and shares again before its teardown takes them back,
+    and so does one whose first fix comes after the new session's. Its end then removes them
+    although the new session still feeds (the same shape as the full-volume marker's gap);
+  - a new session that ends before the old one removes them, and the old one doesn't add them
+    again.
+
+  In both the feed left without providers drops its fixes **silently**: before, each one logged
+  a refused `setTestProviderLocation`. Closing them (a feed that adds the providers again when
+  it finds none on) changes behaviour beyond this fix: to decide.
 - Not done here: moving `OwnedSlot` to a neutral package now that it has a third user.
 
 ## Split screen: which app can take the second pane
