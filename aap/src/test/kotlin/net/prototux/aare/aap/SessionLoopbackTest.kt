@@ -621,7 +621,7 @@ class SensorFirstSessionLoopbackTest : SessionLoopbackTest() {
 
 /**
  * The same sessions with the video started only once the head unit gives it focus (the
- * vehicles.json quirk), as a Mazda Connect unit (Visteon, protocol 1.5) needs to show the picture.
+ * vehicles.json quirk), as a Mazda Connect unit (Visteon) needs to show the picture, at the protocol it speaks.
  */
 class StartOnFocusSessionLoopbackTest : SessionLoopbackTest() {
     override val headUnitMinor = 5

@@ -401,6 +401,20 @@ class VideoChannel(
     @Volatile private var waitTimer = false
     /** Moves on when the channel closes, so a pending start from an older Config is dropped. */
     @Volatile private var generation = 0
+    /**
+     * Guards the decision to START or STOP the stream: [focused], [focusHeard], [indexChosen] and
+     * [startedUnanswered] against the stream's own state. The Config's start runs on the session's
+     * scheduler, the car's focus on the reader thread and the fallback on the app's: unlocked, a
+     * START could be missed or sent twice. Never held while calling the listener.
+     */
+    private val startLock = Any()
+    /** The configuration is chosen and [startIndex] holds it: a focus may start the stream. */
+    private var indexChosen = false
+    /**
+     * With [startOnFocus], [assumeProjectedIfUnanswered] started the stream before the car said
+     * anything: its first projected focus replaces that stream with a fresh one.
+     */
+    private var startedUnanswered = false
 
     override fun ignoresConfig() = configured
 
@@ -424,13 +438,16 @@ class VideoChannel(
         }
         val index = listener.chooseConfiguration(configs, configIndices).coerceIn(0, configs.size - 1)
         chosen = configs[index]
-        startIndex = index
-        focusHeard = false
         synchronized(lock) { sentAt.clear() }
-        // A Mazda Connect unit (Visteon) that got START before focus took every frame, acked it, and
-        // kept its own screen. With [startOnFocus], [setFocus] starts the stream once the car hands
-        // over its screen, the codec config and a key frame following.
-        if (!startOnFocus || (focused && !started)) startStream(index)
+        synchronized(startLock) {
+            startIndex = index
+            indexChosen = true
+            focusHeard = false
+            // A Mazda Connect unit (Visteon) that got START before focus took every frame, acked it,
+            // and kept its own screen. With [startOnFocus], [setFocus] starts the stream once the car
+            // hands over its screen, the codec config and a key frame following.
+            if (!startOnFocus || (focused && !started)) startStream(index)
+        }
         listener.onVideoStart(index, configs[index])
         earlyUiRequest?.let { earlyUiRequest = null; onUiConfigRequest(it) }
         // Ask to be shown; head units answer with a focus notification. At the data priority so
@@ -493,27 +510,53 @@ class VideoChannel(
     private fun sendUiConfigReply(config: UiConfig) =
         send(MediaMsg.UPDATE_UI_CONFIG_REPLY, UpdateUiConfigReply.newBuilder().setUiConfig(config).build(), dataPriority)
 
-    private fun setFocus(mode: VideoFocusMode) {
-        focusHeard = true
+    /**
+     * With [startOnFocus], for a car that never answered the focus request, even when asked again:
+     * starts the stream as if it had handed over its screen, since it may be waiting for video
+     * first. Any answer from the car, even a refusal, wins over this; and if the car's own focus
+     * comes later, the stream is started afresh then. Returns whether it applied.
+     */
+    fun assumeProjectedIfUnanswered(): Boolean =
+        startOnFocus && setFocus(VideoFocusMode.VIDEO_FOCUS_PROJECTED, assumed = true)
+
+    /** The car's focus, or with [assumed] the fallback's (see [assumeProjectedIfUnanswered]). Returns whether it applied. */
+    private fun setFocus(mode: VideoFocusMode, assumed: Boolean = false): Boolean {
         val projected = isProjected(mode)
-        val changed = projected != focused
-        focused = projected
-        if (projected) {
-            // Some head units throw their decoder away while they show their own screen (the
-            // reverse camera on LG GEN5, #109) and only build a new one on a START: if we stopped
-            // the stream for a full native focus, start a fresh session now so the picture returns.
-            // With [startOnFocus], a focus before the Config waits for it: [startFromConfig] starts then.
-            if (!started && (!startOnFocus || configured)) startStream(startIndex)
-            synchronized(lock) { needKeyFrame = true; while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) } }
-            // Resend the codec config after the (re)start, the same as at connection.
-            codecConfig?.let { sendCodecConfigData(it, 0, it.size, Priority.VIDEO) }
-        } else if (mode == VideoFocusMode.VIDEO_FOCUS_NATIVE) {
-            // Full native: the head unit shows its own screen (reverse, "exit to car"). Stop the
-            // stream so it can tear its decoder down cleanly; we re-START when projection returns.
-            // A transient native (a brief overlay) keeps the stream open; we just stop feeding it.
-            stopStream()
+        val changed: Boolean
+        synchronized(startLock) {
+            if (assumed && (focusHeard || !indexChosen || started)) return false
+            focusHeard = true
+            changed = projected != focused
+            focused = projected
+            if (projected) {
+                // The fallback started this stream before the car said anything; now that it hands
+                // over its screen, give it a START after its focus, as [startOnFocus] is there for.
+                if (!assumed && startedUnanswered) {
+                    session.log.i("video: the car's focus came after the fallback start; starting the stream afresh")
+                    stopStream()
+                }
+                startedUnanswered = false
+                // Some head units throw their decoder away while they show their own screen (the
+                // reverse camera on LG GEN5, #109) and only build a new one on a START: if we stopped
+                // the stream for a full native focus, start a fresh session now so the picture returns.
+                // With [startOnFocus], a focus before the Config waits for it: [startFromConfig] starts then.
+                if (!started && (!startOnFocus || indexChosen)) {
+                    startStream(startIndex)
+                    startedUnanswered = assumed
+                }
+                synchronized(lock) { needKeyFrame = true; while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) } }
+                // Resend the codec config after the (re)start, the same as at connection.
+                codecConfig?.let { sendCodecConfigData(it, 0, it.size, Priority.VIDEO) }
+            } else if (mode == VideoFocusMode.VIDEO_FOCUS_NATIVE) {
+                // Full native: the head unit shows its own screen (reverse, "exit to car"). Stop the
+                // stream so it can tear its decoder down cleanly; we re-START when projection returns.
+                // A transient native (a brief overlay) keeps the stream open; we just stop feeding it.
+                stopStream()
+                startedUnanswered = false
+            }
         }
         if (changed || projected) listener.onVideoFocus(projected)
+        return true
     }
 
     /**
@@ -605,7 +648,7 @@ class VideoChannel(
     override fun onClosed() {
         closingReport = report()
         super.onClosed()
-        focused = false
+        synchronized(startLock) { focused = false; indexChosen = false; startedUnanswered = false }
         configured = false; waitTimer = false; generation++
         uiReplies.clear(); earlyUiRequest = null
         synchronized(lock) { while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) }; sentAt.clear(); pendingFrames = 0 }
