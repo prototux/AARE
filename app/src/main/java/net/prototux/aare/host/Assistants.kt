@@ -1,12 +1,15 @@
 package net.prototux.aare.host
 
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
 import android.provider.Settings
 import androidx.core.graphics.drawable.toBitmap
+import net.prototux.aare.car.VoipCalls
 
 /** A voice assistant the steering-wheel voice button can open. */
 data class AssistantApp(
@@ -100,5 +103,31 @@ object Assistants {
             if (runCatching { context.startActivity(intent) }.isSuccess) return true
         }
         return false
+    }
+
+    /**
+     * Whether Android would drop an assistant AARE opens on the phone now ([startOnPhone] doesn't
+     * fail then): from Android 10, a start from the background, unless an activity of AARE's shows
+     * on the phone or AARE may draw over other apps. The voice call screen's rule (VoipCalls),
+     * without the lock screen: an assistant may show over it.
+     */
+    fun startBlocked(context: Context): Boolean {
+        val state = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
+        val visible = state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+            state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+        return VoipCalls.startBlocked(Build.VERSION.SDK_INT, locked = false, activityVisible = visible, canDrawOverlays = Settings.canDrawOverlays(context))
+    }
+
+    /** What the car screen says after AARE opened an assistant on the phone itself. */
+    enum class PhoneNotice { OPENED, OPEN_AARE_ONCE, CANT_OPEN }
+
+    /**
+     * [opened]: [startOnPhone] found something to open; [blocked]: [startBlocked], Android drops it,
+     * so the honest notice asks to open AARE once on the phone.
+     */
+    fun phoneNotice(opened: Boolean, blocked: Boolean): PhoneNotice = when {
+        !opened -> PhoneNotice.CANT_OPEN
+        blocked -> PhoneNotice.OPEN_AARE_ONCE
+        else -> PhoneNotice.OPENED
     }
 }
