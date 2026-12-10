@@ -1318,9 +1318,8 @@ binding handed out, so the service is the generation token.
 - **Root, three smaller ones, accepted:** the "may root audio run" check is read before the lock,
   not under it. The line "the root helper could not be started" is now written once per capture
   that got no helper, so also for each one that waited on a failed start, and for a helper that
-  started and died (or was replaced) before it could be handed out. And a capture that joins while
-  `su` itself is still starting waits 8 s from its own arrival, while the start may take the
-  process launch plus the handover's 8 s: if the handover succeeds in its last moments, that
-  capture gives up and fails over though the helper is there (the count stays right). Open choice:
-  a longer wait for root (10 s) would close that window; the 8 s was kept as it was.
+  started and died (or was replaced) before it could be handed out.
+- **Root's wait is 12 s.** Root answers before its bind returns, so the lease's wait only bounds a
+  capture that joins while another one starts the helper. 12 s covers the whole start (the process,
+  the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
 - Not verified on a phone: the Shizuku rebind after a real helper death.

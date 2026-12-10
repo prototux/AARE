@@ -344,9 +344,10 @@ internal object RootAudio : AudioHelper {
                 RootHelper(context, SuAudioMain::class.java.name, SuAudioMain.ACTION, listOf(context.packageName), IShellAudio.Stub::asInterface),
             ) { DiagLog.add("car audio: the root helper stopped") }
         },
-        // Root answers before the bind returns (the handover has its own 8 s), so this wait is a
-        // formality for the capture that starts it; one that joins during the start waits this long.
-        timeoutMs = 8_000,
+        // Root answers before the bind returns, so this wait only bounds a capture that joins while
+        // another one starts the helper. It covers the whole start (the process, the handover's own
+        // 8 s, its end), so a joiner waits for it as it did behind the old lock, never less.
+        timeoutMs = 12_000,
         available = { Privileged.now(it).audioRoot },
         onFailed = { DiagLog.add("car audio: the root helper could not be started") },
     )
