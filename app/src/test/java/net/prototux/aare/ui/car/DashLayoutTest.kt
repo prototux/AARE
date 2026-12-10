@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -881,5 +882,92 @@ class DashLayoutTest {
         assertEquals(SplitAxis.VERTICAL, rows.axis)
         assertEquals(row, rows.children.first())
         assertEquals(DashCard.CLOCK.id, (rows.children.last() as DashNode.Leaf).cardId)
+    }
+
+    @Test
+    fun cornersAreSavedPerLayoutAndPerCardAndOldLayoutsKeepTheThemes() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val tree = DashNode.Split(SplitAxis.HORIZONTAL, listOf(
+            DashNode.Leaf("map", DashCard.MAP.id),
+            DashNode.Leaf("speed", DashCard.SPEED.id, cornerDp = DASH_CORNER_ROUND),
+            DashNode.Leaf("clock", DashCard.CLOCK.id, cornerDp = 0),
+        ), listOf(0.5f, 0.25f, 0.25f))
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", tree, cornerDp = 12), activate = true)
+            .saveLayout(car, NamedDashLayout("b", "B", DashNode.Leaf("map", DashCard.MAP.id)), activate = false)
+        val back = DashLayoutStore.fromJson(store.toJson())
+        assertEquals(store, back)
+        val a = back.forHeadUnit(car).layouts.first { it.id == "a" }
+        assertEquals(12, a.cornerDp)
+        assertEquals(DASH_CORNER_ROUND, a.root.findLeaf("speed")?.cornerDp)
+        assertEquals(0, a.root.findLeaf("clock")?.cornerDp)
+        assertNull(a.root.findLeaf("map")?.cornerDp)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.cornerDp)
+        // Saved before corners: the theme's everywhere.
+        val old = """{"v":1,"hus":[{"hu":"Mazda Connect","w":1700,"h":640,"layouts":[{"id":"a","name":"A","root":{"t":"l","id":"map","c":"map","hide":1}}]}]}"""
+        val oldLayout = DashLayoutStore.fromJson(old).forHeadUnit(car).layouts.single()
+        assertNull(oldLayout.cornerDp)
+        assertNull(oldLayout.root.findLeaf("map")?.cornerDp)
+        // Out of range on disk, or set: clamped; a layout can't be Round, a card can.
+        val odd = """{"v":1,"hus":[{"hu":"Mazda Connect","w":1700,"h":640,"layouts":[{"id":"a","name":"A","r":500,"root":{"t":"l","id":"map","c":"map","r":-3}}]}]}"""
+        val oddLayout = DashLayoutStore.fromJson(odd).forHeadUnit(car).layouts.single()
+        assertEquals(DASH_CORNER_MAX, oddLayout.cornerDp)
+        assertEquals(0, oddLayout.root.findLeaf("map")?.cornerDp)
+        assertEquals(DASH_CORNER_MAX, back.setLayoutCorner(car, "a", DASH_CORNER_ROUND).forHeadUnit(car).layouts.first { it.id == "a" }.cornerDp)
+        assertNull(back.setLayoutCorner(car, "a", null).forHeadUnit(car).layouts.first { it.id == "a" }.cornerDp)
+        assertEquals(DASH_CORNER_ROUND, setLeafCorner(tree, "map", 5000).findLeaf("map")?.cornerDp)
+        assertEquals(DASH_CORNER_MAX, setLeafCorner(tree, "map", 41).findLeaf("map")?.cornerDp)
+        assertNull(setLeafCorner(tree, "speed", null).findLeaf("speed")?.cornerDp)
+        assertTrue(setLeafCorner(tree, "clock", 0) === tree)
+    }
+
+    @Test
+    fun aCardsCornersAreItsOwnThenItsLayoutsThenTheThemes() {
+        assertEquals(DASH_CORNER_ROUND, resolveCardCorner(leafCornerDp = DASH_CORNER_ROUND, layoutCornerDp = 8))
+        assertEquals(0, resolveCardCorner(leafCornerDp = 0, layoutCornerDp = 8))
+        assertEquals(8, resolveCardCorner(leafCornerDp = null, layoutCornerDp = 8))
+        assertNull(resolveCardCorner(leafCornerDp = null, layoutCornerDp = null))
+    }
+
+    @Test
+    fun roundCornersPushTheContentInEquallyAndTheThemesCornersLeaveItAlone() {
+        // The theme's corners: the cards' own padding, unchanged.
+        assertEquals(0f, cardInset(null, 300f, 120f).value, 0f)
+        assertEquals(0f, cardInset(0, 300f, 120f).value, 0f)
+        // A set corner: 0.4 of its radius, rounded up.
+        assertEquals(10f, cardInset(24, 300f, 120f).value, 0f)
+        // Round: half the shorter side is the radius (a 300 × 120 pill: 60).
+        assertEquals(24f, cardInset(DASH_CORNER_ROUND, 300f, 120f).value, 0f)
+        assertEquals(24f, cardInset(DASH_CORNER_ROUND, 120f, 300f).value, 0f)
+        // A corner can't be rounder than round.
+        assertEquals(cardInset(DASH_CORNER_ROUND, 60f, 60f), cardInset(DASH_CORNER_MAX, 60f, 60f))
+    }
+
+    @Test
+    fun aRoundCardKeepsItsSmallInsetTopAndBottomUnlessItsTall() {
+        // A long pill (a turn card, 296 x 144: radius 72): close top and bottom, further in at the ends.
+        assertEquals(CardInsets(40.dp, 9.dp), cardInsets(DASH_CORNER_ROUND, 296f, 144f))
+        // A squarer one (a clock, 210 x 144): close top and bottom.
+        assertEquals(CardInsets(29.dp, 16.dp), cardInsets(DASH_CORNER_ROUND, 210f, 144f))
+        // A little taller than wide (the weather, 131 x 144: radius 65.5): still close top and bottom.
+        assertEquals(CardInsets(27.dp, 15.dp), cardInsets(DASH_CORNER_ROUND, 131f, 144f))
+        // Clearly tall (a column, 144 x 300): close at the sides.
+        assertEquals(CardInsets(9.dp, 40.dp), cardInsets(DASH_CORNER_ROUND, 144f, 300f))
+        // The content's corner still clears the curve.
+        for ((a, b) in listOf(INSETS, LONG_INSETS)) assertTrue((1 - a) * (1 - a) + (1 - b) * (1 - b) < 1f)
+        assertEquals(CardInsets(0.dp, 0.dp), cardInsets(null, 296f, 144f))
+    }
+
+    @Test
+    fun theCarEditorsCornerButtonStepsThroughAndBack() {
+        // A layout: the theme's, Square, bigger steps, back to the theme's.
+        assertEquals(0, nextCornerStep(LAYOUT_CORNER_STEPS, null))
+        assertEquals(8, nextCornerStep(LAYOUT_CORNER_STEPS, 0))
+        assertNull(nextCornerStep(LAYOUT_CORNER_STEPS, DASH_CORNER_MAX))
+        // A value set on the phone goes to the next step up.
+        assertEquals(16, nextCornerStep(LAYOUT_CORNER_STEPS, 10))
+        // A card: up to Round, then back to its layout's.
+        assertEquals(DASH_CORNER_ROUND, nextCornerStep(CARD_CORNER_STEPS, DASH_CORNER_MAX))
+        assertNull(nextCornerStep(CARD_CORNER_STEPS, DASH_CORNER_ROUND))
     }
 }

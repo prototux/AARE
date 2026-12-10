@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.ui.theme.LocalCarDimens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -69,7 +70,8 @@ internal fun dashCardIcon(cardId: String): ImageVector = when (cardId) {
  * box with its icon ([dashCardIcon]), where the layout puts it. For the layout picker.
  */
 @Composable
-internal fun DashLayoutThumbnail(root: DashNode, widthDp: Float, heightDp: Float, modifier: Modifier = Modifier) {
+internal fun DashLayoutThumbnail(root: DashNode, widthDp: Float, heightDp: Float, modifier: Modifier = Modifier, cornerDp: Int? = null) {
+    val themeRadius = LocalCarDimens.current.cardRadius
     val geometry = remember(root, widthDp, heightDp) { layoutGeometry(root, widthDp, heightDp) }
     BoxWithConstraints(modifier.aspectRatio((widthDp / heightDp).coerceIn(0.5f, 4f))) {
         val scale = maxWidth.value / widthDp
@@ -78,7 +80,7 @@ internal fun DashLayoutThumbnail(root: DashNode, widthDp: Float, heightDp: Float
             val h = (l.rect.height * scale).dp
             Box(
                 Modifier.offset((l.rect.left * scale).dp, (l.rect.top * scale).dp).size(w, h)
-                    .clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+                    .clip(thumbnailShape(resolveCardCorner(l.leaf.cornerDp, cornerDp), themeRadius, scale)).background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 val icon = minOf(w, h) * 0.5f
@@ -96,7 +98,7 @@ internal fun DashLayoutThumbnail(root: DashNode, widthDp: Float, heightDp: Float
 @Composable
 internal fun DashLayoutTile(
     name: String, root: DashNode, widthDp: Float, heightDp: Float, current: Boolean, starred: Boolean,
-    modifier: Modifier = Modifier, thumbWidth: Dp = 200.dp,
+    modifier: Modifier = Modifier, thumbWidth: Dp = 200.dp, cornerDp: Int? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Column(
@@ -109,6 +111,7 @@ internal fun DashLayoutTile(
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                 .border(if (current) 3.dp else 1.dp, if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
                 .padding(6.dp),
+            cornerDp = cornerDp,
         )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -121,4 +124,10 @@ internal fun DashLayoutTile(
                 modifier = Modifier.width(thumbWidth - 24.dp))
         }
     }
+}
+
+/** A card's shape ([cardShape]) drawn [scale] times its size: a round card stays round. */
+private fun thumbnailShape(cornerDp: Int?, themeRadius: Dp, scale: Float) = when {
+    cornerDp != null && cornerDp >= DASH_CORNER_ROUND -> RoundedCornerShape(50)
+    else -> RoundedCornerShape(((cornerDp?.toFloat() ?: themeRadius.value) * scale).dp)
 }

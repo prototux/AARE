@@ -3,6 +3,12 @@ package net.prototux.aare.ui.car
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.text.TextAutoSize
 import android.text.format.DateFormat
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Color
@@ -132,7 +138,7 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             timeLeft = phone.detail.takeIf { it.isNotBlank() }
             distanceLeft = null
         } else {
-            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
                 FitText(stringResource(R.string.dash_trip_none), MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             return@Card
@@ -155,7 +161,7 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             arrival?.let { stringResource(R.string.dash_trip_arrival, it) }, timeLeft, distanceLeft,
         ).joinToString(" · ")
         if (compact) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize().padding(cardPadding(16.dp, 0.dp)), verticalAlignment = Alignment.CenterVertically) {
                 arrow(52)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -165,7 +171,7 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             }
             return@Card
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(14.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(14.dp, 8.dp))) {
             val wide = maxWidth > maxHeight * 1.6f
             if (wide) {
                 // A short, wide card: the arrow as tall as the card beside the distance and road, the
@@ -176,29 +182,29 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                     arrow(arrowSize)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        turnDistance?.let { FitText(it, MaterialTheme.typography.displaySmall, maxSize = (h * 0.3f).coerceAtMost(56f).sp, minSize = 14.sp) }
-                        road?.let { FitText(it, MaterialTheme.typography.titleLarge, maxSize = (h * 0.17f).coerceAtMost(28f).sp, minSize = 11.sp, maxLines = 2) }
+                        turnDistance?.let { FitText(it, MaterialTheme.typography.displaySmall, maxSize = (h * 0.34f).coerceAtMost(110f).sp, minSize = 14.sp) }
+                        road?.let { FitText(it, MaterialTheme.typography.titleLarge, maxSize = (h * 0.19f).coerceAtMost(56f).sp, minSize = 11.sp, maxLines = 2) }
                     }
                     Spacer(Modifier.width(10.dp))
                     // The trip shares the width with the turn, which matters more: the text shrinks to fit.
                     Column(Modifier.weight(1.1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val short = h < 150f
-                        (if (short) arrivalShort ?: arrival else arrival)?.let { FitText(it, MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, maxSize = (h * 0.32f).coerceAtMost(48f).sp, minSize = 13.sp, textAlign = TextAlign.End) }
+                        (if (short) arrivalShort ?: arrival else arrival)?.let { FitText(it, MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, maxSize = (h * 0.34f).coerceAtMost(96f).sp, minSize = 13.sp, textAlign = TextAlign.End) }
                         // A short card: no "Arrival" label (the time in color says it), the time and
                         // distance left on a line each so neither is cut off.
                         if (!short) arrival?.let { FitText(stringResource(R.string.dash_trip_arrival_label), MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxSize = (h * 0.1f).coerceAtMost(16f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
+                            maxSize = (h * 0.1f).coerceAtMost(28f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
                         // The minutes left are what's glanced at: big; the distance left smaller.
-                        timeLeft?.let { FitText(it, MaterialTheme.typography.titleLarge, maxSize = (h * 0.26f).coerceAtMost(40f).sp, minSize = 12.sp, textAlign = TextAlign.End) }
+                        timeLeft?.let { FitText(it, MaterialTheme.typography.titleLarge, maxSize = (h * 0.28f).coerceAtMost(80f).sp, minSize = 12.sp, textAlign = TextAlign.End) }
                         distanceLeft?.let { FitText(it, MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxSize = (h * (if (short) 0.14f else 0.16f)).coerceAtMost(22f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
+                            maxSize = (h * (if (short) 0.15f else 0.17f)).coerceAtMost(44f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
                     }
                 }
                 return@BoxWithConstraints
             }
             // A taller card: the turn above the trip. Everything grows and shrinks with the card: a
             // 200 x 300 dp card is the reference.
-            val s = cardScale(maxWidth, maxHeight, 200f, 300f)
+            val s = cardScale(maxWidth, maxHeight, 200f, 300f, hi = 3f)
             val arrowSize = (88 * s).toInt()
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -232,15 +238,17 @@ internal fun ClockCard(modifier: Modifier) = Card(modifier) {
         }
     }
     val context = LocalContext.current
-    BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
         val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
         val date = DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd"), now).toString()
-        // As big as the card allows: the time is about 2.6 em wide and 1.2 em high.
-        val size = minOf(maxWidth.value / 2.8f, maxHeight.value / 1.9f, 120f).coerceAtLeast(20f)
+        // As big as the card allows, the date growing with it: the time is about 2.6 em wide and
+        // 1.15 em high, the date (0.26 of it) adds about 0.35 em. FitText shrinks what's still too wide.
         val showDate = maxHeight > 90.dp
+        val size = minOf(maxWidth.value / 2.7f, maxHeight.value / (if (showDate) 1.55f else 1.2f), 260f).coerceAtLeast(20f)
+        val dateSize = (size * 0.26f).coerceIn(14f, 44f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(time, style = MaterialTheme.typography.displayLarge.copy(fontSize = size.sp, lineHeight = (size * 1.1f).sp), maxLines = 1)
-            if (showDate) Text(date, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            FitText(time, MaterialTheme.typography.displayLarge.copy(lineHeight = (size * 1.1f).sp), maxSize = size.sp, minSize = 20.sp)
+            if (showDate) FitText(date, MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxSize = dateSize.sp, minSize = 12.sp)
         }
     }
 }
@@ -265,7 +273,7 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
     val phoneApp = state.apps.firstOrNull { it.kind == CarAppKind.PHONE }
     val colors = LocalCarColors.current
     Card(modifier, onClick = phoneApp?.let { { actions.openApp(it) } }) {
-        BoxWithConstraints(Modifier.fillMaxSize().let { if (call != null) it.background(colors.accept.copy(alpha = 0.18f)) else it }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().let { if (call != null) it.background(colors.accept.copy(alpha = 0.18f)) else it }.padding(cardPadding(16.dp, 8.dp))) {
             val small = maxHeight < 150.dp
             if (call != null) {
                 val focus = remember { FocusRequester() }
@@ -348,14 +356,22 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
 internal fun SpeedCard(car: CarData.State, modifier: Modifier) = Card(modifier) {
     val mps = car.speed?.value?.metersPerSecond
     val miles = usesMiles()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-        val size = minOf(maxWidth.value / 2.2f, maxHeight.value / 1.8f, 140f).coerceAtLeast(24f)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val value = mps?.let { "%.0f".format(it * if (miles) 2.23694f else 3.6f) } ?: "–"
-            Text(value, style = MaterialTheme.typography.displayLarge.copy(fontSize = size.sp, lineHeight = (size * 1.05f).sp, fontWeight = FontWeight.Medium), maxLines = 1)
-            Text(stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh), style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
+        // One line, the unit after the number: about 1.05 em high, and three digits plus "km/h" about 2.5 em wide.
+        val size = minOf(maxWidth.value / 2.5f, maxHeight.value / 1.1f, 280f).coerceAtLeast(24f)
+        val value = mps?.let { "%.0f".format(it * if (miles) 2.23694f else 3.6f) } ?: "–"
+        val unit = stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh)
+        val unitColor = MaterialTheme.colorScheme.onSurfaceVariant
+        // One text, so it shrinks as a whole and never wraps the unit under the number.
+        Text(
+            buildAnnotatedString {
+                append(value)
+                withStyle(SpanStyle(fontSize = 0.3.em, fontWeight = FontWeight.Normal, color = unitColor)) { append("\u00A0" + unit) }
+            },
+            style = MaterialTheme.typography.displayLarge.copy(lineHeight = TextUnit.Unspecified, fontWeight = FontWeight.Medium),
+            maxLines = 1, softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = size.sp, stepSize = 1.sp),
+        )
     }
 }
 
@@ -370,7 +386,7 @@ internal fun VisualizerCard(state: CarUiState, actions: CarActions, modifier: Mo
         LocalDashCardHooks.current.visualizer(Modifier.fillMaxSize().padding(12.dp))
         // What's playing, small, so the card says what it is between songs and in quiet parts.
         state.nowPlaying?.let { np ->
-            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopStart) {
+            Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.TopStart) {
                 Text(np.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -405,12 +421,12 @@ internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier
         }
     }
     if (rows.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.dash_vehicle_none), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+        Column(Modifier.fillMaxSize().padding(cardPadding(16.dp)), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
             rows.forEach { (label, value) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
@@ -440,7 +456,7 @@ private fun CallButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifier) = Card(modifier) {
     val queue = state.mediaQueue
     if (queue.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.dash_queue_empty), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
@@ -457,7 +473,7 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
     // One text size for every row (per-row fitting made them uneven): from the card's width.
     val titleSize = (maxWidth.value / 12f).coerceIn(14f, 18f).sp
     val subSize = (titleSize.value * 0.72f).coerceAtLeast(10f).sp
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxSize().padding(cardPadding(8.dp, 10.dp))) {
         Text(stringResource(R.string.dash_queue_title), style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list) {

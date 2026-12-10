@@ -40,12 +40,15 @@ internal sealed interface DashNode {
      * (keeping the hosted map surface alive) and stays separate from [cardId] so the same card
      * type may appear more than once in a layout. [cardId] is an open string id (`"map"`,
      * `"media"`, or future card types). When [hideWhenEmpty] is true, [EmptyCardPolicy.PER_CARD]
-     * collapses this slot while it has nothing to show so neighbours take its space.
+     * collapses this slot while it has nothing to show so neighbours take its space. [cornerDp]:
+     * the card's own corner radius (0..[DASH_CORNER_MAX] dp, or [DASH_CORNER_ROUND]); null follows
+     * its layout's ([NamedDashLayout.cornerDp]).
      */
     data class Leaf(
         val id: String,
         val cardId: String,
         val hideWhenEmpty: Boolean = false,
+        val cornerDp: Int? = null,
     ) : DashNode {
         init {
             require(id.isNotBlank()) { "Leaf id must not be blank" }
@@ -702,6 +705,42 @@ internal fun setHideWhenEmpty(root: DashNode, leafId: String, hideWhenEmpty: Boo
         is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
     }
     return rewrite(root)
+}
+
+/** Sets [leafId]'s own corner radius (see [DashNode.Leaf.cornerDp]); null: its layout's. */
+internal fun setLeafCorner(root: DashNode, leafId: String, cornerDp: Int?): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    val corner = cornerDp?.let { clampCorner(it, round = true) }
+    if (current.cornerDp == corner) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(cornerDp = corner) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** The largest corner radius a slider offers, in dp: well rounded on any card. */
+internal const val DASH_CORNER_MAX = 40
+internal const val DASH_CORNER_STEP = 2
+/** A card's own corners at "Round": half its shorter side, so a square card is a circle and a wide one a pill. */
+internal const val DASH_CORNER_ROUND = 1000
+
+/** [dp] within 0..[DASH_CORNER_MAX], or [DASH_CORNER_ROUND] where allowed ([round]: a card's own, not a layout's). */
+internal fun clampCorner(dp: Int, round: Boolean): Int =
+    if (round && dp >= DASH_CORNER_ROUND) DASH_CORNER_ROUND else dp.coerceIn(0, DASH_CORNER_MAX)
+
+/** A card's corners: its own, else its layout's, else null (the theme's, as before corners could be set). */
+internal fun resolveCardCorner(leafCornerDp: Int?, layoutCornerDp: Int?): Int? = leafCornerDp ?: layoutCornerDp
+
+/** The car editor's corner button goes through these (null: the theme's, or for a card its layout's). */
+internal val LAYOUT_CORNER_STEPS: List<Int?> = listOf(null, 0, 8, 16, 24, 32, DASH_CORNER_MAX)
+internal val CARD_CORNER_STEPS: List<Int?> = LAYOUT_CORNER_STEPS + DASH_CORNER_ROUND
+
+/** The step after [current] in [steps], back to the first after the last; a value set on the phone goes to the next step up. */
+internal fun nextCornerStep(steps: List<Int?>, current: Int?): Int? {
+    if (current == null) return steps.getOrNull(1)
+    val next = steps.firstOrNull { it != null && it > current }
+    return next ?: steps.first()
 }
 
 internal fun nextUniqueLeafId(base: String, usedIds: Set<String>, preferred: String? = null): String {

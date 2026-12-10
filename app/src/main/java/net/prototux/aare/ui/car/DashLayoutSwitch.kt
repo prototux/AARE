@@ -109,11 +109,11 @@ internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {
     val automatic = remember(w, h, state.dashboardCards, state.dashboardMapBig) {
         defaultDashLayout(w, h, cardOrder = state.dashboardCards.map { it.id }, mapBig = state.dashboardMapBig)
     }
-    class Choice(val id: String?, val name: String, val root: DashNode, val starred: Boolean)
+    class Choice(val id: String?, val name: String, val root: DashNode, val starred: Boolean, val cornerDp: Int? = null)
     val choices = listOf(Choice(null, stringResource(R.string.dash_layout_automatic), automatic, false)) +
         // The layout shown now stays on the list even when it isn't starred, so it's marked.
         (state.pickableDashLayouts() + state.savedDashLayouts().filter { it.id == active })
-            .distinctBy { it.id }.map { Choice(it.id, it.name, it.root, it.favorite) }
+            .distinctBy { it.id }.map { Choice(it.id, it.name, it.root, it.favorite, it.cornerDp) }
     fun pick(id: String?) {
         state.layoutPickerOpen = false
         if (id != active) actions.switchDashLayout(id)
@@ -149,7 +149,7 @@ internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {
                 state = list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(choices) { i, c ->
                     DashLayoutTile(c.name, c.root, w, h, current = c.id == active, starred = c.starred,
-                        thumbWidth = thumb, modifier = Modifier.let { if (c.id == active) it.focusRequester(focus) else it }.carClickable(RoundedCornerShape(16.dp)) { pick(c.id) })
+                        thumbWidth = thumb, cornerDp = c.cornerDp, modifier = Modifier.let { if (c.id == active) it.focusRequester(focus) else it }.carClickable(RoundedCornerShape(16.dp)) { pick(c.id) })
                 }
             }
         }

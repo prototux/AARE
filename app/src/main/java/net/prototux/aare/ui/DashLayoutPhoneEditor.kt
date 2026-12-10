@@ -1,6 +1,15 @@
 package net.prototux.aare.ui
 
+import net.prototux.aare.ui.car.DASH_CORNER_MAX
+import net.prototux.aare.ui.car.DASH_CORNER_ROUND
+import net.prototux.aare.ui.car.DASH_CORNER_STEP
 import net.prototux.aare.ui.car.MINIMIZING_CARDS
+import net.prototux.aare.ui.car.cardInset
+import net.prototux.aare.ui.car.cornerLabel
+import net.prototux.aare.ui.car.resolveCardCorner
+import net.prototux.aare.ui.car.setLeafCorner
+import androidx.compose.material.icons.rounded.RoundedCorner
+import androidx.compose.material3.Slider
 import net.prototux.aare.ui.car.nextLayoutId
 import net.prototux.aare.ui.car.nextLayoutName
 import androidx.compose.foundation.layout.RowScope
@@ -529,6 +538,12 @@ private fun PhoneLayoutEditorDialog(
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.dash_layout_done)) }
                 }
 
+                if (activeSaved != null) {
+                    LayoutCornerSlider(activeSaved.cornerDp) { corner ->
+                        onStoreChange(store.setLayoutCorner(key, activeSaved.id, corner))
+                    }
+                }
+
                 if (activeSaved == null) {
                     Text(
                         stringResource(R.string.dash_layout_automatic_hint),
@@ -540,6 +555,7 @@ private fun PhoneLayoutEditorDialog(
                 // Scaled car canvas
                 PhoneLayoutCanvas(
                     tree = tree,
+                    layoutCornerDp = activeSaved?.cornerDp,
                     contentWidthDp = contentW,
                     contentHeightDp = contentH,
                     selectedLeafId = validSelectedId,
@@ -657,6 +673,10 @@ private fun PhoneLayoutEditorDialog(
                             },
                         )
                     }
+                    // Its own corners instead of the layout's, up to Round (a circle, a pill).
+                    CardCornerOptions(selectedLeaf.cornerDp, activeSaved?.cornerDp) { corner ->
+                        applyTree(setLeafCorner(tree, selectedLeaf.id, corner), selectLeaf = selectedLeaf.id)
+                    }
                 }
             }
             // The tray card being dragged, under the finger.
@@ -735,6 +755,8 @@ private fun PhoneLayoutEditorDialog(
 @Composable
 private fun PhoneLayoutCanvas(
     tree: DashNode,
+    /** The layout's corners ([NamedDashLayout.cornerDp]): each card is drawn with its shape. */
+    layoutCornerDp: Int?,
     contentWidthDp: Float,
     contentHeightDp: Float,
     selectedLeafId: String?,
@@ -811,7 +833,7 @@ private fun PhoneLayoutCanvas(
                 val showLabel = tileW >= 54.dp && tileH >= 40.dp
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = phoneCardShape(resolveCardCorner(leaf.cornerDp, layoutCornerDp), scale),
                     color = containerColor,
                     border = border,
                     modifier = Modifier
@@ -862,8 +884,10 @@ private fun PhoneLayoutCanvas(
                         .clickable { onTapLatest(leaf.id) },
                 ) {
                     Box(Modifier.fillMaxSize()) {
+                        // Clear of round corners, as on the car (whose themes' corners need nothing more).
+                        val inset = cardInset(resolveCardCorner(leaf.cornerDp, layoutCornerDp), rect.width, rect.height) * scale
                         Column(
-                            Modifier.fillMaxSize().padding(4.dp),
+                            Modifier.fillMaxSize().padding(maxOf(4.dp, inset)),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -1243,4 +1267,79 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
     DashCard.VISUALIZER.id -> stringResource(R.string.dash_card_visualizer)
     else -> cardId
+}
+
+/**
+ * A layout's corners: the theme's at the far left, then 0 to [DASH_CORNER_MAX] dp in steps of
+ * [DASH_CORNER_STEP]. Saved when the thumb is let go.
+ */
+@Composable
+private fun LayoutCornerSlider(cornerDp: Int?, onChange: (Int?) -> Unit) {
+    val steps = DASH_CORNER_MAX / DASH_CORNER_STEP + 1 // positions after the theme's
+    fun toPos(dp: Int?) = if (dp == null) 0f else (dp / DASH_CORNER_STEP + 1).toFloat()
+    fun toDp(pos: Float): Int? = Math.round(pos).let { p -> if (p <= 0) null else (p - 1) * DASH_CORNER_STEP }
+    var pos by remember(cornerDp) { mutableFloatStateOf(toPos(cornerDp)) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dash_layout_corners_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(cornerLabel(toDp(pos), R.string.dash_layout_corners_theme), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val dp = toDp(pos); if (dp != cornerDp) onChange(dp) },
+            valueRange = 0f..steps.toFloat(),
+            steps = steps - 1,
+        )
+        Text(stringResource(R.string.dash_layout_corners_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A card's own corners: a switch, and while it's on a slider from 0 to [DASH_CORNER_MAX] dp, then
+ * Round. Off: the layout's ([layoutCornerDp]), which is also where the slider starts.
+ */
+@Composable
+private fun CardCornerOptions(cornerDp: Int?, layoutCornerDp: Int?, onChange: (Int?) -> Unit) {
+    val roundPos = DASH_CORNER_MAX / DASH_CORNER_STEP + 1
+    fun toPos(dp: Int) = if (dp >= DASH_CORNER_ROUND) roundPos.toFloat() else (dp / DASH_CORNER_STEP).toFloat()
+    fun toDp(pos: Float): Int = Math.round(pos).let { p -> if (p >= roundPos) DASH_CORNER_ROUND else p * DASH_CORNER_STEP }
+    var pos by remember(cornerDp) { mutableFloatStateOf(toPos(cornerDp ?: 0)) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .clickable { onChange(if (cornerDp == null) layoutCornerDp ?: PHONE_CORNER_START else null) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.RoundedCorner, null,
+            tint = if (cornerDp != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.dash_layout_card_own_corners), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        if (cornerDp != null) {
+            Text(cornerLabel(toDp(pos), R.string.dash_layout_corners_layout), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+        }
+        Switch(checked = cornerDp != null, onCheckedChange = { on -> onChange(if (on) layoutCornerDp ?: PHONE_CORNER_START else null) })
+    }
+    if (cornerDp != null) {
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val dp = toDp(pos); if (dp != cornerDp) onChange(dp) },
+            valueRange = 0f..roundPos.toFloat(),
+            steps = roundPos - 1,
+        )
+    }
+}
+
+/** Where a card's own corners start when the layout has none set: about the themes' own. */
+private const val PHONE_CORNER_START = 24
+
+/**
+ * A card's shape on the phone's canvas, drawn [scale] times the car's size. The car's theme isn't
+ * known here, so its corners (null) are drawn as [PHONE_CORNER_START], about every theme's.
+ */
+private fun phoneCardShape(cornerDp: Int?, scale: Float) = when {
+    cornerDp != null && cornerDp >= DASH_CORNER_ROUND -> RoundedCornerShape(50)
+    else -> RoundedCornerShape(((cornerDp ?: PHONE_CORNER_START) * scale).dp)
 }

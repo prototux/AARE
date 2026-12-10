@@ -335,6 +335,15 @@
     <string name="dash_card_speed">Speed</string>
     <string name="dash_card_vehicle">Car health</string>
     <string name="dash_card_visualizer">Visualizer</string>
+    <string name="dash_layout_corners_title">Card corners</string>
+    <string name="dash_layout_corners_theme">Theme corners</string>
+    <string name="dash_layout_corners_layout">Layout\'s corners</string>
+    <string name="dash_layout_corners_square">Square</string>
+    <string name="dash_layout_corners_value">%1$d dp corners</string>
+    <string name="dash_layout_corners_round">Round</string>
+    <string name="dash_layout_corners_hint">For every card in this layout. A card can have its own in its options.</string>
+    <string name="dash_layout_card_corners">Card corners</string>
+    <string name="dash_layout_card_own_corners">Own corners</string>
     <string name="dash_trip_none">No route</string>
     <string name="dash_trip_arrival">Arrive %1$s</string>
     <string name="dash_trip_arrival_label">Arrival</string>
