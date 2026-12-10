@@ -107,8 +107,6 @@ class ProjectionService : Service() {
     private var tcpServer: TcpServer? = null
     private var tcpServerLan = false
     private var tcpServerLocalhost = false
-    /** The running session came in over the head unit server's LAN listener, which turns off after it. */
-    private var lanSession = false
     /** Consecutive LAN sessions closed before the version exchange (the head unit's own dropped first try). */
     private var lanVersionDrops = 0
     private var projection: MediaProjection? = null
@@ -119,8 +117,22 @@ class ProjectionService : Service() {
     /** The accessory whose USB permission dialog is showing; keeps the service alive until answered. */
     private var usbPermissionPending: UsbAccessory? = null
     private var usbPermissionReceiver: BroadcastReceiver? = null
-    /** When the running session started, so a link that worked for a while gets a fresh retry budget. */
-    private var sessionStart = 0L
+    /**
+     * The running session, or the last one once it ended: its kind, so a certificate download can
+     * reconnect wireless (not USB, not the head unit server), and when it started, so a link that
+     * worked for a while gets a fresh retry budget.
+     */
+    private var sessionInfo: SessionInfo? = null
+    /** When the running or last session started (elapsedRealtime); 0 before the first. */
+    private val sessionStart: Long get() = sessionInfo?.startedAt ?: 0L
+
+    /** The running session came in over the head unit server's LAN listener, which turns off after it. */
+    private val lanSession: Boolean get() = sessionInfo?.lanOneShot == true
+
+    /** What follows the LAN session is decided: nothing later (a session's end, the service's) decides it again. */
+    private fun lanSessionSettled() {
+        sessionInfo = sessionInfo?.settled()
+    }
     private var wakeLock: PowerManager.WakeLock? = null
     private var wirelessJob: Job? = null
     /** onDestroy ran: a session closing late must not touch this instance any more. */
@@ -129,14 +141,11 @@ class ProjectionService : Service() {
     private var certDownloadPrompted = false
     /** Hang-ups in a row during the TLS handshake while a valid Google-issued certificate was offered. */
     private var handshakeHangUps = 0
-    /** The last session's transport and wireless address, so a certificate download can reconnect wireless (not USB). */
-    private var lastSessionWireless = false
+    /** The head unit of the last wireless connection, the one a certificate download reconnects to. */
     private var lastWirelessAddress: String? = null
-    /** The running session is a wireless one (Bluetooth, then Wi-Fi), not USB or the head unit server. */
-    private var wirelessProjection = false
     /** Kept in a field: SharedPreferences holds its listeners weakly. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "wireless" && !settings.wireless) wirelessTurnedOff()
+        if (key == Settings.WIRELESS_KEY && !settings.wireless) wirelessTurnedOff()
     }
     /** Reconnecting a wireless link that dropped mid-drive ([reconnectWireless]). */
     private var reconnectJob: Job? = null
@@ -210,7 +219,7 @@ class ProjectionService : Service() {
         media.release()
         net.prototux.aare.mirror.PhoneMirror.release()
         // onEnded is ignored from here on: a LAN session must not leave the network listener on.
-        if (lanSession) { lanSession = false; settings.headUnitServerLan = false }
+        if (lanSession) { lanSessionSettled(); settings.headUnitServerLan = false }
         tcpServer?.stop()
         projection?.stop()
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -237,11 +246,10 @@ class ProjectionService : Service() {
                     main.post {
                         // Accepted while onDestroy ran: a session here would hold a wake lock nothing releases.
                         if (destroyed) { t.close(); return@post }
-                        if (session == null) {
-                            lanSession = lan && t !is LocalSocketTransport && settings.headUnitServerLanOnce
-                            if (lanSession) settings.headUnitServerLan = false
-                        }
-                        startSession(t, wireless = true, peerKey = "tcp", trustOnFirstUse = false, mirror = settings.headUnitServerMirror)
+                        // Only asked when this session will start: a refused one must not change the running one's.
+                        val lanOneShot = session == null && lan && t !is LocalSocketTransport && settings.headUnitServerLanOnce
+                        if (lanOneShot) settings.headUnitServerLan = false
+                        startSession(t, LinkKind.HEAD_UNIT_SERVER, peerKey = "tcp", mirror = settings.headUnitServerMirror, lanOneShot = lanOneShot)
                     }
                 }.also { it.start() }
             }.onFailure { log("can't listen for the head unit server: ${it.message}") }.getOrNull()
@@ -301,7 +309,7 @@ class ProjectionService : Service() {
             while (true) {
                 try {
                     val transport = connector.connect(device)
-                    startSession(transport, wireless = true, peerKey = address, trustOnFirstUse = true, wirelessHandshake = handshake, wirelessProjection = true)
+                    startSession(transport, LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
                     return@launch
                 } catch (e: CancellationException) {
                     throw e
@@ -555,7 +563,7 @@ class ProjectionService : Service() {
             if (session == null) _state.update { it.copy(status = getString(R.string.notif_status_not_connected)) }
             scheduleIdleStop()
         }
-        val s = session?.takeIf { wirelessProjection } ?: return
+        val s = session?.takeIf { sessionInfo?.kind?.endedByWirelessOff == true } ?: return
         log("wireless: turned off, ending the wireless session")
         s.stopWirelessDisabled()
     }
@@ -568,7 +576,7 @@ class ProjectionService : Service() {
         // A head unit back after a drop is announced twice (its re-attach, and our wait for it).
         val current = session
         if (current != null && UsbReattach.same(usbAccessory, accessory) &&
-            !replacesSession(false, lastSessionWireless, current.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
+            !replacesSession(LinkKind.USB, sessionInfo?.kind, current.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
             log("USB: already connected to this head unit")
             return
         }
@@ -592,7 +600,7 @@ class ProjectionService : Service() {
             }
             return
         }
-        startSession(transport, wireless = false, peerKey = usbPeerKey(accessory), trustOnFirstUse = false)
+        startSession(transport, LinkKind.USB, peerKey = usbPeerKey(accessory))
     }
 
     /**
@@ -647,18 +655,17 @@ class ProjectionService : Service() {
         UsbPeerKey.of(accessory.manufacturer, accessory.model, runCatching { accessory.serial }.getOrNull())
 
     /**
-     * [trustOnFirstUse] only for wireless, where the head unit was bonded over Bluetooth by the user:
-     * USB and developer server head units need a Trust tap for each new certificate.
+     * [kind] says what follows from the link: see [LinkKind].
      * [mirror]: whether the car may be offered the phone screen (the developer TCP server only if opted in).
-     * [wirelessProjection]: a wireless session (Bluetooth, then Wi-Fi), which turning wireless off ends.
+     * [lanOneShot]: see [SessionInfo.lanOneShot].
      */
     private fun startSession(
-        transport: Transport, wireless: Boolean, peerKey: String, trustOnFirstUse: Boolean, mirror: Boolean = true,
-        wirelessHandshake: WirelessHandshake? = null, wirelessProjection: Boolean = false,
+        transport: Transport, kind: LinkKind, peerKey: String, mirror: Boolean = true,
+        wirelessHandshake: WirelessHandshake? = null, lanOneShot: Boolean = false,
     ) {
         if (destroyed) { transport.close(); return }
         session?.let { old ->
-            if (!replacesSession(wireless, lastSessionWireless, old.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
+            if (!replacesSession(kind, sessionInfo?.kind, old.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
                 log("already connected; refusing ${transport.name}")
                 transport.close()
                 return
@@ -668,18 +675,19 @@ class ProjectionService : Service() {
             old.stop()
             releaseWakeLock()
         }
-        lastSessionWireless = wireless
-        this.wirelessProjection = wirelessProjection
         userEnded = false
         // A wireless head unit's Bluetooth link, watched so a drop later can tell an ignition off.
-        if (wireless && android.bluetooth.BluetoothAdapter.checkBluetoothAddress(peerKey)) watchBluetooth(peerKey) else unwatchBluetooth()
+        if (kind.watchesBluetooth(peerKey, android.bluetooth.BluetoothAdapter::checkBluetoothAddress)) watchBluetooth(peerKey) else unwatchBluetooth()
         sessionHandshake = wirelessHandshake?.let { peerKey to it }
         val cert = certs.pick(settings.certificateIndex)
         log("connecting ${transport.name} with certificate \"${cert.name}\"")
         acquireWakeLock()
-        sessionStart = SystemClock.elapsedRealtime()
-        val s = CarSession(this, transport, cert.identity, settings, media, { projection }, wireless, peerKey, trustOnFirstUse, sessionListener, mirror,
-            echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER)
+        sessionInfo = SessionInfo(kind, peerKey, startedAt = SystemClock.elapsedRealtime(), certificateName = cert.name, lanOneShot = lanOneShot)
+        val s = CarSession(
+            context = this, transport = transport, identity = cert.identity, settings = settings, media = media,
+            projection = { projection }, wireless = kind.notUsb, peerKey = peerKey, trustOnFirstUse = kind.trustOnFirstUse,
+            listener = sessionListener, mirror = mirror, echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER,
+        )
         session = s
         _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
         s.start()
@@ -727,7 +735,7 @@ class ProjectionService : Service() {
             if (lanSession && pinRefusal != null && tcpServerLan) {
                 // Refused at the handshake, before any car screen: keep listening so it can reconnect after Trust.
                 lanVersionDrops = 0
-                lanSession = false
+                lanSessionSettled()
                 settings.headUnitServerLan = true
             } else if (lanSession && tcpServerLan && session.closedBeforeVersionExchange && lanVersionDrops < LAN_VERSION_DROP_RETRIES) {
                 // The head unit's own first try often drops before it even sends a version request (its
@@ -736,13 +744,13 @@ class ProjectionService : Service() {
                 // connection the head unit itself abandoned. Bounded: a head unit that keeps dropping
                 // before the version exchange still loses the listener eventually.
                 lanVersionDrops++
-                lanSession = false
+                lanSessionSettled()
                 settings.headUnitServerLan = true
                 log("head unit server: LAN session closed before the version exchange ($lanVersionDrops/$LAN_VERSION_DROP_RETRIES); keeping LAN access on")
             } else if (lanSession) {
                 // Listening on the network is for one session at a time: switch it off again.
                 lanVersionDrops = 0
-                lanSession = false
+                lanSessionSettled()
                 settings.headUnitServerLan = false
                 log("head unit server: LAN access switched off after the session")
                 applyListeners()
@@ -815,7 +823,7 @@ class ProjectionService : Service() {
      */
     private fun keepAfterHangUp(refusal: CertificateRefusal): Boolean {
         if (refusal.explicit) return false
-        val offered = certs.entries().firstOrNull { it.name == _state.value.certificate } ?: return false
+        val offered = certs.entries().firstOrNull { it.name == sessionInfo?.certificateName } ?: return false
         if (!offered.isGoogleIssued || !offered.notAfter.after(java.util.Date())) return false
         return handshakeHangUps++ == 0
     }
@@ -1005,7 +1013,7 @@ class ProjectionService : Service() {
                     certDownloadPrompted = false
                     CertificateUpdates.refresh(this@ProjectionService)
                     val address = lastWirelessAddress
-                    if (lastSessionWireless && address != null && session == null) {
+                    if (reconnectsAfterCertificateDownload(sessionInfo?.kind, settings.wireless) && address != null && session == null) {
                         // Wireless can reconnect itself over the still-bonded Bluetooth link.
                         certNotice(getString(R.string.notif_cert_download_ready_title),
                             getString(R.string.notif_cert_download_reconnecting), retry = false)
@@ -1246,6 +1254,9 @@ class ProjectionService : Service() {
  * a new USB link replaces a USB session the head unit never answered (no version response). Not one
  * opened just now ([oldAgeMs]): the same head unit is announced twice when it comes back (its
  * re-attach, and the wait for it), and the second must not tear down the first's handshake.
+ *
+ * The service asks through the [LinkKind] overload; this one stays as the rule itself, and as what
+ * the table in SessionReplaceTest compares the kinds with.
  */
 internal fun replacesSession(newWireless: Boolean, oldWireless: Boolean, oldReachedHeadUnit: Boolean, oldAgeMs: Long): Boolean =
     !newWireless && !oldWireless && !oldReachedHeadUnit && oldAgeMs >= REPLACE_AFTER_MS
