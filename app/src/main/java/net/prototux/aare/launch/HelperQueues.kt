@@ -1,5 +1,6 @@
 package net.prototux.aare.launch
 
+import android.util.Log
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
@@ -21,8 +22,13 @@ internal class SerialQueue(private val executor: Executor) : Executor {
     private fun drain() {
         while (true) {
             val task = synchronized(tasks) { tasks.removeFirstOrNull() ?: run { draining = false; return } }
-            task.run()
+            // One call that throws must not end the queue: its key would never get another.
+            runCatching { task.run() }.onFailure { Log.w(TAG, "a queued call failed", it) }
         }
+    }
+
+    private companion object {
+        const val TAG = "AareHelperQueue"
     }
 }
 
