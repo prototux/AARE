@@ -1,7 +1,7 @@
 package net.prototux.aare.launch
 
 /** What a launched app's screen shows over its picture. */
-enum class LaunchPhase { STARTING, STARTED, DIED }
+enum class LaunchPhase { STARTING, STARTED, FAILED, DIED }
 
 /**
  * Where a launched phone app's screen is: the decisions of
@@ -13,6 +13,8 @@ data class LaunchState(
     val started: Boolean = false,
     /** The helper died under the app. Only a start that works clears it. */
     val helperDied: Boolean = false,
+    /** Why the last start didn't work, until the next surface tries again. */
+    val failure: LaunchFailure? = null,
     /** Counts the surfaces put on screen: a connection belongs to the one it was made for. */
     val surface: Int = 0,
     /** Whether surface number [surface] is still on screen. */
@@ -21,7 +23,7 @@ data class LaunchState(
     val phase: LaunchPhase
         get() = when {
             helperDied -> LaunchPhase.DIED
-            // Also after a start that failed: nothing tells it apart from one still under way.
+            failure != null -> LaunchPhase.FAILED
             !started -> LaunchPhase.STARTING
             else -> LaunchPhase.STARTED
         }
@@ -33,7 +35,8 @@ data class LaunchState(
             // the screen's caller has "audio only" off again by the time the surface is back, so
             // such an app is restarted all the same: see the test.)
             if (started && (event.resumeAfterDrive || event.audioOnly)) effects(LaunchEffect.Resize)
-            else effects(LaunchEffect.SpawnWorker(event.surface))
+            // A new try: "Starting" again rather than the last one's failure.
+            else (if (shows(event.surface)) copy(failure = null) else this) to listOf(LaunchEffect.SpawnWorker(event.surface))
         LaunchEvent.SurfaceResized -> effects(LaunchEffect.Resize)
         LaunchEvent.SurfaceDestroyed -> effects()
         is LaunchEvent.WorkerStarted -> effects(if (shows(event.surface)) LaunchEffect.Connect(event.surface) else LaunchEffect.Release)
@@ -42,7 +45,7 @@ data class LaunchState(
                 // Gone meanwhile: its owner's release may have run before this connected.
                 !shows(event.surface) -> LaunchEffect.Release
                 event.connected -> LaunchEffect.Start(event.surface)
-                else -> LaunchEffect.Report(event.surface, NOT_STARTED)
+                else -> LaunchEffect.Report(event.surface, LaunchCode.NO_HELPER)
             },
         )
         is LaunchEvent.StartResult ->
@@ -56,22 +59,21 @@ data class LaunchState(
         LaunchEvent.Disposed -> copy(shown = false) to listOf(LaunchEffect.Release)
         is LaunchEvent.PendingDestination ->
             if (started && event.uri != null) effects(LaunchEffect.View(event.uri)) else effects()
+        is LaunchEvent.ViewResult -> if (event.opened) effects() else effects(LaunchEffect.DestinationLost)
     }
 
     private fun reported(event: LaunchEvent.StartReported): Pair<LaunchState, List<LaunchEffect>> {
         if (!shows(event.surface)) return effects()
-        val ok = event.id >= 0
-        return copy(started = ok, helperDied = helperDied && !ok) to listOf(LaunchEffect.Result(ok))
+        return when (val outcome = launchOutcome(event.id)) {
+            LaunchOutcome.Started -> copy(started = true, helperDied = false, failure = null) to listOf(LaunchEffect.Result(true))
+            is LaunchOutcome.Failed ->
+                copy(started = false, failure = outcome.reason) to listOf(LaunchEffect.Log(outcome.reason), LaunchEffect.Result(false))
+        }
     }
 
     private fun shows(surface: Int) = shown && surface == this.surface
 
     private fun effects(vararg effects: LaunchEffect) = this to effects.toList()
-
-    companion object {
-        /** The id of a start that didn't happen or didn't work. */
-        const val NOT_STARTED = -1
-    }
 }
 
 /** What happened to a launched app's screen. Main thread, but for the three a worker sends. */
@@ -84,7 +86,7 @@ sealed interface LaunchEvent {
     data class WorkerStarted(val surface: Int) : LaunchEvent
     /** Worker thread. */
     data class ConnectResult(val surface: Int, val connected: Boolean) : LaunchEvent
-    /** The display's id, or -1 (worker thread). */
+    /** The display's id, or a [LaunchCode] (worker thread). */
     data class StartResult(val surface: Int, val id: Int) : LaunchEvent
     /** [StartResult], back on the main thread ([LaunchEffect.Report]). */
     data class StartReported(val surface: Int, val id: Int) : LaunchEvent
@@ -98,6 +100,8 @@ sealed interface LaunchEvent {
     data object Disposed : LaunchEvent
     /** A place waiting to be opened in the app, or none; sent again once started. */
     data class PendingDestination(val uri: String?) : LaunchEvent
+    /** Whether the helper opened the place of a [LaunchEffect.View]. */
+    data class ViewResult(val opened: Boolean) : LaunchEvent
 }
 
 /** What the screen does next. */
@@ -110,11 +114,16 @@ sealed interface LaunchEffect {
     data class Start(val surface: Int) : LaunchEffect
     /** Hand the surface to the display the app is on. */
     data object Resize : LaunchEffect
+    /** Open the place in the app, and send [LaunchEvent.ViewResult]. */
     data class View(val uri: String) : LaunchEffect
+    /** Tell the driver the place was not opened. */
+    data object DestinationLost : LaunchEffect
     data class KeyboardInCar(val inCar: Boolean) : LaunchEffect
     data object Release : LaunchEffect
     /** Send [LaunchEvent.StartReported] from the main thread. */
     data class Report(val surface: Int, val id: Int) : LaunchEffect
+    /** Note a start that failed in the diagnostic log. */
+    data class Log(val reason: LaunchFailure) : LaunchEffect
     /** Tell the owner whether the app started. */
     data class Result(val started: Boolean) : LaunchEffect
 }

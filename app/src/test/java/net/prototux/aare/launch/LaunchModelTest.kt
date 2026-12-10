@@ -32,4 +32,21 @@ class LaunchModelTest {
         assertEquals(false, model.started)
         assertEquals(LaunchPhase.DIED, model.phase)
     }
+
+    @Test
+    fun aFailureIsReadUntilTheNextSurfaceTriesAgain() {
+        val model = LaunchModel()
+        val first = model.show()
+        model.send(LaunchEvent.SurfaceAvailable(first))
+        model.send(LaunchEvent.StartReported(first, LaunchCode.NOT_STARTED))
+        assertEquals(LaunchPhase.FAILED, model.phase)
+        assertEquals(LaunchFailure.NOT_STARTED, model.failure)
+
+        model.send(LaunchEvent.SurfaceGone)
+        val second = model.show()
+        assertEquals(LaunchPhase.FAILED, model.phase)
+        model.send(LaunchEvent.SurfaceAvailable(second))
+        assertEquals(LaunchPhase.STARTING, model.phase)
+        assertEquals(null, model.failure)
+    }
 }

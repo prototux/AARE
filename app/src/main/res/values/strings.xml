@@ -814,6 +814,9 @@
     <string name="standalone_need_root">Needs root or Shizuku. Set one up in Audio settings, then come back.</string>
     <string name="standalone_not_native">Not an Android Auto app · parked use</string>
     <string name="standalone_starting">Starting…</string>
+    <string name="standalone_failed_no_helper">%1$s can\'t start: no root or Shizuku</string>
+    <string name="standalone_failed_no_display">%1$s can\'t start: no display for it</string>
+    <string name="standalone_failed_not_started">%1$s didn\'t start</string>
     <string name="standalone_paused_driving">Paused while driving.</string>
     <string name="standalone_audio_only_driving">Screen hidden while driving. The sound goes on.</string>
     <string name="standalone_rule_title">While driving</string>
