@@ -7,13 +7,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Button
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.TurnRight
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.CarRepair
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -55,14 +48,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -99,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import net.prototux.aare.R
+import net.prototux.aare.ui.car.dashCardIcon
 import net.prototux.aare.Settings
 import net.prototux.aare.ui.car.DEFAULT_GUTTER_DP
 import net.prototux.aare.ui.car.DEFAULT_MIN_SIZES
@@ -609,7 +597,7 @@ private fun PhoneLayoutEditorDialog(
                     val canRemove = canRemoveLeaf(tree, selectedLeaf.id)
                     HorizontalDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(cardIcon(selectedLeaf.cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Icon(dashCardIcon(selectedLeaf.cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(cardLabel(selectedLeaf.cardId), style = MaterialTheme.typography.labelLarge)
                     }
@@ -880,7 +868,7 @@ private fun PhoneLayoutCanvas(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Icon(
-                                cardIcon(leaf.cardId),
+                                dashCardIcon(leaf.cardId),
                                 contentDescription = cardLabel(leaf.cardId),
                                 tint = if (isSelected || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(if (tileH < 44.dp) 16.dp else 22.dp),
@@ -1100,7 +1088,7 @@ private fun TrayChip(cardId: String, modifier: Modifier = Modifier) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(cardIcon(cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Icon(dashCardIcon(cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(cardLabel(cardId), style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
@@ -1119,7 +1107,7 @@ private fun DropSideDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(cardIcon(cardId), null) },
+        icon = { Icon(dashCardIcon(cardId), null) },
         title = { Text(stringResource(R.string.dash_layout_drop_title, cardLabel(cardId))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1224,7 +1212,7 @@ private fun CardPickerDialog(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(card, side) }.padding(horizontal = 8.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(cardIcon(card.id), null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(dashCardIcon(card.id), null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Text(cardLabel(card.id), style = MaterialTheme.typography.bodyLarge)
                     }
@@ -1237,22 +1225,6 @@ private fun CardPickerDialog(
     )
 }
 
-private fun cardIcon(cardId: String): ImageVector = when (cardId) {
-    DashCard.MAP.id -> Icons.Rounded.Map
-    DashCard.MEDIA.id -> Icons.Rounded.MusicNote
-    DashCard.CALENDAR.id -> Icons.Rounded.Event
-    DashCard.NOTIFICATION.id -> Icons.Rounded.Notifications
-    DashCard.WEATHER.id -> Icons.Rounded.WbSunny
-    DashCard.HOME.id -> Icons.Rounded.Home
-    DashCard.CAR.id -> Icons.Rounded.CarRepair
-    DashCard.TRIP.id -> Icons.Rounded.TurnRight
-    DashCard.CLOCK.id -> Icons.Rounded.Schedule
-    DashCard.PHONE.id -> Icons.Rounded.PhoneAndroid
-    DashCard.SPEED.id -> Icons.Rounded.Speed
-    DashCard.VEHICLE.id -> Icons.Rounded.DirectionsCar
-    DashCard.QUEUE.id -> Icons.AutoMirrored.Rounded.QueueMusic
-    else -> Icons.Rounded.Widgets
-}
 
 @Composable
 private fun cardLabel(cardId: String): String = when (cardId) {

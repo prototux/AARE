@@ -23,6 +23,8 @@ internal data class NamedDashLayout(
     val id: String,
     val name: String,
     val root: DashNode,
+    /** Starred in the editor: offered by Home's layout picker (all saved layouts while none is). */
+    val favorite: Boolean = false,
 )
 
 /**
@@ -174,6 +176,13 @@ internal data class DashLayoutStore(
         return choices[(i + 1) % choices.size]
     }
 
+    /** Stars [layoutId] for [key] (or takes the star off), for Home's layout picker. */
+    fun setFavorite(key: HeadUnitKey, layoutId: String, favorite: Boolean): DashLayoutStore {
+        val current = entries[key] ?: return this
+        if (current.layouts.none { it.id == layoutId }) return this
+        return copy(entries = entries + (key to current.copy(layouts = current.layouts.map { if (it.id == layoutId) it.copy(favorite = favorite) else it })))
+    }
+
     /**
      * Picks the active layout for [key]. Pass `null` to switch back to AARE's automatic layout.
      * Passing an unknown [layoutId] leaves the store unchanged.
@@ -240,7 +249,8 @@ internal data class DashLayoutStore(
                     JSONObject()
                         .put("id", layout.id)
                         .put("name", layout.name)
-                        .put("root", encodeNode(layout.root)),
+                        .put("root", encodeNode(layout.root))
+                        .apply { if (layout.favorite) put("fav", true) },
                 )
             }
             val huObj = JSONObject()
@@ -295,7 +305,7 @@ internal data class DashLayoutStore(
                     val name = lObj.optNonBlankString("name") ?: id
                     val nodeObj = lObj.optJSONObject("root") ?: continue
                     val parsedNode = decodeNode(nodeObj, depth = 0) ?: continue
-                    layouts.add(NamedDashLayout(id, name, deduplicateLeafIds(normalizeTree(parsedNode))))
+                    layouts.add(NamedDashLayout(id, name, deduplicateLeafIds(normalizeTree(parsedNode)), favorite = lObj.optBoolean("fav", false)))
                 }
                 val rawActive = huObj.optNonBlankString("active")
                 val validActive = rawActive?.takeIf { id -> layouts.any { it.id == id } }

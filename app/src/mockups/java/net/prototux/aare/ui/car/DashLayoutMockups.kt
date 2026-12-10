@@ -1,7 +1,6 @@
 package net.prototux.aare.ui.car
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.background
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
@@ -78,11 +77,13 @@ class DashLayoutMockups {
     @Test fun demo() = shot(layout = DashLayoutStore.fromJson(DEMO).forHeadUnit(car).activeLayout!!.root, guide = true)
     @Test fun crowded() = shot(layout = DashLayoutStore.fromJson(CROWDED).forHeadUnit(car).activeLayout!!.root, guide = true)
     @Test fun automatic() = shot()
+    /** The quick switch: a layout is saved and the picker is open (Home on the dashboard). */
+    @Test fun quickSwitch() = shot(layout = musicFirst, picker = true)
     @Test fun saved() = shot(layout = musicFirst)
     @Test fun editorAutomatic() = shot(editing = true)
     @Test fun editorSaved() = shot(layout = musicFirst, editing = true)
 
-    private fun shot(layout: DashNode? = null, editing: Boolean = false, guide: Boolean = false) {
+    private fun shot(layout: DashNode? = null, editing: Boolean = false, guide: Boolean = false, picker: Boolean = false) {
         val state = CarUiState().apply {
             night = true
             theme = CarThemes.byId("aare")
@@ -102,6 +103,7 @@ class DashLayoutMockups {
             dashboardCards = DashCard.DEFAULT + DashCard.WEATHER
             if (layout != null) { dashLayouts = DashLayoutStore().saveLayout(car, NamedDashLayout("l1", "Music first", layout)); dashboardCustom = true }
             editingLayout = editing
+            layoutPickerOpen = picker
             if (guide) trip = androidx.car.app.navigation.model.Trip.Builder()
                 .addStep(
                     androidx.car.app.navigation.model.Step.Builder("Turn right onto Main St")
@@ -120,9 +122,6 @@ class DashLayoutMockups {
         }
         paparazzi.snapshot {
             CarTheme(night = true, theme = state.theme) {
-                val bars: @androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit = { m ->
-                    androidx.compose.foundation.layout.Box(m.background(androidx.compose.ui.graphics.Color(0x8800C853)))
-                }
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalDashCardHooks provides DashCardHooks(),
                 ) { CarShell(state, NoActions, appContent = { _, m -> MapStandIn(true, m) }, navMap = { _, m -> MapStandIn(true, m) }) }
