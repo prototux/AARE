@@ -618,7 +618,7 @@ internal fun Dashboard(
         // Remembered at the car's own density: a layout with its own density is drawn at that size scaled (contentSizeAt).
         val drawnAt = state.densityDpi
         val carDpi = state.carDensityDpi
-        if (key != null) LaunchedEffect(key, w.roundToInt(), h.roundToInt(), drawnAt, carDpi) {
+        if (key != null && !state.preview) LaunchedEffect(key, w.roundToInt(), h.roundToInt(), drawnAt, carDpi) {
             val k = if (drawnAt > 0 && carDpi > 0) drawnAt.toFloat() / carDpi else 1f
             val next = state.dashLayouts.rememberContentSize(key, (w * k).roundToInt(), (h * k).roundToInt(), carDpi)
             if (next !== state.dashLayouts) actions.saveDashLayouts(next.toJson())

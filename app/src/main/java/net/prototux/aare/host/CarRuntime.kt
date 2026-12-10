@@ -1343,6 +1343,11 @@ class CarRuntime(
             .focusable())
     }
 
+    /** Back has nothing left to close: the dashboard, with no editor, assistant or second app over it. */
+    val backAtHome: Boolean
+        get() = ui.screen == CarScreen.Dashboard && !ui.editingLayout && ui.assistantAppId == null &&
+            ui.assistantStandalonePkg == null && ui.secondaryAppId == null
+
     /** Back key from the car: applies to the focused pane while split, the one app otherwise. */
     fun back() {
         if (ui.assistantStandalonePkg != null) { ui.assistantStandalonePkg = null; return }

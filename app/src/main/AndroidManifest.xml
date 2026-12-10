@@ -114,7 +114,7 @@
         <activity
             android:name=".ui.CarPreviewActivity"
             android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.Aare" />
 
         <!-- Wired head units switch the phone to accessory mode with these strings. -->

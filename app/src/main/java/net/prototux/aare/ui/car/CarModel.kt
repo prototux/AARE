@@ -116,6 +116,8 @@ class CarUiState {
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
     var headUnitName by mutableStateOf("")
+    /** The phone's car-screen preview, not a car: it doesn't record the car's dashboard size. */
+    var preview by mutableStateOf(false)
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
