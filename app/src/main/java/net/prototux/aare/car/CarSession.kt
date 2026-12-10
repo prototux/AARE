@@ -110,6 +110,7 @@ import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.video.BitrateController
+import net.prototux.aare.video.CarScreenCaptureSink
 import net.prototux.aare.video.ProjectionDisplay
 import net.prototux.aare.video.VideoCodecKind
 import net.prototux.aare.video.VideoEncoder
@@ -187,6 +188,8 @@ class CarSession(
     // @Volatile: written on main (startProjection), read on the AAP reader thread (input) and the
     // encoder callback thread; without it a restart can leave them seeing a stale display/mapper.
     @Volatile private var encoder: VideoEncoder? = null
+    @Volatile private var captureSink: CarScreenCaptureSink? = null
+    @Volatile private var recordCarScreen: Boolean = settings.recordCarScreen
     @Volatile private var display: ProjectionDisplay? = null
     @Volatile private var touch: TouchMapper? = null
     /** Overrides for this specific head unit from vehicles.json (density, margins…), matched at discovery. */
@@ -862,11 +865,10 @@ class CarSession(
         touchCalibration?.let { DiagLog.add("calibration: using the one saved for ${calibrationCarName}: ${it.describe()}") }
 
         val ch = video ?: return
+        recordCarScreen = settings.recordCarScreen
         // lateinit: the sink below needs to know whether its encoder is still the current one.
         lateinit var enc: VideoEncoder
-        enc = VideoEncoder(w, h, fps, kind = videoCodec, constantBitrate = settings.constantBitrateVideo,
-            headersOnce = vehicleOverride?.videoHeadersOnce == true,
-            softwareH264 = settings.forceH264 && settings.softwareH264Encoder, sink = object : VideoEncoder.Sink {
+        val projectionSink = object : VideoEncoder.Sink {
             private var frames = 0
             // Per stream: a restart (new config, encoder error) starts again from the full bitrate.
             private val abr = BitrateController(VideoEncoder.defaultBitrate(w, h, fps)) { encoder?.setBitrate(it) }
@@ -902,9 +904,23 @@ class CarSession(
                     }
                 }
             }
-        })
+        }
+        val capture = CarScreenCaptureSink(
+            context = context,
+            mime = videoCodec.mime,
+            width = w,
+            height = h,
+            upstream = projectionSink,
+            isRecordingWanted = { recordCarScreen },
+            requestKeyFrame = { encoder?.requestKeyFrame() },
+        )
+        enc = VideoEncoder(w, h, fps, kind = videoCodec, constantBitrate = settings.constantBitrateVideo,
+            headersOnce = vehicleOverride?.videoHeadersOnce == true,
+            softwareH264 = settings.forceH264 && settings.softwareH264Encoder, sink = capture)
         enc.start()
         encoder = enc
+        captureSink = capture
+        capture.start()
 
         showLayout(layout, dpi, rightHandDrive)
         applyChrome(config)
@@ -989,6 +1005,7 @@ class CarSession(
         if (display != null) logVideo()
         display?.release(); display = null
         encoder?.stop(); encoder = null
+        captureSink?.close(); captureSink = null
     }
 
     // ------------------------------------------------------------------ input
@@ -1119,6 +1136,11 @@ class CarSession(
         when (key) {
             "car_key_map" -> main.post { carKeyMap = settings.carKeyMap }
             "car_keys_seen" -> main.post { carKeysSeen = settings.carKeysSeen.keys }
+            "record_car_screen" -> {
+                val on = settings.recordCarScreen
+                recordCarScreen = on
+                captureSink?.onRecordingSettingChanged(on)
+            }
         }
     }
 
@@ -1869,6 +1891,12 @@ class CarSession(
         if (FullVolumeMarker.release(owner = this)) settings.carAudioFullVolumeLeft = false
         calibration.close()
         teardownVideo()
+        // A recording left on ends with the car (saved above), so the next drive isn't recorded by surprise.
+        if (settings.recordCarScreen) {
+            recordCarScreen = false
+            settings.recordCarScreen = false
+            DiagLog.add("car screen recording: switched off with the car")
+        }
         runtime.stop()
         net.prototux.aare.obd.ObdReader.stop(owner = this)
         CarData.reset(owner = this)

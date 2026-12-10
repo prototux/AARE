@@ -78,6 +78,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
@@ -90,6 +91,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -173,6 +175,8 @@ import net.prototux.aare.permissions.Capability
 import net.prototux.aare.permissions.SetupChecklist
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.video.CaptureFolder
+import net.prototux.aare.video.CarScreenshot
 import net.prototux.aare.setup.SetupPermissions
 import net.prototux.aare.setup.ShizukuSetup
 import net.prototux.aare.setup.ShizukuSetupClient
@@ -318,6 +322,7 @@ private fun Home() {
                             item { CertificatesCard(certs, state) }
                             item { VehicleOverridesCard() }
                             item { CarQuirksCard(settings) }
+                            item { CarCaptureCard(settings) }
                             item { LogCard() }
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) item { DeveloperLogCard() }
                             item { SettingsBackupCard(settings) { settingsGeneration++ } }
@@ -2253,6 +2258,51 @@ private fun AskProjectionRow(value: Int?, onSelect: (Int?) -> Unit) {
             options.forEach { (v, label) ->
                 FilterChip(selected = v == value, onClick = { onSelect(v) }, label = { Text(label, maxLines = 1) })
             }
+        }
+    }
+}
+
+/** Car screen capture, for demos and bug reports: a video while the switch is on, or one picture. */
+@Composable
+private fun CarCaptureCard(settings: Settings) {
+    val live by CarScreenshot.live.collectAsState()
+    var record by remember { mutableStateOf(settings.recordCarScreen) }
+    // The car switches it off when it disconnects: shown here even with this page open.
+    DisposableEffect(Unit) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "record_car_screen") record = settings.recordCarScreen }
+        settings.registerListener(listener)
+        onDispose { settings.unregisterListener(listener) }
+    }
+    val ctx = LocalContext.current
+    var folder by remember { mutableStateOf(CaptureFolder.chosen(ctx)) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null && CaptureFolder.choose(ctx, tree)) folder = tree
+    }
+    Section(stringResource(R.string.capture_section_title)) {
+        Toggle(stringResource(R.string.setup_toggle_record_screen_title), stringResource(R.string.setup_toggle_record_screen_subtitle), record) {
+            record = it; settings.recordCarScreen = it
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(if (live) R.string.capture_screenshot_hint else R.string.capture_screenshot_hint_offline),
+                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            FilledTonalButton(onClick = { CarScreenshot.take() }, enabled = live) {
+                Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.capture_screenshot))
+            }
+        }
+        // Where they go: AARE's folder, or one the user picks.
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.capture_folder_title), style = MaterialTheme.typography.bodyLarge)
+                Text(folder?.let { CaptureFolder.label(it) } ?: stringResource(R.string.capture_folder_default),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (folder != null) TextButton(onClick = { CaptureFolder.choose(ctx, null); folder = null }) {
+                Text(stringResource(R.string.capture_folder_reset))
+            }
+            TextButton(onClick = { pickFolder.launch(folder) }) { Text(stringResource(R.string.capture_folder_choose)) }
         }
     }
 }
