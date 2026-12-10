@@ -196,7 +196,10 @@ class CarSession(
     /** The video codec matched to this head unit (phone-hardware ∩ car-advertised), chosen at discovery. */
     @Volatile private var videoCodec: VideoCodecKind = VideoCodecKind.H264
     private val audioOuts = java.util.concurrent.ConcurrentHashMap<AudioStreamType, CarAudioOut>()
-    private val micRouter = MicRouter({ mic }, { active -> if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active) })
+    private val micRouter = MicRouter({ mic }, { active ->
+        net.prototux.aare.tts.ListenTones.play(start = active)
+        if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active)
+    })
     /** The car's mic for the phone's own apps (Settings.carMicForPhoneApps); null when off or the car has none. */
     private var phoneAppsMic: CarMicForApps? = null
     /** The car's audio focus for the music and navigation voice streams. */
@@ -1823,6 +1826,7 @@ class CarSession(
         // Throws when never added: a session that closed before it got that far, or with the setting off.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(modeChanged) }
         micRouter.shutdown()
+        net.prototux.aare.tts.ListenTones.reset()
         // The captures closed with the session (above): the loop back's volume is as it was,
         // unless a newer session's captures hold it at full volume.
         if (FullVolumeMarker.release(owner = this)) settings.carAudioFullVolumeLeft = false
