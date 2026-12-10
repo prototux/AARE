@@ -6,8 +6,8 @@ enum class LaunchPhase { STARTING, STARTED, FAILED, DIED }
 /**
  * Where a launched phone app's screen is: the decisions of
  * [net.prototux.aare.ui.car.StandaloneAppScreen] and its surface, as a pure function. The screen
- * keeps the threads and the helper calls; it sends each [LaunchEvent] to [on] (through a
- * [LaunchModel]) and does the [LaunchEffect]s that come back, in order.
+ * and its [LaunchSession], which has the worker and the helper calls, send each [LaunchEvent] to
+ * [on] (through a [LaunchModel]) and do the [LaunchEffect]s that come back, in order.
  */
 data class LaunchState(
     val started: Boolean = false,
@@ -111,7 +111,7 @@ sealed interface LaunchEvent {
 
 /** What the screen does next. */
 sealed interface LaunchEffect {
-    /** Start a worker thread, which sends [LaunchEvent.WorkerStarted]. */
+    /** Take a turn on the helper's worker ([LaunchSession]), which sends [LaunchEvent.WorkerStarted] when it comes. */
     data class SpawnWorker(val surface: Int) : LaunchEffect
     /** Connect the helper (it blocks, so on the worker) and send [LaunchEvent.ConnectResult]. */
     data class Connect(val surface: Int) : LaunchEffect
