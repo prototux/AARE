@@ -18,7 +18,7 @@ class LaunchOutcomeTest {
         assertEquals(Failed(LaunchFailure.NO_HELPER), launchOutcome(LaunchCode.NO_HELPER))
     }
 
-    /** The values cross the binder: they are what the helper returns, whatever the names become. */
+    /** The first two cross the binder: they are what the helper returns, whatever the names become. The third is the app's, and stays clear of them. */
     @Test
     fun theCodesKeepTheirValues() {
         assertEquals(-1, LaunchCode.NO_DISPLAY)

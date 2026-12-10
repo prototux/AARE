@@ -586,7 +586,7 @@ keyboard, release) is decided by `launch/LaunchState.kt`, a pure function of sta
 gives the next state and a list of effects, tested in `LaunchStateTest`. `StandaloneAppScreen`,
 `LaunchedAppSurface` and the assistant bar keep the threads and the helper calls, and only run the
 effects: a change to the launch flow goes in the model, with its test, not in a composable.
-`launch/LaunchModel.kt` holds the state for the composition, which reads `started` and `phase`.
+`launch/LaunchModel.kt` holds the state for the composition, which reads `started`, `phase` and `failure`.
 
 - The first step changed no behaviour, so it kept the quirks of before, each pinned by a test and
   to be flipped on purpose in a later step. Still kept: a dead helper's notice is only cleared by a
@@ -597,13 +597,22 @@ effects: a change to the launch flow goes in the model, with its test, not in a 
   but the app did not start on it), and no helper at all is a third; the screen shows one short
   line for each, and the diagnostic log gets one line (package and reason). The helper removes a
   display the app did not start on, instead of leaving it to show as a black screen. The next
-  surface (parking again, reopening) tries again; nothing retries by itself, and the app is not
-  opened on the phone instead.
+  surface (parking again, reopening) tries again, and says "Starting" from its first frame;
+  nothing retries by itself, and the app is not opened on the phone instead.
+- Known gaps of that, left as they were: the helper counts any start result of 0 or more as
+  started, though the platform has a few positive results that are not a start (such an app still
+  shows as started over a black display); when the helper goes between connecting and starting,
+  the line is "no display", not "no helper"; and on the "didn't start" line with a helper
+  connected, the car's Back still goes to the helper, which has no display to send it to.
 - A place the helper did not open in a launched navigation app raises the notice of a "navigate
   to" with no navigation app, rather than being dropped in silence. A place still waiting when the
-  start fails raises none: the screen already says the app did not start.
+  start fails raises none: the screen already says the app did not start. The notice is raised
+  even when the screen closed while the helper was asked, as the place is lost all the same, and
+  the helper is asked even when the screen's effect restarts first (it used to drop the place then).
 - The assistant bar shares the surface's steps only: it keeps its own "started", and gives up
-  (release, open on the phone) when the start fails.
+  (release, open on the phone) when the start fails, which the diagnostic log notes with the same
+  line as a launched app's.
+
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper

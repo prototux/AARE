@@ -13,7 +13,7 @@ data class LaunchState(
     val started: Boolean = false,
     /** The helper died under the app. Only a start that works clears it. */
     val helperDied: Boolean = false,
-    /** Why the last start didn't work, until the next surface tries again. */
+    /** Why the last start didn't work, until the next surface comes to try again. */
     val failure: LaunchFailure? = null,
     /** Counts the surfaces put on screen: a connection belongs to the one it was made for. */
     val surface: Int = 0,
@@ -35,8 +35,7 @@ data class LaunchState(
             // the screen's caller has "audio only" off again by the time the surface is back, so
             // such an app is restarted all the same: see the test.)
             if (started && (event.resumeAfterDrive || event.audioOnly)) effects(LaunchEffect.Resize)
-            // A new try: "Starting" again rather than the last one's failure.
-            else (if (shows(event.surface)) copy(failure = null) else this) to listOf(LaunchEffect.SpawnWorker(event.surface))
+            else retried(event.surface)
         LaunchEvent.SurfaceResized -> effects(LaunchEffect.Resize)
         LaunchEvent.SurfaceDestroyed -> effects()
         is LaunchEvent.WorkerStarted -> effects(if (shows(event.surface)) LaunchEffect.Connect(event.surface) else LaunchEffect.Release)
@@ -52,15 +51,21 @@ data class LaunchState(
             effects(if (shows(event.surface)) LaunchEffect.Report(event.surface, event.id) else LaunchEffect.Release)
         is LaunchEvent.StartReported -> reported(event)
         LaunchEvent.HelperDied -> copy(started = false, helperDied = true) to emptyList()
-        LaunchEvent.SurfaceShown -> copy(surface = surface + 1, shown = true) to emptyList()
+        // The last surface's failure goes with it: this one says "Starting" from its first frame.
+        LaunchEvent.SurfaceShown -> copy(surface = surface + 1, shown = true, failure = null) to emptyList()
         // A drive takes the surface away and leaves the app on its display: no release.
         LaunchEvent.SurfaceGone -> copy(shown = false) to emptyList()
         is LaunchEvent.DrivingRestricted -> if (started) effects(LaunchEffect.KeyboardInCar(!event.on)) else effects()
         LaunchEvent.Disposed -> copy(shown = false) to listOf(LaunchEffect.Release)
         is LaunchEvent.PendingDestination ->
             if (started && event.uri != null) effects(LaunchEffect.View(event.uri)) else effects()
+        // Told even when the screen has gone meanwhile: the place is lost all the same.
         is LaunchEvent.ViewResult -> if (event.opened) effects() else effects(LaunchEffect.DestinationLost)
     }
+
+    /** A new try on [surface]: "Starting" again rather than the last one's failure, when the same surface gets its picture again. */
+    private fun retried(surface: Int): Pair<LaunchState, List<LaunchEffect>> =
+        (if (shows(surface)) copy(failure = null) else this) to listOf(LaunchEffect.SpawnWorker(surface))
 
     private fun reported(event: LaunchEvent.StartReported): Pair<LaunchState, List<LaunchEffect>> {
         if (!shows(event.surface)) return effects()

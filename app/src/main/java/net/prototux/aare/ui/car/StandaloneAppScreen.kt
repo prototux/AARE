@@ -45,6 +45,7 @@ import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.media.Placeholder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.withContext
 
@@ -113,10 +114,11 @@ internal fun StandaloneAppScreen(
     LaunchedEffect(started, pendingView) {
         for (effect in model.send(LaunchEvent.PendingDestination(pendingView))) if (effect is LaunchEffect.View) {
             runtime.standaloneViews.remove(packageName)
-            withContext(Dispatchers.IO) {
+            // Taking the place off the list restarts this effect, which mustn't drop the place: the
+            // block runs even when that cancels it first, and posts its answer, as what it returns
+            // to a cancelled effect is dropped.
+            withContext(Dispatchers.IO + NonCancellable) {
                 val opened = launcher.view(effect.uri, packageName)
-                // Posted, not returned: taking the place off the list restarts this effect, and what
-                // the block returns to a cancelled effect is dropped.
                 Handler(Looper.getMainLooper()).post {
                     if (LaunchEffect.DestinationLost in model.send(LaunchEvent.ViewResult(opened))) runtime.noticeNoNavigation()
                 }

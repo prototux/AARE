@@ -204,11 +204,13 @@ class LaunchStateTest {
         for ((code, failure) in failures) {
             val run = failed(code)
             assertEquals("$code", failure, run.state.failure)
-            run.send(SurfaceGone, SurfaceShown)
+            // "Starting" from the new surface's first frame, not the old failure until its picture is there.
+            run.send(SurfaceGone)
             assertEquals("$code", LaunchPhase.FAILED, run.state.phase)
+            run.send(SurfaceShown)
+            assertEquals("$code", LaunchPhase.STARTING, run.state.phase)
             // Nothing runs to hand the surface to, whatever the caller wishes.
             assertEquals("$code", listOf(SpawnWorker(2)), run.send(SurfaceAvailable(2, resumeAfterDrive = true, audioOnly = true)))
-            assertEquals("$code", LaunchPhase.STARTING, run.state.phase)
             assertEquals("$code", listOf(Connect(2)), run.send(WorkerStarted(2)))
             assertEquals("$code", listOf(Start(2)), run.send(ConnectResult(2, connected = true)))
             assertEquals("$code", listOf(Result(true)), run.send(StartResult(2, 8), StartReported(2, 8)).takeLast(1))
@@ -217,11 +219,23 @@ class LaunchStateTest {
         }
     }
 
+    /** The same surface gets its picture again (its view was made anew): a new try there too. */
+    @Test
+    fun theSameSurfaceAvailableAgainTriesAgainAfterAFailure() {
+        val run = failed(LaunchCode.NOT_STARTED)
+        assertEquals(listOf(SpawnWorker(1)), run.send(SurfaceAvailable(1)))
+        assertEquals(LaunchPhase.STARTING, run.state.phase)
+        assertEquals(null, run.state.failure)
+    }
+
     @Test
     fun aSurfaceOfAnEarlierNumberLeavesTheFailureShown() {
-        val run = failed(LaunchCode.NO_DISPLAY).apply { send(SurfaceGone, SurfaceShown) }
-        run.send(SurfaceAvailable(1))
+        val run = parked().apply { send(SurfaceGone, SurfaceShown) }
+        run.send(SurfaceAvailable(2), WorkerStarted(2), ConnectResult(2, true), StartResult(2, -1), StartReported(2, -1))
+        // Its worker is started as before, and releases once it finds its surface gone.
+        assertEquals(listOf(SpawnWorker(1)), run.send(SurfaceAvailable(1)))
         assertEquals(LaunchPhase.FAILED, run.state.phase)
+        assertEquals(LaunchFailure.NO_DISPLAY, run.state.failure)
     }
 
     @Test
@@ -256,6 +270,13 @@ class LaunchStateTest {
         assertEquals(LaunchPhase.STARTED, run.state.phase)
     }
 
+    /** The screen closed while the helper was asked: the place is lost all the same, so it is told. */
+    @Test
+    fun aPlaceNotOpenedIsToldEvenAfterTheScreenIsGone() {
+        val run = started().apply { send(PendingDestination("geo:1,2"), SurfaceGone, Disposed) }
+        assertEquals(listOf(DestinationLost), run.send(ViewResult(opened = false)))
+    }
+
     @Test
     fun aPlaceTheHelperOpenedIsNotTold() {
         val run = started().apply { send(PendingDestination("geo:1,2")) }
@@ -279,7 +300,13 @@ class LaunchStateTest {
     @Test
     fun aDeadHelperStaysShownWhenTheNewStartFails() {
         val run = started().apply { send(HelperDied, SurfaceGone, SurfaceShown) }
-        run.send(SurfaceAvailable(2), WorkerStarted(2), ConnectResult(2, true), StartResult(2, -1), StartReported(2, -1))
+        run.send(SurfaceAvailable(2), WorkerStarted(2), ConnectResult(2, true), StartResult(2, -1))
+        // Logged and told to the owner like any failed start.
+        assertEquals(listOf(Log(LaunchFailure.NO_DISPLAY), Result(false)), run.send(StartReported(2, -1)))
+        assertEquals(LaunchPhase.DIED, run.state.phase)
+        // The next surface takes the failure away, not the dead helper.
+        run.send(SurfaceGone, SurfaceShown, SurfaceAvailable(3))
+        assertEquals(null, run.state.failure)
         assertEquals(LaunchPhase.DIED, run.state.phase)
     }
 

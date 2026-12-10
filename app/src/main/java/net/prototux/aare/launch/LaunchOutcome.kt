@@ -10,7 +10,7 @@ object LaunchCode {
     const val NO_DISPLAY = -1
     /** The display was made, the app did not start on it, and the display was removed again. */
     const val NOT_STARTED = -2
-    /** No helper to ask (neither Shizuku nor root connected). The app's side only: the helper never returns it. */
+    /** No helper to ask (neither Shizuku nor root connected). The app's side only: the helper never returns it (kept free in [ILaunchHost]). */
     const val NO_HELPER = -3
 }
 

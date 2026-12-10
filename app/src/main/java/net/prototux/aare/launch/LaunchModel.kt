@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
  * that connect and start; only the main thread's change the state, a worker's just ask what to do.
  *
  * The composition sees [started], [phase] and [failure] alone: a surface coming or going changes
- * none of them, so it redraws nothing (but for the surface that tries again after a failure).
+ * none of them, so it redraws nothing (but for the surface that comes after a failure).
  */
 internal class LaunchModel {
     private var current = LaunchState()

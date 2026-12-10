@@ -14,7 +14,8 @@ interface ILaunchHost {
     /**
      * Create the display into [surface] and launch [packageName] on it. Returns the virtual display
      * id (0 or more), or a negative code (LaunchCode): -1 no display could be made, -2 the display
-     * was made but the app did not start on it, and the display was removed again.
+     * was made but the app did not start on it, and the display was removed again. -3 is never
+     * returned: the app uses it for "no helper".
      */
     int start(in Surface surface, int width, int height, int dpi, String packageName, boolean keepDisplayAwake) = 1;
 
