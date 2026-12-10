@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">Ingen navigasjonsapp i bilen</string>
     <string name="notif_assistant_title">Assistent</string>
     <string name="notif_assistant_choose_text">Velg en taleassistent i AAREs innstillinger på telefonen</string>
-    <string name="notif_assistant_no_car_screen">%1$s har ingen bilskjerm: den ble åpnet på telefonen</string>
     <string name="notif_assistant_cant_open">%1$s kan ikke åpnes. Velg en annen assistent i AAREs innstillinger</string>
     <string name="notif_parked_only_title">Ikke tilgjengelig under kjøring</string>
     <string name="notif_parked_only_text">Parker for å bruke dette</string>

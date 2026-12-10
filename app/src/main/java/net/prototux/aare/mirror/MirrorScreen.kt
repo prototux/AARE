@@ -117,6 +117,8 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
                 })
             }
         }
+        // MirrorTouchService.instance: the touch service connected now, not only enabled in the
+        // settings (Capability.ACCESSIBILITY_TOUCH, the setup row): touches need it running.
         when {
             locked -> Placeholder(stringResource(R.string.mirror_locked_placeholder),
                 loading = false, icon = Icons.Rounded.Lock)
