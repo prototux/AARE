@@ -1275,3 +1275,27 @@ nothing of the phone's screen is shown. `host/PhoneAssistantController.kt`, `Pho
   the bar says so; a failed open still gives its notice, and ends the session at once.
 - Not verified on a phone: that the shell may run `cmd voiceinteraction hide` on every Android
   version, and which usage each assistant speaks with (Google's uses the assistant usage).
+
+## Car apps: answers of an ended session are dropped
+
+A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's
+death is reported later still. `CarAppConnection` took whatever arrived for the session running at
+that moment, so after a restart (a new map size, "Try again") the previous session could act on the
+new one: a late failure failed the new connect, a late handshake success after the 10 s wait ran a
+second `onAppCreate`, and the old binder's death ended the new session.
+
+- **A token per session** (`host/ReplyGate.kt`, pure, JVM-tested): `connect()` opens the gate,
+  `cleanup()` closes it. `call()` and the death recipient keep the token they started under and do
+  nothing once it is stale; the recipient is unlinked in `cleanup()` too. Answers of the running
+  session are handled as before, on the same threads.
+- The latch of the surface wait counts down for a stale answer as well: the app did let go.
+- The connect timeout keeps its own counter (`connectSeq`): it has to tell attempts apart, and it
+  ends one with `fail()`, which closes the gate.
+- **A failed start and a stopped app write one line to the connection log**: the package and a
+  reason in AARE's words (no answer, not bound, refused, the API level, the call that failed with
+  the exception's class). Never the exception's text or a stack trace: they are the app's and may
+  hold anything, and the log is posted with reports.
+- Rejected: one sequence number for both the timeout and the answers. `connectSeq` only moves on a
+  new connect, so an answer between `cleanup()` and the next connect would still pass.
+- Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
+  before every new connect. Not verified on a phone.
