@@ -721,6 +721,13 @@ class CarSession(
 
         override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {
             DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} ${mode.name.removePrefix("VIDEO_FOCUS_")}")
+            // The car shows the projection after all: the "hasn't shown AARE" status goes. Only the car's
+            // own message counts, not the start a quirk makes without an answer (startVideoOnFocus).
+            if (mode == VideoFocusMode.VIDEO_FOCUS_PROJECTED) main.post {
+                if (closed || !notShownNotice) return@post
+                notShownNotice = false
+                listener.onStatus(this@CarSession, context.getString(R.string.notif_status_projecting_to, headUnitName))
+            }
             // Its own screen, answering us before the projection was ever shown (askProjectionSeconds):
             // ask again until it hands it over. Not when the car itself asks for its own screen.
             if (mode == VideoFocusMode.VIDEO_FOCUS_NATIVE && !asked) main.post {
@@ -1702,13 +1709,22 @@ class CarSession(
     // switches to the car's own screen and back: ask again a few times while it has said nothing.
     // With vehicles.json startVideoOnFocus, the stream then starts anyway, as the car may be waiting
     // for video before it answers (from filipeniquini's VW Play fix, #162).
+    /** The phone's status says the car hasn't shown AARE (the focus asks went unanswered); main thread. */
+    private var notShownNotice = false
+
     private val videoFocusCheck = object : Runnable {
         override fun run() {
             val ch = video ?: return
             if (closed) return
             when (val action = videoWatch.onFocusTick(ch.focusHeard)) {
                 is VideoWatch.FocusAction.None -> Unit
-                is VideoWatch.FocusAction.GaveUp -> DiagLog.add(action.line(startedAnyway = ch.assumeProjectedIfUnanswered()))
+                is VideoWatch.FocusAction.GaveUp -> {
+                    DiagLog.add(action.line(startedAnyway = ch.assumeProjectedIfUnanswered()))
+                    // Say what helps on the phone: such a car often shows the projection only after
+                    // the driver switches to its own screen and back. Cleared by the car's answer.
+                    notShownNotice = true
+                    listener.onStatus(this@CarSession, context.getString(R.string.notif_status_car_not_showing, headUnitName))
+                }
                 is VideoWatch.FocusAction.AskFocus -> {
                     DiagLog.add(action.line)
                     ch.requestProjectedFocus()

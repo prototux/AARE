@@ -967,6 +967,7 @@
     <string name="notif_status_connecting_to">Connecting to %1$s</string>
     <string name="notif_status_connected_to">Connected to %1$s</string>
     <string name="notif_status_projecting_to">Projecting to %1$s</string>
+    <string name="notif_status_car_not_showing">%1$s hasn\'t shown AARE: switch to the car\'s own screen and back</string>
     <string name="notif_status_cant_start_video">Can\'t start video: %1$s</string>
     <string name="notif_not_calling_title">Not calling</string>
     <string name="notif_not_calling_text">%1$s asked to dial a code with * or #, not a phone number</string>
