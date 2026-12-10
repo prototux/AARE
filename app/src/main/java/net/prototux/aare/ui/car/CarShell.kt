@@ -207,11 +207,15 @@ internal fun ContentArea(
     // The old screen fades out for a moment and can catch this first request, or the new one isn't
     // there yet: the focus then stays where it was (the rail, after opening an app from it) and the
     // next knob turn moves there. On a knob car, ask again until the new screen holds it.
+    // Only until it lands once, and not from a picker, a capture or a floating pane (a call, a
+    // banner, an assistant bar) that took the knob meanwhile.
     LaunchedEffect(state.screen) {
         runCatching { focusEntry.requestFocus() }
         repeat(SCREEN_FOCUS_TRIES) {
             delay(SCREEN_FOCUS_RETRY_MS)
-            if (!contentFocused && CarFocusVisibility.rotary) runCatching { focusEntry.requestFocus() }
+            if (contentFocused) return@LaunchedEffect
+            val elsewhere = state.layoutPickerOpen || CarKnobCapture.handler != null || RotaryAreas.focused()?.floating == true
+            if (CarFocusVisibility.rotary && !elsewhere) runCatching { focusEntry.requestFocus() }
         }
     }
     LaunchedEffect(inputMode) { if (!contentFocused) runCatching { focusEntry.requestFocus() } }
