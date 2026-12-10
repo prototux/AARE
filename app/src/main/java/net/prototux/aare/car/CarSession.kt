@@ -87,6 +87,7 @@ import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.audio.CaptureRecovery
+import net.prototux.aare.audio.CaptureReplan
 import net.prototux.aare.audio.CaptureRestartLimiter
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CarAudioOut
@@ -230,6 +231,7 @@ class CarSession(
         }
         runtime.start()
         settings.registerListener(carKeyPrefsListener)
+        watchCaptureMeans()
         listener.onStatus(this, context.getString(R.string.notif_status_connecting_to, transport.name))
     }
 
@@ -1356,6 +1358,41 @@ class CarSession(
         updatePhoneMute()
     }
 
+    /** What the phone offered, and the forced method, when [replanAudio] last looked (main thread). */
+    private var replanSeen: Pair<CaptureOrder.Env, CaptureMethod?>? = null
+    private var privilegedWatch: AutoCloseable? = null
+    private val captureSettings = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Settings.CAR_AUDIO_KEY || key == Settings.CAPTURE_METHOD_KEY) main.post { replanAudio() }
+    }
+
+    /**
+     * What can start a silent car's capture during the drive, besides [onCaptureConsentChanged]:
+     * Shizuku starting or allowing AARE, root granted, and the car audio settings. Events only, no timer.
+     */
+    private fun watchCaptureMeans() {
+        settings.registerListener(captureSettings)
+        privilegedWatch = Privileged.watch(context)
+        // Posted, never inline: startAudio reads the state itself, and a change it finds must not start a second capture inside it.
+        scope.launch { Privileged.state.collect { main.post { replanAudio() } } }
+    }
+
+    /** Starts the capture on a silent media channel when [CaptureReplan] says what changed allows it (main thread). */
+    private fun replanAudio() {
+        val media = mediaChannel
+        val now = CaptureMethods.env(context, projection() != null) to settings.forcedCaptureMethod
+        val before = replanSeen ?: now
+        replanSeen = now
+        val nothingPlaying = media != null && awaitsStart(media) && pendingRestarts.values.none { media in it.channels }
+        val replan = CaptureReplan.decide(closed, nothingPlaying, before.first, now.first, settings.carAudio, before.second, now.second, failedCapture)
+        failedCapture -= replan.clear
+        if (!replan.plan || media == null) return
+        DiagLog.add("car audio: ${replan.what}, starting the capture")
+        startAudio(media)
+        // A split method took the music: navigation voice goes to its own channel, as at connection.
+        if (audioMethods[media.streamType] !in CaptureOrder.POLICY) return
+        readyAudio.firstOrNull { it.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE && mayCapture(it) && audioMethods[it.streamType] == null }?.let(::startAudio)
+    }
+
     /**
      * Phone audio to one car channel, with the best capture method available. Android Auto's own
      * method (audio policy) feeds music and navigation voice to their own channels; the others
@@ -1828,6 +1865,8 @@ class CarSession(
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
         settings.unregisterListener(carKeyPrefsListener)
+        settings.unregisterListener(captureSettings)
+        privilegedWatch?.close(); privilegedWatch = null
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         // A capture waiting for its restart still counts as feeding it.
         val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }

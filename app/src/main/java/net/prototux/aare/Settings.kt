@@ -385,8 +385,8 @@ class Settings(context: Context) {
 
     /** Stream phone audio to the car (needs the screen-capture consent for audio). */
     var carAudio: Boolean
-        get() = prefs.getBoolean("car_audio", true)
-        set(v) = prefs.edit { putBoolean("car_audio", v) }
+        get() = prefs.getBoolean(CAR_AUDIO_KEY, true)
+        set(v) = prefs.edit { putBoolean(CAR_AUDIO_KEY, v) }
 
     /**
      * Phone media volume at 0 while the car plays a screen-capture copy of its sound (see PhoneMute).
@@ -477,8 +477,8 @@ class Settings(context: Context) {
         set(v) = prefs.edit { if (v.isEmpty()) remove("capture_refusals") else putString("capture_refusals", net.prototux.aare.audio.CaptureStatus.encode(v)) }
     /** The car audio capture method the user forced (it never falls back), or null for automatic. */
     var forcedCaptureMethod: CaptureMethod?
-        get() = prefs.getString("capture_method", null)?.let { name -> CaptureMethod.entries.firstOrNull { it.name == name } }
-        set(v) = prefs.edit { if (v == null) remove("capture_method") else putString("capture_method", v.name) }
+        get() = prefs.getString(CAPTURE_METHOD_KEY, null)?.let { name -> CaptureMethod.entries.firstOrNull { it.name == name } }
+        set(v) = prefs.edit { if (v == null) remove(CAPTURE_METHOD_KEY) else putString(CAPTURE_METHOD_KEY, v.name) }
 
     /**
      * Package of the assistant the steering-wheel voice button opens (a car app such as Lapin, or a
@@ -917,6 +917,8 @@ class Settings(context: Context) {
         const val BROWSER_DEFAULT_URL = "https://duckduckgo.com/"
         const val HOME_ACTIONS_KEY = "home_actions"
         const val WIRELESS_KEY = "wireless"
+        const val CAR_AUDIO_KEY = "car_audio"
+        const val CAPTURE_METHOD_KEY = "capture_method"
         const val RAIL_AUTO = "auto"
         const val RAIL_LEFT = "left"
         const val RAIL_RIGHT = "right"

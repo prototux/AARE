@@ -1916,6 +1916,31 @@ binding handed out, so the service is the generation token.
 - Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
   not what goes to the car (AARE's own players, a capture with the phone muted).
 
+## Car audio: a silent car's capture is planned again when the phone's means change
+
+A car that connected before Shizuku started, before root was granted, or with "Car audio" off
+stayed silent until the next connection: the capture was only planned when the car set up its
+audio channels (and when the screen-capture consent changed).
+
+- **`CaptureReplan.decide` is pure** (`CaptureReplanTest` holds the cases): it says whether to
+  start the capture, and which of the session's failed methods get another try.
+- **Three events, no timer:** `Privileged.state` changing (the session watches it for the drive),
+  the screen-capture consent (`onCaptureConsentChanged`, which already started the media stream
+  and is left as it was), and the "Car audio" and forced-method settings
+  (`Settings.CAR_AUDIO_KEY`, `Settings.CAPTURE_METHOD_KEY`). Teardown removes each.
+- **Only a silent media channel is started:** no stream on it, no restart waiting for it, and not
+  the video player's. A running stream is never swapped for a better method mid-drive, and its
+  failed methods are left alone too. With a split method the navigation channel follows, as at
+  connection.
+- **Switching "Car audio" off mid-drive doesn't stop the capture** (owner): as before, it applies
+  at the next connection. Only the start direction was added.
+- **A failed method stays excluded** unless something it needs arrived since it failed (Shizuku
+  absent then present; for the mixed method, root or Shizuku): the same phone would refuse it the
+  same way. Forcing a method that failed in this session doesn't bring it back either.
+- **Nothing to plan is silent:** no notice and no log line; one log line when a capture starts,
+  saying what changed. "Car audio" switched on with no method at all therefore shows no notice
+  mid-drive (the car audio page says what is missing).
+
 ## Navigation voice without root: AARE as the phone's voice engine
 
 Android lets a normal app capture media, game and "unknown" sounds, never navigation guidance, so
