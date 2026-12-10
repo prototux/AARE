@@ -312,13 +312,38 @@ class VehicleOverridesTest {
     }
 
     @Test fun builtInRuleStartsMazdaConnectVideoOnFocus() {
-        val mazda = HeadUnitIdentity("Mazda", "452482d33db62d7a4ef02603b518ea0a",
-            "Mazda 452482d33db62d7a4ef02603b518ea0a Visteon Connectivity Master Unit", protocol = 1 to 5)
-        val o = VehicleOverrides.resolve(emptyList(), builtIn, mazda)
+        val cx5 = HeadUnitIdentity("Mazda", "452482d33db62d7a4ef02603b518ea0a",
+            "Mazda 452482d33db62d7a4ef02603b518ea0a Visteon Connectivity Master Unit",
+            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
+        val o = VehicleOverrides.resolve(emptyList(), builtIn, cx5)
         assertEquals(true, o?.startVideoOnFocus)
-        assertEquals(false, o?.micSetup)
-        val other = HeadUnitIdentity("Mazda", "x", "Mazda x Panasonic Something", protocol = 1 to 5)
-        assertEquals(null, VehicleOverrides.resolve(emptyList(), builtIn, other)?.startVideoOnFocus)
+        assertEquals("the microphone keeps its SETUP (#476)", null, o?.micSetup)
+        assertEquals("the media key is left as it is until a car shows it needs more", null, o?.focusOnMediaKey)
+        val mazda6 = cx5.copy(model = "MAZ_CMU-150", name = "Mazda MAZ_CMU-150 Visteon Connectivity Master Unit")
+        assertEquals(true, VehicleOverrides.resolve(emptyList(), builtIn, mazda6)?.startVideoOnFocus)
+    }
+
+    /** Only the head units the rule was made for: every other car keeps the START on the Config. */
+    @Test fun mazdaConnectRuleMatchesExactly() {
+        val cx5 = HeadUnitIdentity("Mazda", "x", "Mazda x Visteon Connectivity Master Unit",
+            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
+        fun startsOnFocus(id: HeadUnitIdentity) = VehicleOverrides.resolve(emptyList(), builtIn, id)?.startVideoOnFocus
+        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "Panasonic", headUnitModel = "CMU3A", name = "Mazda x Panasonic CMU3A")))
+        assertEquals(null, startsOnFocus(cx5.copy(headUnitModel = "Connectivity Master Unit 2")))
+        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "", headUnitModel = "")))
+        assertEquals(null, startsOnFocus(cx5.copy(make = "Mazda Motor Europe")))
+        assertEquals(null, startsOnFocus(cx5.copy(make = "Ford")))
+        assertEquals(null, startsOnFocus(HeadUnitIdentity("Volkswagen", "VW_7_A0_HATCHBACK", "Volkswagen VW_7_A0_HATCHBACK Visteon MIB Regio",
+            headUnitMake = "Visteon", headUnitModel = "MIB Regio")))
+        assertEquals("one built-in rule turns it on", 1, builtIn.count { it.override.startVideoOnFocus == true })
+    }
+
+    @Test fun focusOnMediaKeyFromARule() {
+        val o = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"focusOnMediaKey":true}}]}""").single().override
+        assertEquals(true, o.focusOnMediaKey)
+        assertEquals(null, VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{}}]}""").single().override.focusOnMediaKey)
+        assertEquals("a user rule's value wins", false, VehicleOverride(focusOnMediaKey = false).over(o).focusOnMediaKey)
+        assertEquals(true, VehicleOverride().over(o).focusOnMediaKey)
     }
 
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {

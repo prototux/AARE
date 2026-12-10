@@ -1136,7 +1136,15 @@ class CarSession(
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) { pausedForRecording = false; media.pause() }
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) media.next()
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) media.previous()
-            KEYCODE_MEDIA -> if (!down) runtime.ui.app(runtime.ui.activeMediaAppId)?.let(runtime.actions::openApp)
+            KEYCODE_MEDIA -> if (!down) {
+                // vehicles.json focusOnMediaKey: a car whose menu entry for the phone sends only this
+                // key while it keeps its own screen up (#477). Ask it for its screen as well.
+                if (vehicleOverride?.focusOnMediaKey == true) video?.let { ch ->
+                    DiagLog.add("video focus: media key, asking the car for its screen")
+                    ch.requestProjectedFocus()
+                }
+                runtime.ui.app(runtime.ui.activeMediaAppId)?.let(runtime.actions::openApp)
+            }
             KEYCODE_NAVIGATION, KEYCODE_TURN_CARD -> if (!down) runtime.ui.app(runtime.ui.activeNavAppId)?.let(runtime.actions::openApp)
             // The car's dedicated Phone button opens the phone app; the Call/Endcall keys answer and hang up.
             KEYCODE_TEL -> if (!down) runtime.ui.app(CarRuntime.PHONE_ID)?.let(runtime.actions::openApp)
@@ -1473,13 +1481,16 @@ class CarSession(
     // The head unit normally answers the focus request sent with START. Some setups (Mazda with an
     // AAWireless dongle) sometimes never do, and the car screen stays black until the driver
     // switches to the car's own screen and back: ask again a few times while it has said nothing.
+    // With vehicles.json startVideoOnFocus, the stream then starts anyway, as the car may be waiting
+    // for video before it answers (from filipeniquini's VW Play fix, #162).
     private var videoFocusAsks = 0
     private val videoFocusCheck = object : Runnable {
         override fun run() {
             val ch = video ?: return
             if (closed || ch.focusHeard) return
             if (videoFocusAsks >= VIDEO_FOCUS_RETRIES) {
-                DiagLog.add("video focus: the car never answered")
+                DiagLog.add(if (ch.assumeProjectedIfUnanswered()) "video focus: the car never answered, starting the video anyway"
+                    else "video focus: the car never answered")
                 return
             }
             videoFocusAsks++

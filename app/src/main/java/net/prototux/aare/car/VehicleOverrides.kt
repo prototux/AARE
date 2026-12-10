@@ -71,6 +71,8 @@ data class VehicleOverride(
     val videoHeadersOnce: Boolean? = null,
     /** START the video only once the car gives the projection focus, not on its Config (AARE's default: on the Config). */
     val startVideoOnFocus: Boolean? = null,
+    /** The car's media key (65537) also asks the car for its screen (AARE's default: it only opens the media app). */
+    val focusOnMediaKey: Boolean? = null,
 ) {
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
@@ -101,6 +103,7 @@ data class VehicleOverride(
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
+        focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -116,6 +119,7 @@ data class VehicleOverride(
         "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "mediaOnGainTransient" to mediaOnGainTransient,
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "startVideoOnFocus" to startVideoOnFocus,
+        "focusOnMediaKey" to focusOnMediaKey,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -492,6 +496,7 @@ object VehicleOverrides {
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), askAgainWhenRefused = bool(a, "askAgainWhenRefused"), wireless = bool(a, "wireless"),
                 exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"), startVideoOnFocus = bool(a, "startVideoOnFocus"),
+                focusOnMediaKey = bool(a, "focusOnMediaKey"),
             ),
             optIn = r.optBoolean("optIn", false),
         )

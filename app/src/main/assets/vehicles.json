@@ -8,9 +8,9 @@
     },
 
     {
-      "_comment": "Mazda Connect (Visteon Connectivity Master Unit, protocol 1.5, 800x480). With a START sent as soon as its video Config came, it took the stream, acked every frame, said it showed the projection, and kept its own menu; choosing Android Auto there did nothing. Started only once it hands over its screen, the picture shows. Like the VW Visteon unit, it gets no SETUP on the microphone channel.",
-      "match": { "make": "Mazda", "name": "Visteon" },
-      "apply": { "startVideoOnFocus": true, "micSetup": false }
+      "_comment": "Mazda Connect (Visteon Connectivity Master Unit), e.g. the 2020 CX-5 (#457) and the 2021 Mazda 6 (#476, #477). With a START sent as soon as its video Config came, it took the stream, acked every frame, said it showed the projection, and kept its own menu; picking the phone there did nothing. Started only once it hands over its screen, the picture shows. If it never answers the focus request, the stream starts anyway after the last retry.",
+      "match": { "exact": true, "make": "Mazda", "headUnitMake": "Visteon", "headUnitModel": "Connectivity Master Unit" },
+      "apply": { "startVideoOnFocus": true }
     },
 
     {
