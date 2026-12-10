@@ -189,7 +189,7 @@ private fun SearchChannels(client: JellyfinClient, starred: Map<String, Boolean>
     Column(Modifier.fillMaxSize()) {
         val shape = RoundedCornerShape(percent = 50)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(LocalCarDimens.current.touchTarget - 8.dp).clip(shape)
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(LocalCarDimens.current.touchTarget).clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh).carClickable(shape) { typing = true }.padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -275,7 +275,7 @@ private fun TabChip(icon: ImageVector, label: String, selected: Boolean, onClick
     val shape = RoundedCornerShape(percent = 50)
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.height(LocalCarDimens.current.touchTarget - 12.dp).clip(shape)
+        Modifier.height(LocalCarDimens.current.touchTarget).clip(shape)
             .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh)
             .carClickable(shape, onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
