@@ -1979,11 +1979,17 @@ Nothing changes in what the car, the driver or the log sees.
   focus answer (the encoder is paused on the car's own screen). A stall isn't ended by the car
   taking its screen back, only by a frame, so it isn't logged twice. Times are passed in, as in
   `FocusRetry`: the frame time is written from the encoder's thread, the rest is the main thread.
+- **Two differences, neither one visible:** the stall check now reads the frame time after the
+  focus instead of before it, so a frame landing in between saves one redraw. The model gives up
+  only once per video start; the session never posted a check after a give-up, so it never
+  repeated one either.
 - **Stays in the session:** the timers, the requests to the channel, the redraw, and what follows a
   give-up: the channel starts the video anyway for a car with `startVideoOnFocus`, and its answer
   picks the log line. `StartFocusAsk` (`askProjectionSeconds`) is not folded in: it is already a
   tested model with its own clock (`uptimeMillis`) and its own timer.
 - **Not here:** telling the driver, and doing more than a redraw about a stall, are later steps.
+  The driver's message is for the session to pick from the result (it needs translated strings),
+  not another log line in the model; counting redraws of one stall would be new state in the model.
 
 ## Knob areas: turns stay inside an area once the car has tilted
 

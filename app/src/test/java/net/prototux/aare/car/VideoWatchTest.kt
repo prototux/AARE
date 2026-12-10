@@ -8,7 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoWatchTest {
-    /** The session's timer for the focus check: a tick after each wait, for as long as the watch asks. */
+    /**
+     * The session's timer for the focus check: a tick after each wait, for as long as the watch asks.
+     * The times are the helper's own (it waits [VideoWatch.focusRetryMs] itself): they show the
+     * order of the answers, and only [theRealIntervals] pins the wait.
+     */
     private class FocusRun(private val watch: VideoWatch, var nowMs: Long = 0) {
         val log = mutableListOf<Pair<Long, FocusAction>>()
 
@@ -29,7 +33,7 @@ class VideoWatchTest {
         assertEquals(500L, w.stallCheckMs)
     }
 
-    @Test fun asksThreeTimesThreeSecondsApartThenGivesUpOnce() {
+    @Test fun asksThreeTimesThenGivesUpOnce() {
         val w = VideoWatch()
         val run = FocusRun(w)
         run.run()
@@ -42,7 +46,8 @@ class VideoWatchTest {
             ),
             run.log,
         )
-        // A stray tick after that says nothing more.
+        // The model's own guard, not something the session did before: no tick is posted after a
+        // give-up, so this can't be reached from there.
         assertEquals(FocusAction.None, w.onFocusTick(focusHeard = false))
         assertEquals(FocusAction.None, w.onFocusTick(focusHeard = false))
     }
@@ -101,6 +106,7 @@ class VideoWatchTest {
         w.frameAt(10_000)
         assertEquals(StallAction.None, w.onStallTick(10_500, focused = true))
         assertEquals("exactly the threshold is not a stall", StallAction.None, w.onStallTick(11_000, focused = true))
+        assertEquals(StallAction.Redraw(quietMs = 1_001, first = true), VideoWatch().apply { frameAt(0) }.onStallTick(1_001, focused = true))
         assertEquals(StallAction.Redraw(quietMs = 1_500, first = true), w.onStallTick(11_500, focused = true))
         assertEquals(StallAction.Redraw(quietMs = 2_000, first = false), w.onStallTick(12_000, focused = true))
         assertEquals(StallAction.Redraw(quietMs = 2_500, first = false), w.onStallTick(12_500, focused = true))
@@ -143,5 +149,15 @@ class VideoWatchTest {
         assertEquals(StallAction.None, w.onStallTick(2_000, focused = false))
         // No frame in between: still the same stall.
         assertEquals(StallAction.Redraw(quietMs = 2_500, first = false), w.onStallTick(2_500, focused = true))
+    }
+
+    @Test fun aFrameEndsAStallEvenWithoutFocus() {
+        val w = VideoWatch()
+        w.frameAt(0)
+        assertTrue((w.onStallTick(1_500, focused = true) as StallAction.Redraw).first)
+        w.frameAt(1_600)
+        assertEquals(StallAction.None, w.onStallTick(2_000, focused = false))
+        // A new stall, so it is logged again.
+        assertEquals(StallAction.Redraw(quietMs = 1_400, first = true), w.onStallTick(3_000, focused = true))
     }
 }

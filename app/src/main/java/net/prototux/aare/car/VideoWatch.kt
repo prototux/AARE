@@ -6,8 +6,8 @@ package net.prototux.aare.car
  * projected screen whose encoder went quiet. The session keeps the timers and does what is
  * returned.
  *
- * The focus part is for one thread (main). [frameAt] is for any thread. Times are from one
- * monotonic clock (ms).
+ * The ticks are for one thread (main); [frameAt] is for any thread. Times are from one monotonic
+ * clock (ms).
  */
 class VideoWatch(
     private val focusRetries: Int = 3,
