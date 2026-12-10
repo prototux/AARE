@@ -74,7 +74,7 @@ import net.prototux.aare.transport.wireless.HandshakeChoice
 import net.prototux.aare.transport.wireless.WirelessConnector
 import net.prototux.aare.transport.wireless.WirelessReconnect
 import net.prototux.aare.transport.wireless.WirelessException
-import net.prototux.aare.transport.wireless.WirelessVpnBlockedException
+import net.prototux.aare.transport.wireless.WirelessRetry
 import net.prototux.aare.ui.MainActivity
 import kotlin.concurrent.thread
 
@@ -317,35 +317,37 @@ class ProjectionService : Service() {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    val carNotReady = wirelessCarNotReady(e, changingWifi)
-                    // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
-                    if (carNotReady && e is WirelessException && e.quickTry && session == null) {
-                        log("wireless: redialling the adapter after its quick first try")
-                        continue
+                    val step = WirelessRetry.next(WirelessRetry.classify(e, changingWifi), retries, restartRedials, retryWhenNotReady,
+                        hasSession = { session != null },
+                        budget = { wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) } })
+                    when (step) {
+                        // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
+                        WirelessRetry.Step.RedialNow -> {
+                            log("wireless: redialling the adapter after its quick first try")
+                            continue
+                        }
+                        // The head unit started its setup over while we dialled the server it had
+                        // announced: dial again at once, to its new one, rather than after a reconnect wait.
+                        WirelessRetry.Step.RedialCountingRestart -> {
+                            restartRedials++
+                            log("wireless: redialling at once ($restartRedials/${WirelessRetry.RESTART_REDIALS})")
+                            continue
+                        }
+                        is WirelessRetry.Step.RetryAfter -> {
+                            retries++
+                            log("wireless: the car didn't start Android Auto yet; trying again in ${step.waitMs / 1000} s ($retries/${step.budget})")
+                            delay(step.waitMs)
+                            if (session == null) continue
+                            return@launch
+                        }
+                        is WirelessRetry.Step.GiveUp -> {
+                            // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
+                            val why = if (step.vpnBlocked) getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
+                            _state.update { it.copy(status = getString(R.string.notif_status_not_connected), lastError = why) }
+                            // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
+                            return@launch
+                        }
                     }
-                    // The head unit started its setup over while we dialled the server it had
-                    // announced: dial again at once, to its new one, rather than after a reconnect wait.
-                    val setupRestarted = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.setupRestarted }
-                    if (setupRestarted && restartRedials < WIRELESS_RESTART_REDIALS && session == null) {
-                        restartRedials++
-                        log("wireless: redialling at once ($restartRedials/$WIRELESS_RESTART_REDIALS)")
-                        continue
-                    }
-                    val budget = wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) }
-                    if (carNotReady && retryWhenNotReady && retries < budget && session == null) {
-                        retries++
-                        val wait = WIRELESS_RETRY_DELAY_MS * minOf(retries, WIRELESS_RETRIES)
-                        log("wireless: the car didn't start Android Auto yet; trying again in ${wait / 1000} s ($retries/$budget)")
-                        delay(wait)
-                        if (session == null) continue
-                        return@launch
-                    }
-                    // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
-                    val vpnBlocked = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessVpnBlockedException }
-                    val why = if (vpnBlocked) getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
-                    _state.update { it.copy(status = getString(R.string.notif_status_not_connected), lastError = why) }
-                    // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
-                    return@launch
                 }
             }
         }
@@ -1123,9 +1125,6 @@ class ProjectionService : Service() {
         internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
-        private const val WIRELESS_RETRY_DELAY_MS = 10_000L
-        /** Immediate redials after a head unit restarted its wireless setup mid-attempt, per connection. */
-        private const val WIRELESS_RESTART_REDIALS = 2
         const val ACTION_USB = "net.prototux.aare.USB"
         const val ACTION_USB_PERMISSION = "net.prototux.aare.USB_PERMISSION"
         const val ACTION_IDLE = "net.prototux.aare.IDLE"
