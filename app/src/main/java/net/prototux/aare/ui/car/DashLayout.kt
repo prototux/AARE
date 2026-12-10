@@ -722,6 +722,24 @@ internal fun setLeafCorner(root: DashNode, leafId: String, cornerDp: Int?): Dash
 /** The largest corner radius a slider offers, in dp: well rounded on any card. */
 internal const val DASH_CORNER_MAX = 40
 internal const val DASH_CORNER_STEP = 2
+
+/** A layout's gap between cards and its outer margin: 0 to this many dp, in steps of [DASH_GAP_STEP]. */
+internal const val DASH_GAP_MAX = 32
+internal const val DASH_GAP_STEP = 2
+
+/**
+ * Where a layout's cards go in a [widthDp] x [heightDp] dashboard laid out with a [gutterDp] margin
+ * all round: its own margin moves the cards by the difference ([inset], negative to reach further
+ * out), its own gap goes between them. Null: the gutter, as before these existed.
+ */
+internal data class DashSpacing(val gapDp: Float, val inset: Float) {
+    fun width(widthDp: Float) = widthDp - 2 * inset
+    fun height(heightDp: Float) = heightDp - 2 * inset
+}
+
+internal fun dashSpacing(gapDp: Int?, marginDp: Int?, gutterDp: Float) =
+    DashSpacing(gapDp?.toFloat() ?: gutterDp, (marginDp?.toFloat() ?: gutterDp) - gutterDp)
+
 /** A card's own corners at "Round": half its shorter side, so a square card is a circle and a wide one a pill. */
 internal const val DASH_CORNER_ROUND = 1000
 

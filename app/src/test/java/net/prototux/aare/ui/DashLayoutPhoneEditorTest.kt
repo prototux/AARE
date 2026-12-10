@@ -138,4 +138,44 @@ class DashLayoutPhoneEditorTest {
         assertEquals(t2, p2)
         assertFalse(s2.canUndo)
     }
+
+    @Test
+    fun layoutSummaryListsActiveOverridesOrFallsBackToCardCount() {
+        fun summarize(corner: Int? = null, hideRail: Boolean = false, cards: Int = 4) =
+            formatLayoutSummary(
+                cornerDp = corner,
+                hideRail = hideRail,
+                cardCount = cards,
+                cornerLabel = { if (it == 0) "Square" else "$it dp corners" },
+                railHiddenLabel = "Rail hidden",
+                cardCountLabel = { if (it == 1) "1 card" else "$it cards" },
+            )
+
+        assertEquals("Square · Rail hidden", summarize(corner = 0, hideRail = true))
+        assertEquals("16 dp corners", summarize(corner = 16))
+        assertEquals("Rail hidden", summarize(hideRail = true))
+        assertEquals("4 cards", summarize(cards = 4))
+        assertEquals("1 card", summarize(cards = 1))
+    }
+
+    @Test
+    fun shortOrPaddedCanvasTilesHideLabelToAvoidClipping() {
+        // Normal card: plenty of room inside 4 dp padding.
+        assertTrue(phoneCanvasTileShowsLabel(tileWidthDp = 96f, tileHeightDp = 96f, padDp = 4f))
+        // Short pill card (e.g. 42 dp tall with 8.4 dp round inset): icon only.
+        assertFalse(phoneCanvasTileShowsLabel(tileWidthDp = 80f, tileHeightDp = 42f, padDp = 8.4f))
+        // Narrow square card: icon only.
+        assertFalse(phoneCanvasTileShowsLabel(tileWidthDp = 44f, tileHeightDp = 80f, padDp = 4f))
+        // Just tall enough after 4 dp padding (46 - 8 = 38 dp).
+        assertTrue(phoneCanvasTileShowsLabel(tileWidthDp = 60f, tileHeightDp = 46f, padDp = 4f))
+        assertFalse(phoneCanvasTileShowsLabel(tileWidthDp = 60f, tileHeightDp = 45f, padDp = 4f))
+    }
+
+    @Test
+    fun aCopyIsNamedAfterItsLayoutAndStaysUnique() {
+        val fmt: (String) -> String = { "$it copy" }
+        assertEquals("Music first copy", copyLayoutName("Music first", listOf("Music first"), fmt))
+        assertEquals("Music first copy 2", copyLayoutName("Music first", listOf("Music first", "Music first copy"), fmt))
+        assertEquals("Music first copy 3", copyLayoutName("Music first", listOf("Music first copy", "Music first copy 2"), fmt))
+    }
 }

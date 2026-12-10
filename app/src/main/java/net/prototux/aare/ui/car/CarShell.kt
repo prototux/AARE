@@ -85,12 +85,14 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -197,7 +199,7 @@ internal fun ContentArea(
         when (screen) {
             CarScreen.Dashboard -> if (launcherHome) Launcher(state, actions, Modifier.fillMaxSize()) else Box(Modifier.fillMaxSize()) {
                 Wallpaper(state, Modifier.fillMaxSize())
-                Dashboard(state, actions, navMap, Modifier.fillMaxSize().padding(gutter))
+                Dashboard(state, actions, navMap, Modifier.fillMaxSize(), gutter)
             }
             CarScreen.Launcher -> Launcher(state, actions, Modifier.fillMaxSize())
             is CarScreen.App -> {
@@ -207,7 +209,7 @@ internal fun ContentArea(
                     app != null && secondary != null -> SplitPane(app, secondary, state, actions, appContent, Modifier.fillMaxSize())
                     app != null -> appContent(app, Modifier.fillMaxSize())
                     launcherHome -> Launcher(state, actions, Modifier.fillMaxSize())
-                    else -> Dashboard(state, actions, navMap, Modifier.fillMaxSize().padding(gutter))
+                    else -> Dashboard(state, actions, navMap, Modifier.fillMaxSize(), gutter)
                 }
             }
         }
@@ -549,6 +551,8 @@ internal fun Dashboard(
     actions: CarActions,
     navMap: @Composable (CarAppEntry, Modifier) -> Unit,
     modifier: Modifier,
+    /** The space around the cards by default; a layout's own Border replaces it (see dashSpacing). */
+    padding: Dp,
 ) {
     val gutter = LocalCarDimens.current.gutter
     // Whether the OBD2 adapter is reading (the car card), without redrawing the dashboard on every reading.
@@ -573,9 +577,12 @@ internal fun Dashboard(
         }
     }
     val known: (String) -> Boolean = { id -> DashCard.entries.any { it.id == id } }
+    // The whole area, not padded by the caller: a layout's Border can be narrower than [padding], and
+    // a card laid out past its parent's edge would be cut short and miss touches there.
     BoxWithConstraints(modifier) {
-        val w = maxWidth.value
-        val h = maxHeight.value
+        val pad = padding.value
+        val w = maxWidth.value - 2 * pad
+        val h = maxHeight.value - 2 * pad
         val key = state.headUnitKey
         // The phone's layout editor draws at this size: the screen minus the rail and margins.
         if (key != null) LaunchedEffect(key, w.roundToInt(), h.roundToInt()) {
@@ -583,7 +590,11 @@ internal fun Dashboard(
             if (next !== state.dashLayouts) actions.saveDashLayouts(next.toJson())
         }
         // The layout editor (opened from the car's settings) lays its controls over the same cards.
-        val editor = if (state.editingLayout && key != null) rememberDashEditor(state, actions, key, w, h, gutter.value, hasContent) else null
+        // Its spacing: the layout's own gap and margin (see dashSpacing), the cards' room inside that margin.
+        val editSpacing = if (state.editingLayout && key != null) state.dashLayouts.forHeadUnit(key).activeLayout
+            .let { dashSpacing(it?.gapDp, it?.marginDp, gutter.value) } else null
+        val editor = if (editSpacing != null && key != null)
+            rememberDashEditor(state, actions, key, editSpacing.width(w), editSpacing.height(h), editSpacing.gapDp, hasContent) else null
         // The layout made for this car in the layout editor, if any and it still fits, every card in
         // its place (one with nothing to show says so: the user put it there); otherwise
         // the automatic one: the screen's shape decides, the user's cards in order (Settings >
@@ -593,6 +604,10 @@ internal fun Dashboard(
             else state.dashLayouts.resolveLayout(key, w, h, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
                 emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig)
         val resolved = editor?.tree ?: saved?.root ?: automatic
+        val spacing = editSpacing ?: saved?.layoutId?.let { id -> state.dashLayouts.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
+            ?.let { dashSpacing(it.gapDp, it.marginDp, gutter.value) } ?: dashSpacing(null, null, gutter.value)
+        val cw = spacing.width(w)
+        val ch = spacing.height(h)
         // The corners of the layout shown (null: the theme's), which each card can override.
         val layoutCorner = if (editor != null) editor.active?.cornerDp
             else saved?.layoutId?.let { id -> state.dashLayouts.forHeadUnit(key!!).layouts.firstOrNull { it.id == id }?.cornerDp }
@@ -601,8 +616,10 @@ internal fun Dashboard(
         // instead. Not in the editor, which shows every card at its size.
         val minimized = if (editor != null) emptySet() else resolved.leaves()
             .filter { it.hideWhenEmpty && it.cardId in MINIMIZING_CARDS && state.call == null }.mapTo(HashSet()) { it.id }
-        val tree = minimizeLeaves(resolved, minimized, w, h, gutter.value)
-        val geometry = remember(tree, w, h, gutter) { layoutGeometry(tree, w, h, gutter.value) }
+        val tree = minimizeLeaves(resolved, minimized, cw, ch, spacing.gapDp)
+        val ox = pad + spacing.inset
+        val oy = pad + spacing.inset
+        val geometry = remember(tree, cw, ch, spacing) { layoutGeometry(tree, cw, ch, spacing.gapDp) }
         val primaryMap = tree.leaves().firstOrNull { it.cardId == DashCard.MAP.id }?.id
         // A saved layout's cards fit their text and controls to any size (see LocalDashFit). The
         // automatic layout draws them exactly as before the editor, a small screen's strip compact.
@@ -615,7 +632,8 @@ internal fun Dashboard(
             // card keeps the navigation app's surface.
             geometry.leaves.forEachIndexed { i, (leaf, rect) ->
                 key(leaf.id) {
-                    Box(Modifier.offset(rect.left.dp, rect.top.dp).size(rect.width.dp, rect.height.dp).editorDrag(editor, leaf.id)) {
+                    val placed = DashRect(rect.left + ox, rect.top + oy, rect.width, rect.height)
+                    Box(Modifier.snapTo(placed).editorDrag(editor, leaf.id)) {
                         val corner = resolveCardCorner(leaf.cornerDp, layoutCorner)
                         CompositionLocalProvider(
                             LocalDashEditing provides (editor != null),
@@ -632,9 +650,27 @@ internal fun Dashboard(
                     }
                 }
             }
-            if (editor != null) EditorOverlay(editor, geometry)
+            if (editor != null) EditorOverlay(editor, geometry, ox, pad)
         }
     }
+}
+
+/**
+ * Lays a card out at [rect] (dp) on whole pixels: each edge is rounded once, so a card's right edge
+ * is the next one's left edge. With offset and size rounded apart, two cards with no gap can leave
+ * a pixel between them, or overlap by one.
+ */
+private fun Modifier.snapTo(rect: DashRect): Modifier = layout { measurable, _ ->
+    val (l, w) = snapSpan(rect.left, rect.width, density)
+    val (t, h) = snapSpan(rect.top, rect.height, density)
+    val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(0), h.coerceAtLeast(0)))
+    layout(placeable.width, placeable.height) { placeable.placeRelative(l, t) } // mirrored in right-to-left, as offset was
+}
+
+/** A span of [lengthDp] from [startDp], in whole pixels: (start, length), each edge rounded once. */
+internal fun snapSpan(startDp: Float, lengthDp: Float, density: Float): Pair<Int, Int> {
+    val start = (startDp * density).roundToInt()
+    return start to ((startDp + lengthDp) * density).roundToInt() - start
 }
 
 /** One dashboard card in its slot ([modifier] sizes it); [compact] for a thin strip. */

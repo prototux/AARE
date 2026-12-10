@@ -36,6 +36,10 @@ internal data class NamedDashLayout(
      * its room. Touch-only cars keep the rail, their only way to the apps.
      */
     val hideRail: Boolean = false,
+    /** The space between its cards in dp (0..[DASH_GAP_MAX]); null: the theme's gutter. */
+    val gapDp: Int? = null,
+    /** The space between its cards and the screen's edges (and the rail) in dp (0..[DASH_GAP_MAX]); null: the theme's gutter. */
+    val marginDp: Int? = null,
 )
 
 /**
@@ -181,6 +185,21 @@ internal data class DashLayoutStore(
         return copy(entries = entries + (key to current.copy(layouts = current.layouts.map { if (it.id == layoutId) it.copy(cornerDp = corner) else it })))
     }
 
+    /** Sets [layoutId]'s gap between cards (null: the theme's), clamped to 0..[DASH_GAP_MAX]. */
+    fun setLayoutGap(key: HeadUnitKey, layoutId: String, gapDp: Int?): DashLayoutStore =
+        editLayout(key, layoutId) { it.copy(gapDp = gapDp?.coerceIn(0, DASH_GAP_MAX)) }
+
+    /** Sets [layoutId]'s outer margin (null: the theme's), clamped to 0..[DASH_GAP_MAX]. */
+    fun setLayoutMargin(key: HeadUnitKey, layoutId: String, marginDp: Int?): DashLayoutStore =
+        editLayout(key, layoutId) { it.copy(marginDp = marginDp?.coerceIn(0, DASH_GAP_MAX)) }
+
+    private fun editLayout(key: HeadUnitKey, layoutId: String, change: (NamedDashLayout) -> NamedDashLayout): DashLayoutStore {
+        val current = entries[key] ?: return this
+        val layouts = current.layouts.map { if (it.id == layoutId) change(it) else it }
+        if (layouts == current.layouts) return this
+        return copy(entries = entries + (key to current.copy(layouts = layouts)))
+    }
+
     /** Renames [layoutId] under [key]; no-op if [newName] is blank or the layout doesn't exist. */
     fun renameLayout(key: HeadUnitKey, layoutId: String, newName: String): DashLayoutStore {
         val trimmed = newName.trim()
@@ -253,7 +272,9 @@ internal data class DashLayoutStore(
         } else {
             resolveEmptyCards(saved.root, isKnownCard, EmptyCardPolicy.COLLAPSE)
         }
-        if (!fits(knownTree, containerWidthDp, containerHeightDp, gutterDp, minSizes)) {
+        // Checked at the layout's own Gap and Border, the room its cards are laid out in.
+        val spacing = dashSpacing(saved.gapDp, saved.marginDp, gutterDp)
+        if (!fits(knownTree, spacing.width(containerWidthDp), spacing.height(containerHeightDp), spacing.gapDp, minSizes)) {
             return automatic(DashLayoutSource.FALLBACK_TOO_SMALL)
         }
         val displayTree = resolveEmptyCards(knownTree, isVisible, emptyPolicy)
@@ -278,7 +299,9 @@ internal data class DashLayoutStore(
                         .put("root", encodeNode(layout.root))
                         .apply { if (layout.favorite) put("fav", true) }
                         .apply { layout.cornerDp?.let { put("r", it) } }
-                        .apply { if (layout.hideRail) put("norail", true) },
+                        .apply { if (layout.hideRail) put("norail", true) }
+                        .apply { layout.gapDp?.let { put("gap", it) } }
+                        .apply { layout.marginDp?.let { put("margin", it) } },
                 )
             }
             val huObj = JSONObject()
@@ -335,7 +358,9 @@ internal data class DashLayoutStore(
                     val parsedNode = decodeNode(nodeObj, depth = 0) ?: continue
                     layouts.add(NamedDashLayout(id, name, deduplicateLeafIds(normalizeTree(parsedNode)), favorite = lObj.optBoolean("fav", false),
                         cornerDp = (lObj.opt("r") as? Number)?.toInt()?.let { clampCorner(it, round = false) },
-                        hideRail = lObj.optBoolean("norail", false)))
+                        hideRail = lObj.optBoolean("norail", false),
+                        gapDp = (lObj.opt("gap") as? Number)?.toInt()?.coerceIn(0, DASH_GAP_MAX),
+                        marginDp = (lObj.opt("margin") as? Number)?.toInt()?.coerceIn(0, DASH_GAP_MAX)))
                 }
                 val rawActive = huObj.optNonBlankString("active")
                 val validActive = rawActive?.takeIf { id -> layouts.any { it.id == id } }

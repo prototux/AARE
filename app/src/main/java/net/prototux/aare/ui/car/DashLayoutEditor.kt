@@ -450,10 +450,14 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
     }
 }
 
-/** Over the whole dashboard while editing: the dividers' handles, the card picker and the layout bar. */
+/**
+ * Over the whole dashboard while editing: the dividers' handles, the card picker and the layout bar.
+ * [inset]: where the cards start, in dp from the dashboard's top left (the layout's margin, see dashSpacing).
+ * [padding]: the dashboard's default space around the cards, which the layout bar keeps clear of.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) {
+internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry, inset: Float = 0f, padding: Float = 0f) {
     LaunchedEffect(geometry) { editor.forgetStale(geometry) }
     // The knob goes through the editor's controls only (see DashEditor.onKey).
     DisposableEffect(editor, geometry) {
@@ -473,7 +477,7 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
 
     geometry.dividers.forEachIndexed { i, divider ->
         key(divider.id) {
-            DividerHandle(editor, divider, ORDER_DIVIDERS + i)
+            DividerHandle(editor, divider, ORDER_DIVIDERS + i, inset)
         }
     }
 
@@ -496,7 +500,7 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
     }
 
     // The layout's own controls, floating over the cards' bottom edge.
-    Column(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 8.dp).zIndex(2f), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = (8f + padding).dp).zIndex(2f), horizontalAlignment = Alignment.CenterHorizontally) {
         val active = editor.active
         val hint = when {
             editor.tooSmall -> stringResource(R.string.dash_layout_too_small)
@@ -542,7 +546,7 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
  * it, turn (or tilt) to move it, press again to let go; Back lets go without moving it.
  */
 @Composable
-private fun DividerHandle(editor: DashEditor, divider: DividerLayout, order: Int) {
+private fun DividerHandle(editor: DashEditor, divider: DividerLayout, order: Int, inset: Float) {
     val density = LocalDensity.current.density
     val vertical = divider.orientation == DividerOrientation.VERTICAL
     // While dragging: where the finger is (unclamped) and where the line is shown (clamped).
@@ -551,7 +555,7 @@ private fun DividerHandle(editor: DashEditor, divider: DividerLayout, order: Int
     val grabbed = (editor.mode as? EditMode.Grab)?.takeIf { it.divider == divider.id }?.deltaDp
     val delta = touchDelta ?: grabbed ?: 0f
     val active = touchDelta != null || grabbed != null
-    val r = divider.rect
+    val r = divider.rect.let { DashRect(it.left + inset, it.top + inset, it.width, it.height) }
     // A pill across the gutter, centred on the divider, big enough to hit with a finger.
     val long = 96f
     val thick = 36f

@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -1070,5 +1071,48 @@ class DashLayoutTest {
         normal.homePressed(actions, touchscreen = true, rotary = true)
         assertEquals(2, launcherCalls)
         assertTrue(normal.layoutPickerOpen)
+    }
+
+    @Test
+    fun gapAndBorderAreSavedPerLayoutAndMoveTheCards() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", leaf, gapDp = 4, marginDp = 20), activate = true)
+            .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
+        val back = DashLayoutStore.fromJson(store.toJson())
+        assertEquals(store, back)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.gapDp)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.marginDp)
+        // Set, unset and clamped.
+        val set = back.setLayoutGap(car, "b", 99).setLayoutMargin(car, "b", -5).forHeadUnit(car).layouts.first { it.id == "b" }
+        assertEquals(DASH_GAP_MAX, set.gapDp)
+        assertEquals(0, set.marginDp)
+        assertNull(back.setLayoutGap(car, "a", null).forHeadUnit(car).layouts.first { it.id == "a" }.gapDp)
+        assertTrue(back.setLayoutGap(car, "a", 4) === back)
+        // Unset: the gutter, nothing moves. A margin of 20 on a 12 dp gutter: 8 dp further in on each side.
+        assertEquals(DashSpacing(12f, 0f), dashSpacing(null, null, 12f))
+        val s = dashSpacing(4, 20, 12f)
+        assertEquals(4f, s.gapDp)
+        assertEquals(984f, s.width(1000f))
+        assertEquals(384f, s.height(400f))
+        // No margin: the cards reach 12 dp further out, to the screen's edge.
+        assertEquals(1024f, dashSpacing(null, 0, 12f).width(1000f))
+    }
+
+    @Test
+    fun aLayoutFitsAtItsOwnGapAndBorder() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        // Three map cards side by side: 480 dp of cards, plus the gaps.
+        val tree = DashNode.Split(SplitAxis.HORIZONTAL, (1..3).map { DashNode.Leaf("m$it", DashCard.MAP.id) }, listOf(1f, 1f, 1f))
+        fun source(gap: Int?, margin: Int?, width: Float) = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", tree, gapDp = gap, marginDp = margin), activate = true)
+            .resolveLayout(car, width, 400f, 12f, DEFAULT_MIN_SIZES).source
+        // 470 dp: too narrow at the theme's spacing (504 needed), wide enough with no Gap or Border (494 of 480).
+        assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 470f))
+        assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(0, 0, 470f))
+        // 520 dp: fits at the theme's spacing, not with a 32 dp Gap and Border (480 of 544).
+        assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 520f))
+        assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(32, 32, 520f))
     }
 }
