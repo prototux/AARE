@@ -1,9 +1,11 @@
 package net.prototux.aare.ui.car
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -881,5 +883,236 @@ class DashLayoutTest {
         assertEquals(SplitAxis.VERTICAL, rows.axis)
         assertEquals(row, rows.children.first())
         assertEquals(DashCard.CLOCK.id, (rows.children.last() as DashNode.Leaf).cardId)
+    }
+
+    @Test
+    fun cornersAreSavedPerLayoutAndPerCardAndOldLayoutsKeepTheThemes() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val tree = DashNode.Split(SplitAxis.HORIZONTAL, listOf(
+            DashNode.Leaf("map", DashCard.MAP.id),
+            DashNode.Leaf("speed", DashCard.SPEED.id, cornerDp = DASH_CORNER_ROUND),
+            DashNode.Leaf("clock", DashCard.CLOCK.id, cornerDp = 0),
+        ), listOf(0.5f, 0.25f, 0.25f))
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", tree, cornerDp = 12), activate = true)
+            .saveLayout(car, NamedDashLayout("b", "B", DashNode.Leaf("map", DashCard.MAP.id)), activate = false)
+        val back = DashLayoutStore.fromJson(store.toJson())
+        assertEquals(store, back)
+        val a = back.forHeadUnit(car).layouts.first { it.id == "a" }
+        assertEquals(12, a.cornerDp)
+        assertEquals(DASH_CORNER_ROUND, a.root.findLeaf("speed")?.cornerDp)
+        assertEquals(0, a.root.findLeaf("clock")?.cornerDp)
+        assertNull(a.root.findLeaf("map")?.cornerDp)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.cornerDp)
+        // Saved before corners: the theme's everywhere.
+        val old = """{"v":1,"hus":[{"hu":"Mazda Connect","w":1700,"h":640,"layouts":[{"id":"a","name":"A","root":{"t":"l","id":"map","c":"map","hide":1}}]}]}"""
+        val oldLayout = DashLayoutStore.fromJson(old).forHeadUnit(car).layouts.single()
+        assertNull(oldLayout.cornerDp)
+        assertNull(oldLayout.root.findLeaf("map")?.cornerDp)
+        // Out of range on disk, or set: clamped; a layout can't be Round, a card can.
+        val odd = """{"v":1,"hus":[{"hu":"Mazda Connect","w":1700,"h":640,"layouts":[{"id":"a","name":"A","r":500,"root":{"t":"l","id":"map","c":"map","r":-3}}]}]}"""
+        val oddLayout = DashLayoutStore.fromJson(odd).forHeadUnit(car).layouts.single()
+        assertEquals(DASH_CORNER_MAX, oddLayout.cornerDp)
+        assertEquals(0, oddLayout.root.findLeaf("map")?.cornerDp)
+        assertEquals(DASH_CORNER_MAX, back.setLayoutCorner(car, "a", DASH_CORNER_ROUND).forHeadUnit(car).layouts.first { it.id == "a" }.cornerDp)
+        assertNull(back.setLayoutCorner(car, "a", null).forHeadUnit(car).layouts.first { it.id == "a" }.cornerDp)
+        assertEquals(DASH_CORNER_ROUND, setLeafCorner(tree, "map", 5000).findLeaf("map")?.cornerDp)
+        assertEquals(DASH_CORNER_MAX, setLeafCorner(tree, "map", 41).findLeaf("map")?.cornerDp)
+        assertNull(setLeafCorner(tree, "speed", null).findLeaf("speed")?.cornerDp)
+        assertTrue(setLeafCorner(tree, "clock", 0) === tree)
+    }
+
+    @Test
+    fun aCardsCornersAreItsOwnThenItsLayoutsThenTheThemes() {
+        assertEquals(DASH_CORNER_ROUND, resolveCardCorner(leafCornerDp = DASH_CORNER_ROUND, layoutCornerDp = 8))
+        assertEquals(0, resolveCardCorner(leafCornerDp = 0, layoutCornerDp = 8))
+        assertEquals(8, resolveCardCorner(leafCornerDp = null, layoutCornerDp = 8))
+        assertNull(resolveCardCorner(leafCornerDp = null, layoutCornerDp = null))
+    }
+
+    @Test
+    fun roundCornersPushTheContentInEquallyAndTheThemesCornersLeaveItAlone() {
+        // The theme's corners: the cards' own padding, unchanged.
+        assertEquals(0f, cardInset(null, 300f, 120f).value, 0f)
+        assertEquals(0f, cardInset(0, 300f, 120f).value, 0f)
+        // A set corner: 0.4 of its radius, rounded up.
+        assertEquals(10f, cardInset(24, 300f, 120f).value, 0f)
+        // Round: half the shorter side is the radius (a 300 × 120 pill: 60).
+        assertEquals(24f, cardInset(DASH_CORNER_ROUND, 300f, 120f).value, 0f)
+        assertEquals(24f, cardInset(DASH_CORNER_ROUND, 120f, 300f).value, 0f)
+        // A corner can't be rounder than round.
+        assertEquals(cardInset(DASH_CORNER_ROUND, 60f, 60f), cardInset(DASH_CORNER_MAX, 60f, 60f))
+    }
+
+    @Test
+    fun aRoundCardKeepsItsSmallInsetTopAndBottomUnlessItsTall() {
+        // A long pill (a turn card, 296 x 144: radius 72): close top and bottom, further in at the ends.
+        assertEquals(CardInsets(40.dp, 9.dp), cardInsets(DASH_CORNER_ROUND, 296f, 144f))
+        // A squarer one (a clock, 210 x 144): close top and bottom.
+        assertEquals(CardInsets(29.dp, 16.dp), cardInsets(DASH_CORNER_ROUND, 210f, 144f))
+        // A little taller than wide (the weather, 131 x 144: radius 65.5): still close top and bottom.
+        assertEquals(CardInsets(27.dp, 15.dp), cardInsets(DASH_CORNER_ROUND, 131f, 144f))
+        // Clearly tall (a column, 144 x 300): close at the sides.
+        assertEquals(CardInsets(9.dp, 40.dp), cardInsets(DASH_CORNER_ROUND, 144f, 300f))
+        // The content's corner still clears the curve.
+        for ((a, b) in listOf(INSETS, LONG_INSETS)) assertTrue((1 - a) * (1 - a) + (1 - b) * (1 - b) < 1f)
+        assertEquals(CardInsets(0.dp, 0.dp), cardInsets(null, 296f, 144f))
+    }
+
+    @Test
+    fun theCarEditorsCornerButtonStepsThroughAndBack() {
+        // A layout: the theme's, Square, bigger steps, back to the theme's.
+        assertEquals(0, nextCornerStep(LAYOUT_CORNER_STEPS, null))
+        assertEquals(8, nextCornerStep(LAYOUT_CORNER_STEPS, 0))
+        assertNull(nextCornerStep(LAYOUT_CORNER_STEPS, DASH_CORNER_MAX))
+        // A value set on the phone goes to the next step up.
+        assertEquals(16, nextCornerStep(LAYOUT_CORNER_STEPS, 10))
+        // A card: up to Round, then back to its layout's.
+        assertEquals(DASH_CORNER_ROUND, nextCornerStep(CARD_CORNER_STEPS, DASH_CORNER_MAX))
+        assertNull(nextCornerStep(CARD_CORNER_STEPS, DASH_CORNER_ROUND))
+    }
+
+    @Test
+    fun aLayoutCanHideTheRailAndOldLayoutsKeepIt() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id)), activate = true)
+        assertFalse(store.forHeadUnit(car).layouts.single().hideRail)
+        val hidden = store.setLayoutHideRail(car, "a", true)
+        assertTrue(hidden.toJson().contains("\"norail\":true"))
+        val back = DashLayoutStore.fromJson(hidden.toJson())
+        assertEquals(hidden, back)
+        assertTrue(back.forHeadUnit(car).layouts.single().hideRail)
+        assertFalse(back.setLayoutHideRail(car, "a", false).toJson().contains("norail"))
+        assertTrue(store.setLayoutHideRail(car, "a", false) === store)
+    }
+
+    @Test
+    fun hideRailOnlyAppliesWhenNonTouchOrKnobSeenTurning() {
+        // Touch-only screen keeps the rail even when the layout asks to hide it.
+        assertFalse(railHiddenForLayout(layoutHidesRail = true, touchscreen = true, rotary = false))
+        // Touch screen with a knob that has turned hides it.
+        assertTrue(railHiddenForLayout(layoutHidesRail = true, touchscreen = true, rotary = true))
+        // Non-touch head unit hides it from the start (before any knob turn).
+        assertTrue(railHiddenForLayout(layoutHidesRail = true, touchscreen = false, rotary = false))
+        // Layout without hideRail always keeps the rail.
+        assertFalse(railHiddenForLayout(layoutHidesRail = false, touchscreen = false, rotary = true))
+    }
+
+    @Test
+    fun homeOpensLauncherWhenLayoutHidesRailAndKeepsPickerOtherwise() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val hideStore = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), hideRail = true), activate = true)
+        var homeCalls = 0
+        var launcherCalls = 0
+        val actions = object : CarActions {
+            override fun openApp(app: CarAppEntry) {}
+            override fun goHome() { homeCalls++ }
+            override fun openLauncher() { launcherCalls++ }
+            override fun assistant() {}
+            override fun mediaPlayPause() {}
+            override fun mediaNext() {}
+            override fun mediaPrevious() {}
+            override fun dismissNotice(notice: CarNotice) {}
+            override fun answerCall() {}
+            override fun endCall() {}
+            override fun navigateTo(place: String) {}
+            override fun openBeside(app: CarAppEntry) {}
+            override fun closeSplit() {}
+            override fun commitSplitRatio(raw: Float) {}
+            override fun focusPane(pane: CarPane) {}
+            override fun runHomeAction(id: String) {}
+        }
+        fun stateWith(store: DashLayoutStore, layout: CarLayout = CarLayout.TASKBAR, screen: CarScreen = CarScreen.Dashboard) =
+            CarUiState().apply {
+                headUnitName = car.headUnitName
+                screenWidthDp = car.widthDp
+                screenHeightDp = car.heightDp
+                this.layout = layout
+                this.screen = screen
+                dashboardCustom = true
+                dashLayouts = store
+            }
+
+        // Knob car on the dashboard with a hide-rail layout: Home opens the launcher so apps stay reachable.
+        val knob = stateWith(hideStore)
+        knob.homePressed(actions, touchscreen = true, rotary = true)
+        assertEquals(1, launcherCalls)
+        assertEquals(0, homeCalls)
+        assertFalse(knob.layoutPickerOpen)
+
+        // Non-touch car before any knob turn: same.
+        val nonTouch = stateWith(hideStore)
+        nonTouch.homePressed(actions, touchscreen = false, rotary = false)
+        assertEquals(2, launcherCalls)
+        assertFalse(nonTouch.layoutPickerOpen)
+
+        // Touch-only car: rail stays visible, so Home still toggles the layout picker.
+        val touchOnly = stateWith(hideStore)
+        touchOnly.homePressed(actions, touchscreen = true, rotary = false)
+        assertEquals(2, launcherCalls)
+        assertTrue(touchOnly.layoutPickerOpen)
+
+        // Dock shell never hides the dock: Home still toggles the layout picker.
+        val dock = stateWith(hideStore, layout = CarLayout.DOCK)
+        dock.homePressed(actions, touchscreen = false, rotary = true)
+        assertEquals(2, launcherCalls)
+        assertTrue(dock.layoutPickerOpen)
+
+        // From the launcher, Home returns to the dashboard.
+        val fromLauncher = stateWith(hideStore, screen = CarScreen.Launcher)
+        fromLauncher.homePressed(actions, touchscreen = true, rotary = true)
+        assertEquals(1, homeCalls)
+        assertEquals(2, launcherCalls)
+
+        // Normal layout (hideRail = false) on a knob car: Home toggles the layout picker.
+        val normal = stateWith(hideStore.setLayoutHideRail(car, "a", false))
+        normal.homePressed(actions, touchscreen = true, rotary = true)
+        assertEquals(2, launcherCalls)
+        assertTrue(normal.layoutPickerOpen)
+    }
+
+    @Test
+    fun gapAndBorderAreSavedPerLayoutAndMoveTheCards() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", leaf, gapDp = 4, marginDp = 20), activate = true)
+            .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
+        val back = DashLayoutStore.fromJson(store.toJson())
+        assertEquals(store, back)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.gapDp)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.marginDp)
+        // Set, unset and clamped.
+        val set = back.setLayoutGap(car, "b", 99).setLayoutMargin(car, "b", -5).forHeadUnit(car).layouts.first { it.id == "b" }
+        assertEquals(DASH_GAP_MAX, set.gapDp)
+        assertEquals(0, set.marginDp)
+        assertNull(back.setLayoutGap(car, "a", null).forHeadUnit(car).layouts.first { it.id == "a" }.gapDp)
+        assertTrue(back.setLayoutGap(car, "a", 4) === back)
+        // Unset: the gutter, nothing moves. A margin of 20 on a 12 dp gutter: 8 dp further in on each side.
+        assertEquals(DashSpacing(12f, 0f), dashSpacing(null, null, 12f))
+        val s = dashSpacing(4, 20, 12f)
+        assertEquals(4f, s.gapDp)
+        assertEquals(984f, s.width(1000f))
+        assertEquals(384f, s.height(400f))
+        // No margin: the cards reach 12 dp further out, to the screen's edge.
+        assertEquals(1024f, dashSpacing(null, 0, 12f).width(1000f))
+    }
+
+    @Test
+    fun aLayoutFitsAtItsOwnGapAndBorder() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        // Three map cards side by side: 480 dp of cards, plus the gaps.
+        val tree = DashNode.Split(SplitAxis.HORIZONTAL, (1..3).map { DashNode.Leaf("m$it", DashCard.MAP.id) }, listOf(1f, 1f, 1f))
+        fun source(gap: Int?, margin: Int?, width: Float) = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", tree, gapDp = gap, marginDp = margin), activate = true)
+            .resolveLayout(car, width, 400f, 12f, DEFAULT_MIN_SIZES).source
+        // 470 dp: too narrow at the theme's spacing (504 needed), wide enough with no Gap or Border (494 of 480).
+        assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 470f))
+        assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(0, 0, 470f))
+        // 520 dp: fits at the theme's spacing, not with a 32 dp Gap and Border (480 of 544).
+        assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 520f))
+        assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(32, 32, 520f))
     }
 }

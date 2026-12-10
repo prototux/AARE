@@ -1,14 +1,20 @@
 package net.prototux.aare.ui
 
+import net.prototux.aare.ui.car.CARD_SWATCHES
 import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.DashNode
 import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.HeadUnitLayouts
 import net.prototux.aare.ui.car.NamedDashLayout
 import net.prototux.aare.ui.car.SplitAxis
+import net.prototux.aare.ui.car.findLeaf
 import net.prototux.aare.ui.car.layoutGeometry
 import net.prototux.aare.ui.car.nextLayoutId
 import net.prototux.aare.ui.car.nextLayoutName
+import net.prototux.aare.ui.car.opacityOf
+import net.prototux.aare.ui.car.setLeafColor
+import net.prototux.aare.ui.car.setLeafImage
+import net.prototux.aare.ui.car.withOpacity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -137,5 +143,144 @@ class DashLayoutPhoneEditorTest {
         val (p2, s2) = s1.pop()
         assertEquals(t2, p2)
         assertFalse(s2.canUndo)
+    }
+
+    @Test
+    fun layoutSummaryListsActiveOverridesOrFallsBackToCardCount() {
+        fun summarize(corner: Int? = null, hideRail: Boolean = false, cards: Int = 4) =
+            formatLayoutSummary(
+                cornerDp = corner,
+                hideRail = hideRail,
+                cardCount = cards,
+                cornerLabel = { if (it == 0) "Square" else "$it dp corners" },
+                railHiddenLabel = "Rail hidden",
+                cardCountLabel = { if (it == 1) "1 card" else "$it cards" },
+            )
+
+        assertEquals("Square · Rail hidden", summarize(corner = 0, hideRail = true))
+        assertEquals("16 dp corners", summarize(corner = 16))
+        assertEquals("Rail hidden", summarize(hideRail = true))
+        assertEquals("4 cards", summarize(cards = 4))
+        assertEquals("1 card", summarize(cards = 1))
+    }
+
+    @Test
+    fun shortOrPaddedCanvasTilesHideLabelToAvoidClipping() {
+        // Normal card: plenty of room inside 4 dp padding.
+        assertTrue(phoneCanvasTileShowsLabel(tileWidthDp = 96f, tileHeightDp = 96f, padDp = 4f))
+        // Short pill card (e.g. 42 dp tall with 8.4 dp round inset): icon only.
+        assertFalse(phoneCanvasTileShowsLabel(tileWidthDp = 80f, tileHeightDp = 42f, padDp = 8.4f))
+        // Narrow square card: icon only.
+        assertFalse(phoneCanvasTileShowsLabel(tileWidthDp = 44f, tileHeightDp = 80f, padDp = 4f))
+        // Just tall enough after 4 dp padding (46 - 8 = 38 dp).
+        assertTrue(phoneCanvasTileShowsLabel(tileWidthDp = 60f, tileHeightDp = 46f, padDp = 4f))
+        assertFalse(phoneCanvasTileShowsLabel(tileWidthDp = 60f, tileHeightDp = 45f, padDp = 4f))
+    }
+
+    @Test
+    fun aCopyIsNamedAfterItsLayoutAndStaysUnique() {
+        val fmt: (String) -> String = { "$it copy" }
+        assertEquals("Music first copy", copyLayoutName("Music first", listOf("Music first"), fmt))
+        assertEquals("Music first copy 2", copyLayoutName("Music first", listOf("Music first", "Music first copy"), fmt))
+        assertEquals("Music first copy 3", copyLayoutName("Music first", listOf("Music first copy", "Music first copy 2"), fmt))
+    }
+
+    @Test
+    fun pickSwatchColorPreservesNonZeroOpacityAndDefaultsToOpaque() {
+        val blue = 0xFF1F3A5F.toInt()
+        val green = 0xFF2E7D32.toInt()
+        // Starting from null (Theme / Layout's): opaque.
+        assertEquals(blue, pickSwatchColor(null, blue))
+        // Switching swatch keeps existing opacity.
+        val halfBlue = withOpacity(blue, 60)
+        val halfGreen = pickSwatchColor(halfBlue, green)
+        assertEquals(green and 0x00FFFFFF, halfGreen and 0x00FFFFFF)
+        assertEquals(60, opacityOf(halfGreen))
+        // Switching from 0 % invisible recovers to 100 % opaque.
+        assertEquals(green, pickSwatchColor(withOpacity(blue, 0), green))
+    }
+
+    @Test
+    fun isCustomCardColorMatchesPresetRgbIgnoringAlpha() {
+        assertFalse(isCustomCardColor(null))
+        assertFalse(isCustomCardColor(CARD_SWATCHES.first()))
+        assertFalse(isCustomCardColor(withOpacity(CARD_SWATCHES[3], 45)))
+        assertTrue(isCustomCardColor(0xFF123456.toInt()))
+        assertTrue(isCustomCardColor(withOpacity(0xFF123456.toInt(), 75)))
+    }
+
+    @Test
+    fun hsvRoundTripPreservesPrimariesGreysCustomColorsAndOpacity() {
+        val samples = listOf(
+            0xFFFF0000.toInt(), // red
+            0xFF00FF00.toInt(), // green
+            0xFF0000FF.toInt(), // blue
+            0xFFFFFF00.toInt(), // yellow
+            0xFF00FFFF.toInt(), // cyan
+            0xFFFF00FF.toInt(), // magenta
+            0xFF000000.toInt(), // black
+            0xFFFFFFFF.toInt(), // white
+            0xFF808080.toInt(), // mid grey
+            0xFF1F3A5F.toInt(), // slate blue
+            0xFFE65100.toInt(), // orange
+        )
+        for (argb in samples) {
+            val hsv = argbToHsv(argb)
+            assertEquals(argb, hsvToArgb(hsv.hue, hsv.saturation, hsv.value, opacityPercent = 100))
+        }
+        // Opacity parameter and hue wrap-around (360° == 0°).
+        assertEquals(withOpacity(0xFFFF0000.toInt(), 50), hsvToArgb(360f, 1f, 1f, opacityPercent = 50))
+        assertEquals(0xFF0000FF.toInt(), hsvToArgb(-120f, 1f, 1f, opacityPercent = 100))
+    }
+
+    @Test
+    fun undoRestoresRemovedCardPictureIdIntoStoreImageIds() {
+        val hu = HeadUnitKey("Mazda Connect", 1700, 640)
+        val picId = "11111111-1111-1111-1111-111111111111"
+        val layoutPicId = "22222222-2222-2222-2222-222222222222"
+        val withPic = setLeafImage(mediaLeaf, mediaLeaf.id, picId)
+        val initial = DashLayoutStore()
+            .saveLayout(hu, NamedDashLayout("l1", "Layout 1", withPic, cardImageId = layoutPicId), activate = true)
+        assertEquals(setOf(picId, layoutPicId), initial.imageIds())
+
+        // Removing the card's picture pushes the old tree on the undo stack and drops picId from live store.
+        val stack = PhoneUndoStack().push(withPic)
+        val removedTree = setLeafImage(withPic, mediaLeaf.id, null)
+        val afterRemove = commitPhoneEdit(initial, hu, "l1", removedTree) { "Layout $it" }.store
+        assertEquals(setOf(layoutPicId), afterRemove.imageIds())
+
+        // Undoing before the editor closes brings picId back into store.imageIds().
+        val (restoredTree, _) = stack.pop()
+        val afterUndo = commitPhoneEdit(afterRemove, hu, "l1", restoredTree!!) { "Layout $it" }.store
+        assertEquals(setOf(picId, layoutPicId), afterUndo.imageIds())
+    }
+
+    @Test
+    fun applyCardPictureLowersOpaqueOwnColorTo55AndLeavesTranslucentOrNullAlone() {
+        val picId = "11111111-1111-1111-1111-111111111111"
+        val blue = 0xFF1F3A5F.toInt()
+
+        // Fully opaque own colour -> lowered to 55 % so the picture shows through.
+        val opaqueCard = setLeafColor(mediaLeaf, mediaLeaf.id, blue)
+        val tinted = applyCardPicture(opaqueCard, mediaLeaf.id, picId).findLeaf(mediaLeaf.id)!!
+        assertEquals(picId, tinted.imageId)
+        assertEquals(withOpacity(blue, PICTURE_TINT_OPACITY), tinted.colorArgb)
+        assertEquals(55, opacityOf(tinted.colorArgb!!))
+
+        // Already translucent own colour -> opacity preserved.
+        val translucentCard = setLeafColor(mediaLeaf, mediaLeaf.id, withOpacity(blue, 40))
+        val kept = applyCardPicture(translucentCard, mediaLeaf.id, picId).findLeaf(mediaLeaf.id)!!
+        assertEquals(picId, kept.imageId)
+        assertEquals(40, opacityOf(kept.colorArgb!!))
+
+        // No own colour -> stays null (car uses CARD_IMAGE_SHADE).
+        val plain = applyCardPicture(mediaLeaf, mediaLeaf.id, picId).findLeaf(mediaLeaf.id)!!
+        assertEquals(picId, plain.imageId)
+        assertNull(plain.colorArgb)
+
+        // Invalid picture id -> ignored without altering the card's colour.
+        val rejected = applyCardPicture(opaqueCard, mediaLeaf.id, "../bad").findLeaf(mediaLeaf.id)!!
+        assertNull(rejected.imageId)
+        assertEquals(blue, rejected.colorArgb)
     }
 }

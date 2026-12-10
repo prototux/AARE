@@ -63,7 +63,7 @@ internal fun HomeCard(home: HomeUi, actions: CarActions, compact: Boolean, onOpe
         val used = (if (showHeader) 44.dp else 0.dp) + (if (showTiles) 84.dp else 0.dp) + 40.dp
         val rows = if (compact) 1 else ((maxHeight - used) / (target + 12.dp)).toInt().coerceIn(if (buttons.isEmpty()) 0 else 1, 2)
         val shown = buttons.take(if (compact) (if (maxWidth >= 480.dp) 4 else 2) else rows * perRow)
-        Column(Modifier.fillMaxSize().padding(if (compact) 12.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().padding(cardPadding(if (compact) 12.dp else 20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (showHeader) {
                 Row(Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium, onClick = onOpen).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Home, null, tint = MaterialTheme.colorScheme.primary)
