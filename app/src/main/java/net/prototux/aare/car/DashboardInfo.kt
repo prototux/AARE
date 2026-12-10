@@ -19,8 +19,8 @@ import java.util.TimeZone
 /** The weather where the car is, for the rail. */
 data class Weather(val temperature: Int, val unit: String, val code: Int, val day: Boolean)
 
-/** The next calendar event, for the dashboard. */
-data class NextEvent(val title: String, val startMs: Long, val allDay: Boolean, val location: String)
+/** The next calendar event, for the dashboard. [key] identifies this occurrence for [DashboardInfo.dismiss]. */
+data class NextEvent(val title: String, val startMs: Long, val allDay: Boolean, val location: String, val key: String = "")
 
 /** A day in the agenda card, relative to when it's shown: today, tomorrow, or a later weekday. */
 sealed interface AgendaDay {
@@ -105,12 +105,31 @@ fun labelAgenda(events: List<NextEvent>, nowMs: Long, zone: TimeZone): List<Agen
 /** Whether temperatures are shown in Fahrenheit: the countries that use it, by the phone's locale. */
 internal fun usesFahrenheit(locale: Locale = Locale.getDefault()): Boolean = locale.country in setOf("US", "LR", "MM")
 
+/** Stable key for one calendar occurrence, stored while dismissed. */
+internal fun dismissEventKey(eventId: Long, startMs: Long): String = "$eventId:$startMs"
+
+/** Drops dismissed occurrence keys whose start time is at or before [cutoffMs] (or malformed). */
+internal fun pruneDismissed(stored: Set<String>, cutoffMs: Long): Set<String> =
+    stored.filterTo(HashSet()) { (it.substringAfter(':', "").toLongOrNull() ?: Long.MIN_VALUE) > cutoffMs }
+
 /**
  * What Android Auto shows around the map: the weather and the next calendar event. The weather
  * comes from Open-Meteo (no account, no Google), asked for an approximate position only.
  */
 object DashboardInfo {
     private const val TAG = "AareDashboard"
+    private const val KEY_DISMISSED = "dismissed_events"
+    private const val DISMISSED_KEEP_MS = 2 * 86_400_000L
+
+    private fun dismissed(context: Context) = context.applicationContext.getSharedPreferences("dashboard", Context.MODE_PRIVATE)
+
+    /** Hides [event] (this occurrence only) from the dashboard; forgotten two days after it starts. */
+    fun dismiss(context: Context, event: NextEvent) {
+        if (event.key.isBlank()) return
+        val prefs = dismissed(context)
+        val keep = pruneDismissed(prefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty(), System.currentTimeMillis() - DISMISSED_KEEP_MS)
+        prefs.edit().putStringSet(KEY_DISMISSED, keep + event.key).apply()
+    }
 
     /** Blocking: call off the main thread. */
     fun weather(location: Location): Weather? = runCatching {
@@ -151,6 +170,7 @@ object DashboardInfo {
     fun nextEvents(context: Context, limit: Int): List<NextEvent> {
         if (limit <= 0 || context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
         val now = System.currentTimeMillis()
+        val hidden = dismissed(context).getStringSet(KEY_DISMISSED, emptySet()).orEmpty()
         val windowMs = if (limit <= 1) 12 * 3_600_000L else 7 * 24 * 3_600_000L
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, now - 15 * 60_000)
@@ -159,13 +179,16 @@ object DashboardInfo {
         return runCatching {
             context.contentResolver.query(uri,
                 arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY,
-                    CalendarContract.Instances.EVENT_LOCATION),
+                    CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.EVENT_ID),
                 "${CalendarContract.Instances.VISIBLE} = 1", null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
                 // All rows of the window, ordered here: SQL can't sort all-day events (UTC midnight)
                 // into the right local day. A week of events is small; the cap only guards odd calendars.
                 val events = ArrayList<NextEvent>()
                 while (events.size < 500 && c.moveToNext()) {
-                    events += NextEvent(c.getString(0).orEmpty().ifBlank { "Event" }, c.getLong(1), c.getInt(2) == 1, c.getString(3).orEmpty())
+                    val startMs = c.getLong(1)
+                    val key = dismissEventKey(c.getLong(4), startMs)
+                    if (key in hidden) continue
+                    events += NextEvent(c.getString(0).orEmpty().ifBlank { "Event" }, startMs, c.getInt(2) == 1, c.getString(3).orEmpty(), key)
                 }
                 selectAgenda(events, limit, now, TimeZone.getDefault())
             }

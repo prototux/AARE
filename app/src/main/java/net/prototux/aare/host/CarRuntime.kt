@@ -57,6 +57,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
 import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.DashboardInfo
+import net.prototux.aare.car.NextEvent
 import net.prototux.aare.home.HomeAction
 import net.prototux.aare.home.HomeHub
 import net.prototux.aare.car.LightSensorFeed
@@ -1055,6 +1056,16 @@ class CarRuntime(
         override fun endCall() = Calls.end(context)
         override fun navigateTo(place: String) {
             if (!this@CarRuntime.navigateTo(place)) noticeNoNavigation()
+        }
+        override fun dismissEvent(event: NextEvent) {
+            ui.nextEvents = ui.nextEvents.filterNot { (it.key.isNotEmpty() && it.key == event.key) || it == event }
+            scope.launch {
+                val updated = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DashboardInfo.dismiss(context, event)
+                    if (ui.dashboardUses(DashCard.CALENDAR)) DashboardInfo.nextEvents(context, settings.calendarAgendaCount) else emptyList()
+                }
+                if (!stopped) ui.nextEvents = updated
+            }
         }
         override fun saveDashLayouts(json: String) {
             ui.dashLayouts = DashLayoutStore.fromJson(json)
