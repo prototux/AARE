@@ -14,7 +14,12 @@ import net.prototux.aare.audio.CarAudioOut.Ended.REFUSED_AT_START
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** What a capture's end leads to, for every case: the table to edit when the behaviour changes. */
+/**
+ * What a capture's end leads to, for every case: the table to edit when the behaviour changes.
+ * `restartsAllowed` changes nothing yet, so both values are tried for each row; it becomes a column
+ * with the first Restart. The session never asks about a DIED with hadWorked false (a capture that
+ * died had started): those rows only keep the function total.
+ */
 class CaptureRecoveryTest {
     private data class Row(val method: CaptureMethod, val ended: Ended, val hadWorked: Boolean, val forced: Boolean,
         val action: Action, val remembered: Boolean)

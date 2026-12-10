@@ -1312,7 +1312,10 @@ class CarSession(
 
     /** Capture methods that failed in this session: the next best one is used instead. */
     private val failedCapture = HashSet<CaptureMethod>()
-    /** Capture methods whose source has started in this session (main thread). */
+    /**
+     * Capture methods whose source has started in this session (main thread). Per method, not per
+     * channel, and kept when the capture consent is taken back.
+     */
     private val workedCapture = HashSet<CaptureMethod>()
     /** Audio channels the car has set up (main thread): restarted when the capture consent changes. */
     private val readyAudio = HashSet<AudioChannel>()
@@ -1432,13 +1435,18 @@ class CarSession(
                 if (method == null) { DiagLog.add("car voice: the guidance stream stopped"); return@post }
                 val next = CaptureRecovery.decide(method, ended, hadWorked = method in workedCapture,
                     forced = settings.forcedCaptureMethod != null, restartsAllowed = false)
+                // Everything below is NextMethod's; the two others aren't returned yet.
+                val moveOther = when (val action = next.action) {
+                    is CaptureRecovery.Action.NextMethod -> action.moveOther
+                    CaptureRecovery.Action.Restart, CaptureRecovery.Action.GiveUp -> false
+                }
                 DiagLog.add("car audio: ${method.label} failed, trying the next method")
                 failedCapture += method
                 if (next.rememberRefusal) captureFailed(method, source.failure)
                 startAudio(channel)
                 // Split capture gone: the other channel goes to the next method too (the mixed
                 // stream needs the media channel alone, or nav voice would play twice).
-                if ((next.action as? CaptureRecovery.Action.NextMethod)?.moveOther == true) {
+                if (moveOther) {
                     audio.filter {
                         it.streamType != channel.streamType && isPrimary(it) && audioOuts.containsKey(it.streamType) &&
                             !(it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)

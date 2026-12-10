@@ -1156,7 +1156,11 @@ A step of the capture refactor, with no change of behaviour.
   (the other channel too for `CaptureOrder.FAILURE_MOVES_BOTH`) and a remembered refusal.
   `CaptureRecoveryTest` holds the whole table; a change of behaviour is an edit of that table.
 - **`hadWorked`** is "the source's `start()` succeeded in this session", from `onStarted`: the pump
-  has no first-sound signal, and a capture of a silent phone reads silence, not nothing.
+  has no first-sound signal, and a capture of a silent phone reads silence, not nothing. It is kept
+  per method, not per channel (a split method that started on the media channel has worked for a
+  refusal on the guidance channel too), and for the whole session, a withdrawn capture consent
+  included. A capture that `DIED` had started, so there `hadWorked` is always true: it only tells
+  refusals apart. "Had worked before this attempt" or "gave sound" would need a new signal.
 - `Restart` and `GiveUp` are in the type but not returned; `forced` and `restartsAllowed` are passed
   and not read yet. AARE's voice engine and the video player's stream have no capture method, so
   their ends don't go through it.

@@ -228,7 +228,8 @@ class CarAudioOutTest {
     private fun stoppedWhileBlocked(steps: List<Step>, starts: Boolean, inStart: Boolean): Pair<List<CarAudioOut.Ended>, ScriptedSource> {
         val reached = CountDownLatch(1)
         val stopped = CountDownLatch(1)
-        val block = { reached.countDown(); stopped.await(5, TimeUnit.SECONDS); Unit }
+        val captureThread = java.util.concurrent.atomic.AtomicReference<Thread>()
+        val block = { captureThread.set(Thread.currentThread()); reached.countDown(); stopped.await(5, TimeUnit.SECONDS); Unit }
         val endings = java.util.Collections.synchronizedList(mutableListOf<CarAudioOut.Ended>())
         val source = ScriptedSource(steps, AtomicLong(100_000), starts,
             whileStarting = { if (inStart) block() }, before = { if (!inStart) block() })
@@ -238,8 +239,9 @@ class CarAudioOutTest {
         // stop() gives up waiting for the thread after 500 ms: it is let go only afterwards.
         out.stop()
         stopped.countDown()
-        val until = System.currentTimeMillis() + 5_000
-        while (source.released.get() == 0 && System.currentTimeMillis() < until) Thread.sleep(5)
+        // Until the thread is done: a report would come after the source's release.
+        captureThread.get().join(5_000)
+        assertFalse("the capture thread ended", captureThread.get().isAlive)
         return endings to source
     }
 

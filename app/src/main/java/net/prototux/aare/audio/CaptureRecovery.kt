@@ -24,8 +24,10 @@ object CaptureRecovery {
     )
 
     /**
-     * [method] ended as [ended]. [hadWorked]: it had started in this session before. [forced]: the
-     * user forced a method. [restartsAllowed]: it may still be started again.
+     * [method] ended as [ended]. [hadWorked]: its source has started in this session, on either
+     * channel; always true for [CarAudioOut.Ended.DIED] (the capture that died had started), so it
+     * only tells refusals apart. [forced]: the user forced a method. [restartsAllowed]: it may
+     * still be started again.
      *
      * Every end is treated alike for now, whatever the last four say: the next method, and a
      * refusal remembered.
