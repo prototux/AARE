@@ -117,6 +117,8 @@ class ProjectionService : Service() {
     /** The accessory whose USB permission dialog is showing; keeps the service alive until answered. */
     private var usbPermissionPending: UsbAccessory? = null
     private var usbPermissionReceiver: BroadcastReceiver? = null
+    /** Certificate downloads on their way (main thread only); they keep the service alive until their result is in. */
+    private var certDownloads = 0
     /**
      * The running session, or the last one once it ended: its kind, so a certificate download can
      * reconnect wireless (not USB, not the head unit server), and when it started, so a link that
@@ -196,7 +198,7 @@ class ProjectionService : Service() {
         }
         applyListeners()
         // Nothing to do: go away (USB attach and the Bluetooth receiver start us again when needed).
-        main.postDelayed({ if (idle()) stopEverything() }, 3_000)
+        scheduleIdleStop()
         return START_STICKY
     }
 
@@ -342,6 +344,7 @@ class ProjectionService : Service() {
                     val vpnBlocked = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessVpnBlockedException }
                     val why = if (vpnBlocked) getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
                     _state.update { it.copy(status = getString(R.string.notif_status_not_connected), lastError = why) }
+                    // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
                     return@launch
                 }
             }
@@ -568,6 +571,7 @@ class ProjectionService : Service() {
         s.stopWirelessDisabled()
     }
 
+    /** Stops the service in 3 s if nothing keeps it by then ([ServiceIdle]). */
     private fun scheduleIdleStop() {
         main.postDelayed({ if (idle()) stopEverything() }, 3_000)
     }
@@ -597,6 +601,12 @@ class ProjectionService : Service() {
                 }, 500)
             } else {
                 log("USB: ${e.message}")
+                // Nothing opens this accessory again: forget it and let the service go.
+                if (UsbReattach.same(usbAccessory, accessory)) {
+                    usbAccessory = null
+                    usbRetries = 0
+                }
+                scheduleIdleStop()
             }
             return
         }
@@ -809,7 +819,7 @@ class ProjectionService : Service() {
             } else {
                 usbAccessory = null
                 usbRetries = 0
-                main.postDelayed({ if (idle()) stopEverything() }, 3_000)
+                scheduleIdleStop()
             }
         }
     }
@@ -885,7 +895,7 @@ class ProjectionService : Service() {
                 if (destroyed) return
                 updateNotification(_state.value.status)
                 // The consent was what kept an unconnected service alive.
-                main.postDelayed({ if (idle()) stopEverything() }, 3_000)
+                scheduleIdleStop()
             }
         }, main)
         _state.update { it.copy(audioCapture = projection != null) }
@@ -1001,12 +1011,16 @@ class ProjectionService : Service() {
      */
     private fun downloadCertificate() {
         certNotice(getString(R.string.app_name), getString(R.string.notif_cert_download_progress), retry = false)
+        certDownloads++
         Thread {
             val result = runCatching {
                 certs.importDownloaded(CertificateDownload.fetch())
             }
             main.post {
+                certDownloads--
                 if (destroyed) return@post
+                // The download was what kept an unconnected service alive (a reconnect started below keeps it on).
+                scheduleIdleStop()
                 result.onSuccess { entry ->
                     // Offer the downloaded certificate first on the next connection.
                     settings.certificateIndex = certs.indexOf(entry.name)
@@ -1046,9 +1060,19 @@ class ProjectionService : Service() {
         wakeLock?.takeIf { it.isHeld }?.release()
     }
 
-    /** Nothing to keep the service for. A held screen-capture consent counts: it can't be given again silently. */
-    private fun idle() = session == null && usbPermissionPending == null && usbWait == null && tcpServer == null && wirelessJob?.isActive != true &&
-        reconnectJob?.isActive != true && projection == null
+    /** Nothing to keep the service for ([ServiceIdle.keepAlive]). */
+    private fun idle() = !ServiceIdle.keepAlive(idleSnapshot())
+
+    private fun idleSnapshot() = ServiceIdle.Snapshot(
+        hasSession = session != null,
+        usbPermissionPending = usbPermissionPending != null,
+        usbWaiting = usbWait != null,
+        serverListening = tcpServer != null,
+        wirelessConnecting = wirelessJob?.isActive == true,
+        reconnecting = reconnectJob?.isActive == true,
+        consentHeld = projection != null,
+        certDownloading = certDownloads > 0,
+    )
 
     /**
      * Ends the car connection but keeps the service while it holds the screen-capture consent, so
