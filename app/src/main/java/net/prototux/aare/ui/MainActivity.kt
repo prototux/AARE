@@ -168,6 +168,7 @@ import net.prototux.aare.launch.StandaloneDrivingRule
 import net.prototux.aare.launch.effectiveDrivingRule
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.permissions.Capability
+import net.prototux.aare.permissions.SetupChecklist
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.setup.SetupPermissions
@@ -517,21 +518,20 @@ private fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> U
     }
     val runtimePerms = SetupPermissions.forSdk(Build.VERSION.SDK_INT)
     @Suppress("UNUSED_EXPRESSION") refresh
-    val perms = Capability.RUNTIME_PERMISSIONS.granted(ctx)
-    val notificationAccess = Capability.NOTIFICATION_LISTENER.granted(ctx)
     val privileged = rememberPrivileged()
-    val audio = Capability.PRIVILEGED_AUDIO.granted(ctx) || privileged.audioShizuku || privileged.audioRoot || state.audioCapture
+    // The consent from the collected service state, so the card follows it.
+    val rows = SetupChecklist.rows(privileged) { if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx) }
     // Shown even once everything is granted: the result is the confirmation.
     var granted by remember { mutableStateOf<List<ShizukuSetupClient.Item>?>(null) }
     granted?.let { ShizukuGrantResult(it) { granted = null } }
-    if (perms && notificationAccess && audio) return
+    if (rows.isEmpty()) return
 
     val scope = rememberCoroutineScope()
     var granting by remember { mutableStateOf(false) }
     Section(stringResource(R.string.setup_finish_title)) {
-        if ((!perms || !notificationAccess) && privileged.setupGrants) {
-            Check(stringResource(R.string.shizuku_setup_title),
-                stringResource(if (granting) R.string.shizuku_setup_working else R.string.shizuku_setup_subtitle), false) {
+        for (row in rows) when (row.item) {
+            SetupChecklist.Item.SHIZUKU_GRANT -> Check(stringResource(R.string.shizuku_setup_title),
+                stringResource(if (granting) R.string.shizuku_setup_working else R.string.shizuku_setup_subtitle), row.done) {
                 if (granting) return@Check
                 granting = true
                 scope.launch {
@@ -542,17 +542,18 @@ private fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> U
                     recheck()
                 }
             }
+            SetupChecklist.Item.PERMISSIONS ->
+                Check(stringResource(R.string.setup_check_permissions_title), stringResource(R.string.setup_check_permissions_subtitle), row.done) {
+                    rationaleBefore = runtimePerms.filter(::rationale).toSet()
+                    askedBefore = settings.requestedPermissions
+                    settings.requestedPermissions = askedBefore + runtimePerms
+                    permissions.launch(runtimePerms.toTypedArray())
+                }
+            SetupChecklist.Item.NOTIFICATION_ACCESS -> Check(stringResource(R.string.setup_check_notification_access_title),
+                stringResource(R.string.setup_check_notification_access_subtitle), row.done) { ctx.openFix(Capability.NOTIFICATION_LISTENER) }
+            SetupChecklist.Item.AUDIO ->
+                Check(stringResource(R.string.audio_settings_title), stringResource(R.string.setup_check_audio_subtitle), row.done) { open(Page.AUDIO) }
         }
-        Check(stringResource(R.string.setup_check_permissions_title), stringResource(R.string.setup_check_permissions_subtitle), perms) {
-            rationaleBefore = runtimePerms.filter(::rationale).toSet()
-            askedBefore = settings.requestedPermissions
-            settings.requestedPermissions = askedBefore + runtimePerms
-            permissions.launch(runtimePerms.toTypedArray())
-        }
-        Check(stringResource(R.string.setup_check_notification_access_title), stringResource(R.string.setup_check_notification_access_subtitle), notificationAccess) {
-            ctx.openFix(Capability.NOTIFICATION_LISTENER)
-        }
-        Check(stringResource(R.string.audio_settings_title), stringResource(R.string.setup_check_audio_subtitle), audio) { open(Page.AUDIO) }
     }
 }
 
