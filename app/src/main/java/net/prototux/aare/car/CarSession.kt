@@ -1831,7 +1831,7 @@ class CarSession(
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         // A capture waiting for its restart still counts as feeding it.
         val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
+        val paused = pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)
@@ -1844,7 +1844,8 @@ class CarSession(
         pendingRestarts.values.forEach { main.removeCallbacks(it.task) }; pendingRestarts.clear()
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         readyAudio.clear(); audioMethods.clear()
-        phoneMute.set(false)
+        // Muted until the pause's fade-out is over: that fade would otherwise play from the phone.
+        phoneMute.set(false, restoreAfterMs = if (paused) PAUSE_FADE_MS else 0L)
         playerHasMedia = false
         if (CarPlayerAudio.listener === playerAudioListener) { CarPlayerAudio.listener = null; CarPlayerAudio.mediaFormat = null }
         mediaChannel = null
@@ -1934,6 +1935,8 @@ class CarSession(
         private const val CALL_CHECK_MS = 1_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
         private const val RECORDING_DONE_HOLD_MS = 5_000L
+        /** How long a player's pause takes to fade out, kept silent on the phone when a session ends (see teardown). */
+        private const val PAUSE_FADE_MS = 1_000L
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
         internal const val MAX_RESTARTS = 3
         internal const val RESTART_WINDOW_MS = 10_000L

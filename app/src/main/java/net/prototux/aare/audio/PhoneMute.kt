@@ -41,10 +41,15 @@ class PhoneMute(context: Context) {
     }
     private val muteAgain = Runnable { if (wanted && heldOpen) { heldOpen = false; mute() } }
 
-    /** Mutes ([on]) or restores the phone's media volume. Idempotent. Main thread. */
-    fun set(on: Boolean) {
+    /**
+     * Mutes ([on]) or restores the phone's media volume. Idempotent. Main thread. [restoreAfterMs]:
+     * the volume comes back that much later, e.g. once a pause's fade-out is over, which would
+     * otherwise play from the phone as the car goes. A session muting meanwhile keeps it muted.
+     */
+    fun set(on: Boolean, restoreAfterMs: Long = 0L) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        if (on == wanted) { if (!on) restore(am, prefs, RESTORED); return }
+        if (on) cancelPendingRestore()
+        if (on == wanted) { if (!on && pendingRestore == null) restore(am, prefs, RESTORED); return }
         wanted = on
         if (on) {
             runCatching { am.registerAudioPlaybackCallback(playback, main) }
@@ -53,7 +58,14 @@ class PhoneMute(context: Context) {
             runCatching { am.unregisterAudioPlaybackCallback(playback) }
             main.removeCallbacks(muteAgain)
             heldOpen = false
-            restore(am, prefs, RESTORED)
+            if (restoreAfterMs > 0) {
+                val later = Runnable { pendingRestore = null; restore(am, prefs, RESTORED) }
+                cancelPendingRestore()
+                pendingRestore = later
+                restoreHandler.postDelayed(later, restoreAfterMs)
+            } else {
+                restore(am, prefs, RESTORED)
+            }
         }
     }
 
@@ -88,6 +100,18 @@ class PhoneMute(context: Context) {
     }
 
     companion object {
+        /**
+         * A restore waiting for a pause's fade-out ([set] with restoreAfterMs). Process-wide: the
+         * next session's PhoneMute cancels it, the volume still muted and its first level still saved.
+         */
+        private var pendingRestore: Runnable? = null
+        private val restoreHandler = Handler(Looper.getMainLooper())
+
+        private fun cancelPendingRestore() {
+            pendingRestore?.let(restoreHandler::removeCallbacks)
+            pendingRestore = null
+        }
+
         private const val KEY_VOLUME = "media_volume_before_car"
         private const val RESTORED = "car audio: phone media volume restored"
         private const val MUTE_AGAIN_MS = 1_500L
@@ -101,6 +125,7 @@ class PhoneMute(context: Context) {
 
         /** Puts back a media volume left muted by a drive that never ended. Never while a session runs. */
         fun recover(context: Context) {
+            if (pendingRestore != null) return
             restore(context.getSystemService(AudioManager::class.java), state(context),
                 "car audio: phone media volume left muted by an earlier drive, restored")
         }

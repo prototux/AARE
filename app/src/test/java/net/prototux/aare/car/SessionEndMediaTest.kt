@@ -35,28 +35,28 @@ class SessionEndMediaTest {
     @Test
     fun pausesWhenPlayingThroughTheCar() {
         val media = FakeMediaHub(info(playing = true))
-        pauseIfFeedingCar(media, feedingCar = true)
+        assertTrue(pauseIfFeedingCar(media, feedingCar = true))
         assertEquals(1, media.pauses)
     }
 
     @Test
     fun doesNothingWhenNotPlaying() {
         val media = FakeMediaHub(info(playing = false))
-        pauseIfFeedingCar(media, feedingCar = true)
+        assertFalse(pauseIfFeedingCar(media, feedingCar = true))
         assertEquals(0, media.pauses)
     }
 
     @Test
     fun doesNothingWithoutPlayback() {
         val media = FakeMediaHub(null)
-        pauseIfFeedingCar(media, feedingCar = true)
+        assertFalse(pauseIfFeedingCar(media, feedingCar = true))
         assertEquals(0, media.pauses)
     }
 
     @Test
     fun doesNothingWhenAudioWasNotOnTheCar() {
         val media = FakeMediaHub(info(playing = true))
-        pauseIfFeedingCar(media, feedingCar = false)
+        assertFalse(pauseIfFeedingCar(media, feedingCar = false))
         assertEquals(0, media.pauses)
     }
 
