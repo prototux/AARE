@@ -2024,6 +2024,11 @@ Nothing changes in what the car, the driver or the log sees.
 - **Not here:** telling the driver, and doing more than a redraw about a stall, are later steps.
   The driver's message is for the session to pick from the result (it needs translated strings),
   not another log line in the model; counting redraws of one stall would be new state in the model.
+- **Telling the driver (S7b):** when the asks go unanswered, the phone's status (notification and
+  home screen) says the car hasn't shown AARE and to switch to the car's own screen and back, which
+  is what brings the picture on such cars. Only the car's own "projected" answer puts "Projecting
+  to" back: a start made without an answer (`startVideoOnFocus`) doesn't, as the car may still show
+  its own screen. Phone side only, nothing on the wire.
 
 ## Knob areas: turns stay inside an area once the car has tilted
 
