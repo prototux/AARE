@@ -1305,7 +1305,9 @@ binding handed out, so the service is the generation token.
   while the guidance stream or the car microphone hasn't released the old one yet (it got null at
   once before, until every user had gone), and those users' late releases no longer count against
   the new helper. The rebind is bounded by the same 5 s wait; the helper is still left running
-  (`remove = false`).
+  (`remove = false`). The price: if that rebind hangs, each attempt made while the old users still
+  hold costs its thread the 5 s (it cost nothing before); for the car microphone that is its own
+  handler thread, so a stop asked meanwhile waits behind it.
 - **Root, two details differ from its own old code:** a helper counts as gone when its binding saw
   the death, not when `isBinderAlive` says so (the same event, a moment later); and the lock is no
   longer held during the start, so a second capture that asks while the first one's `su` start is
@@ -1313,4 +1315,12 @@ binding handed out, so the service is the generation token.
   own after it. Rejected: holding the lock through the bind for both (a release on the main thread
   would wait behind a 5 s Shizuku bind), and a retry by the waiters (a Shizuku waiter would bind
   again straight after a timeout, and wait twice).
+- **Root, three smaller ones, accepted:** the "may root audio run" check is read before the lock,
+  not under it. The line "the root helper could not be started" is now written once per capture
+  that got no helper, so also for each one that waited on a failed start, and for a helper that
+  started and died (or was replaced) before it could be handed out. And a capture that joins while
+  `su` itself is still starting waits 8 s from its own arrival, while the start may take the
+  process launch plus the handover's 8 s: if the handover succeeds in its last moments, that
+  capture gives up and fails over though the helper is there (the count stays right). Open choice:
+  a longer wait for root (10 s) would close that window; the 8 s was kept as it was.
 - Not verified on a phone: the Shizuku rebind after a real helper death.

@@ -1,17 +1,19 @@
 package net.prototux.aare.privileged
 
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The lease's sharing rule with fake transports: one bind per helper, and a dead helper is replaced. */
 class HelperLeaseTest {
-    private val transports = mutableListOf<FakeTransport>()
+    private val transports = CopyOnWriteArrayList<FakeTransport>()
     private val failed = Collections.synchronizedList(mutableListOf<HelperBinding<FakeService>>())
 
     /** A lease whose n-th bind uses the n-th of [made] (the last one again after that). */
@@ -19,7 +21,7 @@ class HelperLeaseTest {
         HelperLease<Unit, FakeService>(
             newBinding = {
                 val t = made[minOf(transports.size, made.size - 1)]()
-                synchronized(transports) { transports += t }
+                transports += t
                 HelperBinding(t)
             },
             timeoutMs = timeoutMs,
@@ -29,9 +31,24 @@ class HelperLeaseTest {
 
     private fun answering(name: String): () -> FakeTransport = { FakeTransport(answerOnBind = FakeService(name)) }
 
-    private fun awaitSink(): HelperTransport.Sink<FakeService> {
-        while (synchronized(transports) { transports.firstOrNull()?.sink } == null) Thread.sleep(1)
-        return transports[0].sink!!
+    /** A helper that answers its bind without a service. */
+    private val answeringNull: () -> FakeTransport = {
+        FakeTransport().also { t -> t.afterBind = { t.sink!!.connected(null) } }
+    }
+
+    /** The sink of the [n]-th bind, once that bind has started. */
+    private fun awaitSink(n: Int = 0): HelperTransport.Sink<FakeService> {
+        while (transports.getOrNull(n)?.sink == null) Thread.sleep(1)
+        return transports[n].sink!!
+    }
+
+    /** Waits until [n] users hold or wait for [l]'s helper; fails if they never overlap. */
+    private fun awaitUsers(l: HelperLease<Unit, FakeService>, n: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (l.userCount != n) {
+            assertTrue("never $n users at once", System.nanoTime() < deadline)
+            Thread.sleep(1)
+        }
     }
 
     @Test fun twoAcquiresShareOneBind() {
@@ -89,6 +106,58 @@ class HelperLeaseTest {
         assertSame(new, l.acquire(Unit))
     }
 
+    @Test fun lateReleasesDuringTheNewBindDoNotCountAgainstIt() {
+        val l = lease(answering("a"), { FakeTransport() }, timeoutMs = 5_000)
+        val old = l.acquire(Unit)!!
+        l.acquire(Unit)
+        transports[0].death!!()
+        val pool = Executors.newSingleThreadExecutor()
+        val pending = pool.submit<FakeService?> { l.acquire(Unit) }
+        val sink = awaitSink(1)
+        l.release(old)
+        l.release(old)
+        assertEquals(1, l.userCount)
+        assertEquals(0, transports[1].unbinds.get())
+        val new = FakeService("b")
+        sink.connected(new)
+        assertSame(new, pending.get(5, TimeUnit.SECONDS))
+        assertEquals(1, l.userCount)
+        pool.shutdown()
+    }
+
+    @Test fun aHelperReplacedDuringAnAcquireLeavesTheNewCountAlone() {
+        lateinit var l: HelperLease<Unit, FakeService>
+        var inner: FakeService? = null
+        // The helper answers, dies and is replaced by another user, all before the first acquire is back.
+        val dying = {
+            FakeTransport(answerOnBind = FakeService("a")).also { t ->
+                t.afterBind = { t.death!!(); inner = l.acquire(Unit) }
+            }
+        }
+        l = lease(dying, answering("b"))
+        assertNull(l.acquire(Unit))
+        assertEquals("b", inner!!.name)
+        assertEquals(1, l.userCount)
+        assertEquals(1, failed.size)
+        assertEquals(1, transports[0].unbinds.get())
+        assertEquals(0, transports[1].unbinds.get())
+    }
+
+    @Test fun usersOfAHelperThatDiesAsItAnswersEachDropOnce() {
+        val l = lease({ FakeTransport().also { it.deadAlready = true } }, timeoutMs = 5_000)
+        val pool = Executors.newFixedThreadPool(2)
+        val results = (1..2).map { pool.submit<FakeService?> { l.acquire(Unit) } }
+        val sink = awaitSink()
+        awaitUsers(l, 2)
+        sink.connected(FakeService("a"))
+        results.forEach { assertNull(it.get(5, TimeUnit.SECONDS)) }
+        assertEquals(0, l.userCount)
+        assertEquals(1, transports.size)
+        assertEquals(1, transports[0].unbinds.get())
+        assertEquals(2, failed.size)
+        pool.shutdown()
+    }
+
     @Test fun aDeadHelperIsUnboundByItsLastReleaseWhenNobodyAskedAgain() {
         val l = lease(answering("a"))
         val s = l.acquire(Unit)!!
@@ -109,13 +178,19 @@ class HelperLeaseTest {
         assertEquals(1, failed.size)
     }
 
-    @Test fun aReplacementThatTimesOutLeavesNoUser() {
-        val l = lease(answering("a"), { FakeTransport() }, timeoutMs = 50)
+    @Test fun aReplacementThatTimesOutIsLetGoAndLeavesNoUser() {
+        val l = lease(answering("a"), { FakeTransport() }, answering("c"), timeoutMs = 50)
         val old = l.acquire(Unit)!!
         transports[0].death!!()
         assertNull(l.acquire(Unit))
         l.release(old)
         assertEquals(0, l.userCount)
+        // The rebind that never connected is unbound by the timeout, so the next one starts clean.
+        assertEquals(1, transports[0].unbinds.get())
+        assertEquals(1, transports[1].unbinds.get())
+        assertEquals(1, failed.size)
+        assertEquals("c", l.acquire(Unit)!!.name)
+        assertEquals(3, transports.size)
     }
 
     @Test fun aBindThatThrowsIsNullAndTheNextAcquireBindsAgain() {
@@ -129,7 +204,7 @@ class HelperLeaseTest {
     }
 
     @Test fun anAnswerWithoutServiceIsNullAndTheNextAcquireBindsAgain() {
-        val l = lease({ FakeTransport().also { t -> Thread { while (t.sink == null) Thread.sleep(1); t.sink!!.connected(null) }.start() } }, answering("b"))
+        val l = lease(answeringNull, answering("b"))
         assertNull(l.acquire(Unit))
         assertEquals(0, l.userCount)
         assertEquals("b", l.acquire(Unit)!!.name)
@@ -140,7 +215,7 @@ class HelperLeaseTest {
         val pool = Executors.newFixedThreadPool(3)
         val results = (1..3).map { pool.submit<FakeService?> { l.acquire(Unit) } }
         val sink = awaitSink()
-        while (l.userCount < 3) Thread.sleep(1)
+        awaitUsers(l, 3)
         val helper = FakeService("a")
         sink.connected(helper)
         results.forEach { assertSame(helper, it.get(5, TimeUnit.SECONDS)) }
@@ -151,13 +226,15 @@ class HelperLeaseTest {
     }
 
     @Test fun concurrentAcquiresThatTimeOutUnbindOnce() {
-        val l = lease({ FakeTransport() }, timeoutMs = 100)
+        val l = lease({ FakeTransport() }, timeoutMs = 500)
         val pool = Executors.newFixedThreadPool(2)
         val results = (1..2).map { pool.submit<FakeService?> { l.acquire(Unit) } }
+        awaitUsers(l, 2)
         results.forEach { assertNull(it.get(5, TimeUnit.SECONDS)) }
         assertEquals(0, l.userCount)
-        // One bind when they overlapped, two when the first had gone already: each is unbound once.
-        transports.forEach { assertEquals(1, it.unbinds.get()) }
+        assertEquals(1, transports.size)
+        assertEquals(1, transports[0].unbinds.get())
+        assertEquals(2, failed.size)
         pool.shutdown()
     }
 

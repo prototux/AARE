@@ -12,12 +12,15 @@ internal class FakeTransport(private val answerOnBind: FakeService? = null, priv
     val unwatches = AtomicInteger()
     var deadAlready = false
     var death: (() -> Unit)? = null
+    /** Runs at the end of a bind that didn't throw, on the binding thread. */
+    var afterBind: (() -> Unit)? = null
 
     override fun bind(sink: HelperTransport.Sink<FakeService>) {
         binds.incrementAndGet()
         if (throwOnBind) throw IllegalStateException("no Shizuku")
         this.sink = sink
         answerOnBind?.let(sink::connected)
+        afterBind?.invoke()
     }
 
     override fun watch(service: FakeService, onDeath: () -> Unit): (() -> Unit)? {

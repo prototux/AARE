@@ -6,8 +6,9 @@ package net.prototux.aare.privileged
  * they fail over on their own, and their late releases no longer count.
  *
  * [A] is what a bind needs (a Context); [newBinding] makes the binding for one helper,
- * [available] says whether the helper may be started at all, [onFailed] is told of a binding that
- * gave no helper, for the log.
+ * [available] says whether the helper may be started at all. [onFailed] is told, for the log, of
+ * each acquire its binding gave no helper: it didn't start or answer in time, or it started and
+ * went (died, or was replaced) before it could be handed out.
  */
 class HelperLease<A, T : Any>(
     private val newBinding: (A) -> HelperBinding<T>,
@@ -32,8 +33,7 @@ class HelperLease<A, T : Any>(
     fun acquire(arg: A): T? {
         if (!available(arg)) return null
         val b = synchronized(lock) {
-            users++
-            liveBinding() ?: replaceBinding(arg)
+            liveBinding()?.also { users++ } ?: replaceBinding(arg)
         }
         val s = b.connect(timeoutMs)
         if (s != null && handOut(b, s)) return s
@@ -51,7 +51,10 @@ class HelperLease<A, T : Any>(
         it.currentState == HelperBinding.State.DEAD || it.currentState == HelperBinding.State.RELEASED
     }
 
-    /** Gone (it died, or never started): its users fail over, and their releases no longer count. */
+    /**
+     * Gone (it died, or never started): its users fail over, and their releases no longer count.
+     * The caller is the new binding's first user.
+     */
     private fun replaceBinding(arg: A): HelperBinding<T> {
         binding?.release()
         service = null
