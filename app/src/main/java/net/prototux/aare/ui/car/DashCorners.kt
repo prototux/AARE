@@ -24,6 +24,13 @@ internal fun cardShape(cornerDp: Int?, themeRadius: Dp): Shape = when {
 internal val LocalCardShape = staticCompositionLocalOf<Shape?> { null }
 
 /**
+ * Inside a [Card], the card's shape: for content that fills the card and draws its own focus ring
+ * (a hosted app's map), so the ring follows the card's corners instead of being cut off by them.
+ * A square everywhere else.
+ */
+internal val LocalCardOutline = staticCompositionLocalOf<Shape> { androidx.compose.ui.graphics.RectangleShape }
+
+/**
  * How far a card's content keeps from its edges so the corners don't cut into it: a corner of
  * radius r runs r × (1 − 1/√2) ≈ 0.29 r in from each edge at 45°, and 0.4 r leaves the text some
  * room beyond the curve. [DASH_CORNER_ROUND] is half the card's shorter side ([widthDp] ×
