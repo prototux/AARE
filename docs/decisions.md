@@ -1834,6 +1834,37 @@ second `onAppCreate`, and the old binder's death ended the new session.
 - Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
   before every new connect. Not verified on a phone.
 
+## Car apps: what a session is told, as pure rules
+
+`CarAppConnection` decided what to tell a hosted app and told it in the same lines: the order of
+the lifecycle and surface calls could only be checked on a phone. The decisions are now functions
+in `host/CarAppSessionRules.kt` (pure, JVM-tested in `CarAppSessionRulesTest`, written from the
+connection's behaviour before it was rewired) that return the steps in order; the connection asks,
+then runs them. The calls to the app, their order and their thread (main) are unchanged.
+
+- **Shown or hidden** (`visibilityCalls`): shown is start, resume, then the surface it holds;
+  hidden is pause, stop, with "surface gone" first for an app listed in
+  `AppQuirks.SURFACE_GONE_WHEN_HIDDEN`, once per surface.
+- **A surface arrives** (`surfaceCalls`): another owner's surface is released first; the same
+  owner's at another size is destroyed before the new one is sent; a hidden app already told its
+  surface is gone keeps the new one until it is shown, and no destroy goes out for the old one; the
+  resize check is scheduled for apps that size their map once, at every surface.
+- **A new map size** (`resizeRestart`): a new session only when the app is ready and the size
+  differs from its session's first.
+- **The app died** (`afterDeath`): ignored when idle or failed; on screen, three reconnects, after
+  1, 2 and 3 s, then given up; the count starts afresh after 60 s up; off screen nothing is counted.
+- The connection keeps its state, its threading and its host binders, and the checks that need a
+  live object (is there a surface callback to call). A step that only changes state (`KEEP_NEW`,
+  `HOLD_UNTIL_SHOWN`) is in the list because its place among the calls matters.
+- Rejected: a full state machine for the session. The four decisions don't share enough state to
+  pay for one, and the handshake and the reply gate already have their own.
+- Not covered: the tests check the steps the rules return, not that the connection runs them; that
+  part is a `when` per step, compiled, not tested. `setVisible`'s own choice (connect again when
+  opened after a stop) stays in the connection. Not verified on a phone.
+- Left for a later step: `MapSizedOnceTest` and `RetriesAfterCrashTest` still test
+  `mapNeedsNewSession` and `retriesAfterCrash`, which now live in `CarAppSessionRules.kt`; they
+  were left untouched here and can be folded into `CarAppSessionRulesTest`.
+
 ## One lease for the shared audio helper, Shizuku or root
 
 The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with

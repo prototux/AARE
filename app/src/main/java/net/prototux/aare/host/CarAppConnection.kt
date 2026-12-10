@@ -275,28 +275,33 @@ class CarAppConnection(
     private var surfaceGoneSent = false
 
     fun surfaceAvailable(owner: Any, s: Surface, width: Int, height: Int, dpi: Int) {
-        // Hidden and told its surface is gone: keep the new one for when it's shown (applyVisibility).
-        val hiddenGone = surfaceGoneSent
-        surfaceOwner?.takeIf { it !== owner }?.let { surfaceDestroyed(it) }
-        // The same surface at a new size (the map area resized: a card opened, the dashboard's map
-        // card going full screen). Apps that render through a VirtualDisplay of their own size it
-        // once, when the surface comes, and never follow a second onSurfaceAvailable: their map
-        // froze. Telling them the old surface is gone first makes them build it afresh.
         val previous = surface
-        if (surfaceOwner === owner && previous != null && !surfaceGoneSent &&
-            (previous.width != width || previous.height != height || previous.dpi != dpi)) {
-            surfaceCallback?.let { cb -> call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(previous), it) } }
+        val holder = when {
+            surfaceOwner == null -> SurfaceHolder.NONE
+            surfaceOwner === owner -> SurfaceHolder.SAME_OWNER
+            else -> SurfaceHolder.OTHER_OWNER
         }
-        surfaceOwner = owner
-        surface = SurfaceContainer(s, width, height, dpi)
-        if (hiddenGone) surfaceGoneSent = true else sendSurface()
-        // Once the size settles (a divider dragged sends many): a split pane resized live would restart it at every step.
         // The catalog's version, not a fresh read: this runs at every surface, and a stale one only restarts an updated app until the next scan.
-        if (TemplateQuirks.mapSizedOnce(info.packageName, info.versionCode)) {
-            main.removeCallbacks(restartForSize)
-            main.postDelayed(restartForSize, RESIZE_SETTLE_MS)
+        val sizedOnce = TemplateQuirks.mapSizedOnce(info.packageName, info.versionCode)
+        for (step in surfaceCalls(holder, previous?.size(), SurfaceSize(width, height, dpi), surfaceGoneSent, sizedOnce)) when (step) {
+            SurfaceCall.RELEASE_OTHER_OWNER -> surfaceOwner?.let { surfaceDestroyed(it) }
+            // The same surface at a new size (the map area resized: a card opened, the dashboard's map
+            // card going full screen): gone first, so an app that sizes its renderer once per surface builds it afresh.
+            // (The rule only gives this step with a previous surface.)
+            SurfaceCall.DESTROY_OLD -> if (previous != null) surfaceCallback?.let { cb -> call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(previous), it) } }
+            SurfaceCall.KEEP_NEW -> { surfaceOwner = owner; surface = SurfaceContainer(s, width, height, dpi) }
+            SurfaceCall.SEND_NEW -> sendSurface()
+            // Hidden and told its surface is gone: the new one is sent when it's shown (applyVisibility).
+            SurfaceCall.HOLD_UNTIL_SHOWN -> surfaceGoneSent = true
+            // Once the size settles (a divider dragged sends many): a split pane resized live would restart it at every step.
+            SurfaceCall.RESIZE_CHECK -> {
+                main.removeCallbacks(restartForSize)
+                main.postDelayed(restartForSize, RESIZE_SETTLE_MS)
+            }
         }
     }
+
+    private fun SurfaceContainer.size() = SurfaceSize(width, height, dpi)
 
     /**
      * An app that sizes its map once per session ([TemplateQuirks.mapSizedOnce]) got a surface of
@@ -305,7 +310,7 @@ class CarAppConnection(
     private fun restartIfResized() {
         val now = surface ?: return
         val first = sessionSurfaceSize ?: return
-        if (status != Status.READY || !mapNeedsNewSession(first, SurfaceSize(now.width, now.height, now.dpi))) return
+        if (!resizeRestart(status, first, now.size())) return
         Log.i(TAG, "${info.packageName}: map surface now ${now.width}x${now.height}, was ${first.width}x${first.height}: restarting its session")
         DiagLog.add("car apps: ${info.packageName} restarted for a quirk (${TemplateQuirks.MAP_SIZED_ONCE_NAME})")
         if (navigating) { navigating = false; trip = null; env.navigationEnded(this) }
@@ -358,7 +363,7 @@ class CarAppConnection(
         val container = surface ?: return
         call("onSurfaceAvailable") { cb.onSurfaceAvailable(Bundleable.create(container), it) }
         surfaceGoneSent = false
-        if (sessionSurfaceSize == null) sessionSurfaceSize = SurfaceSize(container.width, container.height, container.dpi)
+        if (sessionSurfaceSize == null) sessionSurfaceSize = container.size()
         visibleArea?.let { r -> call("onVisibleAreaChanged") { cb.onVisibleAreaChanged(r, it) } }
         stableArea?.let { r -> call("onStableAreaChanged") { cb.onStableAreaChanged(r, it) } }
     }
@@ -468,24 +473,25 @@ class CarAppConnection(
 
     private fun applyVisibility() {
         val app = carApp ?: return
-        if (visible && !started) {
-            started = true
-            call("onAppStart") { app.onAppStart(it) }
-            call("onAppResume") { app.onAppResume(it) }
-            surface?.let { sendSurface() }
-        } else if (!visible && started) {
-            started = false
+        val show = visible
+        val container = surface
+        val cb = surfaceCallback
+        val calls = visibilityCalls(show, started, container != null, cb != null, surfaceGoneSent, info.packageName in AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
+        if (calls.isEmpty()) return
+        started = show
+        for (step in calls) when (step) {
+            VisibilityCall.START -> call("onAppStart") { app.onAppStart(it) }
+            VisibilityCall.RESUME -> call("onAppResume") { app.onAppResume(it) }
+            VisibilityCall.SEND_SURFACE -> sendSurface()
             // Apps that tear down their renderer on stop ignore the same surface offered again and
             // stay blank: tell them it's gone before they stop, so it comes back as a new
-            // onSurfaceAvailable when they start again.
-            val container = surface
-            val cb = surfaceCallback
-            if (container != null && cb != null && !surfaceGoneSent && info.packageName in AppQuirks.SURFACE_GONE_WHEN_HIDDEN) {
+            // onSurfaceAvailable when they start again. (The rule only gives this step with a surface and a callback.)
+            VisibilityCall.SURFACE_GONE -> if (container != null && cb != null) {
                 surfaceGoneSent = true
                 call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(container), it) }
             }
-            call("onAppPause") { app.onAppPause(it) }
-            call("onAppStop") { app.onAppStop(it) }
+            VisibilityCall.PAUSE -> call("onAppPause") { app.onAppPause(it) }
+            VisibilityCall.STOP -> call("onAppStop") { app.onAppStop(it) }
         }
     }
 
@@ -501,7 +507,8 @@ class CarAppConnection(
 
     private fun onAppDied() {
         // FAILED: this death was handled already (the death recipient and the disconnect both report one crash).
-        if (status == Status.IDLE || status == Status.FAILED) return
+        val diedIn = status
+        if (deathIgnored(diedIn)) return
         Log.w(TAG, "${info.packageName} died or unbound")
         DiagLog.add("car apps: ${info.packageName} stopped (it died or was unbound)")
         // It won't send navigationEnded any more: don't leave its trip on the dashboard and cluster.
@@ -516,11 +523,22 @@ class CarAppConnection(
         // starts afresh only after a while up: an app that crashes right after it starts (Blitzer.de with
         // the phone's location off) would otherwise come back forever.
         // Never up since the last crash: no time up at all.
-        retries = retriesAfterCrash(retries, if (readyAt == 0L) 0L else android.os.SystemClock.elapsedRealtime() - readyAt)
+        val next = afterDeath(diedIn, visible, retries, if (readyAt == 0L) 0L else android.os.SystemClock.elapsedRealtime() - readyAt)
         readyAt = 0L
-        if (visible && retries++ < 3) main.postDelayed({ if (visible && status == Status.FAILED) connect() }, 1_000L * retries)
-        // Given up: say so, so the driver knows the app is the trouble, not the car screen.
-        else if (visible) error = context.getString(R.string.carapp_error_stopped_repeatedly, info.label)
+        when (next) {
+            // Can't happen here: deathIgnored returned above, before the teardown.
+            AfterDeath.Ignored -> Unit
+            is AfterDeath.StayStopped -> retries = next.retries
+            is AfterDeath.Reconnect -> {
+                retries = next.retries
+                main.postDelayed({ if (visible && status == Status.FAILED) connect() }, next.delayMs)
+            }
+            // Given up: say so, so the driver knows the app is the trouble, not the car screen.
+            is AfterDeath.GiveUp -> {
+                retries = next.retries
+                error = context.getString(R.string.carapp_error_stopped_repeatedly, info.label)
+            }
+        }
     }
 
     /** [message] is shown on the car screen; [reason] goes to the log, without the app's own text. */
@@ -886,12 +904,6 @@ class CarAppConnection(
     }
 }
 
-/** How long an app must have been up for a crash to start the reconnect count afresh. */
-internal const val STABLE_MS = 60_000L
-
-/** The reconnects already used before this crash: none once it ran [STABLE_MS] since it came up. */
-internal fun retriesAfterCrash(retries: Int, upMs: Long) = if (upMs >= STABLE_MS) 0 else retries
-
 /**
  * Whether [new] keeps [old]'s header title, for an app whose MapTemplate header title tells its
  * screens apart ([TemplateQuirks.mapHeaderStartsScreen]). Any other pair of templates does.
@@ -903,12 +915,6 @@ internal fun keepsMapHeader(old: Template?, new: Template?): Boolean =
 /** Same title, or both without a header (a header and none differ, whatever its title). */
 internal fun sameHeaderTitle(a: Header?, b: Header?): Boolean =
     if (a == null || b == null) a == null && b == null else a.title == b.title
-
-/** A map surface's size, as the app is told it. */
-internal data class SurfaceSize(val width: Int, val height: Int, val dpi: Int)
-
-/** Whether an app that sizes its map once, from its session's first surface ([first]), needs a new session for [now]. */
-internal fun mapNeedsNewSession(first: SurfaceSize, now: SurfaceSize): Boolean = first != now
 
 /**
  * Whether a failed start says the app only accepts Google's host: its host validator refused ours.
