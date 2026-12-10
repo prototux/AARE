@@ -170,6 +170,8 @@ object SettingsBackup {
      */
     val NOT_BACKED_UP: Set<String> = setOf(
         "defaults_settled", // whether this install's defaults were set up
+        "record_car_screen", // a developer switch for one session's demo, not a setting to carry over
+        "capture_folder", // access to a folder on this phone, granted to this install only
         "instance_id", // this install's identity
         "requested_permissions", // what this phone was already asked for
         "phone_bt_address", // this phone's own Bluetooth address

@@ -155,6 +155,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("constant_bitrate_video", false)
         set(v) = prefs.edit { putBoolean("constant_bitrate_video", v) }
 
+    /** Save the car screen's video to an MP4 while connected (CarScreenRecorder), in AARE's folder or the one picked (CaptureFolder). Switched off when the car disconnects. */
+    var recordCarScreen: Boolean
+        get() = prefs.getBoolean("record_car_screen", false)
+        set(v) = prefs.edit { putBoolean("record_car_screen", v) }
+
+    /** Document-tree URI the user picked for car screenshots and recordings (CaptureFolder), or null for AARE's folder. */
+    var captureFolder: String?
+        get() = prefs.getString("capture_folder", null)
+        set(v) = prefs.edit { if (v == null) remove("capture_folder") else putString("capture_folder", v) }
+
     /**
      * Apply the fixes AARE ships for specific head units (the built-in vehicles.json rules marked
      * `optIn`: no wireless, video size, mixed navigation voice, EV fuel type, pixel aspect, "Exit to
