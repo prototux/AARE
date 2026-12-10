@@ -82,30 +82,33 @@ class LaunchHostService : ILaunchHost.Stub {
         keepDisplayAwake: Boolean,
     ): Int {
         stop()
-        val ctx = callerContext() ?: return -1
-        if (!mayLaunch(ctx, packageName)) return -1
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return -1
+        val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
+        if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
+        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height)
         keyboard(displayId, keyboardInCar)
         if (keepDisplayAwake) enableKeepAwakeFallback(ctx, displayId)
         if (!launch(ctx, packageName, displayId)) {
+            // No empty display, which the car would show as a black screen: the caller says why instead.
             Log.w(TAG, "created display ${displayId} but could not launch $packageName on it")
+            stop()
+            return LaunchCode.NOT_STARTED
         }
         return displayId
     }
 
     override fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, packageName: String): Int {
         stop()
-        val ctx = callerContext() ?: return -1
-        if (!mayLaunch(ctx, packageName)) return -1
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return -1
+        val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
+        if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
+        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height)
         keyboard(displayId, keyboardInCar)
         if (!launchAssistant(ctx, packageName, displayId)) {
-            // Unlike start(), no empty display: the caller opens the assistant on the phone instead.
+            // No empty display: the caller opens the assistant on the phone instead.
             Log.w(TAG, "created display $displayId but could not open $packageName's assistant on it")
             stop()
-            return -1
+            return LaunchCode.NOT_STARTED
         }
         return displayId
     }
