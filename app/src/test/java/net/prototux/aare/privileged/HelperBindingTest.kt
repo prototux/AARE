@@ -4,6 +4,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import net.prototux.aare.launch.AppLauncher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -184,5 +185,21 @@ class HelperBindingTest {
         assertNull(second.current)
         assertEquals(HelperBinding.State.DEAD, second.currentState)
         assertEquals(1, deaths.get())
+    }
+
+    @Test fun aLauncherReleasedLeavesAnotherAppsBound() {
+        val services = FakeUserServices()
+        val deaths = AtomicInteger()
+        fun binding(key: String) = HelperBinding(services.transport(AppLauncher.helperName(key))) { deaths.incrementAndGet() }
+        val first = binding(AppLauncher.appKey("a.b_c"))
+        val second = binding(AppLauncher.appKey("a_b.c"))
+        val video = binding(AppLauncher.videoKey("a.b_c"))
+        val helpers = listOf(first, second, video).map { it.connect(1_000) }
+        assertEquals(3, helpers.toSet().size)
+        first.release()
+        assertSame(helpers[1], second.current)
+        assertEquals(HelperBinding.State.BOUND, second.currentState)
+        assertSame(helpers[2], video.current)
+        assertEquals(0, deaths.get())
     }
 }

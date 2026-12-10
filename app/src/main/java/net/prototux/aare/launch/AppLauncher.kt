@@ -3,6 +3,7 @@ package net.prototux.aare.launch
 import android.content.Context
 import android.util.Log
 import android.view.Surface
+import java.security.MessageDigest
 import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.HelperTransport
 import net.prototux.aare.privileged.Privileged
@@ -16,16 +17,18 @@ import net.prototux.aare.root.RootHandover
  * a broadcast only this start's token opens, see [RootHandover]). One instance per launched app.
  *
  * One helper per [key]: Shizuku tells user services apart by their tag only, so two launchers with
- * the same key would share one helper, its display, and its end when one releases it. Hence
- * [KEY_ASSISTANT] for the assistant bar, which can open over a launched app, and [KEY_COMMAND] for
- * the one-off fixed commands ([command]).
+ * the same key would share one helper, its display, and its end when one releases it. Hence a key
+ * per launched app ([appKey]) and per media app's video ([videoKey]), as two of their screens are
+ * live at once when the car goes from one to the other; [KEY_ASSISTANT] for the assistant bar,
+ * which can open over a launched app, and [KEY_COMMAND] for the one-off fixed commands ([command]).
+ * Root starts a process per launcher whatever the key.
  *
  * [onDeath] is called (on a binder thread) when the helper dies while connected, not after
  * [release]: the display is gone and every call fails. [connect] again starts a new one.
  *
  * [connect] blocks and must run off the main thread.
  */
-class AppLauncher(private val context: Context, private val key: String = KEY_APP, private val onDeath: () -> Unit = {}) {
+class AppLauncher(private val context: Context, private val key: String, private val onDeath: () -> Unit = {}) {
     private val lock = Any()
     /** The current binding; a new one for each connect after a release or a death. */
     @Volatile private var binding: HelperBinding<ILaunchHost>? = null
@@ -51,7 +54,8 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
 
     private fun newBinding(): HelperBinding<ILaunchHost> {
         val transport: HelperTransport<ILaunchHost> = if (Privileged.now(context).launcherShizuku) {
-            ShizukuHelper(ShizukuHelper.args(context, LaunchHostService::class.java, helperName(key), tag = key), ILaunchHost.Stub::asInterface, remove = true)
+            val name = helperName(key)
+            ShizukuHelper(ShizukuHelper.args(context, LaunchHostService::class.java, name, tag = name), ILaunchHost.Stub::asInterface, remove = true)
         } else {
             RootHelper(context, LaunchMain::class.java.name, LaunchMain.ACTION_HOST, listOf(context.packageName), ILaunchHost.Stub::asInterface)
         }
@@ -114,14 +118,17 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
 
     companion object {
         private const val TAG = "AareAppLauncher"
-        /** The launched apps' helper. */
-        const val KEY_APP = "launch"
         /** The assistant bar's: it opens over a launched app, whose display a shared helper would close. */
         const val KEY_ASSISTANT = "assistant"
         /** The phone location switch's. */
         const val KEY_LOCATION = "location"
         /** The one-off fixed commands' ([command]): never a helper that hosts a display. */
         const val KEY_COMMAND = "command"
+
+        /** The key of the launched app [pkg]'s helper. */
+        fun appKey(pkg: String) = "launch:$pkg"
+        /** The key of the helper that shows the media app [pkg]'s video: not its launched screen's, which can be open beside it. */
+        fun videoKey(pkg: String) = "video:$pkg"
 
         /** One fixed command at a time: two would share the [KEY_COMMAND] helper, and the first release would end it. */
         private val commandLock = Any()
@@ -147,7 +154,26 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
 
         /** Hides [pkg]'s voice session (when it is the active voice service's) through [command]. */
         fun hideVoiceSession(context: Context, pkg: String): Boolean = command(context) { it.hideVoiceSession(pkg) }
-        /** A process name suffix for the helper of [key]: letters, digits and underscores only. */
-        internal fun helperName(key: String) = key.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")
+
+        /** The longest part of a key kept readable in [helperName]; the hash tells longer ones apart. */
+        private const val NAME_LENGTH = 64
+
+        /**
+         * The name of [key]'s helper, as its Shizuku tag and its process name's suffix: letters,
+         * digits and underscores only. A key that is already one is its own name. Any other gets
+         * a short hash of the whole key after it, as replacing alone would give a.b_c and a_b.c
+         * one name, and so one helper.
+         */
+        internal fun helperName(key: String): String {
+            val plain = key.map { if (it.isPlain()) it else '_' }.joinToString("")
+            if (plain == key && key.length <= NAME_LENGTH) return key
+            return plain.take(NAME_LENGTH) + "_" + shortHash(key)
+        }
+
+        private fun Char.isPlain() = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_'
+
+        /** The same at each run, so an app keeps its helper's name. */
+        private fun shortHash(text: String): String =
+            MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).take(4).joinToString("") { "%02x".format(it) }
     }
 }
