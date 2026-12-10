@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +73,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -80,6 +83,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
@@ -608,9 +614,12 @@ internal fun Dashboard(
             ?.let { dashSpacing(it.gapDp, it.marginDp, gutter.value) } ?: dashSpacing(null, null, gutter.value)
         val cw = spacing.width(w)
         val ch = spacing.height(h)
-        // The corners of the layout shown (null: the theme's), which each card can override.
-        val layoutCorner = if (editor != null) editor.active?.cornerDp
-            else saved?.layoutId?.let { id -> state.dashLayouts.forHeadUnit(key!!).layouts.firstOrNull { it.id == id }?.cornerDp }
+        // The corners and background of the layout shown (null: the theme's), which each card can override.
+        val shownLayout = if (editor != null) editor.active
+            else saved?.layoutId?.let { id -> state.dashLayouts.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
+        val layoutCorner = shownLayout?.cornerDp
+        val layoutColor = shownLayout?.cardColorArgb
+        val layoutImage = shownLayout?.cardImageId
         val themeRadius = LocalCarDimens.current.cardRadius
         // A card set to hide when empty that always shows a little (the phone, between calls) shrinks to a strip
         // instead. Not in the editor, which shows every card at its size.
@@ -632,21 +641,34 @@ internal fun Dashboard(
             // card keeps the navigation app's surface.
             geometry.leaves.forEachIndexed { i, (leaf, rect) ->
                 key(leaf.id) {
-                    val placed = DashRect(rect.left + ox, rect.top + oy, rect.width, rect.height)
+                    // The card's own padding shrinks it inside its slot.
+                    val card = rect.padded(leaf.padDp)
+                    val placed = DashRect(card.left + ox, card.top + oy, card.width, card.height)
                     Box(Modifier.snapTo(placed).editorDrag(editor, leaf.id)) {
                         val corner = resolveCardCorner(leaf.cornerDp, layoutCorner)
+                        val takesColor = cardTakesColor(leaf.cardId)
+                        val image = rememberCardImage(resolveCardImage(leaf.imageId, layoutImage)?.takeIf { takesColor })
+                        val color = if (!takesColor) null else
+                            resolveCardTint(leaf.colorArgb, layoutColor, ownImage = leaf.imageId?.let(::validCardImageId) == true, hasImage = image != null)
                         CompositionLocalProvider(
                             LocalDashEditing provides (editor != null),
                             LocalDashFit provides fit,
                             LocalCardShape provides cardShape(corner, themeRadius),
-                            LocalCardInset provides cardInsets(corner, rect.width, rect.height),
+                            // A picture is shaded by the card's colour, or enough for its text to read.
+                            LocalCardColor provides color,
+                            LocalCardImage provides image,
+                            LocalCardChannel provides leaf.channel,
+                            LocalCardBars provides leaf.barColors,
+                            LocalCardBorder provides leaf.borderArgb?.takeIf { leaf.borderDp > 0 }?.let { CardBorder(Color(it), leaf.borderDp.dp) },
+                            LocalCardArt provides (if (leaf.showArt && cardTakesArt(leaf.cardId)) leaf.artOpacity / 100f else 0f),
+                            LocalCardInset provides cardInsets(corner, card.width, card.height),
                         ) {
                             // A strip too low for the full card (a small screen's second card) gets the compact one.
-                            val compact = if (fit) rect.height < 140f else strip && leaf.id != big
+                            val compact = if (fit) card.height < 140f else strip && leaf.id != big
                             if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
                             else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
                         }
-                        if (editor != null) EditorVeil(editor, leaf, i, rect, geometry)
+                        if (editor != null) EditorVeil(editor, leaf, i, card, geometry)
                     }
                 }
             }
@@ -757,13 +779,33 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     // On the dashboard, the card's corners as set in its layout (the theme's unless changed).
     val shape = LocalCardShape.current ?: RoundedCornerShape(r)
     val border = LocalCarTheme.current.cardBorder
+    // A background of its own (the layout editor's): the theme's surfaces and text follow it (cardScheme).
+    val own = LocalCardColor.current
+    val image = LocalCardImage.current
+    val ownBorder = LocalCardBorder.current
+    val picture = remember(image) { image?.let(::BitmapPainter) }
     Box(
         modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .let { if (border > 0.dp) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
-            .carClickable(shape, onClick = onClick),
-    ) { CompositionLocalProvider(LocalCardShape provides null) { content() } }
+            .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
+            .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
+            .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
+            .carClickable(shape, onClick = onClick)
+            .drawWithContent {
+                drawContent()
+                // Its own line, over the content and under the focus ring (half the stroke is clipped off).
+                if (ownBorder != null) drawOutline(shape.createOutline(size, layoutDirection, this), ownBorder.color, style = Stroke(ownBorder.width.toPx() * 2))
+            },
+    ) {
+        CompositionLocalProvider(LocalCardShape provides null, LocalCardColor provides null, LocalCardImage provides null, LocalCardBorder provides null) {
+            // One branch either way, so dragging the opacity doesn't re-create the card's content.
+            val scheme = MaterialTheme.colorScheme
+            val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }
+            MaterialTheme(colorScheme = cardScheme) {
+                CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { content() }
+            }
+        }
+    }
 }
 
 @Composable

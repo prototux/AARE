@@ -1218,7 +1218,7 @@ private fun saveWallpaper(context: android.content.Context, uri: Uri): Boolean {
  * Decodes [uri] upright (cameras store portrait photos sideways with an EXIF orientation tag) and
  * already scaled down towards [maxPx], so a 200 MP photo is never decoded at full size.
  */
-private fun decodeWallpaper(context: android.content.Context, uri: Uri, maxPx: Int): Bitmap {
+internal fun decodeWallpaper(context: android.content.Context, uri: Uri, maxPx: Int): Bitmap {
     val resolver = context.contentResolver
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         // ImageDecoder applies the EXIF orientation itself.

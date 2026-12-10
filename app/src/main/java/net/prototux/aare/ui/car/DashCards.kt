@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,8 +83,8 @@ import java.util.Locale
 internal class DashCardHooks(
     /** The navigation app's own icon (a maneuver arrow) at this size in px, from that app's package. */
     val icon: (CarIcon, Int, String?) -> ImageBitmap? = { _, _, _ -> null },
-    /** The visualizer, filling the modifier, while music plays. */
-    val visualizer: @Composable (Modifier) -> Unit = {},
+    /** The visualizer for the visualizer card: one channel or both mixed, and its bar colours (null: the app's). */
+    val visualizer: @Composable (Modifier, net.prototux.aare.audio.Mix, String?) -> Unit = { _, _, _ -> },
 )
 
 internal val LocalDashCardHooks = staticCompositionLocalOf { DashCardHooks() }
@@ -383,7 +384,11 @@ internal fun VisualizerCard(state: CarUiState, actions: CarActions, modifier: Mo
     val media = state.app(state.nowPlaying?.appId ?: state.activeMediaAppId)
     // A tap opens the full-screen visualizer in the player, or the player where that isn't allowed.
     Card(modifier, onClick = media?.let { { actions.openVisualizer(it) } }) {
-        LocalDashCardHooks.current.visualizer(Modifier.fillMaxSize().padding(12.dp))
+        // The art over the card's background and under the bars, as strong as set in the layout editor.
+        val artAlpha = LocalCardArt.current
+        val art = state.nowPlaying?.art?.takeIf { artAlpha > 0f }
+        if (art != null) Image(remember(art) { art.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = artAlpha)
+        LocalDashCardHooks.current.visualizer(Modifier.fillMaxSize().padding(12.dp), LocalCardChannel.current, LocalCardBars.current)
         // What's playing, small, so the card says what it is between songs and in quiet parts.
         state.nowPlaying?.let { np ->
             Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.TopStart) {

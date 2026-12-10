@@ -1266,7 +1266,9 @@ class CarRuntime(
         val baseDensity = LocalDensity.current
         // No bars while driving (the sound tap is let go too).
         val dashCardHooks = androidx.compose.runtime.remember {
-            DashCardHooks(icon = icons::load, visualizer = { mod -> if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true) })
+            DashCardHooks(icon = icons::load, visualizer = { mod, channel, bars ->
+                if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true, channel = channel, bars = bars)
+            })
         }
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         CompositionLocalProvider(
