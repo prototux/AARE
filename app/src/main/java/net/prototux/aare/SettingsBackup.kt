@@ -163,6 +163,7 @@ object SettingsBackup {
         "developer_log_privacy", // the developer log's privacy filter: switched off by hand only, like developer_mode on
         "home_actions", // home-automation entities: personal, and tied to the servers that stay out
         "jellyfin_server", "jellyfin_user_id", "jellyfin_user_name", "jellyfin_token", // Jellyfin server address and sign-in credentials
+        "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too
         "update_latest_version", "update_latest_url", "update_last_check_ms", "update_dismissed_version",
         "cert_index", "cert_update_last_check_ms", "cert_expiry_notified", "cert_expiry_dismissed",
         "old_android_notice_dismissed",
