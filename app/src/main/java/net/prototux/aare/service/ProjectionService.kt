@@ -119,7 +119,7 @@ class ProjectionService : Service() {
     private var usbPermissionReceiver: BroadcastReceiver? = null
     /**
      * The running session, or the last one once it ended: its kind, so a certificate download can
-     * reconnect wireless (not USB), and when it started, so a link that worked for a while gets a
+     * reconnect wireless (not USB, not the head unit server), and when it started, so a link that worked for a while gets a
      * fresh retry budget.
      */
     private var sessionInfo: SessionInfo? = null
@@ -1014,7 +1014,7 @@ class ProjectionService : Service() {
                     certDownloadPrompted = false
                     CertificateUpdates.refresh(this@ProjectionService)
                     val address = lastWirelessAddress
-                    if (sessionInfo?.kind?.wireless == true && address != null && session == null) {
+                    if (reconnectsAfterCertificateDownload(sessionInfo?.kind, settings.wireless) && address != null && session == null) {
                         // Wireless can reconnect itself over the still-bonded Bluetooth link.
                         certNotice(getString(R.string.notif_cert_download_ready_title),
                             getString(R.string.notif_cert_download_reconnecting), retry = false)

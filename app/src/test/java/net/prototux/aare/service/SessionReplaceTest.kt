@@ -52,4 +52,19 @@ class SessionReplaceTest {
     fun beforeAnySessionTheOldLinkCountsAsUsbAsTheUnsetBooleanDid() {
         assertTrue(replacesSession(LinkKind.USB, null, oldReachedHeadUnit = false, oldAgeMs = 4_000))
     }
+
+    @Test
+    fun aCertificateDownloadReconnectsOnlyAfterAWirelessSessionWithWirelessOn() {
+        assertTrue(reconnectsAfterCertificateDownload(LinkKind.WIRELESS, wirelessOn = true))
+        assertFalse(reconnectsAfterCertificateDownload(LinkKind.WIRELESS, wirelessOn = false))
+        assertFalse(reconnectsAfterCertificateDownload(LinkKind.USB, wirelessOn = true))
+        assertFalse(reconnectsAfterCertificateDownload(null, wirelessOn = true))
+    }
+
+    @Test
+    fun theHeadUnitServerIsNeverAWirelessReconnectCandidate() {
+        for (wirelessOn in listOf(false, true)) assertFalse(reconnectsAfterCertificateDownload(LinkKind.HEAD_UNIT_SERVER, wirelessOn))
+        // Its Bluetooth is not watched either, which is what starts the reconnect after a dropped link.
+        assertFalse(LinkKind.HEAD_UNIT_SERVER.watchesBluetooth("tcp") { false })
+    }
 }

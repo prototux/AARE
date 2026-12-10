@@ -51,3 +51,12 @@ internal data class SessionInfo(
 /** [replacesSession] for two links: only USB replaces, and only USB is replaced. */
 internal fun replacesSession(new: LinkKind, old: LinkKind?, oldReachedHeadUnit: Boolean, oldAgeMs: Long): Boolean =
     replacesSession(new.wireless, old?.wireless == true, oldReachedHeadUnit, oldAgeMs)
+
+/**
+ * Whether a downloaded certificate is tried at once by connecting again, when the last session was
+ * a [last] link: only a wireless one, which can be dialled again over the still-bonded Bluetooth
+ * link, and only while wireless is on. After a head unit server session the wireless address at
+ * hand is an older session's, and USB waits for the user to plug in again.
+ */
+internal fun reconnectsAfterCertificateDownload(last: LinkKind?, wirelessOn: Boolean): Boolean =
+    last == LinkKind.WIRELESS && wirelessOn
