@@ -59,12 +59,13 @@ import net.prototux.aare.cert.CertificateDownload
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.cert.CertificateUpdates
 import net.prototux.aare.media.MediaHub
+import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.transport.LocalSocketTransport
 import net.prototux.aare.transport.TcpServer
 import net.prototux.aare.transport.UsbAccessoryTransport
 import net.prototux.aare.transport.UsbPeerKey
 import net.prototux.aare.transport.UsbReattach
-import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.ShellWifi
@@ -162,6 +163,7 @@ class ProjectionService : Service() {
         media = MediaHub(this, scope)
         // No session runs yet: undo a Do Not Disturb left on by a drive that crashed, now rather than at the next drive.
         DrivingMode.recover(this)
+        net.prototux.aare.audio.PhoneMute.recover(this)
         // And the car's position left on the phone's location providers.
         PhoneLocationFeed.recover(this)
         // Likewise a Wi-Fi approval a join killed mid-way left on (it covers every AARE request).
@@ -181,6 +183,7 @@ class ProjectionService : Service() {
             ACTION_AUDIO_CONSENT -> acceptAudioConsent(intent)
             ACTION_DOWNLOAD_CERT -> downloadCertificate()
             ACTION_STOP -> { stopEverything(); return START_NOT_STICKY }
+            ACTION_DISCONNECT -> disconnect()
         }
         applyListeners()
         // Nothing to do: go away (USB attach and the Bluetooth receiver start us again when needed).
@@ -304,10 +307,7 @@ class ProjectionService : Service() {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    // Not ready: it hung up or stayed silent while negotiating, or (changingWifi screens, still
-                    // starting up) its Android Auto service didn't take the Bluetooth connection at all.
-                    val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating } ||
-                        (changingWifi && e is WirelessException && e.serviceUnreachable)
+                    val carNotReady = wirelessCarNotReady(e, changingWifi)
                     // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
                     if (carNotReady && e is WirelessException && e.quickTry && session == null) {
                         log("wireless: redialling the adapter after its quick first try")
@@ -321,9 +321,7 @@ class ProjectionService : Service() {
                         log("wireless: redialling at once ($restartRedials/$WIRELESS_RESTART_REDIALS)")
                         continue
                     }
-                    // A changingWifi screen still connected over Bluetooth is there, only slow (they can take
-                    // minutes to get their Android Auto side going): keep trying longer.
-                    val budget = if (changingWifi && WirelessConnector.isConnected(device)) WIRELESS_RETRIES_WHILE_CONNECTED else WIRELESS_RETRIES
+                    val budget = wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) }
                     if (carNotReady && retryWhenNotReady && retries < budget && session == null) {
                         retries++
                         val wait = WIRELESS_RETRY_DELAY_MS * minOf(retries, WIRELESS_RETRIES)
@@ -516,7 +514,7 @@ class ProjectionService : Service() {
     private fun approveWifi(address: String, credentials: WifiCredentials): AutoCloseable? {
         val associated = CarCompanion.addresses(this)
         if (associated.isEmpty()) return null
-        return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, CaptureMethods.shizukuAvailable())) {
+        return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, Privileged.now(this).wifiApproval)) {
             WifiApproval.Way.COMPANION -> { log("wireless: the car's access point is an associated device: Android approves it by itself"); null }
             WifiApproval.Way.SHIZUKU -> ShellWifi.approve(this, DiagAapLog)
             WifiApproval.Way.DIALOG -> null
@@ -684,6 +682,26 @@ class ProjectionService : Service() {
         session = s
         _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
         s.start()
+        startLocationBridge()
+    }
+
+    /**
+     * Has Shizuku or root start [LocationBridgeService] (#424): a drive started from the background
+     * has no while-in-use location for car apps to inherit. It ends itself with the session. One
+     * line in the log either way.
+     */
+    private fun startLocationBridge() {
+        thread(name = "location-bridge", isDaemon = true) {
+            val permission = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val decision = bridgeStart(settings.locationForCarApps, Privileged.now(this).locationBridge, permission)
+            val line = when {
+                decision != BridgeStart.START -> "location for car apps: not started, ${decision.why}"
+                AppLauncher.startLocationBridge(this) -> "location for car apps: started through Shizuku or root"
+                else -> "location for car apps: Shizuku or root couldn't start it"
+            }
+            main.post { log(line) }
+        }
     }
 
     private val sessionListener = object : CarSession.Listener {
@@ -853,6 +871,8 @@ class ProjectionService : Service() {
                 projection = null
                 net.prototux.aare.mirror.PhoneMirror.release()
                 _state.update { it.copy(audioCapture = false) }
+                log("car audio: screen-capture consent stopped")
+                session?.onCaptureConsentChanged()
                 if (destroyed) return
                 updateNotification(_state.value.status)
                 // The consent was what kept an unconnected service alive.
@@ -861,6 +881,8 @@ class ProjectionService : Service() {
         }, main)
         _state.update { it.copy(audioCapture = projection != null) }
         log(if (projection != null) "car audio enabled" else "car audio not enabled")
+        // A car may already be connected, its audio channels set up without the consent.
+        session?.onCaptureConsentChanged()
         updateNotification(_state.value.status)
     }
 
@@ -900,8 +922,8 @@ class ProjectionService : Service() {
                 if (ok) {
                     if (location && t and locationType == 0) {
                         Log.i(TAG, "no location foreground type: ${last?.message}")
-                        log("navigation apps lose the position once the phone locks: allow AARE's location all the time " +
-                            "(AARE settings > Location > Navigation with the phone locked) to keep it when AARE starts by itself")
+                        log("navigation apps lose the position once the phone locks: car apps that only have the location " +
+                            "while in use need Location for car apps (Shizuku or root) or AARE opened once on the phone")
                     }
                     if (mic && t and micType == 0) Log.i(TAG, "no microphone foreground type: ${last?.message}")
                     return@runCatching
@@ -914,21 +936,8 @@ class ProjectionService : Service() {
 
     private fun createChannel() = ensureChannel(this)
 
-    private fun notification(text: String): Notification {
-        // Screen-capture consent only lives as long as the service: say why it stays without a car.
-        val shown = if (session == null && projection != null) getString(R.string.notif_keeping_consent_suffix, text) else text
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val stop = PendingIntent.getService(this, 1, Intent(this, ProjectionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        return notificationBuilder(this)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(shown)
-            .setStyle(Notification.BigTextStyle().bigText(shown))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.notif_action_stop), stop).build())
-            .build()
-    }
+    private fun notification(text: String): Notification =
+        foregroundNotification(this, text, keepingConsent = session == null && projection != null, connected = session != null)
 
     /**
      * Asks the user to trust a head unit certificate the phone refused; they reconnect after.
@@ -1032,6 +1041,23 @@ class ProjectionService : Service() {
     private fun idle() = session == null && usbPermissionPending == null && usbWait == null && tcpServer == null && wirelessJob?.isActive != true &&
         reconnectJob?.isActive != true && projection == null
 
+    /**
+     * Ends the car connection but keeps the service while it holds the screen-capture consent, so
+     * the next drive has car audio without asking again. Waiting costs next to nothing: no wakelock
+     * and no capture outside a session. Without the consent the service goes away as usual.
+     */
+    private fun disconnect() {
+        // No USB reconnect or wireless reconnect after this.
+        usbWait?.let(main::removeCallbacks); usbWait = null
+        usbAccessory = null
+        usbRetries = 0
+        userEnded = true
+        endReconnecting(null)
+        wirelessJob?.cancel()
+        if (session != null) log(if (projection != null) "disconnected by the user; keeping the screen-capture consent" else "disconnected by the user")
+        session?.stop()
+    }
+
     private fun stopEverything() {
         // No USB reconnect after this: the session's onEnded may come after the stop.
         usbWait?.let(main::removeCallbacks); usbWait = null
@@ -1051,15 +1077,17 @@ class ProjectionService : Service() {
     companion object {
         private const val TAG = "AareService"
         internal const val CHANNEL = "connection"
-        private const val NOTIFICATION_ID = 1
+        private const val CHANNEL_WAITING = "waiting"
+        /** The ongoing notification's, shared by [LocationBridgeService]. */
+        internal const val NOTIFICATION_ID = 1
         // 2 = wireless re-connect, 3 = trust prompt (TrustReceiver); 4 = certificate download prompt.
         private const val CERT_DOWNLOAD_NOTIFICATION_ID = 4
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
         private const val USB_RETRY_RESET_MS = 60_000L
         /** Wireless attempts after a car that wasn't ready yet, waiting this much longer each time. */
-        private const val WIRELESS_RETRIES = 2
+        internal const val WIRELESS_RETRIES = 2
         /** The same for a `changingWifi` screen that stays connected over Bluetooth: about three minutes in all. */
-        private const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
+        internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         private const val WIRELESS_RETRY_DELAY_MS = 10_000L
@@ -1069,6 +1097,7 @@ class ProjectionService : Service() {
         const val ACTION_USB_PERMISSION = "net.prototux.aare.USB_PERMISSION"
         const val ACTION_IDLE = "net.prototux.aare.IDLE"
         const val ACTION_STOP = "net.prototux.aare.STOP"
+        const val ACTION_DISCONNECT = "net.prototux.aare.DISCONNECT"
         const val ACTION_DOWNLOAD_CERT = "net.prototux.aare.DOWNLOAD_CERT"
         const val ACTION_WIRELESS = "net.prototux.aare.WIRELESS"
         const val ACTION_PROBE_WIRELESS = "net.prototux.aare.PROBE_WIRELESS"
@@ -1143,26 +1172,68 @@ class ProjectionService : Service() {
                 .putExtra(EXTRA_RESULT_CODE, resultCode).putExtra(EXTRA_RESULT_DATA, data))
         }
 
+        /** Ends the car connection, keeping the screen-capture consent. */
+        fun disconnect(context: Context) {
+            context.startService(Intent(context, ProjectionService::class.java).setAction(ACTION_DISCONNECT))
+        }
+
         fun stop(context: Context) {
             context.startService(Intent(context, ProjectionService::class.java).setAction(ACTION_STOP))
         }
 
-        /** Ensures [CHANNEL] exists: a no-op below Android 8, which has no notification channels. */
+        /**
+         * The service's ongoing notification showing [text]. [keepingConsent]: no car, only a
+         * screen-capture consent kept, which lives as long as the service: it says why it stays.
+         * [connected]: Disconnect ends the drive but keeps the consent; waiting, Stop releases it. Only
+         * the kept consent goes on the minimised [CHANNEL_WAITING]: "reconnecting" or "waiting for
+         * USB" stay on the normal channel, where the user sees them.
+         */
+        private fun foregroundNotification(context: Context, text: String, keepingConsent: Boolean, connected: Boolean): Notification {
+            val shown = if (keepingConsent) context.getString(R.string.notif_keeping_consent_suffix, text) else text
+            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val action = if (connected) ACTION_DISCONNECT else ACTION_STOP
+            val stop = PendingIntent.getService(context, if (connected) 5 else 1, Intent(context, ProjectionService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
+            return notificationBuilder(context, if (keepingConsent) CHANNEL_WAITING else CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(shown)
+                .setStyle(Notification.BigTextStyle().bigText(shown))
+                .setContentIntent(open)
+                .setOngoing(true)
+                .addAction(Notification.Action.Builder(null, context.getString(if (connected) R.string.notif_action_disconnect else R.string.notif_action_stop), stop).build())
+                .build()
+        }
+
+        /**
+         * The ongoing notification as the service shows it now, for [LocationBridgeService], which
+         * runs in the foreground with the same one (same [NOTIFICATION_ID]) so there is never a second.
+         */
+        internal fun currentNotification(context: Context): Notification {
+            ensureChannel(context)
+            val s = _state.value
+            return foregroundNotification(context, s.status, keepingConsent = !s.connected && s.audioCapture, connected = s.connected)
+        }
+
+        /** Ensures [CHANNEL] and [CHANNEL_WAITING] exist: a no-op below Android 8, which has no notification channels. */
         internal fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.getSystemService(NotificationManager::class.java)
-                    .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notif_channel_connection), NotificationManager.IMPORTANCE_LOW))
+                val nm = context.getSystemService(NotificationManager::class.java)
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notif_channel_connection), NotificationManager.IMPORTANCE_LOW))
+                // Waiting between drives (holding the screen-capture consent): minimised, no status bar
+                // icon. Android still lists the service under Active apps, where it can be stopped.
+                nm.createNotificationChannel(NotificationChannel(CHANNEL_WAITING, context.getString(R.string.notif_channel_waiting), NotificationManager.IMPORTANCE_MIN)
+                    .apply { setShowBadge(false) })
             }
         }
 
         /**
-         * A builder for a [CHANNEL] notification: its own channel from Android 8, so the user can
+         * A builder for a notification on [channel]: its own channel from Android 8, so the user can
          * mute connection notices separately in system settings; the deprecated low-priority builder
          * below that, where there are no channels to split them out into.
          */
         @Suppress("DEPRECATION")
-        internal fun notificationBuilder(context: Context): Notification.Builder =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(context, CHANNEL)
+        internal fun notificationBuilder(context: Context, channel: String = CHANNEL): Notification.Builder =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(context, channel)
             else Notification.Builder(context).setPriority(Notification.PRIORITY_LOW)
     }
 }
@@ -1180,3 +1251,21 @@ internal fun replacesSession(newWireless: Boolean, oldWireless: Boolean, oldReac
 
 /** How long a USB session must have been waiting for the head unit before a new link may replace it. */
 internal const val REPLACE_AFTER_MS = 2_000L
+
+/**
+ * Whether a failed wireless attempt was a car that isn't ready yet, which is retried: it hung up or
+ * stayed silent while negotiating. For a `changingWifi` screen, also when nothing on it took the
+ * Bluetooth connection: those screens are often still starting up then. Other cars give up on
+ * that as before.
+ */
+internal fun wirelessCarNotReady(e: Throwable, changingWifi: Boolean): Boolean =
+    generateSequence(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating } ||
+        (changingWifi && e is WirelessException && e.serviceUnreachable)
+
+/**
+ * How many times a car that isn't ready yet is retried. A `changingWifi` screen still connected
+ * over Bluetooth is switched on, only slow to start (some take minutes), so it gets more tries;
+ * [bluetoothConnected] is only asked for those screens. Every other car keeps the usual count.
+ */
+internal fun wirelessRetryBudget(changingWifi: Boolean, bluetoothConnected: () -> Boolean): Int =
+    if (changingWifi && bluetoothConnected()) ProjectionService.WIRELESS_RETRIES_WHILE_CONNECTED else ProjectionService.WIRELESS_RETRIES

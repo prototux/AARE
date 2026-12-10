@@ -46,7 +46,7 @@ class WirelessException(
     message: String,
     cause: Throwable? = null,
     val quickTry: Boolean = false,
-    /** The head unit's Android Auto service didn't take the Bluetooth connection: often not started yet. */
+    /** Nothing on the head unit took the Bluetooth connection: often it hasn't finished starting up. */
     val serviceUnreachable: Boolean = false,
 ) : IOException(message, cause)
 

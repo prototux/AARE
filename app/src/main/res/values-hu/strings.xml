@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">Nincs navigációs alkalmazás az autóban</string>
     <string name="notif_assistant_title">Asszisztens</string>
     <string name="notif_assistant_choose_text">Válassz hangalapú asszisztenst az AARE beállításaiban a telefonon</string>
-    <string name="notif_assistant_no_car_screen">%1$s: nincs autós képernyője, a telefonon nyílt meg</string>
     <string name="notif_assistant_cant_open">%1$s nem nyitható meg. Válassz másik asszisztenst az AARE beállításaiban</string>
     <string name="notif_parked_only_title">Vezetés közben nem elérhető</string>
     <string name="notif_parked_only_text">Állj meg a használatához</string>

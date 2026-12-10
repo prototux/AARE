@@ -173,6 +173,17 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("resume_after_call", false)
         set(v) = prefs.edit { putBoolean("resume_after_call", v) }
 
+    /**
+     * Move a call to the car's Bluetooth hands-free link as soon as Android lists it, while
+     * connected (CallToCar). Off by default: it changes where calls go on every car, so it stays
+     * opt-in until reporters confirm it. It only asks for the route a car call normally takes
+     * anyway, once (plus one retry), and never after the user moves the call elsewhere.
+     * "Calls on the phone's speaker" wins over it. Off: calls go where Android routes them.
+     */
+    var callsToCar: Boolean
+        get() = prefs.getBoolean("calls_to_car", false)
+        set(v) = prefs.edit { putBoolean("calls_to_car", v) }
+
     /** Where the car screen's bar goes: next to the driver ([RAIL_AUTO]), [RAIL_LEFT], [RAIL_RIGHT] or [RAIL_BOTTOM]. */
     var railPosition: String
         get() = prefs.getString("rail_position", null)
@@ -291,6 +302,23 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_map_big", false)
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
+    /**
+     * The dashboard layouts made in the layout editor, per remembered head unit (`DashLayoutStore`
+     * as JSON). Without one, a head unit gets the automatic layout from [dashboardCards].
+     */
+    var dashboardLayouts: String?
+        get() = prefs.getString("dashboard_layouts", null)
+        set(v) = prefs.edit { putString("dashboard_layouts", v) }
+
+    /**
+     * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
+     * Unset (before this switch existed): custom when a car already has a chosen layout.
+     */
+    var dashboardCustom: Boolean
+        get() = if (prefs.contains("dashboard_custom")) prefs.getBoolean("dashboard_custom", false)
+            else net.prototux.aare.ui.car.DashLayoutStore.fromJson(dashboardLayouts).hasActiveLayout()
+        set(v) = prefs.edit { putBoolean("dashboard_custom", v) }
+
     /** Car screen colors: follow the car's day/night signal ([THEME_AUTO]), or always [THEME_DARK] / [THEME_LIGHT]. */
     var carTheme: String
         get() = prefs.getString("car_theme", THEME_AUTO) ?: THEME_AUTO
@@ -305,10 +333,40 @@ class Settings(context: Context) {
         get() = prefs.getString("night_source", NIGHT_SOURCE_CAR) ?: NIGHT_SOURCE_CAR
         set(v) = prefs.edit { putString("night_source", v) }
 
+    /**
+     * Send navigation prompts spoken through AARE's voice engine to the car's guidance channel
+     * (needs AARE chosen as the phone's voice engine). Independent of [carAudio].
+     */
+    var carVoice: Boolean
+        get() = prefs.getBoolean("car_voice", true)
+        set(v) = prefs.edit { putBoolean("car_voice", v) }
+
+    /** The engine AARE's voice engine speaks with (package name), or null for the best installed. */
+    var voiceEngine: String?
+        get() = prefs.getString("voice_engine", null)
+        set(v) = prefs.edit { if (v == null) remove("voice_engine") else putString("voice_engine", v) }
+
     /** Stream phone audio to the car (needs the screen-capture consent for audio). */
     var carAudio: Boolean
         get() = prefs.getBoolean("car_audio", true)
         set(v) = prefs.edit { putBoolean("car_audio", v) }
+
+    /**
+     * Phone media volume at 0 while the car plays a screen-capture copy of its sound (see PhoneMute).
+     * Off by default: most users capture with root or Shizuku, which don't leave the phone playing too.
+     */
+    var mutePhoneWhileCapturing: Boolean
+        get() = prefs.getBoolean("mute_phone_capturing", false)
+        set(v) = prefs.edit { putBoolean("mute_phone_capturing", v) }
+
+    /**
+     * Let the user share "A single app" when giving the screen-capture consent for car audio, so
+     * Android doesn't mute notifications as it does while the entire screen is shared. Off by default:
+     * asks for the entire screen, which the phone screen in the car needs.
+     */
+    var keepNotificationsWhileCapturing: Boolean
+        get() = prefs.getBoolean("keep_notifications_capturing", false)
+        set(v) = prefs.edit { putBoolean("keep_notifications_capturing", v) }
 
     /**
      * Car audio at full volume: the loop back AARE records from gets full volume while it records,
@@ -397,7 +455,7 @@ class Settings(context: Context) {
      * For an assistant without a car app: show its voice UI on the car screen (through the same
      * launcher as standalone apps) instead of opening it on the phone, while parked or in passenger
      * mode. Off by default (today's behaviour); needs root or Shizuku, checked separately
-     * ([net.prototux.aare.launch.AppLauncher.available]).
+     * ([net.prototux.aare.privileged.PrivilegedState.appLauncher]).
      */
     var assistantOnCarScreen: Boolean
         get() = prefs.getBoolean("assistant_on_car_screen", false)
@@ -458,6 +516,114 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("browser", false)
         set(v) = prefs.edit { putBoolean("browser", v) }
 
+    /**
+     * What the now-playing screen shows besides the art: [VISUAL_OFF] or [VISUAL_SPECTRUM] (the
+     * spectrum of the sound going to the car). Read only through here, so more visuals can join.
+     */
+    var nowPlayingVisual: String
+        get() = prefs.getString("now_playing_visual", VISUAL_OFF) ?: VISUAL_OFF
+        set(v) = prefs.edit { putString("now_playing_visual", v) }
+
+    /** A corner button opens the visualizer on the whole car screen, with or without now playing's; while moving, only with [ignoreDriving] (passenger mode). */
+    var visualizerFullScreen: Boolean
+        get() = prefs.getBoolean("visualizer_full_screen", false)
+        set(v) = prefs.edit { putBoolean("visualizer_full_screen", v) }
+
+    /**
+     * The visualizer's colors: [VISUAL_COLORS_SPECTRAL] (green, yellow, orange, red by height) or
+     * [VISUAL_COLORS_SYSTEM] (the car theme's accent).
+     */
+    var visualizerColors: String
+        get() = prefs.getString("visualizer_colors", VISUAL_COLORS_SPECTRAL) ?: VISUAL_COLORS_SPECTRAL
+        set(v) = prefs.edit { putString("visualizer_colors", v) }
+
+    /** [VISUAL_BARS_ROUNDED] or [VISUAL_BARS_SQUARE] corners (an older value reads as rounded). */
+    var visualizerBars: String
+        get() = if (prefs.getString("visualizer_bars", null) == VISUAL_BARS_SQUARE) VISUAL_BARS_SQUARE else VISUAL_BARS_ROUNDED
+        set(v) = prefs.edit { putString("visualizer_bars", v) }
+
+    /** How opaque the bars are, in percent ([VISUAL_OPACITY_MIN]..100). */
+    var visualizerOpacityPct: Int
+        get() = prefs.getInt("visualizer_opacity_pct", 100).coerceIn(VISUAL_OPACITY_MIN, 100)
+        set(v) = prefs.edit { putInt("visualizer_opacity_pct", v.coerceIn(VISUAL_OPACITY_MIN, 100)) }
+
+    /** The visualizer behind the dashboard's media card, apart from now playing's (unset: on when that is). */
+    var visualizerOnCard: Boolean
+        get() = prefs.getBoolean("visualizer_on_card", nowPlayingVisual != VISUAL_OFF)
+        set(v) = prefs.edit { putBoolean("visualizer_on_card", v) }
+
+    /** A peak mark over each bar that holds a moment, then falls. */
+    var visualizerPeaks: Boolean
+        get() = prefs.getBoolean("visualizer_peaks", true)
+        set(v) = prefs.edit { putBoolean("visualizer_peaks", v) }
+
+    /** How fast the bars fall: [VISUAL_FALL_SLOW], [VISUAL_FALL_NORMAL] or [VISUAL_FALL_FAST]. */
+    var visualizerFall: String
+        get() = prefs.getString("visualizer_fall", VISUAL_FALL_NORMAL) ?: VISUAL_FALL_NORMAL
+        set(v) = prefs.edit { putString("visualizer_fall", v) }
+
+    /** The album art, faded, behind now playing (as without a visualizer) and behind the full-screen visualizer. */
+    var visualizerArtBackground: Boolean
+        get() = prefs.getBoolean("visualizer_art_background", true)
+        set(v) = prefs.edit { putBoolean("visualizer_art_background", v) }
+
+    /** Any of the three visualizers on: now playing's, full screen or the dashboard card's. */
+    val visualizerAnywhere: Boolean get() = nowPlayingVisual != VISUAL_OFF || visualizerFullScreen || visualizerOnCard
+
+    /** How late the visualizer shows the sound, in ms, to match what the car plays; below 0, a little early. */
+    var visualizerDelayMs: Int
+        get() = prefs.getInt("visualizer_delay_ms", 0).coerceIn(VISUAL_DELAY_MIN_MS, VISUAL_DELAY_MAX_MS)
+        set(v) = prefs.edit { putInt("visualizer_delay_ms", v.coerceIn(VISUAL_DELAY_MIN_MS, VISUAL_DELAY_MAX_MS)) }
+
+    /** Show the Videos app on the car screen (the phone's videos, Jellyfin). Off by default; the picture is paused while driving. */
+    var videos: Boolean
+        get() = prefs.getBoolean("videos", false)
+        set(v) = prefs.edit { putBoolean("videos", v) }
+
+    /** The Videos player's sound sync, in ms: positive plays the sound later against the picture, negative earlier. */
+    var videoSyncMs: Int
+        get() = prefs.getInt("video_sync_ms", 0)
+        set(v) = prefs.edit { putInt("video_sync_ms", v) }
+
+    /** How the picture fills the car screen: a [net.prototux.aare.player.VideoFit] id. */
+    var videoFit: String
+        get() = prefs.getString("video_fit", "fit") ?: "fit"
+        set(v) = prefs.edit { putString("video_fit", v) }
+
+    /** The Videos zoom, in percent of the fitted picture; 0 for just filling the screen. */
+    var videoZoomPct: Int
+        get() = prefs.getInt("video_zoom_pct", 0)
+        set(v) = prefs.edit { putInt("video_zoom_pct", v) }
+
+    /** Live TV channels watched last, newest first (Jellyfin ids, comma-separated). */
+    var liveTvRecent: String
+        get() = prefs.getString("live_tv_recent", "") ?: ""
+        set(v) = prefs.edit { putString("live_tv_recent", v) }
+
+    /** Jellyfin videos above this bitrate (kbps) are re-encoded by the server to fit; 0 plays every file as it is. */
+    var jellyfinMaxKbps: Int
+        get() = prefs.getInt("jellyfin_max_kbps", 4_000)
+        set(v) = prefs.edit { putInt("jellyfin_max_kbps", v) }
+
+    /** The Jellyfin server for the Videos app (an http(s) address), and the signed-in account (see JellyfinAccount). */
+    var jellyfinServer: String?
+        get() = prefs.getString("jellyfin_server", null)
+        set(v) = prefs.edit { if (v == null) remove("jellyfin_server") else putString("jellyfin_server", v) }
+    /** Allow plain http:// for the Jellyfin server on the home network only. Off by default. */
+    var jellyfinAllowLanHttp: Boolean
+        get() = prefs.getBoolean("jellyfin_allow_lan_http", false)
+        set(v) = prefs.edit { putBoolean("jellyfin_allow_lan_http", v) }
+    var jellyfinUserId: String?
+        get() = prefs.getString("jellyfin_user_id", null)
+        set(v) = prefs.edit { if (v == null) remove("jellyfin_user_id") else putString("jellyfin_user_id", v) }
+    var jellyfinUserName: String?
+        get() = prefs.getString("jellyfin_user_name", null)
+        set(v) = prefs.edit { if (v == null) remove("jellyfin_user_name") else putString("jellyfin_user_name", v) }
+    /** The access token Jellyfin gave at sign-in: never logged. */
+    var jellyfinToken: String?
+        get() = prefs.getString("jellyfin_token", null)
+        set(v) = prefs.edit { if (v == null) remove("jellyfin_token") else putString("jellyfin_token", v) }
+
     /** The page the car browser opens. */
     var browserUrl: String
         get() = prefs.getString("browser_url", BROWSER_DEFAULT_URL) ?: BROWSER_DEFAULT_URL
@@ -495,6 +661,15 @@ class Settings(context: Context) {
     var callBarOffsetY: Float
         get() = prefs.getFloat("call_bar_y", 0f)
         set(v) = prefs.edit { putFloat("call_bar_y", v) }
+
+    /**
+     * When a drive starts, Shizuku or root starts the location bridge (LocationBridgeService), so car
+     * apps that only have the location while in use get the position although AARE started by
+     * itself. On by default: it only acts where Shizuku or root is allowed.
+     */
+    var locationForCarApps: Boolean
+        get() = prefs.getBoolean("location_for_car_apps", true)
+        set(v) = prefs.edit { putBoolean("location_for_car_apps", v) }
 
     /** When a car connects, the phone's location goes on (with Shizuku or root). */
     var locationOnInCar: Boolean
@@ -722,6 +897,20 @@ class Settings(context: Context) {
         const val WALLPAPER_CUSTOM = "custom"
         /** The user's wallpaper photo, in the app's files. */
         const val WALLPAPER_FILE = "wallpaper.jpg"
+        const val VISUAL_OFF = "off"
+        const val VISUAL_SPECTRUM = "spectrum"
+        const val VISUAL_COLORS_SPECTRAL = "spectral"
+        const val VISUAL_COLORS_SYSTEM = "system"
+        const val VISUAL_BARS_ROUNDED = "rounded"
+        const val VISUAL_BARS_SQUARE = "square"
+        const val VISUAL_OPACITY_MIN = 30
+        const val VISUAL_FALL_SLOW = "slow"
+        const val VISUAL_FALL_NORMAL = "normal"
+        const val VISUAL_FALL_FAST = "fast"
+        /** Early by at most this much: the playhead stays ~150 ms behind the newest capture, so it's there to show. */
+        const val VISUAL_DELAY_MIN_MS = -50
+        const val VISUAL_DELAY_MAX_MS = 200
+        const val VISUAL_DELAY_STEP_MS = 10
     }
 
     fun registerListener(l: SharedPreferences.OnSharedPreferenceChangeListener) = prefs.registerOnSharedPreferenceChangeListener(l)

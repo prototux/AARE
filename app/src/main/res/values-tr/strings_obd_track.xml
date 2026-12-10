@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The track pages of the Cockpit app: Track, Lap and Dyno (net.prototux.aare.obdapp.track). -->
+<resources>
+    <string name="obd_tab_track">Pist</string>
+    <string name="obd_tab_lap">Tur</string>
+    <string name="obd_tab_dyno">Dyno</string>
+    <string name="obd_track_warning">Yalnızca pist veya kapalı alan. Asla genel yollarda değil.</string>
+    <string name="obd_g_title">G kuvveti (telefon)</string>
+    <string name="obd_g_accel">Hızlanma %1$s</string>
+    <string name="obd_g_brake">Fren %1$s</string>
+    <string name="obd_g_lateral">Yanal %1$s</string>
+    <string name="obd_g_reset">Maks. sıfırla</string>
+    <string name="obd_g_hint">Telefonu tutucusunda sıkıca tutun. Hızlanıp frenledikçe ileri yönün neresi olduğunu öğrenir.</string>
+    <string name="obd_test_0_100">0-100 km/h</string>
+    <string name="obd_test_80_120">80-120 km/h</string>
+    <string name="obd_test_quarter">402 m</string>
+    <string name="obd_test_brake">100-0 km/h</string>
+    <string name="obd_test_off">Hazırlamak için dokunun</string>
+    <string name="obd_test_stop">Hazır: aracı durdurun</string>
+    <string name="obd_test_below">Hazır: %1$d km/h altında kalın</string>
+    <string name="obd_test_above">Hazır: %1$d km/h\'yi geçin</string>
+    <string name="obd_test_ready">Hazır: gidin</string>
+    <string name="obd_test_ready_brake">Hazır: fren yapın</string>
+    <string name="obd_test_running">Ölçülüyor…</string>
+    <string name="obd_best">En iyi %1$s</string>
+    <string name="obd_lap_arm">Tur zamanlayıcıyı başlat</string>
+    <string name="obd_lap_disarm">Durdur</string>
+    <string name="obd_lap_waiting">Hazır: başlangıç çizgisi hareket etmeye başladığınız yere konur</string>
+    <string name="obd_lap_last">Son</string>
+    <string name="obd_lap_best">En iyi</string>
+    <string name="obd_lap_delta">Fark</string>
+    <string name="obd_lap_count">Turlar</string>
+    <string name="obd_lap_no_gps">Araçtan GPS yok</string>
+    <string name="obd_dyno_arm">Hazırla</string>
+    <string name="obd_dyno_disarm">Bitir</string>
+    <string name="obd_dyno_off">Hazırlayın, ardından 2. veya 3. viteste düşük devirden sınırlayıcıya yakın devire kadar gazı sonuna kadar basın.</string>
+    <string name="obd_dyno_armed">Hazır: tam gaz</string>
+    <string name="obd_dyno_peak">%2$.0f rpm\'de %1$.0f BG</string>
+    <string name="obd_dyno_note">Tekerleklerdeki güç, ivmeden ve aracın ağırlığından (Ayarlar) tahmin edilir. Kaba bir fikir verir, gerçek bir dyno değildir.</string>
+    <string name="obd_history_records">En iyi</string>
+    <string name="obd_history_lap">Tur</string>
+    <string name="obd_history_dyno">Dyno</string>
+    <string name="obd_set_mass">Sürücüyle birlikte ağırlık</string>
+</resources>

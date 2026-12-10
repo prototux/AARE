@@ -28,6 +28,9 @@ data class PlaybackInfo(
     val sampledAtMs: Long,
 )
 
+/** One track of the playing app's queue. */
+data class MediaQueueItem(val id: Long, val title: String, val subtitle: String, val current: Boolean)
+
 /**
  * Media side of the car: discovery, one connection to the active media app, transport controls,
  * and the full-screen browse/now-playing UI.
@@ -40,6 +43,12 @@ interface MediaHub {
 
     /** The current playback, from the connected app or any active media session. */
     val playback: StateFlow<PlaybackInfo?>
+
+    /** The queue of what [playback] follows, around the current track; empty when the app shares none. */
+    val queue: StateFlow<List<MediaQueueItem>> get() = kotlinx.coroutines.flow.MutableStateFlow(emptyList())
+
+    /** Plays the queue item [id] of [queue]. */
+    fun skipTo(id: Long) {}
 
     /** Connects to [app] (if not already) and makes it the active one. */
     fun select(app: MediaApp)
@@ -62,6 +71,23 @@ interface MediaHub {
      */
     @Composable
     fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?)
+
+    /**
+     * The visualizer behind the dashboard's media card; nothing when it's off. [ownCard]: the
+     * dashboard's visualizer card, which shows it whatever the media card's setting.
+     */
+    @Composable
+    fun CardVisual(modifier: Modifier, ownCard: Boolean = false, channel: net.prototux.aare.audio.Mix = net.prototux.aare.audio.Mix.MONO, bars: String? = null) {}
+
+    /** A media view wants the whole car screen, rail included (the full-screen visualizer): show [FullScreen] over everything. */
+    val fullScreen: Boolean get() = false
+    fun exitFullScreen() {}
+    /** Opens [FullScreen] when it's allowed (switched on, parked or passenger mode); false if it isn't. */
+    fun enterFullScreen(driving: Boolean): Boolean = false
+
+    /** The whole-screen view while [fullScreen]; any tap leaves it. The host routes Back and the knob to [exitFullScreen]. */
+    @Composable
+    fun FullScreen(driving: Boolean, modifier: Modifier) {}
 
     /** Disconnects everything. */
     fun release()

@@ -68,9 +68,9 @@ internal fun DockShell(
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
             val content: @Composable (Modifier) -> Unit = { modifier ->
-                Box(modifier) {
+                Box(modifier.rotaryArea()) {
                     when (val screen = state.screen) {
-                        CarScreen.Dashboard -> Dashboard(state, actions, navMap, Modifier.fillMaxSize().padding(12.dp))
+                        CarScreen.Dashboard -> Dashboard(state, actions, navMap, Modifier.fillMaxSize(), 12.dp)
                         CarScreen.Launcher -> Home(state, actions)
                         is CarScreen.App -> state.app(screen.appId)?.let { appContent(it, Modifier.fillMaxSize()) } ?: Home(state, actions)
                     }
@@ -89,6 +89,7 @@ internal fun DockShell(
                     if (state.driverOnRight) Dock(state, actions)
                 }
             }
+            OverMap { DashLayoutPicker(state, actions) }
             overlay(Modifier.align(Alignment.BottomCenter))
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
@@ -107,22 +108,25 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         Box(Modifier.size(52.dp).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> scheme.secondaryContainer })
             .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
             if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
-            else Icon(Icons.Rounded.Mic, "Voice", tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer)
+            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer)
         }
     }
     // The home button: the app grid, or the dashboard when already on it.
     val homeButton: @Composable () -> Unit = {
         val home = state.screen == CarScreen.Launcher
         Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
-            .carClickable(LocalCarTheme.current.appIcon) { if (home) actions.goHome() else actions.openLauncher() }, contentAlignment = Alignment.Center) {
-            Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) "Dashboard" else "Home",
+            // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
+            .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null) {
+                if (home) actions.goHome() else actions.openLauncher()
+            }, contentAlignment = Alignment.Center) {
+            Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home),
                 tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
     }
     if (horizontal) {
         Row(
             // carBackdrop: a glass theme's dock is transparent, over its night backdrop (the dock is always night).
-            Modifier.fillMaxWidth().height(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().height(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { if (state.chrome.clock) Clock(); PhoneStatusIcons(state.chrome) }
@@ -136,7 +140,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         return@CarTheme
     }
     Column(
-        Modifier.fillMaxHeight().width(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp),
+        Modifier.fillMaxHeight().width(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.chrome.clock) Clock()

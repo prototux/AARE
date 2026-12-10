@@ -30,7 +30,9 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import net.prototux.aare.ui.car.CarCursors
 import net.prototux.aare.ui.car.CarFocusVisibility
+import net.prototux.aare.ui.car.CarKnobCapture
 
 /**
  * The car screen, rendered on the phone.
@@ -80,7 +82,7 @@ class ProjectionDisplay(
 
     fun dispatchTouch(event: MotionEvent) {
         main.post {
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) CarFocusVisibility.keyInput = false
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) { CarFocusVisibility.keyInput = false; CarFocusVisibility.inputAt = SystemClock.elapsedRealtime() }
             presentation?.window?.decorView?.dispatchTouchEvent(event)
             event.recycle()
         }
@@ -104,6 +106,7 @@ class ProjectionDisplay(
     /** Main thread. True when the car screen used the key (or leaving touch mode used it up). */
     private fun dispatchKeyNow(event: KeyEvent): Boolean {
         val decor = presentation?.window?.decorView ?: return false
+        if (event.action == KeyEvent.ACTION_DOWN) CarFocusVisibility.inputAt = SystemClock.elapsedRealtime()
         // Injected keys skip the view root's input stages, which is where a navigation key
         // normally takes a window out of touch mode. Left in it, Compose stays in touch input
         // mode, where clickables can't take focus: a rotary knob or D-pad would have nothing to
@@ -114,10 +117,15 @@ class ProjectionDisplay(
         // but only if it did leave it: a refused switch must not eat every key.
         val navigation = event.action == KeyEvent.ACTION_DOWN && isNavigationKey(event.keyCode)
         if (navigation) CarFocusVisibility.keyInput = true
+        if (navigation && CarFocusVisibility.isMoveKey(event.keyCode)) CarFocusVisibility.knobMoves++
         if (navigation && decor.isInTouchMode) {
             decor.requestFocusFromTouch()
             if (!decor.isInTouchMode) return true
         }
+        // A screen that takes the knob first (the dashboard's layout editor).
+        CarKnobCapture.handler?.invoke(androidx.compose.ui.input.key.KeyEvent(event))?.let { return it }
+        // A touch-only screen's cursor (a knob car) takes its keys before the page under it can.
+        if (CarCursors.onKey(event)) return true
         return decor.dispatchKeyEvent(event)
     }
 
