@@ -830,6 +830,17 @@ class CarRuntime(
     }
 
     /**
+     * Tells the driver the place asked for was opened in no navigation app: there is none, or the
+     * launched phone app that is the car's did not take it (see StandaloneAppScreen).
+     */
+    fun noticeNoNavigation() =
+        notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_no_app_text))
+
+    /** A launched navigation app on screen didn't take the place it was sent. */
+    fun noticeDestinationNotOpened() =
+        notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_not_opened_text))
+
+    /**
      * URIs (geo: places) waiting for a launched phone app, by package: its screen opens them on the
      * app's display once it's up (see StandaloneAppScreen). Main thread.
      */
@@ -1043,7 +1054,7 @@ class CarRuntime(
         override fun answerCall() = Calls.answer(context)
         override fun endCall() = Calls.end(context)
         override fun navigateTo(place: String) {
-            if (!this@CarRuntime.navigateTo(place)) notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_no_app_text))
+            if (!this@CarRuntime.navigateTo(place)) noticeNoNavigation()
         }
         override fun saveDashLayouts(json: String) {
             ui.dashLayouts = DashLayoutStore.fromJson(json)

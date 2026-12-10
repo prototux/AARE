@@ -33,16 +33,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.host.Assistants
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.LaunchEffect
 import net.prototux.aare.launch.LaunchEvent
+import net.prototux.aare.launch.LaunchFailure
 import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.media.Placeholder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.withContext
 
@@ -111,7 +114,15 @@ internal fun StandaloneAppScreen(
     LaunchedEffect(started, pendingView) {
         for (effect in model.send(LaunchEvent.PendingDestination(pendingView))) if (effect is LaunchEffect.View) {
             runtime.standaloneViews.remove(packageName)
-            withContext(Dispatchers.IO) { launcher.view(effect.uri, packageName) }
+            // Taking the place off the list restarts this effect, which mustn't drop the place: the
+            // block runs even when that cancels it first, and posts its answer, as what it returns
+            // to a cancelled effect is dropped.
+            withContext(Dispatchers.IO + NonCancellable) {
+                val opened = launcher.view(effect.uri, packageName)
+                Handler(Looper.getMainLooper()).post {
+                    if (LaunchEffect.DestinationLost in model.send(LaunchEvent.ViewResult(opened))) runtime.noticeDestinationNotOpened()
+                }
+            }
         }
     }
 
@@ -141,10 +152,8 @@ internal fun StandaloneAppScreen(
                     .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 3.dp),
             )
             when (model.phase) {
-                LaunchPhase.DIED -> {
-                    val label = remember(packageName) { Assistants.label(context, packageName) ?: packageName }
-                    Placeholder(stringResource(R.string.carapp_error_stopped, label), loading = false)
-                }
+                LaunchPhase.DIED -> NotRunning(R.string.carapp_error_stopped, packageName)
+                LaunchPhase.FAILED -> NotRunning(failureText(model.failure), packageName)
                 LaunchPhase.STARTING -> Placeholder(stringResource(R.string.standalone_starting), loading = true)
                 LaunchPhase.STARTED -> Unit
             }
@@ -153,6 +162,21 @@ internal fun StandaloneAppScreen(
             else Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)
         }
     }
+}
+
+/** Says, over the black screen, why [packageName] isn't on it: [message] with the app's name. */
+@Composable
+private fun NotRunning(message: Int, packageName: String) {
+    val context = LocalContext.current
+    val label = remember(packageName) { Assistants.label(context, packageName) ?: packageName }
+    Placeholder(stringResource(message, label), loading = false)
+}
+
+/** The car screen's line for a start that failed: short, as it may be read at a glance. */
+private fun failureText(failure: LaunchFailure?) = when (failure) {
+    LaunchFailure.NO_HELPER -> R.string.standalone_failed_no_helper
+    LaunchFailure.NO_DISPLAY -> R.string.standalone_failed_no_display
+    LaunchFailure.NOT_STARTED, null -> R.string.standalone_failed_not_started
 }
 
 /**
@@ -173,7 +197,7 @@ internal fun LaunchedAppSurface(
     /** The car screen's density, for the display. */
     dpi: Int,
     modifier: Modifier,
-    /** Creates the display into the surface (width, height) and launches the app: its id, or -1. */
+    /** Creates the display into the surface (width, height) and launches the app: its id, or a [net.prototux.aare.launch.LaunchCode]. */
     start: (Surface, Int, Int) -> Int,
     onStarted: (Boolean) -> Unit = {},
     /** Hand a new surface to the app already running on its display instead of starting it again. */
@@ -223,8 +247,10 @@ internal fun LaunchedAppSurface(
                                 onWorker(model.send(LaunchEvent.StartResult(effect.surface, latestStart(surface, w, h))), surface, w, h)
                             LaunchEffect.Release -> launcher.release()
                             is LaunchEffect.Report -> Handler(Looper.getMainLooper()).post {
-                                for (told in model.send(LaunchEvent.StartReported(effect.surface, effect.id))) {
-                                    if (told is LaunchEffect.Result) latestOnStarted(told.started)
+                                for (told in model.send(LaunchEvent.StartReported(effect.surface, effect.id))) when (told) {
+                                    is LaunchEffect.Log -> DiagLog.add("launched app: $packageName not started (${told.reason.name.lowercase()})")
+                                    is LaunchEffect.Result -> latestOnStarted(told.started)
+                                    else -> Unit
                                 }
                             }
                             else -> Unit

@@ -79,15 +79,18 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
     fun hideVoiceSession(pkg: String): Boolean =
         runCatching { host?.hideVoiceSession(pkg) ?: false }.onFailure { Log.w(TAG, "hideVoiceSession", it) }.getOrDefault(false)
 
-    /** Create the display into [surface] and launch [pkg] on it. Returns the display id, or -1. */
+    /**
+     * Create the display into [surface] and launch [pkg] on it. Returns the display id, or a
+     * [LaunchCode]: no display too when the helper is gone or the call fails.
+     */
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int =
-        runCatching { host?.start(surface, width, height, dpi, pkg, keepDisplayAwake) ?: -1 }
-            .onFailure { Log.w(TAG, "start", it) }.getOrDefault(-1)
+        runCatching { host?.start(surface, width, height, dpi, pkg, keepDisplayAwake) ?: LaunchCode.NO_DISPLAY }
+            .onFailure { Log.w(TAG, "start", it) }.getOrDefault(LaunchCode.NO_DISPLAY)
 
     /** Like [start], but opens [pkg]'s voice UI (see [ILaunchHost.startAssistant]). */
     fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int =
-        runCatching { host?.startAssistant(surface, width, height, dpi, pkg) ?: -1 }
-            .onFailure { Log.w(TAG, "startAssistant", it) }.getOrDefault(-1)
+        runCatching { host?.startAssistant(surface, width, height, dpi, pkg) ?: LaunchCode.NO_DISPLAY }
+            .onFailure { Log.w(TAG, "startAssistant", it) }.getOrDefault(LaunchCode.NO_DISPLAY)
 
     /** Keyboard on the car screen (parked) or on the phone (driving): see [ILaunchHost.keyboardInCar]. */
     fun keyboardInCar(inCar: Boolean) { runCatching { host?.keyboardInCar(inCar) } }
