@@ -642,6 +642,35 @@ effects: a change to the launch flow goes in the model, with its test, not in a 
   (release, open on the phone) when the start fails, which the diagnostic log notes with the same
   line as a launched app's.
 
+## Launched apps: a helper per app
+
+Each launched app's screen binds a helper of its own: `AppLauncher` takes a key per role and
+package, `launch:<package>` for a launched app and `video:<package>` for a media app's video
+(`AppLauncher.appKey`, `videoKey`). Before, every launched app used the one key `launch`. Shizuku
+keeps one user service per tag, and going from one app to another on the rail has both screens
+live for a moment: the screen that closed unbound, with remove, the helper the new screen had just
+bound. The new app showed "stopped", and after a few quick switches "no root or Shizuku" with
+Shizuku running.
+
+- The Shizuku tag and the process name's suffix are both `AppLauncher.helperName(key)`: letters,
+  digits and underscores. Replacing the other characters alone would give `a.b_c` and `a_b.c` one
+  name, so such a key gets eight hex digits of its SHA-256 after it, and at most 64 characters of
+  the key before it. A key that is already plain (`assistant`, `location`, `command`) is its own
+  name, so those three helpers are the ones they were. Only ASCII letters count as plain (package
+  names have no others).
+- Cost: one helper process per live launched screen, removed when the screen releases it. One
+  launched app at a time is as before. Root always started a process per launcher, and still does.
+- Over Shizuku, an app open both as a launched app and as a media app's video now has two helpers
+  and two displays at once, as it always had over root; before, the shared helper closed the first
+  display when the second started. Android then moves the app's one task from one display to the
+  other. Not checked on a phone.
+- Not covered yet: the same app closed and reopened at once (same key) can still lose its new
+  helper to the old screen's release. No slot or wait was added while release is synchronous; a
+  later step orders bind and release per key.
+- Tested in `HelperNameTest` (names legal, distinct, stable) and `HelperBindingTest`, where
+  `FakeUserServices` plays Shizuku's one helper per tag. What Shizuku itself does with two tags of
+  one service class is checked on a phone only.
+
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper
