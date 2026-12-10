@@ -57,8 +57,9 @@ internal class CarAudioFocus(
     /** Music: full focus while it plays. */
     val media = object : CarAudioOut.Focus {
         override fun request(playing: Boolean) {
-            mediaPlaying = playing
             synchronized(lock) {
+                // Under the lock: a refusal is judged against it (onCarFocus).
+                mediaPlaying = playing
                 if (playing) mediaRetry.onRequested(clock()) else mediaRetry.onWithdrawn()
                 scheduleCheck()
                 if (playing) send(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.CONTROL)
@@ -85,20 +86,36 @@ internal class CarAudioFocus(
 
     /**
      * The car's word on focus, an answer or its own decision (radio, a call). [mediaOnGainTransient]:
-     * the vehicles.json rule that a GAIN_TRANSIENT means music too.
+     * the vehicles.json rule that a GAIN_TRANSIENT means music too. [askAgainWhenRefused]: the
+     * vehicles.json rule that a LOSS answering the music's own request is a refusal for now.
      */
-    fun onCarFocus(notification: AudioFocusNotification, mediaOnGainTransient: Boolean) {
-        // Any word from the car ends the asking. Before mediaFocus changes, which a check reads.
-        val asked = synchronized(lock) { mediaRetry.onAnswered().also { scheduleCheck() } }
-        if (asked != null) DiagLog.add("audio focus: the car answered after $asked asks")
+    fun onCarFocus(notification: AudioFocusNotification, mediaOnGainTransient: Boolean, askAgainWhenRefused: Boolean = false) {
         val state = notification.focusState
         val answersGuidance = !notification.unsolicited && guidancePlaying
+        val musicAllowed = mediaAllowed(state, gainTransientIsMedia(answersGuidance, quirk = mediaOnGainTransient))
+        var refused = false
+        var askAgain = false
+        // Any word from the car ends the asking. Before mediaFocus changes, which a check reads.
+        val asked = synchronized(lock) {
+            // A plain LOSS answering the music's own pending request, still wanted: the car said no
+            // for now. Not a LOSS nobody asked for (a car that leaves out "unsolicited"), nor the
+            // answer to a rearm's RELEASE.
+            refused = askAgainWhenRefused && !notification.unsolicited && !guidancePlaying && mediaPlaying && mediaRetry.awaitingAnswer &&
+                state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS && !mediaRetry.takeRearmRelease()
+            mediaRetry.onAnswered().also {
+                if (refused) askAgain = mediaRetry.onRefused(clock())
+                if (musicAllowed) mediaRetry.onGranted()
+                scheduleCheck()
+            }
+        }
+        if (asked != null) DiagLog.add("audio focus: the car answered after $asked asks")
+        if (refused) DiagLog.add(if (askAgain) "audio focus: the car refused the music, asking again shortly" else "audio focus: the car refused the music again, not asking any more")
         if (answersGuidance) {
             // A call or the car's own source taking over arrives as LOSS_TRANSIENT: not a grant.
             guidanceAnswered = state != AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT
             DiagLog.add("guidance focus: car answered ${state.name.removePrefix("AUDIO_FOCUS_STATE_")}")
         } else DiagLog.add("audio focus: car ${if (notification.unsolicited) "says" else "answered"} ${state.name.removePrefix("AUDIO_FOCUS_STATE_")}")
-        mediaFocus = mediaAllowed(state, gainTransientIsMedia(answersGuidance, quirk = mediaOnGainTransient))
+        mediaFocus = musicAllowed
         guidanceFocusState = guidanceAllowed(state)
     }
 
@@ -108,7 +125,7 @@ internal class CarAudioFocus(
      */
     fun askAgainAfterCall() = synchronized(lock) {
         DiagLog.add("audio focus: asking again after the phone's call")
-        mediaRetry.onRequested(clock())
+        mediaRetry.onRequested(clock(), withRelease = true)
         scheduleCheck()
         send(AudioFocusRequestType.AUDIO_FOCUS_RELEASE, Priority.AUDIO)
         send(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.AUDIO)
