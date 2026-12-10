@@ -79,6 +79,9 @@ interface MediaHub {
     @Composable
     fun CardVisual(modifier: Modifier, ownCard: Boolean = false, channel: net.prototux.aare.audio.Mix = net.prototux.aare.audio.Mix.MONO, bars: String? = null) {}
 
+    /** Whether the visualizer behind the dashboard's media card is enabled in settings. */
+    val cardVisualOn: Boolean get() = false
+
     /** A media view wants the whole car screen, rail included (the full-screen visualizer): show [FullScreen] over everything. */
     val fullScreen: Boolean get() = false
     fun exitFullScreen() {}

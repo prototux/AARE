@@ -1387,12 +1387,13 @@ class CarRuntime(
                 hasVideo = { VideoSession.item != null },
             )
         }
-        val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
+        val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> media.CardVisual(mod) } }
+        val showCardBackdrop = !ui.drivingRestricted && media.cardVisualOn
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
             LocalDashCardHooks provides dashCardHooks,
-            LocalMediaCardBackdrop provides cardBackdrop,
+            LocalMediaCardBackdrop provides if (showCardBackdrop) cardBackdrop else null,
         ) {
             CarTheme(night = ui.night, theme = ui.theme) {
                 CarShell(
