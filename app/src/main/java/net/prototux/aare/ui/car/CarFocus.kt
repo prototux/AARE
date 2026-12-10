@@ -67,7 +67,7 @@ fun Modifier.carFocusHighlight(shape: Shape, card: Boolean = false): Modifier = 
         dimmed = false
         if (shown) { delay(CARD_RING_DIM_MS); dimmed = true }
     }
-    val alpha by animateFloatAsState(if (dimmed) CARD_RING_DIM_ALPHA else 1f, tween(600), label = "cardRingDim")
+    val alpha = if (card) animateFloatAsState(if (dimmed) CARD_RING_DIM_ALPHA else 1f, tween(600), label = "cardRingDim").value else 1f
     onFocusChanged { focused = it.isFocused }
         .border(
             width = if (!shown) 0.dp else if (card) CARD_RING_WIDTH else 3.dp,
