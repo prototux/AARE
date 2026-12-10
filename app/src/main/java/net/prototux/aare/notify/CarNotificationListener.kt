@@ -208,7 +208,7 @@ class CarNotificationListener : NotificationListenerService() {
         val current = runCatching { activeNotifications }.getOrNull().orEmpty().firstOrNull { it.key == key }
             ?.let {
                 actionWith(it.notification, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)?.actionIntent
-                    // Older apps give it only through Android Auto's CarExtender (see parseCarExtender).
+                    // Older apps give it only through the notification's CarExtender (see parseCarExtender).
                     ?: runCatching { NotificationCompat.CarExtender(it.notification).unreadConversation?.readPendingIntent }.getOrNull()
             }
         runCatching { (current ?: fallback).send() }.onFailure { Log.w(TAG, "mark as read failed: $it") }
