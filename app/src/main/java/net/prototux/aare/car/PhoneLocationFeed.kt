@@ -1,24 +1,25 @@
 package net.prototux.aare.car
 
 import android.annotation.SuppressLint
-import android.app.AppOpsManager
 import android.content.Context
 import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
-import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import net.prototux.aare.permissions.Capability
 
 /**
  * Feeds the car's GPS to the phone's own location providers while connected, so every app
  * (CoMaps, Google Maps…) sees one position. Otherwise a navigation app mixes the car's position,
  * which AARE gives car apps, with the phone's own fix, and the map jumps between the two.
  *
- * Android only allows it for the app chosen as "mock location app" in Developer options.
+ * Android only allows it for the app chosen as "mock location app" in Developer options
+ * ([Capability.MOCK_LOCATION]), checked before the providers are added.
  */
 class PhoneLocationFeed(context: Context) {
+    private val context = context.applicationContext
     private val lm = context.getSystemService(LocationManager::class.java)
     private val providers = PROVIDERS
     private val active = HashSet<String>()
@@ -47,6 +48,12 @@ class PhoneLocationFeed(context: Context) {
     @Suppress("DEPRECATION")
     @SuppressLint("WrongConstant")
     private fun start() {
+        // Not the mock location app: Android would refuse each provider. Don't keep trying for every fix.
+        if (!Capability.MOCK_LOCATION.granted(context)) {
+            Log.w(TAG, "not the mock location app: the car's position stays off the phone's providers")
+            failed = true
+            return
+        }
         for (p in providers) {
             runCatching {
                 lm.addTestProvider(p, false, false, false, false, true, true, true, Criteria.POWER_LOW, Criteria.ACCURACY_FINE)
@@ -54,7 +61,7 @@ class PhoneLocationFeed(context: Context) {
                 active += p
             }.onFailure { Log.w(TAG, "addTestProvider $p", it) }
         }
-        // Not the mock location app: don't keep trying for every fix.
+        // Refused all the same: don't keep trying for every fix.
         if (active.isEmpty()) failed = true
     }
 
@@ -81,7 +88,7 @@ class PhoneLocationFeed(context: Context) {
          * Only when no session runs.
          */
         fun recover(context: Context) {
-            if (!allowed(context)) return
+            if (!Capability.MOCK_LOCATION.granted(context)) return
             val lm = context.getSystemService(LocationManager::class.java) ?: return
             for (p in PROVIDERS) runCatching { lm.removeTestProvider(p) }
         }
@@ -91,13 +98,5 @@ class PhoneLocationFeed(context: Context) {
             add(LocationManager.NETWORK_PROVIDER)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
         }
-
-        /** AARE is the phone's mock location app (Developer options > Select mock location app). */
-        fun allowed(context: Context): Boolean = runCatching {
-            val ops = context.getSystemService(AppOpsManager::class.java)
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION, Process.myUid(), context.packageName)
-                else @Suppress("DEPRECATION") ops.checkOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION, Process.myUid(), context.packageName)
-            mode == AppOpsManager.MODE_ALLOWED
-        }.getOrDefault(false)
     }
 }

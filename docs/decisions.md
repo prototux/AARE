@@ -1170,6 +1170,30 @@ bound, called, released, one at a time, never a helper that hosts a display.
   isn't in the foreground (Android would drop the start). Not verified: whether the shell may run
   `cmd voiceinteraction show` on every Android version (the fallback covers it).
 
+**Step 6: one registry of permissions and capabilities.** `permissions/Capability` lists every
+right AARE checks before it uses it: the setup's runtime permissions, notification access, Do Not
+Disturb access, the touch service, mock location, background location, the screen-capture consent,
+a companion car, Shizuku, root and the privileged audio. Each has its check (`granted`), the Android
+versions where it exists (`appliesOn`), the screen that grants it (`fixIntent`, AARE's app settings
+as the fallback) and whether the Shizuku setup grants it (only the runtime permissions and
+notification access, with its existing commands). Behaviour unchanged.
+
+- **One copy of each check.** Notification access was written four times, the touch service checked
+  in the settings while the mirror asked the running service: screens and features now ask the
+  registry. Where a feature needs the service running now (the bound notification listener, the
+  connected touch service), it still asks the service's `instance`: running, not only allowed.
+- **The "Finish setting up" card** (`permissions/SetupChecklist`, tested) keeps its rows and their
+  order: the Shizuku shortcut, the runtime permissions, notification access, the car audio.
+- **Checked before trying:** the phone location feed checks it is the mock location app before it
+  adds its providers, and Bluetooth pairing checks BLUETOOTH_CONNECT before it starts the bond.
+  Same outcome, without the exception.
+
+The refactor's six steps are done. Left for the owner to decide: loosening the Android 12+ gates
+the launcher, location switch, location bridge, Wi-Fi approval and Bluetooth pairing share with car
+audio; whether the root launcher (`LaunchMain`) stops running as uid 0; whether the card also lists
+the rights asked for on feature screens (DND, the touch service, mock and background location, a
+companion car); Shizuku grants for mock location (appops) and Do Not Disturb.
+
 ## Location for car apps: a bridge service Shizuku or root starts (#424)
 
 When AARE's foreground service starts from the background (the car's Bluetooth or USB, the phone in
