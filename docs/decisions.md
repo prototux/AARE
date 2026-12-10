@@ -467,6 +467,22 @@ bar rather than full screen.
   `Assistants.startOnPhone`, same as when the setting is off.
 - It shares `LaunchedAppSurface` with `StandaloneAppScreen`, and installs no Back handler: the
   car's Back closes the bar first.
+
+## Launched apps: the screen's decisions live in `LaunchState`
+
+What a launched app's screen does next (connect, start, hand over a surface, open a place, move the
+keyboard, release) is decided by `launch/LaunchState.kt`, a pure function of state and event that
+gives the next state and a list of effects, tested in `LaunchStateTest`. `StandaloneAppScreen`,
+`LaunchedAppSurface` and the assistant bar keep the threads and the helper calls, and only run the
+effects: a change to the launch flow goes in the model, with its test, not in a composable.
+`launch/LaunchModel.kt` holds the state for the composition, which reads `started` and `phase`.
+
+- The first step changed no behaviour, so it kept today's quirks, each pinned by a test and to be
+  flipped on purpose in a later step: a start that fails (id -1, or no helper) still shows
+  "Starting" for ever; a dead helper's notice is only cleared by a start that works; an "audio
+  only" app is restarted after a drive, because its caller's `audioOnly` is false again by then.
+- The assistant bar shares the surface's steps only: it keeps its own "started", and gives up
+  (release, open on the phone) when the start fails.
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper
