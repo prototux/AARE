@@ -91,6 +91,7 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `pauseOnGuidanceOnly` | true/false | The car saying on its own that only navigation voice may play pauses the phone's music, which plays again on the car's next gain, on its own or answering a request (default: true). |
 | `askAgainWhenRefused` | true/false | A plain LOSS answering the music's own request, while it's still wanted, is a refusal for now: AARE asks again 2 s later, at most 3 times per request (default: false, the LOSS ends the asking). For head units that refuse once right after the phone's microphone closed (voice typing). |
 | `wireless` | true/false | Connect to this head unit wirelessly (default: true). Known before the session from the car's last one: AARE keeps, on the phone, who each head unit said it was by the Bluetooth address it announces (the 32 seen most recently; *Forget* on the car or on its trusted certificate clears it). A Bluetooth device a wireless session ever worked with (a wireless adapter, say) is never left out. |
+| `changingWifi` | true/false | The head unit names its Wi-Fi anew on every connection and starts its setup over when the phone hasn't joined within ~16 s (aftermarket screens, `carplay_wifi_XXXX`). AARE then waits until the network shows up in a Wi-Fi scan before asking Android for it (Android 10+), and keeps retrying for about three minutes while the head unit stays connected over Bluetooth (default: false). Known before the session the same way as `wireless`; a screen that announces no Bluetooth address is kept by the address its wireless session came in on. |
 | `exitToCar` | true/false | The app list's "Exit to car" entry (default: true). |
 | `exitLabel` | text | What that entry is called: `"name"` (the car's display name, else its make), `"make"`, or `"default"` (the generic label). Default: the generic label, or `"name"` with the built-in car fixes on for the car. |
 | `builtInFixes` | true/false | In your file: apply the built-in car fixes to this car (`true`), or not even with the setting on (`false`). Default: the *Built-in car fixes* setting. |
@@ -126,6 +127,7 @@ The **built-in car fixes** (`"optIn": true`), copied from known car lists, apply
 - mixed navigation voice for some early Kia, Hyundai, Ford SYNC and Volkswagen units;
 - EV fuel type for some Hyundai, Kia and Genesis models;
 - no wireless for some DENSO TEN, Pioneer, Desay SV and Alpine head units;
+- `changingWifi` for aftermarket screens that report themselves as Google "Linux Sink";
 - "Exit to car" named after the car (its display name, else its make; the make for Audi, Jaguar
   and Land Rover, the generic label for GM brands and BYD), and none for Xiaomi.
 

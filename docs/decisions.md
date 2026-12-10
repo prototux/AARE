@@ -1119,6 +1119,27 @@ The audio overhaul's step "share the policy reflection, one microphone lease" (1
 (who shares the one car microphone) aren't duplicates, and the two policy builders share about 15
 lines of reflection that only run on a device, where no test reaches them.
 
+## Screens that rename their Wi-Fi each time (`changingWifi`)
+
+Some aftermarket screens give their access point a new name on every connection and start their
+setup over when the phone hasn't joined within about 16 s. Android's join dialog scans once when
+asked and then only every 10 s, so it kept missing them. The `changingWifi` quirk (a built-in,
+opt-in rule for screens that report themselves as Google "Linux Sink", and a *Car quirks* row)
+handles them; **nothing changes for any other car**:
+
+- **Wait for the network in a scan** before asking Android for it (up to 10 s), so the dialog's
+  first scan finds it. Skipped at once without the precise location permission or with Location
+  off (`scanUnusable`): a scan shows nothing then, and the wait would only use up the screen's time.
+- **Retry longer** (9 times instead of 2) while the screen is still connected over Bluetooth, and
+  count "nothing took the Bluetooth connection" as not ready yet (`wirelessCarNotReady`,
+  `wirelessRetryBudget`).
+- **Identity by the wireless address, for these screens only** (`identityKey`). They announce no
+  Bluetooth address, so who they are was never kept and the quirk could not apply before their
+  next session. Every other car is still kept only by the address it announces, because the
+  wireless address can be an adapter passing a head unit's identity through.
+- Rejected (from the first version of the pull request): a 15 s Bluetooth timeout and ending a
+  reconnect on any Bluetooth drop for every car; both could break adapters that work today.
+
 ## Root car audio over the helper's binder
 
 Replaces the stdin/stdout framing (`SuAudioWire`, `SuAudio`, `SuSource`) of "Root car audio: music

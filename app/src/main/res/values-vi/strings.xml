@@ -627,7 +627,7 @@
     <string name="vehicles_import">Nhập file…</string>
     <string name="vehicles_template">Ghi tệp mẫu</string>
     <string name="vehicles_builtin_fixes_title">Bản sửa lỗi xe tích hợp</string>
-    <string name="vehicles_builtin_fixes_subtitle">Các bản sửa lỗi AARE cung cấp cho một số đầu xe cụ thể: không kết nối không dây ở nơi nó lỗi, kích thước video, giọng dẫn đường, xe điện, hình dạng điểm ảnh màn hình, tên mục Thoát. Tắt: mọi xe hoạt động như trước. Một quy tắc trong vehicles.json có thể bật chúng cho một xe (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Các bản sửa lỗi AARE cung cấp cho một số đầu xe cụ thể: không kết nối không dây ở nơi nó lỗi, kích thước video, giọng dẫn đường, xe điện, hình dạng điểm ảnh màn hình, tên mục Thoát, Wi-Fi đổi tên mỗi lần. Tắt: mọi xe hoạt động như trước. Một quy tắc trong vehicles.json có thể bật chúng cho một xe (builtInFixes).</string>
     <string name="quirks_section_title">Điểm đặc thù của xe</string>
     <string name="quirks_subtitle">Đây, là danh sách điểm đặc thù.</string>
     <string name="quirks_hint">Ghi đè điểm đặc thù trong vehicles.json cho một xe: đầu xe kết nối gần nhất. Tự động giữ nguyên những gì bản sửa lỗi xe tích hợp và vehicles.json của bạn quy định cho xe đó. Các xe khác không bị ảnh hưởng.</string>
@@ -654,6 +654,8 @@
     <string name="quirks_wireless_subtitle">Tự động: kết nối không dây trừ khi bản sửa lỗi xe tích hợp hoặc vehicles.json của bạn cho biết đầu xe này không thể. Cho phép: vẫn kết nối không dây trong trường hợp đó. Chặn: không bao giờ kết nối không dây với xe này; các xe khác và công tắc Không dây không bị ảnh hưởng.</string>
     <string name="quirks_wireless_allow">Cho phép</string>
     <string name="quirks_wireless_block">Chặn</string>
+    <string name="quirks_changing_wifi_title">Tên Wi-Fi mới mỗi lần</string>
+    <string name="quirks_changing_wifi_subtitle">Dành cho màn hình gắn thêm có Wi-Fi mang tên mới ở mỗi lần kết nối (carplay_wifi_…). Bật: đợi đến khi điện thoại thấy mạng đó rồi mới yêu cầu Android kết nối, và tiếp tục thử lại khoảng ba phút khi màn hình vẫn kết nối qua Bluetooth. Tắt: như với mọi xe.</string>
     <string name="quirks_force_electric_title">Buộc là xe điện</string>
     <string name="quirks_force_electric_subtitle">Bật: báo cho ứng dụng rằng xe là xe điện ngay cả khi xe không báo loại nhiên liệu hoặc báo loại không xác định. Tắt: dùng những gì xe báo cáo.</string>
     <string name="quirks_exit_to_car_title">Mục Quay lại màn hình xe</string>

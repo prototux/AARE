@@ -277,6 +277,7 @@ class CarSession(
      * be an adapter that passes the head unit's identity through, and a rule for the head unit
      * must not keep the adapter from connecting. That address is only marked as one wireless works
      * with, which no rule overrides. Head units are looked up this way before wireless starts.
+     * The one exception is [identityKey]: a `changingWifi` screen that announces no address.
      */
     private fun rememberHeadUnit(response: ServiceDiscoveryResponse, id: HeadUnitIdentity) {
         // The car list's name for it (Settings.rememberCar), so that forgetting the car forgets this.
@@ -285,7 +286,8 @@ class CarSession(
         val wirelessPeer = peerKey.trim().uppercase().takeIf { wireless && BluetoothAdapter.checkBluetoothAddress(it) }
         runCatching {
             val store = KnownHeadUnits(context)
-            if (announced != null) store.put(announced, id, carName) else store.name(peerKey, carName)
+            val key = identityKey(announced, wirelessPeer, vehicleOverride?.changingWifi == true)
+            if (key != null) store.put(key, id, carName) else store.name(peerKey, carName)
             wirelessPeer?.let { store.markWirelessWorked(it, carName) }
             settings.lastHeadUnit = carKey(response)
         }.onFailure { Log.w(TAG, "can't remember the head unit", it) }
@@ -1931,6 +1933,17 @@ private val NAV_KEYS = setOf(
     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_NAVIGATE_NEXT,
     KeyEvent.KEYCODE_NAVIGATE_PREVIOUS, KeyEvent.KEYCODE_NAVIGATE_IN, KeyEvent.KEYCODE_NAVIGATE_OUT,
 )
+
+/**
+ * Where [CarSession] keeps who the head unit is: the Bluetooth address it [announced], as for
+ * every car. A `changingWifi` screen announces none, and its quirk is needed before its next
+ * session says who it is (to wait for its Wi-Fi in a scan), so it is kept by the address its
+ * wireless session came in on ([wirelessPeer]) instead. Not for any other car: that address can be
+ * an adapter passing a head unit's identity through, which a rule for the head unit must not block.
+ * Null: only its name is kept, by the session's peer key.
+ */
+internal fun identityKey(announced: String?, wirelessPeer: String?, changingWifi: Boolean): String? =
+    announced ?: wirelessPeer?.takeIf { changingWifi }
 
 /** Whether a key from the car goes into the connection log: every button, not the knob's or touchpad's moves. */
 internal fun logsCarKey(code: Int) = code !in NAV_KEYS

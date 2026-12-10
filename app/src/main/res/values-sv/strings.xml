@@ -627,7 +627,7 @@
     <string name="vehicles_import">Importera fil…</string>
     <string name="vehicles_template">Skriv mall</string>
     <string name="vehicles_builtin_fixes_title">Inbyggda bilkorrigeringar</string>
-    <string name="vehicles_builtin_fixes_subtitle">Korrigeringar som AARE levererar för vissa huvudenheter: ingen trådlös anslutning där den misslyckas, videostorlek, navigeringsröst, elbilar, skärmens pixelform, namnet på Avsluta. Av: varje bil fungerar som förut. En regel i vehicles.json kan slå på dem för en bil (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Korrigeringar som AARE levererar för vissa huvudenheter: ingen trådlös anslutning där den misslyckas, videostorlek, navigeringsröst, elbilar, skärmens pixelform, namnet på Avsluta, Wi-Fi som byter namn varje gång. Av: varje bil fungerar som förut. En regel i vehicles.json kan slå på dem för en bil (builtInFixes).</string>
     <string name="quirks_section_title">Bilens egenheter</string>
     <string name="quirks_subtitle">Detta, är listan över egenheter.</string>
     <string name="quirks_hint">Åsidosätt vehicles.json:s egenheter för en bil: den huvudenhet som anslöts senast. Automatiskt behåller det som de inbyggda bilkorrigeringarna och din vehicles.json säger om den. Andra bilar påverkas inte.</string>
@@ -654,6 +654,8 @@
     <string name="quirks_wireless_subtitle">Automatiskt: anslut trådlöst om inte de inbyggda bilkorrigeringarna eller din vehicles.json säger att denna huvudenhet inte kan. Tillåt: anslut trådlöst även då. Blockera: anslut aldrig trådlöst till denna bil; andra bilar och Trådlöst-reglaget påverkas inte.</string>
     <string name="quirks_wireless_allow">Tillåt</string>
     <string name="quirks_wireless_block">Blockera</string>
+    <string name="quirks_changing_wifi_title">Nytt Wi-Fi-namn varje gång</string>
+    <string name="quirks_changing_wifi_subtitle">För eftermarknadsskärmar vars Wi-Fi får ett nytt namn vid varje anslutning (carplay_wifi_…). På: vänta tills telefonen ser nätverket innan Android ombeds ansluta, och fortsätt försöka igen i ungefär tre minuter så länge skärmen är ansluten via Bluetooth. Av: som för vilken bil som helst.</string>
     <string name="quirks_force_electric_title">Tvinga elektrisk</string>
     <string name="quirks_force_electric_subtitle">På: tala om för apparna att bilen är elektrisk även om den inte rapporterar någon bränsletyp eller rapporterar en okänd. Av: använd det bilen rapporterar.</string>
     <string name="quirks_exit_to_car_title">Posten Avsluta till bilen</string>

@@ -627,7 +627,7 @@
     <string name="vehicles_import">Importer fil…</string>
     <string name="vehicles_template">Skriv skabelon</string>
     <string name="vehicles_builtin_fixes_title">Indbyggede bilrettelser</string>
-    <string name="vehicles_builtin_fixes_subtitle">Rettelser, som AARE leverer til bestemte head units: ingen trådløs forbindelse, hvor den fejler, videostørrelse, navigationsstemme, elbiler, skærmens pixelform, navnet på Afslut. Fra: hver bil virker som før. En regel i vehicles.json kan slå dem til for én bil (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Rettelser, som AARE leverer til bestemte head units: ingen trådløs forbindelse, hvor den fejler, videostørrelse, navigationsstemme, elbiler, skærmens pixelform, navnet på Afslut, Wi-Fi, der skifter navn hver gang. Fra: hver bil virker som før. En regel i vehicles.json kan slå dem til for én bil (builtInFixes).</string>
     <string name="quirks_section_title">Bilens finurligheder</string>
     <string name="quirks_subtitle">Dette, er listen over finurligheder.</string>
     <string name="quirks_hint">Tilsidesæt vehicles.json\'s finurligheder for én bil: den head unit, der blev forbundet senest. Automatisk bevarer det, de indbyggede bilrettelser og din vehicles.json siger om den. Andre biler påvirkes ikke.</string>
@@ -654,6 +654,8 @@
     <string name="quirks_wireless_subtitle">Automatisk: forbinder trådløst, med mindre de indbyggede bilrettelser eller din vehicles.json siger, at denne head unit ikke kan. Tillad: forbinder trådløst alligevel. Bloker: forbinder aldrig trådløst til denne bil; andre biler og kontakten Trådløst påvirkes ikke.</string>
     <string name="quirks_wireless_allow">Tillad</string>
     <string name="quirks_wireless_block">Bloker</string>
+    <string name="quirks_changing_wifi_title">Nyt Wi-Fi-navn hver gang</string>
+    <string name="quirks_changing_wifi_subtitle">Til eftermarkedsskærme, hvis Wi-Fi hedder noget nyt ved hver forbindelse (carplay_wifi_…). Til: vent, til telefonen ser netværket, før Android bedes om at tilslutte, og bliv ved med at prøve igen i omkring tre minutter, så længe skærmen er forbundet via Bluetooth. Fra: som for enhver bil.</string>
     <string name="quirks_force_electric_title">Tvungen elbil</string>
     <string name="quirks_force_electric_subtitle">Til: fortæller apps, at bilen er en elbil, selv hvis den ikke rapporterer en brændstoftype eller rapporterer en ukendt. Fra: bruger det, bilen rapporterer.</string>
     <string name="quirks_exit_to_car_title">Punktet Afslut til bilen</string>
