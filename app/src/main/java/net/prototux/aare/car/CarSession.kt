@@ -78,6 +78,8 @@ import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
+import net.prototux.aare.ui.car.homePressed
+import net.prototux.aare.ui.car.switchToNextDashLayout
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.audio.AudioChannelSink
 import net.prototux.aare.audio.AudioPolicySource
@@ -97,8 +99,10 @@ import net.prototux.aare.audio.StartSilence
 import net.prototux.aare.audio.MicRouter
 import net.prototux.aare.audio.MicTakeover
 import net.prototux.aare.audio.PhoneAppsMic
+import net.prototux.aare.audio.PhoneMute
 import net.prototux.aare.audio.PhoneRecording
 import net.prototux.aare.aap.pcm.PcmFormat
+import net.prototux.aare.tts.CarVoice
 import net.prototux.aare.player.CarPlayerAudio
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
@@ -164,6 +168,10 @@ class CarSession(
     @Volatile private var btPairing: BluetoothPairing? = null
     /** Moves calls to the phone's speaker while connected (Settings.callsOnPhoneSpeaker); null when off. */
     private var callSpeaker: CallSpeaker? = null
+    /** Logs call-route timing and, with Settings.callsToCar, moves calls to the car's hands-free link (Android 12+). */
+    private var callToCar: CallToCar? = null
+    /** The Bluetooth address the car announced on its Bluetooth channel, to tell its hands-free device from another. */
+    @Volatile private var carBtAddress: String? = null
     private val audio = ArrayList<AudioChannel>()
 
     /**
@@ -374,6 +382,7 @@ class CarSession(
                 s.hasWifiProjectionService() -> channels += WifiProjectionChannel(s)
                 s.hasBluetoothService() -> {
                     val carAddress = s.bluetoothService.carAddress.trim().uppercase()
+                    carBtAddress = carAddress.takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
                     channels += BluetoothChannel(s, phoneBtAddress(), object : BluetoothChannel.Listener {
                         override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) {
                             DiagLog.add("car bluetooth: pairing ${if (ok) "accepted" else "refused"}${if (alreadyPaired) " (already paired)" else ""}")
@@ -391,7 +400,7 @@ class CarSession(
             ?: inputServices.firstOrNull(::realTouch)
             ?: inputServices.firstOrNull()
         val hasTouch = mainInput?.let(::realTouch) == true
-        main.post { runtime.touchscreen = hasTouch }
+        main.post { runtime.touchscreen = hasTouch; net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = hasTouch }
         mainInput?.let { s ->
             InputChannel(s, inputListener).also { ch ->
                 ch.touchScreen?.let { touchSize = it.width to it.height }
@@ -440,11 +449,12 @@ class CarSession(
                 if (autoReplies(m.packageName, settings.mutedMessageApps)) drivingMode.onMessage(m.key, m.group)
                 if (showsMessage(m.packageName, m.group, settings.groupMessages, settings.mutedMessageApps)) {
                     val open = runtime.opener(m.packageName)
-                    runtime.remember(m.title, m.text, m.icon, m.actions, open)
-                    if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, open = open)
+                    runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
+                    if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
                     if (settings.readMessagesAloud) m.readAloud()
                 }
             }
+            net.prototux.aare.notify.CarNotificationListener.removed = { key -> runtime.forget(key) }
             if (settings.resumeMedia) runtime.resumeMedia()
             startPlaybackStatus()
             phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
@@ -453,6 +463,8 @@ class CarSession(
             if (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 context.getSystemService(AudioManager::class.java)?.addOnModeChangedListener(context.mainExecutor, modeChanged)
             }
+            // Always on for the timing log; it only routes with the setting on and the speaker option off.
+            callToCar = CallToCar(context, route = settings.callsToCar && !settings.callsOnPhoneSpeaker) { carBtAddress }.also { it.start() }
             applyPhoneAppsMic()
             settings.registerListener(phoneAppsMicSetting)
         }
@@ -460,7 +472,10 @@ class CarSession(
 
     /** Turned on or off in the settings while connected: applies straight away, not at the next connection. */
     private val phoneAppsMicSetting = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "car_mic_for_phone_apps") main.post { applyPhoneAppsMic() }
+        when (key) {
+            "car_mic_for_phone_apps" -> main.post { applyPhoneAppsMic() }
+            "mute_phone_capturing" -> main.post { updatePhoneMute() }
+        }
     }
 
     /** A phone assistant's session wants the car's mic for phone apps, whatever the setting (main thread). */
@@ -504,7 +519,10 @@ class CarSession(
     private val recordingPause = MicTakeover(holdMs = RECORDING_DONE_HOLD_MS)
     private val recordingDone = Runnable {
         if (closed) return@Runnable
-        if (recordingPause.onTick(SystemClock.uptimeMillis()) == MicTakeover.Action.CLOSE) main.post(resumeAfterRecording)
+        if (recordingPause.onTick(SystemClock.uptimeMillis()) == MicTakeover.Action.CLOSE) {
+            runtime.voiceEnded()
+            main.post(resumeAfterRecording)
+        }
         scheduleRecordingDone()
     }
 
@@ -513,7 +531,14 @@ class CarSession(
         if (closed || !pausedForRecording) return@Runnable
         // An assistant's spoken answer or a call still going: music now would talk over it.
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
-        if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
+        if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) {
+            // A call (ringing, on the phone or an app's): the full-screen visualizer stays closed after it.
+            if (mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
+                mode == android.media.AudioManager.MODE_RINGTONE || Calls.state(context) != android.telephony.TelephonyManager.CALL_STATE_IDLE
+            ) runtime.voiceCancelled()
+            main.postDelayed(resumeAfterRecording, CALL_CHECK_MS)
+            return@Runnable
+        }
         // A phone assistant's session: its answer may follow the recording; the session gives the music back at its end.
         if (runtime.phoneAssistantRunning) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
         pausedForRecording = false
@@ -540,6 +565,7 @@ class CarSession(
                 emptySet(),
             )
             if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
+                runtime.voiceStarted()
                 main.removeCallbacks(resumeAfterRecording)
                 if (!pausedForRecording && media.playback.value?.playing == true) {
                     pausedForRecording = true
@@ -559,7 +585,8 @@ class CarSession(
 
     override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) {
         val quirks = vehicleOverride
-        audioFocus.onCarFocus(notification, mediaOnGainTransient = quirks?.mediaOnGainTransient == true)
+        audioFocus.onCarFocus(notification, mediaOnGainTransient = quirks?.mediaOnGainTransient == true,
+            askAgainWhenRefused = quirks?.askAgainWhenRefused == true)
         val state = notification.focusState
         when {
             // The car keeps only navigation voice for now: pause the phone's music, unless a
@@ -762,6 +789,8 @@ class CarSession(
         val (logicalWidth, logicalHeight) = PixelAspect.logicalSize(layout.contentWidth, layout.contentHeight, pixelAspect)
         runtime.screenWidthDp = logicalWidth * 160 / dpi
         runtime.screenHeightDp = logicalHeight * 160 / dpi
+        runtime.ui.screenWidthDp = runtime.screenWidthDp
+        runtime.ui.screenHeightDp = runtime.screenHeightDp
         runtime.rightHandDrive = rightHandDrive
         projectionLayout.value = layout
         // Pass the declared panel as-is (0 when the head unit declares none); the mapper resolves
@@ -1030,14 +1059,14 @@ class CarSession(
                 }
             }
             if (report.hasRelativeEvent()) {
+                // A knob: from now on a tilt jumps between the screen's areas (CarFocus.rotaryArea).
+                if (report.relativeEvent.dataCount > 0) main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.rotary = true }
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
                 }
                 // Rotary controller: each detent moves focus to the next/previous element in layout
                 // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
                 // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
-                // A knob: from now on a tilt jumps between the screen's areas (CarFocus.rotaryArea).
-                if (report.relativeEvent.dataCount > 0) main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.rotary = true }
                 // A screen intercepting the knob (the video player waking hidden controls) gets it first.
                 // Only then does a turn hop through the main thread first: otherwise it goes straight to
                 // the display, so a quick turn then press keep their order.
@@ -1065,7 +1094,8 @@ class CarSession(
     }
 
     /** HOME goes to the dashboard; held, it hands the screen back to the car. */
-    private val homeKey = LongPressKey(onPress = { runtime.actions.goHome() }, onLongPress = ::exitToCar)
+    // On the dashboard, Home opens its layout picker (see homePressed).
+    private val homeKey = LongPressKey(onPress = { runtime.ui.homePressed(runtime.actions) }, onLongPress = ::exitToCar)
 
     /**
      * `Settings.carKeyMap` and the codes of `Settings.carKeysSeen`, kept here: [onKey] runs on
@@ -1157,6 +1187,7 @@ class CarSession(
             CarKeyAction.OPEN_NAVIGATION -> runtime.ui.app(runtime.ui.activeNavAppId)?.let(runtime.actions::openApp)
             CarKeyAction.OPEN_MEDIA -> runtime.ui.app(runtime.ui.activeMediaAppId)?.let(runtime.actions::openApp)
             CarKeyAction.OPEN_PHONE -> runtime.ui.app(CarRuntime.PHONE_ID)?.let(runtime.actions::openApp)
+            CarKeyAction.NEXT_LAYOUT -> runtime.ui.switchToNextDashLayout(runtime.actions)
             CarKeyAction.NOTHING -> Unit
         }
     }
@@ -1193,6 +1224,7 @@ class CarSession(
 
     /** The car's GPS as the phone's location, so apps don't mix two positions. */
     private val locationFeed = PhoneLocationFeed(context)
+    @Volatile private var firstFixLogged = false
 
     /** The phone's location on when connected and off afterwards, each if chosen. */
     private val locationSwitch = PhoneLocationSwitch(context)
@@ -1200,7 +1232,12 @@ class CarSession(
     private val sensorListener = object : SensorChannel.Listener {
         override fun onSensors(batch: SensorBatch) {
             CarData.update(batch) // every sensor, for car apps and the assistant
-            var carSensors = false
+            // "Use the car's GPS" off: car apps keep the phone's GPS too. A change mid-drive is pushed below.
+            val shared = settings.carGpsForPhone
+            val sharingChanged = shared != runtime.carLocationShared
+            runtime.carLocationShared = shared
+            var location = sharingChanged
+            var compass = false
             batch.locationDataList.lastOrNull()?.let { l ->
                 runtime.carLocation = Location("car").apply {
                     latitude = l.latitudeE7 / 1e7
@@ -1213,12 +1250,17 @@ class CarSession(
                     elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                 }.also {
                     // Turned off mid-drive: give the phone its own GPS back now, not at the disconnect.
-                    if (settings.carGpsForPhone) locationFeed.push(it) else locationFeed.stop()
+                    if (shared) locationFeed.push(it) else locationFeed.stop()
+                    if (!firstFixLogged) {
+                        firstFixLogged = true
+                        DiagLog.add("car gps: first fix, accuracy ${if (l.hasAccuracyE3()) "${l.accuracyE3 / 1e3f} m" else "not given"}, ${if (shared) "shared with car apps" else "not shared (Use the car's GPS is off)"}")
+                    }
                 }
-                carSensors = true
+                // Not shared: apps were told once (sharingChanged); nothing to push on every fix.
+                if (shared) location = true
             }
-            batch.compassDataList.lastOrNull()?.let { runtime.carHeading = it.bearingE6 / 1e6f; carSensors = true }
-            if (carSensors) runtime.carSensorsChanged()
+            batch.compassDataList.lastOrNull()?.let { runtime.carHeading = it.bearingE6 / 1e6f; compass = true }
+            if (location || compass) runtime.carSensorsChanged(location, compass)
             batch.nightModeDataList.lastOrNull()?.let { n ->
                 main.post { runtime.carNightMode(n.nightMode) }
             }
@@ -1235,8 +1277,12 @@ class CarSession(
             val type = channel.streamType
             if (type != AudioStreamType.AUDIO_STREAM_MEDIA && type != AudioStreamType.AUDIO_STREAM_GUIDANCE) return
             if (!isPrimary(channel)) return
+            // Navigation voice through AARE's voice engine doesn't depend on capturing the phone's sound.
+            val wanted = settings.carAudio || (type == AudioStreamType.AUDIO_STREAM_GUIDANCE && settings.carVoice)
+            DiagLog.add("car audio: car offers ${type.name.removePrefix("AUDIO_STREAM_").lowercase()} at ${config.samplingRate} Hz x ${config.numberOfChannels}${if (wanted) "" else " (not used: car audio is off)"}")
             main.post {
                 if (closed) return@post
+                readyAudio += channel
                 // AARE's own video player needs no capture: its sound takes the media channel while it's playing.
                 if (type == AudioStreamType.AUDIO_STREAM_MEDIA) {
                     mediaChannel = channel
@@ -1244,7 +1290,7 @@ class CarSession(
                     CarPlayerAudio.listener = playerAudioListener
                     if (CarPlayerAudio.wantsChannel) { startPlayerAudio(channel); return@post }
                 }
-                if (!settings.carAudio) return@post
+                if (!wanted) return@post
                 startAudio(channel)
             }
         }
@@ -1253,11 +1299,40 @@ class CarSession(
 
     /** Capture methods that failed in this session: the next best one is used instead. */
     private val failedCapture = HashSet<CaptureMethod>()
+    /** Audio channels the car has set up (main thread): restarted when the capture consent changes. */
+    private val readyAudio = HashSet<AudioChannel>()
+    /** The method each running [CarAudioOut] uses (main thread). */
+    private val audioMethods = HashMap<AudioStreamType, CaptureMethod>()
+
+    /**
+     * The screen-capture consent was given or taken back (from [ProjectionService]). The car may
+     * have set up its audio channels before the user gave it: start, or restart, the media stream
+     * with what's best now, instead of staying silent until the next connection.
+     */
+    fun onCaptureConsentChanged() = main.post {
+        if (closed || !settings.carAudio) return@post
+        failedCapture -= CaptureMethod.PLAYBACK_CAPTURE
+        for (ch in readyAudio) {
+            if (ch.streamType != AudioStreamType.AUDIO_STREAM_MEDIA) continue
+            val method = audioMethods[ch.streamType]
+            // Better methods (root, Shizuku) don't need the consent: leave them running.
+            if (audioOuts[ch.streamType] != null && method != CaptureMethod.PLAYBACK_CAPTURE) continue
+            DiagLog.add("car audio: screen-capture consent ${if (projection() != null) "given" else "gone"}, restarting media")
+            // Stop the old stream first: with no method left, startAudio returns without replacing it.
+            audioOuts.remove(ch.streamType)?.stop()
+            audioMethods.remove(ch.streamType)
+            if (projection() == null) publishCapture(active = null)
+            startAudio(ch)
+        }
+        updatePhoneMute()
+    }
 
     /**
      * Phone audio to one car channel, with the best capture method available. Android Auto's own
      * method (audio policy) feeds music and navigation voice to their own channels; the others
-     * only have one mixed stream, which goes to the media channel.
+     * only have one mixed stream, which goes to the media channel. When no audio-policy method
+     * covers navigation guidance (and the car has its own guidance channel), AARE's voice engine
+     * takes it instead.
      */
     private fun startAudio(channel: AudioChannel) {
         if (closed) return
@@ -1265,8 +1340,14 @@ class CarSession(
         val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
         val singleChannel = vehicleOverride?.singleChannelCapture == true
         val p = projection()
-        val method = when (val plan = CaptureOrder.plan(CaptureMethods.best(context, p, failedCapture), guidance, singleChannel)) {
-            CaptureOrder.Plan.Skip -> return
+        val best = if (settings.carAudio) CaptureMethods.best(context, p, failedCapture) else null
+        val method = when (val plan = CaptureOrder.plan(best, guidance, singleChannel)) {
+            CaptureOrder.Plan.Skip -> {
+                if (guidance && settings.carVoice && !singleChannel) {
+                    startOut(channel, CarVoice.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), null)
+                }
+                return
+            }
             CaptureOrder.Plan.NoMethod -> {
                 publishCapture(active = null)
                 // Screen capture is all that's left, and Android only asks for it on the phone.
@@ -1302,16 +1383,38 @@ class CarSession(
             CaptureMethod.PLAYBACK_CAPTURE -> PlaybackCaptureSource(p ?: return, rate, ch)
         }
         DiagLog.add(if (guidance) "car audio, navigation channel (${rate} Hz, $ch ch): ${method.label}" else "car audio: ${method.label}")
+        startOut(channel, source, method)
+    }
+
+    /** Runs [source] to [channel], replacing what ran there. [method] is null for AARE's voice engine. */
+    private fun startOut(channel: AudioChannel, source: PcmSource, method: CaptureMethod?) {
+        val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
         audioOuts.remove(channel.streamType)?.stop()
+        // The phone-mute bookkeeping counts capture methods only: AARE's voice engine isn't one.
+        if (method != null) audioMethods[channel.streamType] = method else audioMethods.remove(channel.streamType)
+        if (method == null) {
+            // Whether AARE is the phone's voice engine: otherwise this stream stays silent unless an
+            // app picks AARE's engine itself, and the log shouldn't suggest prompts go through it.
+            val engine = runCatching { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.TTS_DEFAULT_SYNTH) }.getOrNull()
+            DiagLog.add(if (engine == context.packageName) "car voice: navigation prompts from AARE's voice engine go to the car's guidance channel"
+                else "car voice: ready on the car's guidance channel, but the phone's voice engine is ${engine ?: "unknown"}: only apps that pick AARE's engine themselves use it")
+        }
         lateinit var out: CarAudioOut
         val silence = StartSilence.configured(wireless, guidance, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
-        out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence, onFailed = {
+        // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
+        // capture streams only, as before AARE's voice engine had a stream of its own.
+        out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
+            silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
+            holdThroughStalls = wireless && method != null, onFailed = {
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
                 // nothing would ever stop.
-                if (!audioOuts.remove(channel.streamType, out)) return@post
+                if (closed || !audioOuts.remove(channel.streamType, out)) return@post
+                audioMethods.remove(channel.streamType)
+                updatePhoneMute()
+                if (method == null) { DiagLog.add("car voice: the guidance stream stopped"); return@post }
                 DiagLog.add("car audio: ${method.label} failed, trying the next method")
                 failedCapture += method
                 captureFailed(method, source.failure)
@@ -1324,13 +1427,27 @@ class CarSession(
                             !(it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)
                     }.forEach { other ->
                         audioOuts.remove(other.streamType)?.stop()
+                        audioMethods.remove(other.streamType)
                         startAudio(other)
                     }
                 }
             }
-        }, onStarted = { main.post { captureWorks(method) } })
+        }, onStarted = { if (method != null) main.post { captureWorks(method) } })
         audioOuts[channel.streamType] = out.also { it.start() }
         if (channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA) playerHasMedia = false
+        updatePhoneMute()
+    }
+
+    private val phoneMute = PhoneMute(context)
+
+    /**
+     * Screen-capture audio leaves the phone playing too: keep its media volume at 0 while the car
+     * gets the copy (the copy is taken before the volume). Main thread.
+     */
+    private fun updatePhoneMute() {
+        val copying = !closed && audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null &&
+            audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
+        phoneMute.set(copying && settings.mutePhoneWhileCapturing)
     }
 
     /** The car's media channel, once set up (main thread). */
@@ -1361,6 +1478,8 @@ class CarSession(
     private fun startPlayerAudio(channel: AudioChannel) {
         val cfg = channel.config ?: return
         audioOuts.remove(channel.streamType)?.stop()
+        // The capture's stream is gone: nothing to mute the phone for.
+        audioMethods.remove(channel.streamType)
         playerHasMedia = true
         DiagLog.add("car video: the player's sound goes to the car's media channel (${cfg.samplingRate} Hz x ${cfg.numberOfChannels})")
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
@@ -1375,6 +1494,7 @@ class CarSession(
             }
         })
         audioOuts[channel.streamType] = out.also { it.start() }
+        updatePhoneMute()
     }
 
     /** The car audio screen's view of this session (CaptureStatus.live), main thread. */
@@ -1561,6 +1681,7 @@ class CarSession(
         closed = true
         net.prototux.aare.ui.car.CarFocusVisibility.rotary = false // the next car may have no knob
         net.prototux.aare.ui.car.CarFocusVisibility.tilt = false
+        net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = true
         CaptureStatus.live.value = null
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
@@ -1571,13 +1692,17 @@ class CarSession(
         main.removeCallbacks(videoFocusCheck)
         keys.clear()
         net.prototux.aare.notify.CarNotificationListener.sink = null
+        net.prototux.aare.notify.CarNotificationListener.removed = null
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
+        readyAudio.clear(); audioMethods.clear()
+        phoneMute.set(false)
         playerHasMedia = false
         if (CarPlayerAudio.listener === playerAudioListener) { CarPlayerAudio.listener = null; CarPlayerAudio.mediaFormat = null }
         mediaChannel = null
         phoneBridge?.stop(); phoneBridge = null
         btPairing?.stop(); btPairing = null
         callSpeaker?.stop(); callSpeaker = null
+        callToCar?.stop(); callToCar = null
         locationFeed.close()
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
         drivingMode.stop()

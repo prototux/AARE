@@ -10,35 +10,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private typealias Service = FakeService
+
 /** The binding's states with a fake transport: answers, timeouts, late answers, deaths and releases. */
 class HelperBindingTest {
-    private class Service(val name: String)
-
-    /** Answers only when told; records what the binding asked of it. */
-    private class FakeTransport(private val answerOnBind: Service? = null, private val throwOnBind: Boolean = false) : HelperTransport<Service> {
-        @Volatile var sink: HelperTransport.Sink<Service>? = null
-        val binds = AtomicInteger()
-        val unbinds = AtomicInteger()
-        val unwatches = AtomicInteger()
-        var deadAlready = false
-        var death: (() -> Unit)? = null
-
-        override fun bind(sink: HelperTransport.Sink<Service>) {
-            binds.incrementAndGet()
-            if (throwOnBind) throw IllegalStateException("no Shizuku")
-            this.sink = sink
-            answerOnBind?.let(sink::connected)
-        }
-
-        override fun watch(service: Service, onDeath: () -> Unit): (() -> Unit)? {
-            if (deadAlready) return null
-            death = onDeath
-            return { unwatches.incrementAndGet() }
-        }
-
-        override fun unbind() { unbinds.incrementAndGet() }
-    }
-
     private val helper = Service("helper")
 
     @Test fun answersAtOnceLikeRoot() {

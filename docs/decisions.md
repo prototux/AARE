@@ -138,22 +138,60 @@ stand-in for the navigation app's map. `tools/mockups.sh` renders them and copie
 ## Configurable dashboard
 
 The dashboard is an ordered list of cards (`DashCard`: map, music, next calendar event, latest
-notification, weather), each shown or hidden and moved up or down in the settings, in the car and
-on the phone. No free placement or sizes: car screens range from 800×480 to 2560×720 and
-portrait, so the screen shape still decides the arrangement (`dashboardSlots`), and the order only
-decides which card goes where: the first gets the big space, the others fill what is left (3 cards
-at most; 2 on small screens). A card with nothing to show gives its place to the next, the map
-stands in when nothing is left, and the last card can't be hidden.
+notification, weather, smart home, the OBD2 car card, the next turn and arrival, clock, phone,
+speed, car health and music queue), each shown or hidden and moved up or down in the settings, in
+the car and on the phone. By default the screen shape decides the arrangement
+(`dashboardSlots`, now also written as `defaultDashLayout`), and the order only decides which card
+goes where: the first gets the big space, the others fill what is left (3 cards at most; 2 on small
+screens). A card with nothing to show gives its place to the next, the map stands in when nothing is
+left, and the last card can't be hidden.
 
 - It replaces the "music first" and "next calendar event" switches; their values give the first
-  list. The calendar is read only when its card is shown; the weather when it is next to the clock
-  or its card is shown.
+  list. The calendar is read only when a card shows it; the weather when it is next to the clock or
+  a card shows it.
 - With no event, the latest notification now fills that slot on ordinary landscape screens too.
 - *Map always big* (off by default) is the one exception to the first card getting the big space:
   with it on, the map keeps the big space wherever it is in the order and the other cards fill the
   rest in order, so the music can come first with a big map, as with the old "music first" switch.
   Its side in the landscape layout follows the order too (first only when the map is first), so a
   card that comes and goes before it doesn't move it.
+
+### Saved layouts (free placement and sizes, opt in)
+
+This used to say "no free placement or sizes", because car screens range from 800×480 to 2560×720
+and portrait, and one arrangement can't suit them all. Saved layouts answer that by belonging to one
+screen: several layouts per car, to switch between.
+
+- A layout is a split tree (`DashNode`: rows and columns of cards, each split with its weights), made
+  in the layout editor on the car (Settings, *Personalize layout*) or on the phone (Car screen,
+  Dashboard layout: Custom), which draws the car's screen to scale: resize by dragging a divider (or
+  grabbing it with the knob and turning), swap, add and remove cards, *hide when empty* per card.
+- Layouts are saved per head unit (`HeadUnitKey`: its name and screen size in dp), several per car,
+  named, one of them active (`DashLayoutStore`, the `dashboard_layouts` setting, in the backup). A
+  different car or a resized screen gets its own, or the automatic one.
+- *Automatic* stays the default and is drawn exactly as before (the same arrangement, the cards
+  unchanged: checked pixel for pixel against the previous release at six screen sizes). The editor
+  is opt in: *Dashboard layout: Automatic / Custom* on the phone; personalizing switches to Custom.
+- A saved layout that no longer fits (a card below `DISPLAY_MIN_SIZES`, the screen got smaller)
+  falls back to the automatic one rather than drawing cards too small to use. A malformed setting
+  never throws: it reads as no layout.
+- Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
+  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic and the layouts
+  starred in the editor, or every saved one while none is starred. No rail button: the rail stays
+  as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
+  wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
+  no dashboard, so neither there.
+- On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
+  automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
+  a media card too narrow for previous, play/pause and next shows play/pause alone.
+- **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
+  version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
+  read and write it; a change that older apps can't read gets a new version. A setting without a
+  version, or with an older one, reads as no layouts. One from a newer version also reads as none,
+  and is never saved over on its own (`fromNewerVersion`): restoring a newer backup into this app
+  keeps those layouts for the newer one. Only the user saving a layout in an editor replaces them.
+- The editor works with the knob (every control is `carClickable`; the knob steps through the
+  editor's controls only, `CarKnobCapture`) and is closed while driving without Passenger mode.
 
 ## Wireless bootstrap and USB: compatibility first
 
@@ -467,6 +505,22 @@ bar rather than full screen.
   `Assistants.startOnPhone`, same as when the setting is off.
 - It shares `LaunchedAppSurface` with `StandaloneAppScreen`, and installs no Back handler: the
   car's Back closes the bar first.
+
+## Launched apps: the screen's decisions live in `LaunchState`
+
+What a launched app's screen does next (connect, start, hand over a surface, open a place, move the
+keyboard, release) is decided by `launch/LaunchState.kt`, a pure function of state and event that
+gives the next state and a list of effects, tested in `LaunchStateTest`. `StandaloneAppScreen`,
+`LaunchedAppSurface` and the assistant bar keep the threads and the helper calls, and only run the
+effects: a change to the launch flow goes in the model, with its test, not in a composable.
+`launch/LaunchModel.kt` holds the state for the composition, which reads `started` and `phase`.
+
+- The first step changed no behaviour, so it kept today's quirks, each pinned by a test and to be
+  flipped on purpose in a later step: a start that fails (id -1, or no helper) still shows
+  "Starting" for ever; a dead helper's notice is only cleared by a start that works; an "audio
+  only" app is restarted after a drive, because its caller's `audioOnly` is false again by then.
+- The assistant bar shares the surface's steps only: it keeps its own "started", and gives up
+  (release, open on the phone) when the start fails.
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper
@@ -1035,6 +1089,23 @@ new at each connection, so they asked for *Trust* every time (#452).
 - Rejected: dropping the serial for every car (two cars of the same make and model would then share
   one key, for no gain on cars whose serial is stable).
 
+## The notification's Stop becomes Disconnect during a drive; the capture consent outlives it
+
+Screen capture is the only car-audio method without root or Shizuku, and Android asks for its consent
+on the phone each time the service that holds it starts. Before this, the notification's Stop ended the
+drive and released the consent with the service, so the next drive asked again, on a phone that is
+usually out of reach by then. This changes it for everyone, not only for people who turn the new
+options on:
+
+- **While connected, the action is Disconnect** (`ProjectionService.disconnect()`): it ends the drive
+  and stops reconnecting, like Stop did, but keeps the service while it holds the consent. Without a
+  consent the service goes away as before.
+- **Between drives, Stop** releases the consent and ends the service, as before. The waiting
+  notification uses its own channel at minimum importance (no status bar icon), and Android still
+  lists the service under Active apps, where it can be stopped too.
+- **The cost of waiting is next to nothing:** no wakelock and no capture outside a session; only the
+  service and its notification.
+
 ## Videos: cleartext allowed in the manifest, the browser still blocks it; media3 for the player
 
 - **Cleartext is allowed app-wide** (`res/xml/network_security_config.xml`, system CAs only). Jellyfin
@@ -1275,6 +1346,101 @@ nothing of the phone's screen is shown. `host/PhoneAssistantController.kt`, `Pho
   the bar says so; a failed open still gives its notice, and ends the session at once.
 - Not verified on a phone: that the shell may run `cmd voiceinteraction hide` on every Android
   version, and which usage each assistant speaks with (Google's uses the assistant usage).
+
+## Car apps: answers of an ended session are dropped
+
+A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's
+death is reported later still. `CarAppConnection` took whatever arrived for the session running at
+that moment, so after a restart (a new map size, "Try again") the previous session could act on the
+new one: a late failure failed the new connect, a late handshake success after the 10 s wait ran a
+second `onAppCreate`, and the old binder's death ended the new session.
+
+- **A token per session** (`host/ReplyGate.kt`, pure, JVM-tested): `connect()` opens the gate,
+  `cleanup()` closes it. `call()` and the death recipient keep the token they started under and do
+  nothing once it is stale (a stale failure still gets its logcat line); the recipient is unlinked
+  first thing in `cleanup()`, where the gate closes. Answers of the running session are handled as
+  before, on the same threads.
+- The latch of the surface wait counts down for a stale answer as well: the app did let go.
+- The connect timeout keeps its own counter (`connectSeq`): it has to tell attempts apart, and it
+  ends one with `fail()`, which closes the gate.
+- **A failed start and a stopped app write one line to the connection log**: the package and a
+  reason in AARE's words (no answer, not bound, refused, the API level, the call that failed with
+  the exception's class). Never the exception's text or a stack trace: they are the app's and may
+  hold anything, and the log is posted with reports.
+- Rejected: one sequence number for both the timeout and the answers. `connectSeq` only moves on a
+  new connect, so an answer between `cleanup()` and the next connect would still pass.
+- Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
+  before every new connect. Not verified on a phone.
+
+## One lease for the shared audio helper, Shizuku or root
+
+The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with
+different rules. They are now two configurations of `privileged/HelperLease` (JVM-tested with the
+fake transport of `HelperBindingTest`), which is the root one's rule: the first `acquire` binds, the
+last `release` unbinds, and a binding that is dead or released is let go and replaced at the next
+`acquire`, whatever its users still hold. `release(service)` counts only for the helper the current
+binding handed out, so the service is the generation token.
+
+- **What changes, Shizuku only:** after its helper died, the next capture binds a new one even
+  while the guidance stream or the car microphone hasn't released the old one yet (it got null at
+  once before, until every user had gone), and those users' late releases no longer count against
+  the new helper. The rebind is bounded by the same 5 s wait; the helper is still left running
+  (`remove = false`). The price: if that rebind hangs, each attempt made while the old users still
+  hold costs its thread the 5 s (it cost nothing before); for the car microphone that is its own
+  handler thread, so a stop asked meanwhile waits behind it.
+- **Root, two details differ from its own old code:** a helper counts as gone when its binding saw
+  the death, not when `isBinderAlive` says so (the same event, a moment later); and the lock is no
+  longer held during the start, so a second capture that asks while the first one's `su` start is
+  running waits for that same start and fails with it, instead of making a second attempt of its
+  own after it. Rejected: holding the lock through the bind for both (a release on the main thread
+  would wait behind a 5 s Shizuku bind), and a retry by the waiters (a Shizuku waiter would bind
+  again straight after a timeout, and wait twice).
+- **Root, three smaller ones, accepted:** the "may root audio run" check is read before the lock,
+  not under it. The line "the root helper could not be started" is now written once per capture
+  that got no helper, so also for each one that waited on a failed start, and for a helper that
+  started and died (or was replaced) before it could be handed out.
+- **Root's wait is 12 s.** Root answers before its bind returns, so the lease's wait only bounds a
+  capture that joins while another one starts the helper. 12 s covers the whole start (the process,
+  the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
+- Not verified on a phone: the Shizuku rebind after a real helper death.
+
+## Now playing visualizer: a tap on what the car plays, parked only
+
+- **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
+  capture of its own: they follow what the car actually plays, whatever the capture method, AARE's
+  own players included. No new permission, and nothing more is captured.
+- **The tap costs nothing while nobody listens:** one volatile null check per chunk. A visual on
+  screen copies each accepted chunk into a small ring; guidance is never tapped.
+- **Off by default**, and each place is switched on its own (now playing, full screen, the
+  dashboard's media card). With them off, the screens are as before.
+- **Nothing moves while driving** (`ui.drivingRestricted`): now playing shows the plain player with
+  its controls always there and the usual top bar, the media card has no bars, and the tap is let
+  go. The full screen is parked or passenger mode only. The animated player buttons (the island,
+  which folds the transport buttons away after a few seconds) only exist with the visual on, so a
+  driver never needs two taps to pause.
+- **After a voice input the full screen comes back** (within 30 s, music playing, the same screen):
+  the voice button, the assistant or a car app on the car's mic close it so it doesn't cover them.
+- Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
+  not what goes to the car (AARE's own players, a capture with the phone muted).
+
+## Navigation voice without root: AARE as the phone's voice engine
+
+Android lets a normal app capture media, game and "unknown" sounds, never navigation guidance, so
+without root or Shizuku a navigation app's prompts can't reach the car's guidance channel. Many
+navigation apps (CoMaps, Organic Maps, OsmAnd...) don't play prompts themselves: they hand the text
+to the phone's chosen voice engine. AARE can be that engine.
+
+- **`CarTtsService` speaks through the user's real engine** (`DelegateEngine`, the best installed
+  one or the one chosen in AARE), with `synthesizeToFile`: the only public way to get an engine's
+  audio instead of having it play. With a car connected, the prompt goes to the car's guidance
+  channel (`CarVoice`) and nothing plays on the phone; without one it plays on the phone, as any
+  engine's would. It needs no permission: the user picks AARE in the phone's voice settings.
+- **A shorter close-after-silence, for this source only** (`CarAudioOut.VOICE_ENGINE_SILENCE_MS`,
+  800 ms instead of 3 s): the engine sends finished prompts, so the car's own sound can come back
+  soon after one ends, and 800 ms still covers the pause between two sentences. Captured navigation
+  voice (root, Shizuku, screen capture) keeps 3 s: it can't tell a prompt's end from a pause.
+- **Off by itself when not chosen:** until the user selects AARE as the voice engine, nothing changes;
+  `Settings.carVoice` turns the car side off without changing the phone's engine.
 
 ## Knob areas: turns stay inside an area once the car has tilted
 

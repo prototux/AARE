@@ -52,6 +52,8 @@ class MediaStreamTest {
         uiConfig: UiConfig? = null,
         /** Drop overflow mode allowed for this car (vehicles.json), off as by default. */
         dropOverflow: Boolean = false,
+        /** The UI config reply's wait for a frame; the app's own unless a test needs room on a slow runner. */
+        uiReplyWaitMs: Long = VideoChannel.UI_REPLY_WAIT_MS,
     ) {
         val hu: HeadUnitSimulator
         @Volatile var video: VideoChannel? = null
@@ -83,7 +85,7 @@ class MediaStreamTest {
                     override fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse): List<ServiceChannel> =
                         response.channelsList.mapNotNull { s ->
                             when {
-                                s.hasMediaSinkService() && s.mediaSinkService.videoConfigsCount > 0 -> VideoChannel(s, Listener(), allowDropOverflow = dropOverflow).also { video = it }
+                                s.hasMediaSinkService() && s.mediaSinkService.videoConfigsCount > 0 -> VideoChannel(s, Listener(), allowDropOverflow = dropOverflow, uiReplyWaitMs = uiReplyWaitMs).also { video = it }
                                 s.hasMediaSinkService() -> AudioChannel(s, allowDropOverflow = dropOverflow).also { audio += it }
                                 else -> null
                             }
@@ -269,8 +271,9 @@ class MediaStreamTest {
 
     @Test
     fun uiConfigUpdateIsMergedAndConfirmedAfterAFrame() {
-        // A 1.6 head unit sends only what changes: the margins it started with stay.
-        val link = Link(uiConfig = UiConfig.newBuilder().setMargins(insets(10)).build())
+        // A 1.6 head unit sends only what changes: the margins it started with stay. The reply's wait
+        // is made long so a slow runner's late frame can't let it go first: this checks the order.
+        val link = Link(uiConfig = UiConfig.newBuilder().setMargins(insets(10)).build(), uiReplyWaitMs = 10_000)
         assertTrue(link.focused.await(5, TimeUnit.SECONDS))
         assertTrue(link.hu.firstVideoFrame.await(5, TimeUnit.SECONDS))
         link.hu.updateUiConfig(uiRequest(UiConfig.newBuilder().setContentInsets(insets(30)).build()))
