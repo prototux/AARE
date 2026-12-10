@@ -69,6 +69,10 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
+    /** START the video only once the car gives the projection focus, not on its Config (AARE's default: on the Config). */
+    val startVideoOnFocus: Boolean? = null,
+    /** The car's media key (65537) also asks the car for its screen (AARE's default: it only opens the media app). */
+    val focusOnMediaKey: Boolean? = null,
 ) {
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
@@ -98,6 +102,8 @@ data class VehicleOverride(
         pairAgainWhenRunning = pairAgainWhenRunning ?: base.pairAgainWhenRunning,
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
+        startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
+        focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -112,7 +118,8 @@ data class VehicleOverride(
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
         "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "mediaOnGainTransient" to mediaOnGainTransient,
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
-        "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce,
+        "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "startVideoOnFocus" to startVideoOnFocus,
+        "focusOnMediaKey" to focusOnMediaKey,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -276,6 +283,7 @@ data class QuirkSettings(
     val exitToCar: QuirkChoice = QuirkChoice.AUTOMATIC,
     val micSetup: QuirkChoice = QuirkChoice.AUTOMATIC,
     val videoHeadersOnce: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]). */
     fun byName(): Map<String, QuirkChoice> = mapOf(
@@ -284,7 +292,7 @@ data class QuirkSettings(
         "media_on_gain_transient" to mediaOnGainTransient, "pause_on_guidance_only" to pauseOnGuidanceOnly,
         "ask_again_when_refused" to askAgainWhenRefused, "wireless" to wireless,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
-        "video_headers_once" to videoHeadersOnce,
+        "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
     )
 
     companion object {
@@ -296,7 +304,7 @@ data class QuirkSettings(
             pauseOnGuidanceOnly = choice("pause_on_guidance_only"),
             askAgainWhenRefused = choice("ask_again_when_refused"), wireless = choice("wireless"), forceElectric = choice("force_electric"),
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
-            videoHeadersOnce = choice("video_headers_once"),
+            videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
         )
     }
 }
@@ -387,6 +395,7 @@ object VehicleOverrides {
             exitToCar = forced(quirks.exitToCar, base.exitToCar),
             micSetup = forced(quirks.micSetup, base.micSetup),
             videoHeadersOnce = forced(quirks.videoHeadersOnce, base.videoHeadersOnce),
+            startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
     }
@@ -486,7 +495,8 @@ object VehicleOverrides {
                 wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), askAgainWhenRefused = bool(a, "askAgainWhenRefused"), wireless = bool(a, "wireless"),
                 exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
-                videoHeadersOnce = bool(a, "videoHeadersOnce"),
+                videoHeadersOnce = bool(a, "videoHeadersOnce"), startVideoOnFocus = bool(a, "startVideoOnFocus"),
+                focusOnMediaKey = bool(a, "focusOnMediaKey"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
@@ -503,7 +513,8 @@ object VehicleOverrides {
               "apply": {
                 "dpi": 160, "widthMargin": 0, "heightMargin": 0, "maxHeight": 1080, "prefer60fps": true,
                 "skipServices": [], "openServices": [], "micSetup": true, "dropOverflow": false,
-                "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false
+                "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false,
+                "startVideoOnFocus": false
               }
             }
           ]

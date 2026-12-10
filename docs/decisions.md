@@ -222,6 +222,34 @@ only adds a fallback or only applies after a failure.
 - USB accessories are matched by model only ("Android Auto", "Android Open Automotive Protocol"):
   some head units send another manufacturer. A failed openAccessory is retried once after 500 ms.
 
+## Mazda Connect (Visteon): the video starts once the car hands over its screen (#457)
+
+Three PRs fixed the same black screen on Visteon units in three ways: START on focus (#457, Mazda
+CX-5), START on focus with a fallback (#162, VW Play), and waiting for the car's offer, a media key
+that asks for the screen and a fresh stream on each focus (#477, Mazda 6). One mechanism is kept:
+#457's `startVideoOnFocus`, with #162's fallback and #477's exact match.
+
+- **Gated to one rule, matched exactly**: `make` Mazda, `headUnitMake` Visteon, `headUnitModel`
+  Connectivity Master Unit (`exact`). Every other head unit keeps the START on its Config, and the
+  wire is the same as before for it.
+- **The fallback (#162, filipeniquini)**: if the car never answers the focus request, even after
+  the three retries, the stream starts anyway, as the car may wait for video first (the Mazda 2 in
+  #474). An answer, even a refusal, wins. If the car's focus then comes after all, its stream is
+  replaced by a fresh START, so a car whose focus is only late (the CX-5 answered once the phone's
+  hands-free link was up) still gets its START after its focus. Accepted: a car that waits for
+  video and then gives focus gets that one STOP and START, the same as after its reverse camera.
+- **`micSetup: false` is dropped** for these Mazdas: the Mazda 6 log (#476) shows the microphone
+  working with its SETUP.
+- **`focusOnMediaKey` (#477) is a key, off in the built-in rule**: the media key also asks for the
+  screen. It is for a car whose menu entry for the phone sends only that key; whether the Mazda 6
+  still needs it with the START on focus is for its owner to say.
+- Rejected from #477: `videoFocusAtStart` wait/native (`startVideoOnFocus` already holds START back
+  until the car hands over its screen) and `restartVideoOnFocus` for every focus.
+- **Locked**: the START decision (focus, chosen configuration, running stream) is under one lock in
+  `VideoChannel`. The Config's start runs on the session's scheduler, the car's focus on the reader
+  thread and the fallback on the main thread; unlocked, a START could be missed or sent twice.
+- Not verified in a car: the fallback and its later restart, and the media key.
+
 ## Steering-wheel key remapper
 
 A user remap is checked once, in `CarSession.onKey`, before the big `when (code)` that gives each
