@@ -597,7 +597,9 @@ class CarRuntime(
             }
         }
         scope.launch {
-            media.queue.collect { q -> ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current) } }
+            media.queue.collect { q ->
+                ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current, it.art, it.artUri, it.artData, it.owner) }
+            }
         }
         scope.launch {
             media.playback.collectLatest { p ->
@@ -1336,9 +1338,14 @@ class CarRuntime(
         val baseDensity = LocalDensity.current
         // No bars while driving (the sound tap is let go too).
         val dashCardHooks = androidx.compose.runtime.remember {
-            DashCardHooks(icon = icons::load, visualizer = { mod, channel, bars ->
-                if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true, channel = channel, bars = bars)
-            })
+            DashCardHooks(
+                icon = icons::load,
+                visualizer = { mod, channel, bars ->
+                    if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true, channel = channel, bars = bars)
+                },
+                cachedMediaArt = media::cachedArt,
+                loadMediaArt = media::loadArt,
+            )
         }
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         CompositionLocalProvider(
