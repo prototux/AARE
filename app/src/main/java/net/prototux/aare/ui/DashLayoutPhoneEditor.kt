@@ -457,19 +457,18 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
     var store by remember { mutableStateOf(DashLayoutStore.fromJson(settings.dashboardLayouts)) }
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
     var renameTarget by remember { mutableStateOf<RenameTarget?>(null) }
-    // "Your cars": a car forgotten there drops out of this list too.
-    var carNames by remember { mutableStateOf(settings.knownCars.keys) }
     // Asked before deleting: a layout (its id), or a car's whole screen size (id null).
     var removeTarget by remember { mutableStateOf<RemoveTarget?>(null) }
 
     // Stay in sync when the car connects (remembering a new HU / size) or edits a layout on-screen.
     val latestStore by rememberUpdatedState(store)
     val appCtx = ctx.applicationContext
-    fun pruneUnusedImages() {
+    // [current]: the store just saved, when the state hasn't caught up with it yet (a delete).
+    fun pruneUnusedImages(current: DashLayoutStore = latestStore) {
         // Layouts saved by a newer AARE read as empty here: their pictures are still in use, by
         // the layouts we can't read. Keep them all (a downgrade must not lose them).
-        if (latestStore.fromNewerVersion) return
-        val used = latestStore.imageIds()
+        if (current.fromNewerVersion) return
+        val used = current.imageIds()
         CoroutineScope(Dispatchers.IO).launch { CardImages.prune(appCtx, used) }
     }
     DisposableEffect(settings) {
@@ -477,7 +476,6 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
             if (prefKey == "dashboard_layouts") {
                 store = DashLayoutStore.fromJson(settings.dashboardLayouts)
             }
-            if (prefKey == "known_cars") carNames = settings.knownCars.keys
         }
         settings.registerListener(listener)
         onDispose {
@@ -506,8 +504,9 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
         // Which of them is connected now: AARE can keep several for one car (a dongle update, a new screen size).
         val projection by ProjectionService.state.collectAsState()
         val liveKey = if (projection.connected) CarRuntime.connectedHeadUnitKey else null
-        // The cars "Your cars" still has (and the one connected now, whatever it's called there).
-        val headUnits = store.knownHeadUnits(carNames).let { known -> if (liveKey != null && liveKey !in known && liveKey in store.knownHeadUnits()) known + liveKey else known }
+        // Every remembered screen, restored ones too (Your cars isn't in the backup): forgetting a
+        // car there takes its screens out of the layouts, and each has its own remove button.
+        val headUnits = store.knownHeadUnits()
         if (headUnits.isEmpty()) {
             Text(
                 stringResource(R.string.dash_layout_phone_empty),
@@ -582,9 +581,10 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    persist(if (rt.layoutId != null) store.deleteLayout(rt.key, rt.layoutId) else store.forgetHeadUnit(rt.key))
+                    val next = if (rt.layoutId != null) store.deleteLayout(rt.key, rt.layoutId) else store.forgetHeadUnit(rt.key)
+                    persist(next)
                     removeTarget = null
-                    pruneUnusedImages()
+                    pruneUnusedImages(next)
                 }) { Text(stringResource(R.string.dash_layout_delete)) }
             },
             dismissButton = { TextButton(onClick = { removeTarget = null }) { Text(stringResource(R.string.common_cancel)) } },

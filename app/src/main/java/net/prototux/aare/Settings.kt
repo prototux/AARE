@@ -807,6 +807,8 @@ class Settings(context: Context) {
             // Layouts from a newer AARE read as none here: left alone (kept is the same store then).
             if (kept !== layouts) putString("dashboard_layouts", kept.toJson())
         }
+        // The pictures only its layouts used go too (kept is a store this AARE reads whole).
+        if (kept !== layouts) kotlin.concurrent.thread { net.prototux.aare.ui.car.CardImages.prune(appContext, kept.imageIds()) }
         KnownHeadUnits(appContext).forgetCar(name)
     }
 

@@ -1475,7 +1475,9 @@ class CarRuntime(
 
         /**
          * The saved-layout key of the car connected now: null with no car, before its name and
-         * screen size are known, or for the on-phone preview. Compose state, read on the main thread.
+         * screen size are known, or for the on-phone preview. Main thread. Its name and size are
+         * Compose state; which runtime is the car's isn't, so a reader also watches the connection
+         * state (ProjectionService.state) to see a car come or go.
          */
         internal val connectedHeadUnitKey: net.prototux.aare.ui.car.HeadUnitKey?
             get() = running.lastOrNull { it.primary }?.ui?.headUnitKey
