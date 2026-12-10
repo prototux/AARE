@@ -25,7 +25,9 @@ enum class DashCard(
     /** Fuel, range, odometer, tyres, doors…: what the car sends, if anything. */
     VEHICLE("vehicle"),
     /** The playing app's queue: what's next, press a track to play it. */
-    QUEUE("queue");
+    QUEUE("queue"),
+    /** The music visualizer on its own, while music plays. */
+    VISUALIZER("visualizer");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */

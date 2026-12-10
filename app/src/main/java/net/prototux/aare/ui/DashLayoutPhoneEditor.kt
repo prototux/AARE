@@ -1,42 +1,28 @@
 package net.prototux.aare.ui
 
-import net.prototux.aare.ui.car.MINIMIZING_CARDS
-import net.prototux.aare.ui.car.nextLayoutId
-import net.prototux.aare.ui.car.nextLayoutName
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.Button
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.TurnRight
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.CarRepair
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.FilterChip
-import androidx.compose.runtime.key
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
 import android.content.SharedPreferences
+import android.widget.Toast
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,25 +32,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.RoundedCorner
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.TableRows
+import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,34 +74,75 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.paint
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.audio.Mix
+import net.prototux.aare.ui.car.ART_OPACITY_STEP
+import net.prototux.aare.ui.car.BARS_SPECTRUM
+import net.prototux.aare.ui.car.BARS_THEME
+import net.prototux.aare.ui.car.CARD_IMAGE_SHADE
+import net.prototux.aare.ui.car.CARD_SWATCHES
+import net.prototux.aare.ui.car.CardImages
+import net.prototux.aare.ui.car.DASH_CORNER_MAX
+import net.prototux.aare.ui.car.DASH_CORNER_ROUND
+import net.prototux.aare.ui.car.DASH_CORNER_STEP
+import net.prototux.aare.ui.car.DASH_GAP_MAX
+import net.prototux.aare.ui.car.DASH_GAP_STEP
+import net.prototux.aare.ui.car.DEFAULT_CARD_BORDER
 import net.prototux.aare.ui.car.DEFAULT_GUTTER_DP
 import net.prototux.aare.ui.car.DEFAULT_MIN_SIZES
 import net.prototux.aare.ui.car.DashCard
@@ -112,21 +155,57 @@ import net.prototux.aare.ui.car.DividerLayout
 import net.prototux.aare.ui.car.DividerOrientation
 import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.HeadUnitLayouts
+import net.prototux.aare.ui.car.MAX_CARD_BORDER
+import net.prototux.aare.ui.car.MAX_CARD_PAD
+import net.prototux.aare.ui.car.MINIMIZING_CARDS
 import net.prototux.aare.ui.car.NamedDashLayout
 import net.prototux.aare.ui.car.SplitAxis
 import net.prototux.aare.ui.car.addCard
+import net.prototux.aare.ui.car.addEdgeCard
 import net.prototux.aare.ui.car.canAddCard
 import net.prototux.aare.ui.car.canRemoveLeaf
+import net.prototux.aare.ui.car.cardInset
+import net.prototux.aare.ui.car.cardTakesArt
+import net.prototux.aare.ui.car.cardTakesColor
 import net.prototux.aare.ui.car.changeCard
+import net.prototux.aare.ui.car.clampArtOpacity
+import net.prototux.aare.ui.car.cornerLabel
+import net.prototux.aare.ui.car.dashCardIcon
+import net.prototux.aare.ui.car.dashSpacing
+import net.prototux.aare.ui.car.decodeColor
 import net.prototux.aare.ui.car.defaultDashLayout
 import net.prototux.aare.ui.car.dividerBounds
+import net.prototux.aare.ui.car.encodeColor
 import net.prototux.aare.ui.car.findLeaf
+import net.prototux.aare.ui.car.fits
 import net.prototux.aare.ui.car.layoutGeometry
 import net.prototux.aare.ui.car.leaves
 import net.prototux.aare.ui.car.moveDivider
+import net.prototux.aare.ui.car.nextLayoutId
+import net.prototux.aare.ui.car.nextLayoutName
+import net.prototux.aare.ui.car.opacityOf
+import net.prototux.aare.ui.car.padded
+import net.prototux.aare.ui.car.readableOn
+import net.prototux.aare.ui.car.rememberCardImage
 import net.prototux.aare.ui.car.removeLeaf
+import net.prototux.aare.ui.car.resolveCardCorner
+import net.prototux.aare.ui.car.resolveCardImage
+import net.prototux.aare.ui.car.resolveCardTint
 import net.prototux.aare.ui.car.setHideWhenEmpty
+import net.prototux.aare.ui.car.setLeafArtOpacity
+import net.prototux.aare.ui.car.setLeafBarColors
+import net.prototux.aare.ui.car.setLeafBorder
+import net.prototux.aare.ui.car.setLeafChannel
+import net.prototux.aare.ui.car.setLeafColor
+import net.prototux.aare.ui.car.setLeafCorner
+import net.prototux.aare.ui.car.setLeafImage
+import net.prototux.aare.ui.car.setLeafPad
+import net.prototux.aare.ui.car.setLeafShowArt
 import net.prototux.aare.ui.car.swapLeaves
+import net.prototux.aare.ui.car.validCardImageId
+import net.prototux.aare.ui.car.withOpacity
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------- pure helpers (unit-tested)
 
@@ -180,6 +259,16 @@ internal fun leafAtPoint(geometry: DashGeometry, xCarDp: Float, yCarDp: Float): 
     geometry.leaves.firstOrNull { (_, r) ->
         xCarDp >= r.left && xCarDp <= r.right && yCarDp >= r.top && yCarDp <= r.bottom
     }?.leaf
+
+/** A copy's name: "[name] copy" ([format]), then "… copy 2", "… copy 3" while taken. */
+internal fun copyLayoutName(name: String, existingNames: Collection<String>, format: (String) -> String): String {
+    val taken = existingNames.toSet()
+    val base = format(name)
+    if (base !in taken) return base
+    var n = 2
+    while ("$base $n" in taken) n++
+    return "$base $n"
+}
 
 /** Result of persisting one phone-editor mutation into [DashLayoutStore]. */
 internal data class PhoneEditCommit(
@@ -237,6 +326,108 @@ internal data class PhoneUndoStack(
         if (states.isEmpty()) null to this else states.last() to copy(states = states.dropLast(1))
 }
 
+/**
+ * One-line summary under a saved layout's name in the phone list: lists active overrides
+ * (corners, hidden rail) separated by " · ", or falls back to the card count.
+ */
+internal fun formatLayoutSummary(
+    cornerDp: Int?,
+    hideRail: Boolean,
+    cardCount: Int,
+    cornerLabel: (Int) -> String,
+    railHiddenLabel: String,
+    cardCountLabel: (Int) -> String,
+): String {
+    val parts = buildList {
+        cornerDp?.let { add(cornerLabel(it)) }
+        if (hideRail) add(railHiddenLabel)
+    }
+    return if (parts.isNotEmpty()) parts.joinToString(" · ") else cardCountLabel(cardCount)
+}
+
+/**
+ * Whether a scaled phone-canvas tile has enough inner room (after [padDp] on each side) for both
+ * an icon and a one-line label; short tiles (such as top-row round pills) show only their icon.
+ */
+internal fun phoneCanvasTileShowsLabel(
+    tileWidthDp: Float,
+    tileHeightDp: Float,
+    padDp: Float,
+): Boolean {
+    val innerW = tileWidthDp - padDp * 2f
+    val innerH = tileHeightDp - padDp * 2f
+    return innerW >= 46f && innerH >= 38f
+}
+
+/** Picks [swatchArgb] while keeping the current non-zero opacity (or 100 % when starting fresh / invisible). */
+internal fun pickSwatchColor(currentArgb: Int?, swatchArgb: Int): Int {
+    val pct = currentArgb?.let(::opacityOf)?.takeIf { it > 0 } ?: 100
+    return withOpacity(swatchArgb, pct)
+}
+
+/** Opacity (%) applied to a card's fully opaque own colour when a picture is picked for it. */
+internal const val PICTURE_TINT_OPACITY = 55
+
+/**
+ * Sets [leafId]'s picture to [imageId]. When the card already has a fully opaque own colour, lowers
+ * that colour's opacity to [PICTURE_TINT_OPACITY] % so the picture shows through as a tint.
+ */
+internal fun applyCardPicture(root: DashNode, leafId: String, imageId: String): DashNode {
+    if (!validCardImageId(imageId)) return root
+    val leaf = root.findLeaf(leafId) ?: return root
+    var next = setLeafImage(root, leafId, imageId)
+    val own = leaf.colorArgb
+    if (own != null && opacityOf(own) >= 100) {
+        next = setLeafColor(next, leafId, withOpacity(own, PICTURE_TINT_OPACITY))
+    }
+    return next
+}
+
+/** True when [argb] is set and its RGB does not match any preset in [swatches]. */
+internal fun isCustomCardColor(argb: Int?, swatches: List<Int> = CARD_SWATCHES): Boolean =
+    argb != null && swatches.none { (it and 0x00FFFFFF) == (argb and 0x00FFFFFF) }
+
+/** Hue (0..360), saturation (0..1) and value/brightness (0..1) for the phone custom colour picker. */
+internal data class HsvColor(val hue: Float, val saturation: Float, val value: Float)
+
+internal fun argbToHsv(argb: Int): HsvColor {
+    val r = ((argb ushr 16) and 0xFF) / 255f
+    val g = ((argb ushr 8) and 0xFF) / 255f
+    val b = (argb and 0xFF) / 255f
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val d = max - min
+    val h = when {
+        d == 0f -> 0f
+        max == r -> 60f * (((g - b) / d) % 6f)
+        max == g -> 60f * (((b - r) / d) + 2f)
+        else -> 60f * (((r - g) / d) + 4f)
+    }.let { if (it < 0f) it + 360f else it }
+    val s = if (max == 0f) 0f else d / max
+    return HsvColor(h, s, max)
+}
+
+internal fun hsvToArgb(hue: Float, saturation: Float, value: Float, opacityPercent: Int = 100): Int {
+    val h = ((hue % 360f) + 360f) % 360f
+    val s = saturation.coerceIn(0f, 1f)
+    val v = value.coerceIn(0f, 1f)
+    val c = v * s
+    val x = c * (1f - abs((h / 60f) % 2f - 1f))
+    val m = v - c
+    val (rf, gf, bf) = when {
+        h < 60f -> Triple(c, x, 0f)
+        h < 120f -> Triple(x, c, 0f)
+        h < 180f -> Triple(0f, c, x)
+        h < 240f -> Triple(0f, x, c)
+        h < 300f -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    val r = ((rf + m) * 255f).roundToInt().coerceIn(0, 255)
+    val g = ((gf + m) * 255f).roundToInt().coerceIn(0, 255)
+    val b = ((bf + m) * 255f).roundToInt().coerceIn(0, 255)
+    return withOpacity((r shl 16) or (g shl 8) or b, opacityPercent)
+}
+
 // ---------------------------------------------------------------- phone settings entry point
 
 private data class EditorTarget(
@@ -265,6 +456,15 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
     var renameTarget by remember { mutableStateOf<RenameTarget?>(null) }
 
     // Stay in sync when the car connects (remembering a new HU / size) or edits a layout on-screen.
+    val latestStore by rememberUpdatedState(store)
+    val appCtx = ctx.applicationContext
+    fun pruneUnusedImages() {
+        // Layouts saved by a newer AARE read as empty here: their pictures are still in use, by
+        // the layouts we can't read. Keep them all (a downgrade must not lose them).
+        if (latestStore.fromNewerVersion) return
+        val used = latestStore.imageIds()
+        CoroutineScope(Dispatchers.IO).launch { CardImages.prune(appCtx, used) }
+    }
     DisposableEffect(settings) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, prefKey ->
             if (prefKey == "dashboard_layouts") {
@@ -272,7 +472,11 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
             }
         }
         settings.registerListener(listener)
-        onDispose { settings.unregisterListener(listener) }
+        onDispose {
+            settings.unregisterListener(listener)
+            // Clean up any pictures dropped by layout deletions when leaving.
+            pruneUnusedImages()
+        }
     }
 
     fun persist(next: DashLayoutStore) {
@@ -316,8 +520,17 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
                         persist(store.saveLayout(key, NamedDashLayout(id, name, seed), activate = true))
                         editorTarget = EditorTarget(key, id)
                     },
+                    onCopy = { layout ->
+                        // Everything but the star: its cards, corners, gap, border and rail. Opens on the copy.
+                        val entry = store.forHeadUnit(key)
+                        val id = nextLayoutId(entry.layouts.map { it.id })
+                        val name = copyLayoutName(layout.name, entry.layouts.map { it.name }) { ctx.getString(R.string.dash_layout_copy_name, it) }
+                        persist(store.saveLayout(key, layout.copy(id = id, name = name, favorite = false), activate = true))
+                        editorTarget = EditorTarget(key, id)
+                    },
                     onRename = { layout -> renameTarget = RenameTarget(key, layout.id, layout.name) },
-                    onDelete = { layoutId -> persist(store.deleteLayout(key, layoutId)) },
+                    onDelete = { layout -> persist(store.deleteLayout(key, layout.id)) },
+                    onStar = { layout -> persist(store.setFavorite(key, layout.id, !layout.favorite)) },
                 )
             }
         }
@@ -333,7 +546,11 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
             formatName = formatName,
             onStoreChange = { persist(it) },
             onRequestRename = { id, name -> renameTarget = RenameTarget(target.key, id, name) },
-            onDismiss = { editorTarget = null },
+            onDismiss = {
+                editorTarget = null
+                // Prune only once the editor closes, so undo inside the editor can still restore removed pictures.
+                pruneUnusedImages()
+            },
         )
     }
 
@@ -355,8 +572,10 @@ private fun HeadUnitLayoutBlock(
     onSelect: (String?) -> Unit,
     onEdit: (String?) -> Unit,
     onNew: () -> Unit,
+    onCopy: (NamedDashLayout) -> Unit,
     onRename: (NamedDashLayout) -> Unit,
-    onDelete: (String) -> Unit,
+    onDelete: (NamedDashLayout) -> Unit,
+    onStar: (NamedDashLayout) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -370,60 +589,126 @@ private fun HeadUnitLayoutBlock(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onNew) {
-                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.dash_layout_new))
-            }
         }
 
-        // Automatic row
+        // Automatic row: radio selects it; tapping the row opens the editor.
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onSelect(null) }.padding(vertical = 2.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onEdit(null) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = entry.activeLayoutId == null, onClick = { onSelect(null) })
-            Text(
-                stringResource(R.string.dash_layout_automatic),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { onEdit(null) }) {
-                Icon(Icons.Rounded.Edit, stringResource(R.string.dash_layout_edit))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.dash_layout_automatic),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(R.string.dash_layout_summary_automatic),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 
-        // Saved named layouts
+        // Saved named layouts: radio selects; tapping the row opens the editor; ☆ stars; ⋮ holds Rename / Delete.
         entry.layouts.forEach { layout ->
+            var menuOpen by remember(layout.id) { mutableStateOf(false) }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onSelect(layout.id) }.padding(vertical = 2.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onEdit(layout.id) }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = entry.activeLayoutId == layout.id, onClick = { onSelect(layout.id) })
-                Text(
-                    layout.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { onEdit(layout.id) }) {
-                    Icon(Icons.Rounded.Edit, stringResource(R.string.dash_layout_edit))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        layout.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        layoutSummary(layout),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                IconButton(onClick = { onRename(layout) }) {
-                    Icon(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.dash_layout_rename))
+                // Starred: offered by the car's layout switch (all of them while none is).
+                IconButton(onClick = { onStar(layout) }) {
+                    Icon(
+                        if (layout.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        stringResource(if (layout.favorite) R.string.dash_layout_unfavorite else R.string.dash_layout_favorite),
+                        tint = if (layout.favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                IconButton(onClick = { onDelete(layout.id) }) {
-                    Icon(Icons.Rounded.Delete, stringResource(R.string.dash_layout_delete))
+                IconButton(onClick = { onCopy(layout) }) {
+                    Icon(Icons.Rounded.ContentCopy, stringResource(R.string.dash_layout_copy), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.dash_layout_more_actions))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dash_layout_rename)) },
+                            leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
+                            onClick = { menuOpen = false; onRename(layout) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dash_layout_delete)) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                            onClick = { menuOpen = false; onDelete(layout) },
+                        )
+                    }
                 }
             }
+        }
+        TextButton(onClick = onNew) {
+            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.dash_layout_new))
         }
     }
 }
 
+@Composable
+private fun layoutSummary(layout: NamedDashLayout): String {
+    val ctx = LocalContext.current
+    return formatLayoutSummary(
+        cornerDp = layout.cornerDp,
+        hideRail = layout.hideRail,
+        cardCount = layout.root.leaves().size,
+        cornerLabel = { dp ->
+            when {
+                dp == 0 -> ctx.getString(R.string.dash_layout_corners_square)
+                dp >= DASH_CORNER_ROUND -> ctx.getString(R.string.dash_layout_corners_round)
+                else -> ctx.getString(R.string.dash_layout_corners_value, dp)
+            }
+        },
+        railHiddenLabel = stringResource(R.string.dash_layout_summary_rail_hidden),
+        cardCountLabel = { n ->
+            if (n == 1) ctx.getString(R.string.dash_layout_summary_one_card)
+            else ctx.getString(R.string.dash_layout_summary_cards, n)
+        },
+    )
+}
+
 // ---------------------------------------------------------------- full-width editor dialog
 
-private enum class CardPickerMode { CHANGE, ADD }
+private enum class CardPickerMode { CHANGE, ADD, ADD_COLUMN, ADD_ROW }
+
+/** Which target is waiting for the photo picker's result. */
+private sealed interface ImagePickTarget {
+    data object Layout : ImagePickTarget
+    data class Card(val leafId: String) : ImagePickTarget
+}
+
+/** The editor's tabs, in the order shown: the layout's own settings first, then the selected card's. */
+internal enum class PhoneEditorTab { LAYOUT, CARD }
 
 /** Where an added card goes beside the selected one: the split's axis, and whether it comes after it. */
 internal enum class AddSide(val axis: SplitAxis, val after: Boolean, val label: Int, val icon: ImageVector) {
@@ -433,7 +718,6 @@ internal enum class AddSide(val axis: SplitAxis, val after: Boolean, val label: 
     BELOW(SplitAxis.VERTICAL, after = true, R.string.dash_layout_add_below, Icons.Rounded.ArrowDownward),
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PhoneLayoutEditorDialog(
     store: DashLayoutStore,
@@ -446,22 +730,70 @@ private fun PhoneLayoutEditorDialog(
     onRequestRename: (layoutId: String, currentName: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val entry = store.forHeadUnit(key)
-    val (contentW, contentH) = remember(entry.contentWidthDp, entry.contentHeightDp, key) {
-        phoneEditorContentSize(entry)
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp),
+            shape = RoundedCornerShape(20.dp),
+            tonalElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            PhoneLayoutEditorContent(
+                store = store,
+                key = key,
+                initialLayoutId = initialLayoutId,
+                cardOrder = cardOrder,
+                mapBig = mapBig,
+                formatName = formatName,
+                onStoreChange = onStoreChange,
+                onRequestRename = onRequestRename,
+                onDismiss = onDismiss,
+            )
+        }
     }
+}
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PhoneLayoutEditorContent(
+    store: DashLayoutStore,
+    key: HeadUnitKey,
+    initialLayoutId: String?,
+    cardOrder: List<String>,
+    mapBig: Boolean,
+    formatName: (Int) -> String,
+    onStoreChange: (DashLayoutStore) -> Unit,
+    onRequestRename: (layoutId: String, currentName: String) -> Unit,
+    onDismiss: () -> Unit,
+    initialTab: PhoneEditorTab = PhoneEditorTab.LAYOUT,
+    modifier: Modifier = Modifier,
+) {
+    val entry = store.forHeadUnit(key)
     var editingLayoutId by remember(key, initialLayoutId) { mutableStateOf(initialLayoutId) }
     val activeSaved = editingLayoutId?.let { id -> entry.layouts.firstOrNull { it.id == id } }
+    val (screenW, screenH) = remember(entry.contentWidthDp, entry.contentHeightDp, key) {
+        phoneEditorContentSize(entry)
+    }
+    // The layout's own gap and margin (see dashSpacing): the cards get the room inside the margin.
+    val spacing = dashSpacing(activeSaved?.gapDp, activeSaved?.marginDp, DEFAULT_GUTTER_DP)
+    val gap = spacing.gapDp
+    val contentW = spacing.width(screenW)
+    val contentH = spacing.height(screenH)
     val tree: DashNode = activeSaved?.root
         ?: remember(contentW, contentH, cardOrder, mapBig) {
-            defaultDashLayout(contentW, contentH, DEFAULT_GUTTER_DP, cardOrder, mapBig = mapBig)
+            defaultDashLayout(contentW, contentH, gap, cardOrder, mapBig = mapBig)
         }
 
     var selectedLeafId by remember(key, initialLayoutId) { mutableStateOf(tree.leaves().firstOrNull()?.id) }
+    var tab by remember(key, initialLayoutId) { mutableStateOf(initialTab) }
     var undoStack by remember(key, initialLayoutId) { mutableStateOf(PhoneUndoStack()) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var cardPickerMode by remember { mutableStateOf<CardPickerMode?>(null) }
+    var cardStyleOpen by remember { mutableStateOf(false) }
+    var pendingImageTarget by remember { mutableStateOf<ImagePickTarget?>(null) }
+    var importingImage by remember { mutableStateOf(false) }
     // A card dragged up from the tray: which, and where the finger is (px, in the dialog's root).
     var trayDrag by remember { mutableStateOf<TrayDrag?>(null) }
     // Where the canvas is (its top-left in the root, px) and its scale (canvas dp per car dp), for dropping on it.
@@ -472,7 +804,7 @@ private fun PhoneLayoutEditorDialog(
     var pendingDrop by remember { mutableStateOf<PendingDrop?>(null) }
 
     // Keep selection valid after external edits or undo.
-    val validSelectedId = selectedLeafId?.takeIf { tree.findLeaf(it) != null } ?: tree.leaves().firstOrNull()?.id
+    val validSelectedId = selectedLeafId?.takeIf { tree.findLeaf(it) != null }
     if (validSelectedId != selectedLeafId) selectedLeafId = validSelectedId
 
     fun applyTree(nextTree: DashNode, selectLeaf: String? = validSelectedId) {
@@ -487,6 +819,19 @@ private fun PhoneLayoutEditorDialog(
         }
     }
 
+    /** Updates a layout-level setting; on Automatic, forks a new named layout first. */
+    fun editLayoutSetting(update: (DashLayoutStore, String) -> DashLayoutStore) {
+        feedbackMessage = null
+        val (baseStore, layoutId) = if (activeSaved != null) {
+            store to activeSaved.id
+        } else {
+            val commit = commitPhoneEdit(store, key, null, tree, formatName)
+            editingLayoutId = commit.layoutId
+            commit.store to commit.layoutId
+        }
+        onStoreChange(update(baseStore, layoutId))
+    }
+
     fun performUndo() {
         val (prev, nextStack) = undoStack.pop()
         if (prev == null) return
@@ -498,192 +843,429 @@ private fun PhoneLayoutEditorDialog(
         onStoreChange(store.saveLayout(key, existing.copy(root = prev), activate = activate))
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp),
-            shape = RoundedCornerShape(20.dp),
-            tonalElevation = 6.dp,
-            color = MaterialTheme.colorScheme.surface,
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val applyImportedImage by rememberUpdatedState<(ImagePickTarget, String) -> Unit> { target, id ->
+        when (target) {
+            ImagePickTarget.Layout -> editLayoutSetting { s, layoutId -> s.setLayoutCardImage(key, layoutId, id) }
+            is ImagePickTarget.Card -> if (tree.findLeaf(target.leafId) != null) {
+                applyTree(applyCardPicture(tree, target.leafId, id), selectLeaf = target.leafId)
+            }
+        }
+    }
+    // Photo picker (no storage permission needed); guard registry owner so JVM preview/mockup hosts stay safe.
+    val launcher = if (LocalActivityResultRegistryOwner.current != null) {
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            val target = pendingImageTarget
+            pendingImageTarget = null
+            if (uri == null || target == null) return@rememberLauncherForActivityResult
+            val appCtx = ctx.applicationContext
+            val failedMsg = ctx.getString(R.string.dash_layout_picture_import_failed)
+            importingImage = true
+            scope.launch {
+                val id = try {
+                    withContext(Dispatchers.IO) { CardImages.import(appCtx, uri) }
+                } finally {
+                    importingImage = false
+                }
+                if (id != null) applyImportedImage(target, id)
+                else Toast.makeText(appCtx, failedMsg, Toast.LENGTH_SHORT).show()
+            }
+        }
+    } else null
+    fun pickImage(target: ImagePickTarget) {
+        if (importingImage || launcher == null) return
+        pendingImageTarget = target
+        launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    Box(modifier.fillMaxWidth().onGloballyPositioned { overlayOrigin = it.positionInRoot() }) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Box(Modifier.fillMaxWidth().onGloballyPositioned { overlayOrigin = it.positionInRoot() }) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Header: title, HU size, Undo, Rename, Done
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+            // 1. Header: title (tap to rename, with small edit icon) + size only, Undo and Done on the right.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    if (activeSaved != null) {
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onRequestRename(activeSaved.id, activeSaved.name) }
+                                .padding(end = 6.dp, top = 2.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                activeSaved.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.dash_layout_rename),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    } else {
                         Text(
-                            activeSaved?.name ?: stringResource(R.string.dash_layout_automatic),
+                            stringResource(R.string.dash_layout_automatic),
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            "${key.headUnitName} · ${contentW.toInt()} × ${contentH.toInt()} dp",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
-                    IconButton(onClick = { performUndo() }, enabled = undoStack.canUndo && editingLayoutId != null) {
-                        Icon(Icons.AutoMirrored.Rounded.Undo, stringResource(R.string.dash_layout_undo))
-                    }
-                    if (activeSaved != null) {
-                        IconButton(onClick = { onRequestRename(activeSaved.id, activeSaved.name) }) {
-                            Icon(Icons.Rounded.DriveFileRenameOutline, stringResource(R.string.dash_layout_rename))
-                        }
-                    }
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.dash_layout_done)) }
-                }
-
-                if (activeSaved == null) {
                     Text(
-                        stringResource(R.string.dash_layout_automatic_hint),
+                        stringResource(R.string.dash_layout_hu_size, screenW.toInt(), screenH.toInt()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                IconButton(onClick = { performUndo() }, enabled = undoStack.canUndo && editingLayoutId != null) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, stringResource(R.string.dash_layout_undo))
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.dash_layout_done)) }
+            }
 
-                // Scaled car canvas
-                PhoneLayoutCanvas(
-                    tree = tree,
-                    contentWidthDp = contentW,
-                    contentHeightDp = contentH,
-                    selectedLeafId = validSelectedId,
-                    dropHint = trayDrag?.let { d -> canvasPlace?.let { dropTarget(tree, contentW, contentH, it, d.position) } },
-                    onPlaced = { canvasPlace = it },
-                    onTapLeaf = { leafId ->
-                        feedbackMessage = null
-                        selectedLeafId = leafId
-                    },
-                    onDragSwap = { fromId, toId ->
-                        applyTree(swapLeaves(tree, fromId, toId), selectLeaf = fromId)
-                    },
-                    onCommitDivider = { divId, deltaCarDp ->
-                        val next = moveDivider(
-                            root = tree,
-                            dividerId = divId,
-                            deltaDp = deltaCarDp,
-                            widthDp = contentW,
-                            heightDp = contentH,
-                            gutterDp = DEFAULT_GUTTER_DP,
-                            minSizes = DEFAULT_MIN_SIZES,
-                            snap = true,
-                        )
-                        applyTree(next)
-                    },
-                )
-
-                // Contextual hint / error line
-                val statusText = feedbackMessage ?: stringResource(R.string.dash_layout_canvas_hint)
+            if (activeSaved == null) {
                 Text(
-                    statusText,
+                    stringResource(R.string.dash_layout_automatic_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (feedbackMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.primary,
                 )
+            }
 
-                // The cards to add: drag one up onto the layout, or tap one to add it beside the selected card.
-                val density = LocalDensity.current.density
-                CardTray(
-                    dragging = trayDrag?.cardId,
-                    onTap = { card -> validSelectedId?.let { pendingDrop = PendingDrop(card, it, null) } },
-                    onDragStart = { card, at -> trayDrag = TrayDrag(card, at) },
-                    onDrag = { amount -> trayDrag = trayDrag?.let { it.copy(position = it.position + amount) } },
-                    onDragEnd = {
-                        val d = trayDrag
-                        trayDrag = null
-                        val target = d?.let { canvasPlace?.let { place -> dropTargetAt(tree, contentW, contentH, place, d.position, density) } }
-                        if (d != null && target != null) pendingDrop = PendingDrop(d.cardId, target.first, target.second)
-                    },
-                    onDragCancel = { trayDrag = null },
-                )
+            // 2. Pinned scaled car canvas (stays in view while the selected tab scrolls below).
+            PhoneLayoutCanvas(
+                tree = tree,
+                layoutCornerDp = activeSaved?.cornerDp,
+                layoutColorArgb = activeSaved?.cardColorArgb,
+                layoutImageId = activeSaved?.cardImageId,
+                gapDp = gap,
+                marginDp = activeSaved?.marginDp?.toFloat() ?: DEFAULT_GUTTER_DP,
+                contentWidthDp = contentW,
+                contentHeightDp = contentH,
+                selectedLeafId = validSelectedId,
+                dropHint = trayDrag?.let { d -> canvasPlace?.let { dropTarget(tree, contentW, contentH, gap, it, d.position) } },
+                onPlaced = { canvasPlace = it },
+                onTapLeaf = { leafId ->
+                    feedbackMessage = null
+                    selectedLeafId = leafId
+                    tab = PhoneEditorTab.CARD
+                },
+                onDragSwap = { fromId, toId ->
+                    applyTree(swapLeaves(tree, fromId, toId), selectLeaf = fromId)
+                },
+                onCommitDivider = { divId, deltaCarDp ->
+                    val next = moveDivider(
+                        root = tree,
+                        dividerId = divId,
+                        deltaDp = deltaCarDp,
+                        widthDp = contentW,
+                        heightDp = contentH,
+                        gutterDp = gap,
+                        minSizes = DEFAULT_MIN_SIZES,
+                        snap = true,
+                    )
+                    applyTree(next)
+                },
+            )
 
-                // Action bar for the selected tile
-                val selectedLeaf = validSelectedId?.let { tree.findLeaf(it) }
-                if (selectedLeaf != null) {
-                    val canRemove = canRemoveLeaf(tree, selectedLeaf.id)
-                    HorizontalDivider()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(cardIcon(selectedLeaf.cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(cardLabel(selectedLeaf.cardId), style = MaterialTheme.typography.labelLarge)
-                    }
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilledTonalButton(onClick = { cardPickerMode = CardPickerMode.CHANGE }) {
-                            Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.dash_layout_change))
+            // 3. One short hint (or error) line under the canvas.
+            val statusText = feedbackMessage ?: stringResource(R.string.dash_layout_canvas_hint_short)
+            Text(
+                statusText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (feedbackMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // 4. Segmented button: Layout | Card.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                PhoneEditorTab.entries.forEachIndexed { idx, item ->
+                    SegmentedButton(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = PhoneEditorTab.entries.size),
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (item == PhoneEditorTab.CARD) R.string.dash_layout_tab_card
+                                    else R.string.dash_layout_tab_layout,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+
+            // 5. Scrollable tab content beneath the pinned canvas, with a bar when it runs off the bottom.
+            val tabScroll = rememberScrollState()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .scrollbar(tabScroll)
+                    .verticalScroll(tabScroll)
+                    .padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (tab == PhoneEditorTab.CARD) {
+                    val selectedLeaf = validSelectedId?.let { tree.findLeaf(it) }
+                    if (selectedLeaf != null) {
+                        val canRemove = canRemoveLeaf(tree, selectedLeaf.id)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(dashCardIcon(selectedLeaf.cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(cardLabel(selectedLeaf.cardId), style = MaterialTheme.typography.titleSmall)
                         }
-                        FilledTonalButton(onClick = { cardPickerMode = CardPickerMode.ADD }) {
-                            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.dash_layout_add))
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val next = removeLeaf(tree, selectedLeaf.id)
-                                applyTree(next, selectLeaf = next.leaves().firstOrNull()?.id)
-                            },
-                            enabled = canRemove,
+                        val actionPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Rounded.Remove, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.dash_layout_remove))
+                            FilledTonalButton(onClick = { cardPickerMode = CardPickerMode.CHANGE }, contentPadding = actionPadding) {
+                                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.dash_layout_change))
+                            }
+                            FilledTonalButton(onClick = { cardPickerMode = CardPickerMode.ADD }, contentPadding = actionPadding) {
+                                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.dash_layout_add))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val next = removeLeaf(tree, selectedLeaf.id)
+                                    applyTree(next, selectLeaf = next.leaves().firstOrNull()?.id)
+                                },
+                                enabled = canRemove,
+                                contentPadding = actionPadding,
+                            ) {
+                                Icon(Icons.Rounded.Remove, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.dash_layout_remove))
+                            }
                         }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    applyTree(setHideWhenEmpty(tree, selectedLeaf.id, !selectedLeaf.hideWhenEmpty), selectLeaf = selectedLeaf.id)
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.VisibilityOff,
+                                null,
+                                tint = if (selectedLeaf.hideWhenEmpty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                stringResource(if (selectedLeaf.cardId in MINIMIZING_CARDS) R.string.dash_layout_shrink_empty else R.string.dash_layout_hide_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = selectedLeaf.hideWhenEmpty,
+                                onCheckedChange = { checked ->
+                                    applyTree(setHideWhenEmpty(tree, selectedLeaf.id, checked), selectLeaf = selectedLeaf.id)
+                                },
+                            )
+                        }
+                        // Background colour, opacity, corners and visualizer art live in the Card style panel.
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { cardStyleOpen = true }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Palette,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                stringResource(R.string.dash_layout_card_style),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            val takesColor = cardTakesColor(selectedLeaf.cardId)
+                            val ownBg = selectedLeaf.colorArgb?.takeIf { takesColor }
+                            val ownImg = rememberCardImage(selectedLeaf.imageId?.takeIf { takesColor })
+                            if (ownImg != null || ownBg != null) {
+                                Box(
+                                    Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .let { if (ownImg != null) it.paint(BitmapPainter(ownImg), contentScale = ContentScale.Crop) else it }
+                                        .background(ownBg?.let(::Color) ?: CARD_IMAGE_SHADE)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.dash_layout_tap_card_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+
+                    HorizontalDivider()
+
+                    // The cards to add: one horizontally scrolling row of compact chips (drag onto canvas, or tap to add beside selected).
+                    val density = LocalDensity.current.density
+                    CardTray(
+                        dragging = trayDrag?.cardId,
+                        onTap = { card ->
+                            val targetId = validSelectedId ?: tree.leaves().firstOrNull()?.id
+                            if (targetId != null) pendingDrop = PendingDrop(card, targetId, null)
+                        },
+                        onDragStart = { card, at -> trayDrag = TrayDrag(card, at) },
+                        onDrag = { amount -> trayDrag = trayDrag?.let { it.copy(position = it.position + amount) } },
+                        onDragEnd = {
+                            val d = trayDrag
+                            trayDrag = null
+                            val target = d?.let { canvasPlace?.let { place -> dropTargetAt(tree, contentW, contentH, place, d.position, density, gap) } }
+                            if (d != null && target != null) pendingDrop = PendingDrop(d.cardId, target.first, target.second)
+                        },
+                        onDragCancel = { trayDrag = null },
+                    )
+                } else {
+                    // Layout tab: quick switch star, layout corners, gap, border, hide rail, add column/row.
+                    val starred = activeSaved?.favorite == true
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                applyTree(setHideWhenEmpty(tree, selectedLeaf.id, !selectedLeaf.hideWhenEmpty), selectLeaf = selectedLeaf.id)
-                            }
+                            .clickable { editLayoutSetting { s, id -> s.setFavorite(key, id, !starred) } }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Rounded.VisibilityOff,
+                            if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             null,
-                            tint = if (selectedLeaf.hideWhenEmpty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (starred) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            stringResource(if (selectedLeaf.cardId in MINIMIZING_CARDS) R.string.dash_layout_shrink_empty else R.string.dash_layout_hide_empty),
-                            style = MaterialTheme.typography.bodyMedium,
+                            stringResource(R.string.dash_layout_quick_switch_title),
+                            style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f),
                         )
                         Switch(
-                            checked = selectedLeaf.hideWhenEmpty,
-                            onCheckedChange = { checked ->
-                                applyTree(setHideWhenEmpty(tree, selectedLeaf.id, checked), selectLeaf = selectedLeaf.id)
-                            },
+                            checked = starred,
+                            onCheckedChange = { checked -> editLayoutSetting { s, id -> s.setFavorite(key, id, checked) } },
                         )
+                    }
+
+                    LayoutCornerSlider(activeSaved?.cornerDp) { corner ->
+                        editLayoutSetting { s, id -> s.setLayoutCorner(key, id, corner) }
+                    }
+
+                    val layoutHasImage = activeSaved?.cardImageId != null
+                    CardColorPicker(
+                        title = stringResource(if (layoutHasImage) R.string.dash_layout_bg_tint_title else R.string.dash_layout_card_bg_title),
+                        opacityTitle = stringResource(if (layoutHasImage) R.string.dash_layout_bg_tint_strength else R.string.dash_layout_bg_opacity),
+                        colorArgb = activeSaved?.cardColorArgb,
+                        defaultLabel = stringResource(R.string.dash_layout_bg_theme),
+                        onChange = { argb -> editLayoutSetting { s, id -> s.setLayoutCardColor(key, id, argb) } },
+                        imageId = activeSaved?.cardImageId,
+                        inheritedPictureLabel = null,
+                        importingImage = importingImage,
+                        onPickImage = { pickImage(ImagePickTarget.Layout) },
+                        onRemoveImage = { editLayoutSetting { s, id -> s.setLayoutCardImage(key, id, null) } },
+                    )
+
+                    SpacingSlider(R.string.dash_layout_gap_title, R.string.dash_layout_gap_hint, activeSaved?.gapDp) { dp ->
+                        editLayoutSetting { s, id -> s.setLayoutGap(key, id, dp) }
+                    }
+
+                    SpacingSlider(R.string.dash_layout_border_title, R.string.dash_layout_border_hint, activeSaved?.marginDp) { dp ->
+                        editLayoutSetting { s, id -> s.setLayoutMargin(key, id, dp) }
+                    }
+
+                    val hideRail = activeSaved?.hideRail == true
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { editLayoutSetting { s, id -> s.setLayoutHideRail(key, id, !hideRail) } }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.dash_layout_hide_rail_title), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                stringResource(R.string.dash_layout_hide_rail_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = hideRail,
+                            onCheckedChange = { checked -> editLayoutSetting { s, id -> s.setLayoutHideRail(key, id, checked) } },
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { cardPickerMode = CardPickerMode.ADD_COLUMN },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.ViewColumn, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.dash_layout_add_column), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        FilledTonalButton(
+                            onClick = { cardPickerMode = CardPickerMode.ADD_ROW },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.TableRows, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.dash_layout_add_row), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
-            // The tray card being dragged, under the finger.
-            trayDrag?.let { d ->
-                val density = LocalDensity.current.density
-                val p = d.position - overlayOrigin
-                TrayChip(d.cardId, Modifier.offset(x = (p.x / density).dp - 40.dp, y = (p.y / density).dp - 20.dp).zIndex(2f)
-                    .graphicsLayer { shadowElevation = 16f; alpha = 0.9f })
-            }
-          }
+        }
+        // The tray card being dragged, under the finger.
+        trayDrag?.let { d ->
+            val density = LocalDensity.current.density
+            val p = d.position - overlayOrigin
+            TrayChip(d.cardId, Modifier.offset(x = (p.x / density).dp - 40.dp, y = (p.y / density).dp - 20.dp).zIndex(2f)
+                .graphicsLayer { shadowElevation = 16f; alpha = 0.9f })
         }
     }
 
     pendingDrop?.let { drop ->
-        val geometry = layoutGeometry(tree, contentW, contentH, DEFAULT_GUTTER_DP)
+        val geometry = layoutGeometry(tree, contentW, contentH, gap)
         val rect = geometry.rectOf(drop.targetLeafId)
         val preset = drop.side ?: if (rect == null || rect.width >= rect.height) AddSide.RIGHT else AddSide.BELOW
         val tooSmall = stringResource(R.string.dash_layout_too_small)
@@ -693,12 +1275,12 @@ private fun PhoneLayoutEditorDialog(
             preset = preset,
             onSide = { side ->
                 pendingDrop = null
-                if (!canAddCard(tree, drop.targetLeafId, drop.cardId, contentW, contentH, DEFAULT_GUTTER_DP, axis = side.axis, minSizes = DEFAULT_MIN_SIZES)) {
+                if (!canAddCard(tree, drop.targetLeafId, drop.cardId, contentW, contentH, gap, axis = side.axis, minSizes = DEFAULT_MIN_SIZES)) {
                     feedbackMessage = tooSmall
                 } else {
                     val beforeIds = tree.leaves().mapTo(HashSet()) { it.id }
                     val next = addCard(tree, drop.targetLeafId, drop.cardId, axis = side.axis, after = side.after,
-                        widthDp = contentW, heightDp = contentH, gutterDp = DEFAULT_GUTTER_DP)
+                        widthDp = contentW, heightDp = contentH, gutterDp = gap)
                     applyTree(next, selectLeaf = next.leaves().firstOrNull { it.id !in beforeIds }?.id)
                 }
             },
@@ -714,23 +1296,39 @@ private fun PhoneLayoutEditorDialog(
     cardPickerMode?.let { mode ->
         val selId = validSelectedId
         // Where a new card goes, beside the selected one: by default along the selected card's long side.
-        val selRect = selId?.let { layoutGeometry(tree, contentW, contentH, DEFAULT_GUTTER_DP).rectOf(it) }
+        val selRect = selId?.let { layoutGeometry(tree, contentW, contentH, gap).rectOf(it) }
         val defaultSide = if (selRect == null || selRect.width >= selRect.height) AddSide.RIGHT else AddSide.BELOW
+        val titleRes = when (mode) {
+            CardPickerMode.CHANGE -> R.string.dash_layout_pick_card
+            CardPickerMode.ADD -> R.string.dash_layout_add
+            CardPickerMode.ADD_COLUMN -> R.string.dash_layout_add_column
+            CardPickerMode.ADD_ROW -> R.string.dash_layout_add_row
+        }
         CardPickerDialog(
-            title = stringResource(if (mode == CardPickerMode.CHANGE) R.string.dash_layout_pick_card else R.string.dash_layout_add),
+            title = stringResource(titleRes),
             initialSide = if (mode == CardPickerMode.ADD) defaultSide else null,
             onPick = { card, side ->
                 cardPickerMode = null
-                if (selId == null) return@CardPickerDialog
                 when (mode) {
-                    CardPickerMode.CHANGE -> applyTree(changeCard(tree, selId, card.id), selectLeaf = selId)
-                    CardPickerMode.ADD -> {
+                    CardPickerMode.CHANGE -> if (selId != null) applyTree(changeCard(tree, selId, card.id), selectLeaf = selId)
+                    CardPickerMode.ADD -> if (selId != null) {
                         val s = side ?: defaultSide
-                        if (!canAddCard(tree, selId, card.id, contentW, contentH, DEFAULT_GUTTER_DP, axis = s.axis, minSizes = DEFAULT_MIN_SIZES)) {
+                        if (!canAddCard(tree, selId, card.id, contentW, contentH, gap, axis = s.axis, minSizes = DEFAULT_MIN_SIZES)) {
                             feedbackMessage = tooSmallText
                         } else {
                             val beforeIds = tree.leaves().mapTo(HashSet()) { it.id }
-                            val next = addCard(tree, selId, card.id, axis = s.axis, after = s.after, widthDp = contentW, heightDp = contentH, gutterDp = DEFAULT_GUTTER_DP)
+                            val next = addCard(tree, selId, card.id, axis = s.axis, after = s.after, widthDp = contentW, heightDp = contentH, gutterDp = gap)
+                            val addedId = next.leaves().firstOrNull { it.id !in beforeIds }?.id ?: selId
+                            applyTree(next, selectLeaf = addedId)
+                        }
+                    }
+                    CardPickerMode.ADD_COLUMN, CardPickerMode.ADD_ROW -> {
+                        val axis = if (mode == CardPickerMode.ADD_COLUMN) SplitAxis.HORIZONTAL else SplitAxis.VERTICAL
+                        val beforeIds = tree.leaves().mapTo(HashSet()) { it.id }
+                        val next = addEdgeCard(tree, card.id, axis)
+                        if (!fits(next, contentW, contentH, gap, DEFAULT_MIN_SIZES)) {
+                            feedbackMessage = tooSmallText
+                        } else {
                             val addedId = next.leaves().firstOrNull { it.id !in beforeIds }?.id ?: selId
                             applyTree(next, selectLeaf = addedId)
                         }
@@ -740,13 +1338,50 @@ private fun PhoneLayoutEditorDialog(
             onDismiss = { cardPickerMode = null },
         )
     }
+
+    val styleLeaf = if (cardStyleOpen) validSelectedId?.let { tree.findLeaf(it) } else null
+    LaunchedEffect(cardStyleOpen, styleLeaf) {
+        if (cardStyleOpen && styleLeaf == null) cardStyleOpen = false
+    }
+    if (styleLeaf != null) {
+        CardStyleDialog(
+            leaf = styleLeaf,
+            layoutCornerDp = activeSaved?.cornerDp,
+            layoutColorArgb = activeSaved?.cardColorArgb,
+            layoutImageId = activeSaved?.cardImageId,
+            importingImage = importingImage,
+            onColorChange = { argb -> applyTree(setLeafColor(tree, styleLeaf.id, argb), selectLeaf = styleLeaf.id) },
+            onPickImage = { pickImage(ImagePickTarget.Card(styleLeaf.id)) },
+            onRemoveImage = { applyTree(setLeafImage(tree, styleLeaf.id, null), selectLeaf = styleLeaf.id) },
+            onCornerChange = { corner -> applyTree(setLeafCorner(tree, styleLeaf.id, corner), selectLeaf = styleLeaf.id) },
+            onPadChange = { pad -> applyTree(setLeafPad(tree, styleLeaf.id, pad), selectLeaf = styleLeaf.id) },
+            onChannelChange = { ch -> applyTree(setLeafChannel(tree, styleLeaf.id, ch), selectLeaf = styleLeaf.id) },
+            onBarColorsChange = { bars -> applyTree(setLeafBarColors(tree, styleLeaf.id, bars), selectLeaf = styleLeaf.id) },
+            onShowArtChange = { show -> applyTree(setLeafShowArt(tree, styleLeaf.id, show), selectLeaf = styleLeaf.id) },
+            onArtOpacityChange = { p -> applyTree(setLeafArtOpacity(tree, styleLeaf.id, p), selectLeaf = styleLeaf.id) },
+            onBorderChange = { argb, w -> applyTree(setLeafBorder(tree, styleLeaf.id, argb, w), selectLeaf = styleLeaf.id) },
+            onDismiss = { cardStyleOpen = false },
+        )
+    }
 }
 
 // ---------------------------------------------------------------- interactive scaled canvas
 
+/** The space between the preview's frame and its cards. */
+private const val CANVAS_MARGIN_DP = 6f
+
 @Composable
 private fun PhoneLayoutCanvas(
     tree: DashNode,
+    /** The layout's corners ([NamedDashLayout.cornerDp]): each card is drawn with its shape. */
+    layoutCornerDp: Int?,
+    /** The layout's default card background ([NamedDashLayout.cardColorArgb]); null keeps the theme's. */
+    layoutColorArgb: Int?,
+    /** The layout's default card picture ([NamedDashLayout.cardImageId]); null means none. */
+    layoutImageId: String?,
+    /** The layout's gap between cards, and its margin, drawn around the cards inside the frame (car dp). */
+    gapDp: Float,
+    marginDp: Float,
     contentWidthDp: Float,
     contentHeightDp: Float,
     selectedLeafId: String?,
@@ -772,28 +1407,37 @@ private fun PhoneLayoutCanvas(
     var dragMoved by remember { mutableStateOf(Offset.Zero) }
 
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val fit = remember(contentWidthDp, contentHeightDp, maxWidth) {
-            fitCanvasScale(contentWidthDp, contentHeightDp, maxWidth.value, maxCanvasHeightDp = 360f)
+        val fit = remember(contentWidthDp, contentHeightDp, marginDp, maxWidth) {
+            // The frame's margin comes off the room the cards get.
+            fitCanvasScale(contentWidthDp + 2 * marginDp, contentHeightDp + 2 * marginDp, maxWidth.value - 2 * CANVAS_MARGIN_DP, maxCanvasHeightDp = 360f)
         }
-        val geometry = remember(tree, contentWidthDp, contentHeightDp) {
-            layoutGeometry(tree, contentWidthDp, contentHeightDp, DEFAULT_GUTTER_DP)
+        val geometry = remember(tree, contentWidthDp, contentHeightDp, gapDp) {
+            layoutGeometry(tree, contentWidthDp, contentHeightDp, gapDp)
         }
         // While a divider is dragged the cards resize with it (the tree itself changes on release).
         val shownGeometry = draggingDivider?.let { div ->
             layoutGeometry(
-                moveDivider(tree, div.id, draggingDividerDeltaCarDp, contentWidthDp, contentHeightDp, DEFAULT_GUTTER_DP, DEFAULT_MIN_SIZES, snap = false),
-                contentWidthDp, contentHeightDp, DEFAULT_GUTTER_DP,
+                moveDivider(tree, div.id, draggingDividerDeltaCarDp, contentWidthDp, contentHeightDp, gapDp, DEFAULT_MIN_SIZES, snap = false),
+                contentWidthDp, contentHeightDp, gapDp,
             )
         } ?: geometry
         val scale = fit.scale
 
+        // The frame, with a margin inside it so its rounded corners don't cut off the outer cards' outlines.
         Box(
             Modifier
-                .size(fit.canvasWidthDp.dp, fit.canvasHeightDp.dp)
-                .onGloballyPositioned { onPlaced(CanvasPlace(it.positionInRoot(), scale)) }
+                .size((fit.canvasWidthDp + 2 * CANVAS_MARGIN_DP).dp, (fit.canvasHeightDp + 2 * CANVAS_MARGIN_DP).dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                .padding(CANVAS_MARGIN_DP.dp)
+                // The layout's margin, at the preview's scale.
+                .padding((marginDp * fit.scale).dp),
+        ) {
+        Box(
+            Modifier
+                .size((contentWidthDp * fit.scale).dp, (contentHeightDp * fit.scale).dp)
+                .onGloballyPositioned { onPlaced(CanvasPlace(it.positionInRoot(), scale)) },
         ) {
             // 1. Card tiles
             shownGeometry.leaves.forEach { leafLayout ->
@@ -804,9 +1448,18 @@ private fun PhoneLayoutCanvas(
                 val isDragging = leaf.id == draggingLeafId
 
                 val isDropTarget = hoverLeafId == leaf.id || dropHint?.first == leaf.id
+                val takesColor = cardTakesColor(leaf.cardId)
+                val ownImage = rememberCardImage(resolveCardImage(leaf.imageId, layoutImageId)?.takeIf { takesColor })
+                // As the car: see resolveCardTint.
+                val ownColor = if (!takesColor) null else
+                    resolveCardTint(leaf.colorArgb, layoutColorArgb, ownImage = leaf.imageId?.let(::validCardImageId) == true, hasImage = ownImage != null)
+                val ownText = if (!isDragging && !isDropTarget) ownColor?.let(::readableOn) else null
+                val picture = ownImage?.takeIf { !isDragging && !isDropTarget }
                 val containerColor = when {
                     isDragging -> MaterialTheme.colorScheme.tertiaryContainer
                     isDropTarget -> MaterialTheme.colorScheme.primaryContainer
+                    picture != null -> Color.Transparent
+                    ownColor != null -> ownColor
                     isSelected -> MaterialTheme.colorScheme.secondaryContainer
                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 }
@@ -814,21 +1467,34 @@ private fun PhoneLayoutCanvas(
                 val border = when {
                     isDragging -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
                     isDropTarget -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                    isSelected && ownColor != null -> BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
                     isSelected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                    // The card's own line, as on the car (selected, the editor's outline shows instead).
+                    leaf.borderArgb != null && leaf.borderDp > 0 -> BorderStroke(maxOf(1.dp, (leaf.borderDp * scale).dp), Color(leaf.borderArgb))
                     else -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
                 }
 
-                val tileW = (rect.width * scale).dp
-                val tileH = (rect.height * scale).dp
-                val showLabel = tileW >= 54.dp && tileH >= 40.dp
+                val slotW = (rect.width * scale).dp
+                val slotH = (rect.height * scale).dp
+                val card = rect.padded(leaf.padDp)
+                val tileW = (card.width * scale).dp
+                val tileH = (card.height * scale).dp
+                val corner = resolveCardCorner(leaf.cornerDp, layoutCornerDp)
+                val inset = cardInset(corner, card.width, card.height) * scale
+                val pad = maxOf(4.dp, inset)
+                val showLabel = phoneCanvasTileShowsLabel(tileW.value, tileH.value, pad.value)
+                val slotBorder = when {
+                    leaf.padDp <= 0 -> null
+                    isDragging -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
+                    isDropTarget || isSelected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                    else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                }
 
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = containerColor,
-                    border = border,
+                // Slot container keeps tap/drag hit area and (when padded) shows the slot/selection outline.
+                Box(
                     modifier = Modifier
                         .offset(x = (rect.left * scale).dp, y = (rect.top * scale).dp)
-                        .size(tileW, tileH)
+                        .size(slotW, slotH)
                         .zIndex(if (isDragging) 1f else 0f)
                         .graphicsLayer {
                             if (isDragging) {
@@ -840,6 +1506,7 @@ private fun PhoneLayoutCanvas(
                                 shadowElevation = 12f
                             }
                         }
+                        .let { if (slotBorder != null) it.border(slotBorder, RoundedCornerShape(4.dp)) else it }
                         .pointerInput(leaf.id, scale, geometry) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { startOffset ->
@@ -873,16 +1540,34 @@ private fun PhoneLayoutCanvas(
                         }
                         .clickable { onTapLatest(leaf.id) },
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                Surface(
+                    shape = phoneCardShape(corner, scale),
+                    color = containerColor,
+                    border = border,
+                    modifier = Modifier
+                        .offset(x = ((card.left - rect.left) * scale).dp, y = ((card.top - rect.top) * scale).dp)
+                        .size(tileW, tileH),
+                ) {
+                    val selectedVeil = if (isSelected && !isDragging && !isDropTarget && ownColor != null) {
+                        Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                    } else Modifier
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .let { if (picture != null) it.paint(BitmapPainter(picture), contentScale = ContentScale.Crop) else it }
+                            .let { if (picture != null && ownColor != null) it.background(ownColor) else it }
+                            .then(selectedVeil),
+                    ) {
+                        // Clear of round corners, as on the car (whose themes' corners need nothing more).
                         Column(
-                            Modifier.fillMaxSize().padding(4.dp),
+                            Modifier.fillMaxSize().padding(pad),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Icon(
-                                cardIcon(leaf.cardId),
+                                dashCardIcon(leaf.cardId),
                                 contentDescription = cardLabel(leaf.cardId),
-                                tint = if (isSelected || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = ownText ?: if (isSelected || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(if (tileH < 44.dp) 16.dp else 22.dp),
                             )
                             if (showLabel) {
@@ -890,6 +1575,7 @@ private fun PhoneLayoutCanvas(
                                 Text(
                                     cardLabel(leaf.cardId),
                                     style = MaterialTheme.typography.labelSmall,
+                                    color = ownText ?: Color.Unspecified,
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -900,14 +1586,15 @@ private fun PhoneLayoutCanvas(
                             Icon(
                                 Icons.Rounded.VisibilityOff,
                                 contentDescription = stringResource(if (leaf.cardId in MINIMIZING_CARDS) R.string.dash_layout_shrinks_empty else R.string.dash_layout_hides_empty),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = ownText ?: MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(3.dp)
+                                    .padding(top = maxOf(3.dp, inset * 0.6f), end = maxOf(3.dp, inset))
                                     .size(14.dp),
                             )
                         }
                     }
+                }
                 }
               }
             }
@@ -937,14 +1624,14 @@ private fun PhoneLayoutCanvas(
                 val hitW = if (verticalBar) maxOf(scaledW, minHitDp) else scaledW
                 val hitH = if (verticalBar) scaledH else maxOf(scaledH, minHitDp)
                 val hitLeft = if (verticalBar) {
-                    (scaledLeft + scaledW / 2f - hitW / 2f).coerceIn(0f, (fit.canvasWidthDp - hitW).coerceAtLeast(0f))
+                    (scaledLeft + scaledW / 2f - hitW / 2f).coerceIn(0f, (contentWidthDp * fit.scale - hitW).coerceAtLeast(0f))
                 } else {
                     scaledLeft
                 }
                 val hitTop = if (verticalBar) {
                     scaledTop
                 } else {
-                    (scaledTop + scaledH / 2f - hitH / 2f).coerceIn(0f, (fit.canvasHeightDp - hitH).coerceAtLeast(0f))
+                    (scaledTop + scaledH / 2f - hitH / 2f).coerceIn(0f, (contentHeightDp * fit.scale - hitH).coerceAtLeast(0f))
                 }
 
                 Box(
@@ -952,13 +1639,13 @@ private fun PhoneLayoutCanvas(
                     modifier = Modifier
                         .offset(x = hitLeft.dp, y = hitTop.dp)
                         .size(hitW.dp, hitH.dp)
-                        .pointerInput(div.id, scale, tree, contentWidthDp, contentHeightDp) {
+                        .pointerInput(div.id, scale, tree, contentWidthDp, contentHeightDp, gapDp) {
                             var bounds: DividerBounds? = null
                             var rawDeltaCarDp = 0f
                             detectDragGestures(
                                 onDragStart = {
                                     bounds = dividerBounds(
-                                        tree, div.id, contentWidthDp, contentHeightDp, DEFAULT_GUTTER_DP, DEFAULT_MIN_SIZES,
+                                        tree, div.id, contentWidthDp, contentHeightDp, gapDp, DEFAULT_MIN_SIZES,
                                     )
                                     rawDeltaCarDp = 0f
                                     draggingDivider = div
@@ -1014,6 +1701,7 @@ private fun PhoneLayoutCanvas(
                 )
             }
         }
+        }
     }
 }
 
@@ -1029,16 +1717,16 @@ private data class PendingDrop(val cardId: String, val targetLeafId: String, val
 
 /** The card under [position] (px in the root) and its nearest side, or null off the canvas. */
 @Composable
-private fun dropTarget(tree: DashNode, contentW: Float, contentH: Float, place: CanvasPlace, position: Offset): Pair<String, AddSide>? {
+private fun dropTarget(tree: DashNode, contentW: Float, contentH: Float, gap: Float, place: CanvasPlace, position: Offset): Pair<String, AddSide>? {
     val density = LocalDensity.current.density
-    return dropTargetAt(tree, contentW, contentH, place, position, density)
+    return dropTargetAt(tree, contentW, contentH, place, position, density, gap)
 }
 
-internal fun dropTargetAt(tree: DashNode, contentW: Float, contentH: Float, place: CanvasPlace, position: Offset, density: Float): Pair<String, AddSide>? {
+internal fun dropTargetAt(tree: DashNode, contentW: Float, contentH: Float, place: CanvasPlace, position: Offset, density: Float, gap: Float = DEFAULT_GUTTER_DP): Pair<String, AddSide>? {
     if (place.scale <= 0f) return null
     val x = (position.x - place.origin.x) / density / place.scale
     val y = (position.y - place.origin.y) / density / place.scale
-    val geometry = layoutGeometry(tree, contentW, contentH, DEFAULT_GUTTER_DP)
+    val geometry = layoutGeometry(tree, contentW, contentH, gap)
     val leaf = leafAtPoint(geometry, x, y) ?: return null
     val r = geometry.rectOf(leaf.id) ?: return null
     return leaf.id to nearestSide(r.width, r.height, x - r.left, y - r.top)
@@ -1061,10 +1749,22 @@ private fun CardTray(
     onDragCancel: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.dash_layout_tray_title), style = MaterialTheme.typography.labelLarge)
-        Text(stringResource(R.string.dash_layout_tray_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dash_layout_tray_title), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(R.string.dash_layout_tray_hint_short),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             DashCard.entries.forEach { card ->
                 var origin by remember { mutableStateOf(Offset.Zero) }
                 val onDragStartLatest by rememberUpdatedState(onDragStart)
@@ -1095,14 +1795,14 @@ private fun CardTray(
 private fun TrayChip(cardId: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(cardIcon(cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(cardLabel(cardId), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(dashCardIcon(cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(cardLabel(cardId), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -1119,7 +1819,7 @@ private fun DropSideDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(cardIcon(cardId), null) },
+        icon = { Icon(dashCardIcon(cardId), null) },
         title = { Text(stringResource(R.string.dash_layout_drop_title, cardLabel(cardId))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1224,7 +1924,7 @@ private fun CardPickerDialog(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(card, side) }.padding(horizontal = 8.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(cardIcon(card.id), null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(dashCardIcon(card.id), null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Text(cardLabel(card.id), style = MaterialTheme.typography.bodyLarge)
                     }
@@ -1235,23 +1935,6 @@ private fun CardPickerDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
     )
-}
-
-private fun cardIcon(cardId: String): ImageVector = when (cardId) {
-    DashCard.MAP.id -> Icons.Rounded.Map
-    DashCard.MEDIA.id -> Icons.Rounded.MusicNote
-    DashCard.CALENDAR.id -> Icons.Rounded.Event
-    DashCard.NOTIFICATION.id -> Icons.Rounded.Notifications
-    DashCard.WEATHER.id -> Icons.Rounded.WbSunny
-    DashCard.HOME.id -> Icons.Rounded.Home
-    DashCard.CAR.id -> Icons.Rounded.CarRepair
-    DashCard.TRIP.id -> Icons.Rounded.TurnRight
-    DashCard.CLOCK.id -> Icons.Rounded.Schedule
-    DashCard.PHONE.id -> Icons.Rounded.PhoneAndroid
-    DashCard.SPEED.id -> Icons.Rounded.Speed
-    DashCard.VEHICLE.id -> Icons.Rounded.DirectionsCar
-    DashCard.QUEUE.id -> Icons.AutoMirrored.Rounded.QueueMusic
-    else -> Icons.Rounded.Widgets
 }
 
 @Composable
@@ -1267,7 +1950,704 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.CLOCK.id -> stringResource(R.string.dash_card_clock)
     DashCard.PHONE.id -> stringResource(R.string.dash_card_phone)
     DashCard.SPEED.id -> stringResource(R.string.dash_card_speed)
+    DashCard.VISUALIZER.id -> stringResource(R.string.dash_card_visualizer)
     DashCard.VEHICLE.id -> stringResource(R.string.dash_card_vehicle)
     DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
     else -> cardId
+}
+
+/**
+ * A layout's corners: the theme's at the far left, then 0 to [DASH_CORNER_MAX] dp in steps of
+ * [DASH_CORNER_STEP]. Saved when the thumb is let go.
+ */
+@Composable
+private fun LayoutCornerSlider(cornerDp: Int?, onChange: (Int?) -> Unit) {
+    val steps = DASH_CORNER_MAX / DASH_CORNER_STEP + 1 // positions after the theme's
+    fun toPos(dp: Int?) = if (dp == null) 0f else (dp / DASH_CORNER_STEP + 1).toFloat()
+    fun toDp(pos: Float): Int? = Math.round(pos).let { p -> if (p <= 0) null else (p - 1) * DASH_CORNER_STEP }
+    var pos by remember(cornerDp) { mutableFloatStateOf(toPos(cornerDp)) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dash_layout_corners_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(cornerLabel(toDp(pos), R.string.dash_layout_corners_theme), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val dp = toDp(pos); if (dp != cornerDp) onChange(dp) },
+            valueRange = 0f..steps.toFloat(),
+            steps = steps - 1,
+        )
+        Text(stringResource(R.string.dash_layout_corners_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A layout's gap between cards or its outer margin: the theme's at the far left, then 0 to
+ * [DASH_GAP_MAX] dp in steps of [DASH_GAP_STEP]. Saved when the thumb is let go.
+ */
+@Composable
+private fun SpacingSlider(title: Int, hint: Int, dp: Int?, onChange: (Int?) -> Unit) {
+    val steps = DASH_GAP_MAX / DASH_GAP_STEP + 1 // positions after the theme's
+    fun toPos(v: Int?) = if (v == null) 0f else (v / DASH_GAP_STEP + 1).toFloat()
+    fun toDp(pos: Float): Int? = Math.round(pos).let { p -> if (p <= 0) null else (p - 1) * DASH_GAP_STEP }
+    var pos by remember(dp) { mutableFloatStateOf(toPos(dp)) }
+    val shown = toDp(pos)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                shown?.let { stringResource(R.string.dash_layout_spacing_value, it) }
+                    ?: stringResource(R.string.dash_layout_spacing_theme, DEFAULT_GUTTER_DP.toInt()),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val v = toDp(pos); if (v != dp) onChange(v) },
+            valueRange = 0f..steps.toFloat(),
+            steps = steps - 1,
+        )
+        Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A card's own corners: a switch, and while it's on a slider from 0 to [DASH_CORNER_MAX] dp, then
+ * Round. Off: the layout's ([layoutCornerDp]), which is also where the slider starts.
+ */
+@Composable
+private fun CardCornerOptions(cornerDp: Int?, layoutCornerDp: Int?, onChange: (Int?) -> Unit) {
+    val roundPos = DASH_CORNER_MAX / DASH_CORNER_STEP + 1
+    fun toPos(dp: Int) = if (dp >= DASH_CORNER_ROUND) roundPos.toFloat() else (dp / DASH_CORNER_STEP).toFloat()
+    fun toDp(pos: Float): Int = Math.round(pos).let { p -> if (p >= roundPos) DASH_CORNER_ROUND else p * DASH_CORNER_STEP }
+    var pos by remember(cornerDp) { mutableFloatStateOf(toPos(cornerDp ?: 0)) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .clickable { onChange(if (cornerDp == null) layoutCornerDp ?: PHONE_CORNER_START else null) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.RoundedCorner, null,
+            tint = if (cornerDp != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.dash_layout_card_own_corners), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        if (cornerDp != null) {
+            Text(cornerLabel(toDp(pos), R.string.dash_layout_corners_layout), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+        }
+        Switch(checked = cornerDp != null, onCheckedChange = { on -> onChange(if (on) layoutCornerDp ?: PHONE_CORNER_START else null) })
+    }
+    if (cornerDp != null) {
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val dp = toDp(pos); if (dp != cornerDp) onChange(dp) },
+            valueRange = 0f..roundPos.toFloat(),
+            steps = roundPos - 1,
+        )
+    }
+}
+
+/** Secondary panel for one card's visual style: background/picture/tint, corners, padding, and visualizer options. */
+@Composable
+private fun CardStyleDialog(
+    leaf: DashNode.Leaf,
+    layoutCornerDp: Int?,
+    layoutColorArgb: Int?,
+    layoutImageId: String?,
+    importingImage: Boolean,
+    onColorChange: (Int?) -> Unit,
+    onPickImage: () -> Unit,
+    onRemoveImage: () -> Unit,
+    onCornerChange: (Int?) -> Unit,
+    onPadChange: (Int) -> Unit,
+    onChannelChange: (Mix) -> Unit,
+    onBarColorsChange: (String?) -> Unit,
+    onShowArtChange: (Boolean) -> Unit,
+    onArtOpacityChange: (Int) -> Unit,
+    onBorderChange: (Int?, Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(dashCardIcon(leaf.cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.dash_layout_card_style_title, cardLabel(leaf.cardId)))
+            }
+        },
+        text = {
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.fillMaxWidth().scrollbar(scroll).verticalScroll(scroll).padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // First: with the art on, the background under it matters less.
+                if (cardTakesArt(leaf.cardId)) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .toggleable(value = leaf.showArt, role = Role.Checkbox, onValueChange = onShowArtChange)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = leaf.showArt, onCheckedChange = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(R.string.dash_layout_card_show_art),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (leaf.showArt) ArtOpacitySlider(leaf.artOpacity, onArtOpacityChange)
+                    HorizontalDivider()
+                }
+                if (cardTakesColor(leaf.cardId)) {
+                    val hasPicture = resolveCardImage(leaf.imageId, layoutImageId) != null
+                    CardColorPicker(
+                        title = stringResource(if (hasPicture) R.string.dash_layout_bg_tint_title else R.string.dash_layout_bg_title),
+                        opacityTitle = stringResource(if (hasPicture) R.string.dash_layout_bg_tint_strength else R.string.dash_layout_bg_opacity),
+                        colorArgb = leaf.colorArgb,
+                        defaultLabel = stringResource(if (layoutColorArgb != null && leaf.imageId == null) R.string.dash_layout_bg_layout else R.string.dash_layout_bg_theme),
+                        onChange = onColorChange,
+                        imageId = leaf.imageId,
+                        inheritedPictureLabel = if (leaf.imageId == null && layoutImageId != null) stringResource(R.string.dash_layout_bg_layout) else null,
+                        importingImage = importingImage,
+                        onPickImage = onPickImage,
+                        onRemoveImage = onRemoveImage,
+                    )
+                    HorizontalDivider()
+                }
+                CardCornerOptions(leaf.cornerDp, layoutCornerDp, onCornerChange)
+                CardPadSlider(leaf.padDp, onPadChange)
+                HorizontalDivider()
+                CardBorderPicker(leaf.borderArgb, leaf.borderDp, onBorderChange)
+                if (leaf.cardId == DashCard.VISUALIZER.id) {
+                    HorizontalDivider()
+                    VisualizerChannelPicker(leaf.channel, onChannelChange)
+                    VisualizerBarColorsPicker(leaf.barColors, onBarColorsChange)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dash_layout_done)) }
+        },
+    )
+}
+
+private const val CARD_PAD_STEP = 4
+
+/** The album art's strength, [ART_OPACITY_STEP]% to 100%. */
+@Composable
+private fun ArtOpacitySlider(percent: Int, onChange: (Int) -> Unit) {
+    val steps = 100 / ART_OPACITY_STEP
+    fun toPercent(pos: Float) = clampArtOpacity(pos.roundToInt() * ART_OPACITY_STEP)
+    var pos by remember(percent) { mutableFloatStateOf(percent.toFloat() / ART_OPACITY_STEP) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dash_layout_card_art_opacity), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.dash_layout_percent_value, toPercent(pos)), style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val p = toPercent(pos); if (p != percent) onChange(p) },
+            valueRange = 1f..steps.toFloat(),
+            steps = steps - 2,
+        )
+    }
+}
+
+/**
+ * A thin bar on the right edge while [state]'s content is taller than its box, so it's clear there is
+ * more below. Goes before [verticalScroll] in the chain, so it's drawn over the box, not the content.
+ */
+@Composable
+private fun Modifier.scrollbar(state: ScrollState): Modifier {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    return drawWithContent {
+        drawContent()
+        val max = state.maxValue
+        if (max <= 0 || max == Int.MAX_VALUE) return@drawWithContent
+        val view = size.height
+        val thumb = (view * view / (view + max)).coerceIn(minOf(32.dp.toPx(), view), view)
+        val top = (view - thumb) * state.value / max
+        val w = 4.dp.toPx()
+        // On the end edge, where the callers leave room for it.
+        val x = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width - w
+        drawRoundRect(color, Offset(x, top), Size(w, thumb), CornerRadius(w / 2))
+    }
+}
+
+/** The line around a card: none or a colour, then its width (1..[MAX_CARD_BORDER] dp). */
+@Composable
+private fun CardBorderPicker(colorArgb: Int?, widthDp: Int, onChange: (Int?, Int) -> Unit) {
+    val on = colorArgb != null && widthDp > 0
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.dash_layout_card_border_title), style = MaterialTheme.typography.titleSmall)
+        FilterChip(selected = !on, onClick = { onChange(null, 0) }, label = { Text(stringResource(R.string.dash_layout_card_pad_none)) })
+        ColorSwatchGrid(colorArgb = colorArgb.takeIf { on }, onSelect = { swatch ->
+            onChange(swatch or (0xFF shl 24), if (on) widthDp else DEFAULT_CARD_BORDER)
+        })
+        if (on) {
+            var pos by remember(widthDp) { mutableFloatStateOf(widthDp.toFloat()) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.dash_layout_card_border_width), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.dash_layout_spacing_value, pos.roundToInt()), style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary)
+            }
+            Slider(
+                value = pos,
+                onValueChange = { pos = it },
+                onValueChangeFinished = { val w = pos.roundToInt(); if (w != widthDp) onChange(colorArgb, w) },
+                valueRange = 1f..MAX_CARD_BORDER.toFloat(),
+                steps = MAX_CARD_BORDER - 2,
+            )
+        }
+    }
+}
+
+/** Per-card padding inside its slot: 0 ("None") to [MAX_CARD_PAD] dp in steps of [CARD_PAD_STEP]. */
+@Composable
+private fun CardPadSlider(padDp: Int, onChange: (Int) -> Unit) {
+    val maxStep = MAX_CARD_PAD / CARD_PAD_STEP
+    fun toPos(dp: Int) = (dp.toFloat() / CARD_PAD_STEP).coerceIn(0f, maxStep.toFloat())
+    fun toDp(pos: Float) = (pos.roundToInt() * CARD_PAD_STEP).coerceIn(0, MAX_CARD_PAD)
+    var pos by remember(padDp) { mutableFloatStateOf(toPos(padDp)) }
+    val shown = toDp(pos)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dash_layout_card_pad_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                if (shown == 0) stringResource(R.string.dash_layout_card_pad_none)
+                else stringResource(R.string.dash_layout_spacing_value, shown),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val dp = toDp(pos); if (dp != padDp) onChange(dp) },
+            valueRange = 0f..maxStep.toFloat(),
+            steps = maxStep - 1,
+        )
+    }
+}
+
+/** Visualizer channel choice: Left / Mono / Right. */
+@Composable
+private fun VisualizerChannelPicker(channel: Mix, onChange: (Mix) -> Unit) {
+    val options = listOf(
+        Mix.LEFT to R.string.dash_layout_viz_channel_left,
+        Mix.MONO to R.string.dash_layout_viz_channel_mono,
+        Mix.RIGHT to R.string.dash_layout_viz_channel_right,
+    )
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.dash_layout_viz_channel_title), style = MaterialTheme.typography.titleSmall)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { idx, (mix, labelRes) ->
+                SegmentedButton(
+                    selected = channel == mix,
+                    onClick = { onChange(mix) },
+                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = options.size),
+                    label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.dash_layout_viz_channel_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Visualizer per-card bar colours: App's setting, Spectrum, Theme, or a chosen colour. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VisualizerBarColorsPicker(barColors: String?, onChange: (String?) -> Unit) {
+    var colorDialogOpen by remember { mutableStateOf(false) }
+    val customArgb = barColors?.let(::decodeColor)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.dash_layout_viz_bars_title), style = MaterialTheme.typography.titleSmall)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            FilterChip(
+                selected = barColors == null,
+                onClick = { onChange(null) },
+                label = { Text(stringResource(R.string.dash_layout_viz_bars_app)) },
+            )
+            FilterChip(
+                selected = barColors == BARS_SPECTRUM,
+                onClick = { onChange(BARS_SPECTRUM) },
+                label = { Text(stringResource(R.string.dash_layout_viz_bars_spectrum)) },
+            )
+            FilterChip(
+                selected = barColors == BARS_THEME,
+                onClick = { onChange(BARS_THEME) },
+                label = { Text(stringResource(R.string.dash_layout_viz_bars_theme)) },
+            )
+            FilterChip(
+                selected = customArgb != null,
+                onClick = { colorDialogOpen = true },
+                label = { Text(stringResource(R.string.dash_layout_viz_bars_color)) },
+                leadingIcon = if (customArgb != null) {
+                    {
+                        Box(
+                            Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color(withOpacity(customArgb, 100)))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        )
+                    }
+                } else null,
+            )
+        }
+    }
+    if (colorDialogOpen) {
+        BarColorPickerDialog(
+            currentArgb = customArgb,
+            onPick = { argb ->
+                colorDialogOpen = false
+                onChange(encodeColor(withOpacity(argb, 100)))
+            },
+            onDismiss = { colorDialogOpen = false },
+        )
+    }
+}
+
+/** Swatch + Custom HSV colour picker dialog for visualizer bar colours. */
+@Composable
+private fun BarColorPickerDialog(
+    currentArgb: Int?,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var customOpen by remember { mutableStateOf(false) }
+    val customSelected = isCustomCardColor(currentArgb)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dash_layout_viz_bars_title)) },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColorSwatchGrid(colorArgb = currentArgb, onSelect = onPick)
+                FilterChip(
+                    selected = customSelected,
+                    onClick = { customOpen = true },
+                    label = { Text(stringResource(R.string.dash_layout_bg_custom)) },
+                    leadingIcon = if (customSelected && currentArgb != null) {
+                        {
+                            Box(
+                                Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(withOpacity(currentArgb, 100)))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                            )
+                        }
+                    } else null,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+    if (customOpen) {
+        CustomColorDialog(
+            initialArgb = currentArgb,
+            onConfirm = { picked ->
+                customOpen = false
+                onPick(picked)
+            },
+            onDismiss = { customOpen = false },
+        )
+    }
+}
+
+/** Shared grid of preset [CARD_SWATCHES] used by both background/tint and visualizer bar colour pickers. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorSwatchGrid(colorArgb: Int?, onSelect: (Int) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CARD_SWATCHES.forEach { swatch ->
+            val selected = colorArgb != null && (colorArgb and 0x00FFFFFF) == (swatch and 0x00FFFFFF)
+            val swatchHex = "#%06X".format(swatch and 0x00FFFFFF)
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color(swatch))
+                    .border(
+                        width = if (selected) 2.5.dp else 1.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        shape = CircleShape,
+                    )
+                    .semantics { contentDescription = swatchHex }
+                    .selectable(selected = selected, role = Role.RadioButton) {
+                        onSelect(swatch)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = readableOn(Color(swatch)) ?: MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shared background colour and picture picker for both the Card style panel and the Layout tab:
+ * a null/default choice ("Layout's" or "Theme"), round preset swatches, a "Custom…" HSV dialog,
+ * an opacity / tint-strength slider (enabled only when a colour is set), and a Picture row.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CardColorPicker(
+    title: String,
+    opacityTitle: String,
+    colorArgb: Int?,
+    defaultLabel: String,
+    onChange: (Int?) -> Unit,
+    imageId: String?,
+    inheritedPictureLabel: String?,
+    importingImage: Boolean,
+    onPickImage: () -> Unit,
+    onRemoveImage: () -> Unit,
+) {
+    var customOpen by remember { mutableStateOf(false) }
+    val customSelected = isCustomCardColor(colorArgb)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = colorArgb == null,
+                onClick = { onChange(null) },
+                label = { Text(defaultLabel) },
+            )
+            FilterChip(
+                selected = customSelected,
+                onClick = { customOpen = true },
+                label = { Text(stringResource(R.string.dash_layout_bg_custom)) },
+                leadingIcon = if (customSelected && colorArgb != null) {
+                    {
+                        Box(
+                            Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color(withOpacity(colorArgb, 100)))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        )
+                    }
+                } else null,
+            )
+        }
+        ColorSwatchGrid(colorArgb = colorArgb, onSelect = { swatch -> onChange(pickSwatchColor(colorArgb, swatch)) })
+        val opacityEnabled = colorArgb != null
+        val savedOpacity = colorArgb?.let(::opacityOf) ?: 100
+        var opacityPos by remember(colorArgb) { mutableFloatStateOf(savedOpacity.toFloat()) }
+        val shownPct = opacityPos.roundToInt().coerceIn(0, 100)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                opacityTitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (opacityEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(R.string.dash_layout_percent_value, shownPct),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (opacityEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = opacityPos,
+            onValueChange = { opacityPos = it },
+            onValueChangeFinished = {
+                if (colorArgb != null) {
+                    val pct = opacityPos.roundToInt().coerceIn(0, 100)
+                    if (pct != savedOpacity) onChange(withOpacity(colorArgb, pct))
+                }
+            },
+            valueRange = 0f..100f,
+            enabled = opacityEnabled,
+        )
+        CardPictureRow(
+            imageId = imageId,
+            inheritedLabel = inheritedPictureLabel,
+            importing = importingImage,
+            onChoose = onPickImage,
+            onRemove = onRemoveImage,
+        )
+    }
+    if (customOpen) {
+        CustomColorDialog(
+            initialArgb = colorArgb,
+            onConfirm = { picked ->
+                customOpen = false
+                onChange(picked)
+            },
+            onDismiss = { customOpen = false },
+        )
+    }
+}
+
+/** Picture chooser row under Background/Tint: header + optional thumbnail, Choose… and Remove buttons. */
+@Composable
+private fun CardPictureRow(
+    imageId: String?,
+    inheritedLabel: String?,
+    importing: Boolean,
+    onChoose: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val thumb = rememberCardImage(imageId)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.dash_layout_picture_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            if (imageId != null) {
+                Box(
+                    Modifier
+                        .size(44.dp, 28.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .let { if (thumb != null) it.paint(BitmapPainter(thumb), contentScale = ContentScale.Crop) else it }
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp)),
+                )
+            } else if (inheritedLabel != null) {
+                Text(
+                    inheritedLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(
+                onClick = onChoose,
+                enabled = !importing,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            ) {
+                Text(stringResource(R.string.dash_layout_picture_choose))
+            }
+            if (imageId != null) {
+                TextButton(
+                    onClick = onRemove,
+                    enabled = !importing,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text(stringResource(R.string.dash_layout_remove))
+                }
+            }
+        }
+    }
+}
+
+private val HUE_RAINBOW = listOf(
+    Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
+    Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000),
+)
+
+/** Compact HSV custom colour picker, keeping the caller's non-zero opacity (100 % when none was set). */
+@Composable
+private fun CustomColorDialog(
+    initialArgb: Int?,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val startHsv = remember(initialArgb) { argbToHsv(initialArgb ?: DEFAULT_CUSTOM_COLOR) }
+    val opacity = remember(initialArgb) { initialArgb?.let(::opacityOf)?.takeIf { it > 0 } ?: 100 }
+    var hue by remember(initialArgb) { mutableFloatStateOf(startHsv.hue) }
+    var sat by remember(initialArgb) { mutableFloatStateOf(startHsv.saturation) }
+    var value by remember(initialArgb) { mutableFloatStateOf(startHsv.value) }
+    val previewOpaque = hsvToArgb(hue, sat, value, opacityPercent = 100)
+    val previewFinal = withOpacity(previewOpaque, opacity)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dash_layout_bg_custom_title)) },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(previewOpaque))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "#%06X".format(previewOpaque and 0x00FFFFFF),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = readableOn(Color(previewOpaque)) ?: MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.dash_layout_color_hue), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.dash_layout_color_hue_value, hue.roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Brush.horizontalGradient(HUE_RAINBOW)))
+                Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.dash_layout_color_saturation), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.dash_layout_percent_value, (sat * 100f).roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.dash_layout_color_brightness), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.dash_layout_percent_value, (value * 100f).roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                Slider(value = value, onValueChange = { value = it }, valueRange = 0f..1f)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(previewFinal) }) { Text(stringResource(R.string.common_ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
+
+/** Starting colour when opening Custom… from Theme / Layout's (saturated enough for Hue to show right away). */
+private const val DEFAULT_CUSTOM_COLOR = 0xFF1F3A5F.toInt()
+
+/** Where a card's own corners start when the layout has none set: about the themes' own. */
+private const val PHONE_CORNER_START = 24
+
+/**
+ * A card's shape on the phone's canvas, drawn [scale] times the car's size. The car's theme isn't
+ * known here, so its corners (null) are drawn as [PHONE_CORNER_START], about every theme's.
+ */
+private fun phoneCardShape(cornerDp: Int?, scale: Float) = when {
+    cornerDp != null && cornerDp >= DASH_CORNER_ROUND -> RoundedCornerShape(50)
+    else -> RoundedCornerShape(((cornerDp ?: PHONE_CORNER_START) * scale).dp)
 }

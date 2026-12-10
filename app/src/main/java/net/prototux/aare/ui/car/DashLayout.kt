@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.audio.Mix
 import kotlin.math.abs
 
 /** Direction along which a [DashNode.Split] arranges its children. */
@@ -40,12 +41,33 @@ internal sealed interface DashNode {
      * (keeping the hosted map surface alive) and stays separate from [cardId] so the same card
      * type may appear more than once in a layout. [cardId] is an open string id (`"map"`,
      * `"media"`, or future card types). When [hideWhenEmpty] is true, [EmptyCardPolicy.PER_CARD]
-     * collapses this slot while it has nothing to show so neighbours take its space.
+     * collapses this slot while it has nothing to show so neighbours take its space. [cornerDp]:
+     * the card's own corner radius (0..[DASH_CORNER_MAX] dp, or [DASH_CORNER_ROUND]); null follows
+     * its layout's ([NamedDashLayout.cornerDp]). [colorArgb]: the card's own background, opacity in
+     * its alpha; null follows its layout's ([NamedDashLayout.cardColorArgb]), then the theme's.
+     * [showArt]: the playing track's art over the card's background ([cardTakesArt]), at [artOpacity].
      */
     data class Leaf(
         val id: String,
         val cardId: String,
         val hideWhenEmpty: Boolean = false,
+        val cornerDp: Int? = null,
+        val colorArgb: Int? = null,
+        /** The album art over the card's background, under the bars (the visualizer's option). */
+        val showArt: Boolean = false,
+        /** How strongly that art shows, in percent ([ART_OPACITY_STEP]..100). */
+        val artOpacity: Int = DEFAULT_ART_OPACITY,
+        /** A picture of the user's behind the card ([CardImages] id); null: its layout's, if any. */
+        val imageId: String? = null,
+        /** Which channel the visualizer card shows: both mixed (mono), or one, for a pair side by side. */
+        val channel: Mix = Mix.MONO,
+        /** The visualizer card's bar colours: [BARS_SPECTRUM], [BARS_THEME], or "#AARRGGBB"; null: the app's setting. */
+        val barColors: String? = null,
+        /** Space around the card inside its slot, so one card can stand apart (dp, 0..[MAX_CARD_PAD]). */
+        val padDp: Int = 0,
+        /** A line around the card: its colour (ARGB) and width ([borderDp], 0..[MAX_CARD_BORDER]); none without both. */
+        val borderArgb: Int? = null,
+        val borderDp: Int = 0,
     ) : DashNode {
         init {
             require(id.isNotBlank()) { "Leaf id must not be blank" }
@@ -182,6 +204,7 @@ internal val DEFAULT_MIN_SIZES = DashMinSizes(
         DashCard.SPEED.id to CardMinSize(minWidth = 70f, minHeight = 50f),
         DashCard.VEHICLE.id to CardMinSize(minWidth = 120f, minHeight = 70f),
         DashCard.QUEUE.id to CardMinSize(minWidth = 130f, minHeight = 80f),
+        DashCard.VISUALIZER.id to CardMinSize(minWidth = 80f, minHeight = 50f),
     ),
     fallback = DEFAULT_CARD_MIN_SIZE,
 )
@@ -612,6 +635,26 @@ internal fun addCard(
     return normalizeTree(insert(root))
 }
 
+/**
+ * Adds [cardId] as a whole new column of the dashboard ([axis] HORIZONTAL: at the right, full
+ * height) or row (VERTICAL: at the bottom, full width). A dashboard already split that way gets one
+ * more part, an equal share taken from the others; otherwise the whole layout and the new card
+ * split, the new card a third.
+ */
+internal fun addEdgeCard(root: DashNode, cardId: String, axis: SplitAxis, newLeafId: String? = null): DashNode {
+    if (cardId.isBlank()) return root
+    val used = root.leaves().mapTo(HashSet()) { it.id }
+    val leaf = DashNode.Leaf(id = nextUniqueLeafId(cardId, used, preferred = newLeafId), cardId = cardId)
+    val next = if (root is DashNode.Split && root.axis == axis) {
+        val share = 1f / (root.children.size + 1)
+        val total = root.weights.sum().takeIf { it > 0f } ?: 1f
+        root.copy(children = root.children + leaf, weights = root.weights.map { it / total * (1f - share) } + share)
+    } else {
+        DashNode.Split(axis, listOf(root, leaf), listOf(2f / 3f, 1f / 3f))
+    }
+    return normalizeTree(next)
+}
+
 /** Whether splitting [targetLeafId] to add [cardId] still fits every card's minimum size. */
 internal fun canAddCard(
     root: DashNode,
@@ -681,6 +724,186 @@ internal fun setHideWhenEmpty(root: DashNode, leafId: String, hideWhenEmpty: Boo
         is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
     }
     return rewrite(root)
+}
+
+/** Sets [leafId]'s own corner radius (see [DashNode.Leaf.cornerDp]); null: its layout's. */
+internal fun setLeafCorner(root: DashNode, leafId: String, cornerDp: Int?): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    val corner = cornerDp?.let { clampCorner(it, round = true) }
+    if (current.cornerDp == corner) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(cornerDp = corner) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** Sets [leafId]'s own background (ARGB, see [DashNode.Leaf.colorArgb]); null: its layout's. */
+internal fun setLeafColor(root: DashNode, leafId: String, colorArgb: Int?): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    if (current.colorArgb == colorArgb) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(colorArgb = colorArgb) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** Sets whether [leafId] shows the playing track's art behind it (see [DashNode.Leaf.showArt]). */
+internal fun setLeafShowArt(root: DashNode, leafId: String, show: Boolean): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    if (current.showArt == show) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(showArt = show) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** Sets how strongly [leafId]'s album art shows (see [DashNode.Leaf.artOpacity]). */
+internal fun setLeafArtOpacity(root: DashNode, leafId: String, percent: Int): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    val v = clampArtOpacity(percent)
+    if (current.artOpacity == v) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(artOpacity = v) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** The album art's default strength: faint, so the bars stay the main thing. */
+internal const val DEFAULT_ART_OPACITY = 30
+internal const val ART_OPACITY_STEP = 10
+
+internal fun clampArtOpacity(percent: Int): Int = percent.coerceIn(ART_OPACITY_STEP, 100)
+
+/** Sets [leafId]'s own picture ([CardImages] id); null: its layout's. */
+internal fun setLeafImage(root: DashNode, leafId: String, imageId: String?): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    if (imageId != null && !validCardImageId(imageId)) return root
+    if (current.imageId == imageId) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(imageId = imageId) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** Sets [leafId]'s visualizer bar colours (see [DashNode.Leaf.barColors]); anything else is ignored. */
+internal fun setLeafBarColors(root: DashNode, leafId: String, barColors: String?): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    if (barColors != null && !validBarColors(barColors)) return root
+    if (current.barColors == barColors) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(barColors = barColors) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** Bar colours from low to high notes, as the app's "Spectrum". */
+internal const val BARS_SPECTRUM = "spectrum"
+/** Bar colours in the theme's accent. */
+internal const val BARS_THEME = "theme"
+/** [BARS_SPECTRUM], [BARS_THEME] or a saved colour ("#AARRGGBB"). */
+internal fun validBarColors(value: String): Boolean = value == BARS_SPECTRUM || value == BARS_THEME || decodeColor(value) != null
+
+/** The most space a card can keep around itself in its slot (dp). */
+internal const val MAX_CARD_PAD = 48
+
+internal fun clampCardPad(dp: Int): Int = dp.coerceIn(0, MAX_CARD_PAD)
+
+/**
+ * A slot shrunk by the card's [padDp]; never below half the slot's shorter side, so a small slot
+ * keeps a card.
+ */
+internal fun DashRect.padded(padDp: Int): DashRect {
+    val p = minOf(clampCardPad(padDp).toFloat(), minOf(width, height) / 4f).coerceAtLeast(0f)
+    return DashRect(left + p, top + p, width - 2 * p, height - 2 * p)
+}
+
+/** The widest line around a card (dp), and the width a first colour picks. */
+internal const val MAX_CARD_BORDER = 8
+internal const val DEFAULT_CARD_BORDER = 2
+
+internal fun clampCardBorder(dp: Int): Int = dp.coerceIn(0, MAX_CARD_BORDER)
+
+/** Sets the line around [leafId] (see [DashNode.Leaf.borderArgb]); a null colour or 0 dp: none. */
+internal fun setLeafBorder(root: DashNode, leafId: String, colorArgb: Int?, widthDp: Int): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    val w = if (colorArgb == null) 0 else clampCardBorder(widthDp)
+    val c = colorArgb.takeIf { w > 0 }
+    if (current.borderArgb == c && current.borderDp == w) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(borderArgb = c, borderDp = w) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+internal fun setLeafPad(root: DashNode, leafId: String, padDp: Int): DashNode {
+    val pad = clampCardPad(padDp)
+    val current = root.findLeaf(leafId) ?: return root
+    if (current.padDp == pad) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(padDp = pad) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** Sets the channel [leafId]'s visualizer shows (see [DashNode.Leaf.channel]). */
+internal fun setLeafChannel(root: DashNode, leafId: String, channel: Mix): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    if (current.channel == channel) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) node.copy(channel = channel) else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** The largest corner radius a slider offers, in dp: well rounded on any card. */
+internal const val DASH_CORNER_MAX = 40
+internal const val DASH_CORNER_STEP = 2
+
+/** A layout's gap between cards and its outer margin: 0 to this many dp, in steps of [DASH_GAP_STEP]. */
+internal const val DASH_GAP_MAX = 32
+internal const val DASH_GAP_STEP = 2
+
+/**
+ * Where a layout's cards go in a [widthDp] x [heightDp] dashboard laid out with a [gutterDp] margin
+ * all round: its own margin moves the cards by the difference ([inset], negative to reach further
+ * out), its own gap goes between them. Null: the gutter, as before these existed.
+ */
+internal data class DashSpacing(val gapDp: Float, val inset: Float) {
+    fun width(widthDp: Float) = widthDp - 2 * inset
+    fun height(heightDp: Float) = heightDp - 2 * inset
+}
+
+internal fun dashSpacing(gapDp: Int?, marginDp: Int?, gutterDp: Float) =
+    DashSpacing(gapDp?.toFloat() ?: gutterDp, (marginDp?.toFloat() ?: gutterDp) - gutterDp)
+
+/** A card's own corners at "Round": half its shorter side, so a square card is a circle and a wide one a pill. */
+internal const val DASH_CORNER_ROUND = 1000
+
+/** [dp] within 0..[DASH_CORNER_MAX], or [DASH_CORNER_ROUND] where allowed ([round]: a card's own, not a layout's). */
+internal fun clampCorner(dp: Int, round: Boolean): Int =
+    if (round && dp >= DASH_CORNER_ROUND) DASH_CORNER_ROUND else dp.coerceIn(0, DASH_CORNER_MAX)
+
+/** A card's corners: its own, else its layout's, else null (the theme's, as before corners could be set). */
+internal fun resolveCardCorner(leafCornerDp: Int?, layoutCornerDp: Int?): Int? = leafCornerDp ?: layoutCornerDp
+
+/** The car editor's corner button goes through these (null: the theme's, or for a card its layout's). */
+internal val LAYOUT_CORNER_STEPS: List<Int?> = listOf(null, 0, 8, 16, 24, 32, DASH_CORNER_MAX)
+internal val CARD_CORNER_STEPS: List<Int?> = LAYOUT_CORNER_STEPS + DASH_CORNER_ROUND
+
+/** The step after [current] in [steps], back to the first after the last; a value set on the phone goes to the next step up. */
+internal fun nextCornerStep(steps: List<Int?>, current: Int?): Int? {
+    if (current == null) return steps.getOrNull(1)
+    val next = steps.firstOrNull { it != null && it > current }
+    return next ?: steps.first()
 }
 
 internal fun nextUniqueLeafId(base: String, usedIds: Set<String>, preferred: String? = null): String {

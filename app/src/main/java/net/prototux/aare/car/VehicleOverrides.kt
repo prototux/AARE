@@ -41,8 +41,20 @@ data class VehicleOverride(
     val mediaOnGainTransient: Boolean? = null,
     /** An unsolicited GAIN_TRANSIENT_GUIDANCE_ONLY from the car pauses the phone's music until its next gain (AARE's default: yes). */
     val pauseOnGuidanceOnly: Boolean? = null,
+    /**
+     * A plain LOSS answering the music's own pending request is a refusal for now: ask again 2 s
+     * later, at most 3 times per request (AARE's default: no, a LOSS ends the asking).
+     */
+    val askAgainWhenRefused: Boolean? = null,
     /** Whether to connect to this head unit wirelessly (AARE's default: yes). */
     val wireless: Boolean? = null,
+    /**
+     * The head unit names its Wi-Fi network anew on every connection and starts its setup over
+     * when the phone hasn't joined within a few seconds (aftermarket screens, `carplay_wifi_XXXX`):
+     * wait for its network to show up in a scan before asking Android for it, and keep retrying
+     * longer while it is still connected over Bluetooth (AARE's default: no).
+     */
+    val changingWifi: Boolean? = null,
     /** Whether the app list has the "Exit to car" entry (AARE's default: yes). */
     val exitToCar: Boolean? = null,
     /** What the "Exit to car" entry is called: [ExitLabel.NAME], [ExitLabel.MAKE] or [ExitLabel.DEFAULT]. */
@@ -64,6 +76,10 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
+    /** START the video only once the car gives the projection focus, not on its Config (AARE's default: on the Config). */
+    val startVideoOnFocus: Boolean? = null,
+    /** The car's media key (65537) also asks the car for its screen (AARE's default: it only opens the media app). */
+    val focusOnMediaKey: Boolean? = null,
 ) {
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
@@ -84,7 +100,9 @@ data class VehicleOverride(
         wifiGuidanceStartSilence = wifiGuidanceStartSilence ?: base.wifiGuidanceStartSilence,
         mediaOnGainTransient = mediaOnGainTransient ?: base.mediaOnGainTransient,
         pauseOnGuidanceOnly = pauseOnGuidanceOnly ?: base.pauseOnGuidanceOnly,
+        askAgainWhenRefused = askAgainWhenRefused ?: base.askAgainWhenRefused,
         wireless = wireless ?: base.wireless,
+        changingWifi = changingWifi ?: base.changingWifi,
         exitToCar = exitToCar ?: base.exitToCar,
         exitLabel = exitLabel ?: base.exitLabel,
         builtInFixes = builtInFixes ?: base.builtInFixes,
@@ -92,6 +110,8 @@ data class VehicleOverride(
         pairAgainWhenRunning = pairAgainWhenRunning ?: base.pairAgainWhenRunning,
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
+        startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
+        focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -105,8 +125,10 @@ data class VehicleOverride(
         "videoResolutions" to videoResolutions, "pixelAspect" to pixelAspect, "reportedPixelAspect" to reportedPixelAspect, "singleChannelCapture" to singleChannelCapture,
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
         "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "mediaOnGainTransient" to mediaOnGainTransient,
-        "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "wireless" to wireless, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
-        "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce,
+        "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless,
+        "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
+        "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "startVideoOnFocus" to startVideoOnFocus,
+        "focusOnMediaKey" to focusOnMediaKey,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -264,19 +286,23 @@ data class QuirkSettings(
     val wifiGuidanceStartSilence: QuirkChoice = QuirkChoice.AUTOMATIC,
     val mediaOnGainTransient: QuirkChoice = QuirkChoice.AUTOMATIC,
     val pauseOnGuidanceOnly: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val askAgainWhenRefused: QuirkChoice = QuirkChoice.AUTOMATIC,
     val wireless: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val changingWifi: QuirkChoice = QuirkChoice.AUTOMATIC,
     val forceElectric: QuirkChoice = QuirkChoice.AUTOMATIC,
     val exitToCar: QuirkChoice = QuirkChoice.AUTOMATIC,
     val micSetup: QuirkChoice = QuirkChoice.AUTOMATIC,
     val videoHeadersOnce: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]). */
     fun byName(): Map<String, QuirkChoice> = mapOf(
         "pixel_aspect" to pixelAspect, "video_resolutions" to videoResolutions, "single_channel_capture" to singleChannelCapture,
         "wifi_media_start_silence" to wifiMediaStartSilence, "wifi_guidance_start_silence" to wifiGuidanceStartSilence,
-        "media_on_gain_transient" to mediaOnGainTransient, "pause_on_guidance_only" to pauseOnGuidanceOnly, "wireless" to wireless,
+        "media_on_gain_transient" to mediaOnGainTransient, "pause_on_guidance_only" to pauseOnGuidanceOnly,
+        "ask_again_when_refused" to askAgainWhenRefused, "wireless" to wireless, "changing_wifi" to changingWifi,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
-        "video_headers_once" to videoHeadersOnce,
+        "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
     )
 
     companion object {
@@ -285,9 +311,11 @@ data class QuirkSettings(
             pixelAspect = choice("pixel_aspect"), videoResolutions = choice("video_resolutions"),
             singleChannelCapture = choice("single_channel_capture"), wifiMediaStartSilence = choice("wifi_media_start_silence"),
             wifiGuidanceStartSilence = choice("wifi_guidance_start_silence"), mediaOnGainTransient = choice("media_on_gain_transient"),
-            pauseOnGuidanceOnly = choice("pause_on_guidance_only"), wireless = choice("wireless"), forceElectric = choice("force_electric"),
+            pauseOnGuidanceOnly = choice("pause_on_guidance_only"),
+            askAgainWhenRefused = choice("ask_again_when_refused"), wireless = choice("wireless"),
+            changingWifi = choice("changing_wifi"), forceElectric = choice("force_electric"),
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
-            videoHeadersOnce = choice("video_headers_once"),
+            videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
         )
     }
 }
@@ -372,11 +400,14 @@ object VehicleOverrides {
             wifiGuidanceStartSilence = if (quirks.wifiGuidanceStartSilence == QuirkChoice.OFF) 0 else base.wifiGuidanceStartSilence,
             mediaOnGainTransient = forced(quirks.mediaOnGainTransient, base.mediaOnGainTransient),
             pauseOnGuidanceOnly = forced(quirks.pauseOnGuidanceOnly, base.pauseOnGuidanceOnly),
+            askAgainWhenRefused = forced(quirks.askAgainWhenRefused, base.askAgainWhenRefused),
             wireless = forced(quirks.wireless, base.wireless),
+            changingWifi = forced(quirks.changingWifi, base.changingWifi),
             forceElectric = forced(quirks.forceElectric, base.forceElectric),
             exitToCar = forced(quirks.exitToCar, base.exitToCar),
             micSetup = forced(quirks.micSetup, base.micSetup),
             videoHeadersOnce = forced(quirks.videoHeadersOnce, base.videoHeadersOnce),
+            startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
     }
@@ -474,9 +505,10 @@ object VehicleOverrides {
                 singleChannelCapture = bool(a, "singleChannelCapture"),
                 forceElectric = bool(a, "forceElectric"), wifiMediaStartSilence = int(a, "wifiMediaStartSilence"),
                 wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
-                pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), wireless = bool(a, "wireless"),
-                exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
-                videoHeadersOnce = bool(a, "videoHeadersOnce"),
+                pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), askAgainWhenRefused = bool(a, "askAgainWhenRefused"), wireless = bool(a, "wireless"),
+                changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
+                videoHeadersOnce = bool(a, "videoHeadersOnce"), startVideoOnFocus = bool(a, "startVideoOnFocus"),
+                focusOnMediaKey = bool(a, "focusOnMediaKey"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
@@ -493,7 +525,8 @@ object VehicleOverrides {
               "apply": {
                 "dpi": 160, "widthMargin": 0, "heightMargin": 0, "maxHeight": 1080, "prefer60fps": true,
                 "skipServices": [], "openServices": [], "micSetup": true, "dropOverflow": false,
-                "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false
+                "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false,
+                "startVideoOnFocus": false
               }
             }
           ]

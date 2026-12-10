@@ -291,7 +291,7 @@ internal fun describeFailure(e: Throwable): String {
     return "${root.javaClass.simpleName}: ${root.message}"
 }
 
-private const val SHELL_PACKAGE = "com.android.shell"
+internal const val SHELL_PACKAGE = "com.android.shell"
 private const val SHELL_UID = 2000
 
 /**

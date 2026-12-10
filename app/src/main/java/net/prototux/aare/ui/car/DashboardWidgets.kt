@@ -88,14 +88,14 @@ internal fun WeatherCard(weather: Weather) {
 
 /** [WeatherCard] on a saved layout: it grows with the card. */
 @Composable
-private fun FittedWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+private fun FittedWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
     // The icon and the temperature grow with the card: side by side when it's wide, stacked when it's tall.
     val tall = maxHeight > maxWidth * 0.9f
-    val s = if (tall) cardScale(maxWidth, maxHeight, 160f, 200f, hi = 2.2f) else cardScale(maxWidth, maxHeight, 240f, 110f, hi = 2.2f)
+    val s = if (tall) cardScale(maxWidth, maxHeight, 160f, 200f, hi = 3.5f) else cardScale(maxWidth, maxHeight, 190f, 100f, hi = 3.5f)
     val icon: @Composable () -> Unit = { Icon(weatherIcon(weather), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size((56 * s).dp)) }
     val temp: @Composable () -> Unit = {
         FitText("${weather.temperature}${weather.unit}", MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface,
-            maxSize = (36 * s).sp, minSize = 14.sp)
+            maxSize = (44 * s).sp, minSize = 14.sp)
     }
     if (tall) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { icon(); Spacer(Modifier.height(6.dp)); temp() }
@@ -118,7 +118,7 @@ internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) ->
     BoxWithConstraints(modifier) {
         // As many rows as the card's height holds (each the navigate button's touch target tall),
         // never a clipped one; room for one only, or one event: the single-event card.
-        val rows = agendaRowsThatFit(maxHeight, rowHeight, padding = AGENDA_PADDING, spacing = AGENDA_SPACING)
+        val rows = agendaRowsThatFit(maxHeight, rowHeight, padding = cardPad(AGENDA_PADDING), spacing = AGENDA_SPACING)
         val first = items.first()
         if (items.size == 1 || rows <= 1) {
             // A later day's event says which day; today's keeps the card's usual time (or "Today").
@@ -138,7 +138,7 @@ internal fun agendaRowsThatFit(height: Dp, rowHeight: Dp, padding: Dp, spacing: 
 
 @Composable
 private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context, onNavigate: (String) -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = AGENDA_PADDING), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
+    Column(Modifier.padding(cardPadding(20.dp, AGENDA_PADDING)), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
         items.forEach { item ->
             Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -173,7 +173,7 @@ internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, modifi
     // automatic layout's sizes it's as it always was.
     BoxWithConstraints(modifier) {
     val narrow = LocalDashFit.current && maxWidth < 220.dp
-    Column(Modifier.fillMaxSize().padding(if (narrow) PaddingValues(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 14.dp) else PaddingValues(24.dp)),
+    Column(Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
         verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
@@ -221,7 +221,7 @@ internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {
 /** The latest message, for the third card of very wide dashboards. */
 @Composable
 internal fun LatestNotification(n: CarNotice, driving: Boolean) {
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.padding(cardPadding(24.dp)), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))

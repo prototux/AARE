@@ -28,7 +28,12 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TableRows
+import androidx.compose.material.icons.rounded.ViewColumn
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
@@ -79,8 +84,11 @@ internal sealed interface EditMode {
     data object None : EditMode
     /** Swap: [source] picked, the next card pressed takes its place. */
     data class Swap(val source: String) : EditMode
-    /** Picking a card type for [leafId]: to change it, or to add a new card beside it. */
-    data class Pick(val leafId: String, val add: Boolean) : EditMode
+    /**
+     * Picking a card type for [leafId]: to change it, or to add a new card beside it; with [edge],
+     * for a new column (HORIZONTAL) or row (VERTICAL) of the whole dashboard, [leafId] unused.
+     */
+    data class Pick(val leafId: String, val add: Boolean, val edge: SplitAxis? = null) : EditMode
     /** A divider taken with the knob (or D-pad): turns move it by [deltaDp], a press lets go. */
     data class Grab(val divider: DividerId, val deltaDp: Float) : EditMode
 }
@@ -179,6 +187,21 @@ internal class DashEditor(
 
     fun newLayoutFromCurrent() { reset(); save(state.dashLayouts.saveLayout(key, newLayout(tree), activate = true)) }
 
+    /** Stars the layout shown (or takes the star off): Home's layout picker offers the starred ones. */
+    fun toggleFavorite() { active?.let { save(state.dashLayouts.setFavorite(key, it.id, !it.favorite)) } }
+
+    /** The shown layout's corners, to the next of [LAYOUT_CORNER_STEPS] (the theme's after the roundest). */
+    fun stepLayoutCorner() {
+        val a = active ?: return
+        save(state.dashLayouts.setLayoutCorner(key, a.id, nextCornerStep(LAYOUT_CORNER_STEPS, a.cornerDp)))
+    }
+
+    /** [leafId]'s own corners, to the next of [CARD_CORNER_STEPS] (its layout's after Round). */
+    fun stepCardCorner(leafId: String) {
+        val leaf = tree.findLeaf(leafId) ?: return
+        commit(setLeafCorner(tree, leafId, nextCornerStep(CARD_CORNER_STEPS, leaf.cornerDp)))
+    }
+
     fun deleteActive() { reset(); active?.let { save(state.dashLayouts.deleteLayout(key, it.id)) } }
 
     fun close() { reset(); state.editingLayout = false }
@@ -188,7 +211,7 @@ internal class DashEditor(
         val ids = geometry.leaves.map { it.leaf.id }.toSet()
         val stale = when (val m = mode) {
             is EditMode.Swap -> m.source !in ids
-            is EditMode.Pick -> m.leafId !in ids
+            is EditMode.Pick -> m.edge == null && m.leafId !in ids
             is EditMode.Grab -> geometry.divider(m.divider) == null
             EditMode.None -> false
         }
@@ -309,7 +332,11 @@ internal fun Modifier.editorDrag(editor: DashEditor?, leafId: String): Modifier 
 @Composable
 internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index: Int, rect: DashRect, geometry: DashGeometry) {
     val density = LocalDensity.current.density
-    val radius = LocalCarDimens.current.cardRadius
+    // The card's own shape, so the veil and its outline follow round corners.
+    val corner = resolveCardCorner(leaf.cornerDp, editor.active?.cornerDp)
+    val shape = cardShape(corner, LocalCarDimens.current.cardRadius)
+    // The name and buttons kept clear of round corners, as the card's own content is.
+    val inset = cardInset(corner, rect.width, rect.height)
     val mode = editor.mode
     val swapping = mode as? EditMode.Swap
     val isSource = swapping?.source == leaf.id
@@ -328,8 +355,8 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
     Box(
         Modifier
             .matchParentSize()
-            .background(Color.Black.copy(alpha = if (isSource) 0.35f else 0.68f), RoundedCornerShape(radius))
-            .let { if (isSource) it.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(radius)) else it }
+            .background(Color.Black.copy(alpha = if (isSource) 0.35f else 0.68f), shape)
+            .let { if (isSource) it.border(3.dp, MaterialTheme.colorScheme.primary, shape) else it }
             // Touches stop here (siblings don't share them): the card under the veil isn't used while editing.
             .pointerInput(leaf.id) {
                 detectDragGesturesAfterLongPress(
@@ -355,7 +382,7 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
         // At the top: the layout bar floats over the bottom edge.
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(start = inset, top = maxOf(20.dp, inset), end = inset, bottom = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(cardLabel(leaf.cardId)), style = MaterialTheme.typography.titleMedium, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
             if (leaf.hideWhenEmpty) {
@@ -374,6 +401,19 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+            leaf.cornerDp?.let { cardCorner ->
+                Row(
+                    Modifier
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.RoundedCorner, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+                    Text(cornerLabel(cardCorner, R.string.dash_layout_corners_theme), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
                 }
             }
             val base = index * 10
@@ -401,16 +441,23 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
                     ) {
                         editor.commit(setHideWhenEmpty(editor.tree, leaf.id, !leaf.hideWhenEmpty))
                     }
+                    // Its own corners, up to Round; after that back to the layout's.
+                    RoundButton(Icons.Rounded.RoundedCorner, stringResource(R.string.dash_layout_card_corners), Modifier.editorItem(editor, base + 5),
+                        selected = leaf.cornerDp != null) { editor.stepCardCorner(leaf.id) }
                 }
             }
         }
     }
 }
 
-/** Over the whole dashboard while editing: the dividers' handles, the card picker and the layout bar. */
+/**
+ * Over the whole dashboard while editing: the dividers' handles, the card picker and the layout bar.
+ * [inset]: where the cards start, in dp from the dashboard's top left (the layout's margin, see dashSpacing).
+ * [padding]: the dashboard's default space around the cards, which the layout bar keeps clear of.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) {
+internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry, inset: Float = 0f, padding: Float = 0f) {
     LaunchedEffect(geometry) { editor.forgetStale(geometry) }
     // The knob goes through the editor's controls only (see DashEditor.onKey).
     DisposableEffect(editor, geometry) {
@@ -430,7 +477,7 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
 
     geometry.dividers.forEachIndexed { i, divider ->
         key(divider.id) {
-            DividerHandle(editor, divider, ORDER_DIVIDERS + i)
+            DividerHandle(editor, divider, ORDER_DIVIDERS + i, inset)
         }
     }
 
@@ -442,7 +489,8 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
             onPick = { cardId ->
                 val tree = editor.tree
                 editor.commit(
-                    if (pick.add) addCard(tree, pick.leafId, cardId, widthDp = editor.widthDp, heightDp = editor.heightDp, gutterDp = editor.gutterDp)
+                    if (pick.edge != null) addEdgeCard(tree, cardId, pick.edge)
+                    else if (pick.add) addCard(tree, pick.leafId, cardId, widthDp = editor.widthDp, heightDp = editor.heightDp, gutterDp = editor.gutterDp)
                     else changeCard(tree, pick.leafId, cardId),
                 )
             },
@@ -452,7 +500,7 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
     }
 
     // The layout's own controls, floating over the cards' bottom edge.
-    Column(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 8.dp).zIndex(2f), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = (8f + padding).dp).zIndex(2f), horizontalAlignment = Alignment.CenterHorizontally) {
         val active = editor.active
         val hint = when {
             editor.tooSmall -> stringResource(R.string.dash_layout_too_small)
@@ -472,10 +520,22 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
         ) {
             // The layouts saved for this car, and Automatic: a press goes to the next.
             ToolbarButton(active?.name ?: stringResource(R.string.dash_layout_automatic), null, Modifier.editorItem(editor, ORDER_BAR), editor::nextLayout)
-            ToolbarButton(stringResource(R.string.dash_layout_new), Icons.Rounded.Add, Modifier.editorItem(editor, ORDER_BAR + 1), editor::newLayoutFromCurrent)
-            if (active != null) ToolbarButton(stringResource(R.string.dash_layout_delete), Icons.Rounded.Delete, Modifier.editorItem(editor, ORDER_BAR + 2), editor::deleteActive)
-            if (editor.canUndo) ToolbarButton(stringResource(R.string.dash_layout_undo), Icons.AutoMirrored.Rounded.Undo, Modifier.editorItem(editor, ORDER_BAR + 3), editor::undo)
-            ToolbarButton(stringResource(R.string.dash_layout_done), Icons.Rounded.Check, Modifier.editorItem(editor, ORDER_BAR + 4), editor::close)
+            if (active != null) ToolbarButton(stringResource(if (active.favorite) R.string.dash_layout_unfavorite else R.string.dash_layout_favorite),
+                if (active.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, Modifier.editorItem(editor, ORDER_BAR + 1), editor::toggleFavorite)
+            // The cards' corners: each press the next step, then back to the theme's.
+            if (active != null) ToolbarButton(cornerLabel(active.cornerDp, R.string.dash_layout_corners_theme), Icons.Rounded.RoundedCorner,
+                Modifier.editorItem(editor, ORDER_BAR + 2), editor::stepLayoutCorner)
+            // A whole column or row, then its card: easier than splitting one card after another.
+            ToolbarButton(stringResource(R.string.dash_layout_add_column), Icons.Rounded.ViewColumn, Modifier.editorItem(editor, ORDER_BAR + 3)) {
+                editor.tooSmall = false; editor.mode = EditMode.Pick("", add = true, edge = SplitAxis.HORIZONTAL)
+            }
+            ToolbarButton(stringResource(R.string.dash_layout_add_row), Icons.Rounded.TableRows, Modifier.editorItem(editor, ORDER_BAR + 4)) {
+                editor.tooSmall = false; editor.mode = EditMode.Pick("", add = true, edge = SplitAxis.VERTICAL)
+            }
+            ToolbarButton(stringResource(R.string.dash_layout_new), Icons.Rounded.Add, Modifier.editorItem(editor, ORDER_BAR + 5), editor::newLayoutFromCurrent)
+            if (active != null) ToolbarButton(stringResource(R.string.dash_layout_delete), Icons.Rounded.Delete, Modifier.editorItem(editor, ORDER_BAR + 6), editor::deleteActive)
+            if (editor.canUndo) ToolbarButton(stringResource(R.string.dash_layout_undo), Icons.AutoMirrored.Rounded.Undo, Modifier.editorItem(editor, ORDER_BAR + 7), editor::undo)
+            ToolbarButton(stringResource(R.string.dash_layout_done), Icons.Rounded.Check, Modifier.editorItem(editor, ORDER_BAR + 8), editor::close)
         }
     }
 }
@@ -486,7 +546,7 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
  * it, turn (or tilt) to move it, press again to let go; Back lets go without moving it.
  */
 @Composable
-private fun DividerHandle(editor: DashEditor, divider: DividerLayout, order: Int) {
+private fun DividerHandle(editor: DashEditor, divider: DividerLayout, order: Int, inset: Float) {
     val density = LocalDensity.current.density
     val vertical = divider.orientation == DividerOrientation.VERTICAL
     // While dragging: where the finger is (unclamped) and where the line is shown (clamped).
@@ -495,7 +555,7 @@ private fun DividerHandle(editor: DashEditor, divider: DividerLayout, order: Int
     val grabbed = (editor.mode as? EditMode.Grab)?.takeIf { it.divider == divider.id }?.deltaDp
     val delta = touchDelta ?: grabbed ?: 0f
     val active = touchDelta != null || grabbed != null
-    val r = divider.rect
+    val r = divider.rect.let { DashRect(it.left + inset, it.top + inset, it.width, it.height) }
     // A pill across the gutter, centred on the divider, big enough to hit with a finger.
     val long = 96f
     val thick = 36f
@@ -584,6 +644,15 @@ private fun ToolbarButton(label: String, icon: ImageVector?, modifier: Modifier 
     }
 }
 
+/** A corner radius as the editors show it: [unset] for null, Square, a size in dp, or Round. */
+@Composable
+internal fun cornerLabel(cornerDp: Int?, unset: Int): String = when {
+    cornerDp == null -> stringResource(unset)
+    cornerDp == 0 -> stringResource(R.string.dash_layout_corners_square)
+    cornerDp >= DASH_CORNER_ROUND -> stringResource(R.string.dash_layout_corners_round)
+    else -> stringResource(R.string.dash_layout_corners_value, cornerDp)
+}
+
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
     val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
@@ -613,5 +682,6 @@ internal fun cardLabel(cardId: String): Int = when (cardId) {
     DashCard.SPEED.id -> R.string.dash_card_speed
     DashCard.VEHICLE.id -> R.string.dash_card_vehicle
     DashCard.QUEUE.id -> R.string.dash_card_queue
+    DashCard.VISUALIZER.id -> R.string.dash_card_visualizer
     else -> R.string.dash_layout_pick_card
 }

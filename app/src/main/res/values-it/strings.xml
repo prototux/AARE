@@ -627,7 +627,7 @@
     <string name="vehicles_import">Importa file…</string>
     <string name="vehicles_template">Scrivi modello</string>
     <string name="vehicles_builtin_fixes_title">Correzioni auto integrate</string>
-    <string name="vehicles_builtin_fixes_subtitle">Correzioni fornite da AARE per specifiche unità principali: niente wireless dove non funziona, dimensione del video, voce di navigazione, auto elettriche, forma dei pixel dello schermo, nome della voce Esci. Disattivato: ogni auto funziona come prima. Una regola di vehicles.json può attivarle per un\'auto (builtInFixes).</string>
+    <string name="vehicles_builtin_fixes_subtitle">Correzioni fornite da AARE per specifiche unità principali: niente wireless dove non funziona, dimensione del video, voce di navigazione, auto elettriche, forma dei pixel dello schermo, nome della voce Esci, Wi-Fi che cambia nome ogni volta. Disattivato: ogni auto funziona come prima. Una regola di vehicles.json può attivarle per un\'auto (builtInFixes).</string>
     <string name="quirks_section_title">Stranezze dell\'auto</string>
     <string name="quirks_subtitle">Questa, è la lista delle stranezze.</string>
     <string name="quirks_hint">Sovrascrivi le stranezze di vehicles.json per un\'auto: l\'unità principale connessa più di recente. Automatico mantiene quanto dicono le correzioni auto integrate e il tuo vehicles.json per quell\'auto. Le altre auto non sono interessate.</string>
@@ -654,6 +654,8 @@
     <string name="quirks_wireless_subtitle">Automatico: connetti via wireless a meno che le correzioni auto integrate o il tuo vehicles.json dicano che questa unità principale non può. Consenti: connetti via wireless anche in quel caso. Blocca: non connetterti mai via wireless a questa auto; le altre auto e l\'interruttore Wireless non sono interessati.</string>
     <string name="quirks_wireless_allow">Consenti</string>
     <string name="quirks_wireless_block">Blocca</string>
+    <string name="quirks_changing_wifi_title">Nuovo nome Wi-Fi ogni volta</string>
+    <string name="quirks_changing_wifi_subtitle">Per gli schermi aftermarket il cui Wi-Fi ha un nome nuovo a ogni connessione (carplay_wifi_…). Attivato: aspetta che il telefono veda quella rete prima di chiedere ad Android di collegarsi, e continua a riprovare per circa tre minuti finché lo schermo resta collegato via Bluetooth. Disattivato: come per qualsiasi auto.</string>
     <string name="quirks_force_electric_title">Forza come elettrica</string>
     <string name="quirks_force_electric_subtitle">Attivo: indica alle app che l\'auto è elettrica anche se non riporta alcun tipo di alimentazione o ne riporta uno sconosciuto. Disattivo: usa quanto riportato dall\'auto.</string>
     <string name="quirks_exit_to_car_title">Voce Esci verso l\'auto</string>

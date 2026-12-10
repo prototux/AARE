@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.MacAddress
@@ -45,6 +46,8 @@ internal class HeadUnitNetwork(
     private val matchBssid: Boolean = true,
     /** Called right before the network request; the handle it returns is closed (in a finally) once the request is answered. */
     private val preApprove: ((WifiCredentials) -> AutoCloseable?)? = null,
+    /** Android 10+: wait for the network to show up in a scan before the request ([awaitVisible]). */
+    private val awaitScan: Boolean = false,
 ) {
     private val context = context.applicationContext
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -105,6 +108,8 @@ internal class HeadUnitNetwork(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) DevLog.learn(credentials.ssid)
         findExisting(credentials)?.let { return it }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return joinLegacy(credentials)
+        if (awaitScan) awaitVisible(credentials.ssid)
+        if (released) return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled")
 
         val specifier = try {
             specifier(credentials)
@@ -266,6 +271,51 @@ internal class HeadUnitNetwork(
     }
 
     /**
+     * Waits (up to [VISIBLE_WAIT_MS]) until the head unit's network shows up in a Wi-Fi scan, for
+     * head units with the `changingWifi` quirk (vehicles.json). Android's "connect to device"
+     * dialog scans once when the request is made and then only every 10 s: a head unit that turns
+     * its access point on a moment after sending the credentials is missed by the first scan, and
+     * the dialog stays empty for ~10 s more. Aftermarket screens that name their network anew each
+     * time also start their setup over after ~16 s without the phone, so that wait made them miss
+     * the connection again and again. Scanning ourselves until the network is there lets the
+     * dialog's first scan find it. When a scan can't show it ([scanUnusable]) the request is made
+     * at once, and when it doesn't show up in time the request goes ahead as before.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    @Suppress("DEPRECATION") // startScan and scanResults: still the only way for an app, and allowed while in the foreground
+    private fun awaitVisible(ssid: String) {
+        val wm = wifi ?: return
+        val fineLocation = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        // Not knowing counts as on: the wait then runs as it would have.
+        val locationOn = runCatching { context.getSystemService(LocationManager::class.java)?.isLocationEnabled }.getOrNull() ?: true
+        scanUnusable(fineLocation, locationOn)?.let {
+            log.w("wireless: not waiting for the car's Wi-Fi in a scan ($it); asking Android at once")
+            return
+        }
+        fun visible() = runCatching { wm.scanResults }.getOrNull().orEmpty().any { it.SSID == ssid }
+        val start = System.currentTimeMillis()
+        var nextScan = start
+        while (!released) {
+            if (visible()) {
+                val waited = System.currentTimeMillis() - start
+                if (waited > 0) log.i("wireless: the car's Wi-Fi showed up in a scan after ${waited} ms")
+                return
+            }
+            val now = System.currentTimeMillis()
+            if (now - start >= VISIBLE_WAIT_MS) {
+                log.w("wireless: the car's Wi-Fi didn't show up in a scan within ${VISIBLE_WAIT_MS / 1000} s; asking Android anyway")
+                return
+            }
+            // Apps may scan 4 times in 2 minutes; Android's own scans fill scanResults as well.
+            if (now >= nextScan) {
+                runCatching { wm.startScan() }
+                nextScan = now + SCAN_EVERY_MS
+            }
+            Thread.sleep(VISIBLE_POLL_MS)
+        }
+    }
+
+    /**
      * If the phone already is on that SSID (a saved network, or a previous session's request still
      * up), a specifier request could make Android tear that connection down and rebuild it; use
      * the existing network instead. Reading SSIDs needs the location permission; without it we
@@ -338,5 +388,20 @@ internal class HeadUnitNetwork(
 
     private companion object {
         const val EXISTING_LOOKUP_MS = 700L
+        const val VISIBLE_WAIT_MS = 10_000L
+        const val VISIBLE_POLL_MS = 300L
+        const val SCAN_EVERY_MS = 3_500L
     }
+}
+
+/**
+ * Why a Wi-Fi scan can't show the head unit's network, or null when it can. Android gives an app
+ * scan results only with the precise location permission and with Location switched on; without
+ * either, [HeadUnitNetwork]'s wait for the network would see nothing and only use up the few
+ * seconds the head unit waits for the phone.
+ */
+internal fun scanUnusable(fineLocation: Boolean, locationOn: Boolean): String? = when {
+    !fineLocation -> "no precise location permission"
+    !locationOn -> "Location is off"
+    else -> null
 }

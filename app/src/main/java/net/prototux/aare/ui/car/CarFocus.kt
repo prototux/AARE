@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -175,24 +176,28 @@ object CarFocusVisibility {
 
     /**
      * Whether the car has a rotary knob (it sent a turn). Only then does a tilt jump between
-     * [rotaryArea]s: a D-pad alone keeps moving from item to item, as before.
+     * [rotaryArea]s, and (with a tilt too, [cursor]) do touch-only screens get a cursor, see
+     * [CursorPane]: a D-pad alone keeps moving from item to item, as before. Reset when the session ends.
      */
     var rotary by mutableStateOf(false)
 
     /**
      * Whether the car has sent a tilt (a D-pad direction) this session. A knob that only turns and
-     * presses has no other way out of an area: its turns walk the whole screen, as before, until
-     * the car tilts. Reset when the session ends.
+     * presses has no other way out of an area, and can't move a cursor: its turns walk the whole
+     * screen, as before, until the car tilts. Reset when the session ends.
      */
     var tilt by mutableStateOf(false)
+
+    /** Touch-only screens get the knob's cursor ([CursorPane]): the car's knob both turns and tilts. */
+    val cursor: Boolean get() = rotary && tilt
 
     /** A car key that is a tilt: D-pad up, down, left or right. */
     fun isTilt(keycode: Int): Boolean = keycode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
 
     /**
-     * Counts the knob's moves (turns and tilts, on the press). A dashboard card glows from the
-     * move that entered its area until the next one, so turning on within the glow doesn't wait
-     * for it to fade.
+     * Counts the knob's moves (turns and tilts, on the press). A screen that puts the focus somewhere
+     * for the driver when it opens (a music app's play/pause) does so only while this is unchanged:
+     * once the knob has moved, the driver has chosen where to go.
      */
     var knobMoves by mutableIntStateOf(0)
 
@@ -201,6 +206,24 @@ object CarFocusVisibility {
 
     /** A [carAdjustable] control is adjusting: the knob's turns and tilts go to it, not to [rotaryWrap]. */
     var adjusting = false
+
+    /**
+     * Whether the car's screen takes touch, from its input service at connection (false: a knob or
+     * a touchpad only). Known from the start, unlike [rotary], which waits for the first turn.
+     */
+    var touchscreen by mutableStateOf(true)
+
+    /** When the car screen was last touched, or a knob or key used (elapsedRealtime), for things that wake on any input. */
+    var inputAt by mutableLongStateOf(0L)
+}
+
+/**
+ * Something on the car screen that takes the knob's keys before the focus moves (main thread): the
+ * dashboard's layout editor, which steps through its own controls. The handler returns null for a
+ * key it leaves alone, which then goes to the car screen as usual. See ProjectionDisplay.
+ */
+internal object CarKnobCapture {
+    var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean?)? = null
 }
 
 /**
@@ -438,13 +461,4 @@ private fun tiltToArea(type: KeyEventType, dir: FocusDirection): Boolean {
     Log.d("AareFocus", "knob tilt $dir: ${if (to != null) "moved to the next area" else "no focusable area that way"}")
     // Nothing to land on: let the tilt move focus as usual.
     return to != null
-}
-
-/**
- * Something on the car screen that takes the knob's keys before the focus moves (main thread): the
- * dashboard's layout editor, which steps through its own controls. The handler returns null for a
- * key it leaves alone, which then goes to the car screen as usual. See ProjectionDisplay.
- */
-internal object CarKnobCapture {
-    var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean?)? = null
 }

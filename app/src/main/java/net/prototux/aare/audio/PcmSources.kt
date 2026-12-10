@@ -21,6 +21,7 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.privileged.HelperBinding
+import net.prototux.aare.privileged.HelperLease
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.privileged.PrivilegedState
 import net.prototux.aare.privileged.RootHelper
@@ -291,10 +292,6 @@ class AudioPolicySource(
 }
 
 /**
- * The one binding to [ShellAudioService] for this process, shared by every Shizuku capture: the
- * music and navigation channels each have a stream in the same helper, which stops with the last.
- */
-/**
  * A privileged audio helper ([ShellAudioService], as the shell) shared by the captures that use it:
  * [ShellAudio] through Shizuku, [RootAudio] through su. [acquire] pairs with [release].
  */
@@ -307,44 +304,32 @@ internal interface AudioHelper {
     fun release(service: IShellAudio)
 }
 
-/** [ShellAudioService] as a Shizuku user service. */
+/**
+ * [ShellAudioService] as a Shizuku user service: one helper for this process, shared by every
+ * Shizuku capture (the music and navigation channels each have a stream in it).
+ */
 internal object ShellAudio : AudioHelper {
     override val name = "Shizuku"
-    private val lock = Any()
-    private var users = 0
-    /** One bind per first user: callbacks of an earlier, torn-down one are ignored (see [HelperBinding]). */
-    private var binding: HelperBinding<IShellAudio>? = null
+    private val lease = HelperLease<Context, IShellAudio>(
+        newBinding = { context ->
+            val args = ShizukuHelper.args(context, ShellAudioService::class.java, "audio")
+            // Leave the helper running when the last user goes (it ends with AARE's process):
+            // removing it and binding again straight away, as a failover does, can leave the
+            // new bind never connecting.
+            HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface, remove = false)) {
+                // Its pipes close with it, so each stream reads -1 and its output fails over.
+                DiagLog.add("car audio: the Shizuku helper stopped")
+            }
+        },
+        timeoutMs = 5_000,
+        available = { Privileged.now(it).shellAudioHelper },
+        onFailed = { b -> b.bindError?.let { Log.w(TAG, "Shizuku bind", it) } },
+    )
 
     /** The helper, bound if needed; null if Shizuku can't start it. Pair with [release]. */
-    override fun acquire(context: Context): IShellAudio? {
-        if (!Privileged.now(context).shellAudioHelper) return null
-        val b = synchronized(lock) {
-            if (users++ == 0) {
-                val args = ShizukuHelper.args(context, ShellAudioService::class.java, "audio")
-                // Leave the helper running when the last user goes (it ends with AARE's process):
-                // removing it and binding again straight away, as a failover does, can leave the
-                // new bind never connecting.
-                binding = HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface, remove = false)) {
-                    // Its pipes close with it, so each stream reads -1 and its output fails over.
-                    DiagLog.add("car audio: the Shizuku helper stopped")
-                }
-            }
-            binding!!
-        }
-        return b.connect(5_000) ?: run {
-            b.bindError?.let { Log.w(TAG, "Shizuku bind", it) }
-            release()
-            null
-        }
-    }
+    override fun acquire(context: Context): IShellAudio? = lease.acquire(context)
 
-    override fun release(service: IShellAudio) = release()
-
-    fun release() = synchronized(lock) {
-        if (users == 0 || --users > 0) return@synchronized
-        binding?.release()
-        binding = null
-    }
+    override fun release(service: IShellAudio) = lease.release(service)
 }
 
 /**
@@ -353,47 +338,25 @@ internal object ShellAudio : AudioHelper {
  */
 internal object RootAudio : AudioHelper {
     override val name = "root"
-    private val lock = Any()
-    private var users = 0
-    private var binding: HelperBinding<IShellAudio>? = null
-    /** The helper this binding handed out, kept after it dies so its users' releases still count. */
-    private var service: IShellAudio? = null
-
-    /** Starts the helper if none runs (blocks up to a few seconds: the capture thread's start()). */
-    override fun acquire(context: Context): IShellAudio? = synchronized(lock) {
-        if (!Privileged.now(context).audioRoot) return null
-        val running = service?.takeIf { it.asBinder().isBinderAlive }
-        val s = running ?: run {
-            // Gone (it died, or never started): its captures fail over, and their releases no
-            // longer count (see release).
-            binding?.release()
-            binding = null
-            service = null
-            users = 0
-            val b = HelperBinding(
+    private val lease = HelperLease<Context, IShellAudio>(
+        newBinding = { context ->
+            HelperBinding(
                 RootHelper(context, SuAudioMain::class.java.name, SuAudioMain.ACTION, listOf(context.packageName), IShellAudio.Stub::asInterface),
             ) { DiagLog.add("car audio: the root helper stopped") }
-            // Root answers before connect returns (the handover has its own 8 s), so this wait is a formality.
-            val started = b.connect(8_000)
-            if (started == null) {
-                b.release()
-                DiagLog.add("car audio: the root helper could not be started")
-                return null
-            }
-            binding = b
-            started.also { service = it }
-        }
-        users++
-        s
-    }
+        },
+        // Root answers before the bind returns, so this wait only bounds a capture that joins while
+        // another one starts the helper. It covers the whole start (the process, the handover's own
+        // 8 s, its end), so a joiner waits for it as it did behind the old lock, never less.
+        timeoutMs = 12_000,
+        available = { Privileged.now(it).audioRoot },
+        onFailed = { DiagLog.add("car audio: the root helper could not be started") },
+    )
 
-    override fun release(service: IShellAudio) = synchronized(lock) {
-        if (service !== this.service || users == 0 || --users > 0) return@synchronized
-        // Its stdin closes: it stops every capture and exits.
-        binding?.release()
-        binding = null
-        this.service = null
-    }
+    /** Starts the helper if none runs (blocks up to a few seconds: the capture thread's start()). */
+    override fun acquire(context: Context): IShellAudio? = lease.acquire(context)
+
+    // The last one closes the helper's stdin: it stops every capture and exits.
+    override fun release(service: IShellAudio) = lease.release(service)
 }
 
 /** A PCM pipe from [ShellAudioService] in [helper]; [open] asks it for the stream. */
