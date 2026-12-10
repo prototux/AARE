@@ -135,7 +135,7 @@ class ProjectionService : Service() {
     private var lastWirelessAddress: String? = null
     /** Kept in a field: SharedPreferences holds its listeners weakly. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "wireless" && !settings.wireless) wirelessTurnedOff()
+        if (key == Settings.WIRELESS_KEY && !settings.wireless) wirelessTurnedOff()
     }
     /** Reconnecting a wireless link that dropped mid-drive ([reconnectWireless]). */
     private var reconnectJob: Job? = null

@@ -64,8 +64,8 @@ class Settings(context: Context) {
 
     /** Connect wirelessly to bonded head units that advertise wireless Android Auto. */
     var wireless: Boolean
-        get() = prefs.getBoolean("wireless", true)
-        set(v) = prefs.edit { putBoolean("wireless", v) }
+        get() = prefs.getBoolean(WIRELESS_KEY, true)
+        set(v) = prefs.edit { putBoolean(WIRELESS_KEY, v) }
 
     /**
      * For cars associated as companion devices (CarCompanion): have Shizuku approve the car's Wi-Fi
@@ -916,6 +916,7 @@ class Settings(context: Context) {
     companion object {
         const val BROWSER_DEFAULT_URL = "https://duckduckgo.com/"
         const val HOME_ACTIONS_KEY = "home_actions"
+        const val WIRELESS_KEY = "wireless"
         const val RAIL_AUTO = "auto"
         const val RAIL_LEFT = "left"
         const val RAIL_RIGHT = "right"
