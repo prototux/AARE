@@ -760,16 +760,18 @@ class CarRuntime(
         var lastWeather = 0L
         while (true) {
             val now = System.currentTimeMillis()
-            // For the bar's clock or the dashboard's weather card.
-            if (!settings.showWeather && !ui.dashboardUses(DashCard.WEATHER)) ui.weather = null
-            else if (now - lastWeather > 30 * 60_000) {
+            // For the bar's clock or the dashboard's weather card. While nothing shows it, it isn't
+            // fetched, but the last one is kept: switching to a layout without the card and back
+            // showed "nothing to show" until the next fetch, up to 30 minutes later.
+            if ((settings.showWeather || ui.dashboardUses(DashCard.WEATHER)) && now - lastWeather > 30 * 60_000) {
                 val where = carLocation ?: DashboardInfo.phoneLocation(context)
                 if (where != null) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.weather(where) }?.let { ui.weather = it; lastWeather = now }
                 }
             }
-            ui.nextEvents = if (ui.dashboardUses(DashCard.CALENDAR))
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) } else emptyList()
+            // The same for the calendar: the last events stay while no layout shows them.
+            if (ui.dashboardUses(DashCard.CALENDAR))
+                ui.nextEvents = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) }
             // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
             val uses = { ui.dashboardUses(DashCard.WEATHER) to ui.dashboardUses(DashCard.CALENDAR) }
             val before = uses()
