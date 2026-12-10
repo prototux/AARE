@@ -196,7 +196,10 @@ class CarSession(
     /** The video codec matched to this head unit (phone-hardware ∩ car-advertised), chosen at discovery. */
     @Volatile private var videoCodec: VideoCodecKind = VideoCodecKind.H264
     private val audioOuts = java.util.concurrent.ConcurrentHashMap<AudioStreamType, CarAudioOut>()
-    private val micRouter = MicRouter({ mic }, { active -> if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active) })
+    private val micRouter = MicRouter({ mic }, { active ->
+        if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active)
+        main.post { if (!closed) { carMicOpen = active; onMicStateChanged() } }
+    })
     /** The car's mic for the phone's own apps (Settings.carMicForPhoneApps); null when off or the car has none. */
     private var phoneAppsMic: CarMicForApps? = null
     /** The car's audio focus for the music and navigation voice streams. */
@@ -507,11 +510,20 @@ class CarSession(
         }
     }
 
-    /** Music or a video AARE paused because a phone app records: it plays on once the app is done. */
+    /** A car app has the car's mic (an assistant listening), main thread. */
+    private var carMicOpen = false
+    /** A phone app records speech, as [recordings] last saw it (main thread). */
+    private var phoneRecording = false
+    /** Whether the last active mic was a car app's (shorter [CAR_MIC_HOLD_MS] resume hold than phone recordings). */
+    private var lastMicWasCar = false
+    /** The car's media sound is faded out ([CarAudioOut]'s hush) while a mic opens; read on the audio thread. */
+    @Volatile private var hushMedia = false
+    private val unhush = Runnable { hushMedia = false }
+    /** Music or a video AARE paused because a mic opened: it plays on once the mic stays closed. */
     private var pausedForRecording = false
     /** The phone's music was going to its own speaker when [pausedForRecording] paused it (main). */
     private var speakerAtRecordingPause = false
-    /** When a phone app records and when it is done, a moment's break (a recording moving to the car's mic) not counted. */
+    /** When a mic opens and when it closes, a moment's break (a recording moving to the car's mic) not counted. */
     private val recordingPause = MicTakeover(holdMs = RECORDING_DONE_HOLD_MS)
     private val recordingDone = Runnable {
         if (closed) return@Runnable
@@ -522,7 +534,7 @@ class CarSession(
         scheduleRecordingDone()
     }
 
-    /** Plays on what a recording paused, once no call or assistant answer runs on the phone. */
+    /** Plays on what a mic paused, once no call or assistant answer runs on the phone. */
     private val resumeAfterRecording: Runnable = Runnable {
         if (closed || !pausedForRecording) return@Runnable
         // An assistant's spoken answer or a call still going: music now would talk over it.
@@ -538,6 +550,8 @@ class CarSession(
         // A phone assistant's session: its answer may follow the recording; the session gives the music back at its end.
         if (runtime.phoneAssistantRunning) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
         pausedForRecording = false
+        hushMedia = false
+        main.removeCallbacks(unhush)
         // The car's Bluetooth went while the app recorded (walked away, car off): it would play on the phone.
         if (!mayResumeAfterMic(speakerAtRecordingPause, mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java)))) {
             DiagLog.add("car audio: the recording ended, but the phone's sound now goes to its own speaker; not playing again")
@@ -545,6 +559,36 @@ class CarSession(
         }
         // Already playing (the driver pressed play), or the car's focus loss paused it and its focus answer brings it back.
         if (!pausedByCar && media.playback.value?.playing != true) media.playPause()
+    }
+
+    /**
+     * A mic opened or closed: a car app on the car's mic (an assistant), or a phone app recording
+     * (when [Settings.pauseWhileRecording] is on). Not every car takes the audio for a voice
+     * session, so the music pauses either way. The app's own pause takes a moment to reach the car
+     * (its fade, then the capture's buffer), so the car's media sound fades out at once for
+     * [HUSH_MS]: long enough for the pause to arrive, short enough not to cut an assistant's
+     * answer. Main thread.
+     */
+    private fun onMicStateChanged() {
+        val active = carMicOpen || phoneRecording
+        if (active) lastMicWasCar = carMicOpen && !phoneRecording
+        val holdMs = if (lastMicWasCar) CAR_MIC_HOLD_MS else RECORDING_DONE_HOLD_MS
+        if (recordingPause.onRecording(active, SystemClock.uptimeMillis(), holdMs) == MicTakeover.Action.OPEN) {
+            runtime.voiceStarted()
+            main.removeCallbacks(resumeAfterRecording)
+            if (!pausedForRecording && media.playback.value?.playing == true) {
+                pausedForRecording = true
+                speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
+            }
+            if (pausedForRecording) {
+                hushMedia = true
+                main.removeCallbacks(unhush)
+                main.postDelayed(unhush, HUSH_MS)
+                DiagLog.add("car audio: ${if (carMicOpen) "a car app" else "the phone"} is listening, pausing the music")
+                media.pause()
+            }
+        }
+        scheduleRecordingDone()
     }
 
     /**
@@ -556,20 +600,11 @@ class CarSession(
     private val recordings = object : android.media.AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
             if (closed) return
-            val recording = PhoneAppsMic.anyTakesOver(
+            phoneRecording = PhoneAppsMic.anyTakesOver(
                 configs.map { PhoneRecording(-1, it.clientAudioSource, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && it.isClientSilenced) },
                 emptySet(),
             )
-            if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
-                runtime.voiceStarted()
-                main.removeCallbacks(resumeAfterRecording)
-                if (!pausedForRecording && media.playback.value?.playing == true) {
-                    pausedForRecording = true
-                    speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
-                }
-                if (pausedForRecording) media.pause()
-            }
-            scheduleRecordingDone()
+            onMicStateChanged()
         }
     }
 
@@ -616,8 +651,15 @@ class CarSession(
                     pausedByCar = false
                     pausedForCall = false
                     pausedForGuidance = false
-                    // Still recording (voice typing): the recording ending plays it instead.
-                    if (resume && !pausedForRecording && media.playback.value?.playing != true) media.playPause()
+                    // Still listening (car app or phone recording): the mic closing plays it instead.
+                    if (defersGainToMic(resume, recordingPause.open, pausedForRecording)) {
+                        if (!pausedForRecording) {
+                            pausedForRecording = true
+                            speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
+                        }
+                    } else if (resume && media.playback.value?.playing != true) {
+                        media.playPause()
+                    }
                 }
             }
         }
@@ -1421,7 +1463,7 @@ class CarSession(
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
-            holdThroughStalls = wireless && method != null, onFailed = { ended ->
+            holdThroughStalls = wireless && method != null, hushed = { hushMedia }, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -1583,7 +1625,7 @@ class CarSession(
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
-        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = { _ ->
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, hushed = { hushMedia }, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false
@@ -1818,6 +1860,8 @@ class CarSession(
         context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
         main.removeCallbacks(recordingDone)
         main.removeCallbacks(resumeAfterRecording)
+        hushMedia = false
+        main.removeCallbacks(unhush)
         settings.unregisterListener(phoneAppsMicSetting)
         phoneAppsMic?.stop(); phoneAppsMic = null
         // Throws when never added: a session that closed before it got that far, or with the setting off.
@@ -1893,6 +1937,10 @@ class CarSession(
         private const val CALL_CHECK_MS = 1_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
         private const val RECORDING_DONE_HOLD_MS = 5_000L
+        /** Wait after a car app closes the car's mic before playing again: long enough to skip a quick reopen, short enough not to drag. */
+        private const val CAR_MIC_HOLD_MS = 1_250L
+        /** How long the car's media sound stays faded out after a mic opens (see [onMicStateChanged]). */
+        private const val HUSH_MS = 1_500L
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
         internal const val MAX_RESTARTS = 3
         internal const val RESTART_WINDOW_MS = 10_000L
@@ -1939,6 +1987,13 @@ class CarSession(
          */
         fun waitsForCarAfterLoss(transient: Boolean, playing: Boolean, pausedForRecording: Boolean): Boolean =
             transient && (playing || pausedForRecording)
+
+        /**
+         * Whether a car focus gain should defer resuming music to the mic-close path instead of
+         * playing right away: true while a mic is still open or a mic-paused resume is pending.
+         */
+        fun defersGainToMic(resume: Boolean, micOpen: Boolean, pausedForRecording: Boolean): Boolean =
+            resume && (micOpen || pausedForRecording)
 
         /**
          * Picks the best configuration the phone can encode comfortably: the largest one within
