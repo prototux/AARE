@@ -64,6 +64,7 @@ import net.prototux.aare.media.pickDefaultMediaApp
 import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.isNavigationApp
@@ -75,6 +76,7 @@ import net.prototux.aare.player.VideosScreen
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
+import net.prototux.aare.ui.car.HISTORY_MAX
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarCall
 import net.prototux.aare.ui.car.CarLayout
@@ -147,6 +149,15 @@ class CarRuntime(
     var onTrip: ((CarAppConnection, Trip?) -> Unit)? = null
     var microphone: ((sink: (ByteArray, Int, Int) -> Unit, onStopped: () -> Unit) -> MicHandle?)? = null
     var onAssistant: (() -> Unit)? = null
+    /** A phone assistant opened by the voice button, run as a session: music paused, the car's mic, a bar. */
+    private val phoneAssistant = PhoneAssistantController(context, scope) { ui.phoneAssistant = it }
+    /**
+     * The car session's hook: the car's microphone for the phone's apps during a phone assistant's
+     * session (true), whatever the setting, or back to the setting (false). Main thread.
+     */
+    var phoneAssistantMic: ((Boolean) -> Unit)?
+        get() = phoneAssistant.carMic
+        set(value) { phoneAssistant.carMic = value }
     /** The screen-capture consent (car audio), which also lets the phone screen be mirrored. */
     var projection: () -> MediaProjection? = { null }
     /** Guidance from a navigation app on the phone (Google Maps, Waze…) changed, or ended (null). */
@@ -581,6 +592,7 @@ class CarRuntime(
     fun stop() {
         stopped = true
         running.remove(this)
+        phoneAssistant.disconnect()
         HomeHub.stop(this)
         runCatching { context.unregisterReceiver(packageReceiver) }
         runCatching { context.unregisterReceiver(dateReceiver) }
@@ -657,7 +669,7 @@ class CarRuntime(
             entries += CarAppEntry(PHONE_SCREEN_ID, context.packageName, context.getString(R.string.phone_section_title), builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
         }
         // Ordinary phone apps the user allowed onto the car screen (parked only by default; needs root/Shizuku).
-        if (settings.standaloneApps && AppLauncher.available(context)) {
+        if (settings.standaloneApps && Privileged.now(context).appLauncher) {
             val rules = settings.standaloneDrivingRules
             for (pkg in settings.standaloneAppPackages) {
                 if (pkg in hidden) continue
@@ -914,7 +926,7 @@ class CarRuntime(
     /** Keeps a notification (a message) for the notification centre. */
     fun remember(title: String, text: String, icon: Bitmap?, actions: List<Pair<String, () -> Unit>>, open: (() -> Unit)? = null) {
         ui.history.add(0, CarNotice("h${++noticeSeq}", title, text, icon, actions, open = open))
-        while (ui.history.size > 30) ui.history.removeAt(ui.history.lastIndex)
+        while (ui.history.size > HISTORY_MAX) ui.history.removeAt(ui.history.lastIndex)
         if ((ui.screen as? CarScreen.App)?.appId != NOTIFICATIONS_ID) ui.unseen++
     }
 
@@ -1044,6 +1056,8 @@ class CarRuntime(
         val stops = settings.assistantStopStyle != Settings.ASSISTANT_STOP_RED_RESTART
         if (stops && ui.assistantStandalonePkg != null) { ui.assistantStandalonePkg = null; return }
         if (stops && ui.assistantAppId != null) { stopAssistant(); return }
+        // A phone assistant's session: stopped the same way; with the voice button asking again, it opens again.
+        if (stops && phoneAssistant.running) { phoneAssistant.stop(); return }
         val pkg = assistantPackage()
         if (pkg == null) {
             notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_choose_text))
@@ -1063,7 +1077,8 @@ class CarRuntime(
             conn.connect(Intent(Intent.ACTION_VOICE_COMMAND).setComponent(conn.info.service))
             return
         }
-        if (settings.assistantOnCarScreen && !ui.drivingRestricted && AppLauncher.available(context)) {
+        if (settings.assistantOnCarScreen && !ui.drivingRestricted && Privileged.now(context).appLauncher) {
+            phoneAssistant.notOpened()
             ui.assistantStandalonePkg = pkg
             return
         }
@@ -1077,15 +1092,37 @@ class CarRuntime(
         assistantOnPhone(pkg)
     }
 
-    /** Opens the assistant [pkg] on the phone, for one with no car app, and says so on the car screen. */
+    /**
+     * Opens the assistant [pkg] on the phone, for one with no car app, as a session
+     * ([PhoneAssistantController]): the music pauses and the car's microphone is given before it
+     * opens, and its bar on the car screen says it is on the phone. Through the launcher's helper
+     * when Shizuku or root allows it, which opens it with AARE in the background too; else (or if
+     * that fails) AARE opens it itself. If it can't be opened, the session ends and a notice says why.
+     */
     private fun assistantOnPhone(pkg: String) {
         val label = Assistants.label(context, pkg) ?: pkg
-        if (Assistants.startOnPhone(context, pkg)) {
-            notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_no_car_screen, label))
-        } else {
-            notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_cant_open, label))
+        phoneAssistant.start(pkg, label)
+        if (!Privileged.now(context).voiceSession) { assistantOpenedByAare(pkg, label); return }
+        scope.launch {
+            val shown = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppLauncher.showVoiceSession(context, pkg) }
+            if (!shown) assistantOpenedByAare(pkg, label)
         }
     }
+
+    /** [assistantOnPhone] without the helper: Android drops the start while AARE is in the background, and the notice says so. */
+    private fun assistantOpenedByAare(pkg: String, label: String) {
+        val text = when (Assistants.phoneNotice(Assistants.startOnPhone(context, pkg), Assistants.startBlocked(context))) {
+            // The session's bar says it opened on the phone.
+            Assistants.PhoneNotice.OPENED -> return
+            Assistants.PhoneNotice.OPEN_AARE_ONCE -> R.string.notif_assistant_open_aare_once
+            Assistants.PhoneNotice.CANT_OPEN -> R.string.notif_assistant_cant_open
+        }
+        phoneAssistant.notOpened()
+        notice(context.getString(R.string.notif_assistant_title), context.getString(text, label))
+    }
+
+    /** The phone assistant's session runs (its bar shows). Main thread. */
+    val phoneAssistantRunning: Boolean get() = phoneAssistant.running
 
     /**
      * Screens with their own back stack (a conversation open in messaging, a browser's page
@@ -1156,8 +1193,8 @@ class CarRuntime(
     @Composable
     private fun FullScreenAfterVoiceEffect() {
         val playing = media.playback.collectAsState().value?.playing == true
-        // A phone app recording, a car app listening on the car's mic, or the assistant's bar up.
-        val active = micVoice || ui.listening || ui.assistantAppId != null || ui.assistantStandalonePkg != null
+        // A phone app recording, a car app listening on the car's mic, or the assistant's bar up (car app, standalone, or phone session).
+        val active = micVoice || ui.listening || ui.assistantAppId != null || ui.assistantStandalonePkg != null || ui.phoneAssistant != null
         LaunchedEffect(ui.screen, playing, active) {
             if (afterVoice.shouldReopen(ui.screen, playing, active, android.os.SystemClock.uptimeMillis())) media.enterFullScreen(ui.drivingRestricted)
         }
@@ -1189,6 +1226,7 @@ class CarRuntime(
     fun back() {
         if (ui.assistantStandalonePkg != null) { ui.assistantStandalonePkg = null; return }
         if (ui.assistantAppId != null) { stopAssistant(); return }
+        if (phoneAssistant.running) { phoneAssistant.stop(); return }
         val secondaryId = ui.secondaryAppId
         if (secondaryId != null && ui.focusedPane == CarPane.SECONDARY) {
             // The secondary pane has no screen stack of the dashboard's own (it's not a CarScreen):
@@ -1275,6 +1313,7 @@ class CarRuntime(
                         val entry = ui.app(ui.assistantAppId)
                         val conn = entry?.let { shownConnection(it.id) }
                         val standalonePkg = ui.assistantStandalonePkg
+                        val onPhone = ui.phoneAssistant
                         if (entry != null && conn != null) {
                             AssistantBar(entry, conn, this, mod,
                                 onClose = { ui.assistantAppId = null },
@@ -1283,6 +1322,9 @@ class CarRuntime(
                                 onExpand = { ui.assistantAppId = null; showApp(entry.id) })
                         } else if (standalonePkg != null) {
                             StandaloneAssistantBar(standalonePkg, this, mod, onClose = { ui.assistantStandalonePkg = null })
+                        } else if (onPhone != null) {
+                            PhoneAssistantBar(onPhone, this, mod, onStop = phoneAssistant::stop,
+                                bigStop = ui.assistantStopStyle != Settings.ASSISTANT_STOP_VOICE_BUTTON)
                         }
                     } },
                     modifier = modifier,
