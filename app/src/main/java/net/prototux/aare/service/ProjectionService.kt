@@ -59,12 +59,13 @@ import net.prototux.aare.cert.CertificateDownload
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.cert.CertificateUpdates
 import net.prototux.aare.media.MediaHub
+import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.transport.LocalSocketTransport
 import net.prototux.aare.transport.TcpServer
 import net.prototux.aare.transport.UsbAccessoryTransport
 import net.prototux.aare.transport.UsbPeerKey
 import net.prototux.aare.transport.UsbReattach
-import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.ShellWifi
@@ -479,7 +480,7 @@ class ProjectionService : Service() {
     private fun approveWifi(address: String, credentials: WifiCredentials): AutoCloseable? {
         val associated = CarCompanion.addresses(this)
         if (associated.isEmpty()) return null
-        return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, CaptureMethods.shizukuAvailable())) {
+        return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, Privileged.now(this).wifiApproval)) {
             WifiApproval.Way.COMPANION -> { log("wireless: the car's access point is an associated device: Android approves it by itself"); null }
             WifiApproval.Way.SHIZUKU -> ShellWifi.approve(this, DiagAapLog)
             WifiApproval.Way.DIALOG -> null
@@ -647,6 +648,26 @@ class ProjectionService : Service() {
         session = s
         _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
         s.start()
+        startLocationBridge()
+    }
+
+    /**
+     * Has Shizuku or root start [LocationBridgeService] (#424): a drive started from the background
+     * has no while-in-use location for car apps to inherit. It ends itself with the session. One
+     * line in the log either way.
+     */
+    private fun startLocationBridge() {
+        thread(name = "location-bridge", isDaemon = true) {
+            val permission = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val decision = bridgeStart(settings.locationForCarApps, Privileged.now(this).locationBridge, permission)
+            val line = when {
+                decision != BridgeStart.START -> "location for car apps: not started, ${decision.why}"
+                AppLauncher.startLocationBridge(this) -> "location for car apps: started through Shizuku or root"
+                else -> "location for car apps: Shizuku or root couldn't start it"
+            }
+            main.post { log(line) }
+        }
     }
 
     private val sessionListener = object : CarSession.Listener {
@@ -867,8 +888,8 @@ class ProjectionService : Service() {
                 if (ok) {
                     if (location && t and locationType == 0) {
                         Log.i(TAG, "no location foreground type: ${last?.message}")
-                        log("navigation apps lose the position once the phone locks: allow AARE's location all the time " +
-                            "(AARE settings > Location > Navigation with the phone locked) to keep it when AARE starts by itself")
+                        log("navigation apps lose the position once the phone locks: car apps that only have the location " +
+                            "while in use need Location for car apps (Shizuku or root) or AARE opened once on the phone")
                     }
                     if (mic && t and micType == 0) Log.i(TAG, "no microphone foreground type: ${last?.message}")
                     return@runCatching
@@ -881,24 +902,8 @@ class ProjectionService : Service() {
 
     private fun createChannel() = ensureChannel(this)
 
-    private fun notification(text: String): Notification {
-        // Screen-capture consent only lives as long as the service: say why it stays without a car.
-        val shown = if (session == null && projection != null) getString(R.string.notif_keeping_consent_suffix, text) else text
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        // Connected: Disconnect ends the drive but keeps the consent. Waiting with it: Stop releases it.
-        val connected = session != null
-        val action = if (connected) ACTION_DISCONNECT else ACTION_STOP
-        val stop = PendingIntent.getService(this, if (connected) 5 else 1, Intent(this, ProjectionService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
-        return notificationBuilder(this, if (connected) CHANNEL else CHANNEL_WAITING)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(shown)
-            .setStyle(Notification.BigTextStyle().bigText(shown))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, getString(if (connected) R.string.notif_action_disconnect else R.string.notif_action_stop), stop).build())
-            .build()
-    }
+    private fun notification(text: String): Notification =
+        foregroundNotification(this, text, keepingConsent = session == null && projection != null, connected = session != null)
 
     /**
      * Asks the user to trust a head unit certificate the phone refused; they reconnect after.
@@ -1039,7 +1044,8 @@ class ProjectionService : Service() {
         private const val TAG = "AareService"
         internal const val CHANNEL = "connection"
         private const val CHANNEL_WAITING = "waiting"
-        private const val NOTIFICATION_ID = 1
+        /** The ongoing notification's, shared by [LocationBridgeService]. */
+        internal const val NOTIFICATION_ID = 1
         // 2 = wireless re-connect, 3 = trust prompt (TrustReceiver); 4 = certificate download prompt.
         private const val CERT_DOWNLOAD_NOTIFICATION_ID = 4
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
@@ -1137,6 +1143,38 @@ class ProjectionService : Service() {
 
         fun stop(context: Context) {
             context.startService(Intent(context, ProjectionService::class.java).setAction(ACTION_STOP))
+        }
+
+        /**
+         * The service's ongoing notification showing [text]. [keepingConsent]: no car, only a
+         * screen-capture consent kept, which lives as long as the service: it says why it stays.
+         * [connected]: Disconnect ends the drive but keeps the consent; waiting, Stop releases it, on the
+         * minimised [CHANNEL_WAITING].
+         */
+        private fun foregroundNotification(context: Context, text: String, keepingConsent: Boolean, connected: Boolean): Notification {
+            val shown = if (keepingConsent) context.getString(R.string.notif_keeping_consent_suffix, text) else text
+            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val action = if (connected) ACTION_DISCONNECT else ACTION_STOP
+            val stop = PendingIntent.getService(context, if (connected) 5 else 1, Intent(context, ProjectionService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
+            return notificationBuilder(context, if (connected) CHANNEL else CHANNEL_WAITING)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(shown)
+                .setStyle(Notification.BigTextStyle().bigText(shown))
+                .setContentIntent(open)
+                .setOngoing(true)
+                .addAction(Notification.Action.Builder(null, context.getString(if (connected) R.string.notif_action_disconnect else R.string.notif_action_stop), stop).build())
+                .build()
+        }
+
+        /**
+         * The ongoing notification as the service shows it now, for [LocationBridgeService], which
+         * runs in the foreground with the same one (same [NOTIFICATION_ID]) so there is never a second.
+         */
+        internal fun currentNotification(context: Context): Notification {
+            ensureChannel(context)
+            val s = _state.value
+            return foregroundNotification(context, s.status, keepingConsent = !s.connected && s.audioCapture, connected = s.connected)
         }
 
         /** Ensures [CHANNEL] and [CHANNEL_WAITING] exist: a no-op below Android 8, which has no notification channels. */

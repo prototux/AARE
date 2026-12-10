@@ -1,8 +1,6 @@
 package net.prototux.aare.ui
 
 import android.content.Intent
-import android.media.projection.MediaProjectionConfig
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,7 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +61,7 @@ import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CaptureStatus.Reason
 import net.prototux.aare.audio.CaptureStatus.State
-import net.prototux.aare.audio.CarMicForApps
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.root.Root
 import net.prototux.aare.service.ProjectionService
 import rikka.shizuku.Shizuku
@@ -87,17 +84,10 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         if (r.resultCode == android.app.Activity.RESULT_OK && r.data != null) ProjectionService.giveAudioConsent(ctx, r.resultCode, r.data!!)
         recheck()
     }
-    // Shizuku itself needs Android 12 (CaptureMethods.shizukuAvailable); its listener is never
-    // registered below that, so it's never live when there's no binder to answer it.
-    DisposableEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val l = Shizuku.OnRequestPermissionResultListener { _, _ -> recheck() }
-            runCatching { Shizuku.addRequestPermissionResultListener(l) }
-            onDispose { runCatching { Shizuku.removeRequestPermissionResultListener(l) } }
-        } else onDispose {}
-    }
+    // Shizuku's answer to the permission request (and Shizuku starting or stopping) arrives here.
+    val privileged = rememberPrivileged()
     @Suppress("UNUSED_EXPRESSION") refresh
-    val setup = CaptureMethods.setup(ctx, state.audioCapture)
+    val setup = CaptureMethods.setup(ctx, state.audioCapture, privileged)
     val report = CaptureStatus.report(setup, live, settings.captureRefusals, forced)
     // The system app (Magisk module) is on its way out: shown only where it is installed.
     val shown = report.methods.filter { it.method != CaptureMethod.AUDIO_POLICY || setup.privileged }
@@ -108,20 +98,11 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         openShizuku = { ctx.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)?.let { ctx.startSafely(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         allowShizuku = { runCatching { Shizuku.requestPermission(SHIZUKU_REQUEST) } },
         allowCapture = {
-            val mpm = ctx.getSystemService(MediaProjectionManager::class.java)
-            // Audio capture takes whatever app is shared: the shared app only picks the video,
-            // which car audio doesn't use. "A single app" avoids Android's screen-share
-            // protections, which mute notifications while the entire screen is shared; the
-            // phone screen needs the entire screen.
             // Android's own app list doesn't say any app will do: tell them over it.
             if (Build.VERSION.SDK_INT >= 34 && keepNotifications) {
                 Toast.makeText(ctx, R.string.audio_capture_pick_any_app, Toast.LENGTH_LONG).show()
             }
-            consent.launch(when {
-                Build.VERSION.SDK_INT < 34 -> mpm.createScreenCaptureIntent()
-                keepNotifications -> mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForUserChoice())
-                else -> mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-            })
+            Capability.SCREEN_CAPTURE.fixIntent(ctx)?.let(consent::launch)
         },
         captureInfo = { captureDetails = true },
     )
@@ -332,14 +313,13 @@ private fun Folded(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun CarMicSection(settings: Settings) {
-    val ctx = LocalContext.current
     var carMic by remember { mutableStateOf(settings.carMicForPhoneApps) }
     Section(stringResource(R.string.audio_section_car_mic)) {
         Toggle(stringResource(R.string.audio_toggle_car_mic_title), stringResource(R.string.audio_toggle_car_mic_subtitle), carMic) {
             carMic = it; settings.carMicForPhoneApps = it
         }
         if (carMic) {
-            val ready = CarMicForApps.available(ctx)
+            val ready = rememberPrivileged().carMic
             Text(stringResource(when {
                 ready -> R.string.audio_car_mic_ready
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> R.string.audio_car_mic_needs_android10
