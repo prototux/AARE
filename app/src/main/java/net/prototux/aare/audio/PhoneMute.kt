@@ -39,6 +39,9 @@ class PhoneMute(context: Context) {
             override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = update(configs)
         }
     }
+    /** Whether the phone's media volume is meant to be muted now (main thread). */
+    val on: Boolean get() = wanted
+
     private val muteAgain = Runnable { if (wanted && heldOpen) { heldOpen = false; mute() } }
 
     /**

@@ -1545,9 +1545,12 @@ class CarSession(
      * gets the copy (the copy is taken before the volume). Main thread.
      */
     private fun updatePhoneMute() {
-        val copying = !closed && audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null &&
-            audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
-        phoneMute.set(copying && settings.mutePhoneWhileCapturing)
+        val media = audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null
+        val copying = !closed && media && audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
+        // A video's sound taking the channel over from the capture: the phone stays muted. The music
+        // the video pauses fades out meanwhile, and would be heard from the phone for a moment.
+        val videoAfterCopy = !closed && media && playerHasMedia && phoneMute.on
+        phoneMute.set((copying || videoAfterCopy) && settings.mutePhoneWhileCapturing)
     }
 
     /** The car's media channel, once set up (main thread). */
@@ -1590,7 +1593,7 @@ class CarSession(
     private fun startPlayerAudio(channel: AudioChannel) {
         val cfg = channel.config ?: return
         audioOuts.remove(channel.streamType)?.stop()
-        // The capture's stream is gone: nothing to mute the phone for.
+        // The capture's stream is gone; the phone stays muted if it was (updatePhoneMute).
         audioMethods.remove(channel.streamType)
         playerHasMedia = true
         DiagLog.add("car video: the player's sound goes to the car's media channel (${cfg.samplingRate} Hz x ${cfg.numberOfChannels})")
