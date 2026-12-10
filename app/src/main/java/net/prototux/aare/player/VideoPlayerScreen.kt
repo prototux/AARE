@@ -3,6 +3,7 @@ package net.prototux.aare.player
 import android.view.KeyEvent
 import android.view.SurfaceView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -42,13 +43,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -67,25 +73,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.MimeTypes
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.CircleButton
+import net.prototux.aare.media.Island
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.media.formatTime
+import net.prototux.aare.media.islandHide
+import net.prototux.aare.media.islandShow
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
  * Something the player can play: a content:// or http(s) URI, with a title for the screen. A
@@ -123,17 +121,35 @@ fun VideoPlayerScreen(
     runtime: CarRuntime, driving: Boolean, item: VideoItem, settings: Settings, onClose: () -> Unit,
     /** Next (+1) or previous (-1) channel, for live TV picked from a list. */
     onStep: ((Int) -> Unit)? = null,
+    /** Channel list [item] came from, kept in [VideoSession] so expanding a floating live stream keeps stepping. */
+    queue: List<VideoItem> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    // One player per video: it's released when the video closes (below), never reused after that.
-    val player = remember(item.uri) { CarVideoPlayer.create(context) }
-    var playing by remember { mutableStateOf(false) }
-    var ratio by remember { mutableFloatStateOf(16f / 9f) }
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(0L) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var buffering by remember { mutableStateOf(true) }
+    // The video's player lives in VideoSession, so it can carry on in the floating window or the
+    // dashboard's card after this view goes.
+    val session = VideoSession
+    LaunchedEffect(item.uri) {
+        session.open(context, item, settings, queue)
+        session.mode = VideoSession.Mode.FULL
+    }
+    // Leaving this view (Back, or another app) while the video plays: it carries on in the floating
+    // window. Paused or ended, it closes, keeping its place.
+    // Keyed on nothing: a new item (the next live channel) replaces the video, it doesn't leave.
+    val current by rememberUpdatedState(item)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (session.item?.uri == current.uri && session.mode == VideoSession.Mode.FULL) {
+                if (session.wantsToPlay) session.mode = VideoSession.Mode.FLOATING else session.close()
+            }
+        }
+    }
+    val player = session.player?.takeIf { session.item?.uri == item.uri }
+    val playing = session.playing
+    val position = session.position
+    val duration = session.duration
+    val error = session.error
+    val buffering = player == null || session.buffering
     /** Bumped on every key or touch: shows the controls for a while. */
     var pokes by remember { mutableIntStateOf(0) }
     var controls by remember { mutableStateOf(true) }
@@ -147,136 +163,7 @@ fun VideoPlayerScreen(
     var scrubStreak by remember { mutableIntStateOf(0) }
     var scrubDir by remember { mutableIntStateOf(0) }
 
-    DisposableEffect(item.uri) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize.width > 0 && videoSize.height > 0) ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
-            }
-            override fun onPlaybackStateChanged(state: Int) {
-                buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
-                if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
-                if (state == Player.STATE_ENDED) controls = true
-            }
-            override fun onPlayerError(e: PlaybackException) {
-                // Live, paused for long enough that the server dropped what was paused on: back to live.
-                if (item.live && e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
-                    DiagLog.add("car video: fell behind the live stream, back to live")
-                    player.seekToDefaultPosition()
-                    player.prepare()
-                    return
-                }
-                error = e.errorCodeName
-            }
-        }
-        player.addListener(listener)
-        CarPlayerAudio.setActive(true)
-        // Not the title: people post this log in issues.
-        DiagLog.add("car video: playing ${when { item.liveChannelId != null -> "a Live TV channel"; item.jellyfinId != null -> "a Jellyfin video"; else -> "a video from the phone" }}")
-        CarVideoPlayer.syncMs = settings.videoSyncMs
-        onDispose {
-            // Only once it started: a video closed while its stream was still being asked for keeps its place.
-            if (player.currentMediaItem != null && !item.live) VideosMemory.save(item.uri, player.currentPosition, player.duration, player.playWhenReady, player.playbackState == Player.STATE_ENDED)
-            player.removeListener(listener)
-            player.release()
-            CarPlayerAudio.setActive(false)
-            CarPlayerAudio.setPlaying(false)
-        }
-    }
-    // What to play: the URI, or for Jellyfin what the server says (the file, or a re-encode).
-    LaunchedEffect(item.uri) {
-        var url = item.uri
-        var hls = false
-        var headers: Map<String, String>? = null
-        val id = item.jellyfinId
-        val liveId = item.liveChannelId
-        val account = if (id != null || liveId != null) JellyfinAccount.load(settings) else null
-        if (liveId != null) {
-            if (account == null) { error = context.getString(R.string.videos_jellyfin_not_set_up); return@LaunchedEffect }
-            val client = JellyfinClient(account)
-            headers = client.playbackHeaders()
-            // A channel flip or Back while the server opens the stream: the opening runs to its end
-            // (not cancellable), and if the screen has gone by then, withContext throws instead of
-            // returning it, so the stream is closed here, or the account's stream slot stays taken.
-            var justOpened: JellyfinLiveStream? = null
-            val opened = try {
-                withContext(Dispatchers.IO + NonCancellable) {
-                    runCatching { client.openLiveStream(liveId, settings.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
-                        .also { justOpened = it.getOrNull() }
-                }
-            } catch (e: CancellationException) {
-                justOpened?.let { s -> Thread({ runCatching { client.closeLiveStream(s) } }, "jellyfin-stop").start() }
-                throw e
-            }
-            val s = opened.getOrElse { e ->
-                DiagLog.add("car video: Jellyfin couldn't open the channel: ${e.message}")
-                error = if (e is PlainHttpRefused) e.userMessage(context) else e.message ?: e.javaClass.simpleName
-                return@LaunchedEffect
-            }
-            // Closed with the video: an IPTV account often allows only one or two streams at once.
-            encodings[player] = { client.closeLiveStream(s) }
-            url = s.url
-            hls = true
-            LiveTvMemory.played(settings, liveId)
-            DiagLog.add("car video: Jellyfin, ${s.note}")
-        } else if (id != null && account != null) {
-            val client = JellyfinClient(account)
-            headers = client.playbackHeaders()
-            val streamResult = withContext(Dispatchers.IO) {
-                runCatching { client.stream(id, settings.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
-            }
-            val refusal = streamResult.exceptionOrNull() as? PlainHttpRefused
-            if (refusal != null) {
-                error = refusal.userMessage(context)
-                return@LaunchedEffect
-            }
-            streamResult
-                .onSuccess { s ->
-                    url = s.url
-                    hls = s.playSessionId != null
-                    DiagLog.add("car video: Jellyfin, ${s.note}")
-                    s.playSessionId?.let { session -> encodings[player] = { runCatching { client.stopEncoding(session) } } }
-                }
-                .onFailure { DiagLog.add("car video: Jellyfin didn't say how to play it (${it.javaClass.simpleName}), playing the file as it is") }
-            val urlCheck = withContext(Dispatchers.IO) {
-                runCatching { HomeNetwork.requireHomeAddress(java.net.URL(url), account.allowLanHttp) }
-            }
-            val urlRefusal = urlCheck.exceptionOrNull() as? PlainHttpRefused
-            if (urlRefusal != null) {
-                error = urlRefusal.userMessage(context)
-                return@LaunchedEffect
-            }
-        }
-        val media = MediaItem.Builder().setUri(url).setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
-        if (hls) media.setMimeType(MimeTypes.APPLICATION_M3U8)
-        val h = headers
-        if (h != null) {
-            // Jellyfin: every request (playlists, segments, the file) carries the sign-in, so a
-            // redirect is followed only on the same server (SameHostHttpDataSource).
-            val http = SameHostHttpDataSource.Factory(h, java.net.URL(account?.server ?: url), account?.allowLanHttp == true)
-            player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(media.build()))
-        } else player.setMediaItem(media.build())
-        val resume = if (item.live) 0L else VideosMemory.resumeAt(item.uri)
-        if (resume > 0) {
-            player.seekTo(resume)
-            DiagLog.add("car video: carrying on from ${formatTime(resume)}")
-        }
-        player.prepare()
-        player.playWhenReady = item.live || VideosMemory.wasPlaying(item.uri)
-    }
-    // A server re-encode ends with the video.
-    DisposableEffect(player) {
-        onDispose { encodings.remove(player)?.let { stop -> Thread(stop, "jellyfin-stop").start() } }
-    }
-    // On the phone's speaker only when no car takes the sound.
-    LaunchedEffect(player) { CarPlayerAudio.toCar.collect { player.volume = if (it) 0f else 1f } }
-    LaunchedEffect(player) {
-        while (true) {
-            position = player.currentPosition.coerceAtLeast(0L)
-            if (player.duration > 0) duration = player.duration
-            delay(500)
-        }
-    }
+    LaunchedEffect(session.ended) { if (session.ended > 0) controls = true }
     // Controls fade a few seconds after the last key, unless paused.
     LaunchedEffect(pokes, playing) {
         controls = true
@@ -287,10 +174,7 @@ fun VideoPlayerScreen(
 
     fun seek(ms: Long) {
         if (item.live) return
-        val d = player.duration
-        val to = (player.currentPosition + ms).coerceAtLeast(0L).let { if (d > 0) it.coerceAtMost(d) else it }
-        player.seekTo(to)
-        position = to
+        session.seekBy(ms)
         pokes++
     }
     /**
@@ -318,8 +202,8 @@ fun VideoPlayerScreen(
         seek(dir * total)
     }
     fun seekTo(ms: Long) {
-        player.seekTo(ms.coerceAtLeast(0L))
-        position = ms.coerceAtLeast(0L)
+        if (item.live) return
+        session.seekTo(ms)
         pokes++
     }
     fun nudgeSync(ms: Int) {
@@ -339,19 +223,12 @@ fun VideoPlayerScreen(
         pokes++
     }
     fun playPause() {
-        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-        // Held back by another app's sound (the keyboard's voice typing can keep it for a minute):
-        // play means play, so take the phone's audio focus back instead of toggling.
-        if (CarVideoPlayer.heldBack(player)) CarVideoPlayer.retakeFocus(player)
-        else {
-            // Live: play again means now, not where it was paused.
-            if (item.live && !player.playWhenReady) player.seekToDefaultPosition()
-            player.playWhenReady = !player.playWhenReady
-        }
+        session.playPause()
         pokes++
     }
 
     // Keyed on the player: the keys must drive this video's player, not a released one.
+    val onStepLatest by rememberUpdatedState(onStep)
     DisposableEffect(player) {
         val back: () -> Boolean = { onClose(); true }
         runtime.registerScreenBack(CarRuntime.VIDEOS_ID, back)
@@ -370,12 +247,12 @@ fun VideoPlayerScreen(
                 }
                 when (code) {
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) playPause()
-                    KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && (!player.playWhenReady || CarVideoPlayer.heldBack(player))) playPause()
-                    KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down && player.playWhenReady) { player.playWhenReady = false; pokes++ }
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && !session.wantsToPlay) playPause()
+                    KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down && session.wantsToPlay) { session.pause(); pokes++ }
                     KeyEvent.KEYCODE_MEDIA_REWIND -> if (down) seek(-SEEK_MS)
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (down) seek(SEEK_MS)
-                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) { if (item.live) onStep?.invoke(-1) else seek(-BIG_SEEK_MS) }
-                    KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) { if (item.live) onStep?.invoke(1) else seek(BIG_SEEK_MS) }
+                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) { if (current.live) onStepLatest?.invoke(-1) else seek(-BIG_SEEK_MS) }
+                    KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) { if (current.live) onStepLatest?.invoke(1) else seek(BIG_SEEK_MS) }
                     else -> return false
                 }
                 return true
@@ -398,33 +275,40 @@ fun VideoPlayerScreen(
 
     Box(modifier.background(Color.Black).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { pokes++ }) {
         when {
-            error != null -> Placeholder(stringResource(R.string.video_error, error!!), loading = false, icon = Icons.Rounded.Movie)
+            error != null -> Placeholder(stringResource(R.string.video_error, error), loading = false, icon = Icons.Rounded.Movie)
             driving -> Placeholder(stringResource(R.string.video_paused_driving), loading = false, icon = Icons.Rounded.Movie)
             else -> {
-                AndroidView(
-                    factory = { ctx -> VideoFrame(ctx).also { player.setVideoSurfaceView(it.surface) } },
-                    update = { it.ratio = ratio; it.fit = fit; it.zoomPct = zoomPct; it.onFillPct = { pct -> fillPct = pct } },
-                    onRelease = { player.clearVideoSurfaceView(it.surface) },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (session.mode == VideoSession.Mode.FULL) {
+                    SessionPicture(fit, zoomPct, Modifier.fillMaxSize(), onFillPct = { pct -> fillPct = pct })
+                }
                 if (buffering) Placeholder("", loading = true)
             }
         }
+        // Back, play and forward (or channel step on live TV) float as an island that folds and
+        // sinks away with the controls; the rest fades. The island stays put, so the row leaves its
+        // room empty and VideoKnobOrder threads focus through it in on-screen order.
+        val playFocus = remember { FocusRequester() }
+        val knob = remember { VideoKnobOrder() }
+        val hasSides = !item.live || onStep != null
+        var islandSize by remember { mutableStateOf(IntSize.Zero) }
         AnimatedVisibility(controls || driving, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-            Controls(item, playing, position, duration, syncMs, fit, if (zoomPct > 0) zoomPct else fillPct, onZoom = ::zoomBy, onBack = onClose, onPlayPause = ::playPause, onSeek = ::seek, onSync = ::nudgeSync, onFit = ::nextFit,
-                onSeekTo = ::seekTo, onScrub = ::scrub, onStep = onStep)
+            Controls(item, position, duration, syncMs, fit, if (zoomPct > 0) zoomPct else fillPct, onZoom = ::zoomBy, onBack = onClose, onSync = ::nudgeSync, onFit = ::nextFit,
+                onSeekTo = ::seekTo, onScrub = ::scrub, onScrubbingChange = { pokes++ }, playFocus = playFocus, islandSize = islandSize, hasSides = hasSides, knob = knob)
         }
+        VideoIsland(controls || driving, item.live, playing, onPlayPause = ::playPause, onSeek = ::seek, onStep = onStep,
+            playFocus = playFocus, knob = knob,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).onSizeChanged { islandSize = it })
     }
 }
 
 @Composable
 private fun Controls(
-    item: VideoItem, playing: Boolean, position: Long, duration: Long, syncMs: Int, fit: VideoFit, zoomShown: Int, onZoom: (Int) -> Unit,
-    onBack: () -> Unit, onPlayPause: () -> Unit, onSeek: (Long) -> Unit, onSync: (Int) -> Unit, onFit: () -> Unit,
-    onSeekTo: (Long) -> Unit, onScrub: (Int) -> Unit, onStep: ((Int) -> Unit)?,
+    item: VideoItem, position: Long, duration: Long, syncMs: Int, fit: VideoFit, zoomShown: Int, onZoom: (Int) -> Unit,
+    onBack: () -> Unit, onSync: (Int) -> Unit, onFit: () -> Unit,
+    onSeekTo: (Long) -> Unit, onScrub: (Int) -> Unit, onScrubbingChange: (Boolean) -> Unit,
+    playFocus: FocusRequester, islandSize: IntSize, hasSides: Boolean, knob: VideoKnobOrder,
 ) {
     // Each time the controls come up, the knob starts on play/pause.
-    val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -450,13 +334,14 @@ private fun Controls(
                 Text(stringResource(R.string.live_tv_live), color = Color.White, style = MaterialTheme.typography.labelLarge)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(position), color = Color.White, style = MaterialTheme.typography.labelLarge)
-                SeekBar(position, duration, onSeekTo, onScrub, Modifier.weight(1f).padding(horizontal = 12.dp))
+                SeekBar(position, duration, onSeekTo, onScrub, onScrubbingChange, Modifier.weight(1f).padding(horizontal = 12.dp))
                 Text(if (duration > 0) formatTime(duration) else "--:--", color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 // Picture size, on the left: pressing goes fit, zoom, stretch.
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-                    CircleButton(Icons.Rounded.AspectRatio, stringResource(R.string.video_fit_change), onClick = onFit)
+                    CircleButton(Icons.Rounded.AspectRatio, stringResource(R.string.video_fit_change), onClick = onFit,
+                        modifier = if (fit == VideoFit.ZOOM) Modifier else knob.leftEndModifier(hasSides, playFocus))
                     Column(Modifier.padding(horizontal = 8.dp)) {
                         Text(stringResource(R.string.video_fit_label), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
                         Text(stringResource(when (fit) { VideoFit.FIT -> R.string.video_fit_fit; VideoFit.ZOOM -> R.string.video_fit_zoom; VideoFit.STRETCH -> R.string.video_fit_stretch }) +
@@ -467,26 +352,21 @@ private fun Controls(
                     if (fit == VideoFit.ZOOM) {
                         CircleButton(Icons.Rounded.Remove, stringResource(R.string.video_zoom_out), onClick = { onZoom(-1) })
                         Spacer(Modifier.width(4.dp))
-                        CircleButton(Icons.Rounded.Add, stringResource(R.string.video_zoom_in), onClick = { onZoom(1) })
+                        CircleButton(Icons.Rounded.Add, stringResource(R.string.video_zoom_in), onClick = { onZoom(1) }, modifier = knob.leftEndModifier(hasSides, playFocus))
                     }
                 }
-                // Live: the channels either side instead of seeking (when picked from a list).
-                if (!item.live) CircleButton(Icons.Rounded.Replay10, stringResource(R.string.video_back_10), onClick = { onSeek(-SEEK_MS) })
-                else if (onStep != null) CircleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.live_tv_previous_channel), onClick = { onStep(-1) })
-                Spacer(Modifier.width(24.dp))
-                CircleButton(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (playing) R.string.video_pause else R.string.video_play),
-                    onClick = onPlayPause, filled = true, modifier = Modifier.focusRequester(playFocus))
-                Spacer(Modifier.width(24.dp))
-                if (!item.live) CircleButton(Icons.Rounded.Forward10, stringResource(R.string.video_forward_10), onClick = { onSeek(SEEK_MS) })
-                else if (onStep != null) CircleButton(Icons.Rounded.SkipNext, stringResource(R.string.live_tv_next_channel), onClick = { onStep(1) })
+                // The island's place (see VideoIsland), so the groups either side keep theirs.
+                with(LocalDensity.current) { Spacer(Modifier.size(islandSize.width.toDp(), islandSize.height.toDp())) }
                 // Sound sync, on the right: earlier, the offset, later.
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    CircleButton(Icons.Rounded.Remove, stringResource(R.string.video_sync_earlier), onClick = { onSync(-SYNC_STEP_MS) })
+                    CircleButton(Icons.Rounded.Remove, stringResource(R.string.video_sync_earlier), onClick = { onSync(-SYNC_STEP_MS) },
+                        modifier = knob.syncStartModifier(hasSides, playFocus))
                     Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.video_sync_label), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
                         Text(if (syncMs == 0) "0 ms" else "%+d ms".format(syncMs), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
-                    CircleButton(Icons.Rounded.Add, stringResource(R.string.video_sync_later), onClick = { onSync(SYNC_STEP_MS) })
+                    CircleButton(Icons.Rounded.Add, stringResource(R.string.video_sync_later), onClick = { onSync(SYNC_STEP_MS) },
+                        modifier = knob.syncEndModifier())
                 }
             }
         }
@@ -494,11 +374,98 @@ private fun Controls(
 }
 
 /**
+ * Transport controls as a floating island: back 10 s / play / forward 10 s (or previous/next
+ * channel on Live TV when a queue is present). Up while [shown]; otherwise the sides fold into
+ * play and it sinks off the bottom, where touches can't hit it.
+ */
+@Composable
+private fun VideoIsland(
+    shown: Boolean,
+    live: Boolean,
+    playing: Boolean,
+    onPlayPause: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onStep: ((Int) -> Unit)?,
+    playFocus: FocusRequester,
+    knob: VideoKnobOrder,
+    modifier: Modifier,
+) {
+    val touch = LocalCarDimens.current.touchTarget
+    val hasSides = !live || onStep != null
+    val unfold = remember { Animatable(if (shown) 1f else 0f) }
+    val rise = remember { Animatable(if (shown) 1f else 0f) }
+    LaunchedEffect(shown) { if (shown) islandShow(rise, unfold) else islandHide(rise, unfold) }
+    Island(
+        unfold = { unfold.value }, rise = { rise.value }, fromTop = false, modifier = modifier,
+        pillHeight = touch + 8.dp, centerSize = touch + 16.dp, pillColor = Color.Black.copy(alpha = 0.55f),
+        start = {
+            if (!live) CircleButton(Icons.Rounded.Replay10, stringResource(R.string.video_back_10), onClick = { onSeek(-SEEK_MS) }, modifier = knob.islandStartModifier())
+            else if (onStep != null) CircleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.live_tv_previous_channel), onClick = { onStep(-1) }, modifier = knob.islandStartModifier())
+        },
+        center = {
+            CircleButton(
+                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                stringResource(if (playing) R.string.video_pause else R.string.video_play),
+                onClick = onPlayPause,
+                filled = true,
+                size = touch + 16.dp,
+                modifier = knob.centerModifier(hasSides, playFocus),
+            )
+        },
+        end = {
+            if (!live) CircleButton(Icons.Rounded.Forward10, stringResource(R.string.video_forward_10), onClick = { onSeek(SEEK_MS) }, modifier = knob.islandEndModifier())
+            else if (onStep != null) CircleButton(Icons.Rounded.SkipNext, stringResource(R.string.live_tv_next_channel), onClick = { onStep(1) }, modifier = knob.islandEndModifier())
+        },
+    )
+}
+
+/**
+ * The knob's way through the player's controls. The island is drawn apart from the rest (it floats
+ * over them), so on its own the knob would reach it last; these put it in its place on screen:
+ * picture size, then transport buttons, then sound sync.
+ */
+internal class VideoKnobOrder {
+    val leftEnd = FocusRequester()
+    val islandStart = FocusRequester()
+    val islandEnd = FocusRequester()
+    val syncStart = FocusRequester()
+
+    /** The last control left of the island. */
+    fun leftEndModifier(hasSides: Boolean, playFocus: FocusRequester): Modifier =
+        Modifier.focusRequester(leftEnd).focusProperties { next = if (hasSides) islandStart else playFocus }
+
+    /** The island's first side button. */
+    fun islandStartModifier(): Modifier =
+        Modifier.focusRequester(islandStart).focusProperties { previous = leftEnd }
+
+    /** The island's center play/pause button. */
+    fun centerModifier(hasSides: Boolean, playFocus: FocusRequester): Modifier =
+        Modifier.focusRequester(playFocus).let {
+            if (hasSides) it else it.focusProperties { previous = leftEnd; next = syncStart }
+        }
+
+    /** The island's last side button. */
+    fun islandEndModifier(): Modifier =
+        Modifier.focusRequester(islandEnd).focusProperties { next = syncStart }
+
+    /** The first control right of the island (sound sync). */
+    fun syncStartModifier(hasSides: Boolean, playFocus: FocusRequester): Modifier =
+        Modifier.focusRequester(syncStart).focusProperties { previous = if (hasSides) islandEnd else playFocus }
+
+    /**
+     * The last control right of the island: stops Compose from stepping forward into the floating
+     * [VideoIsland] (which is composed after [Controls]) in an infinite loop, letting [rotaryWrap]
+     * wrap cleanly back to the top of the screen.
+     */
+    fun syncEndModifier(): Modifier = Modifier.focusProperties { next = FocusRequester.Cancel }
+}
+
+/**
  * The progress bar: knob-adjustable via [carAdjustable] (press Select to scrub by turning or
  * tilting left/right; press Select again or tilt up/down to leave it); a tap or drag seeks by touch.
  */
 @Composable
-private fun SeekBar(position: Long, duration: Long, onSeekTo: (Long) -> Unit, onScrub: (Int) -> Unit, modifier: Modifier) {
+private fun SeekBar(position: Long, duration: Long, onSeekTo: (Long) -> Unit, onScrub: (Int) -> Unit, onScrubbingChange: (Boolean) -> Unit, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
     val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val track = Color.White.copy(alpha = 0.3f)
@@ -509,7 +476,7 @@ private fun SeekBar(position: Long, duration: Long, onSeekTo: (Long) -> Unit, on
     Canvas(
         modifier.height(32.dp).clip(shape)
             .onFocusChanged { focused = it.isFocused }
-            .carAdjustable(shape, onStep = onScrub)
+            .carAdjustable(shape, onAdjustingChange = onScrubbingChange, onStep = onScrub)
             .pointerInput(duration) { detectTapGestures { at(it.x, size.width) } }
             .pointerInput(duration) { detectHorizontalDragGestures { change, _ -> at(change.position.x, size.width) } },
     ) {
@@ -526,8 +493,6 @@ private fun SeekBar(position: Long, duration: Long, onSeekTo: (Long) -> Unit, on
 private const val SEEK_MS = 10_000L
 /** Clicks closer together than this keep a scrub's step growing. */
 private const val SCRUB_STREAK_MS = 700L
-/** The server re-encodes running for a player, to end when it closes (main thread). */
-private val encodings = HashMap<Player, () -> Unit>()
 private const val BIG_SEEK_MS = 60_000L
 private const val CONTROLS_MS = 4_000L
 private const val SYNC_STEP_MS = 50
@@ -538,3 +503,29 @@ private val KNOB_KEYS = setOf(
     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
 )
+
+/**
+ * The session's picture ([VideoSession]), [fit] and [zoomPct] as on the full player. Only one view
+ * shows it at a time (the session's mode): the player draws into one surface.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+internal fun SessionPicture(fit: VideoFit, zoomPct: Int, modifier: Modifier, overlay: Boolean = false, onFillPct: (Int) -> Unit = {}) {
+    val player = VideoSession.player
+    val ratio = VideoSession.ratio
+    AndroidView(
+        factory = { ctx -> VideoFrame(ctx, overlay) },
+        update = { f ->
+            f.ratio = ratio; f.fit = fit; f.zoomPct = zoomPct; f.onFillPct = onFillPct
+            // A new player (another video or channel): the surface moves to it.
+            if (f.tag !== player) {
+                (f.tag as? androidx.media3.exoplayer.ExoPlayer)?.clearVideoSurfaceView(f.surface)
+                player?.setVideoSurfaceView(f.surface)
+                f.tag = player
+            }
+        },
+        // Clears only if it's still this surface: the next view may already have taken the picture.
+        onRelease = { f -> (f.tag as? androidx.media3.exoplayer.ExoPlayer)?.clearVideoSurfaceView(f.surface); f.tag = null },
+        modifier = modifier,
+    )
+}

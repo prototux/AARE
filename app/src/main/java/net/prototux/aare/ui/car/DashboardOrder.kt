@@ -27,7 +27,9 @@ enum class DashCard(
     /** The playing app's queue: what's next, press a track to play it. */
     QUEUE("queue"),
     /** The music visualizer on its own, while music plays. */
-    VISUALIZER("visualizer");
+    VISUALIZER("visualizer"),
+    /** A video docked from the floating player. */
+    VIDEO("video");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */

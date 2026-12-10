@@ -81,4 +81,5 @@ private val DashCard.label: Int
         DashCard.VEHICLE -> R.string.dash_card_vehicle
         DashCard.QUEUE -> R.string.dash_card_queue
         DashCard.VISUALIZER -> R.string.dash_card_visualizer
+        DashCard.VIDEO -> R.string.dash_card_video
     }

@@ -85,6 +85,10 @@ internal class DashCardHooks(
     val icon: (CarIcon, Int, String?) -> ImageBitmap? = { _, _, _ -> null },
     /** The visualizer for the visualizer card: one channel or both mixed, and its bar colours (null: the app's). */
     val visualizer: @Composable (Modifier, net.prototux.aare.audio.Mix, String?) -> Unit = { _, _, _ -> },
+    /** The video card (when a video is docked there or playing). */
+    val video: @Composable (Modifier) -> Unit = {},
+    /** Whether a video is open (drives the video card's shown/empty state). */
+    val hasVideo: () -> Boolean = { false },
 )
 
 internal val LocalDashCardHooks = staticCompositionLocalOf { DashCardHooks() }
