@@ -641,8 +641,12 @@ internal fun Dashboard(
         val h = maxHeight.value - 2 * pad
         val key = state.headUnitKey
         // The phone's layout editor draws at this size: the screen minus the rail and margins.
+        // Every car also starts with the ready-made layouts (Commute, Music first), starred, once.
+        val commute = stringResource(R.string.dash_layout_starter_commute)
+        val musicFirst = stringResource(R.string.dash_layout_starter_music)
         if (key != null) LaunchedEffect(key, w.roundToInt(), h.roundToInt()) {
             val next = state.dashLayouts.rememberContentSize(key, w.roundToInt(), h.roundToInt())
+                .withStarterLayouts(key, starterDashLayouts(commute, musicFirst))
             if (next !== state.dashLayouts) actions.saveDashLayouts(next.toJson())
         }
         // The layout editor (opened from the car's settings) lays its controls over the same cards.

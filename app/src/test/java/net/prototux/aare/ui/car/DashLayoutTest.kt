@@ -1216,4 +1216,20 @@ class DashLayoutTest {
         state.layout = CarLayout.CLASSIC
         assertFalse(state.showsLayoutButton())
     }
+
+    @Test
+    fun everyCarGetsTheReadyMadeLayoutsOnceStarred() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val starters = starterDashLayouts("Commute", "Music first")
+        val store = DashLayoutStore().rememberHeadUnit(car).withStarterLayouts(car, starters)
+        val entry = store.forHeadUnit(car)
+        assertEquals(listOf(STARTER_COMMUTE, STARTER_MUSIC_FIRST), entry.layouts.map { it.id })
+        assertTrue(entry.layouts.all { it.favorite })
+        assertNull(entry.activeLayoutId) // the dashboard stays as it was
+        // Once: deleting one doesn't bring it back, and that survives a save.
+        val deleted = DashLayoutStore.fromJson(store.deleteLayout(car, STARTER_COMMUTE).toJson())
+        assertSame(deleted, deleted.withStarterLayouts(car, starters))
+        // They use only cards this build knows.
+        starters.forEach { l -> assertTrue(l.root.leaves().all { leaf -> DashCard.entries.any { it.id == leaf.cardId } }) }
+    }
 }
