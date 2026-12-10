@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,11 +61,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -794,6 +797,13 @@ private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
     }
 }
 
+/**
+ * A dashboard card. On a car with a rotary knob, whenever focus enters the card's area (a tilt,
+ * a turn on a turn-only knob, or focus returning to the dashboard) the card glows for
+ * [CARD_GLOW_MS] (or until the next turn or tilt), then the focus ring on the focused item—or on
+ * the card itself when it's a single clickable item—stays visible. Cards with nothing focusable
+ * stay non-focusable, and touch or D-pad-only head units keep the plain focus ring with no glow.
+ */
 @Composable
 internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val r = LocalCarDimens.current.cardRadius
@@ -805,27 +815,71 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     val image = LocalCardImage.current
     val ownBorder = LocalCardBorder.current
     val picture = remember(image) { image?.let(::BitmapPainter) }
-    Box(
-        modifier
-            // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
-            .rotaryArea()
-            .clip(shape)
-            .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
-            .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
-            .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
-            .carClickable(shape, onClick = onClick)
-            .drawWithContent {
-                drawContent()
-                // Its own line, over the content and under the focus ring (half the stroke is clipped off).
-                if (ownBorder != null) drawOutline(shape.createOutline(size, layoutDirection, this), ownBorder.color, style = Stroke(ownBorder.width.toPx() * 2))
-            },
-    ) {
-        CompositionLocalProvider(LocalCardShape provides null, LocalCardColor provides null, LocalCardImage provides null, LocalCardBorder provides null) {
-            // One branch either way, so dragging the opacity doesn't re-create the card's content.
-            val scheme = MaterialTheme.colorScheme
-            val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }
-            MaterialTheme(colorScheme = cardScheme) {
-                CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { content() }
+    val editing = LocalDashEditing.current
+    var focusState by remember { mutableStateOf(CardFocusState()) }
+    var expiredGlowId by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusState.glowId, CarFocusVisibility.keyInput, editing) {
+        val id = focusState.glowId
+        if (id == 0 || focusState.landedOn < 0) return@LaunchedEffect
+        if (!CarFocusVisibility.keyInput || editing) { expiredGlowId = id; return@LaunchedEffect }
+        delay(CARD_GLOW_MS)
+        expiredGlowId = id
+    }
+    val savedLayout = LocalDashFit.current
+    val glowing by remember(editing, savedLayout) {
+        derivedStateOf {
+            cardShouldGlow(
+                rotary = CarFocusVisibility.rotary,
+                savedLayout = savedLayout,
+                keyInput = CarFocusVisibility.keyInput,
+                editing = editing,
+                fresh = focusState.glowId != expiredGlowId,
+                landedOn = focusState.landedOn,
+                knobMoves = CarFocusVisibility.knobMoves,
+            )
+        }
+    }
+    val glow by animateFloatAsState(if (glowing) 1f else 0f, tween(if (glowing) 120 else 350), label = "cardGlow")
+    val color = MaterialTheme.colorScheme.primary
+    CompositionLocalProvider(LocalCardGlowing provides glowing) {
+        Box(
+            modifier
+                .onFocusChanged {
+                    focusState = nextCardFocusState(
+                        current = focusState,
+                        hasFocus = it.hasFocus,
+                        knobMoves = CarFocusVisibility.knobMoves,
+                        rotary = CarFocusVisibility.rotary,
+                        wrapping = RotaryAreas.wrapping,
+                        editing = editing,
+                    )
+                }
+                // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
+                .rotaryArea()
+                .clip(shape)
+                .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
+                .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
+                .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
+                .carClickable(shape, onClick = onClick)
+                .drawWithContent {
+                    drawContent()
+                    // Its own line, over the content and under the focus ring (half the stroke is clipped off).
+                    if (ownBorder != null) drawOutline(shape.createOutline(size, layoutDirection, this), ownBorder.color, style = Stroke(ownBorder.width.toPx() * 2))
+                    if (glow > 0f) {
+                        val outline = shape.createOutline(size, layoutDirection, this)
+                        drawOutline(outline, color.copy(alpha = 0.14f * glow))
+                        // Half of the stroke is clipped off: 4 dp inside the card's edge.
+                        drawOutline(outline, color.copy(alpha = glow), style = Stroke(8.dp.toPx()))
+                    }
+                },
+        ) {
+            CompositionLocalProvider(LocalCardShape provides null, LocalCardColor provides null, LocalCardImage provides null, LocalCardBorder provides null) {
+                // One branch either way, so dragging the opacity doesn't re-create the card's content.
+                val scheme = MaterialTheme.colorScheme
+                val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }
+                MaterialTheme(colorScheme = cardScheme) {
+                    CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { content() }
+                }
             }
         }
     }

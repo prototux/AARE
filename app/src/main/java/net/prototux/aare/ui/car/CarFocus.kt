@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -55,10 +56,28 @@ import androidx.compose.ui.platform.LocalFocusManager
 fun Modifier.carFocusHighlight(shape: Shape): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val color = MaterialTheme.colorScheme.primary
-    val shown = focused && CarFocusVisibility.keyInput
+    val shown = focusRingShown(focused, CarFocusVisibility.keyInput, LocalCardGlowing.current)
     onFocusChanged { focused = it.isFocused }
         .border(width = if (shown) 3.dp else 0.dp, color = if (shown) color else Color.Transparent, shape = shape)
 }
+
+/**
+ * Whether a focused item's focus ring is drawn: while driven by keys ([keyInput]), except while
+ * its dashboard card is glowing ([cardGlowing]) so the driver sees the card first, then the item
+ * inside it (or the single-item card itself once the glow fades).
+ */
+internal fun focusRingShown(focused: Boolean, keyInput: Boolean, cardGlowing: Boolean): Boolean =
+    focused && keyInput && !cardGlowing
+
+/**
+ * True while a dashboard card glows because focus just entered its area on a knob car (see Card
+ * in CarShell): the focus ring waits until the glow fades or the knob moves again, so the driver
+ * sees the card, then the item.
+ */
+internal val LocalCardGlowing = compositionLocalOf { false }
+
+/** How long a dashboard card glows when focus enters its area, before the focus ring takes over. */
+internal const val CARD_GLOW_MS = 1000L
 
 /**
  * The knob-friendly way to make a car-screen element clickable: [carFocusHighlight] plus the click
@@ -95,7 +114,7 @@ fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onStep: (Int
     var focused by remember { mutableStateOf(false) }
     var adjusting by remember { mutableStateOf(false) }
     val color = MaterialTheme.colorScheme.primary
-    val shown = focused && CarFocusVisibility.keyInput
+    val shown = focusRingShown(focused, CarFocusVisibility.keyInput, LocalCardGlowing.current)
     // While adjusting, the knob's keys are this control's: rotaryWrap lets them through.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (adjusting) CarFocusVisibility.adjusting = false } }
     onFocusChanged {
@@ -208,6 +227,54 @@ internal object CarKnobCapture {
 }
 
 /**
+ * Focus-entry state of one dashboard card: whether it currently holds focus, which
+ * [CarFocusVisibility.knobMoves] count entered it (-1 when unfocused or suppressed), and a
+ * per-card entry counter so each fresh entry restarts the glow timer.
+ */
+internal data class CardFocusState(
+    val focused: Boolean = false,
+    val landedOn: Int = -1,
+    val glowId: Int = 0,
+)
+
+/**
+ * Updates a dashboard card's [CardFocusState] when its focus changes. Any focus entry on a knob
+ * car (a tilt, a turn on a turn-only knob, or focus returning to the dashboard) records
+ * [knobMoves] and advances [CardFocusState.glowId], unless [rotaryWrap] is wrapping within the
+ * same area ([wrapping]) or the layout editor is open ([editing]). Staying focused keeps the
+ * previous state so turning between items in the same card never restarts the glow.
+ */
+internal fun nextCardFocusState(
+    current: CardFocusState,
+    hasFocus: Boolean,
+    knobMoves: Int,
+    rotary: Boolean,
+    wrapping: Boolean,
+    editing: Boolean,
+): CardFocusState = when {
+    !hasFocus -> current.copy(focused = false, landedOn = -1)
+    current.focused -> if (wrapping || editing) current.copy(landedOn = -1) else current
+    !rotary || wrapping || editing -> current.copy(focused = true, landedOn = -1)
+    else -> CardFocusState(focused = true, landedOn = knobMoves, glowId = current.glowId + 1)
+}
+
+/**
+ * Whether a dashboard card should glow right now: only on a knob car ([rotary]), on a saved
+ * layout ([savedLayout]: the automatic dashboard stays as before), while driven by
+ * keys ([keyInput]), outside the layout editor ([editing]), during the initial glow window
+ * ([fresh]), and before the next turn or tilt ([knobMoves] still equal to [landedOn]).
+ */
+internal fun cardShouldGlow(
+    rotary: Boolean,
+    keyInput: Boolean,
+    editing: Boolean,
+    fresh: Boolean,
+    landedOn: Int,
+    knobMoves: Int,
+    savedLayout: Boolean = true,
+): Boolean = rotary && savedLayout && keyInput && !editing && fresh && landedOn >= 0 && knobMoves == landedOn
+
+/**
  * One knob area: turning the knob (Tab and Shift+Tab, see
  * CarSession) moves focus only among this area's items, looping from the last back to the first,
  * see [rotaryWrap] (on a car whose knob also tilts). Tilting the knob (the D-pad) moves to the next area that way, except in an
@@ -249,6 +316,9 @@ private object RotaryAreaKey
 /** The car screen's [rotaryArea]s (main thread; one car screen at a time). */
 internal object RotaryAreas {
     val areas = mutableListOf<RotaryAreaNode>()
+
+    /** True while [rotaryWrap] is moving or wrapping focus inside the current area (main thread). */
+    var wrapping = false
 
     /** The areas holding others (the content around the dashboard's cards). */
     private fun parents(): Set<RotaryAreaNode> {
@@ -332,26 +402,31 @@ fun Modifier.rotaryWrap(): Modifier = composed {
         val area = RotaryAreas.focused() ?: return@onPreviewKeyEvent false
         if (e.type == KeyEventType.KeyDown) {
             val dir = if (e.isShiftPressed) FocusDirection.Previous else FocusDirection.Next
-            val moved = focus.moveFocus(dir)
-            // Left the area (or found nothing): enter it again from the far end, the first item
-            // going forward, the last going back.
-            if (!moved || !area.hasFocus) {
-                val back = if (dir == FocusDirection.Next) {
-                    runCatching { area.entry.requestFocus() }.getOrDefault(false) && area.hasFocus
-                } else {
-                    // The last item: enter at the first, walk forward until the next step would
-                    // leave, then step back (bounded, a long list doesn't hang the car screen).
-                    var ok = runCatching { area.entry.requestFocus() }.getOrDefault(false) && area.hasFocus
-                    if (ok) {
-                        for (i in 0 until MAX_WRAP_STEPS) {
-                            if (!focus.moveFocus(FocusDirection.Next)) break
-                            if (!area.hasFocus) { focus.moveFocus(FocusDirection.Previous); break }
+            RotaryAreas.wrapping = true
+            try {
+                val moved = focus.moveFocus(dir)
+                // Left the area (or found nothing): enter it again from the far end, the first item
+                // going forward, the last going back.
+                if (!moved || !area.hasFocus) {
+                    val back = if (dir == FocusDirection.Next) {
+                        runCatching { area.entry.requestFocus() }.getOrDefault(false) && area.hasFocus
+                    } else {
+                        // The last item: enter at the first, walk forward until the next step would
+                        // leave, then step back (bounded, a long list doesn't hang the car screen).
+                        var ok = runCatching { area.entry.requestFocus() }.getOrDefault(false) && area.hasFocus
+                        if (ok) {
+                            for (i in 0 until MAX_WRAP_STEPS) {
+                                if (!focus.moveFocus(FocusDirection.Next)) break
+                                if (!area.hasFocus) { focus.moveFocus(FocusDirection.Previous); break }
+                            }
+                            ok = area.hasFocus
                         }
-                        ok = area.hasFocus
+                        ok
                     }
-                    ok
+                    Log.d("AareFocus", "knob ${if (dir == FocusDirection.Next) "next" else "previous"}: left the area (moved=$moved), wrapped=$back")
                 }
-                Log.d("AareFocus", "knob ${if (dir == FocusDirection.Next) "next" else "previous"}: left the area (moved=$moved), wrapped=$back")
+            } finally {
+                RotaryAreas.wrapping = false
             }
         }
         true
