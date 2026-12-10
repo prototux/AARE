@@ -29,4 +29,21 @@ class PhoneMuteRampTest {
     fun aSavedVolumeOfZeroStopsAtOnce() {
         assertEquals(0, PhoneMute.nextRampLevel(0, 0, 0))
     }
+
+    @Test
+    fun aSessionStartingWhileTheVolumeWaitsKeepsItMuted() {
+        assertEquals(PhoneMute.Companion.OnCancel.KEEP, PhoneMute.onCancel(current = 0, setLast = 0))
+    }
+
+    @Test
+    fun aSessionStartingHalfWayUpMutesAgain() {
+        assertEquals(PhoneMute.Companion.OnCancel.MUTE, PhoneMute.onCancel(current = 3, setLast = 3))
+    }
+
+    @Test
+    fun aVolumeTheUserChangedMeanwhileIsTheOneTheNextSessionSaves() {
+        // Turned up during the wait or the ramp: the saved level goes, so the new session saves theirs and mutes.
+        assertEquals(PhoneMute.Companion.OnCancel.FORGET, PhoneMute.onCancel(current = 12, setLast = 0))
+        assertEquals(PhoneMute.Companion.OnCancel.FORGET, PhoneMute.onCancel(current = 12, setLast = 3))
+    }
 }
