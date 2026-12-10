@@ -11,7 +11,7 @@ object CaptureStatus {
         val sdk: Int,
         /** AARE holds MODIFY_AUDIO_ROUTING itself (the privileged install). */
         val privileged: Boolean,
-        /** An su binary is there (Root.found), and the user allowed root. */
+        /** An su binary is there (Root.found), and the user allowed root (and su hasn't refused it since). */
         val rootFound: Boolean,
         val rootAllowed: Boolean,
         val shizukuInstalled: Boolean,

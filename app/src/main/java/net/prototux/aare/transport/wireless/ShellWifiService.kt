@@ -1,8 +1,10 @@
 package net.prototux.aare.transport.wireless
 
 import android.content.Context
+import android.os.Parcel
 import net.prototux.aare.BuildConfig
-import java.util.concurrent.TimeUnit
+import net.prototux.aare.privileged.HelperCaller
+import net.prototux.aare.privileged.runFixed
 import kotlin.system.exitProcess
 
 /**
@@ -14,29 +16,38 @@ import kotlin.system.exitProcess
  * The command and the package are fixed here: the helper can do nothing else.
  */
 class ShellWifiService : IShellWifi.Stub {
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
+
     constructor() : this(null)
 
-    /** Shizuku passes a Context when the service has this constructor. */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(context: Context?)
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) {
+        appUid = HelperCaller.ofShizuku(context)
+    }
 
-    override fun setNetworkRequestsApproved(approved: Boolean): String? = try {
-        val process = ProcessBuilder("cmd", "wifi", "network-requests-set-user-approved", BuildConfig.APPLICATION_ID, if (approved) "yes" else "no")
-            .redirectErrorStream(true)
-            .start()
-        if (!process.waitFor(5, TimeUnit.SECONDS)) {
-            process.destroy()
-            "the Wi-Fi service did not answer"
-        } else {
-            val output = process.inputStream.bufferedReader().readText().trim()
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
+    }
+
+    override fun setNetworkRequestsApproved(approved: Boolean): String? {
+        val r = runFixed(listOf("cmd", "wifi", "network-requests-set-user-approved", BuildConfig.APPLICATION_ID, if (approved) "yes" else "no"), TIMEOUT_MS)
+        return when {
+            r.startFailure != null -> r.startFailure.toString()
+            r.timedOut -> "the Wi-Fi service did not answer"
             // Success prints nothing; an older Android answers an unknown command with an error and a non-zero exit.
-            if (process.exitValue() == 0 && output.isEmpty()) null else "exit ${process.exitValue()}: ${output.take(200)}"
+            r.exit == 0 && r.output.isEmpty() -> null
+            else -> "exit ${r.exit}: ${r.output.take(200)}"
         }
-    } catch (e: Exception) {
-        e.toString()
     }
 
     override fun destroy() {
         exitProcess(0)
+    }
+
+    private companion object {
+        const val TAG = "AareShellWifi"
+        const val TIMEOUT_MS = 5_000L
     }
 }
