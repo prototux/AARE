@@ -172,4 +172,17 @@ class HelperBindingTest {
         t.sink!!.connected(Service("other"))
         assertSame(helper, b.current)
     }
+
+    // What a launched app's screen met when another one, on the same tag, was released after it bound.
+    @Test fun twoBindingsOfOneTagShareTheHelperAndItsEnd() {
+        val services = FakeUserServices()
+        val deaths = AtomicInteger()
+        val first = HelperBinding(services.transport("launch"))
+        val second = HelperBinding(services.transport("launch")) { deaths.incrementAndGet() }
+        assertSame(first.connect(1_000), second.connect(1_000))
+        first.release()
+        assertNull(second.current)
+        assertEquals(HelperBinding.State.DEAD, second.currentState)
+        assertEquals(1, deaths.get())
+    }
 }
