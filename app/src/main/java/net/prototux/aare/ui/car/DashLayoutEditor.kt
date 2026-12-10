@@ -607,5 +607,11 @@ internal fun cardLabel(cardId: String): Int = when (cardId) {
     DashCard.WEATHER.id -> R.string.dash_card_weather
     DashCard.HOME.id -> R.string.dash_card_home
     DashCard.CAR.id -> R.string.obd_dash_card
+    DashCard.TRIP.id -> R.string.dash_card_trip
+    DashCard.CLOCK.id -> R.string.dash_card_clock
+    DashCard.PHONE.id -> R.string.dash_card_phone
+    DashCard.SPEED.id -> R.string.dash_card_speed
+    DashCard.VEHICLE.id -> R.string.dash_card_vehicle
+    DashCard.QUEUE.id -> R.string.dash_card_queue
     else -> R.string.dash_layout_pick_card
 }

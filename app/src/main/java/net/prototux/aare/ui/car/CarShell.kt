@@ -100,6 +100,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
+import net.prototux.aare.car.CarData
 import net.prototux.aare.host.templates.CarKeyboard
 import net.prototux.aare.host.templates.CarTextField
 import net.prototux.aare.host.templates.KeyboardMode
@@ -543,6 +544,7 @@ internal fun Dashboard(
     val gutter = LocalCarDimens.current.gutter
     // Whether the OBD2 adapter is reading (the car card), without redrawing the dashboard on every reading.
     val obdReading by remember { net.prototux.aare.obdapp.ObdApp.snapshot.map { it.readings != null }.distinctUntilChanged() }.collectAsState(false)
+    val car by CarData.state.collectAsState()
     // The map and the music always have something to show (a "where to?", "nothing playing").
     val hasContent: (String) -> Boolean = { id ->
         when (id) {
@@ -552,6 +554,11 @@ internal fun Dashboard(
             DashCard.WEATHER.id -> state.weather != null
             DashCard.HOME.id -> !state.home.isEmpty
             DashCard.CAR.id -> obdReading
+            DashCard.TRIP.id -> state.guiding()
+            DashCard.CLOCK.id, DashCard.PHONE.id -> true
+            DashCard.SPEED.id -> car.speed != null
+            DashCard.VEHICLE.id -> car.hasVehicleData()
+            DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
             else -> false
         }
     }
@@ -647,6 +654,12 @@ private fun DashSlot(
                 net.prototux.aare.ui.car.obd.ObdDashCard(obd, compact)
             }
         }
+        DashCard.TRIP -> TripCard(state, actions, compact, modifier)
+        DashCard.CLOCK -> ClockCard(modifier)
+        DashCard.PHONE -> PhoneCard(state, actions, modifier)
+        DashCard.SPEED -> SpeedCard(CarData.state.collectAsState().value, modifier)
+        DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
+        DashCard.QUEUE -> QueueCard(state, actions, modifier)
     }
 }
 
@@ -668,6 +681,9 @@ internal val LocalDashFit = staticCompositionLocalOf { false }
 private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
     // Some cards say why they're empty; the rest say there's nothing now.
     val message = when (cardId) {
+        DashCard.VEHICLE.id -> R.string.dash_vehicle_none
+        DashCard.TRIP.id -> R.string.dash_trip_none
+        DashCard.QUEUE.id -> R.string.dash_queue_empty
         DashCard.CAR.id -> R.string.dash_car_none
         else -> R.string.common_nothing_to_show
     }

@@ -14,7 +14,18 @@ enum class DashCard(
     HOME("home"),
 
     /** The car from the OBD2 adapter (the Cockpit app): only with that setting on, and while it reads. */
-    CAR("car");
+    CAR("car"),
+    /** The next turn and the trip (arrival, time and distance left) while a navigation app guides. */
+    TRIP("trip"),
+    CLOCK("clock"),
+    /** Battery, signal and calls; on the dashboard it replaces the floating call strip. */
+    PHONE("phone"),
+    /** The car's speed sensor. */
+    SPEED("speed"),
+    /** Fuel, range, odometer, tyres, doors…: what the car sends, if anything. */
+    VEHICLE("vehicle"),
+    /** The playing app's queue: what's next, press a track to play it. */
+    QUEUE("queue");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */
