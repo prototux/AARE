@@ -14,9 +14,10 @@ internal enum class LinkKind {
 
     /**
      * Anything but USB, the head unit server included: what [net.prototux.aare.car.CarSession] is
-     * told, and what keeps a session out of [replacesSession].
+     * told as "wireless", and what keeps a session out of [replacesSession]. Not the same question
+     * as `== WIRELESS`, hence the name.
      */
-    val wireless: Boolean get() = this != USB
+    val notUsb: Boolean get() = this != USB
 
     /** Only where the user bonded the head unit over Bluetooth: the others need a Trust tap for each new certificate. */
     val trustOnFirstUse: Boolean get() = this == WIRELESS
@@ -29,7 +30,7 @@ internal enum class LinkKind {
      * that isn't USB: the head unit server's peer key ("tcp") is no address, which is what keeps
      * it out. [isAddress] is only asked for those links.
      */
-    fun watchesBluetooth(peerKey: String, isAddress: (String) -> Boolean): Boolean = wireless && isAddress(peerKey)
+    fun watchesBluetooth(peerKey: String, isAddress: (String) -> Boolean): Boolean = notUsb && isAddress(peerKey)
 }
 
 /**
@@ -44,13 +45,20 @@ internal data class SessionInfo(
     val startedAt: Long,
     /** The certificate offered to the head unit. */
     val certificateName: String,
-    /** It came in over the head unit server's LAN listener, which turns off after it; cleared once that is settled. */
+    /**
+     * It came in over the head unit server's LAN listener, which turns off after it; cleared once
+     * that is settled. Only the head unit server's accept sets it: the type doesn't stop another
+     * kind from carrying it, and nothing checks.
+     */
     val lanOneShot: Boolean = false,
-)
+) {
+    /** What follows the LAN session is decided: the same session, without the flag. */
+    fun settled(): SessionInfo = copy(lanOneShot = false)
+}
 
 /** [replacesSession] for two links: only USB replaces, and only USB is replaced. */
 internal fun replacesSession(new: LinkKind, old: LinkKind?, oldReachedHeadUnit: Boolean, oldAgeMs: Long): Boolean =
-    replacesSession(new.wireless, old?.wireless == true, oldReachedHeadUnit, oldAgeMs)
+    replacesSession(new.notUsb, old?.notUsb == true, oldReachedHeadUnit, oldAgeMs)
 
 /**
  * Whether a downloaded certificate is tried at once by connecting again, when the last session was

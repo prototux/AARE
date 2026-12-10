@@ -466,7 +466,8 @@ head unit server too (it meant "not USB"), and `wirelessProjection`, the one tha
 What it remembered of a session sat in four fields and the UI state.
 
 - **`service/LinkKind.kt`**: `USB`, `WIRELESS`, `HEAD_UNIT_SERVER`. The kind answers what the callers
-  passed by hand: `wireless` (not USB: what `CarSession` is told and what `replacesSession` reads),
+  passed by hand: `notUsb` (what `CarSession` is told as "wireless" and what `replacesSession` reads;
+  named so that it isn't taken for `== WIRELESS`),
   `trustOnFirstUse` and `endedByWirelessOff` (wireless only), `watchesBluetooth` (not USB, and a peer
   key that is an address: the head unit server's "tcp" is what keeps it out).
 - **A LAN one-shot is not a kind** but `SessionInfo.lanOneShot`: it differs from another head unit
@@ -479,6 +480,10 @@ What it remembered of a session sat in four fields and the UI state.
   for a last session of kind `WIRELESS` and for the wireless setting (`reconnectsAfterCertificateDownload`);
   before, a head unit server session counted, and the setting wasn't asked.
 - `Settings.WIRELESS_KEY` names the key the service listens for, after `HOME_ACTIONS_KEY`.
+  `SettingsBackup.ALLOWED` keeps its literal: every key in that list is spelled out.
+- The boolean `replacesSession` stays, as the rule and as what the table test compares the kinds with.
+- `SessionInfo` doesn't enforce that only a head unit server session carries `lanOneShot`: a `require`
+  there could only crash the service, and one call site sets the flag.
 - Not covered by tests: the order of calls in `startSession` and `onEnded`, which was checked by
   reading; the service itself has no unit tests.
 

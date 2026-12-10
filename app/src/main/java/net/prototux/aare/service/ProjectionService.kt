@@ -119,10 +119,20 @@ class ProjectionService : Service() {
     private var usbPermissionReceiver: BroadcastReceiver? = null
     /**
      * The running session, or the last one once it ended: its kind, so a certificate download can
-     * reconnect wireless (not USB, not the head unit server), and when it started, so a link that worked for a while gets a
-     * fresh retry budget.
+     * reconnect wireless (not USB, not the head unit server), and when it started, so a link that
+     * worked for a while gets a fresh retry budget.
      */
     private var sessionInfo: SessionInfo? = null
+    /** When the running or last session started (elapsedRealtime); 0 before the first. */
+    private val sessionStart: Long get() = sessionInfo?.startedAt ?: 0L
+
+    /** The running session came in over the head unit server's LAN listener, which turns off after it. */
+    private val lanSession: Boolean get() = sessionInfo?.lanOneShot == true
+
+    /** What follows the LAN session is decided: nothing later (a session's end, the service's) decides it again. */
+    private fun lanSessionSettled() {
+        sessionInfo = sessionInfo?.settled()
+    }
     private var wakeLock: PowerManager.WakeLock? = null
     private var wirelessJob: Job? = null
     /** onDestroy ran: a session closing late must not touch this instance any more. */
@@ -558,17 +568,6 @@ class ProjectionService : Service() {
         s.stopWirelessDisabled()
     }
 
-    /** When the running or last session started (elapsedRealtime); 0 before the first. */
-    private val sessionStart: Long get() = sessionInfo?.startedAt ?: 0L
-
-    /** The running session came in over the head unit server's LAN listener, which turns off after it. */
-    private val lanSession: Boolean get() = sessionInfo?.lanOneShot == true
-
-    /** What follows the LAN session is decided: nothing later (a session's end, the service's) decides it again. */
-    private fun lanSessionSettled() {
-        sessionInfo = sessionInfo?.copy(lanOneShot = false)
-    }
-
     private fun scheduleIdleStop() {
         main.postDelayed({ if (idle()) stopEverything() }, 3_000)
     }
@@ -686,7 +685,7 @@ class ProjectionService : Service() {
         sessionInfo = SessionInfo(kind, peerKey, startedAt = SystemClock.elapsedRealtime(), certificateName = cert.name, lanOneShot = lanOneShot)
         val s = CarSession(
             context = this, transport = transport, identity = cert.identity, settings = settings, media = media,
-            projection = { projection }, wireless = kind.wireless, peerKey = peerKey, trustOnFirstUse = kind.trustOnFirstUse,
+            projection = { projection }, wireless = kind.notUsb, peerKey = peerKey, trustOnFirstUse = kind.trustOnFirstUse,
             listener = sessionListener, mirror = mirror, echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER,
         )
         session = s
@@ -1255,6 +1254,9 @@ class ProjectionService : Service() {
  * a new USB link replaces a USB session the head unit never answered (no version response). Not one
  * opened just now ([oldAgeMs]): the same head unit is announced twice when it comes back (its
  * re-attach, and the wait for it), and the second must not tear down the first's handshake.
+ *
+ * The service asks through the [LinkKind] overload; this one stays as the rule itself, and as what
+ * the table in SessionReplaceTest compares the kinds with.
  */
 internal fun replacesSession(newWireless: Boolean, oldWireless: Boolean, oldReachedHeadUnit: Boolean, oldAgeMs: Long): Boolean =
     !newWireless && !oldWireless && !oldReachedHeadUnit && oldAgeMs >= REPLACE_AFTER_MS
