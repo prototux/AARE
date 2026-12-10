@@ -1714,6 +1714,29 @@ drive) and the full-volume marker (no repair after a kill).
 - Not verified on a phone: the two-session order is only covered by the helpers' JVM tests. The
   sink guard and the two marker call sites in `CarSession` are compiled, not tested.
 
+## App quirks: one table, bounded by version
+
+Every per-app workaround is a list in `AppQuirks`, each entry a package and the versionCodes it
+covers ("package:min:max", an empty bound open-ended). The template quirks (own action countdowns,
+a new map header title as a new screen, the map sized once per session) and the surface taken
+from a hidden app are lists there too, with the packages and bounds they had; `TemplateQuirks`
+only holds their rules. A workaround for an app's bug ends by giving its entry an upper bound when
+the app is fixed, not by a code change; none has one yet. An empty lower bound is 0, and a
+versionCode can be negative on older systems, so the entries of a rule that never looked at the
+version (the map sized once, the samples' map header) start at the lowest value instead.
+
+What an unreadable version means is the rule's choice, not the list's. Most quirks are off then
+(`matches`). The map sized once is on (`matchesOrUnreadable`): leaving such an app alone would
+leave its map at the old size, and restarting one that didn't need it only costs its screens.
+It reads the version the app catalog saw (it is asked at every surface), the map header rule a
+fresh one, once per connection: with an upper bound, an app updated past it is still restarted
+until the catalog is built again.
+A session restarted for a quirk writes one line to the diagnostics log, with the package and the
+quirk's name, so a report shows which workaround ran.
+
+Whether an app is a navigation app is still decided where it was (five places): those aren't
+workarounds for particular apps and weren't moved here.
+
 ## Car apps: answers of an ended session are dropped
 
 A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's
