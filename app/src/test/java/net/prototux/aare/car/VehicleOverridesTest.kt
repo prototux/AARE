@@ -431,7 +431,7 @@ class VehicleOverridesTest {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
             startVideoOnFocus = QuirkChoice.ON)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(14, stored.size)
+        assertEquals(15, stored.size)
         assertEquals(q, QuirkSettings.of { QuirkChoice.of(stored[it]) })
         assertEquals(QuirkSettings(), QuirkSettings.of { QuirkChoice.of(null) })
     }
