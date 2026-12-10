@@ -78,12 +78,24 @@ internal fun CarUiState.canPickDashLayout(): Boolean =
     layout != CarLayout.CLASSIC && !editingLayout && savedDashLayouts().isNotEmpty()
 
 /**
- * Home: from elsewhere, the dashboard; on the dashboard, the layout picker (opened or closed) when
+ * Home: from elsewhere, the dashboard; on the dashboard, the launcher when the layout hides the
+ * app rail (so the apps stay reachable), otherwise the layout picker (opened or closed) when
  * there's a layout to pick.
  */
-internal fun CarUiState.homePressed(actions: CarActions) {
-    if (screen == CarScreen.Dashboard && canPickDashLayout()) layoutPickerOpen = !layoutPickerOpen
-    else actions.goHome()
+internal fun CarUiState.homePressed(
+    actions: CarActions,
+    touchscreen: Boolean = CarFocusVisibility.touchscreen,
+    rotary: Boolean = CarFocusVisibility.rotary,
+) {
+    when {
+        screen != CarScreen.Dashboard -> actions.goHome()
+        railHiddenForLayout(layoutHidesRail, touchscreen, rotary) -> {
+            layoutPickerOpen = false
+            actions.openLauncher()
+        }
+        canPickDashLayout() -> layoutPickerOpen = !layoutPickerOpen
+        else -> actions.goHome()
+    }
 }
 
 /** A long press on the Apps/Home button: the dashboard with its layout picker open. */

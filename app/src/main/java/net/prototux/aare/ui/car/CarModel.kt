@@ -275,6 +275,15 @@ fun messageApp(apps: List<CarAppEntry>, packageName: String): CarAppEntry? =
 /** The standard space between the rail's apps, in dp: tighter on a [compact] rail, wider on a [bottom] bar. */
 fun railGapDp(compact: Boolean, bottom: Boolean): Int = (if (compact) 6 else 8) + (if (bottom) 4 else 0)
 
+/** The dashboard shows a layout that hides the app rail ([NamedDashLayout.hideRail]); only the Taskbar shell has a rail, and it also needs a knob or non-touch screen. */
+internal val CarUiState.layoutHidesRail: Boolean
+    get() = layout == CarLayout.TASKBAR && dashboardCustom && !editingLayout && screen == CarScreen.Dashboard &&
+        headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.hideRail } == true
+
+/** Whether the app rail is hidden: only when the layout asks for it AND keys stand in for it (no touchscreen, or a knob seen turning). */
+internal fun railHiddenForLayout(layoutHidesRail: Boolean, touchscreen: Boolean, rotary: Boolean): Boolean =
+    layoutHidesRail && (!touchscreen || rotary)
+
 /** The saved-layout key of the car connected now, or null before the car's name and screen size are known. */
 internal val CarUiState.headUnitKey: HeadUnitKey?
     get() = if (headUnitName.isNotBlank() && screenWidthDp > 0 && screenHeightDp > 0) HeadUnitKey(headUnitName, screenWidthDp, screenHeightDp) else null

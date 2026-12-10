@@ -391,7 +391,7 @@ class CarSession(
             ?: inputServices.firstOrNull(::realTouch)
             ?: inputServices.firstOrNull()
         val hasTouch = mainInput?.let(::realTouch) == true
-        main.post { runtime.touchscreen = hasTouch }
+        main.post { runtime.touchscreen = hasTouch; net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = hasTouch }
         mainInput?.let { s ->
             InputChannel(s, inputListener).also { ch ->
                 ch.touchScreen?.let { touchSize = it.width to it.height }
@@ -1020,6 +1020,7 @@ class CarSession(
                 }
             }
             if (report.hasRelativeEvent()) {
+                if (report.relativeEvent.dataCount > 0) main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.rotary = true }
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
                 }
@@ -1542,6 +1543,8 @@ class CarSession(
 
     private fun teardown() {
         closed = true
+        net.prototux.aare.ui.car.CarFocusVisibility.rotary = false // the next car may have no knob
+        net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = true
         CaptureStatus.live.value = null
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null

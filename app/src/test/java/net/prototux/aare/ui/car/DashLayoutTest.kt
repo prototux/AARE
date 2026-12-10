@@ -970,4 +970,105 @@ class DashLayoutTest {
         assertEquals(DASH_CORNER_ROUND, nextCornerStep(CARD_CORNER_STEPS, DASH_CORNER_MAX))
         assertNull(nextCornerStep(CARD_CORNER_STEPS, DASH_CORNER_ROUND))
     }
+
+    @Test
+    fun aLayoutCanHideTheRailAndOldLayoutsKeepIt() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id)), activate = true)
+        assertFalse(store.forHeadUnit(car).layouts.single().hideRail)
+        val hidden = store.setLayoutHideRail(car, "a", true)
+        assertTrue(hidden.toJson().contains("\"norail\":true"))
+        val back = DashLayoutStore.fromJson(hidden.toJson())
+        assertEquals(hidden, back)
+        assertTrue(back.forHeadUnit(car).layouts.single().hideRail)
+        assertFalse(back.setLayoutHideRail(car, "a", false).toJson().contains("norail"))
+        assertTrue(store.setLayoutHideRail(car, "a", false) === store)
+    }
+
+    @Test
+    fun hideRailOnlyAppliesWhenNonTouchOrKnobSeenTurning() {
+        // Touch-only screen keeps the rail even when the layout asks to hide it.
+        assertFalse(railHiddenForLayout(layoutHidesRail = true, touchscreen = true, rotary = false))
+        // Touch screen with a knob that has turned hides it.
+        assertTrue(railHiddenForLayout(layoutHidesRail = true, touchscreen = true, rotary = true))
+        // Non-touch head unit hides it from the start (before any knob turn).
+        assertTrue(railHiddenForLayout(layoutHidesRail = true, touchscreen = false, rotary = false))
+        // Layout without hideRail always keeps the rail.
+        assertFalse(railHiddenForLayout(layoutHidesRail = false, touchscreen = false, rotary = true))
+    }
+
+    @Test
+    fun homeOpensLauncherWhenLayoutHidesRailAndKeepsPickerOtherwise() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val hideStore = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), hideRail = true), activate = true)
+        var homeCalls = 0
+        var launcherCalls = 0
+        val actions = object : CarActions {
+            override fun openApp(app: CarAppEntry) {}
+            override fun goHome() { homeCalls++ }
+            override fun openLauncher() { launcherCalls++ }
+            override fun assistant() {}
+            override fun mediaPlayPause() {}
+            override fun mediaNext() {}
+            override fun mediaPrevious() {}
+            override fun dismissNotice(notice: CarNotice) {}
+            override fun answerCall() {}
+            override fun endCall() {}
+            override fun navigateTo(place: String) {}
+            override fun openBeside(app: CarAppEntry) {}
+            override fun closeSplit() {}
+            override fun commitSplitRatio(raw: Float) {}
+            override fun focusPane(pane: CarPane) {}
+            override fun runHomeAction(id: String) {}
+        }
+        fun stateWith(store: DashLayoutStore, layout: CarLayout = CarLayout.TASKBAR, screen: CarScreen = CarScreen.Dashboard) =
+            CarUiState().apply {
+                headUnitName = car.headUnitName
+                screenWidthDp = car.widthDp
+                screenHeightDp = car.heightDp
+                this.layout = layout
+                this.screen = screen
+                dashboardCustom = true
+                dashLayouts = store
+            }
+
+        // Knob car on the dashboard with a hide-rail layout: Home opens the launcher so apps stay reachable.
+        val knob = stateWith(hideStore)
+        knob.homePressed(actions, touchscreen = true, rotary = true)
+        assertEquals(1, launcherCalls)
+        assertEquals(0, homeCalls)
+        assertFalse(knob.layoutPickerOpen)
+
+        // Non-touch car before any knob turn: same.
+        val nonTouch = stateWith(hideStore)
+        nonTouch.homePressed(actions, touchscreen = false, rotary = false)
+        assertEquals(2, launcherCalls)
+        assertFalse(nonTouch.layoutPickerOpen)
+
+        // Touch-only car: rail stays visible, so Home still toggles the layout picker.
+        val touchOnly = stateWith(hideStore)
+        touchOnly.homePressed(actions, touchscreen = true, rotary = false)
+        assertEquals(2, launcherCalls)
+        assertTrue(touchOnly.layoutPickerOpen)
+
+        // Dock shell never hides the dock: Home still toggles the layout picker.
+        val dock = stateWith(hideStore, layout = CarLayout.DOCK)
+        dock.homePressed(actions, touchscreen = false, rotary = true)
+        assertEquals(2, launcherCalls)
+        assertTrue(dock.layoutPickerOpen)
+
+        // From the launcher, Home returns to the dashboard.
+        val fromLauncher = stateWith(hideStore, screen = CarScreen.Launcher)
+        fromLauncher.homePressed(actions, touchscreen = true, rotary = true)
+        assertEquals(1, homeCalls)
+        assertEquals(2, launcherCalls)
+
+        // Normal layout (hideRail = false) on a knob car: Home toggles the layout picker.
+        val normal = stateWith(hideStore.setLayoutHideRail(car, "a", false))
+        normal.homePressed(actions, touchscreen = true, rotary = true)
+        assertEquals(2, launcherCalls)
+        assertTrue(normal.layoutPickerOpen)
+    }
 }

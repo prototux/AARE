@@ -542,6 +542,14 @@ private fun PhoneLayoutEditorDialog(
                     LayoutCornerSlider(activeSaved.cornerDp) { corner ->
                         onStoreChange(store.setLayoutCorner(key, activeSaved.id, corner))
                     }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.dash_layout_hide_rail_title), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.dash_layout_hide_rail_hint), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(activeSaved.hideRail, onCheckedChange = { onStoreChange(store.setLayoutHideRail(key, activeSaved.id, it)) })
+                    }
                 }
 
                 if (activeSaved == null) {

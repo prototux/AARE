@@ -30,6 +30,12 @@ internal data class NamedDashLayout(
      * before this draws as it did. A card can have its own ([DashNode.Leaf.cornerDp]).
      */
     val cornerDp: Int? = null,
+    /**
+     * Hide the app rail while this layout's dashboard shows, on a car with a knob or non-touch
+     * screen: its cards and Home (which opens the apps) do the rail's job there, so the cards take
+     * its room. Touch-only cars keep the rail, their only way to the apps.
+     */
+    val hideRail: Boolean = false,
 )
 
 /**
@@ -160,6 +166,13 @@ internal data class DashLayoutStore(
         return copy(entries = entries + (key to current.copy(activeLayoutId = nextActive, layouts = remaining)))
     }
 
+    /** Sets whether [layoutId] hides the app rail on the dashboard ([NamedDashLayout.hideRail]). */
+    fun setLayoutHideRail(key: HeadUnitKey, layoutId: String, hide: Boolean): DashLayoutStore {
+        val current = entries[key] ?: return this
+        if (current.layouts.none { it.id == layoutId && it.hideRail != hide }) return this
+        return copy(entries = entries + (key to current.copy(layouts = current.layouts.map { if (it.id == layoutId) it.copy(hideRail = hide) else it })))
+    }
+
     /** Sets [layoutId]'s corner radius (null: the theme's), clamped to 0..[DASH_CORNER_MAX]. */
     fun setLayoutCorner(key: HeadUnitKey, layoutId: String, cornerDp: Int?): DashLayoutStore {
         val current = entries[key] ?: return this
@@ -264,7 +277,8 @@ internal data class DashLayoutStore(
                         .put("name", layout.name)
                         .put("root", encodeNode(layout.root))
                         .apply { if (layout.favorite) put("fav", true) }
-                        .apply { layout.cornerDp?.let { put("r", it) } },
+                        .apply { layout.cornerDp?.let { put("r", it) } }
+                        .apply { if (layout.hideRail) put("norail", true) },
                 )
             }
             val huObj = JSONObject()
@@ -320,7 +334,8 @@ internal data class DashLayoutStore(
                     val nodeObj = lObj.optJSONObject("root") ?: continue
                     val parsedNode = decodeNode(nodeObj, depth = 0) ?: continue
                     layouts.add(NamedDashLayout(id, name, deduplicateLeafIds(normalizeTree(parsedNode)), favorite = lObj.optBoolean("fav", false),
-                        cornerDp = (lObj.opt("r") as? Number)?.toInt()?.let { clampCorner(it, round = false) }))
+                        cornerDp = (lObj.opt("r") as? Number)?.toInt()?.let { clampCorner(it, round = false) },
+                        hideRail = lObj.optBoolean("norail", false)))
                 }
                 val rawActive = huObj.optNonBlankString("active")
                 val validActive = rawActive?.takeIf { id -> layouts.any { it.id == id } }

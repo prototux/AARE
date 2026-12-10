@@ -344,6 +344,8 @@
     <string name="dash_layout_corners_hint">For every card in this layout. A card can have its own in its options.</string>
     <string name="dash_layout_card_corners">Card corners</string>
     <string name="dash_layout_card_own_corners">Own corners</string>
+    <string name="dash_layout_hide_rail_title">Hide the app rail</string>
+    <string name="dash_layout_hide_rail_hint">With the taskbar layout, on this layout\'s dashboard, for cars with a knob or keys: Home opens the apps. Touch screens keep it until the knob is used.</string>
     <string name="dash_trip_none">No route</string>
     <string name="dash_trip_arrival">Arrive %1$s</string>
     <string name="dash_trip_arrival_label">Arrival</string>
