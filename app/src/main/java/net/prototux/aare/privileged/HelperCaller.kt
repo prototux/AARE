@@ -20,8 +20,12 @@ object HelperCaller {
     /** AARE's uid isn't known: only the framework's own calls get through. */
     const val UNKNOWN = -1
 
-    /** Shizuku's user-service teardown call, the same id in every helper's AIDL. */
-    const val DESTROY_TRANSACTION = 16777114
+    /**
+     * Shizuku's user-service teardown call as it arrives in onTransact. The AIDL files declare
+     * `destroy() = 16777114`, an id counted from IBinder.FIRST_CALL_TRANSACTION (1), so the binder
+     * code is one more.
+     */
+    const val DESTROY_TRANSACTION = 16777114 + 1
 
     /** What the framework asks any binder (its interface name, alive, dump): no helper rights. */
     private val FRAMEWORK = setOf(IBinder.INTERFACE_TRANSACTION, IBinder.PING_TRANSACTION, IBinder.DUMP_TRANSACTION)

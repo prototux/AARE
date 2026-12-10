@@ -23,7 +23,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.privileged.HelperInput
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HiddenApi
 import java.io.FileOutputStream
 import kotlin.system.exitProcess
 
@@ -246,7 +246,7 @@ class ShellAudioService : IShellAudio.Stub {
     /** An AudioManager that speaks for the shell, as the uid holding MODIFY_AUDIO_ROUTING. */
     @SuppressLint("PrivateApi")
     private fun shellAudioManager(ctx: Context): AudioManager = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/media/AudioManager;")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApi.exempt("Landroid/media/AudioManager;")
         AudioManager::class.java.getConstructor(Context::class.java).newInstance(ctx)
     }.getOrElse { ctx.getSystemService(AudioManager::class.java) }
 
@@ -279,7 +279,7 @@ class ShellAudioService : IShellAudio.Stub {
 /** The system context of a helper (app_process) process. */
 @SuppressLint("PrivateApi")
 internal fun helperSystemContext(): Context {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/app/ActivityThread;")
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApi.exempt("Landroid/app/ActivityThread;")
     val at = Class.forName("android.app.ActivityThread")
     val thread = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
     return at.getMethod("getSystemContext").invoke(thread) as Context
@@ -315,7 +315,7 @@ internal fun dropRootToShell() {
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
 internal fun actAsShellApp(systemContext: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-        HiddenApiBypass.addHiddenApiExemptions("Landroid/app/ActivityThread", "Landroid/content/ContextWrapper;")
+        HiddenApi.exempt("Landroid/app/ActivityThread", "Landroid/content/ContextWrapper;")
     val at = Class.forName("android.app.ActivityThread")
     val thread = at.getMethod("currentActivityThread").invoke(null) ?: return
     val bindData = Class.forName("android.app.ActivityThread\$AppBindData")

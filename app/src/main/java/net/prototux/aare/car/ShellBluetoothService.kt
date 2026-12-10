@@ -9,7 +9,7 @@ import android.os.Build
 import android.os.Parcel
 import android.os.Process
 import net.prototux.aare.privileged.HelperCaller
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HiddenApi
 import kotlin.system.exitProcess
 
 /**
@@ -65,7 +65,7 @@ class ShellBluetoothService : IShellBluetooth.Stub {
     private fun shellAdapter(): BluetoothAdapter? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
-                HiddenApiBypass.addHiddenApiExemptions("Landroid/bluetooth/BluetoothAdapter;")
+                HiddenApi.exempt("Landroid/bluetooth/BluetoothAdapter;")
                 val source = AttributionSource.Builder(Process.myUid()).setPackageName(SHELL_PACKAGE).build()
                 return BluetoothAdapter::class.java.getMethod("createAdapter", AttributionSource::class.java).invoke(null, source) as BluetoothAdapter
             }

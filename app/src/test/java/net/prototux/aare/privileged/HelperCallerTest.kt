@@ -1,6 +1,7 @@
 package net.prototux.aare.privileged
 
 import android.os.IBinder
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,5 +50,11 @@ class HelperCallerTest {
         assertFalse(HelperCaller.allows(call, HelperCaller.UNKNOWN, HelperCaller.UNKNOWN, shell))
         assertFalse(HelperCaller.allows(call, aare, HelperCaller.UNKNOWN, shell))
         assertTrue(HelperCaller.allows(HelperCaller.DESTROY_TRANSACTION, shell, HelperCaller.UNKNOWN, shell))
+    }
+
+    @Test
+    fun destroyIsTheBinderCodeShizukuSends() {
+        // AIDL `destroy() = 16777114` is counted from FIRST_CALL_TRANSACTION (1): seen as 16777115 on a phone.
+        assertEquals(16777115, HelperCaller.DESTROY_TRANSACTION)
     }
 }

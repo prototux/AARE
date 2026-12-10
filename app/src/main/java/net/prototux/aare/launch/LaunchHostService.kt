@@ -22,7 +22,7 @@ import android.view.Surface
 import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.privileged.HelperInput
 import net.prototux.aare.privileged.runFixed
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HiddenApi
 import kotlin.system.exitProcess
 
 /**
@@ -410,7 +410,7 @@ class LaunchHostService : ILaunchHost.Stub {
     private fun exemptHiddenApis() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         runCatching {
-            HiddenApiBypass.addHiddenApiExemptions(
+            HiddenApi.exempt(
                 "Landroid/app/ActivityThread;", "Landroid/app/ActivityManager;", "Landroid/app/IActivityManager", "Landroid/app/IApplicationThread;",
                 "Landroid/app/ProfilerInfo;", "Landroid/hardware/input/InputManager;", "Landroid/hardware/input/InputManagerGlobal;",
                 "Landroid/hardware/display/DisplayManager;", "Landroid/os/PowerManager;",
