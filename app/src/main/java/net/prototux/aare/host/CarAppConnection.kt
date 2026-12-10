@@ -156,6 +156,10 @@ class CarAppConnection(
     private var connectSeq = 0
     /** Set by [release]: this connection never binds again. */
     private var released = false
+    /** Open from [connect] to [cleanup]: answers and deaths of an ended session are dropped. */
+    private val replies = ReplyGate()
+    /** The bound app's binder and its death recipient, to unlink in [cleanup]. */
+    private var deathLink: Pair<IBinder, IBinder.DeathRecipient>? = null
 
     // ------------------------------------------------------------------ public API (main thread)
 
@@ -172,6 +176,7 @@ class CarAppConnection(
         status = Status.CONNECTING
         error = null
         cleanedUp = false
+        replies.open()
         // An app that only accepts Google's host can bind and then never answer, rather than refuse:
         // without a limit it showed "Starting" forever, and the driver couldn't tell why.
         val seq = ++connectSeq
@@ -350,7 +355,7 @@ class CarAppConnection(
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            runCatching { binder.linkToDeath({ main.post { onAppDied() } }, 0) }
+            linkDeath(binder)
             val app = ICarApp.Stub.asInterface(binder)
             carApp = app
             handshake(app)
@@ -359,6 +364,20 @@ class CarAppConnection(
         override fun onServiceDisconnected(name: ComponentName) = onAppDied()
         override fun onBindingDied(name: ComponentName) = onAppDied()
         override fun onNullBinding(name: ComponentName) = fail(context.getString(R.string.carapp_error_refused, info.label))
+    }
+
+    /** Reports the death of [binder] to the session that is running now, and to no later one. */
+    private fun linkDeath(binder: IBinder) {
+        unlinkDeath()
+        val session = replies.current
+        val recipient = IBinder.DeathRecipient { main.post { if (replies.isCurrent(session)) onAppDied() } }
+        if (runCatching { binder.linkToDeath(recipient, 0) }.isSuccess) deathLink = binder to recipient
+    }
+
+    private fun unlinkDeath() {
+        // Throws when the binder is dead already.
+        deathLink?.let { (binder, recipient) -> runCatching { binder.unlinkToDeath(recipient, 0) } }
+        deathLink = null
     }
 
     private fun handshake(app: ICarApp) {
@@ -505,6 +524,8 @@ class CarAppConnection(
         // time can't add it back after this removal (CarData's add/remove don't lock, so no lock order issue).
         synchronized(hardwareSubscriptions) { cleanedUp = true; hardwareSubscriptions.clear(); CarData.removeListener(carDataListener) }
         mic?.stop()
+        replies.close()
+        unlinkDeath()
     }
 
     private fun unbind() {
@@ -518,22 +539,24 @@ class CarAppConnection(
     /**
      * Calls a oneway app method with a done-callback. Results are unwrapped from their Bundleable
      * and delivered on the main thread; failures are logged and, during the handshake, end the
-     * connection with an explanation.
+     * connection with an explanation. An answer that comes after its session ended is dropped: by
+     * then it would be taken for the next session's. [answered] counts down for it all the same.
      */
     private fun call(name: String, onSuccess: ((Any?) -> Unit)? = null, answered: java.util.concurrent.CountDownLatch? = null, block: (IOnDoneCallback) -> Unit) {
+        val session = replies.current
         val cb = object : IOnDoneCallback.Stub() {
         override fun getInterfaceVersion(): Int = IOnDoneCallback.VERSION
 
             override fun onSuccess(response: Bundleable?) {
                 answered?.countDown()
-                val value = runCatching { response?.get() }.getOrElse { e -> main.post { onFailure(name, e.toString()) }; return }
-                main.post { onSuccess?.invoke(value) }
+                val value = runCatching { response?.get() }.getOrElse { e -> main.post { if (replies.isCurrent(session)) onFailure(name, e.toString()) }; return }
+                main.post { if (replies.isCurrent(session)) onSuccess?.invoke(value) }
             }
 
             override fun onFailure(response: Bundleable) {
                 answered?.countDown()
                 val msg = runCatching { (response.get() as FailureResponse).stackTrace }.getOrDefault("unknown error")
-                main.post { onFailure(name, msg) }
+                main.post { if (replies.isCurrent(session)) onFailure(name, msg) }
             }
         }
         try {
