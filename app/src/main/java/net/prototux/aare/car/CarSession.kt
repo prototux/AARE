@@ -528,12 +528,15 @@ class CarSession(
     /** Plays on what a recording paused, once no call or assistant answer runs on the phone. */
     private val resumeAfterRecording: Runnable = Runnable {
         if (closed || !pausedForRecording) return@Runnable
-        // An assistant's spoken answer or a call still going: music now would talk over it.
+        // An assistant's spoken answer or a call still going: music now would talk over it. The call
+        // state counts on its own too: a call an assistant just placed (or one ringing) can show
+        // there before the audio mode leaves normal, and music played then is lost under the call.
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
-        if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) {
+        val callOn = Calls.state(context) != android.telephony.TelephonyManager.CALL_STATE_IDLE
+        if (callOn || (mode != null && mode != android.media.AudioManager.MODE_NORMAL)) {
             // A call (ringing, on the phone or an app's): the full-screen visualizer stays closed after it.
-            if (mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
-                mode == android.media.AudioManager.MODE_RINGTONE || Calls.state(context) != android.telephony.TelephonyManager.CALL_STATE_IDLE
+            if (callOn || mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
+                mode == android.media.AudioManager.MODE_RINGTONE
             ) runtime.voiceCancelled()
             main.postDelayed(resumeAfterRecording, CALL_CHECK_MS)
             return@Runnable
