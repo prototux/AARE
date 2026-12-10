@@ -1,5 +1,6 @@
 package net.prototux.aare.audio
 
+import net.prototux.aare.audio.CaptureMethod.AUDIO_POLICY
 import net.prototux.aare.audio.CaptureMethod.PLAYBACK_CAPTURE
 import net.prototux.aare.audio.CaptureMethod.ROOT_POLICY
 import net.prototux.aare.audio.CaptureMethod.SHIZUKU
@@ -29,7 +30,14 @@ class CaptureReplanTest {
         assertTrue(d.plan)
         assertEquals("Shizuku is available now", d.what)
         assertEquals("root is available now", decide(nothing, env(root = true)).what)
+        assertEquals("system audio routing is available now", decide(nothing, env(privileged = true)).what)
         assertEquals("the screen-capture consent is there now", decide(nothing, env(playback = true)).what)
+    }
+
+    @Test fun theLogNamesOneChangeTheForcedMethodFirstThenShizuku() {
+        val all = env(shizuku = true, root = true)
+        assertEquals("the capture method was changed", decide(nothing, shizuku, forcedBefore = ROOT_POLICY, forcedNow = null).what)
+        assertEquals("Shizuku is available now", decide(nothing, all).what)
     }
 
     @Test fun aRunningStreamIsNeverPlannedAgainWhateverChanged() {
@@ -48,7 +56,7 @@ class CaptureReplanTest {
     @Test fun carAudioSwitchedOnPlansWithWhatThePhoneAlreadyOffers() {
         val d = decide(shizuku, shizuku)
         assertTrue(d.plan)
-        assertEquals("switched on", d.what)
+        assertEquals("nothing was playing", d.what)
     }
 
     @Test fun carAudioSwitchedOnWithNoMethodPlansNothing() {
@@ -91,6 +99,26 @@ class CaptureReplanTest {
         val d = decide(root, env(root = true, shizuku = true), failed = setOf(ROOT_POLICY, SHIZUKU))
         assertTrue(d.plan)
         assertEquals(setOf(SHIZUKU), d.clear)
+        assertEquals(setOf(SHIZUKU), decide(shizuku, env(root = true, shizuku = true), failed = setOf(SHIZUKU_POLICY, SHIZUKU)).clear)
+    }
+
+    @Test fun eachMethodIsClearedByItsOwnMeansOnly() {
+        val gains = mapOf(
+            AUDIO_POLICY to env(privileged = true), ROOT_POLICY to env(root = true),
+            SHIZUKU_POLICY to shizuku, PLAYBACK_CAPTURE to env(playback = true),
+        )
+        val failed = gains.keys
+        for ((method, gained) in gains) assertEquals(setOf(method), decide(nothing, gained, failed = failed).clear)
+    }
+
+    @Test fun aMethodIsOfferedExactlyWhenOneOfItsMeansIsThere() {
+        val flags = listOf(false, true)
+        for (p in flags) for (s in flags) for (r in flags) for (c in flags) for (m in CaptureMethod.entries) {
+            val e = env(p, s, r, c)
+            assertEquals(CaptureOrder.means(e, m).any { it }, CaptureOrder.offers(e, m))
+        }
+        assertTrue(CaptureOrder.offers(env(root = true), SHIZUKU) && CaptureOrder.offers(shizuku, SHIZUKU))
+        assertFalse(CaptureOrder.offers(env(privileged = true, playback = true), SHIZUKU))
     }
 
     @Test fun aMethodWhoseMeansWentAwayIsNotCleared() {
@@ -111,7 +139,8 @@ class CaptureReplanTest {
     }
 
     @Test fun carAudioSwitchedOffMidDriveDoesNothing() {
-        // The stream keeps running until the next connection; the model has no "stop".
+        // The stream keeps running until the next connection; the model has no "stop", so this is
+        // the two guards above together (the setting off, a stream running), kept as the owner's decision.
         assertEquals(silent, decide(shizuku, shizuku, carAudioOn = false, nothingPlaying = false))
     }
 }

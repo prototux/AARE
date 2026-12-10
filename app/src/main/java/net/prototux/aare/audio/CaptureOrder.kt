@@ -46,14 +46,17 @@ object CaptureOrder {
         CaptureMethod.PLAYBACK_CAPTURE,
     )
 
-    /** Whether [env] has what [method] needs. */
-    fun offers(env: Env, method: CaptureMethod): Boolean = when (method) {
-        CaptureMethod.AUDIO_POLICY -> env.privileged
-        CaptureMethod.ROOT_POLICY -> env.root
-        CaptureMethod.SHIZUKU_POLICY -> env.shizuku
-        CaptureMethod.SHIZUKU -> env.root || env.shizuku
-        CaptureMethod.PLAYBACK_CAPTURE -> env.playbackCapture
+    /** What [method] records with in [env]: any one of them is enough ([offers]), and worth another try when it arrives ([CaptureReplan]). */
+    fun means(env: Env, method: CaptureMethod): List<Boolean> = when (method) {
+        CaptureMethod.AUDIO_POLICY -> listOf(env.privileged)
+        CaptureMethod.ROOT_POLICY -> listOf(env.root)
+        CaptureMethod.SHIZUKU_POLICY -> listOf(env.shizuku)
+        CaptureMethod.SHIZUKU -> listOf(env.root, env.shizuku)
+        CaptureMethod.PLAYBACK_CAPTURE -> listOf(env.playbackCapture)
     }
+
+    /** Whether [env] has what [method] needs. */
+    fun offers(env: Env, method: CaptureMethod): Boolean = means(env, method).any { it }
 
     /** The helper the mixed-stream method ([CaptureMethod.SHIZUKU], Shizuku or root) records with. */
     enum class MixedHelper { ROOT, SHIZUKU }

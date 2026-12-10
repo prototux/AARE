@@ -1336,6 +1336,7 @@ class CarSession(
      * with what's best now, instead of staying silent until the next connection.
      */
     fun onCaptureConsentChanged() = main.post {
+        consentSeen()
         if (closed || !settings.carAudio) return@post
         failedCapture -= CaptureMethod.PLAYBACK_CAPTURE
         // A screen capture that ended with its consent starts here, not a second time after its delay
@@ -1365,6 +1366,12 @@ class CarSession(
         if (key == Settings.CAR_AUDIO_KEY || key == Settings.CAPTURE_METHOD_KEY) main.post { replanAudio() }
     }
 
+    /** [onCaptureConsentChanged] plans with the consent itself: [replanAudio] mustn't take it for news later, and try a failed screen capture again. */
+    private fun consentSeen() {
+        if (closed) return
+        replanSeen = replanSeen?.let { (env, forced) -> env.copy(playbackCapture = CaptureMethods.env(context, projection() != null).playbackCapture) to forced }
+    }
+
     /**
      * What can start a silent car's capture during the drive, besides [onCaptureConsentChanged]:
      * Shizuku starting or allowing AARE, root granted, and the car audio settings. Events only, no timer.
@@ -1378,11 +1385,14 @@ class CarSession(
 
     /** Starts the capture on a silent media channel when [CaptureReplan] says what changed allows it (main thread). */
     private fun replanAudio() {
+        if (closed) return
         val media = mediaChannel
         val now = CaptureMethods.env(context, projection() != null) to settings.forcedCaptureMethod
         val before = replanSeen ?: now
         replanSeen = now
-        val nothingPlaying = media != null && awaitsStart(media) && pendingRestarts.values.none { media in it.channels }
+        // A stream of the video player that failed is left silent, and a split method's restart starts the other channel again.
+        val nothingPlaying = media?.config != null && awaitsStart(media) && !CarPlayerAudio.wantsChannel &&
+            pendingRestarts.values.none { it.both || media in it.channels }
         val replan = CaptureReplan.decide(closed, nothingPlaying, before.first, now.first, settings.carAudio, before.second, now.second, failedCapture)
         failedCapture -= replan.clear
         if (!replan.plan || media == null) return
@@ -1390,7 +1400,8 @@ class CarSession(
         startAudio(media)
         // A split method took the music: navigation voice goes to its own channel, as at connection.
         if (audioMethods[media.streamType] !in CaptureOrder.POLICY) return
-        readyAudio.firstOrNull { it.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE && mayCapture(it) && audioMethods[it.streamType] == null }?.let(::startAudio)
+        readyAudio.firstOrNull { g -> g.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE && mayCapture(g) && audioMethods[g.streamType] == null &&
+            pendingRestarts.values.none { g in it.channels } }?.let(::startAudio)
     }
 
     /**

@@ -23,7 +23,7 @@ object CaptureReplan {
 
     /**
      * [nothingPlaying]: the car's media channel is set up and nothing feeds it or is about to (no
-     * capture, no waiting restart, not the video player). [envBefore] and [forcedBefore]: what the
+     * capture, no waiting restart, not the video player, even one whose stream failed). [envBefore] and [forcedBefore]: what the
      * phone offered and the forced method at the last call; [envNow] and [forcedNow]: the same now.
      * [failed]: the methods that failed in this session.
      *
@@ -38,17 +38,9 @@ object CaptureReplan {
         return Decision(plan = true, clear = clear, what = what(envBefore, envNow, forcedBefore, forcedNow))
     }
 
-    /** What [method] records with: any one of them arriving makes it worth another try. */
-    private fun means(env: CaptureOrder.Env, method: CaptureMethod): List<Boolean> = when (method) {
-        CaptureMethod.AUDIO_POLICY -> listOf(env.privileged)
-        CaptureMethod.ROOT_POLICY -> listOf(env.root)
-        CaptureMethod.SHIZUKU_POLICY -> listOf(env.shizuku)
-        CaptureMethod.SHIZUKU -> listOf(env.root, env.shizuku)
-        CaptureMethod.PLAYBACK_CAPTURE -> listOf(env.playbackCapture)
-    }
-
+    /** Any one of [method]'s means arriving makes it worth another try. */
     private fun gained(before: CaptureOrder.Env, now: CaptureOrder.Env, method: CaptureMethod): Boolean =
-        means(before, method).zip(means(now, method)).any { (was, isNow) -> !was && isNow }
+        CaptureOrder.means(before, method).zip(CaptureOrder.means(now, method)).any { (was, isNow) -> !was && isNow }
 
     private fun what(before: CaptureOrder.Env, now: CaptureOrder.Env, forcedBefore: CaptureMethod?, forcedNow: CaptureMethod?): String = when {
         forcedBefore != forcedNow -> "the capture method was changed"
@@ -56,7 +48,8 @@ object CaptureReplan {
         !before.root && now.root -> "root is available now"
         !before.privileged && now.privileged -> "system audio routing is available now"
         !before.playbackCapture && now.playbackCapture -> "the screen-capture consent is there now"
-        // Nothing the phone offers changed: the setting did.
-        else -> "switched on"
+        // Nothing changed between the two looks: "Car audio" was switched on, mostly. Not named, as
+        // the rule can't tell it from a change seen while the setting was off.
+        else -> "nothing was playing"
     }
 }
