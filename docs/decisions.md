@@ -1448,3 +1448,20 @@ Moving a call to the car's hands-free link as soon as Android lists it (#525) ch
 every car, so it is an opt-in switch (*Move calls to the car*) until reporters confirm it. The
 connection log names the call device by kind only: a car's or a headset's Bluetooth name is often a
 person's name.
+
+## Phone apps on the car screen through Shizuku on Android 17 (#464)
+
+From Android 17 the display service refuses a virtual display whose package isn't the calling uid's
+("packageName must match the owner uid"). Through Shizuku the launch helper runs as the shell with a
+context Shizuku made for AARE's package, and the shell package context built from it still sends AARE's
+op package and attribution, so no display was made and the app never started (found and fixed by
+poodle64, tested on a Pixel 10 Pro with Android 17 and Shizuku).
+
+- **Gated to Android 17 and the shell uid** (`callerIdentity` in `LaunchHostService.kt`): only then is the
+  shell package context wrapped in the audio helper's `ShellContext` (package, op package and
+  attribution all say `com.android.shell`) and given its own `DisplayManager(context)`, since
+  getSystemService on a wrapper answers with the base context's manager. Root, and the shell before
+  Android 17, keep the previous path exactly.
+- **Reuses `audio/ShellContext` and `SHELL_PACKAGE`** rather than a copy in the launch helper.
+- **No AIDL change:** the fix is inside the helper process; `ILaunchHost` keeps its ids.
+- Not run on our test phone: it has Android 16, which never takes the new path.
