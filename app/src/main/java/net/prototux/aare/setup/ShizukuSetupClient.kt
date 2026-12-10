@@ -1,14 +1,12 @@
 package net.prototux.aare.setup
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.privileged.ShizukuHelper
@@ -25,17 +23,16 @@ class ShizukuSetupClient(context: Context) {
     data class Item(val label: String, val ok: Boolean, val detail: String)
 
     /** What the "Grant AARE's permissions" step would grant now; empty when everything is granted. */
-    fun missingPermissions(): List<String> = ShizukuSetup.toGrant(SetupPermissions.forSdk(Build.VERSION.SDK_INT)) {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+    fun missingPermissions(): List<String> =
+        ShizukuSetup.toGrant(SetupPermissions.forSdk(Build.VERSION.SDK_INT)) { Capability.hasPermission(context, it) }
 
-    fun notificationAccess(): Boolean = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    fun notificationAccess(): Boolean = Capability.NOTIFICATION_LISTENER.granted(context)
 
     /** Grants each missing permission and the notification access; null if the helper didn't start. */
     fun grantAll(): List<Item>? = withHelper { s ->
         val items = missingPermissions().map { p ->
             val r = logged(s.grantPermission(p))
-            val granted = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+            val granted = Capability.hasPermission(context, p)
             Item(permissionLabel(p), granted, if (granted) "" else r.failure())
         }
         if (notificationAccess()) items
