@@ -1289,24 +1289,61 @@ handles them; **nothing changes for any other car**:
 
 ## Car audio: what follows a capture's end, decided in one tested place
 
-A step of the capture refactor, with no change of behaviour.
+A step of the capture refactor. It first changed nothing; since then a capture that died after it
+worked is started again before the next method is tried (below).
 
 - **The capture says how it ended:** `CarAudioOut.Ended`, `REFUSED_AT_START` (the source's `start()`
   failed) or `DIED` (it started, then a read ended it). A `stop()` during either reports nothing, as
   before.
 - **`CaptureRecovery.decide` is pure** and returns what the session does next, plus whether the
-  failure is kept as the phone's refusal. Today every end gives the same answer: the next method
-  (the other channel too for `CaptureOrder.FAILURE_MOVES_BOTH`) and a remembered refusal.
-  `CaptureRecoveryTest` holds the whole table; a change of behaviour is an edit of that table.
+  failure is kept as the phone's refusal. `CaptureRecoveryTest` holds the whole table; a change of
+  behaviour is an edit of that table.
+- **A refusal** (`REFUSED_AT_START`) gives what every end gave before: the next method (the other
+  channel too for `CaptureOrder.FAILURE_MOVES_BOTH`) and a remembered refusal.
+- **A method that died after it worked is started again:** its helper died (Shizuku's or root's
+  restarted, the audio server did), and a new one usually works, while the next method down often
+  doesn't right then (the mixed "Shizuku or root" method was refused its recorder after the Shizuku
+  helper died, so the car went silent). The car sees the stream stop and start, as on a step down.
+  - **Limits** (`CaptureRestartLimiter`, one per method, pure with an injected clock): 3 restarts in
+    any 60 s, after 0.5 s, 1 s and 2 s. Past that the method is left as before: the next method,
+    and the refusal remembered.
+  - **Not held against the method:** such a death is neither added to the session's failed methods
+    nor stored in `Settings.captureRefusals`; the exhausted limit is both.
+  - **A forced method** restarts the same way. Past the limit it is `GiveUp`: left with no other to
+    take, so the driver gets the notice a refused forced method gives. Never another method.
+  - **One restart per method:** the split methods run both channels on one helper, so both report
+    `DIED`. The second report while a restart waits is `Wait`: its channel joins that restart. The
+    restart then starts the channels that ended and, for `FAILURE_MOVES_BOTH`, the other one too,
+    as a step down does. Teardown drops the waiting restart.
+  - The restart starts "what's best now" (`startAudio`), which is the same method unless it was
+    refused or lost what it needs during the wait. A consent change during the wait leaves the
+    waiting channel to the restart, and takes over a waiting screen-capture restart itself.
+  - **During the wait** (2 s at most) the channel has no stream. One that something else started
+    meanwhile (a new offer from the car, the video player giving the channel back) is not started
+    a second time; a method refused meanwhile takes its waiting channels to the next method at
+    once. The car audio screen keeps showing the method (no flicker to "none"), and a session that
+    ends then still pauses the music.
+  - **Known limits of these numbers:**
+    - A restart whose start is refused (the new helper isn't up after the delay) is a refusal like
+      any other: next method, remembered. The 1 s and 2 s delays are only reached when the
+      restarted capture starts and dies again. Whether the helper is always back within 0.5 s is
+      **to confirm on a phone**; if not, the table edit is "a refused restart attempt is a restart
+      candidate while the limiter allows".
+    - A method that dies less often than three times a minute never fills the window: it is
+      restarted for the whole session (a short gap each time) and never left.
 - **`hadWorked`** is "the source's `start()` succeeded in this session", from `onStarted`: the pump
   has no first-sound signal, and a capture of a silent phone reads silence, not nothing. It is kept
   per method, not per channel (a split method that started on the media channel has worked for a
   refusal on the guidance channel too), and for the whole session, a withdrawn capture consent
-  included. A capture that `DIED` had started, so there `hadWorked` is always true: it only tells
-  refusals apart. "Had worked before this attempt" or "gave sound" would need a new signal.
-- `Restart` and `GiveUp` are in the type but not returned; `forced` and `restartsAllowed` are passed
-  and not read yet. AARE's voice engine and the video player's stream have no capture method, so
-  their ends don't go through it.
+  included. "Had worked before this attempt" or "gave sound" would need a new signal.
+- **`DIED` implies `hadWorked`** (the capture that died had started, and `onStarted` reaches the
+  main thread first), so in the session every `DIED` is a restart candidate and `hadWorked` decides
+  nothing there. That is accepted: a source that starts and dies at once, every time, costs three
+  short restarts (3.5 s) before the step down, where it cost none. The table's `DIED` rows without
+  `hadWorked` keep the function total and step down at once.
+- Not covered: the car microphone for phone apps isn't bound again after its helper died (a later
+  step). AARE's voice engine and the video player's stream have no capture method, so their ends
+  don't go through `decide`.
 
 ## Root car audio over the helper's binder
 
