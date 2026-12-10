@@ -12,6 +12,7 @@ import net.prototux.aare.service.wirelessCarNotReady
 internal object WirelessRetry {
     /** Immediate redials after a head unit restarted its wireless setup mid-attempt, per connection. */
     const val RESTART_REDIALS = 2
+    /** The first wait; later ones are twice that. */
     const val RETRY_DELAY_MS = 10_000L
 
     /** What a failed attempt was, as far as the rules of [next] care. */
@@ -42,7 +43,7 @@ internal object WirelessRetry {
      * its causes.
      */
     fun classify(e: Throwable, changingWifi: Boolean): Failure {
-        val chain = generateSequence(e) { it.cause }.toList()
+        val chain = generateSequence(e) { it.cause }
         return Failure(
             carNotReady = wirelessCarNotReady(e, changingWifi),
             quickTry = e is WirelessException && e.quickTry,
@@ -68,6 +69,7 @@ internal object WirelessRetry {
         if (failure.setupRestarted && restartRedials < RESTART_REDIALS && !hasSession()) return Step.RedialCountingRestart
         val allowed = budget()
         if (failure.carNotReady && retryWhenNotReady && retries < allowed && !hasSession()) {
+            // The wait stops growing at the usual retry count, whatever the budget, as it always did.
             return Step.RetryAfter(RETRY_DELAY_MS * minOf(retries + 1, ProjectionService.WIRELESS_RETRIES), allowed)
         }
         return Step.GiveUp(failure.vpnBlocked)

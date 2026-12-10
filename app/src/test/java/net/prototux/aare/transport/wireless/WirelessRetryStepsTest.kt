@@ -9,12 +9,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What follows a failed wireless attempt: which ones are redialled at once, which wait, which end the series. */
-class WirelessRetryTest {
+class WirelessRetryStepsTest {
     private val hungUp = WirelessException("bootstrap failed", WirelessBootstrapException("hung up", whileNegotiating = true))
     private val quickTry = WirelessException("quick try", WirelessBootstrapException("silent", whileNegotiating = true), quickTry = true)
     private val restarted = WirelessException("server gone", WirelessBootstrapException("setup restarted", setupRestarted = true))
     private val restartedNotReady = WirelessException("server gone",
         WirelessBootstrapException("setup restarted", whileNegotiating = true, setupRestarted = true))
+    private val quickTryRestarted = WirelessException("quick try",
+        WirelessBootstrapException("setup restarted", whileNegotiating = true, setupRestarted = true), quickTry = true)
+    private val vpnNotReady = WirelessException("bootstrap failed",
+        WirelessBootstrapException("hung up", whileNegotiating = true, cause = WirelessVpnBlockedException(IOException("EPERM"))))
     private val vpn = WirelessException("can't reach the car", WirelessVpnBlockedException(IOException("EPERM")))
     private val other = WirelessException("lost the head unit's network")
 
@@ -43,6 +47,12 @@ class WirelessRetryTest {
             hasSession = { false }, budget = { error("not asked for a redial") })
         assertEquals(Step.RedialNow, step)
         assertTrue(series(quickTry).all { it == Step.RedialNow })
+    }
+
+    @Test fun aQuickTryThatAlsoRestartedItsSetupDoesNotSpendARestartRedial() {
+        val step = WirelessRetry.next(classify(quickTryRestarted), retries = 0, restartRedials = 0, retryWhenNotReady = true,
+            hasSession = { false }, budget = { 2 })
+        assertEquals(Step.RedialNow, step)
     }
 
     @Test fun aQuickTryOfACarThatWasReadyIsNotRedialled() {
@@ -83,6 +93,21 @@ class WirelessRetryTest {
         }
     }
 
+    @Test fun withASessionTheBudgetIsStillAsked() {
+        var asked = 0
+        val step = WirelessRetry.next(classify(hungUp), 0, 0, true, { true }, { asked++; 2 })
+        assertEquals(Step.GiveUp(vpnBlocked = false), step)
+        assertEquals(1, asked)
+    }
+
+    @Test fun theSessionIsNotLookedAtWhenNoRuleGetsToIt() {
+        val noSessionRead = { error("no rule reads the session here") }
+        assertEquals(Step.GiveUp(vpnBlocked = false), WirelessRetry.next(classify(other), 0, 0, true, noSessionRead, { 2 }))
+        // Out of restart redials and out of retries: both rules stop before the session.
+        assertEquals(Step.GiveUp(vpnBlocked = false),
+            WirelessRetry.next(classify(restartedNotReady), retries = 2, restartRedials = 2, retryWhenNotReady = true, noSessionRead, { 2 }))
+    }
+
     @Test fun theBudgetIsAskedOnceTheRedialsAreRuledOutEvenToGiveUp() {
         var asked = 0
         fun next(e: Throwable, restartRedials: Int = 0) =
@@ -96,6 +121,10 @@ class WirelessRetryTest {
     @Test fun aVpnInTheWayGivesUpSayingSo() {
         assertEquals(listOf(Step.GiveUp(vpnBlocked = true)), series(vpn))
         assertEquals(listOf(Step.GiveUp(vpnBlocked = false)), series(other))
+    }
+
+    @Test fun aVpnOnACarNotReadyIsRetriedFirstAndSaidAtTheEnd() {
+        assertEquals(listOf(Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2), Step.GiveUp(vpnBlocked = true)), series(vpnNotReady))
     }
 
     @Test fun flagsAreFoundOnNestedCauses() {
