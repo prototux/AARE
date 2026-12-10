@@ -776,6 +776,27 @@ left out of backups, and nobody notices until a phone is replaced.
   quotes the file. After an import the settings screen is rebuilt (`key` on a generation counter),
   so no card keeps showing, and on its next tap writing back, a value from before the import.
 
+## Hiding the car screen's bar behind a button (PR #154, 2026-12-10)
+
+An opt-in setting (`Settings.hideBar`, **off by default**) hides the bar (the rail, the dock, the
+classic bottom bar) behind a small round button over the content (`HiddenBar.kt`). Pressing it
+brings the bar back over the content for 4 s.
+
+- **Not while driving.** The bar only hides with no driving restrictions (parked, or Passenger
+  mode, `barHideable`): while driving, home, the voice button and the apps stay one tap away.
+  Nothing in the driving rules names the bar, so this is the cautious reading; lifting it is one
+  line in `barHideable`.
+- **The wait restarts on every touch in the bar, and the bar never hides while the knob's focus
+  is in it** (`barHidesAgain`). Brought back with the knob, the focus goes into the bar.
+- **The button is a full car touch target** (`LocalCarDimens.touchTarget`, `carClickable`) in its
+  own floating knob area, so a knob reaches and presses it. A long press and drag moves it (touch
+  only); the place is kept as fractions of the screen and reset when the bar changes side.
+- **The setting reaches the car through `CarUiState`** (`hideBar`, `barButtonPosition`, set by
+  `CarRuntime.applyScreenSettings`; the drag is saved through `CarActions.moveBarButton`), not by
+  reading `Settings` inside the composable.
+- **Backed up:** `hide_bar`, `bar_button_x` and `bar_button_y` are cosmetic, so they move with a
+  settings file like the other screen settings.
+
 ## Split screen: which app can take the second pane
 
 `CarAppConnection.surfaceAvailable` only ever has one surface owner per connection (an onSurfaceDestroyed before a new onSurfaceAvailable), and an app is never in both panes, so two *different* hosted Car App Library apps (two `CarAppConnection`s, two bound services, two surfaces) run side by side without sharing anything.
@@ -1491,24 +1512,3 @@ for the knob's focus to land on, so a car driven by a knob could not use them. O
   focus or the pane cancels any touch still down.
 - Not driven in a car yet: built against the head unit's input reports, not tried on a car whose
   knob tilts.
-
-## Hiding the car screen's bar behind a button (PR #154, 2026-12-10)
-
-An opt-in setting (`Settings.hideBar`, **off by default**) hides the bar (the rail, the dock, the
-classic bottom bar) behind a small round button over the content (`HiddenBar.kt`). Pressing it
-brings the bar back over the content for 4 s.
-
-- **Not while driving.** The bar only hides with no driving restrictions (parked, or Passenger
-  mode, `barHideable`): while driving, home, the voice button and the apps stay one tap away.
-  Nothing in the driving rules names the bar, so this is the cautious reading; lifting it is one
-  line in `barHideable`.
-- **The wait restarts on every touch in the bar, and the bar never hides while the knob's focus
-  is in it** (`barHidesAgain`). Brought back with the knob, the focus goes into the bar.
-- **The button is a full car touch target** (`LocalCarDimens.touchTarget`, `carClickable`) in its
-  own floating knob area, so a knob reaches and presses it. A long press and drag moves it (touch
-  only); the place is kept as fractions of the screen and reset when the bar changes side.
-- **The setting reaches the car through `CarUiState`** (`hideBar`, `barButtonPosition`, set by
-  `CarRuntime.applyScreenSettings`; the drag is saved through `CarActions.moveBarButton`), not by
-  reading `Settings` inside the composable.
-- **Backed up:** `hide_bar`, `bar_button_x` and `bar_button_y` are cosmetic, so they move with a
-  settings file like the other screen settings.
