@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The longer wireless retries stay with `changingWifi` screens; every other car keeps the usual ones. */
+/** The longer wireless retries and the Bluetooth checks stay with `changingWifi` screens; every other car keeps the usual ones. */
 class WirelessRetryTest {
     private val unreachable = WirelessException("nothing took the Bluetooth connection", IOException("refused"), serviceUnreachable = true)
     private val silent = WirelessException("bootstrap failed", WirelessBootstrapException("hung up", whileNegotiating = true))
@@ -34,5 +34,12 @@ class WirelessRetryTest {
     @Test fun aChangingWifiScreenGetsLongerOnlyWhileConnectedOverBluetooth() {
         assertEquals(ProjectionService.WIRELESS_RETRIES_WHILE_CONNECTED, wirelessRetryBudget(changingWifi = true) { true })
         assertEquals(ProjectionService.WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = true) { false })
+    }
+
+    @Test fun aReconnectEndsWithoutBluetoothOnlyForAChangingWifiScreen() {
+        assertTrue(reconnectEndsWithoutBluetooth(changingWifi = true) { false })
+        assertFalse(reconnectEndsWithoutBluetooth(changingWifi = true) { true })
+        // Adapters may drop Bluetooth once Wi-Fi is up and still reconnect: not even asked.
+        assertFalse(reconnectEndsWithoutBluetooth(changingWifi = false) { error("not asked for other cars") })
     }
 }

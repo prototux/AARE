@@ -444,6 +444,11 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
         }.getOrDefault(false)
 
+        /** [isConnected], or null when Android won't say (the hidden call is blocked or failed). */
+        fun connectedOrUnknown(device: BluetoothDevice): Boolean? = runCatching {
+            BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
+        }.getOrNull()
+
         internal fun hasAaUuid(uuids: Array<out ParcelUuid>?): Boolean =
             uuids.orEmpty().any { it.uuid == AA_UUID || it.uuid == AA_UUID_REVERSED }
 
