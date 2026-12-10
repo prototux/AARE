@@ -459,6 +459,9 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
     val latestStore by rememberUpdatedState(store)
     val appCtx = ctx.applicationContext
     fun pruneUnusedImages() {
+        // Layouts saved by a newer AARE read as empty here: their pictures are still in use, by
+        // the layouts we can't read. Keep them all (a downgrade must not lose them).
+        if (latestStore.fromNewerVersion) return
         val used = latestStore.imageIds()
         CoroutineScope(Dispatchers.IO).launch { CardImages.prune(appCtx, used) }
     }
