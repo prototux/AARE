@@ -86,6 +86,7 @@ import net.prototux.aare.audio.AudioPolicySource
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.audio.CaptureOrder
+import net.prototux.aare.audio.CaptureRecovery
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CarAudioOut
 import net.prototux.aare.audio.CarMicForApps
@@ -1311,6 +1312,11 @@ class CarSession(
 
     /** Capture methods that failed in this session: the next best one is used instead. */
     private val failedCapture = HashSet<CaptureMethod>()
+    /**
+     * Capture methods whose source has started in this session (main thread). Per method, not per
+     * channel, and kept when the capture consent is taken back.
+     */
+    private val workedCapture = HashSet<CaptureMethod>()
     /** Audio channels the car has set up (main thread): restarted when the capture consent changes. */
     private val readyAudio = HashSet<AudioChannel>()
     /** The method each running [CarAudioOut] uses (main thread). */
@@ -1418,7 +1424,7 @@ class CarSession(
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
-            holdThroughStalls = wireless && method != null, onFailed = {
+            holdThroughStalls = wireless && method != null, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -1427,13 +1433,20 @@ class CarSession(
                 audioMethods.remove(channel.streamType)
                 updatePhoneMute()
                 if (method == null) { DiagLog.add("car voice: the guidance stream stopped"); return@post }
+                val next = CaptureRecovery.decide(method, ended, hadWorked = method in workedCapture,
+                    forced = settings.forcedCaptureMethod != null, restartsAllowed = false)
+                // Everything below is NextMethod's; the two others aren't returned yet.
+                val moveOther = when (val action = next.action) {
+                    is CaptureRecovery.Action.NextMethod -> action.moveOther
+                    CaptureRecovery.Action.Restart, CaptureRecovery.Action.GiveUp -> false
+                }
                 DiagLog.add("car audio: ${method.label} failed, trying the next method")
                 failedCapture += method
-                captureFailed(method, source.failure)
+                if (next.rememberRefusal) captureFailed(method, source.failure)
                 startAudio(channel)
                 // Split capture gone: the other channel goes to the next method too (the mixed
                 // stream needs the media channel alone, or nav voice would play twice).
-                if (method in CaptureOrder.FAILURE_MOVES_BOTH) {
+                if (moveOther) {
                     audio.filter {
                         it.streamType != channel.streamType && isPrimary(it) && audioOuts.containsKey(it.streamType) &&
                             !(it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)
@@ -1444,7 +1457,7 @@ class CarSession(
                     }
                 }
             }
-        }, onStarted = { if (method != null) main.post { captureWorks(method) } })
+        }, onStarted = { if (method != null) main.post { workedCapture += method; captureWorks(method) } })
         audioOuts[channel.streamType] = out.also { it.start() }
         if (channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA) playerHasMedia = false
         updatePhoneMute()
@@ -1497,7 +1510,7 @@ class CarSession(
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
-        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = {
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false

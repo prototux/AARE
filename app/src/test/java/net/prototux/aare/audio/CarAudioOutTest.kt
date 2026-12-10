@@ -67,12 +67,14 @@ class CarAudioOutTest {
         private val steps: List<Step>,
         private val clock: AtomicLong,
         private val starts: Boolean = true,
+        /** Runs inside start(), ahead of its answer: a slow start. */
+        private val whileStarting: () -> Unit = {},
         private val before: (Int) -> Unit = {},
     ) : PcmSource {
         private var at = 0
         val played = CountDownLatch(1)
         val released = AtomicInteger()
-        override fun start() = starts
+        override fun start(): Boolean { whileStarting(); return starts }
         override fun read(buf: ByteArray, offset: Int, length: Int): Int {
             if (at == steps.size) { played.countDown(); Thread.sleep(1); return 0 }
             before(at)
@@ -90,7 +92,8 @@ class CarAudioOutTest {
         override fun release() { released.incrementAndGet() }
     }
 
-    private class Run(val sink: FakeSink, val focus: FakeFocus, val failures: AtomicInteger, val out: CarAudioOut)
+    private class Run(val sink: FakeSink, val focus: FakeFocus, val failures: AtomicInteger, val out: CarAudioOut,
+        val endings: List<CarAudioOut.Ended>)
 
     private fun run(
         steps: List<Step>,
@@ -105,15 +108,16 @@ class CarAudioOutTest {
         val clock = AtomicLong(100_000)
         val focus = FakeFocus(granted)
         val failures = AtomicInteger()
+        val endings = java.util.Collections.synchronizedList(mutableListOf<CarAudioOut.Ended>())
         val failed = CountDownLatch(1)
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
-        val out = CarAudioOut(source, sink, focus, onFailed = { failures.incrementAndGet(); failed.countDown() },
+        val out = CarAudioOut(source, sink, focus, onFailed = { endings += it; failures.incrementAndGet(); failed.countDown() },
             clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
         out.stop()
-        return Run(sink, focus, failures, out) to source
+        return Run(sink, focus, failures, out, endings) to source
     }
 
     private fun sounds(range: IntRange) = range.map { Sound(it) }
@@ -201,6 +205,7 @@ class CarAudioOutTest {
     @Test fun aCaptureThatEndsByItselfReportsAFailure() {
         val (r, source) = run(sounds(0..5) + End)
         assertEquals(1, r.failures.get())
+        assertEquals(listOf(CarAudioOut.Ended.DIED), r.endings)
         assertEquals(1, source.released.get())
         assertEquals(listOf(true, false), r.focus.requests)
     }
@@ -214,7 +219,41 @@ class CarAudioOutTest {
     @Test fun aCaptureThatCannotStartReportsAFailure() {
         val (r, source) = run(sounds(0..5), starts = false)
         assertEquals(1, r.failures.get())
+        assertEquals(listOf(CarAudioOut.Ended.REFUSED_AT_START), r.endings)
         assertEquals(1, source.released.get())
         assertTrue(r.sink.events.isEmpty())
+    }
+
+    /** A capture stopped while its thread is held in start() ([inStart]) or in a read, and what it reported once let go. */
+    private fun stoppedWhileBlocked(steps: List<Step>, starts: Boolean, inStart: Boolean): Pair<List<CarAudioOut.Ended>, ScriptedSource> {
+        val reached = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val captureThread = java.util.concurrent.atomic.AtomicReference<Thread>()
+        val block = { captureThread.set(Thread.currentThread()); reached.countDown(); stopped.await(5, TimeUnit.SECONDS); Unit }
+        val endings = java.util.Collections.synchronizedList(mutableListOf<CarAudioOut.Ended>())
+        val source = ScriptedSource(steps, AtomicLong(100_000), starts,
+            whileStarting = { if (inStart) block() }, before = { if (!inStart) block() })
+        val out = CarAudioOut(source, FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA), FakeFocus(true), onFailed = { endings += it })
+        out.start()
+        assertTrue("the capture thread got there", reached.await(5, TimeUnit.SECONDS))
+        // stop() gives up waiting for the thread after 500 ms: it is let go only afterwards.
+        out.stop()
+        stopped.countDown()
+        // Until the thread is done: a report would come after the source's release.
+        captureThread.get().join(5_000)
+        assertFalse("the capture thread ended", captureThread.get().isAlive)
+        return endings to source
+    }
+
+    @Test fun stoppingDuringAStartThatThenFailsReportsNothing() {
+        val (endings, source) = stoppedWhileBlocked(sounds(0..5), starts = false, inStart = true)
+        assertEquals(1, source.released.get())
+        assertTrue(endings.isEmpty())
+    }
+
+    @Test fun stoppingJustAsTheCaptureEndsReportsNothing() {
+        val (endings, source) = stoppedWhileBlocked(listOf(End), starts = true, inStart = false)
+        assertEquals(1, source.released.get())
+        assertTrue(endings.isEmpty())
     }
 }
