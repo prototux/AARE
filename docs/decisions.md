@@ -664,12 +664,52 @@ Shizuku running.
   and two displays at once, as it always had over root; before, the shared helper closed the first
   display when the second started. Android then moves the app's one task from one display to the
   other. Not checked on a phone.
-- Not covered yet: the same app closed and reopened at once (same key) can still lose its new
-  helper to the old screen's release. No slot or wait was added while release is synchronous; a
-  later step orders bind and release per key.
+- The same app closed and reopened at once (same key) could still lose its new helper to the old
+  screen's release: closed by the queue per key of the next section.
 - Tested in `HelperNameTest` (names legal, distinct, stable) and `HelperBindingTest`, where
   `FakeUserServices` plays Shizuku's one helper per tag. What Shizuku itself does with two tags of
   one service class is checked on a phone only.
+
+## Launched apps: the helper's calls leave the main thread
+
+A launched app's screen made its helper's calls itself: touches, the Back key, resizes and the
+stop of a release on the main thread, connect and start on a thread per surface. Each is a call
+into another process, so a slow or hung helper froze the car's interface. `launch/LaunchSession.kt`
+(not a composable) now owns the screen's `AppLauncher`: `StandaloneAppScreen`, `LaunchedAppSurface`
+and the assistant bar hold a session and no launcher, and every call (connect, start, resize,
+touch, key, view, keyboard, release) is queued and made on a worker, in the order asked.
+`LaunchState` still decides the steps; `ILaunchHost` is unchanged. No setting: the calls and their
+order per app are the ones of before.
+
+- One serial queue per helper key, for the whole process (`HelperQueues`), shared by every screen
+  of that key. A screen that closed has its stop and unbind done before the same app's next screen
+  binds, which closes the gap the section above left (A, B, A quickly: over Shizuku a late unbind
+  removed the new screen's helper). Two keys never wait for each other. Threads come from a cached
+  pool, one only while a helper has something to do.
+- A release is queued last: what was asked before it is done first, then `stop` (the focus
+  hand-back to the phone), then the unbind. What is asked after it is dropped; a place to open
+  still counts as lost and raises its notice. Leaving the screen returns before the helper has stopped.
+- A `stop` that does not answer is waited for 3 s, then the helper is unbound all the same, which
+  ends its process (and the stuck call with it). A connect is bounded as before (8 s). A `start`
+  that hangs is not bounded: it holds its key's queue, so that app's screen stays on "Starting"
+  when reopened, where before the main thread hung on the release behind it.
+- The steps of one start (connect, start, the stale-surface release) run as one piece of the
+  queue, as they did on their thread: nothing asked meanwhile comes between them.
+- Touches waiting for a busy helper are thinned by `TouchQueue`, a pure function: a MOVE replaces
+  the MOVE waiting just before it in the same gesture (same down time and pointer). DOWN, UP and
+  keys are never dropped and nothing changes place, so a key between two points keeps both. A
+  helper that keeps up gets every point.
+- A touch or key with no helper bound is dropped when it happens, as before, not kept for the
+  helper being bound: a tap on "Starting" must not land in the app seconds later. A resize, the
+  keyboard's place and a place to open are queued whatever the helper's state, and do nothing
+  without one when their turn comes.
+- The `Surface` made for each view callback is released once the next one was handed to the
+  helper (which has its own copy), on the worker so no waiting call still needs it. The last one
+  is left to the collector, as all of them were.
+- Tested in `TouchQueueTest` and `LaunchSessionTest` (fake transports, an executor the test
+  holds): order, stop before unbind, drops after release, a hung start, a hung stop, a reopen on
+  the same key with `FakeUserServices`. Not checked on a phone: the timing against a real helper,
+  and that releasing a replaced `Surface` leaves the display's picture alone.
 
 ## Car microphone for phone apps
 
