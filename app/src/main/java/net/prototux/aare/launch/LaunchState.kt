@@ -88,7 +88,7 @@ sealed interface LaunchEvent {
     /** [StartResult], back on the main thread ([LaunchEffect.Report]). */
     data class StartReported(val surface: Int, val id: Int) : LaunchEvent
     data object HelperDied : LaunchEvent
-    /** The surface leaves the screen for a drive ([on]), or comes (back) to it. */
+    /** The surface leaves the screen ([on]: for a drive, or with the screen, and [Disposed] follows), or comes (back) to it. */
     data class Driving(val on: Boolean) : LaunchEvent
     /** The driving restriction, which can be on with the app shown (a navigation app); sent again once started. */
     data class DrivingRestricted(val on: Boolean) : LaunchEvent
