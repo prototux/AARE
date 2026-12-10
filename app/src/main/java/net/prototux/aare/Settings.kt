@@ -348,10 +348,6 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putString("dashboard_layouts", v) }
 
     /**
-     * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
-     * Unset (before this switch existed): custom when a car already has a chosen layout.
-     */
-    /**
      * The layout switch shows a shelf of the layouts and tries each one on the dashboard (the default);
      * false switches straight to the next one and names it for a moment.
      */
@@ -364,6 +360,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_layout_button", false)
         set(v) = prefs.edit { putBoolean("dashboard_layout_button", v) }
 
+    /**
+     * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
+     * Unset (before this switch existed): custom when a car already has a chosen layout.
+     */
     var dashboardCustom: Boolean
         get() = if (prefs.contains("dashboard_custom")) prefs.getBoolean("dashboard_custom", false)
             else net.prototux.aare.ui.car.DashLayoutStore.fromJson(dashboardLayouts).hasActiveLayout()

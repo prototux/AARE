@@ -359,6 +359,18 @@ private fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, ar
 internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val settings: Boolean, val phone: Boolean = true)
 
 /**
+ * The side rail's height (inside its padding) that leaves room for the layout button: clock and
+ * bell 72, navigation and media 160, menu, layout button and mic 244.
+ */
+internal val LAYOUT_BUTTON_MIN_RAIL = 476.dp
+
+/**
+ * The bottom bar's width that leaves room for the layout button: its padding 32, microphone, menu
+ * and layout button 244, the status about 180, navigation and media 160, and their gaps.
+ */
+internal val LAYOUT_BUTTON_MIN_BAR = 720.dp
+
+/**
  * Fits the side rail to its [height] inside the padding. Everything takes about 614 dp (clock and
  * bell 72, phone status and weather 54, the four apps 328, menu and mic 160), so on shorter screens
  * the phone status and weather go first, then Settings (the launcher has it), then Phone on 480 dp
@@ -366,12 +378,6 @@ internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val s
  * wheel's call button open it). Dropping items rather than shrinking them keeps every button a full
  * touch target.
  */
-/**
- * The side rail's height (inside its padding) that leaves room for the layout button: clock and
- * bell 72, navigation and media 160, menu, layout button and mic 244.
- */
-internal val LAYOUT_BUTTON_MIN_RAIL = 476.dp
-
 internal fun sideRailFit(height: Dp) = SideRailFit(
     // A recent app only on tall screens: what an 800 dp screen leaves inside the padding.
     recentSlots = if (height >= 768.dp) 1 else 0,
@@ -455,8 +461,10 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             Modifier.fillMaxWidth().height(railSize).background(container).padding(horizontal = outerPadding).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The layout button only where navigation and media keep their room (a long press on Apps switches too).
+            val barLayouts: @Composable () -> Unit = { if (area.width >= LAYOUT_BUTTON_MIN_BAR) layouts() }
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {
-                if (state.driverOnRight) { menu(); layouts(); mic() } else { mic(); layouts(); menu() }
+                if (state.driverOnRight) { menu(); barLayouts(); mic() } else { mic(); barLayouts(); menu() }
             } }
             // On a tight bar the weather gives up its spot first; the clock and battery stay.
             val widgets = if (tightBar) railWidgets - RailWidget.WEATHER else railWidgets
@@ -708,7 +716,7 @@ internal fun Dashboard(
         var lastFocusedCard by remember { mutableStateOf<String?>(null) }
         var wasPreviewing by remember { mutableStateOf(false) }
         LaunchedEffect(previewing) {
-            if (wasPreviewing && !previewing && !state.editingLayout && state.screen == CarScreen.Dashboard && CarFocusVisibility.rotary && CarFocusVisibility.keyInput) {
+            if (wasPreviewing && !previewing && !state.editingLayout && state.screen == CarScreen.Dashboard && CarFocusVisibility.keyInput) {
                 withFrameNanos { }
                 if (!state.editingLayout && state.screen == CarScreen.Dashboard) {
                     val restored = lastFocusedCard?.let { cardFocus[it] }?.let { runCatching { it.requestFocus() }.getOrDefault(false) } == true

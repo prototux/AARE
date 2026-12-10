@@ -1,5 +1,8 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -258,6 +261,11 @@ internal fun BoxScope.DashLayoutShelf(state: CarUiState, actions: CarActions, wi
             onDispose { if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null }
         }
     }
+    // The cards behind are only a preview: a tap on them closes the shelf, the layout as it was
+    // (as the old picker's scrim did), rather than working a card.
+    if (open) Box(Modifier.matchParentSize().pointerInput(Unit) {
+        awaitEachGesture { awaitFirstDown().consume(); state.layoutPickerOpen = false }
+    })
     val (side, size) = dashShelfSize(widthDp, heightDp)
     AnimatedVisibility(
         open,
