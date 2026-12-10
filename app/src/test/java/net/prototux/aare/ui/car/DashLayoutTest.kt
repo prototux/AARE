@@ -1232,4 +1232,19 @@ class DashLayoutTest {
         // They use only cards this build knows.
         starters.forEach { l -> assertTrue(l.root.leaves().all { leaf -> DashCard.entries.any { it.id == leaf.cardId } }) }
     }
+
+    @Test
+    fun aCarWithLayoutsOfItsOwnKeepsThemInTheSwitch() {
+        // Saved before the ready-made layouts, none starred: the switch offers all of them.
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val own = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "Roadtrip", leaf), activate = false)
+            .saveLayout(car, NamedDashLayout("b", "Daily", leaf), activate = false)
+        val next = own.withStarterLayouts(car, starterDashLayouts("Commute", "Music first"))
+        assertEquals(listOf("a", "b"), next.forHeadUnit(car).layouts.map { it.id })
+        assertTrue(next.forHeadUnit(car).startersAdded) // settled: not added later either
+        val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp; dashLayouts = next }
+        assertEquals(listOf("a", "b"), state.pickableDashLayouts().map { it.id })
+    }
 }

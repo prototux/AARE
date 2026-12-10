@@ -137,19 +137,21 @@ internal data class DashLayoutStore(
         return known.copy(entries = known.entries + (key to current.copy(contentWidthDp = widthDp, contentHeightDp = heightDp)))
     }
 
-    /** Removes a remembered head unit entry and all of its saved layouts. */
     /**
      * Adds the ready-made layouts ([starterDashLayouts]) to [key], starred, once per head unit: the
-     * dashboard stays as it is (Automatic or the layout picked) until one is picked. Returns this
-     * store unchanged when they were added before, so the caller can skip saving.
+     * dashboard stays as it is (Automatic or the layout picked) until one is picked. A head unit
+     * that already has layouts of its own gets none: starred, they would push its unstarred ones
+     * out of the switch. Returns this store unchanged when that was settled before, so the caller
+     * can skip saving.
      */
     fun withStarterLayouts(key: HeadUnitKey, starters: List<NamedDashLayout>): DashLayoutStore {
         val current = entries[key] ?: return this
         if (current.startersAdded) return this
-        val missing = starters.filter { s -> current.layouts.none { it.id == s.id } }
-        return copy(entries = entries + (key to current.copy(layouts = current.layouts + missing, startersAdded = true)))
+        val added = if (current.layouts.isEmpty()) starters else emptyList()
+        return copy(entries = entries + (key to current.copy(layouts = current.layouts + added, startersAdded = true)))
     }
 
+    /** Removes a remembered head unit entry and all of its saved layouts. */
     fun forgetHeadUnit(key: HeadUnitKey): DashLayoutStore =
         if (key in entries) copy(entries = entries - key) else this
 
