@@ -1418,7 +1418,7 @@ class CarSession(
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
-            holdThroughStalls = wireless && method != null, onFailed = {
+            holdThroughStalls = wireless && method != null, onFailed = { _ ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -1497,7 +1497,7 @@ class CarSession(
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
-        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = {
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false

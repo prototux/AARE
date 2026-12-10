@@ -23,7 +23,8 @@ class CarAudioOut(
     private val focus: Focus,
     /** Silent messages sent ahead of each stream, at most (see [StartSilence]). */
     private val startSilence: Int = 0,
-    private val onFailed: () -> Unit = {},
+    /** The capture ended by itself, and how (on the audio thread); not called after [stop]. */
+    private val onFailed: (Ended) -> Unit = {},
     /** The source started (on the audio thread): its method works on this phone. */
     private val onStarted: () -> Unit = {},
     /** Silence that closes the car's stream: [SILENCE_MS], or [VOICE_ENGINE_SILENCE_MS] for AARE's own voice engine. */
@@ -37,6 +38,14 @@ class CarAudioOut(
      */
     private val holdThroughStalls: Boolean = false,
 ) {
+    /** How a capture ended by itself. */
+    enum class Ended {
+        /** The source's start() failed: it never gave any sound. */
+        REFUSED_AT_START,
+        /** The source started, then ended (its service or the audio server died). */
+        DIED,
+    }
+
     interface Focus {
         /** About to play (true) or done (false). */
         fun request(playing: Boolean)
@@ -122,7 +131,7 @@ class CarAudioOut(
             val wanted = running
             running = false
             source.release()
-            if (wanted) onFailed()
+            if (wanted) onFailed(Ended.REFUSED_AT_START)
             return
         }
         onStarted()
@@ -244,7 +253,7 @@ class CarAudioOut(
             queued.clear()
             if (!guidance) PcmTap.close(this)
             source.release()
-            if (died) onFailed()
+            if (died) onFailed(Ended.DIED)
         }
     }
 
