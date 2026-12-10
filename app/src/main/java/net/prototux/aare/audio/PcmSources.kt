@@ -102,12 +102,18 @@ object CaptureMethods {
      * gives it without asking: so it can be taken back with nothing to tap.
      */
     fun silentConsentWanted(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         val settings = Settings(context)
-        if (!settings.carAudio) return false
-        if (CaptureOrder.best(env(context, playbackConsent = true), forced = settings.forcedCaptureMethod) != CaptureMethod.PLAYBACK_CAPTURE) return false
-        return consentWithoutAsking(context)
+        return silentConsentWanted(
+            sdk = Build.VERSION.SDK_INT,
+            carAudio = settings.carAudio,
+            method = { CaptureOrder.best(env(context, playbackConsent = true), forced = settings.forcedCaptureMethod) },
+            withoutAsking = { consentWithoutAsking(context) },
+        )
     }
+
+    /** [silentConsentWanted]'s rule; [method] and [withoutAsking] are read only when needed. */
+    internal fun silentConsentWanted(sdk: Int, carAudio: Boolean, method: () -> CaptureMethod?, withoutAsking: () -> Boolean): Boolean =
+        sdk >= Build.VERSION_CODES.Q && carAudio && method() == CaptureMethod.PLAYBACK_CAPTURE && withoutAsking()
 
     /** The method to use now (see [CaptureOrder.best]), skipping [exclude] (methods that already failed). */
     fun best(context: Context, projection: MediaProjection?, exclude: Set<CaptureMethod> = emptySet()): CaptureMethod? =

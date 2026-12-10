@@ -25,25 +25,29 @@ class CaptureConsentActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
+        started = true
         val intent = Capability.SCREEN_CAPTURE.fixIntent(this) ?: return finish()
         consent.launch(intent)
     }
 
     companion object {
-        /** Once per process: a consent refused or lost stays for the user to give again. */
-        private var tried = false
+        /**
+         * It started, once per process: a consent refused or lost then stays for the user to give again.
+         * Set when it runs, not when it's asked for: Android may drop a start from the background
+         * without a word, and opening AARE must still try.
+         */
+        private var started = false
 
         /**
          * Takes the consent back if it's missing, car audio would use it, and Android gives it without
          * asking. [from]: why, for the log. Returns whether it was started.
          */
         fun takeBackIfSilent(context: Context, consentHeld: Boolean, from: String): Boolean {
-            if (tried || consentHeld || !CaptureMethods.silentConsentWanted(context)) return false
-            tried = true
+            if (started || consentHeld || !CaptureMethods.silentConsentWanted(context)) return false
             DiagLog.add("car audio: Android gives the screen-capture consent without asking, taking it back ($from)")
             return runCatching {
                 context.startActivity(Intent(context, CaptureConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { DiagLog.add("car audio: couldn't take the consent back (${it.message}); opening AARE does") ; tried = false }.isSuccess
+            }.onFailure { DiagLog.add("car audio: couldn't take the consent back (${it.message}); opening AARE does") }.isSuccess
         }
     }
 }
