@@ -22,18 +22,24 @@ internal data class CaptureDecision(
  *
  * When recording and screenshots are both off, [onFrame] returns [CaptureDecision.IDLE] without
  * allocating. Starting recording mid-stream asks for a key frame once and waits for it before
- * writing samples; if the background recorder queue overflows ([onRecordDropped]), delta frames
- * are skipped until the next key frame cleanly resyncs the MP4.
+ * writing samples. If the background recorder queue overflows ([onRecordDropped]), delta frames
+ * are skipped until the encoder's next natural key frame (no forced key frames on the car stream).
+ * If the recorder fails permanently ([onRecordFailed]), recording halts until the switch is turned
+ * off and back on.
  */
 internal class CaptureStreamState {
     var recorderActive: Boolean = false
+        private set
+    var recordFailed: Boolean = false
         private set
     private var awaitingRecordKeyFrame: Boolean = false
     private var recordKeyRequested: Boolean = false
     private var shotKeyRequested: Boolean = false
 
     fun onFrame(recordingWanted: Boolean, screenshotWanted: Boolean, keyFrame: Boolean): CaptureDecision {
-        if (!recordingWanted && !recorderActive && !screenshotWanted) {
+        if (!recordingWanted && recordFailed) recordFailed = false
+        val effectiveRecord = recordingWanted && !recordFailed
+        if (!effectiveRecord && !recorderActive && !screenshotWanted) {
             shotKeyRequested = false
             return CaptureDecision.IDLE
         }
@@ -43,12 +49,12 @@ internal class CaptureStreamState {
         var captureScreenshot = false
         var requestKeyFrame = false
 
-        if (!recordingWanted && recorderActive) {
+        if (!effectiveRecord && recorderActive) {
             recorderActive = false
             awaitingRecordKeyFrame = false
             recordKeyRequested = false
             stopRecorder = true
-        } else if (recordingWanted && !recorderActive) {
+        } else if (effectiveRecord && !recorderActive) {
             recorderActive = true
             awaitingRecordKeyFrame = true
             recordKeyRequested = false
@@ -89,20 +95,32 @@ internal class CaptureStreamState {
         )
     }
 
-    /** Recorder dropped a frame (queue full or output format not ready yet): wait for the next key frame. */
+    /**
+     * Recorder transiently dropped a frame (queue full or output format not ready yet): wait for
+     * the encoder's natural key frame instead of forcing extra key frames on the car stream.
+     */
     fun onRecordDropped() {
         if (recorderActive) {
             awaitingRecordKeyFrame = true
-            recordKeyRequested = false
+            recordKeyRequested = true
         }
     }
 
-    /** Recording switched off out-of-band (e.g. static car screen): clears recording state so a rapid re-toggle starts a fresh file. */
+    /** Recorder failed permanently (unsupported codec, disk full, muxer error): stop retrying until reset. */
+    fun onRecordFailed() {
+        recorderActive = false
+        awaitingRecordKeyFrame = false
+        recordKeyRequested = false
+        recordFailed = true
+    }
+
+    /** Recording switched off out-of-band (e.g. static car screen): clears recording and failure state so a re-toggle starts fresh. */
     fun onStopRequested(): Boolean {
         val wasActive = recorderActive
         recorderActive = false
         awaitingRecordKeyFrame = false
         recordKeyRequested = false
+        recordFailed = false
         return wasActive
     }
 
@@ -119,7 +137,8 @@ internal class CaptureStreamState {
  * untouched and, when recording or a screenshot is requested, hands a private copy to
  * [CarScreenRecorder] / [CarScreenshot] off the encoder thread.
  *
- * When recording and screenshots are off, [onFrame] does no copies, allocations, or locking.
+ * When recording and screenshots are off (or after a permanent recorder failure), [onFrame] does
+ * no copies, allocations, or locking.
  */
 internal class CarScreenCaptureSink(
     private val context: Context,
@@ -137,6 +156,7 @@ internal class CarScreenCaptureSink(
     private var recorder: CarScreenRecorder? = null
     private var loggedDrop = false
     @Volatile private var recorderActiveFlag = false
+    @Volatile private var recordFailedFlag = false
     @Volatile private var closed = false
     @Volatile private var lastConfig: ByteArray? = null
     @Volatile private var outputFormat: MediaFormat? = null
@@ -149,7 +169,7 @@ internal class CarScreenCaptureSink(
     /**
      * Called when the user flips "Record the car screen" mid-session (any thread): turning it on
      * requests a key frame so the MP4 begins immediately; turning it off finishes the current file
-     * even on a static car screen.
+     * even on a static car screen (and clears any prior failure so a retry can start fresh).
      */
     fun onRecordingSettingChanged(enabled: Boolean) {
         if (closed) return
@@ -159,6 +179,7 @@ internal class CarScreenCaptureSink(
             val active = synchronized(lock) {
                 state.onStopRequested()
                 recorderActiveFlag = false
+                recordFailedFlag = false
                 loggedDrop = false
                 val r = recorder
                 recorder = null
@@ -175,6 +196,7 @@ internal class CarScreenCaptureSink(
             closed = true
             state.onClose()
             recorderActiveFlag = false
+            recordFailedFlag = false
             loggedDrop = false
             val r = recorder
             recorder = null
@@ -196,7 +218,8 @@ internal class CarScreenCaptureSink(
     override fun onFrame(data: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean) {
         val recWanted = !closed && isRecordingWanted()
         val shotWanted = !closed && CarScreenshot.wanted
-        if (!recWanted && !recorderActiveFlag && !shotWanted) {
+        // Off (false == false) or permanently failed while switch is still on (true == true): zero-work fast path.
+        if (recWanted == recordFailedFlag && !recorderActiveFlag && !shotWanted) {
             upstream.onFrame(data, offset, length, ptsUs, keyFrame)
             return
         }
@@ -207,6 +230,7 @@ internal class CarScreenCaptureSink(
             if (closed) return@synchronized CaptureDecision.IDLE
             val d = state.onFrame(isRecordingWanted(), CarScreenshot.wanted, keyFrame)
             recorderActiveFlag = state.recorderActive
+            recordFailedFlag = state.recordFailed
             if (d.stopRecorder) {
                 stoppedRecorder = recorder
                 recorder = null
@@ -214,9 +238,8 @@ internal class CarScreenCaptureSink(
             }
             if (d.startRecorder) {
                 loggedDrop = false
-                recorder = newRecorder()
             }
-            if (d.recordFrame) activeRecorder = recorder
+            if (d.recordFrame && !d.startRecorder) activeRecorder = recorder
             d
         }
 
@@ -229,20 +252,51 @@ internal class CarScreenCaptureSink(
 
         stoppedRecorder?.stop()
 
+        if (decision.startRecorder) {
+            val created = newRecorder()
+            val keep = synchronized(lock) {
+                if (!closed && state.recorderActive && recorder == null) {
+                    recorder = created
+                    true
+                } else false
+            }
+            if (keep) {
+                activeRecorder = created
+            } else {
+                created.stop()
+            }
+        }
+
         if (decision.recordFrame && copy != null) {
             val fmt = outputFormat
             val rec = activeRecorder
-            val queued = rec != null && rec.enqueue(copy, ptsUs, keyFrame, fmt)
-            if (!queued && rec != null) {
-                val shouldLog = synchronized(lock) {
-                    if (recorder === rec) {
-                        state.onRecordDropped()
-                        val first = fmt != null && !loggedDrop
-                        if (first) loggedDrop = true
-                        first
-                    } else false
+            val result = rec?.enqueue(copy, ptsUs, keyFrame, fmt) ?: CarScreenRecorder.EnqueueResult.DROPPED
+            when (result) {
+                CarScreenRecorder.EnqueueResult.QUEUED -> Unit
+                CarScreenRecorder.EnqueueResult.DROPPED -> if (rec != null) {
+                    val shouldLog = synchronized(lock) {
+                        if (recorder === rec) {
+                            state.onRecordDropped()
+                            val first = fmt != null && !loggedDrop
+                            if (first) loggedDrop = true
+                            first
+                        } else false
+                    }
+                    if (shouldLog) DiagLog.add("car screen recording: storage busy, waiting for next key frame")
                 }
-                if (shouldLog) DiagLog.add("car screen recording: storage busy, waiting for next key frame")
+                CarScreenRecorder.EnqueueResult.FAILED -> if (rec != null) {
+                    val failedRec = synchronized(lock) {
+                        if (recorder === rec) {
+                            state.onRecordFailed()
+                            recorderActiveFlag = false
+                            recordFailedFlag = true
+                            loggedDrop = false
+                            recorder = null
+                            rec
+                        } else null
+                    }
+                    failedRec?.stop()
+                }
             }
         }
         if (decision.captureScreenshot && copy != null) {

@@ -18,14 +18,14 @@ import kotlin.concurrent.thread
  * (Android/data/net.prototux.aare/files/Movies, no permission needed), then moves it to
  * [CaptureFolder] when one is picked.
  *
- * All [MediaMuxer] work and disk I/O run on a dedicated background thread fed by a bounded
- * non-blocking queue: [enqueue] never blocks the video encoder callback, so a slow flash write can
- * drop frames from the recording without delaying or dropping frames to the car.
+ * All storage lookups, [MediaMuxer] work, and disk I/O run on a dedicated background thread fed by
+ * a bounded non-blocking queue: [enqueue] never blocks the video encoder callback, so a slow flash
+ * write can drop frames from the recording without delaying or dropping frames to the car.
  */
 internal class CarScreenRecorder(context: Context) {
+    enum class EnqueueResult { QUEUED, DROPPED, FAILED }
+
     private val app = context.applicationContext
-    private val file: File = File(app.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: app.filesDir,
-        captureFileName("mp4"))
 
     private sealed interface Event {
         class Frame(val bytes: ByteArray, val ptsUs: Long, val keyFrame: Boolean, val format: MediaFormat) : Event
@@ -39,6 +39,7 @@ internal class CarScreenRecorder(context: Context) {
     private val failed = AtomicBoolean(false)
 
     // Owned exclusively by the writer thread.
+    private var file: File? = null
     private var muxer: MediaMuxer? = null
     private var track = -1
     private var firstUs = -1L
@@ -47,18 +48,24 @@ internal class CarScreenRecorder(context: Context) {
     private val worker = thread(name = "aare-recording", start = true) { runWriter() }
 
     /**
-     * Queues one encoded access unit for writing; non-blocking. Returns false if the recorder has
-     * stopped/failed or the queue is full (caller should wait for the next key frame to resync).
+     * Queues one encoded access unit for writing; non-blocking.
+     * - [EnqueueResult.QUEUED]: accepted for background writing.
+     * - [EnqueueResult.FAILED]: permanent failure (unsupported codec, disk full, muxer error).
+     * - [EnqueueResult.DROPPED]: transient drop (queue full, format not ready yet, or already stopped).
      */
-    fun enqueue(bytes: ByteArray, ptsUs: Long, keyFrame: Boolean, format: MediaFormat?): Boolean {
-        if (format == null || stopped.get() || failed.get()) return false
+    fun enqueue(bytes: ByteArray, ptsUs: Long, keyFrame: Boolean, format: MediaFormat?): EnqueueResult {
+        if (failed.get()) return EnqueueResult.FAILED
+        if (format == null || stopped.get()) return EnqueueResult.DROPPED
         if (queuedFrames.incrementAndGet() > MAX_QUEUED_FRAMES) {
             queuedFrames.decrementAndGet()
-            return false
+            return EnqueueResult.DROPPED
         }
         val accepted = queue.offer(Event.Frame(bytes, ptsUs, keyFrame, format))
-        if (!accepted) queuedFrames.decrementAndGet()
-        return accepted
+        if (!accepted) {
+            queuedFrames.decrementAndGet()
+            return EnqueueResult.DROPPED
+        }
+        return EnqueueResult.QUEUED
     }
 
     /** Finishes and delivers the MP4 asynchronously on the writer thread. Idempotent, non-blocking. */
@@ -71,7 +78,8 @@ internal class CarScreenRecorder(context: Context) {
     private fun runWriter() {
         try {
             while (true) {
-                when (val ev = queue.take()) {
+                val ev: Event = queue.take()
+                when (ev) {
                     is Event.Frame -> {
                         queuedFrames.decrementAndGet()
                         if (!failed.get()) writeFrame(ev)
@@ -92,13 +100,15 @@ internal class CarScreenRecorder(context: Context) {
         if (muxer != null || failed.get()) return
         var m: MediaMuxer? = null
         runCatching {
-            file.parentFile?.mkdirs()
-            val created = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val out = File(app.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: app.filesDir, captureFileName("mp4"))
+            file = out
+            out.parentFile?.mkdirs()
+            val created = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             m = created // before addTrack/start, so a failure there still releases it
             track = created.addTrack(format)
             created.start()
             muxer = created
-            DiagLog.add("car screen recording: ${file.name}")
+            DiagLog.add("car screen recording: ${out.name}")
         }.onFailure {
             // An MP4 can't take every codec the car may ask for (VP9 on older phones, for one).
             m?.let { runCatching { it.release() } }
@@ -137,15 +147,16 @@ internal class CarScreenRecorder(context: Context) {
             return
         }
         if (failed.get()) return
-        val sizeKb = file.length() / 1024
-        DiagLog.add("car screen recording saved: ${CaptureFolder.deliver(app, file, "video/mp4")} ($sizeKb KB)")
+        val out = file ?: return
+        val sizeKb = out.length() / 1024
+        DiagLog.add("car screen recording saved: ${CaptureFolder.deliver(app, out, "video/mp4")} ($sizeKb KB)")
     }
 
     private fun fail(why: String) {
         if (failed.getAndSet(true)) return
         DiagLog.add("car screen recording $why")
         muxer?.let { m -> muxer = null; runCatching { m.release() } }
-        file.delete() // empty or unfinished: it wouldn't play
+        file?.delete() // empty or unfinished: it wouldn't play
     }
 
     companion object {

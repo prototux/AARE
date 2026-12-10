@@ -105,20 +105,51 @@ class CarCaptureTest {
     }
 
     @Test
-    fun recordingResyncsOnKeyFrameAfterDrop() {
+    fun recordingResyncsOnNaturalKeyFrameAfterDropWithoutForcingKeyFrames() {
         val state = CaptureStreamState()
         assertEquals(CaptureDecision(startRecorder = true, recordFrame = true),
             state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = true))
         state.onRecordDropped()
 
-        // Delta after drop asks for key frame once and skips corrupted delta.
-        assertEquals(CaptureDecision(requestKeyFrame = true),
+        // Deltas after a drop wait for the encoder's natural key frame and never force key frames on the car stream.
+        assertEquals(CaptureDecision(),
             state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = false))
         assertEquals(CaptureDecision(),
             state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = false))
 
-        // Next key frame resumes writing.
+        // Natural key frame arrives and resumes writing; a repeated drop still never forces key frames.
         assertEquals(CaptureDecision(recordFrame = true),
+            state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = true))
+        state.onRecordDropped()
+        assertEquals(CaptureDecision(),
+            state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = false))
+    }
+
+    @Test
+    fun failedRecorderHaltsRecordingUntilSwitchIsReset() {
+        val state = CaptureStreamState()
+        assertEquals(CaptureDecision(startRecorder = true, recordFrame = true),
+            state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = true))
+
+        state.onRecordFailed()
+        assertFalse(state.recorderActive)
+        assertTrue(state.recordFailed)
+
+        // While the switch stays on, no retries, no copies, and no forced key frames.
+        assertSame(CaptureDecision.IDLE,
+            state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = false))
+        assertSame(CaptureDecision.IDLE,
+            state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = true))
+
+        // Screenshots still work independently while recording is in the failed state.
+        assertEquals(CaptureDecision(captureScreenshot = true),
+            state.onFrame(recordingWanted = true, screenshotWanted = true, keyFrame = true))
+
+        // Turning the switch off clears the failure so turning it back on starts a fresh recording.
+        assertSame(CaptureDecision.IDLE,
+            state.onFrame(recordingWanted = false, screenshotWanted = false, keyFrame = false))
+        assertFalse(state.recordFailed)
+        assertEquals(CaptureDecision(startRecorder = true, recordFrame = true),
             state.onFrame(recordingWanted = true, screenshotWanted = false, keyFrame = true))
     }
 
