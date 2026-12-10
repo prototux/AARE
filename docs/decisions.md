@@ -1866,6 +1866,28 @@ binding handed out, so the service is the generation token.
   the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
 - Not verified on a phone: the Shizuku rebind after a real helper death.
 
+## Wireless connect: what follows a failed attempt is one pure rule
+
+The catch block of `connectWireless` decided inline what to do after a failed attempt. The rules
+are now `transport/wireless/WirelessRetry` (pure, JVM-tested): `classify` reads the failure once,
+`next` returns the step, and the service only runs it. Nothing changes in what the driver or the
+log sees.
+
+- **The rules, in order:** an adapter's quick first try is redialled at once and counts for
+  nothing; a head unit that restarted its setup is redialled at once, twice per series, then falls
+  through to the next rule; a car that isn't ready yet waits 10 s, then 20 s each time, up to the
+  budget; anything else ends the series, with the VPN text when a VPN was in the way and the raw
+  reason otherwise. With a session already there, nothing is retried.
+- **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
+  in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
+  two redials are ruled out, and then even when the series ends; the session is looked at only by
+  the rule that needs it. Both are passed as functions for that reason. A reconnect
+  (`retryWhenNotReady = false`) keeps the two immediate redials and only loses the waits.
+- **Stays in the service:** the pre-checks, the one connector per series, the counters, the status
+  and log lines, the wait itself and the look at the session after it, and the reconnect job with
+  its own budget (`WirelessReconnect`).
+- `wirelessCarNotReady` and the retry counts stay in `ProjectionService.kt`, where their tests are.
+
 ## Now playing visualizer: a tap on what the car plays, parked only
 
 - **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
