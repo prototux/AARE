@@ -784,7 +784,6 @@
     <string name="notif_navigation_no_app_text">차량에 내비게이션 앱이 없어요</string>
     <string name="notif_assistant_title">어시스턴트</string>
     <string name="notif_assistant_choose_text">휴대전화의 AARE 설정에서 음성 어시스턴트를 선택하세요</string>
-    <string name="notif_assistant_no_car_screen">%1$s은(는) 차량 화면을 지원하지 않아 휴대전화에서 열렸어요</string>
     <string name="notif_assistant_cant_open">%1$s을(를) 열 수 없어요. AARE 설정에서 다른 어시스턴트를 선택하세요</string>
     <string name="notif_parked_only_title">운전 중에는 사용할 수 없어요</string>
     <string name="notif_parked_only_text">정차 후 사용하세요</string>

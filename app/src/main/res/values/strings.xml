@@ -789,7 +789,6 @@
     <string name="notif_navigation_no_app_text">No navigation app in the car</string>
     <string name="notif_assistant_title">Assistant</string>
     <string name="notif_assistant_choose_text">Choose a voice assistant in AARE\'s settings on the phone</string>
-    <string name="notif_assistant_no_car_screen">%1$s has no car screen: it opened on the phone</string>
     <string name="notif_assistant_open_aare_once">%1$s can\'t open on the phone while AARE is in the background: open AARE once on the phone</string>
     <string name="notif_assistant_cant_open">%1$s can\'t be opened. Choose another assistant in AARE\'s settings</string>
     <string name="notif_parked_only_title">Not available while driving</string>
@@ -910,6 +909,8 @@
 
     <string name="assistant_mic_label">Assistant</string>
     <string name="assistant_listening">Listening…</string>
+    <string name="assistant_speaking">Speaking…</string>
+    <string name="assistant_on_phone">On the phone</string>
 
     <!-- phone: car phone screen (recents, contacts, keypad) -->
     <string name="phone_tab_recents">Recents</string>

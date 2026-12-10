@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
+import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.AareTheme
 
@@ -144,12 +145,14 @@ class CarUiState {
     var assistantAppId by mutableStateOf<String?>(null)
     /** A phone assistant without a car app, opened on the car screen through the launcher (see [assistantAppId]). */
     var assistantStandalonePkg by mutableStateOf<String?>(null)
+    /** A phone assistant without a car app, opened on the phone, running as a session (its bar), or null. */
+    var phoneAssistant by mutableStateOf<PhoneAssistantShown?>(null)
     /** How the assistant is stopped (Settings.ASSISTANT_STOP_*). */
     var assistantStopStyle by mutableStateOf(Settings.ASSISTANT_STOP_VOICE_BUTTON)
     /** The voice button is a stop button now: the assistant is on, and that's the chosen way to stop it. */
     val voiceButtonIsStop: Boolean
         get() = assistantStopStyle == Settings.ASSISTANT_STOP_VOICE_BUTTON &&
-            (listening || assistantAppId != null || assistantStandalonePkg != null)
+            (listening || assistantAppId != null || assistantStandalonePkg != null || phoneAssistant != null)
     /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
     var phoneGuidance by mutableStateOf<PhoneGuidance?>(null)
     /** Right-hand drive: the rail goes to the right, next to the driver. */

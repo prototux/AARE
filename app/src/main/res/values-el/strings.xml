@@ -785,7 +785,6 @@
     <string name="notif_navigation_no_app_text">Δεν υπάρχει εφαρμογή πλοήγησης στο αυτοκίνητο</string>
     <string name="notif_assistant_title">Βοηθός</string>
     <string name="notif_assistant_choose_text">Επιλέξτε φωνητικό βοηθό στις ρυθμίσεις του AARE στο τηλέφωνο</string>
-    <string name="notif_assistant_no_car_screen">Το %1$s δεν έχει οθόνη αυτοκινήτου: άνοιξε στο τηλέφωνο</string>
     <string name="notif_assistant_cant_open">Το %1$s δεν μπορεί να ανοιχτεί. Επιλέξτε άλλον βοηθό στις ρυθμίσεις του AARE</string>
     <string name="notif_parked_only_title">Μη διαθέσιμο κατά την οδήγηση</string>
     <string name="notif_parked_only_text">Σταματήστε για να το χρησιμοποιήσετε</string>

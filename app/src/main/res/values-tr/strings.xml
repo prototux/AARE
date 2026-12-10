@@ -785,7 +785,6 @@
     <string name="notif_navigation_no_app_text">Arabada navigasyon uygulaması yok</string>
     <string name="notif_assistant_title">Asistan</string>
     <string name="notif_assistant_choose_text">Telefondaki AARE ayarlarında bir sesli asistan seçin</string>
-    <string name="notif_assistant_no_car_screen">%1$s için araç ekranı yok: telefonda açıldı</string>
     <string name="notif_assistant_cant_open">%1$s açılamıyor. AARE ayarlarında başka bir asistan seçin</string>
     <string name="notif_parked_only_title">Sürüş sırasında kullanılamaz</string>
     <string name="notif_parked_only_text">Kullanmak için park edin</string>
