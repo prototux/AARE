@@ -412,6 +412,10 @@ class CarSession(
             ?: inputServices.firstOrNull(::realTouch)
             ?: inputServices.firstOrNull()
         val hasTouch = mainInput?.let(::realTouch) == true
+        // A car that lists the rotary controller has a knob before its first turn (the layout switch's hold).
+        val listsKnob = mainInput?.inputSourceService?.keycodesSupportedList?.contains(KeyInjector.KEYCODE_ROTARY_CONTROLLER) == true
+        main.post { carListsKnob = listsKnob }
+        DiagLog.add("input: the car ${if (listsKnob) "lists" else "doesn't list"} a rotary controller")
         main.post { runtime.touchscreen = hasTouch; net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = hasTouch }
         mainInput?.let { s ->
             InputChannel(s, inputListener).also { ch ->
@@ -1188,11 +1192,17 @@ class CarSession(
         }
     }
 
+    /**
+     * The car lists a rotary controller among its keys (main thread). The knob's first turn sets
+     * CarFocusVisibility.rotary; this lets a hold work before it, e.g. a press on the map card first thing.
+     */
+    private var carListsKnob = false
+
     /** The knob's press on the dashboard: a long one is the layout switch (knob cars only, so D-pad cars keep theirs). */
     private val dashboardKnobPress = DashboardKnobPress(
         active = {
             val ui = runtime.ui
-            net.prototux.aare.ui.car.CarFocusVisibility.rotary && ui.screen == CarScreen.Dashboard && ui.canPickDashLayout() && CarKnobCapture.handler == null
+            (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard && ui.canPickDashLayout() && CarKnobCapture.handler == null
         },
         onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },
         pass = { dispatchCarKey(it) },
