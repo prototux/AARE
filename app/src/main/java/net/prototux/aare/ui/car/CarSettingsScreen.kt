@@ -6,6 +6,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -42,7 +44,15 @@ import net.prototux.aare.ui.theme.LocalCarDimens
  * stays in AARE on the phone.
  */
 @Composable
-internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
+internal fun CarSettingsScreen(
+    settings: Settings,
+    modifier: Modifier,
+    /** The layout editor can open now: parked (or Passenger mode), and the car's screen is known. */
+    layoutEditorAllowed: Boolean = false,
+    /** The Personalize layout row shows at all: not in the Classic look, which has no dashboard. */
+    layoutEditorShown: Boolean = true,
+    onPersonalizeLayout: () -> Unit = {},
+) {
     var theme by remember { mutableStateOf(settings.carTheme) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var themeId by remember { mutableStateOf(settings.carThemeId) }
@@ -95,6 +105,20 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
                 agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
             }
         }
+        if (layoutEditorShown) item {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget)
+                    .carClickable(RoundedCornerShape(16.dp), enabled = layoutEditorAllowed, onClick = onPersonalizeLayout),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.dash_layout_personalize), style = MaterialTheme.typography.titleMedium,
+                        color = if (layoutEditorAllowed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(if (layoutEditorAllowed) R.string.dash_layout_personalize_hint else R.string.dash_layout_personalize_parked),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         item { SwitchRow(stringResource(R.string.setup_switch_passenger), passenger) { passenger = it; settings.ignoreDriving = it } }
         item { SwitchRow(stringResource(R.string.setup_switch_message_notifications), banners) { banners = it; settings.messageBanners = it } }
         item { SwitchRow(stringResource(R.string.msg_toggle_read_aloud_title), aloud) { aloud = it; settings.readMessagesAloud = it } }
@@ -106,7 +130,7 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
 private fun Choice(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     Column {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             options.forEach { (value, label) -> Pill(label, selected = value == selected, onClick = { onSelect(value) }) }
         }

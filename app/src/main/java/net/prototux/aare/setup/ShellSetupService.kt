@@ -5,11 +5,13 @@ import android.content.Context
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
+import android.os.Parcel
 import android.util.Log
-import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.notify.CarNotificationListener
+import net.prototux.aare.privileged.HelperCaller
+import net.prototux.aare.privileged.runFixed
 
 /**
  * Runs AARE's setup commands in a process that Shizuku starts with adb (shell) rights: granting
@@ -18,11 +20,20 @@ import net.prototux.aare.notify.CarNotificationListener
  * takes a command line.
  */
 class ShellSetupService : IShellSetup.Stub {
-    constructor()
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
 
-    /** Shizuku passes a Context when the service has this constructor. */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(context: Context?)
+    constructor() : this(null)
+
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) {
+        appUid = HelperCaller.ofShizuku(context)
+    }
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
+    }
 
     override fun grantPermission(permission: String): Bundle {
         val user = callerUser()
@@ -47,12 +58,13 @@ class ShellSetupService : IShellSetup.Stub {
     /** Runs [argv] as this process (no shell in between), waits for it, and logs what it said. */
     private fun run(argv: List<String>): Bundle {
         val line = argv.joinToString(" ")
-        val (exit, output) = runCatching {
-            val p = ProcessBuilder(argv).redirectErrorStream(true).start()
-            // Read before waiting: a full pipe would stall the command.
-            val out = p.inputStream.bufferedReader().use { it.readText() }.take(MAX_OUTPUT).trim()
-            if (!p.waitFor(TIMEOUT_S, TimeUnit.SECONDS)) { p.destroy(); -1 to "timed out" } else p.exitValue() to out
-        }.getOrElse { -1 to (it.message ?: it.toString()) }
+        val r = runFixed(argv, TIMEOUT_MS, MAX_OUTPUT)
+        val exit = r.exit ?: -1
+        val output = when {
+            r.startFailure != null -> r.startFailure.message ?: r.startFailure.toString()
+            r.timedOut -> "timed out"
+            else -> r.output
+        }
         Log.i(TAG, "$line -> $exit${if (output.isNotEmpty()) ": $output" else ""}")
         return result(line, exit, output)
     }
@@ -65,7 +77,7 @@ class ShellSetupService : IShellSetup.Stub {
 
     companion object {
         private const val TAG = "AareShellSetup"
-        private const val TIMEOUT_S = 15L
+        private const val TIMEOUT_MS = 15_000L
         private const val MAX_OUTPUT = 2000
         const val KEY_COMMAND = "command"
         const val KEY_EXIT = "exit"

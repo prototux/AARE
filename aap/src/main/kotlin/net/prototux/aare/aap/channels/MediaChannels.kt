@@ -319,6 +319,8 @@ class VideoChannel(
     val codec: MediaCodecType = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP,
     /** Allow drop overflow mode on this head unit (see [dropsOverflow]); off by default. */
     private val allowDropOverflow: Boolean = false,
+    /** How long a UI config reply waits for a frame; tests on slow machines give it longer. */
+    private val uiReplyWaitMs: Long = UI_REPLY_WAIT_MS,
     /**
      * START the stream only once the head unit gives the projection focus, not as soon as it sends
      * its Config (vehicles.json `startVideoOnFocus`). Off by default.
@@ -345,6 +347,9 @@ class VideoChannel(
          * frame has followed.
          */
         fun onUiConfig(config: UiConfig, applied: () -> Unit) = applied()
+
+        /** Every focus message from the head unit, before it's acted on: [asked] when it was a request, not an answer. For the log. */
+        fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {}
     }
 
     val configs: List<VideoConfiguration> = service.mediaSinkService.videoConfigsList
@@ -439,11 +444,13 @@ class VideoChannel(
         when (msg.id) {
             MediaMsg.VIDEO_FOCUS_NOTIFICATION -> {
                 val n = VideoFocusNotification.parseFrom(msg.bodyBytes())
+                listener.onVideoFocusMessage(n.focus, asked = false)
                 setFocus(n.focus)
             }
             MediaMsg.VIDEO_FOCUS_REQUEST -> {
                 // Some head units ask us to change focus; we comply and confirm.
                 val r = VideoFocusRequestNotification.parseFrom(msg.bodyBytes())
+                listener.onVideoFocusMessage(r.mode, asked = true)
                 val projected = isProjected(r.mode)
                 // Confirm the projected mode it asked for (with or without input focus).
                 send(MediaMsg.VIDEO_FOCUS_NOTIFICATION, VideoFocusNotification.newBuilder()
@@ -476,7 +483,7 @@ class VideoChannel(
         listener.onUiConfig(next) {
             if (started && focused) {
                 uiReplies.add(next)
-                session.schedule({ if (uiReplies.remove(next)) sendUiConfigReply(next) }, UI_REPLY_WAIT_MS, TimeUnit.MILLISECONDS)
+                session.schedule({ if (uiReplies.remove(next)) sendUiConfigReply(next) }, uiReplyWaitMs, TimeUnit.MILLISECONDS)
             } else {
                 sendUiConfigReply(next) // nothing on the car's screen to wait for
             }
