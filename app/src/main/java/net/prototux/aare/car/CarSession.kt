@@ -1051,12 +1051,16 @@ class CarSession(
                 display?.dispatchTouch(ev)
             }
             if (report.hasKeyEvent()) {
+                // A tilt: with a knob turn too, a turn stays inside its area (CarFocus.rotaryWrap).
+                if (report.keyEvent.keysList.any { it.down && net.prototux.aare.ui.car.CarFocusVisibility.isTilt(it.keycode) })
+                    main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true }
                 for (k in report.keyEvent.keysList) {
                     Log.d(TAG, "input key: code=${k.keycode} down=${k.down} meta=${k.metastate} long=${k.longpress}")
                     main.post { if (!closed) keys.onKey(k.keycode, k.down, k.metastate, k.longpress) }
                 }
             }
             if (report.hasRelativeEvent()) {
+                // A knob: from now on a tilt jumps between the screen's areas (CarFocus.rotaryArea).
                 if (report.relativeEvent.dataCount > 0) main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.rotary = true }
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
@@ -1688,6 +1692,7 @@ class CarSession(
     private fun teardown() {
         closed = true
         net.prototux.aare.ui.car.CarFocusVisibility.rotary = false // the next car may have no knob
+        net.prototux.aare.ui.car.CarFocusVisibility.tilt = false
         net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = true
         CaptureStatus.live.value = null
         btPairing?.privileged = null

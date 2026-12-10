@@ -126,9 +126,12 @@ internal fun StandaloneAppScreen(
 
     Box(modifier.background(Color.Black)) {
         if (!driving) {
-            LaunchedAppSurface(model, launcher, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
-                start = { surface, w, h -> launcher.keyboardInCar(!runtime.ui.drivingRestricted); launcher.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
-                resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
+            // On a car with a knob and no touch, a cursor stands in for the finger.
+            CursorPane(Modifier.fillMaxSize()) {
+                LaunchedAppSurface(model, launcher, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
+                    start = { surface, w, h -> launcher.keyboardInCar(!runtime.ui.drivingRestricted); launcher.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
+                    resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
+            }
             // A quiet reminder that this isn't an Android Auto app.
             Text(
                 stringResource(R.string.standalone_not_native),

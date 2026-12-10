@@ -1449,6 +1449,49 @@ every car, so it is an opt-in switch (*Move calls to the car*) until reporters c
 connection log names the call device by kind only: a car's or a headset's Bluetooth name is often a
 person's name.
 
+## Knob areas: turns stay inside an area once the car has tilted
+
+A rotary knob used to walk every focusable item on the car screen in layout order, so getting from
+the rail to a card's button took many detents. The screen is now cut into **areas** (`rotaryArea`:
+the rail, each dashboard card, the dock, the bottom bar, the call strip, a banner, a keyboard):
+
+- **A tilt (D-pad direction) moves to the next area that way**, landing on its first item; a
+  keyboard keeps moving key to key. Only on a car that has sent a knob turn this session
+  (`CarFocusVisibility.rotary`): a D-pad without a knob keeps moving item to item as before.
+- **A turn moves within the area and loops at its ends** (`rotaryWrap`), but only once the car has
+  sent both a turn and a tilt (`CarFocusVisibility.tilt`). A knob that only turns and presses has
+  no other way out of an area, so its turns keep walking the whole screen, as before.
+- **Every car gets the areas as focus groups**, D-pad-only ones too: the order a D-pad or a turn
+  walks items in may differ where it used to cross an area's edge midway. Nothing else changes for
+  them.
+- **A banner on a knob car** stays while the knob is on it and for 15 s instead of 8 s (reaching it
+  takes a tilt and a turn). Other cars keep 8 s.
+- Rejected: Compose's own focus-exit veto to keep turns in an area. A vetoed move counts as a
+  failed one, and Compose then wraps around the whole screen.
+
+## Knob cursor: a pointer on touch-only screens, once the car has turned and tilted
+
+The phone's mirror, a hosted phone app and a web page only take touches: there is nothing in them
+for the knob's focus to land on, so a car driven by a knob could not use them. On those screens a
+**cursor** (`CursorPane`, `CarCursor`) now stands in for the finger:
+
+- **Tilting moves it** (a nudge, then faster while held), **pressing taps or holds under it**,
+  **turning scrolls** (a short swipe per detent). Tilting against the pane's edge moves the focus
+  on that way, out of the pane, as a D-pad press would from any other element.
+- **Only once the car has sent both a knob turn and a tilt** (`CarFocusVisibility.cursor`, which is
+  `rotary && tilt`, the same flags as the knob areas). A knob that only turns and presses can't
+  move a cursor, so its turns keep walking the focus through and out of the pane, as before; touch
+  screens and D-pads without a knob never see the cursor either.
+- **Its touches go only into the car screen's own view**, as the head unit's touches do: nothing is
+  injected into the phone's system, and the screen under it needs no touch handling of its own.
+  The keys reach the cursor (`CarCursors.onKey`, in `ProjectionDisplay`) before the page under it
+  can take them; the dashboard editor's knob capture still comes first.
+- **Bounded:** a held tilt stops after 8 s (a lost release must not leave it running), knob detents
+  queued for scrolling are capped at 3 and one swipe at 70 % of the pane's height, and losing the
+  focus or the pane cancels any touch still down.
+- Not driven in a car yet: built against the head unit's input reports, not tried on a car whose
+  knob tilts.
+
 ## Mazda Connect (Visteon): the video starts once the car hands over its screen (#457)
 
 Three PRs fixed the same black screen on Visteon units in three ways: START on focus (#457, Mazda

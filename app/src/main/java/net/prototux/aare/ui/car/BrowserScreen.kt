@@ -172,8 +172,8 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                 )
                 ToolButton(Icons.Rounded.Home, stringResource(R.string.browser_home)) { openUrl(home) }
             }
-            // The page
-            Box(Modifier.fillMaxWidth().weight(1f)) {
+            // The page; on a car with a knob and no touch, a cursor stands in for the finger.
+            CursorPane(Modifier.fillMaxWidth().weight(1f)) {
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {

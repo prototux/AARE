@@ -30,6 +30,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import net.prototux.aare.ui.car.CarCursors
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.CarKnobCapture
 
@@ -116,12 +117,15 @@ class ProjectionDisplay(
         // but only if it did leave it: a refused switch must not eat every key.
         val navigation = event.action == KeyEvent.ACTION_DOWN && isNavigationKey(event.keyCode)
         if (navigation) CarFocusVisibility.keyInput = true
+        if (navigation && CarFocusVisibility.isMoveKey(event.keyCode)) CarFocusVisibility.knobMoves++
         if (navigation && decor.isInTouchMode) {
             decor.requestFocusFromTouch()
             if (!decor.isInTouchMode) return true
         }
         // A screen that takes the knob first (the dashboard's layout editor).
         CarKnobCapture.handler?.invoke(androidx.compose.ui.input.key.KeyEvent(event))?.let { return it }
+        // A touch-only screen's cursor (a knob car) takes its keys before the page under it can.
+        if (CarCursors.onKey(event)) return true
         return decor.dispatchKeyEvent(event)
     }
 
