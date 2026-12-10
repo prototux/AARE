@@ -44,7 +44,11 @@ class CarMicForApps(
     private val listener = object : IShellMicListener.Stub() {
         override fun onPhoneAppsRecording(recording: Boolean) { handler.post { onRecording(recording) } }
     }
-    /** The setting or a phone assistant's session wants it, whether or not the helper is bound. */
+    /**
+     * The setting or a phone assistant's session wants it, whether or not the helper is bound (this
+     * thread). Turning it off unbinds in the same post, so a bound helper's death always finds it
+     * set: [onHelperDied] passes it as a guard, not because it can be false there today.
+     */
     private var enabled = false
     private val rebinder = CarMicRebinder(SystemClock::elapsedRealtime, { task, delay -> handler.postDelayed(task, delay) }, handler::removeCallbacks, ::bind)
     private val death = IBinder.DeathRecipient { handler.post(::onHelperDied) }
@@ -59,7 +63,10 @@ class CarMicForApps(
     fun setEnabled(on: Boolean) {
         handler.post {
             enabled = on
-            // Its bind, if still wanted, is the one below.
+            // Called with an unchanged value too (a phone assistant's session starts or ends): a
+            // waiting rebind keeps its delay then, as a bind before it would find no helper yet
+            // and nothing would try again.
+            if (on && rebinder.pending) return@post
             rebinder.cancel()
             if (on) bind() else { act(takeover.stop()); unbind() }
         }
@@ -94,7 +101,8 @@ class CarMicForApps(
             DiagLog.add("car mic for phone apps: the system refused the audio policy, so phone apps keep the phone's mic")
             return
         }
-        runCatching { s.asBinder().linkToDeath(death, 0) }
+        // Already dead (it can't be watched): the same as dying right after, or nothing would ever say so.
+        runCatching { s.asBinder().linkToDeath(death, 0) }.onFailure { handler.post(::onHelperDied) }
         service = s
         helper = h
         val o = ParcelFileDescriptor.AutoCloseOutputStream(write)

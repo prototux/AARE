@@ -1350,8 +1350,13 @@ worked is started again before the next method is tried (below).
   - The rebind is a plain bind: the helper's lease replaces the dead helper, and the mic injection
     is installed again. A phone app that was recording through the car loses the car's mic at the
     death, as before; what records after the rebind gets it again.
-  - Turning the feature off or on drops the waiting rebind (on binds at once), and so does the
-    session's end. Nothing changes while the helper lives, and there is no setting.
+  - Turning the feature off drops the waiting rebind, and so does the session's end. Asking for
+    it again while a rebind waits (a phone assistant's session starting or ending does) leaves the
+    rebind its delay: a bind before it would find no helper yet, and nothing would try again.
+    After it gave up, asking again binds at once, as before. Nothing changes while the helper
+    lives, and there is no setting.
+  - A helper that is already dead when its death watch is set counts as a death (it showed
+    "ready" and stayed silent for the session before).
   - A rebind that fails (the new helper isn't up after the delay, or the policy is refused) leaves
     it off, like a first bind that fails: only a death after a bind that worked is a candidate,
     as for a capture. Whether 0.5 s is always enough is **to confirm on a phone**.

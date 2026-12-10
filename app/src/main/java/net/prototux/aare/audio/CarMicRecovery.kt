@@ -32,7 +32,11 @@ internal class CarMicRebinder(
     private val rebind: () -> Unit,
 ) {
     private val limiter = CaptureRestartLimiter(now)
-    private val task = Runnable { rebind() }
+    private val task = Runnable { pending = false; rebind() }
+
+    /** A rebind waits for its delay. */
+    var pending = false
+        private set
 
     /** The helper died: schedules the rebind [CarMicRecovery] allows, and returns it. */
     fun onHelperDied(enabled: Boolean): CarMicRecovery.Action {
@@ -41,10 +45,14 @@ internal class CarMicRebinder(
             limiter.record()
             remove(task)
             postDelayed(task, action.attempt.delayMs)
+            pending = true
         }
         return action
     }
 
-    /** Drops the waiting rebind, if any: the feature was turned off or on by hand, or the session ended. */
-    fun cancel() = remove(task)
+    /** Drops the waiting rebind, if any: the feature was turned off, or the session ended. */
+    fun cancel() {
+        remove(task)
+        pending = false
+    }
 }
