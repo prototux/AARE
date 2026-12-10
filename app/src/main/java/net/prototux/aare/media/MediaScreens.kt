@@ -48,8 +48,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LocalCarDimens
+import kotlinx.coroutines.delay
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.carClickable
 
 /**
@@ -68,6 +76,9 @@ import net.prototux.aare.ui.car.carClickable
  */
 @Composable
 internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)? = null) {
+    val openedAtMove = remember(app.service) { CarFocusVisibility.knobMoves }
+    val screenFocus = remember(app.service) { FocusRequester() }
+    var screenHasFocus by remember(app.service) { mutableStateOf(false) }
     LaunchedEffect(app.service) { hub.select(app) }
     val current by hub.connection.collectAsState()
     val connection = current?.takeIf { it.app.service == app.service }
@@ -83,15 +94,50 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
     // subscribe to the levels the user can see, so lists refresh when the app changes them
     val watched = ui.watched
     LaunchedEffect(connection, watched) { connection.watch(watched) }
-    LaunchedEffect(ui) {
-        if (!ui.opened) {
+    // Opening the app: Now playing if it's playing. On a car with a knob, also for a paused track
+    // (its play/pause takes the focus, see NowPlayingView), so the track info is waited for, up to
+    // OPEN_NOW_PLAYING_MS, unless the knob moves first. Without a knob, decided at once, as before.
+    val hasInfo = source.info != null
+    val playing = source.info?.playing == true
+    val knob = CarFocusVisibility.rotary && CarFocusVisibility.keyInput
+    LaunchedEffect(ui, hasInfo, playing) {
+        if (ui.opened || (knob && !hasInfo)) return@LaunchedEffect
+        val openNowPlaying = shouldOpenNowPlaying(
+            opened = ui.opened, hasInfo = hasInfo, playing = playing,
+            rotary = CarFocusVisibility.rotary, keyInput = CarFocusVisibility.keyInput,
+            view = ui.view, hasStack = ui.stack.isNotEmpty(),
+            knobUnmoved = CarFocusVisibility.knobMoves == openedAtMove,
+        )
+        ui.opened = true
+        if (openNowPlaying) ui.view = MediaView.NOW_PLAYING
+    }
+    LaunchedEffect(ui, status) {
+        if (!ui.opened && status !is MediaConnection.Status.Connecting) {
+            delay(OPEN_NOW_PLAYING_MS)
             ui.opened = true
-            if (connection.state.value.info?.playing == true) ui.view = MediaView.NOW_PLAYING
+        }
+    }
+    // While connecting, the screen has nothing to focus and the knob's focus can fall back to the
+    // rail; once content arrives (outside Now playing, which focuses play/pause itself), it's
+    // pulled back in, unless the knob has moved since.
+    val level = ui.level
+    val itemCount = level?.loader?.items?.size ?: 0
+    val hasError = level?.loader?.error != null
+    LaunchedEffect(status, hasInfo, ui.view, level, itemCount, hasError) {
+        if (ui.view == MediaView.NOW_PLAYING || !knob) return@LaunchedEffect
+        withFrameNanos { }
+        if (ui.view != MediaView.NOW_PLAYING && !screenHasFocus && CarFocusVisibility.knobMoves == openedAtMove) {
+            runCatching { screenFocus.requestFocus() }
         }
     }
     BackHandler(enabled = ui.canGoBack) { ui.back() }
 
-    Column(modifier.background(MaterialTheme.colorScheme.background)) {
+    Column(
+        modifier
+            .background(MaterialTheme.colorScheme.background)
+            .onFocusChanged { screenHasFocus = it.hasFocus }
+            .focusRequester(screenFocus),
+    ) {
         TopBar(app, ui, status, source, onShowVideo)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(
@@ -141,12 +187,12 @@ private fun TopBar(app: MediaApp, ui: MediaUi, status: MediaConnection.Status, s
         }
         val ready = status as? MediaConnection.Status.Ready
         if (ready?.searchSupported == true && ui.view == MediaView.BROWSE) {
-            CircleButton(Icons.Rounded.Search, stringResource(R.string.media_action_search), onClick = { ui.view = MediaView.SEARCH })
+            CircleButton(Icons.Rounded.Search, stringResource(R.string.media_action_search), onClick = { ui.opened = true; ui.view = MediaView.SEARCH })
         }
         if (ui.view == MediaView.NOW_PLAYING) {
-            CircleButton(Icons.Rounded.LibraryMusic, stringResource(R.string.media_action_browse), onClick = { ui.view = MediaView.BROWSE })
+            CircleButton(Icons.Rounded.LibraryMusic, stringResource(R.string.media_action_browse), onClick = { ui.opened = true; ui.view = MediaView.BROWSE })
         } else if (ui.view == MediaView.BROWSE && source.info != null) {
-            NowPlayingChip(source) { ui.view = MediaView.NOW_PLAYING }
+            NowPlayingChip(source) { ui.opened = true; ui.view = MediaView.NOW_PLAYING }
         }
     }
 }
@@ -362,3 +408,5 @@ private fun ExplicitBadge() {
         Text("E", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.surfaceContainerHighest)
     }
 }
+
+private const val OPEN_NOW_PLAYING_MS = 2_000L

@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -168,6 +169,16 @@ object CarFocusVisibility {
 
     /** A car key that is a tilt: D-pad up, down, left or right. */
     fun isTilt(keycode: Int): Boolean = keycode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
+
+    /**
+     * Counts the knob's moves (turns and tilts, on the press). A screen that puts the focus somewhere
+     * for the driver when it opens (a music app's play/pause) does so only while this is unchanged:
+     * once the knob has moved, the driver has chosen where to go.
+     */
+    var knobMoves by mutableIntStateOf(0)
+
+    /** A key that moves focus (a knob's turn or tilt), not one that presses. */
+    fun isMoveKey(keycode: Int): Boolean = isTilt(keycode) || keycode == KeyEvent.KEYCODE_TAB
 
     /** A [carAdjustable] control is adjusting: the knob's turns and tilts go to it, not to [rotaryWrap]. */
     var adjusting = false

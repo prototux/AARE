@@ -47,9 +47,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.carClickable
 
 /**
@@ -68,6 +72,23 @@ import net.prototux.aare.ui.car.carClickable
  */
 @Composable
 internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, setView: (MediaView) -> Unit) {
+    // On a car with a knob, play/pause takes the focus when the track info is there, unless the knob
+    // has moved since this opened (a few tries: the button comes in a frame or two later).
+    val enteredAtMove = remember { CarFocusVisibility.knobMoves }
+    val playFocus = remember { FocusRequester() }
+    var playFocused by remember { mutableStateOf(false) }
+    val hasInfo = state.info != null
+    LaunchedEffect(hasInfo) {
+        if (!hasInfo || playFocused) return@LaunchedEffect
+        for (attempt in 0 until PLAY_FOCUS_TRIES) {
+            if (attempt <= 1) withFrameNanos { } else delay(PLAY_FOCUS_RETRY_MS)
+            if (!CarFocusVisibility.rotary || !CarFocusVisibility.keyInput || CarFocusVisibility.knobMoves != enteredAtMove) return@LaunchedEffect
+            if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) {
+                playFocused = true
+                return@LaunchedEffect
+            }
+        }
+    }
     val info = state.info
     if (info == null) {
         // right after a tap the app needs a moment to resolve the item: wait before saying "nothing"
@@ -108,7 +129,7 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Controls(hub, source, state, setView)
+                Controls(hub, source, state, setView, playFocus)
             }
         }
     }
@@ -139,7 +160,7 @@ private fun Details(state: SourceState, info: PlaybackInfo, source: PlaybackSour
  * the queue at the end. Extra buttons are dropped when narrow.
  */
 @Composable
-private fun Controls(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, setView: (MediaView) -> Unit) {
+private fun Controls(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, setView: (MediaView) -> Unit, playFocus: FocusRequester) {
     val touch = LocalCarDimens.current.touchTarget
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val hasQueue = state.queue.isNotEmpty()
@@ -152,6 +173,7 @@ private fun Controls(hub: DefaultMediaHub, source: PlaybackSource, state: Source
             CircleButton(
                 if (state.showPause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (state.showPause) R.string.media_action_pause else R.string.media_action_play),
                 onClick = source::playPause, filled = true, size = PLAY_SIZE,
+                modifier = Modifier.focusRequester(playFocus),
             )
             row.next?.let { ActionButton(hub, it) }
                 ?: CircleButton(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), onClick = source::next, enabled = state.canNext)
@@ -162,6 +184,8 @@ private fun Controls(hub: DefaultMediaHub, source: PlaybackSource, state: Source
 }
 
 private val PLAY_SIZE = 96.dp
+private const val PLAY_FOCUS_TRIES = 4
+private const val PLAY_FOCUS_RETRY_MS = 100L
 
 /** Position extrapolated from the last sample while playing; a slider when seeking is allowed. */
 @Composable
