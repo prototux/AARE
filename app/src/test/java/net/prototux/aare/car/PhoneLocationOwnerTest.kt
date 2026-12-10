@@ -6,13 +6,15 @@ import org.junit.Test
 /** Which session's feed adds, feeds and removes the phone's test providers. */
 class PhoneLocationOwnerTest {
     private val providers = listOf("gps", "network", "fused")
-    /** The providers in the order a feed goes through those that are on (a hash set's, as before). */
-    private val on = HashSet(providers).toList()
+    /** The providers that are on. A feed goes through them in a hash set's order, which [taken] takes out. */
+    private val on = providers.sorted()
 
     private val calls = ArrayList<String>()
     private val warnings = ArrayList<String>()
     private var mayMock = true
     private val refused = HashSet<String>()
+    private val refusedFixes = HashSet<String>()
+    private val refusedRemovals = HashSet<String>()
 
     private val api = object : TestProviders<String> {
         override fun add(provider: String) {
@@ -22,10 +24,12 @@ class PhoneLocationOwnerTest {
 
         override fun setLocation(provider: String, fix: String) {
             calls += "set $provider $fix"
+            if (provider in refusedFixes) throw SecurityException(provider)
         }
 
         override fun remove(provider: String) {
             calls += "remove $provider"
+            if (provider in refusedRemovals) throw IllegalArgumentException(provider)
         }
     }
 
@@ -37,8 +41,27 @@ class PhoneLocationOwnerTest {
     private fun set(fix: String, to: List<String> = on) = to.map { "set $it $fix" }
     private fun removed(from: List<String> = on) = from.map { "remove $it" }
 
-    /** The calls since the last look. */
-    private fun taken(): List<String> = calls.toList().also { calls.clear() }
+    /**
+     * The calls since the last look. Adding follows the feed's list, so its order is kept; one fix
+     * set on, or one removal of, the providers that are on is sorted by provider.
+     */
+    private fun taken(): List<String> {
+        val out = ArrayList<String>()
+        var from = 0
+        for (i in 1..calls.size) {
+            if (i < calls.size && run(calls[i]) != null && run(calls[i]) == run(calls[from])) continue
+            out += calls.subList(from, i).sorted()
+            from = i
+        }
+        calls.clear()
+        return out
+    }
+
+    /** What a call shares with the others of its run: the verb and the fix. Null for an add, which stays alone. */
+    private fun run(call: String): String? {
+        val words = call.split(" ")
+        return if (words[0] == "add") null else words[0] + words.drop(2)
+    }
 
     // One session at a time: as before.
 
@@ -115,6 +138,25 @@ class PhoneLocationOwnerTest {
         assertEquals(added() + set("1", rest) + removed(rest), taken())
     }
 
+    /** As before: a refused fix is logged, and the other providers still get it. */
+    @Test fun aRefusedFixStillReachesTheOtherProviders() {
+        refusedFixes += "network"
+        val a = feed()
+        a.push("1")
+        assertEquals(added() + set("1"), taken())
+        assertEquals(listOf("setTestProviderLocation network"), warnings)
+    }
+
+    /** As before: a refused removal doesn't keep the others on, and the feed starts over afterwards. */
+    @Test fun aRefusedRemovalStillRemovesTheOthers() {
+        refusedRemovals += on.first()
+        val a = feed()
+        a.push("1")
+        a.stop()
+        a.push("2")
+        assertEquals(added() + set("1") + removed() + added() + set("2"), taken())
+    }
+
     // An old session that ends after a new one started.
 
     @Test fun anOldSessionsEndLeavesTheNewSessionsProviders() {
@@ -173,7 +215,9 @@ class PhoneLocationOwnerTest {
         a.push("a1")
         refused += providers
         b.push("b1")
-        taken()
+        // As before: a refused feed sets nothing, also not on what the old one has on.
+        assertEquals(added() + set("a1") + added(), taken())
+        b.push("b2")
         a.close()
         assertEquals(removed(), taken())
     }
@@ -210,11 +254,45 @@ class PhoneLocationOwnerTest {
         assertEquals(emptyList<String>(), taken())
     }
 
+    /**
+     * The same gap without a stop: the providers go to the feed that added them last, which is the
+     * old session's when its first fix comes after the new session's.
+     */
+    @Test fun knownGapAnOldSessionsLateFirstFixTakesTheNewSessionsProviders() {
+        val a = feed()
+        val b = feed()
+        b.push("b1")
+        a.push("a1")
+        taken()
+        a.close()
+        assertEquals(removed(), taken())
+        b.push("b2")
+        assertEquals(emptyList<String>(), taken())
+    }
+
+    /**
+     * Known gap, as before but silent now: the new session ends first and removes the providers;
+     * the old one, still running, doesn't add them again and its fixes are dropped.
+     */
+    @Test fun knownGapTheNewSessionEndingFirstLeavesTheOldOneWithoutProviders() {
+        val a = feed()
+        val b = feed()
+        a.push("a1")
+        b.push("b1")
+        taken()
+        b.close()
+        assertEquals(removed(), taken())
+        a.push("a2")
+        a.close()
+        assertEquals(emptyList<String>(), taken())
+        assertEquals(emptyList<String>(), warnings)
+    }
+
     // After a crash.
 
     @Test fun recoverRemovesEachProviderOnce() {
         PhoneLocationOwner.recover(api, providers)
-        assertEquals(providers.map { "remove $it" }, taken())
+        assertEquals(removed(), taken())
     }
 
     /** A refused removal (the provider was not left on) doesn't keep the others on. */
@@ -226,7 +304,7 @@ class PhoneLocationOwnerTest {
             }
         }
         PhoneLocationOwner.recover(refusing, providers)
-        assertEquals(providers.map { "remove $it" }, taken())
+        assertEquals(removed(), taken())
     }
 
     @Test fun aSessionAfterRecoverIsUnchanged() {

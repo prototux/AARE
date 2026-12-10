@@ -2,8 +2,8 @@ package net.prototux.aare.car
 
 /**
  * The phone's test location providers, as [PhoneLocationOwner] needs them. The real one
- * ([PhoneLocationFeed]) is a thin wrapper around LocationManager and only runs on a device; a
- * refusal is thrown, and the caller decides what it means.
+ * (LocationManagerProviders, in [PhoneLocationFeed]'s file) is a thin wrapper around LocationManager
+ * and only runs on a device; a refusal is thrown, and the caller decides what it means.
  */
 internal interface TestProviders<L> {
     /** Adds [provider] as a test provider and enables it. */
@@ -53,7 +53,11 @@ internal class PhoneLocationOwner {
         fun push(fix: L) {
             synchronized(this@PhoneLocationOwner) {
                 if (failed || closed) return
-                if (!started) start()
+                if (!started) {
+                    start()
+                    // Refused: what an older feed has on is not this one's to feed.
+                    if (!started) return
+                }
                 for (p in on.value.orEmpty()) {
                     runCatching { api.setLocation(p, fix) }.onFailure { warn("setTestProviderLocation $p", it) }
                 }
