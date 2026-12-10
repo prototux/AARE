@@ -235,7 +235,16 @@ internal class SessionSource(
         val current = queue.indexOfFirst { it.queueId == active }.coerceAtLeast(0)
         val start = (current - 20).coerceAtLeast(0)
         return queue.subList(start, (start + 200).coerceAtMost(queue.size)).map {
-            QueueEntry(it.queueId, it.description.title?.toString().orEmpty(), it.description.subtitle?.toString().orEmpty(), it.queueId == active)
+            val d = it.description
+            QueueEntry(
+                id = it.queueId,
+                title = d.title?.toString().orEmpty(),
+                subtitle = d.subtitle?.toString().orEmpty(),
+                current = it.queueId == active,
+                art = d.iconBitmap,
+                artUri = d.iconUri,
+                owner = packageName,
+            )
         }
     }
 

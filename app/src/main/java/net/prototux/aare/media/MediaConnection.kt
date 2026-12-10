@@ -553,7 +553,16 @@ internal class MediaConnection(
         val window = Timeline.Window()
         return (start until end).map { i ->
             val item = timeline.getWindow(i, window).mediaItem
-            QueueEntry(i.toLong(), item.titleText, item.subtitleText, i == current)
+            val md = item.mediaMetadata
+            QueueEntry(
+                id = i.toLong(),
+                title = item.titleText,
+                subtitle = item.subtitleText,
+                current = i == current,
+                artUri = md.artworkUri,
+                artData = md.artworkData,
+                owner = packageName,
+            )
         }
     }
 
