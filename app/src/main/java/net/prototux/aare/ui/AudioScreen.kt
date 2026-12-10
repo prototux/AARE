@@ -74,7 +74,7 @@ import rikka.shizuku.Shizuku
  * CaptureStatus.
  */
 @Composable
-internal fun AudioSettings(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit) {
+internal fun AudioSettings(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, openVisuals: () -> Unit) {
     val ctx = LocalContext.current
     val live by CaptureStatus.live.collectAsState()
     var forced by remember { mutableStateOf(settings.forcedCaptureMethod) }
@@ -157,6 +157,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
             onKeepNotifications = { keepNotifications = it; settings.keepNotificationsWhileCapturing = it },
             allowCapture = act.allowCapture,
         )
+        VisualsEntry(settings, openVisuals)
     }
 }
 

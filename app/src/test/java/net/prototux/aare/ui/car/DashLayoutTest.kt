@@ -573,6 +573,36 @@ class DashLayoutTest {
     }
 
     @Test
+    fun homeOnTheDashboardOpensThePickerOnceALayoutIsSaved() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp }
+        assertFalse(state.canPickDashLayout())
+        state.dashLayouts = DashLayoutStore().saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id)), activate = false)
+        assertTrue(state.canPickDashLayout())
+        // Automatic until the dashboard is set to Custom with that layout active.
+        assertNull(state.activeDashLayoutId())
+        state.editingLayout = true
+        assertFalse(state.canPickDashLayout())
+    }
+
+    @Test
+    fun thePickerOffersTheStarredLayoutsOrAllWhileNoneIs() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp }
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        var store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", leaf), activate = false)
+            .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
+        state.dashLayouts = store
+        assertEquals(listOf("a", "b"), state.pickableDashLayouts().map { it.id })
+        store = store.setFavorite(car, "b", true)
+        state.dashLayouts = store
+        assertEquals(listOf("b"), state.pickableDashLayouts().map { it.id })
+        // The star is saved with the layouts.
+        assertTrue(DashLayoutStore.fromJson(store.toJson()).forHeadUnit(car).layouts.single { it.id == "b" }.favorite)
+    }
+
+    @Test
     fun rememberedHeadUnitWithNoLayoutsYetPersistsScreenSizeAcrossJsonRoundTrip() {
         val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
         val store = DashLayoutStore().rememberHeadUnit(mazda)
@@ -834,5 +864,22 @@ class DashLayoutTest {
                 assertFalse("rects $a and $b overlap", overlapX > 0.01f && overlapY > 0.01f)
             }
         }
+    }
+
+    @Test
+    fun aNewColumnOrRowSpansTheWholeDashboard() {
+        val map = DashNode.Leaf("map", DashCard.MAP.id)
+        val media = DashNode.Leaf("media", DashCard.MEDIA.id)
+        val row = DashNode.Split(SplitAxis.HORIZONTAL, listOf(map, media), listOf(0.5f, 0.5f))
+        // Already columns: one more, an equal share.
+        val cols = addEdgeCard(row, DashCard.CLOCK.id, SplitAxis.HORIZONTAL) as DashNode.Split
+        assertEquals(3, cols.children.size)
+        assertEquals(1f / 3f, cols.weights.last(), 0.001f)
+        assertEquals(1f, cols.weights.sum(), 0.001f)
+        // A row under everything: the old layout above, the new card a third below.
+        val rows = addEdgeCard(row, DashCard.CLOCK.id, SplitAxis.VERTICAL) as DashNode.Split
+        assertEquals(SplitAxis.VERTICAL, rows.axis)
+        assertEquals(row, rows.children.first())
+        assertEquals(DashCard.CLOCK.id, (rows.children.last() as DashNode.Leaf).cardId)
     }
 }

@@ -175,6 +175,12 @@ screen: several layouts per car, to switch between.
 - A saved layout that no longer fits (a card below `DISPLAY_MIN_SIZES`, the screen got smaller)
   falls back to the automatic one rather than drawing cards too small to use. A malformed setting
   never throws: it reads as no layout.
+- Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
+  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic and the layouts
+  starred in the editor, or every saved one while none is starred. No rail button: the rail stays
+  as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
+  wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
+  no dashboard, so neither there.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
   a media card too narrow for previous, play/pause and next shows play/pause alone.
@@ -1365,6 +1371,57 @@ second `onAppCreate`, and the old binder's death ended the new session.
   new connect, so an answer between `cleanup()` and the next connect would still pass.
 - Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
   before every new connect. Not verified on a phone.
+
+## One lease for the shared audio helper, Shizuku or root
+
+The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with
+different rules. They are now two configurations of `privileged/HelperLease` (JVM-tested with the
+fake transport of `HelperBindingTest`), which is the root one's rule: the first `acquire` binds, the
+last `release` unbinds, and a binding that is dead or released is let go and replaced at the next
+`acquire`, whatever its users still hold. `release(service)` counts only for the helper the current
+binding handed out, so the service is the generation token.
+
+- **What changes, Shizuku only:** after its helper died, the next capture binds a new one even
+  while the guidance stream or the car microphone hasn't released the old one yet (it got null at
+  once before, until every user had gone), and those users' late releases no longer count against
+  the new helper. The rebind is bounded by the same 5 s wait; the helper is still left running
+  (`remove = false`). The price: if that rebind hangs, each attempt made while the old users still
+  hold costs its thread the 5 s (it cost nothing before); for the car microphone that is its own
+  handler thread, so a stop asked meanwhile waits behind it.
+- **Root, two details differ from its own old code:** a helper counts as gone when its binding saw
+  the death, not when `isBinderAlive` says so (the same event, a moment later); and the lock is no
+  longer held during the start, so a second capture that asks while the first one's `su` start is
+  running waits for that same start and fails with it, instead of making a second attempt of its
+  own after it. Rejected: holding the lock through the bind for both (a release on the main thread
+  would wait behind a 5 s Shizuku bind), and a retry by the waiters (a Shizuku waiter would bind
+  again straight after a timeout, and wait twice).
+- **Root, three smaller ones, accepted:** the "may root audio run" check is read before the lock,
+  not under it. The line "the root helper could not be started" is now written once per capture
+  that got no helper, so also for each one that waited on a failed start, and for a helper that
+  started and died (or was replaced) before it could be handed out.
+- **Root's wait is 12 s.** Root answers before its bind returns, so the lease's wait only bounds a
+  capture that joins while another one starts the helper. 12 s covers the whole start (the process,
+  the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
+- Not verified on a phone: the Shizuku rebind after a real helper death.
+
+## Now playing visualizer: a tap on what the car plays, parked only
+
+- **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
+  capture of its own: they follow what the car actually plays, whatever the capture method, AARE's
+  own players included. No new permission, and nothing more is captured.
+- **The tap costs nothing while nobody listens:** one volatile null check per chunk. A visual on
+  screen copies each accepted chunk into a small ring; guidance is never tapped.
+- **Off by default**, and each place is switched on its own (now playing, full screen, the
+  dashboard's media card). With them off, the screens are as before.
+- **Nothing moves while driving** (`ui.drivingRestricted`): now playing shows the plain player with
+  its controls always there and the usual top bar, the media card has no bars, and the tap is let
+  go. The full screen is parked or passenger mode only. The animated player buttons (the island,
+  which folds the transport buttons away after a few seconds) only exist with the visual on, so a
+  driver never needs two taps to pause.
+- **After a voice input the full screen comes back** (within 30 s, music playing, the same screen):
+  the voice button, the assistant or a car app on the car's mic close it so it doesn't cover them.
+- Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
+  not what goes to the car (AARE's own players, a capture with the phone muted).
 
 ## Navigation voice without root: AARE as the phone's voice engine
 
