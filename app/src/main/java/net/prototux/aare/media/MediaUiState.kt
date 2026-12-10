@@ -190,6 +190,7 @@ internal class MediaUi(val connection: MediaConnection, private val scope: Corou
     }
 
     fun selectTab(i: Int) {
+        opened = true
         tab = i
         stack.clear()
         view = MediaView.BROWSE
@@ -223,6 +224,7 @@ internal class MediaUi(val connection: MediaConnection, private val scope: Corou
     val canGoBack: Boolean get() = view != MediaView.BROWSE || stack.isNotEmpty()
 
     fun back() {
+        opened = true
         when (view) {
             MediaView.QUEUE -> view = MediaView.NOW_PLAYING
             MediaView.NOW_PLAYING, MediaView.SEARCH -> view = MediaView.BROWSE
@@ -237,3 +239,21 @@ internal class MediaUi(val connection: MediaConnection, private val scope: Corou
     private fun level(id: String, title: String, hints: StyleHints) =
         Level(id, title, NodeLoader(scope, connection::loadListError) { page, size -> connection.children(id, page, size) }, hints)
 }
+
+/**
+ * Whether a newly opened media screen should jump to now playing once playback metadata arrives.
+ * Without a knob (touch, D-pad) only when the app is already playing, as before; on a car with a
+ * knob in key input mode also for a paused track while the driver hasn't moved the knob elsewhere,
+ * so opening a music app lands straight on the play/pause button.
+ */
+internal fun shouldOpenNowPlaying(
+    opened: Boolean,
+    hasInfo: Boolean,
+    playing: Boolean,
+    rotary: Boolean,
+    keyInput: Boolean,
+    view: MediaView,
+    hasStack: Boolean,
+    knobUnmoved: Boolean,
+): Boolean = !opened && hasInfo && view == MediaView.BROWSE && !hasStack &&
+    (playing || (rotary && keyInput && knobUnmoved))

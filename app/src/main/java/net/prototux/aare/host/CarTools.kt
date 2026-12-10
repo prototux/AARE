@@ -3,6 +3,7 @@ package net.prototux.aare.host
 import net.prototux.aare.Settings
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.Conversation
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.PhoneStatusInfo
@@ -107,8 +108,10 @@ object CarTools {
         val w = what.trim().lowercase()
         val ui = rt.ui
         when (w) {
-            "home", "dashboard", "map" -> { ui.screen = CarScreen.Dashboard; return ok("home") }
-            "apps", "app list", "launcher" -> { ui.screen = CarScreen.Launcher; return ok("app list") }
+            // Through the car's own actions, which also close a second pane: setting the screen
+            // directly would leave a split's secondary app behind for the next app opened.
+            "home", "dashboard", "map" -> { rt.actions.goHome(); return ok("home") }
+            "apps", "app list", "launcher" -> { rt.actions.openLauncher(); return ok("app list") }
         }
         // "Exit to car" isn't an app: a loose match on "car" mustn't take the screen away.
         val apps = ui.apps.filter { it.kind != CarAppKind.EXIT }
@@ -166,7 +169,7 @@ object CarTools {
     }
 
     private fun reply(rt: CarRuntime, name: String, app: String, message: String): JSONObject {
-        val listener = CarNotificationListener.instance ?: return if (CarNotificationListener.accessGranted(rt.context)) {
+        val listener = CarNotificationListener.instance ?: return if (Capability.NOTIFICATION_LISTENER.granted(rt.context)) {
             CarNotificationListener.rebind(rt.context)
             error("the messages aren't available yet, try again in a moment")
         } else error("AARE has no notification access on the phone")
@@ -207,7 +210,7 @@ object CarTools {
 
     /** No listener bound: either no access at all, or Android hasn't (re)bound it yet. */
     private fun noListener(context: android.content.Context): JSONObject =
-        if (CarNotificationListener.accessGranted(context)) {
+        if (Capability.NOTIFICATION_LISTENER.granted(context)) {
             CarNotificationListener.rebind(context)
             JSONObject().put("conversations", JSONArray()).put("count", 0)
         } else error("AARE has no notification access on the phone")
