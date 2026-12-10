@@ -48,7 +48,7 @@ object AboutThanks {
                 "spawnedc", "linuxdoggo", "rgvxsthi", "masterjuggler", "fazlee712",
                 "Stuart2423", "uberhalit", "RogerAlbrecht", "kusznier", "5A52", "RuneFFF", "merdely",
                 "gguzzina", "WamuuWasAwaken", "Reikaze", "Jojo09092007", "balkie31", "Guarmanda",
-                "manugerahgunawan", "gogoSpace", "toas-koas",
+                "manugerahgunawan", "gogoSpace", "a-tse", "JackWeebguy", "toas-koas",
             ),
         ),
         ThanksGroup(

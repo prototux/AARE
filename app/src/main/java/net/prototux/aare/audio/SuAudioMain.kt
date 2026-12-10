@@ -3,6 +3,7 @@ package net.prototux.aare.audio
 import android.os.Looper
 import android.os.Process
 import android.system.Os
+import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.root.RootHandover
 
 /**
@@ -28,8 +29,11 @@ object SuAudioMain {
         // the calling thread: without this it fails with "Can't create handler inside thread ...
         // that has not called Looper.prepare()". Shizuku's process has one already.
         Looper.prepareMainLooper()
-        val service = ShellAudioService(null)
-        val system = service.systemContext()
+        val system = helperSystemContext()
+        // Serves AARE's uid only: without it, no helper (AARE sees no binder come).
+        val appUid = HelperCaller.ofPackage(system, appPackage)
+        if (appUid == HelperCaller.UNKNOWN) { System.err.println("no uid for $appPackage"); return }
+        val service = ShellAudioService(null, appUid)
         runCatching { actAsShellApp(system) }.onFailure { System.err.println("could not act as the shell app: ${describeFailure(it)}") }
         // Sent as the shell, which the process is: a package of another uid would be refused.
         val ctx = ShellContext(system)

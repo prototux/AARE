@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
-import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.ui.rememberPrivileged
 import net.prototux.aare.media.AppBadge
 import net.prototux.aare.media.MediaApp
 
@@ -70,7 +70,7 @@ internal fun mediaVideoOffered(enabled: Boolean, launcherAvailable: Boolean, dri
 internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boolean, modifier: Modifier) {
     val settings = runtime.settings
     val enabled = settings.standaloneApps && settings.mediaVideo
-    val launcherAvailable = remember { AppLauncher.available(runtime.context) }
+    val launcherAvailable = rememberPrivileged(runtime.context).appLauncher
     var open by remember(app.packageName) { mutableStateOf(false) }
     var fullScreen by remember(app.packageName) { mutableStateOf(false) }
     val view = mediaVideoView(open && enabled, driving)

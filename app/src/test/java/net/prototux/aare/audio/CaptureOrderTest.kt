@@ -74,4 +74,21 @@ class CaptureOrderTest {
         assertArrayEquals(both, CaptureOrder.policyUsages(guidance = false, singleChannel = false, carHasGuidance = false))
         assertArrayEquals(both, CaptureOrder.policyUsages(guidance = false, singleChannel = true, carHasGuidance = true))
     }
+
+    @Test fun theMixedMethodRecordsWithRootAheadOfShizuku() {
+        assertEquals(CaptureOrder.MixedHelper.ROOT, CaptureOrder.mixedHelper(env(shizuku = true, root = true), emptySet()))
+        assertEquals(CaptureOrder.MixedHelper.ROOT, CaptureOrder.mixedHelper(env(root = true), setOf(ROOT_POLICY)))
+        assertEquals(CaptureOrder.MixedHelper.SHIZUKU, CaptureOrder.mixedHelper(env(shizuku = true), emptySet()))
+        assertNull(CaptureOrder.mixedHelper(env(), emptySet()))
+    }
+
+    @Test fun theMixedMethodTakesShizukuOnceRootFailedOrIsRefused() {
+        // As on the phone: root allowed but su refusing, Shizuku's own method dying mid-drive.
+        assertEquals(CaptureOrder.MixedHelper.SHIZUKU,
+            CaptureOrder.mixedHelper(env(shizuku = true, root = true), setOf(ROOT_POLICY, SHIZUKU_POLICY)))
+        // su refused: root is out of the env altogether.
+        assertEquals(CaptureOrder.MixedHelper.SHIZUKU, CaptureOrder.mixedHelper(env(shizuku = true, root = false), setOf(SHIZUKU_POLICY)))
+        // Shizuku's own method failing doesn't move it off root.
+        assertEquals(CaptureOrder.MixedHelper.ROOT, CaptureOrder.mixedHelper(env(shizuku = true, root = true), setOf(SHIZUKU_POLICY)))
+    }
 }

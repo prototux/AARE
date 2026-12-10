@@ -63,6 +63,7 @@ import net.prototux.aare.host.templates.KeyboardSink
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.AppIcon
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -117,7 +118,7 @@ internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRun
         }) else null)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                !CarNotificationListener.accessGranted(context) ->
+                !Capability.NOTIFICATION_LISTENER.granted(context) ->
                     Placeholder(stringResource(R.string.msg_no_access), loading = false, icon = Icons.Rounded.Forum)
                 // Access granted, listener not bound (yet): nothing to show, it reconnects.
                 listener == null -> Placeholder(stringResource(R.string.msg_listener_not_ready), loading = false, icon = Icons.Rounded.Forum)

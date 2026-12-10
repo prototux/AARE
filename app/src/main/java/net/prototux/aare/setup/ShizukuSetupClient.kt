@@ -1,21 +1,15 @@
 package net.prototux.aare.setup
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.ServiceConnection
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.IBinder
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
-import rikka.shizuku.Shizuku
+import net.prototux.aare.permissions.Capability
+import net.prototux.aare.privileged.HelperBinding
+import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.privileged.ShizukuHelper
 
 /**
  * AARE's side of the Shizuku setup: binds [ShellSetupService] for one task, runs its commands,
@@ -29,17 +23,16 @@ class ShizukuSetupClient(context: Context) {
     data class Item(val label: String, val ok: Boolean, val detail: String)
 
     /** What the "Grant AARE's permissions" step would grant now; empty when everything is granted. */
-    fun missingPermissions(): List<String> = ShizukuSetup.toGrant(SetupPermissions.forSdk(Build.VERSION.SDK_INT)) {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+    fun missingPermissions(): List<String> =
+        ShizukuSetup.toGrant(SetupPermissions.forSdk(Build.VERSION.SDK_INT)) { Capability.hasPermission(context, it) }
 
-    fun notificationAccess(): Boolean = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    fun notificationAccess(): Boolean = Capability.NOTIFICATION_LISTENER.granted(context)
 
     /** Grants each missing permission and the notification access; null if the helper didn't start. */
     fun grantAll(): List<Item>? = withHelper { s ->
         val items = missingPermissions().map { p ->
             val r = logged(s.grantPermission(p))
-            val granted = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+            val granted = Capability.hasPermission(context, p)
             Item(permissionLabel(p), granted, if (granted) "" else r.failure())
         }
         if (notificationAccess()) items
@@ -81,41 +74,23 @@ class ShizukuSetupClient(context: Context) {
 
     /** Binds the helper, runs [block], and removes the helper again (it isn't needed afterwards). */
     private fun <T> withHelper(block: (IShellSetup) -> T): T? {
-        if (!available()) return null
-        val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellSetupService::class.java.name))
-            .daemon(false)
-            .processNameSuffix("setup")
-            .debuggable(BuildConfig.DEBUG)
-            .version(BuildConfig.VERSION_CODE)
-        val bound = CountDownLatch(1)
-        var service: IShellSetup? = null
-        val connection = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                service = binder?.takeIf { it.pingBinder() }?.let(IShellSetup.Stub::asInterface)
-                bound.countDown()
-            }
-            override fun onServiceDisconnected(name: ComponentName?) { service = null }
-        }
-        runCatching { Shizuku.bindUserService(args, connection) }.onFailure {
-            Log.w(TAG, "Shizuku bind", it)
-            DiagLog.add("Shizuku setup: the helper didn't start")
-            return null
-        }
+        if (!Privileged.now(context).setupGrants) return null
+        val args = ShizukuHelper.args(context, ShellSetupService::class.java, "setup")
+        val binding = HelperBinding(ShizukuHelper(args, IShellSetup.Stub::asInterface, remove = true))
         try {
-            val s = if (bound.await(8, TimeUnit.SECONDS)) service else null
-            if (s == null) { DiagLog.add("Shizuku setup: the helper didn't start"); return null }
+            val s = binding.connect(8_000)
+            if (s == null) {
+                binding.bindError?.let { Log.w(TAG, "Shizuku bind", it) }
+                DiagLog.add("Shizuku setup: the helper didn't start")
+                return null
+            }
             return runCatching { block(s) }.onFailure { Log.w(TAG, "setup helper", it) }.getOrNull()
         } finally {
-            runCatching { Shizuku.unbindUserService(args, connection, true) }
+            binding.release()
         }
     }
 
     companion object {
         private const val TAG = "AareShizukuSetup"
-
-        /** Shizuku is running and AARE is allowed to use it, on any Android version AARE runs on. */
-        fun available(): Boolean = runCatching {
-            Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-        }.getOrDefault(false)
     }
 }

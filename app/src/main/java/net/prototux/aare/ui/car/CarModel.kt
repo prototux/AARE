@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
+import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.AareTheme
 
@@ -83,6 +84,9 @@ data class CarGeometry(
     val railStart: Boolean = true,
 )
 
+/** How many notifications the notification centre keeps. */
+internal const val HISTORY_MAX = 30
+
 /**
  * All state the car UI reads. The session and hosts write it from the main thread.
  */
@@ -113,6 +117,20 @@ class CarUiState {
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
+    private var cleared: List<CarNotice> = emptyList()
+    /** Empties [history] but keeps what it held for [restoreHistory], so "Clear all" can be undone. */
+    fun clearHistory() { if (history.isNotEmpty()) cleared = history.toList(); history.clear() }
+    /** Puts back what [clearHistory] removed, under anything that arrived since; false when there is nothing to restore. */
+    fun restoreHistory(): Boolean {
+        if (cleared.isEmpty()) return false
+        val back = cleared
+        cleared = emptyList()
+        history.addAll(back.filter { old -> history.none { it.key == old.key } })
+        while (history.size > HISTORY_MAX) history.removeAt(history.lastIndex)
+        return true
+    }
+    /** Lets go of what [clearHistory] kept, once the undo is no longer offered. */
+    fun discardCleared() { cleared = emptyList() }
     /** Notifications not seen in the notification centre yet. */
     var unseen by mutableStateOf(0)
     /** The dashboard's wallpaper: a built-in name, or "custom" with [wallpaperImage]. */
@@ -134,12 +152,14 @@ class CarUiState {
     var assistantAppId by mutableStateOf<String?>(null)
     /** A phone assistant without a car app, opened on the car screen through the launcher (see [assistantAppId]). */
     var assistantStandalonePkg by mutableStateOf<String?>(null)
+    /** A phone assistant without a car app, opened on the phone, running as a session (its bar), or null. */
+    var phoneAssistant by mutableStateOf<PhoneAssistantShown?>(null)
     /** How the assistant is stopped (Settings.ASSISTANT_STOP_*). */
     var assistantStopStyle by mutableStateOf(Settings.ASSISTANT_STOP_VOICE_BUTTON)
     /** The voice button is a stop button now: the assistant is on, and that's the chosen way to stop it. */
     val voiceButtonIsStop: Boolean
         get() = assistantStopStyle == Settings.ASSISTANT_STOP_VOICE_BUTTON &&
-            (listening || assistantAppId != null || assistantStandalonePkg != null)
+            (listening || assistantAppId != null || assistantStandalonePkg != null || phoneAssistant != null)
     /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
     var phoneGuidance by mutableStateOf<PhoneGuidance?>(null)
     /** Right-hand drive: the rail goes to the right, next to the driver. */
