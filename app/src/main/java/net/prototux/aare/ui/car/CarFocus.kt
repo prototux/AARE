@@ -157,16 +157,20 @@ object CarFocusVisibility {
 
     /**
      * Whether the car has a rotary knob (it sent a turn). Only then does a tilt jump between
-     * [rotaryArea]s: a D-pad alone keeps moving from item to item, as before. Reset when the session ends.
+     * [rotaryArea]s, and (with a tilt too, [cursor]) do touch-only screens get a cursor, see
+     * [CursorPane]: a D-pad alone keeps moving from item to item, as before. Reset when the session ends.
      */
     var rotary by mutableStateOf(false)
 
     /**
      * Whether the car has sent a tilt (a D-pad direction) this session. A knob that only turns and
-     * presses has no other way out of an area: its turns walk the whole screen, as before, until
-     * the car tilts. Reset when the session ends.
+     * presses has no other way out of an area, and can't move a cursor: its turns walk the whole
+     * screen, as before, until the car tilts. Reset when the session ends.
      */
     var tilt by mutableStateOf(false)
+
+    /** Touch-only screens get the knob's cursor ([CursorPane]): the car's knob both turns and tilts. */
+    val cursor: Boolean get() = rotary && tilt
 
     /** A car key that is a tilt: D-pad up, down, left or right. */
     fun isTilt(keycode: Int): Boolean = keycode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
