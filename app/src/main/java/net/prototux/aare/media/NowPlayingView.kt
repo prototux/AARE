@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -68,6 +70,7 @@ import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.CarFocusVisibility
+import net.prototux.aare.ui.car.carAdjustable
 import net.prototux.aare.ui.car.carClickable
 
 /**
@@ -319,17 +322,43 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Uni
     val pos = if (info.durationMs > 0) raw.coerceIn(0, info.durationMs) else raw.coerceAtLeast(0)
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
+    // Where the knob last sent it: shown, and stepped on from, until the player's position catches
+    // up. Per track: a new one starts from its own position.
+    val track = listOf(info.packageName, info.title, info.artist, info.album, info.durationMs)
+    var stepTarget by remember(track) { mutableLongStateOf(-1L) }
+    var steps by remember(track) { mutableIntStateOf(0) }
+    LaunchedEffect(track, steps) {
+        if (stepTarget < 0) return@LaunchedEffect
+        delay(KNOB_SEEK_HOLD_MS)
+        stepTarget = -1L
+    }
+    val shownPos = if (stepTarget >= 0) stepTarget else pos
     if (info.durationMs > 0) {
-        val fraction = pos.toFloat() / info.durationMs
+        val fraction = shownPos.toFloat() / info.durationMs
         if (canSeek) {
+            val barShape = RoundedCornerShape(24.dp)
+            // On a car with a knob the bar works like the split divider (carAdjustable): a press starts
+            // scrubbing, the turn (or a tilt along it) then steps 10 s, a press or a tilt across ends it.
+            // Until the press, a tilt moves the focus on: the slider itself can't take the focus, so its
+            // own arrow keys (a seek on every tilt) never fire. Without a knob, the slider is as before.
+            val keys = if (CarFocusVisibility.rotary) {
+                Modifier.clip(barShape).carAdjustable(barShape) { step ->
+                    stepTarget = knobSeekTarget(if (stepTarget >= 0) stepTarget else pos, step, info.durationMs)
+                    steps++
+                    seekTo(stepTarget)
+                }.focusProperties { canFocus = false }
+            } else {
+                Modifier
+            }
             Slider(
                 value = if (dragging) dragValue else fraction,
-                onValueChange = { dragging = true; dragValue = it },
+                // A touch drag takes over from a knob step still being shown.
+                onValueChange = { dragging = true; dragValue = it; stepTarget = -1L },
                 onValueChangeFinished = {
                     seekTo((dragValue * info.durationMs).toLong())
                     dragging = false
                 },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp).then(keys),
             )
         } else {
             LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
@@ -337,7 +366,7 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Uni
         }
     }
     Row(Modifier.fillMaxWidth()) {
-        val shown = if (dragging) (dragValue * info.durationMs).toLong() else pos
+        val shown = if (dragging) (dragValue * info.durationMs).toLong() else shownPos
         Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.weight(1f))
         if (info.durationMs > 0) {
@@ -345,6 +374,15 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Uni
         }
     }
 }
+
+/** How far one knob step moves the music on (or back). */
+internal const val KNOB_SEEK_MS = 10_000L
+/** How long a knob step's target stands in for the player's position (its reports lag the seek). */
+private const val KNOB_SEEK_HOLD_MS = 1_500L
+
+/** Where one knob [step] (+1 on, -1 back) from [fromMs] lands, kept within the track. */
+internal fun knobSeekTarget(fromMs: Long, step: Int, durationMs: Long): Long =
+    (fromMs + step * KNOB_SEEK_MS).coerceIn(0L, durationMs.coerceAtLeast(0L))
 
 /** An app-defined button: its icon (tinted like ours) or, failing that, a short label. */
 @Composable
