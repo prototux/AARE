@@ -68,6 +68,8 @@ class CarNotice(
     val message: Boolean = false,
     /** A tap on it: its app on the car screen, if there is one. */
     val open: (() -> Unit)? = null,
+    /** The phone notification it came from, so it goes away once read. */
+    val source: String? = null,
 )
 
 /** Head-unit geometry: the drawable area inside the video margins, and the rail side. */
