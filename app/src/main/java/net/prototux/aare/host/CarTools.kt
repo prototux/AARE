@@ -3,6 +3,7 @@ package net.prototux.aare.host
 import net.prototux.aare.Settings
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.Conversation
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.PhoneStatusInfo
@@ -168,7 +169,7 @@ object CarTools {
     }
 
     private fun reply(rt: CarRuntime, name: String, app: String, message: String): JSONObject {
-        val listener = CarNotificationListener.instance ?: return if (CarNotificationListener.accessGranted(rt.context)) {
+        val listener = CarNotificationListener.instance ?: return if (Capability.NOTIFICATION_LISTENER.granted(rt.context)) {
             CarNotificationListener.rebind(rt.context)
             error("the messages aren't available yet, try again in a moment")
         } else error("AARE has no notification access on the phone")
@@ -209,7 +210,7 @@ object CarTools {
 
     /** No listener bound: either no access at all, or Android hasn't (re)bound it yet. */
     private fun noListener(context: android.content.Context): JSONObject =
-        if (CarNotificationListener.accessGranted(context)) {
+        if (Capability.NOTIFICATION_LISTENER.granted(context)) {
             CarNotificationListener.rebind(context)
             JSONObject().put("conversations", JSONArray()).put("count", 0)
         } else error("AARE has no notification access on the phone")

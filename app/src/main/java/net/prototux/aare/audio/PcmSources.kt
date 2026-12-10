@@ -1,10 +1,7 @@
 package net.prototux.aare.audio
 
 import android.annotation.SuppressLint
-import android.content.ComponentName
 import android.content.Context
-import android.content.ServiceConnection
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -13,23 +10,22 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
 import android.os.Build
-import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.annotation.StringRes
 import java.io.IOException
 import java.io.InputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.root.Root
-import net.prototux.aare.root.RootHandover
-import org.lsposed.hiddenapibypass.HiddenApiBypass
-import rikka.shizuku.Shizuku
+import net.prototux.aare.permissions.Capability
+import net.prototux.aare.privileged.HelperBinding
+import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.privileged.PrivilegedState
+import net.prototux.aare.privileged.RootHelper
+import net.prototux.aare.privileged.ShizukuHelper
+import net.prototux.aare.privileged.HiddenApi
 
 /** A stream of 16-bit PCM captured from the phone, for one car audio channel. */
 interface PcmSource {
@@ -61,47 +57,34 @@ object CaptureMethods {
     val MEDIA_USAGES = intArrayOf(AudioAttributes.USAGE_MEDIA, AudioAttributes.USAGE_GAME, AudioAttributes.USAGE_UNKNOWN)
     val GUIDANCE_USAGES = intArrayOf(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, AudioAttributes.USAGE_ASSISTANT)
 
-    fun audioPolicyAvailable(context: Context): Boolean =
-        context.checkSelfPermission("android.permission.MODIFY_AUDIO_ROUTING") == PackageManager.PERMISSION_GRANTED
-
-    /** Shizuku is running and AARE may use it (Android 12+, where the shell can attribute the recording). */
-    fun shizukuAvailable(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && shizukuReady()
-
-    /** Shizuku is running and AARE may use it, whatever the Android version (each use checks its own). */
-    fun shizukuReady(): Boolean = runCatching {
-        Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-    }.getOrDefault(false)
-
-    /** Shizuku is running but AARE hasn't been allowed yet. */
-    fun shizukuNeedsPermission(): Boolean = runCatching {
-        Shizuku.pingBinder() && !Shizuku.isPreV11() && Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
-    }.getOrDefault(false)
-
-    /** Root is allowed (see Root), on Android 12+, where the helper can record as the shell. */
-    fun rootAvailable(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Root.allowed(context)
-
-    /** What the phone offers now, in detail, for the car audio screen ([CaptureStatus]). */
-    fun setup(context: Context, playbackConsent: Boolean): CaptureStatus.Setup = CaptureStatus.Setup(
-        sdk = Build.VERSION.SDK_INT,
-        privileged = audioPolicyAvailable(context),
-        rootFound = Root.found(),
-        rootAllowed = Root.allowed(context),
-        shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
-        shizukuRunning = runCatching { Shizuku.pingBinder() && !Shizuku.isPreV11() }.getOrDefault(false),
-        shizukuAllowed = shizukuReady(),
-        consent = playbackConsent,
-    )
+    /**
+     * What the phone offers now, in detail, for the car audio screen ([CaptureStatus]); Shizuku and
+     * root as [privileged] says (a screen passes the state it collects, see [Privileged.state]).
+     */
+    fun setup(context: Context, playbackConsent: Boolean, privileged: PrivilegedState = Privileged.now(context)): CaptureStatus.Setup =
+        CaptureStatus.Setup(
+            sdk = Build.VERSION.SDK_INT,
+            privileged = Capability.PRIVILEGED_AUDIO.granted(context),
+            rootFound = privileged.rootFound,
+            rootAllowed = privileged.rootUsable,
+            shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
+            shizukuRunning = privileged.shizukuRunning,
+            shizukuAllowed = privileged.shizukuReady,
+            consent = playbackConsent,
+        )
 
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
     /** What the phone offers now, for [CaptureOrder]; [playbackConsent]: a screen-capture consent is held. */
-    fun env(context: Context, playbackConsent: Boolean): CaptureOrder.Env = CaptureOrder.Env(
-        privileged = audioPolicyAvailable(context),
-        shizuku = shizukuAvailable(),
-        root = rootAvailable(context),
-        playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
-    )
+    fun env(context: Context, playbackConsent: Boolean): CaptureOrder.Env {
+        val p = Privileged.now(context)
+        return CaptureOrder.Env(
+            privileged = Capability.PRIVILEGED_AUDIO.granted(context),
+            shizuku = p.audioShizuku,
+            root = p.audioRoot,
+            playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+        )
+    }
 
     /** The method to use now (see [CaptureOrder.best]), skipping [exclude] (methods that already failed). */
     fun best(context: Context, projection: MediaProjection?, exclude: Set<CaptureMethod> = emptySet()): CaptureMethod? =
@@ -176,7 +159,7 @@ internal object AudioPolicyCapture {
      */
     fun open(context: Context, audioManager: AudioManager, usages: IntArray, rate: Int, channels: Int, looper: Looper, recordContext: Context? = null, volume: Int = VOLUME_AS_IS): Handle {
         // Hidden-API restrictions arrived in Android 9.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApi.exempt("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;")
         val ruleBuilder = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder").getConstructor().newInstance()
         val addRule = ruleBuilder.javaClass.getMethod("addRule", AudioAttributes::class.java, Int::class.javaPrimitiveType)
         for (u in usages) addRule.invoke(ruleBuilder, AudioAttributes.Builder().setUsage(u).build(), RULE_MATCH_ATTRIBUTE_USAGE)
@@ -240,7 +223,7 @@ internal object AudioPolicyCapture {
     private fun volumeBehavior(audioManager: AudioManager, behavior: Int?): Int? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         return runCatching {
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/media/AudioDeviceAttributes;")
+            HiddenApi.exempt("Landroid/media/AudioDeviceAttributes;")
             val attrs = Class.forName("android.media.AudioDeviceAttributes")
                 .getConstructor(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
                 .newInstance(ROLE_OUTPUT, AudioDeviceInfo.TYPE_REMOTE_SUBMIX, "")
@@ -329,58 +312,38 @@ internal object ShellAudio : AudioHelper {
     override val name = "Shizuku"
     private val lock = Any()
     private var users = 0
-    @Volatile private var service: IShellAudio? = null
-    private var binding: Binding? = null
-
-    /** One bind: its own connection, so callbacks from an earlier, torn-down helper are ignored. */
-    private class Binding(val args: Shizuku.UserServiceArgs) : ServiceConnection {
-        val bound = CountDownLatch(1)
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            synchronized(lock) {
-                if (binding === this) service = binder?.takeIf { it.pingBinder() }?.let(IShellAudio.Stub::asInterface)
-            }
-            bound.countDown()
-        }
-        // The helper's pipes close with it, so each stream reads -1 and its output fails over.
-        override fun onServiceDisconnected(name: ComponentName?) {
-            synchronized(lock) { if (binding === this) service = null }
-        }
-    }
+    /** One bind per first user: callbacks of an earlier, torn-down one are ignored (see [HelperBinding]). */
+    private var binding: HelperBinding<IShellAudio>? = null
 
     /** The helper, bound if needed; null if Shizuku can't start it. Pair with [release]. */
     override fun acquire(context: Context): IShellAudio? {
-        if (!CaptureMethods.shizukuReady()) return null
+        if (!Privileged.now(context).shellAudioHelper) return null
         val b = synchronized(lock) {
             if (users++ == 0) {
-                val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellAudioService::class.java.name))
-                    .daemon(false)
-                    .processNameSuffix("audio")
-                    .debuggable(BuildConfig.DEBUG)
-                    .version(BuildConfig.VERSION_CODE)
-                val nb = Binding(args)
-                binding = nb
-                runCatching { Shizuku.bindUserService(args, nb) }.onFailure {
-                    Log.w(TAG, "Shizuku bind", it)
-                    users--
-                    binding = null
-                    return null
+                val args = ShizukuHelper.args(context, ShellAudioService::class.java, "audio")
+                // Leave the helper running when the last user goes (it ends with AARE's process):
+                // removing it and binding again straight away, as a failover does, can leave the
+                // new bind never connecting.
+                binding = HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface, remove = false)) {
+                    // Its pipes close with it, so each stream reads -1 and its output fails over.
+                    DiagLog.add("car audio: the Shizuku helper stopped")
                 }
             }
             binding!!
         }
-        if (!b.bound.await(5, TimeUnit.SECONDS)) { release(); return null }
-        return service ?: run { release(); null }
+        return b.connect(5_000) ?: run {
+            b.bindError?.let { Log.w(TAG, "Shizuku bind", it) }
+            release()
+            null
+        }
     }
 
     override fun release(service: IShellAudio) = release()
 
     fun release() = synchronized(lock) {
         if (users == 0 || --users > 0) return@synchronized
-        // Leave the helper running (it ends with AARE's process): removing it and binding again
-        // straight away, as a failover does, can leave the new bind never connecting.
-        binding?.let { b -> runCatching { Shizuku.unbindUserService(b.args, b, false) } }
+        binding?.release()
         binding = null
-        service = null
     }
 }
 
@@ -392,26 +355,33 @@ internal object RootAudio : AudioHelper {
     override val name = "root"
     private val lock = Any()
     private var users = 0
-    private var helper: RootHandover.Helper? = null
+    private var binding: HelperBinding<IShellAudio>? = null
+    /** The helper this binding handed out, kept after it dies so its users' releases still count. */
     private var service: IShellAudio? = null
 
     /** Starts the helper if none runs (blocks up to a few seconds: the capture thread's start()). */
     override fun acquire(context: Context): IShellAudio? = synchronized(lock) {
-        if (!CaptureMethods.rootAvailable(context)) return null
+        if (!Privileged.now(context).audioRoot) return null
         val running = service?.takeIf { it.asBinder().isBinderAlive }
         val s = running ?: run {
             // Gone (it died, or never started): its captures fail over, and their releases no
             // longer count (see release).
-            helper?.stop()
-            helper = null
+            binding?.release()
+            binding = null
+            service = null
             users = 0
-            val h = RootHandover.start(context, SuAudioMain::class.java.name, SuAudioMain.ACTION, listOf(context.packageName))
-            if (h == null) {
+            val b = HelperBinding(
+                RootHelper(context, SuAudioMain::class.java.name, SuAudioMain.ACTION, listOf(context.packageName), IShellAudio.Stub::asInterface),
+            ) { DiagLog.add("car audio: the root helper stopped") }
+            // Root answers before connect returns (the handover has its own 8 s), so this wait is a formality.
+            val started = b.connect(8_000)
+            if (started == null) {
+                b.release()
                 DiagLog.add("car audio: the root helper could not be started")
                 return null
             }
-            helper = h
-            IShellAudio.Stub.asInterface(h.binder).also { service = it }
+            binding = b
+            started.also { service = it }
         }
         users++
         s
@@ -420,8 +390,8 @@ internal object RootAudio : AudioHelper {
     override fun release(service: IShellAudio) = synchronized(lock) {
         if (service !== this.service || users == 0 || --users > 0) return@synchronized
         // Its stdin closes: it stops every capture and exits.
-        helper?.stop()
-        helper = null
+        binding?.release()
+        binding = null
         this.service = null
     }
 }
