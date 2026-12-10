@@ -42,10 +42,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import net.prototux.aare.R
 import net.prototux.aare.car.AgendaDay
 import net.prototux.aare.car.AgendaItem
@@ -221,15 +224,47 @@ internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {
 /** The latest message, for the third card of very wide dashboards. */
 @Composable
 internal fun LatestNotification(n: CarNotice, driving: Boolean) {
-    Column(Modifier.padding(cardPadding(24.dp)), verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.dash_latest_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    BoxWithConstraints(Modifier.padding(cardPadding(24.dp))) {
+        // Fit whole lines to the card: a short card clipped the text through the middle of a line. The
+        // message gets the lines that fit (up to 3); with no room for one, the header makes way for it.
+        val type = MaterialTheme.typography
+        val fit = notificationFit(maxHeight, type.labelLarge.lineHeight, type.titleMedium.lineHeight, type.bodyMedium.lineHeight)
+        Column {
+            if (fit.header) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.dash_latest_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(NOTIFICATION_HEADER_GAP))
+            }
+            Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (fit.bodyLines > 0) {
+                Text(if (driving) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = fit.bodyLines, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (driving) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
+}
+
+private val NOTIFICATION_ICON = 24.dp // the header row is the taller of the bell and its label
+private val NOTIFICATION_HEADER_GAP = 6.dp
+
+internal data class NotificationFit(val header: Boolean, val bodyLines: Int)
+
+/** What of the latest-notification card fits in [height]: the header, and how many message lines (0..3). */
+@Composable
+internal fun notificationFit(height: Dp, headerLine: TextUnit, titleLine: TextUnit, bodyLine: TextUnit): NotificationFit {
+    val d = LocalDensity.current
+    // A style without a line height: assume a generous one rather than throw.
+    fun TextUnit.lineDp() = with(d) { if (isSpecified) toDp() else 28.sp.toDp() }
+    return notificationFit(height, headerLine.lineDp(), titleLine.lineDp(), bodyLine.lineDp())
+}
+
+internal fun notificationFit(height: Dp, headerLine: Dp, titleLine: Dp, bodyLine: Dp): NotificationFit {
+    fun lines(room: Dp) = if (bodyLine <= 0.dp) 3 else ((room - titleLine) / bodyLine).toInt().coerceIn(0, 3)
+    val withHeader = lines(height - maxOf(NOTIFICATION_ICON, headerLine) - NOTIFICATION_HEADER_GAP)
+    if (withHeader >= 1) return NotificationFit(true, withHeader)
+    return NotificationFit(false, lines(height))
 }
