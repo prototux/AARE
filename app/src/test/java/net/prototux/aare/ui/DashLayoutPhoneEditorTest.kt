@@ -1,0 +1,141 @@
+package net.prototux.aare.ui
+
+import net.prototux.aare.ui.car.DashLayoutStore
+import net.prototux.aare.ui.car.DashNode
+import net.prototux.aare.ui.car.HeadUnitKey
+import net.prototux.aare.ui.car.HeadUnitLayouts
+import net.prototux.aare.ui.car.NamedDashLayout
+import net.prototux.aare.ui.car.SplitAxis
+import net.prototux.aare.ui.car.layoutGeometry
+import net.prototux.aare.ui.car.nextLayoutId
+import net.prototux.aare.ui.car.nextLayoutName
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DashLayoutPhoneEditorTest {
+    @Test
+    fun aDropGoesToTheNearestSideOfTheCardUnderIt() {
+        assertEquals(AddSide.LEFT, nearestSide(400f, 200f, 20f, 100f))
+        assertEquals(AddSide.RIGHT, nearestSide(400f, 200f, 390f, 100f))
+        assertEquals(AddSide.ABOVE, nearestSide(400f, 200f, 200f, 10f))
+        assertEquals(AddSide.BELOW, nearestSide(400f, 200f, 200f, 195f))
+        // Relative to the card's size: a point a quarter in from the left of a wide card is still "left".
+        assertEquals(AddSide.LEFT, nearestSide(1000f, 200f, 100f, 80f))
+    }
+
+    @Test
+    fun aDropFindsTheCardUnderTheFingerOnTheScaledCanvas() {
+        // Two cards side by side on a 1000 x 400 car screen, drawn at half size, the canvas at (100, 50) px, density 2.
+        val tree = DashNode.Split(SplitAxis.HORIZONTAL, listOf(DashNode.Leaf("a", "map"), DashNode.Leaf("b", "media")), listOf(0.5f, 0.5f))
+        val place = CanvasPlace(androidx.compose.ui.geometry.Offset(100f, 50f), scale = 0.5f)
+        // Car (900, 200) is in "b", near its right edge: px = 100 + 900 * 0.5 * 2 = 1000, 50 + 200 * 0.5 * 2 = 250.
+        assertEquals("b" to AddSide.RIGHT, dropTargetAt(tree, 1000f, 400f, place, androidx.compose.ui.geometry.Offset(1000f, 250f), density = 2f))
+        // Car (100, 380): "a", bottom edge.
+        assertEquals("a" to AddSide.BELOW, dropTargetAt(tree, 1000f, 400f, place, androidx.compose.ui.geometry.Offset(200f, 430f), density = 2f))
+        // Off the canvas: nothing.
+        assertNull(dropTargetAt(tree, 1000f, 400f, place, androidx.compose.ui.geometry.Offset(10f, 10f), density = 2f))
+    }
+
+    private val mapLeaf = DashNode.Leaf("map", "map")
+    private val mediaLeaf = DashNode.Leaf("media", "media")
+
+    @Test
+    fun contentSizeUsesMeasuredDashboardAreaOrEstimatesMinusRailAndMargins() {
+        val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
+        // Measured content size wins when present.
+        val measured = HeadUnitLayouts(mazda, contentWidthDp = 1580, contentHeightDp = 616)
+        assertEquals(1580f to 616f, phoneEditorContentSize(measured))
+
+        // Unmeasured landscape: width - 96 rail - 24 margins, height - 24 margins.
+        val unmeasuredLandscape = HeadUnitLayouts(mazda)
+        assertEquals(1580f to 616f, phoneEditorContentSize(unmeasuredLandscape))
+
+        // Unmeasured portrait: rail is at bottom, so height loses 96 + 24 and width loses 24.
+        val portrait = HeadUnitLayouts(HeadUnitKey("Portrait HU", 720, 1280))
+        assertEquals(696f to 1160f, phoneEditorContentSize(portrait))
+    }
+
+    @Test
+    fun fitCanvasScalePreservesAspectRatioWithinPhoneBounds() {
+        // Wide Mazda dashboard fits phone width 340 dp.
+        val wide = fitCanvasScale(1580f, 616f, maxCanvasWidthDp = 340f, maxCanvasHeightDp = 360f)
+        assertEquals(340f, wide.canvasWidthDp, 0.1f)
+        assertEquals(1580f / 616f, wide.canvasWidthDp / wide.canvasHeightDp, 0.001f)
+        assertTrue(wide.canvasHeightDp <= 360f)
+
+        // Portrait dashboard fits phone height cap 360 dp without overflowing vertically.
+        val tall = fitCanvasScale(696f, 1160f, maxCanvasWidthDp = 340f, maxCanvasHeightDp = 360f)
+        assertEquals(360f, tall.canvasHeightDp, 0.1f)
+        assertEquals(696f / 1160f, tall.canvasWidthDp / tall.canvasHeightDp, 0.001f)
+        assertTrue(tall.canvasWidthDp <= 340f)
+    }
+
+    @Test
+    fun leafAtPointHitsExactTileAndReturnsNullOnGutterOrOutside() {
+        val tree = DashNode.Split(SplitAxis.HORIZONTAL, listOf(mapLeaf, mediaLeaf), listOf(0.6f, 0.4f))
+        val geom = layoutGeometry(tree, widthDp = 1012f, heightDp = 500f, gutterDp = 12f)
+        assertEquals(mapLeaf, leafAtPoint(geom, 100f, 250f))
+        assertEquals(mediaLeaf, leafAtPoint(geom, 800f, 250f))
+        // Inside the 12 dp gutter between 600 and 612: no leaf.
+        assertNull(leafAtPoint(geom, 606f, 250f))
+        assertNull(leafAtPoint(geom, -5f, 250f))
+        assertNull(leafAtPoint(geom, 1020f, 250f))
+    }
+
+    @Test
+    fun nextLayoutNameAndIdPickFirstUnusedNumber() {
+        assertEquals("Layout 1", nextLayoutName(emptyList()) { "Layout $it" })
+        assertEquals("Layout 2", nextLayoutName(listOf("Layout 1", "Layout 3")) { "Layout $it" })
+        assertEquals("l1", nextLayoutId(emptyList()))
+        assertEquals("l2", nextLayoutId(listOf("l1", "l3")))
+    }
+
+    @Test
+    fun commitPhoneEditForksAutomaticIntoNamedActiveLayoutAndUpdatesExistingInPlace() {
+        val hu = HeadUnitKey("Mazda Connect", 1700, 640)
+        val initial = DashLayoutStore().rememberContentSize(hu, 1580, 616)
+        val editedTree = DashNode.Split(SplitAxis.HORIZONTAL, listOf(mapLeaf, mediaLeaf), listOf(0.5f, 0.5f))
+
+        // First edit from Automatic creates "Layout 1" and makes it active.
+        val first = commitPhoneEdit(initial, hu, editingLayoutId = null, newTree = editedTree) { "Layout $it" }
+        assertEquals("Layout 1", first.layoutName)
+        assertEquals(first.layoutId, first.store.forHeadUnit(hu).activeLayoutId)
+        assertEquals(editedTree, first.store.forHeadUnit(hu).activeLayout!!.root)
+
+        // Subsequent edit updates "Layout 1" in place without duplicating it.
+        val secondTree = DashNode.Split(SplitAxis.HORIZONTAL, listOf(mediaLeaf, mapLeaf), listOf(0.5f, 0.5f))
+        val second = commitPhoneEdit(first.store, hu, editingLayoutId = first.layoutId, newTree = secondTree) { "Layout $it" }
+        assertEquals(first.layoutId, second.layoutId)
+        assertEquals(1, second.store.forHeadUnit(hu).layouts.size)
+        assertEquals(secondTree, second.store.forHeadUnit(hu).activeLayout!!.root)
+
+        // Editing an inactive layout puts it on the car, so a connected car shows the edit live.
+        val withSecond = second.store.saveLayout(hu, NamedDashLayout("l2", "Trip", mapLeaf), activate = false)
+        val updatedInactive = commitPhoneEdit(withSecond, hu, editingLayoutId = "l2", newTree = mediaLeaf) { "Layout $it" }
+        assertEquals("l2", updatedInactive.store.forHeadUnit(hu).activeLayoutId)
+        assertEquals(mediaLeaf, updatedInactive.store.forHeadUnit(hu).layouts.first { it.id == "l2" }.root)
+    }
+
+    @Test
+    fun undoStackPushesPopsAndBoundsHistory() {
+        var stack = PhoneUndoStack(maxEntries = 2)
+        assertFalse(stack.canUndo)
+        assertNull(stack.pop().first)
+
+        val t1 = mapLeaf
+        val t2 = mediaLeaf
+        val t3 = DashNode.Split(SplitAxis.HORIZONTAL, listOf(mapLeaf, mediaLeaf), listOf(0.5f, 0.5f))
+        stack = stack.push(t1).push(t2).push(t3)
+        assertTrue(stack.canUndo)
+        assertEquals(2, stack.states.size)
+
+        val (p1, s1) = stack.pop()
+        assertEquals(t3, p1)
+        val (p2, s2) = s1.pop()
+        assertEquals(t2, p2)
+        assertFalse(s2.canUndo)
+    }
+}

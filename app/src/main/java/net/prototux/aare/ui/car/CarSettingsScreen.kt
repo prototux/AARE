@@ -6,6 +6,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,15 @@ import net.prototux.aare.ui.theme.LocalCarDimens
  * stays in AARE on the phone.
  */
 @Composable
-internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
+internal fun CarSettingsScreen(
+    settings: Settings,
+    modifier: Modifier,
+    /** The layout editor can open now: parked (or Passenger mode), and the car's screen is known. */
+    layoutEditorAllowed: Boolean = false,
+    /** The Personalize layout row shows at all: not in the Classic look, which has no dashboard. */
+    layoutEditorShown: Boolean = true,
+    onPersonalizeLayout: () -> Unit = {},
+) {
     var theme by remember { mutableStateOf(settings.carTheme) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var themeId by remember { mutableStateOf(settings.carThemeId) }
@@ -94,6 +103,20 @@ internal fun CarSettingsScreen(settings: Settings, modifier: Modifier) {
         item {
             Choice(stringResource(R.string.setup_choice_agenda_count), (1..5).map { it.toString() to it.toString() }, agendaCount.toString()) {
                 agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
+            }
+        }
+        if (layoutEditorShown) item {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget)
+                    .carClickable(RoundedCornerShape(16.dp), enabled = layoutEditorAllowed, onClick = onPersonalizeLayout),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.dash_layout_personalize), style = MaterialTheme.typography.titleMedium,
+                        color = if (layoutEditorAllowed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(if (layoutEditorAllowed) R.string.dash_layout_personalize_hint else R.string.dash_layout_personalize_parked),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         item { SwitchRow(stringResource(R.string.setup_switch_passenger), passenger) { passenger = it; settings.ignoreDriving = it } }

@@ -2,6 +2,7 @@ package net.prototux.aare.ui
 
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -78,6 +79,8 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
     val live by CaptureStatus.live.collectAsState()
     var forced by remember { mutableStateOf(settings.forcedCaptureMethod) }
     var voiceEnabled by remember { mutableStateOf(settings.carVoice) }
+    var mutePhone by remember { mutableStateOf(settings.mutePhoneWhileCapturing) }
+    var keepNotifications by remember { mutableStateOf(settings.keepNotificationsWhileCapturing) }
     var captureDetails by remember { mutableStateOf(false) }
     if (captureDetails) PlaybackCaptureDetails { captureDetails = false }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -100,11 +103,17 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         allowRoot = { Root.ask(ctx) { recheck() } },
         openShizuku = { ctx.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)?.let { ctx.startSafely(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         allowShizuku = { runCatching { Shizuku.requestPermission(SHIZUKU_REQUEST) } },
-        allowCapture = { Capability.SCREEN_CAPTURE.fixIntent(ctx)?.let(consent::launch) },
+        allowCapture = {
+            // Android's own app list doesn't say any app will do: tell them over it.
+            if (Build.VERSION.SDK_INT >= 34 && keepNotifications) {
+                Toast.makeText(ctx, R.string.audio_capture_pick_any_app, Toast.LENGTH_LONG).show()
+            }
+            Capability.SCREEN_CAPTURE.fixIntent(ctx)?.let(consent::launch)
+        },
         captureInfo = { captureDetails = true },
     )
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        StatusCard(report, voiceReady = voiceReady)
+        StatusCard(report, voiceReady = voiceReady, mutePhone = mutePhone)
         Section(stringResource(R.string.audio_how_title)) {
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Rounded.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
@@ -139,7 +148,15 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         }
         CarVoiceSection(voiceEnabled, { voiceEnabled = it; settings.carVoice = it }, voiceDefault, voiceSpeaker)
         CarMicSection(settings)
-        SoundSection(settings)
+        SoundSection(
+            settings = settings,
+            audioCapture = state.audioCapture,
+            mutePhone = mutePhone,
+            onMutePhone = { mutePhone = it; settings.mutePhoneWhileCapturing = it },
+            keepNotifications = keepNotifications,
+            onKeepNotifications = { keepNotifications = it; settings.keepNotificationsWhileCapturing = it },
+            allowCapture = act.allowCapture,
+        )
     }
 }
 
@@ -164,7 +181,7 @@ private fun PlaybackCaptureDetails(onDismiss: () -> Unit) {
 
 /** What you hear in the car: three plain answers, then the method in use. */
 @Composable
-private fun StatusCard(report: CaptureStatus.Report, voiceReady: Boolean) {
+private fun StatusCard(report: CaptureStatus.Report, voiceReady: Boolean, mutePhone: Boolean) {
     val active = report.active
     val ok = active != null
     val bg = if (ok) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
@@ -189,11 +206,21 @@ private fun StatusCard(report: CaptureStatus.Report, voiceReady: Boolean) {
                 capture && voiceReady -> stringResource(R.string.audio_status_apart_voice)
                 capture -> stringResource(R.string.audio_status_apart_none)
                 else -> null
+            }, fg)
+        Answer(
+            stringResource(R.string.audio_status_quiet),
+            when {
+                split || mixed -> Mark.YES
+                capture && mutePhone -> Mark.PARTLY
+                else -> Mark.NO
+            },
+            when {
+                capture && mutePhone -> stringResource(R.string.audio_status_quiet_muted)
+                capture -> stringResource(R.string.audio_status_quiet_not)
+                else -> null
             },
             fg,
         )
-        Answer(stringResource(R.string.audio_status_quiet), if (split || mixed) Mark.YES else Mark.NO,
-            if (capture) stringResource(R.string.audio_status_quiet_not) else null, fg)
         Spacer(Modifier.height(8.dp))
         val name = active?.let { stringResource(it.title) } ?: stringResource(R.string.audio_status_none)
         Text(stringResource(R.string.audio_status_active, name) + if (report.forced != null) " " + stringResource(R.string.audio_status_forced) else "",
@@ -349,7 +376,15 @@ private fun CarMicSection(settings: Settings) {
 }
 
 @Composable
-private fun SoundSection(settings: Settings) {
+private fun SoundSection(
+    settings: Settings,
+    audioCapture: Boolean,
+    mutePhone: Boolean,
+    onMutePhone: (Boolean) -> Unit,
+    keepNotifications: Boolean,
+    onKeepNotifications: (Boolean) -> Unit,
+    allowCapture: () -> Unit,
+) {
     var enabled by remember { mutableStateOf(settings.carAudio) }
     Section(stringResource(R.string.audio_sound_title)) {
         Toggle(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), enabled) {
@@ -359,6 +394,24 @@ private fun SoundSection(settings: Settings) {
             var fullVolume by remember { mutableStateOf(settings.carAudioFullVolume) }
             Toggle(stringResource(R.string.audio_toggle_full_volume_title), stringResource(R.string.audio_toggle_full_volume_subtitle), fullVolume) {
                 fullVolume = it; settings.carAudioFullVolume = it
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Toggle(stringResource(R.string.audio_toggle_mute_phone_title), stringResource(R.string.audio_toggle_mute_phone_subtitle), mutePhone, onMutePhone)
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            Toggle(
+                stringResource(R.string.audio_toggle_keep_notifications_title),
+                stringResource(if (keepNotifications) R.string.audio_toggle_keep_notifications_on else R.string.audio_toggle_keep_notifications_off),
+                keepNotifications,
+                onKeepNotifications,
+            )
+            if (audioCapture) {
+                Text(stringResource(R.string.audio_keep_notifications_next_time),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = allowCapture, modifier = Modifier.padding(top = 4.dp)) {
+                    Text(stringResource(R.string.audio_action_allow_capture))
+                }
             }
         }
     }
