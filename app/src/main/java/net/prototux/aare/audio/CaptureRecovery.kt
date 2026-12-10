@@ -11,10 +11,18 @@ object CaptureRecovery {
          * [moveOther], the other channel moves too (see [CaptureOrder.FAILURE_MOVES_BOTH]).
          */
         data class NextMethod(val moveOther: Boolean) : Action
-        /** Start the same method again. Not returned yet. */
-        data object Restart : Action
-        /** Leave the channel silent. Not returned yet. */
-        data object GiveUp : Action
+        /**
+         * Start the same method again, as [attempt] says. With [both], on the other channel too:
+         * the split methods run both channels on one helper, so one restart covers both.
+         */
+        data class Restart(val attempt: CaptureRestartLimiter.Attempt, val both: Boolean) : Action
+        /** A restart of the method is already waiting, and it covers this channel: nothing more to do. */
+        data object Wait : Action
+        /**
+         * Leave the method for the rest of the session, when it is the forced one: there is no
+         * other, so the driver is told. [moveOther] as for [NextMethod].
+         */
+        data class GiveUp(val moveOther: Boolean) : Action
     }
 
     data class Decision(
@@ -25,14 +33,24 @@ object CaptureRecovery {
 
     /**
      * [method] ended as [ended]. [hadWorked]: its source has started in this session, on either
-     * channel; always true for [CarAudioOut.Ended.DIED] (the capture that died had started), so it
-     * only tells refusals apart. [forced]: the user forced a method. [restartsAllowed]: it may
-     * still be started again.
+     * channel; always true for [CarAudioOut.Ended.DIED] (the capture that died had started).
+     * [forced]: the user forced a method. [restart]: the restart the method's limiter still
+     * allows, null when it allows none. [restartPending]: a restart of the method is waiting.
      *
-     * Every end is treated alike for now, whatever the last four say: the next method, and a
-     * refusal remembered.
+     * A method that died after it worked is started again (its helper died; a new one usually
+     * works) and isn't held against it. Once the limiter says no, and for every refusal, it is
+     * left and the refusal remembered. A forced method is never left for another one.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun decide(method: CaptureMethod, ended: CarAudioOut.Ended, hadWorked: Boolean, forced: Boolean, restartsAllowed: Boolean): Decision =
-        Decision(Action.NextMethod(moveOther = method in CaptureOrder.FAILURE_MOVES_BOTH), rememberRefusal = true)
+    fun decide(method: CaptureMethod, ended: CarAudioOut.Ended, hadWorked: Boolean, forced: Boolean,
+        restart: CaptureRestartLimiter.Attempt?, restartPending: Boolean): Decision {
+        val split = method in CaptureOrder.FAILURE_MOVES_BOTH
+        val diedAfterWorking = ended == CarAudioOut.Ended.DIED && hadWorked
+        return when {
+            !diedAfterWorking -> Decision(Action.NextMethod(moveOther = split), rememberRefusal = true)
+            restartPending -> Decision(Action.Wait, rememberRefusal = false)
+            restart != null -> Decision(Action.Restart(restart, both = split), rememberRefusal = false)
+            forced -> Decision(Action.GiveUp(moveOther = split), rememberRefusal = true)
+            else -> Decision(Action.NextMethod(moveOther = split), rememberRefusal = true)
+        }
+    }
 }

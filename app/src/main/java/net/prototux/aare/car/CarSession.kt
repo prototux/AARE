@@ -87,6 +87,7 @@ import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.audio.CaptureRecovery
+import net.prototux.aare.audio.CaptureRestartLimiter
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CarAudioOut
 import net.prototux.aare.audio.CarMicForApps
@@ -1321,8 +1322,12 @@ class CarSession(
     fun onCaptureConsentChanged() = main.post {
         if (closed || !settings.carAudio) return@post
         failedCapture -= CaptureMethod.PLAYBACK_CAPTURE
+        // A screen capture that ended with its consent starts here, not a second time after its delay.
+        cancelRestart(CaptureMethod.PLAYBACK_CAPTURE)
         for (ch in readyAudio) {
             if (ch.streamType != AudioStreamType.AUDIO_STREAM_MEDIA) continue
+            // Another method's restart is about to start this channel, with what's best then.
+            if (pendingRestarts.values.any { ch in it.channels }) continue
             val method = audioMethods[ch.streamType]
             // Better methods (root, Shizuku) don't need the consent: leave them running.
             if (audioOuts[ch.streamType] != null && method != CaptureMethod.PLAYBACK_CAPTURE) continue
@@ -1424,34 +1429,92 @@ class CarSession(
                 audioMethods.remove(channel.streamType)
                 updatePhoneMute()
                 if (method == null) { DiagLog.add("car voice: the guidance stream stopped"); return@post }
-                val next = CaptureRecovery.decide(method, ended, hadWorked = method in workedCapture,
-                    forced = settings.forcedCaptureMethod != null, restartsAllowed = false)
-                // Everything below is NextMethod's; the two others aren't returned yet.
-                val moveOther = when (val action = next.action) {
-                    is CaptureRecovery.Action.NextMethod -> action.moveOther
-                    CaptureRecovery.Action.Restart, CaptureRecovery.Action.GiveUp -> false
-                }
-                DiagLog.add("car audio: ${method.label} failed, trying the next method")
-                failedCapture += method
-                if (next.rememberRefusal) captureFailed(method, source.failure)
-                startAudio(channel)
-                // Split capture gone: the other channel goes to the next method too (the mixed
-                // stream needs the media channel alone, or nav voice would play twice).
-                if (moveOther) {
-                    audio.filter {
-                        it.streamType != channel.streamType && isPrimary(it) && audioOuts.containsKey(it.streamType) &&
-                            !(it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)
-                    }.forEach { other ->
-                        audioOuts.remove(other.streamType)?.stop()
-                        audioMethods.remove(other.streamType)
-                        startAudio(other)
-                    }
-                }
+                captureEnded(channel, method, ended, source.failure)
             }
         }, onStarted = { if (method != null) main.post { workedCapture += method; captureWorks(method) } })
         audioOuts[channel.streamType] = out.also { it.start() }
         if (channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA) playerHasMedia = false
         updatePhoneMute()
+    }
+
+    /** [method]'s capture to [channel] ended by itself, for [why]: what [CaptureRecovery] says follows (main thread). */
+    private fun captureEnded(channel: AudioChannel, method: CaptureMethod, ended: CarAudioOut.Ended, why: String?) {
+        val limiter = restartLimits.getOrPut(method) { CaptureRestartLimiter(SystemClock::elapsedRealtime) }
+        val next = CaptureRecovery.decide(method, ended, hadWorked = method in workedCapture,
+            forced = settings.forcedCaptureMethod != null, restart = limiter.next(), restartPending = method in pendingRestarts)
+        when (val action = next.action) {
+            is CaptureRecovery.Action.Restart -> {
+                limiter.record()
+                DiagLog.add("car audio: ${method.label} stopped, starting it again (${action.attempt.number}/${CaptureRestartLimiter.MAX})")
+                restartLater(channel, method, action)
+            }
+            // The waiting restart starts this channel too.
+            CaptureRecovery.Action.Wait -> pendingRestarts[method]?.channels?.add(channel)
+            is CaptureRecovery.Action.NextMethod -> {
+                DiagLog.add("car audio: ${method.label} failed, trying the next method")
+                leaveMethod(channel, method, action.moveOther, next.rememberRefusal, why)
+            }
+            // startAudio finds no method but the forced one, and tells the driver.
+            is CaptureRecovery.Action.GiveUp -> {
+                DiagLog.add("car audio: ${method.label} keeps stopping, and no other method is tried: it is the forced one")
+                leaveMethod(channel, method, action.moveOther, next.rememberRefusal, why)
+            }
+        }
+    }
+
+    /** [method] is out for the rest of the session: [channel] starts with the next best one, if any. */
+    private fun leaveMethod(channel: AudioChannel, method: CaptureMethod, moveOther: Boolean, remember: Boolean, why: String?) {
+        failedCapture += method
+        if (remember) captureFailed(method, why)
+        startAudio(channel)
+        // Split capture gone: the other channel goes to the next method too (the mixed
+        // stream needs the media channel alone, or nav voice would play twice).
+        if (moveOther) restartOthers(setOf(channel))
+    }
+
+    /** Starts the running channels not in [done] again with what's best now, the video player's excepted. */
+    private fun restartOthers(done: Set<AudioChannel>) {
+        audio.filter { other -> done.none { it.streamType == other.streamType } && mayCapture(other) && audioOuts.containsKey(other.streamType) }.forEach { other ->
+            audioOuts.remove(other.streamType)?.stop()
+            audioMethods.remove(other.streamType)
+            startAudio(other)
+        }
+    }
+
+    /** Whether a capture may take [channel]: the car's first of its type, and not the video player's right now. */
+    private fun mayCapture(channel: AudioChannel) =
+        isPrimary(channel) && !(channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)
+
+    /** A restart of a method that died, waiting for its delay, with the channels that ended meanwhile. */
+    private class PendingRestart(val task: Runnable, val both: Boolean) {
+        val channels = LinkedHashSet<AudioChannel>()
+    }
+    /** At most one waiting restart per method (main thread): a split method's two channels share it. */
+    private val pendingRestarts = HashMap<CaptureMethod, PendingRestart>()
+    private val restartLimits = HashMap<CaptureMethod, CaptureRestartLimiter>()
+
+    private fun restartLater(channel: AudioChannel, method: CaptureMethod, restart: CaptureRecovery.Action.Restart) {
+        val pending = PendingRestart({ restartCapture(method) }, restart.both)
+        pending.channels += channel
+        pendingRestarts[method] = pending
+        main.postDelayed(pending.task, restart.attempt.delayMs)
+    }
+
+    /**
+     * The delay of [method]'s restart is over: the channels that ended start again, and for a
+     * split method the other one too, as when it is left. startAudio takes what's best now: the
+     * same method, unless it was refused or lost what it needs meanwhile.
+     */
+    private fun restartCapture(method: CaptureMethod) {
+        val pending = pendingRestarts.remove(method) ?: return
+        if (closed) return
+        pending.channels.filter(::mayCapture).forEach(::startAudio)
+        if (pending.both) restartOthers(pending.channels)
+    }
+
+    /** Drops [method]'s waiting restart, if any (main thread). */
+    private fun cancelRestart(method: CaptureMethod) {
+        pendingRestarts.remove(method)?.let { main.removeCallbacks(it.task) }
     }
 
     private val phoneMute = PhoneMute(context)
@@ -1728,6 +1791,7 @@ class CarSession(
             net.prototux.aare.notify.CarNotificationListener.sink = null
             net.prototux.aare.notify.CarNotificationListener.removed = null
         }
+        pendingRestarts.values.forEach { main.removeCallbacks(it.task) }; pendingRestarts.clear()
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         readyAudio.clear(); audioMethods.clear()
         phoneMute.set(false)
