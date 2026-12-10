@@ -5,6 +5,7 @@ import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBat
 import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
 import aap_protobuf.service.sensorsource.message.VehicleEnergyModelDataOuterClass.VehicleEnergyModelData
 import android.util.Log
+import net.prototux.aare.DiagLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.CopyOnWriteArrayList
@@ -139,7 +140,33 @@ object CarData {
                 evConnectorTypes = sensors?.supportedEvConnectorTypesList?.map { it.number }.orEmpty(),
             )
         }
+        val now = _state.value
+        DiagLog.add(summary(response, now.identity, now.advertised))
     }
+
+    /** The car, its services and the sensors it advertises, as one connection log line. */
+    internal fun summary(response: ServiceDiscoveryResponse, id: Identity?, advertised: Set<SensorType>): String =
+        "car: " + listOfNotNull(id?.make?.ifBlank { null }, id?.model?.ifBlank { null }, id?.year?.toString()).joinToString(" ").ifEmpty { "unknown" } +
+            "; services: ${response.channelsList.joinToString { serviceName(it) }}" +
+            "; sensors: ${advertised.sortedBy { it.number }.joinToString { it.name.removePrefix("SENSOR_") }.ifEmpty { "none" }}"
+
+    /** What a discovered service is, with its channel id; vendor extensions with their name. */
+    internal fun serviceName(s: aap_protobuf.service.ServiceOuterClass.Service): String = when {
+        s.hasSensorSourceService() -> "sensors"
+        s.hasMediaSinkService() -> "media sink"
+        s.hasInputSourceService() -> "input"
+        s.hasMediaSourceService() -> "microphone"
+        s.hasBluetoothService() -> "bluetooth"
+        s.hasRadioService() -> "radio"
+        s.hasNavigationStatusService() -> "navigation status"
+        s.hasMediaPlaybackService() -> "media playback status"
+        s.hasPhoneStatusService() -> "phone status"
+        s.hasMediaBrowserService() -> "media browser"
+        s.hasVendorExtensionService() -> "vendor extension '${s.vendorExtensionService.name}'"
+        s.hasGenericNotificationService() -> "generic notification"
+        s.hasWifiProjectionService() -> "wifi projection"
+        else -> "unknown"
+    } + "#${s.id}"
 
     /** AAP's FUEL_TYPE_UNKNOWN and FUEL_TYPE_ELECTRIC. */
     private const val FUEL_UNKNOWN = 0

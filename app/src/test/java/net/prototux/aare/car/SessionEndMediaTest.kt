@@ -8,6 +8,8 @@ import net.prototux.aare.media.MediaApp
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.media.PlaybackInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionEndMediaTest {
@@ -56,5 +58,15 @@ class SessionEndMediaTest {
         val media = FakeMediaHub(info(playing = true))
         pauseIfFeedingCar(media, feedingCar = false)
         assertEquals(0, media.pauses)
+    }
+
+    @Test
+    fun musicPausedForTheMicStaysPausedWhenOnlyThePhoneSpeakerIsLeft() {
+        // Was on the car's Bluetooth, now the phone's speaker: walked away or the car went off.
+        assertFalse(mayResumeAfterMic(speakerAtPause = false, speakerNow = true))
+        // Still on the car's Bluetooth (or a cable).
+        assertTrue(mayResumeAfterMic(speakerAtPause = false, speakerNow = false))
+        // On the speaker all along (a USB car with the phone muted): as before.
+        assertTrue(mayResumeAfterMic(speakerAtPause = true, speakerNow = true))
     }
 }

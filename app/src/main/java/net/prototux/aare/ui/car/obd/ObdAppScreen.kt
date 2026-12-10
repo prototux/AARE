@@ -163,7 +163,7 @@ private fun SpeedPanel(speed: Float?, gear: Int?, pedal: Float?, shift: Boolean,
         val barWidth = maxWidth * 0.55f
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(fmt(speed, "%.0f"), fontSize = dpText(h * 0.36f), fontWeight = FontWeight.SemiBold, fontFamily = numberFont, color = fg, maxLines = 1)
-            Text("km/h" + (gear?.let { "  ·  ${stringResource(R.string.obd_gear)} $it" } ?: ""), fontSize = dpText(h * 0.08f), color = fg, maxLines = 1)
+            Text(stringResource(R.string.unit_kmh) + (gear?.let { "  ·  ${stringResource(R.string.obd_gear)} $it" } ?: ""), fontSize = dpText(h * 0.08f), color = fg, maxLines = 1)
             if (pedal != null) {
                 Box(Modifier.padding(top = h * 0.05f).width(barWidth).height(h * 0.035f).clip(MaterialTheme.shapes.extraSmall).background(fg.copy(alpha = 0.2f))) {
                     Box(Modifier.fillMaxWidth((pedal / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(fg))
@@ -260,7 +260,7 @@ internal fun kindName(k: ObdHistory.Kind) = stringResource(when (k) {
 private fun valueText(e: ObdHistory.Entry) = when (e.kind) {
     ObdHistory.Kind.TRIP -> "%.1f km".format(e.value) + if (e.second > 0f) " · %.1f %s".format(e.second, stringResource(R.string.obd_unit_kmpl)) else ""
     ObdHistory.Kind.BRAKE_100_0 -> "%.1f m".format(e.value)
-    ObdHistory.Kind.QUARTER_MILE -> "%.2f s".format(e.value) + if (e.second > 0f) " · %.0f km/h".format(e.second) else ""
+    ObdHistory.Kind.QUARTER_MILE -> "%.2f s".format(e.value) + if (e.second > 0f) " · " + stringResource(R.string.unit_kmh_value, "%.0f".format(e.second)) else ""
     ObdHistory.Kind.LAP -> time(e.value)
     ObdHistory.Kind.DYNO -> "%.0f hp".format(e.value)
     else -> "%.2f s".format(e.value)
@@ -290,11 +290,11 @@ private fun SettingsTab(settings: ObdAppSettings, wide: Boolean) {
             Choices(stringResource(R.string.obd_set_fuel), listOf(ObdAppSettings.Fuel.PETROL to R.string.obd_set_fuel_petrol,
                 ObdAppSettings.Fuel.DIESEL to R.string.obd_set_fuel_diesel), fuel, m) { fuel = it; settings.fuel = it }
         },
-        { m -> Stepper(stringResource(R.string.obd_set_rpm_max), rpmMax, "rpm", 500, 4000..10000, modifier = m) { rpmMax = it; settings.rpmMax = it; if (redline > it) { redline = it; settings.redline = it } } },
-        { m -> Stepper(stringResource(R.string.obd_set_redline), redline, "rpm", 100, 2000..rpmMax, bigStep = 500, modifier = m) { redline = it; settings.redline = it } },
-        { m -> Stepper(stringResource(R.string.obd_set_displacement), cc, "cm³", 100, 600..8000, bigStep = 1000, modifier = m) { cc = it; settings.displacementCc = it } },
+        { m -> Stepper(stringResource(R.string.obd_set_rpm_max), rpmMax, stringResource(R.string.unit_rpm), 500, 4000..10000, modifier = m) { rpmMax = it; settings.rpmMax = it; if (redline > it) { redline = it; settings.redline = it } } },
+        { m -> Stepper(stringResource(R.string.obd_set_redline), redline, stringResource(R.string.unit_rpm), 100, 2000..rpmMax, bigStep = 500, modifier = m) { redline = it; settings.redline = it } },
+        { m -> Stepper(stringResource(R.string.obd_set_displacement), cc, stringResource(R.string.unit_cm3), 100, 600..8000, bigStep = 1000, modifier = m) { cc = it; settings.displacementCc = it } },
         { m -> Stepper(stringResource(R.string.obd_set_ethanol), ethanol, "%", 1, 0..100, bigStep = 10, modifier = m) { ethanol = it; settings.ethanolPercent = it } },
-        { m -> Stepper(stringResource(R.string.obd_set_tank), tank, "L", 1, 20..150, bigStep = 10, modifier = m) { tank = it; settings.tankLiters = it } },
+        { m -> Stepper(stringResource(R.string.obd_set_tank), tank, stringResource(R.string.unit_litre), 1, 20..150, bigStep = 10, modifier = m) { tank = it; settings.tankLiters = it } },
         { m -> Stepper(stringResource(R.string.obd_set_mass), mass, "kg", 10, 500..4000, bigStep = 100, modifier = m) { mass = it; settings.massKg = it } },
         { m ->
             Row(m, verticalAlignment = Alignment.CenterVertically) {

@@ -22,7 +22,6 @@ import android.speech.tts.UtteranceProgressListener
 import android.telecom.TelecomManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import net.prototux.aare.R
 import net.prototux.aare.host.AppQuirks
 import net.prototux.aare.media.ArtLoader
+import net.prototux.aare.permissions.Capability
 import java.util.Locale
 
 /** One conversation, from a messaging app's MessagingStyle (or CarExtender) notification. */
@@ -469,16 +469,12 @@ class CarNotificationListener : NotificationListenerService() {
         /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
         val guidance: StateFlow<PhoneGuidance?> = _guidance
 
-        /** Whether the user gave AARE notification access (the listener may still be unbound). */
-        fun accessGranted(context: Context): Boolean =
-            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-
         /**
          * Access is granted but Android hasn't bound the listener (it can stay unbound after an
          * update): ask for it again. Harmless when it's already connected.
          */
         fun rebind(context: Context) {
-            if (instance == null && accessGranted(context)) {
+            if (instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
                 runCatching { requestRebind(ComponentName(context, CarNotificationListener::class.java)) }
             }
         }
