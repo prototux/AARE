@@ -588,10 +588,20 @@ gives the next state and a list of effects, tested in `LaunchStateTest`. `Standa
 effects: a change to the launch flow goes in the model, with its test, not in a composable.
 `launch/LaunchModel.kt` holds the state for the composition, which reads `started` and `phase`.
 
-- The first step changed no behaviour, so it kept today's quirks, each pinned by a test and to be
-  flipped on purpose in a later step: a start that fails (id -1, or no helper) still shows
-  "Starting" for ever; a dead helper's notice is only cleared by a start that works; an "audio
-  only" app is restarted after a drive, because its caller's `audioOnly` is false again by then.
+- The first step changed no behaviour, so it kept the quirks of before, each pinned by a test and
+  to be flipped on purpose in a later step. Still kept: a dead helper's notice is only cleared by a
+  start that works (a new start that fails leaves "stopped", not its own reason); an "audio only"
+  app is restarted after a drive, because its caller's `audioOnly` is false again by then.
+- Flipped: a start that fails no longer shows "Starting" for ever. The helper's `start` returns a
+  code instead of a display's id (`launch/LaunchOutcome.kt`: -1 no display, -2 the display was made
+  but the app did not start on it), and no helper at all is a third; the screen shows one short
+  line for each, and the diagnostic log gets one line (package and reason). The helper removes a
+  display the app did not start on, instead of leaving it to show as a black screen. The next
+  surface (parking again, reopening) tries again; nothing retries by itself, and the app is not
+  opened on the phone instead.
+- A place the helper did not open in a launched navigation app raises the notice of a "navigate
+  to" with no navigation app, rather than being dropped in silence. A place still waiting when the
+  start fails raises none: the screen already says the app did not start.
 - The assistant bar shares the surface's steps only: it keeps its own "started", and gives up
   (release, open on the phone) when the start fails.
 ## Car microphone for phone apps
