@@ -38,6 +38,7 @@ object SettingsBackup {
         "max_video_height" to Type.INT,
         "prefer_60fps" to Type.BOOLEAN,
         "force_h264" to Type.BOOLEAN,
+        "software_h264_encoder" to Type.BOOLEAN,
         "constant_bitrate_video" to Type.BOOLEAN,
         "calls_on_phone_speaker" to Type.BOOLEAN,
         "resume_after_call" to Type.BOOLEAN,

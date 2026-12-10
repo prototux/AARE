@@ -1423,6 +1423,23 @@ nothing of the phone's screen is shown. `host/PhoneAssistantController.kt`, `Pho
 - Not verified on a phone: that the shell may run `cmd voiceinteraction hide` on every Android
   version, and which usage each assistant speaks with (Google's uses the assistant usage).
 
+## Software H.264 encoder: an opt-in, with the default encoder as fallback
+
+Some head units play the phone's default (hardware) H.264 stream as a slideshow, while the phone's
+software encoder plays smoothly on them (reported on a Pixel with a factory Nissan unit). Under
+**Force H.264**, the setting **Software H.264 encoder** (`software_h264_encoder`, off by default)
+encodes the car's video in software:
+
+- **Picked from what the phone lists** (`VideoEncoder.softwareH264Encoder`): `c2.android.avc.encoder`
+  first (Android 10 and later), then `OMX.google.h264.encoder` (older releases). No name is forced.
+- **Video never breaks over it:** with no software encoder, or if it refuses every configuration
+  or fails to start, the encoder is started exactly as with the setting off. The diagnostic log
+  says which encoder ran and why the default was used.
+- **Off: unchanged.** With the setting off (or the stream not H.264) the encoder path is main's.
+- **In the settings backup**: a car-side workaround, not phone-specific or secret.
+- Costs more CPU and battery than the hardware encoder; it is a workaround for one kind of car,
+  not a default.
+
 ## Car apps: answers of an ended session are dropped
 
 A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's

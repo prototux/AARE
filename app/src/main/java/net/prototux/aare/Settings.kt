@@ -140,6 +140,14 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("force_h264", v) }
 
     /**
+     * With [forceH264]: encode with the phone's software H.264 encoder (VideoEncoder.softwareH264),
+     * for head units that play the default encoder's stream as a slideshow. Off by default.
+     */
+    var softwareH264Encoder: Boolean
+        get() = prefs.getBoolean("software_h264_encoder", false)
+        set(v) = prefs.edit { putBoolean("software_h264_encoder", v) }
+
+    /**
      * Encode the car screen at a constant bitrate (VideoEncoder.constantBitrate): for head units
      * that drop the link when the whole picture changes, as with the phone screen. Off: variable.
      */

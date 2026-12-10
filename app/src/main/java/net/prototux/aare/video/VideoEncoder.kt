@@ -31,6 +31,7 @@ enum class VideoCodecKind(val label: String, val mime: String, val profile: Int?
 /**
  * Hardware video encoder fed by a Surface (a virtual display renders into it); H.264 by default,
  * or another [VideoCodecKind] the head unit asked for and the phone can encode in hardware.
+ * H.264 can use the phone's software encoder instead, as an opt-in (see [softwareH264]).
  *
  * Head units decode Annex-B access units, the same thing the official app sends; H.264 uses
  * Baseline/Constrained Baseline. Output buffers are copied into pooled arrays with [headroom] free
@@ -53,6 +54,12 @@ class VideoEncoder(
     private val constantBitrate: Boolean = false,
     /** SPS/PPS only in the codec config, not repeated before key frames (vehicles.json `videoHeadersOnce`). */
     private val headersOnce: Boolean = false,
+    /**
+     * Opt-in (Settings.softwareH264Encoder): H.264 from the phone's software encoder instead of the
+     * default one, for head units that play the default encoder's stream as a slideshow. If the
+     * phone has no software encoder or it fails to start, the default encoder is used.
+     */
+    private val softwareH264: Boolean = false,
     private val sink: Sink,
 ) {
     interface Sink {
@@ -76,6 +83,26 @@ class VideoEncoder(
     private val pool = ArrayDeque<ByteArray>()
 
     fun start() {
+        if (kind == VideoCodecKind.H264 && softwareH264) {
+            val name = runCatching { softwareH264Encoder(encoderNames(kind.mime)) }.getOrNull()
+            if (name == null) {
+                net.prototux.aare.SessionAapLog.i("video encoder: no software H.264 encoder on this phone, default encoder used")
+            } else {
+                try {
+                    startCodec(name)
+                    net.prototux.aare.SessionAapLog.i("video encoder: software H.264 encoder $name in use")
+                    return
+                } catch (e: Exception) {
+                    // startCodec released what it made: the default path below starts from scratch.
+                    net.prototux.aare.SessionAapLog.w("video encoder: software H.264 encoder $name failed, default encoder used", e)
+                }
+            }
+        }
+        startCodec(null)
+    }
+
+    /** [preferredName] null: the encoder MediaCodecList picks for the format (the default path). */
+    private fun startCodec(preferredName: String?) {
         val t = HandlerThread("aare-video-enc", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).also { it.start() }
         thread = t
         var bitrateMode = MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
@@ -104,7 +131,7 @@ class VideoEncoder(
         var surface: Surface? = null
         try {
             var format = format(emptySet())
-            val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format)
+            val name = preferredName ?: MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format)
             c = if (name != null) MediaCodec.createByCodecName(name) else MediaCodec.createEncoderByType(kind.mime)
             if (constantBitrate) {
                 val cbr = MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
@@ -256,7 +283,26 @@ class VideoEncoder(
             return (w * h * fps * bpp).toInt().coerceIn(2_000_000, max)
         }
 
-        /** Whether the phone has a hardware encoder for [kind] (we never software-encode video). */
+        /**
+         * Software H.264 encoders by preference: the Codec2 one (Android 10 and later), then the
+         * OMX one older releases ship. Some releases list both names for the same encoder.
+         */
+        internal val SOFTWARE_H264_ENCODERS = listOf("c2.android.avc.encoder", "OMX.google.h264.encoder")
+
+        /** The software H.264 encoder to use among the phone's [encoders] (names), or null for the default. */
+        internal fun softwareH264Encoder(encoders: Collection<String>): String? =
+            SOFTWARE_H264_ENCODERS.firstOrNull { it in encoders }
+
+        /** Names of the phone's encoders for [mime]. */
+        private fun encoderNames(mime: String): List<String> =
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { info -> info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }
+                .map { it.name }
+
+        /**
+         * Whether the phone has a hardware encoder for [kind]. Video is hardware-encoded unless the
+         * user opts in to the software H.264 encoder.
+         */
         fun hardwareEncodes(kind: VideoCodecKind): Boolean {
             val probe = MediaFormat.createVideoFormat(kind.mime, 1280, 720).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
