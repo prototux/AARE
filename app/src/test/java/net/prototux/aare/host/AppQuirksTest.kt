@@ -90,4 +90,11 @@ class AppQuirksTest {
         assertTrue(AppQuirks.dashboardNavigationSupported("com.waze", null))
         assertTrue(AppQuirks.dashboardNavigationSupported("net.osmand", null))
     }
+
+    @Test
+    fun onlyVelaLosesItsSurfaceWhenHidden() {
+        assertTrue("app.vela" in AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
+        for (other in listOf("net.osmand", "com.tomtom.gplay.navapp", "de.blitzer.plus", "app.organicmaps"))
+            assertFalse(other in AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
+    }
 }
