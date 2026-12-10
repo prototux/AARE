@@ -310,10 +310,7 @@ class ProjectionService : Service() {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    // Not ready: it hung up or stayed silent while negotiating, or (changingWifi screens, still
-                    // starting up) its Android Auto service didn't take the Bluetooth connection at all.
-                    val carNotReady = generateSequence<Throwable>(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating } ||
-                        (changingWifi && e is WirelessException && e.serviceUnreachable)
+                    val carNotReady = wirelessCarNotReady(e, changingWifi)
                     // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
                     if (carNotReady && e is WirelessException && e.quickTry && session == null) {
                         log("wireless: redialling the adapter after its quick first try")
@@ -327,9 +324,7 @@ class ProjectionService : Service() {
                         log("wireless: redialling at once ($restartRedials/$WIRELESS_RESTART_REDIALS)")
                         continue
                     }
-                    // A changingWifi screen still connected over Bluetooth is there, only slow (they can take
-                    // minutes to get their Android Auto side going): keep trying longer.
-                    val budget = if (changingWifi && WirelessConnector.isConnected(device)) WIRELESS_RETRIES_WHILE_CONNECTED else WIRELESS_RETRIES
+                    val budget = wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) }
                     if (carNotReady && retryWhenNotReady && retries < budget && session == null) {
                         retries++
                         val wait = WIRELESS_RETRY_DELAY_MS * minOf(retries, WIRELESS_RETRIES)
@@ -1062,9 +1057,9 @@ class ProjectionService : Service() {
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
         private const val USB_RETRY_RESET_MS = 60_000L
         /** Wireless attempts after a car that wasn't ready yet, waiting this much longer each time. */
-        private const val WIRELESS_RETRIES = 2
+        internal const val WIRELESS_RETRIES = 2
         /** The same for a `changingWifi` screen that stays connected over Bluetooth: about three minutes in all. */
-        private const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
+        internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         private const val WIRELESS_RETRY_DELAY_MS = 10_000L
@@ -1228,3 +1223,21 @@ internal fun replacesSession(newWireless: Boolean, oldWireless: Boolean, oldReac
 
 /** How long a USB session must have been waiting for the head unit before a new link may replace it. */
 internal const val REPLACE_AFTER_MS = 2_000L
+
+/**
+ * Whether a failed wireless attempt was a car that isn't ready yet, which is retried: it hung up or
+ * stayed silent while negotiating. For a `changingWifi` screen, also when nothing on it took the
+ * Bluetooth connection: those screens are often still starting up then. Other cars give up on
+ * that as before.
+ */
+internal fun wirelessCarNotReady(e: Throwable, changingWifi: Boolean): Boolean =
+    generateSequence(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating } ||
+        (changingWifi && e is WirelessException && e.serviceUnreachable)
+
+/**
+ * How many times a car that isn't ready yet is retried. A `changingWifi` screen still connected
+ * over Bluetooth is switched on, only slow to start (some take minutes), so it gets more tries;
+ * [bluetoothConnected] is only asked for those screens. Every other car keeps the usual count.
+ */
+internal fun wirelessRetryBudget(changingWifi: Boolean, bluetoothConnected: () -> Boolean): Int =
+    if (changingWifi && bluetoothConnected()) ProjectionService.WIRELESS_RETRIES_WHILE_CONNECTED else ProjectionService.WIRELESS_RETRIES

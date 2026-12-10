@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.MacAddress
@@ -277,13 +278,20 @@ internal class HeadUnitNetwork(
      * the dialog stays empty for ~10 s more. Aftermarket screens that name their network anew each
      * time also start their setup over after ~16 s without the phone, so that wait made them miss
      * the connection again and again. Scanning ourselves until the network is there lets the
-     * dialog's first scan find it. Without the location permission (no
-     * scan results) or when it doesn't show up, the request goes ahead as before.
+     * dialog's first scan find it. When a scan can't show it ([scanUnusable]) the request is made
+     * at once, and when it doesn't show up in time the request goes ahead as before.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     @Suppress("DEPRECATION") // startScan and scanResults: still the only way for an app, and allowed while in the foreground
     private fun awaitVisible(ssid: String) {
         val wm = wifi ?: return
-        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        val fineLocation = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        // Not knowing counts as on: the wait then runs as it would have.
+        val locationOn = runCatching { context.getSystemService(LocationManager::class.java)?.isLocationEnabled }.getOrNull() ?: true
+        scanUnusable(fineLocation, locationOn)?.let {
+            log.w("wireless: not waiting for the car's Wi-Fi in a scan ($it); asking Android at once")
+            return
+        }
         fun visible() = runCatching { wm.scanResults }.getOrNull().orEmpty().any { it.SSID == ssid }
         val start = System.currentTimeMillis()
         var nextScan = start
@@ -384,4 +392,16 @@ internal class HeadUnitNetwork(
         const val VISIBLE_POLL_MS = 300L
         const val SCAN_EVERY_MS = 3_500L
     }
+}
+
+/**
+ * Why a Wi-Fi scan can't show the head unit's network, or null when it can. Android gives an app
+ * scan results only with the precise location permission and with Location switched on; without
+ * either, [HeadUnitNetwork]'s wait for the network would see nothing and only use up the few
+ * seconds the head unit waits for the phone.
+ */
+internal fun scanUnusable(fineLocation: Boolean, locationOn: Boolean): String? = when {
+    !fineLocation -> "no precise location permission"
+    !locationOn -> "Location is off"
+    else -> null
 }

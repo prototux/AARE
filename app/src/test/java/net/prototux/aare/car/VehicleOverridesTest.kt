@@ -230,7 +230,7 @@ class VehicleOverridesTest {
             assertEquals(false, it.pauseOnGuidanceOnly)
         }
         // Aftermarket screens that name their Wi-Fi anew each time.
-        assertEquals(true, shipped(hu(make = "Google", model = "Linux Sink", year = "2014", protocol = 1 to 4))!!.changingWifi)
+        assertEquals(true, shipped(hu(make = "Google", model = "Linux Sink"))!!.changingWifi)
         assertEquals(null, shipped(hu(make = "Google", model = "Desktop Head Unit"))?.changingWifi)
         // Exit to car.
         assertEquals(false, shipped(hu(make = "Xiaomi"))!!.exitToCar)
