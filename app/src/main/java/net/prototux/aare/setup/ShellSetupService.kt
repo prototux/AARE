@@ -5,10 +5,12 @@ import android.content.Context
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
+import android.os.Parcel
 import android.util.Log
 import kotlin.system.exitProcess
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.notify.CarNotificationListener
+import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.privileged.runFixed
 
 /**
@@ -18,11 +20,20 @@ import net.prototux.aare.privileged.runFixed
  * takes a command line.
  */
 class ShellSetupService : IShellSetup.Stub {
-    constructor()
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
 
-    /** Shizuku passes a Context when the service has this constructor. */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(context: Context?)
+    constructor() : this(null)
+
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) {
+        appUid = HelperCaller.ofShizuku(context)
+    }
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
+    }
 
     override fun grantPermission(permission: String): Bundle {
         val user = callerUser()

@@ -15,12 +15,15 @@ import android.os.Binder
 import android.os.Build
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.Os
 import android.util.Log
 import androidx.annotation.RequiresApi
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HelperCaller
+import net.prototux.aare.privileged.HelperInput
+import net.prototux.aare.privileged.HiddenApi
 import java.io.FileOutputStream
 import kotlin.system.exitProcess
 
@@ -35,14 +38,25 @@ import kotlin.system.exitProcess
  */
 class ShellAudioService : IShellAudio.Stub {
     private val context: Context?
+    /** The only uid served ([HelperCaller]). */
+    private val appUid: Int
     @Volatile private var record: AudioRecord? = null
     private var pump: Thread? = null
 
     constructor() : this(null)
 
-    /** Shizuku passes a Context when the service has this constructor. */
-    constructor(context: Context?) {
+    /** Shizuku passes a Context (made for AARE's package) when the service has this constructor. */
+    constructor(context: Context?) : this(context, HelperCaller.ofShizuku(context))
+
+    /** [appUid]: AARE's, which the root helper ([SuAudioMain]) looks up from the package it is given. */
+    constructor(context: Context?, appUid: Int) {
         this.context = context
+        this.appUid = appUid
+    }
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        HelperCaller.enforce(code, appUid, TAG)
+        return super.onTransact(code, data, reply, flags)
     }
 
     // The shell holds RECORD_AUDIO and CAPTURE_AUDIO_OUTPUT; REMOTE_SUBMIX isn't in AudioRecord's public list.
@@ -50,6 +64,7 @@ class ShellAudioService : IShellAudio.Stub {
     override fun start(sampleRate: Int, channels: Int): ParcelFileDescriptor? {
         stop()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (!HelperInput.pcm(sampleRate, channels)) { Log.w(TAG, "refused capture at $sampleRate Hz, $channels channels"); return null }
         // The su helper runs as root, which can't record the remote submix: see dropRootToShell.
         runCatching { dropRootToShell() }.onFailure { Log.w(TAG, "could not drop to the shell uid", it); return null }
         return try {
@@ -91,6 +106,12 @@ class ShellAudioService : IShellAudio.Stub {
     private val policyLooper: Looper by lazy { HandlerThread("aare-shell-policy").apply { start() }.looper }
 
     override fun startPolicy(key: Int, sampleRate: Int, channels: Int, usages: IntArray, volume: Int): ParcelFileDescriptor? = asShell {
+        // Only the car's channels: never a call's sound, whoever asks.
+        if (!HelperInput.policyUsages(usages) || !HelperInput.pcm(sampleRate, channels) || !HelperInput.policyVolume(volume)) {
+            lastFailure = "refused: usages ${usages.contentToString()}, $sampleRate Hz, $channels channels, volume $volume"
+            Log.w(TAG, "audio policy $lastFailure")
+            return@asShell null
+        }
         try {
             openPolicy(key, sampleRate, channels, usages, volume)
         } catch (e: Throwable) {
@@ -133,6 +154,11 @@ class ShellAudioService : IShellAudio.Stub {
     override fun startMicInjection(pcm: ParcelFileDescriptor, sampleRate: Int, channels: Int, listener: IShellMicListener): Boolean {
         // Read before clearing: the caller is AARE, whose own recordings aren't taken over.
         val caller = Binder.getCallingUid()
+        if (!HelperInput.pcm(sampleRate, channels)) {
+            Log.w(TAG, "refused car mic at $sampleRate Hz, $channels channels")
+            runCatching { pcm.close() }
+            return false
+        }
         return asShell { synchronized(micLock) {
             stopMicLocked()
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { pcm.close(); return@synchronized false }
@@ -220,7 +246,7 @@ class ShellAudioService : IShellAudio.Stub {
     /** An AudioManager that speaks for the shell, as the uid holding MODIFY_AUDIO_ROUTING. */
     @SuppressLint("PrivateApi")
     private fun shellAudioManager(ctx: Context): AudioManager = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/media/AudioManager;")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApi.exempt("Landroid/media/AudioManager;")
         AudioManager::class.java.getConstructor(Context::class.java).newInstance(ctx)
     }.getOrElse { ctx.getSystemService(AudioManager::class.java) }
 
@@ -243,17 +269,20 @@ class ShellAudioService : IShellAudio.Stub {
     }
 
     /** The system context of this (app_process) process. */
-    @SuppressLint("PrivateApi")
-    internal fun systemContext(): Context {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/app/ActivityThread;")
-        val at = Class.forName("android.app.ActivityThread")
-        val thread = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
-        return at.getMethod("getSystemContext").invoke(thread) as Context
-    }
+    internal fun systemContext(): Context = helperSystemContext()
 
     private companion object {
         const val TAG = "AareShellAudio"
     }
+}
+
+/** The system context of a helper (app_process) process. */
+@SuppressLint("PrivateApi")
+internal fun helperSystemContext(): Context {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApi.exempt("Landroid/app/ActivityThread;")
+    val at = Class.forName("android.app.ActivityThread")
+    val thread = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
+    return at.getMethod("getSystemContext").invoke(thread) as Context
 }
 
 /** The root cause of [e], for the connection log: reflection wraps the system's refusal. */
@@ -286,7 +315,7 @@ internal fun dropRootToShell() {
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
 internal fun actAsShellApp(systemContext: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-        HiddenApiBypass.addHiddenApiExemptions("Landroid/app/ActivityThread", "Landroid/content/ContextWrapper;")
+        HiddenApi.exempt("Landroid/app/ActivityThread", "Landroid/content/ContextWrapper;")
     val at = Class.forName("android.app.ActivityThread")
     val thread = at.getMethod("currentActivityThread").invoke(null) ?: return
     val bindData = Class.forName("android.app.ActivityThread\$AppBindData")

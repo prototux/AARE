@@ -1128,3 +1128,27 @@ helper processes share it, and it is tested with real commands of the build host
   own method died.
 - **A Wi-Fi approval left on by a killed run** is tried back at five starts at most, then the note is
   dropped (logged once): the next join ends with "no" anyway.
+
+**Step 4: hardening.** A second lock on each helper, for a binder that leaks (only AARE receives
+them: Shizuku hands them over, the root broadcast goes to AARE's package). AARE's own calls are
+unchanged.
+
+- **Only AARE's uid is served.** Each helper's Stub checks every call in `onTransact`
+  (`privileged/HelperCaller`, pure and tested) and answers any other uid with a SecurityException.
+  The helper learns AARE's uid when it starts: from the Context Shizuku builds for AARE's package and
+  user, or, for the root helpers, from the package AARE gives them (the package manager; without it
+  the helper hands nothing back). The framework's own calls (interface name, ping, dump) are open,
+  and teardown is also open to the helper's own uid: Shizuku's server, which runs as that uid, sends
+  it when AARE removes a helper.
+- **No input without a display.** The launcher dropped nothing: a touch or key with no virtual
+  display went to the phone's own screen. It is now dropped, logged once until the next display.
+- **Only what AARE sends** (`privileged/HelperInput`, tested): installed packages of the usual name
+  form for start, the assistant and view; real key codes; one finger's down, move, up or cancel,
+  kept on the display (a drag leaving the car's view goes on along its edge); for the audio policy,
+  only the media and guidance usages (`CaptureMethods`), never a call's; PCM of 8 to 192 kHz, mono or
+  stereo.
+- **The su command line quotes every word** (`RootHandover.command`, tested with hostile strings run
+  through `sh`).
+- **Left for the owner to decide:** the root launcher (`LaunchMain`) still runs as uid 0, unlike the
+  audio helper, which starts again as the shell. Dropping it may change which display flags and
+  input injection Android allows it, and needs testing on phones first.

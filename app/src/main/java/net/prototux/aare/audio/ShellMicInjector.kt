@@ -12,7 +12,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.annotation.RequiresApi
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HiddenApi
 import java.io.IOException
 
 /**
@@ -144,7 +144,7 @@ internal class ShellMicInjector private constructor(
             context: Context, audioManager: AudioManager, looper: Looper, pcm: ParcelFileDescriptor,
             rate: Int, channels: Int, excludedUids: Set<Int>, listener: IShellMicListener,
         ): ShellMicInjector {
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;",
+            HiddenApi.exempt("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;",
                 "Landroid/media/AudioAttributes", "Landroid/media/AudioRecordingConfiguration;", "Landroid/media/AudioTrack")
             val ruleBuilder = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder").getConstructor().newInstance()
             // An injection mix: said outright where the API has it (Android 14+), told from the rules before.

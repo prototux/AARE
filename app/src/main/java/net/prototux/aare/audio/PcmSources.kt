@@ -25,7 +25,7 @@ import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.privileged.PrivilegedState
 import net.prototux.aare.privileged.RootHelper
 import net.prototux.aare.privileged.ShizukuHelper
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HiddenApi
 
 /** A stream of 16-bit PCM captured from the phone, for one car audio channel. */
 interface PcmSource {
@@ -162,7 +162,7 @@ internal object AudioPolicyCapture {
      */
     fun open(context: Context, audioManager: AudioManager, usages: IntArray, rate: Int, channels: Int, looper: Looper, recordContext: Context? = null, volume: Int = VOLUME_AS_IS): Handle {
         // Hidden-API restrictions arrived in Android 9.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApi.exempt("Landroid/media/audiopolicy/", "Landroid/media/AudioManager;")
         val ruleBuilder = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder").getConstructor().newInstance()
         val addRule = ruleBuilder.javaClass.getMethod("addRule", AudioAttributes::class.java, Int::class.javaPrimitiveType)
         for (u in usages) addRule.invoke(ruleBuilder, AudioAttributes.Builder().setUsage(u).build(), RULE_MATCH_ATTRIBUTE_USAGE)
@@ -226,7 +226,7 @@ internal object AudioPolicyCapture {
     private fun volumeBehavior(audioManager: AudioManager, behavior: Int?): Int? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         return runCatching {
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/media/AudioDeviceAttributes;")
+            HiddenApi.exempt("Landroid/media/AudioDeviceAttributes;")
             val attrs = Class.forName("android.media.AudioDeviceAttributes")
                 .getConstructor(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
                 .newInstance(ROLE_OUTPUT, AudioDeviceInfo.TYPE_REMOTE_SUBMIX, "")

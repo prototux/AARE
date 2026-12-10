@@ -49,6 +49,16 @@ object RootHandover {
     fun matches(expected: String, sent: String?): Boolean =
         sent != null && MessageDigest.isEqual(expected.toByteArray(), sent.toByteArray())
 
+    /**
+     * The line su's shell runs to start [mainClass] from [apk] with [args]: every one of them
+     * quoted ([quote]), so none can end the command or start another.
+     */
+    fun command(apk: String, mainClass: String, args: List<String>): String =
+        (listOf("CLASSPATH=" + quote(apk), "app_process", "/", quote(mainClass)) + args.map(::quote)).joinToString(" ")
+
+    /** [s] as one word for a POSIX shell, taken as it is: in single quotes, each ' written as '\''. */
+    fun quote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
     /** A running helper: [binder] is what it handed back. */
     class Helper(private val process: Process, val binder: IBinder) {
         /** Ends the helper: its stdin closes, so it exits; the su process goes too. */
@@ -83,8 +93,7 @@ object RootHandover {
         if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
         else @Suppress("UnspecifiedRegisterReceiverFlag") context.registerReceiver(receiver, filter)
         try {
-            val apk = context.applicationInfo.sourceDir
-            val cmd = "CLASSPATH='$apk' app_process / $mainClass ${args.joinToString(" ")}"
+            val cmd = command(context.applicationInfo.sourceDir, mainClass, args)
             val p = try {
                 // stdout and stderr together: one drain empties both.
                 ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
