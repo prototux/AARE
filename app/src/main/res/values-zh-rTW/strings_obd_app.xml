@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Cockpit app on the car screen, for an OBD2 adapter (net.prototux.aare.obdapp, ui/car/obd). -->
+<resources>
+    <string name="obd_app_label">座艙</string>
+    <string name="obd_tab_dash">儀表板</string>
+    <string name="obd_tab_trip">行程</string>
+    <string name="obd_tab_history">歷史</string>
+    <string name="obd_tab_settings">設定</string>
+    <string name="obd_simulated_badge">模擬轉接器</string>
+    <string name="obd_waiting">正在等待轉接器…</string>
+
+    <string name="obd_gear">檔位</string>
+    <string name="obd_oil">機油</string>
+    <string name="obd_fuel_use">油耗</string>
+    <string name="obd_pedal">踏板</string>
+    <string name="obd_peak">峰值 %1$s</string>
+    <string name="obd_unit_kmpl">km/L</string>
+
+    <string name="obd_trip_distance">距離</string>
+    <string name="obd_trip_time">時間</string>
+    <string name="obd_trip_average">平均</string>
+    <string name="obd_trip_now">目前</string>
+    <string name="obd_trip_range">續航</string>
+    <string name="obd_trip_reset">重設行程</string>
+    <string name="obd_trip_note">行程是指這次與車輛的連線；車輛中斷連線或按「重設」時，會移到「歷史」。除非車輛有回報，否則油耗為估計值。續航 = 剩餘燃料 × 行程平均油耗（油箱容量在「設定」中）。</string>
+
+    <string name="obd_history_recent">最近</string>
+    <string name="obd_history_empty">目前沒有內容。1 公里以上的行程會保留在這裡。</string>
+    <string name="obd_history_trip">行程</string>
+    <string name="obd_history_clear">清除歷史</string>
+    <string name="obd_history_clear_confirm">再點一次以清除</string>
+
+    <string name="obd_set_engine">第二個儀表</string>
+    <string name="obd_set_engine_auto">自動</string>
+    <string name="obd_set_engine_turbo">渦輪（增壓）</string>
+    <string name="obd_set_engine_na">自然進氣（負載）</string>
+    <string name="obd_set_rpm_max">轉速表上限</string>
+    <string name="obd_set_redline">紅線／換檔燈</string>
+    <string name="obd_set_displacement">排氣量</string>
+    <string name="obd_set_tank">油箱</string>
+    <string name="obd_set_fuel">燃料</string>
+    <string name="obd_set_fuel_petrol">汽油</string>
+    <string name="obd_set_fuel_diesel">柴油</string>
+    <string name="obd_set_ethanol">乙醇（無感測器）</string>
+    <string name="obd_set_gears">已學習的檔位：%1$d</string>
+    <string name="obd_set_gears_forget">清除</string>
+    <string name="obd_coolant_short">冷卻液</string>
+    <string name="obd_dash_card">車輛</string>
+    <string name="obd_set_card">車輛卡片（儀表板）</string>
+    <string name="obd_set_card_pick">選擇</string>
+    <string name="obd_set_card_hint">依你想要的順序點選數值，最多 %1$d 個。它們會顯示在儀表板的「車輛」卡片上。</string>
+    <string name="obd_done">完成</string>
+    <string name="obd_card_gauge">增壓／負載</string>
+    <string name="obd_card_now">目前油耗</string>
+    <string name="obd_track_parked">僅限停車：賽道、圈速與馬力測試僅適用於賽道或封閉場地。乘客模式可解除此限制，風險由你自行承擔。</string>
+    <string name="obd_set_page_car">車輛</string>
+    <string name="obd_set_page_gauges">儀表</string>
+    <string name="obd_set_note_car">排氣量：用於沒有空氣流量感測器的車輛計算油耗。乙醇：車輛沒有感測器時使用（0 為純汽油，27 為巴西汽油，100 為乙醇）。按住 − 或 + 可加大調整幅度。</string>
+    <string name="obd_set_note_gauges">自動：顯示引擎負載，直到偵測到增壓後改為渦輪儀表。按住 − 或 + 可加大調整幅度。</string>
+</resources>

@@ -258,6 +258,8 @@
     <string name="update_available_title">Update available — %1$s</string>
     <string name="update_available_subtitle">You have %1$s. Tap to view the release.</string>
     <string name="setup_section_location">Location</string>
+    <string name="setup_toggle_location_for_car_apps_title">Location for car apps</string>
+    <string name="setup_toggle_location_for_car_apps_subtitle">When AARE starts by itself, lets car apps like Vela see the position. Uses Shizuku or root.</string>
     <string name="setup_toggle_car_gps_title">Use the car\'s GPS</string>
     <string name="setup_toggle_car_gps_subtitle">While connected, apps on the phone see the car\'s position instead of the phone\'s own, so navigation apps don\'t mix the two</string>
     <string name="setup_toggle_location_on_title">Location on when connected</string>
@@ -285,6 +287,7 @@
     <string name="setup_action_forget">Forget</string>
     <string name="setup_forget_car_title">Forget %1$s?</string>
     <string name="setup_forget_car_body">What AARE remembers about its head unit is deleted too. The car shows up here again the next time it connects.</string>
+    <string name="setup_forget_trusted_body">The car will ask for Trust again the next time it connects.</string>
     <string name="setup_section_trusted_head_units">Trusted head units</string>
     <string name="setup_trusted_head_units_hint">A paired wireless car is trusted on its first connection; a new USB or developer head unit only after you tap Trust (in its notification or on the home screen). Only trust a head unit you are connected to right now. If a head unit shows a different certificate later, you are asked again: only trust it if its software was updated.</string>
     <string name="setup_trusted_head_units_empty">None yet.</string>
@@ -665,6 +668,7 @@
     <string name="root_not_found">No root found. If this phone is rooted, turn on to try: your root manager asks you to confirm.</string>
     <string name="root_asking">Asking your root manager…</string>
     <string name="root_allowed">Allowed: car audio, phone apps on the car screen and the other features that need root use it.</string>
+    <string name="root_no_answer">No answer from your root manager. Try again, and answer its prompt.</string>
     <string name="root_refused">Refused. Allow AARE in your root manager, then try again.</string>
     <string name="audio_status_title">Status</string>
     <string name="audio_status_title_expected">Status · expected next drive</string>
@@ -921,7 +925,7 @@
     <string name="notif_navigation_no_app_text">No navigation app in the car</string>
     <string name="notif_assistant_title">Assistant</string>
     <string name="notif_assistant_choose_text">Choose a voice assistant in AARE\'s settings on the phone</string>
-    <string name="notif_assistant_no_car_screen">%1$s has no car screen: it opened on the phone</string>
+    <string name="notif_assistant_open_aare_once">%1$s can\'t open on the phone while AARE is in the background: open AARE once on the phone</string>
     <string name="notif_assistant_cant_open">%1$s can\'t be opened. Choose another assistant in AARE\'s settings</string>
     <string name="notif_parked_only_title">Not available while driving</string>
     <string name="notif_parked_only_text">Park to use this</string>
@@ -938,6 +942,7 @@
     <string name="unit_litre">L</string>
     <string name="car_data_trip_km">trip %1$s km</string>
     <string name="notif_clear_all">Clear all</string>
+    <string name="notif_undo">Undo</string>
     <string name="notif_new_message_placeholder">New message</string>
     <string name="notif_unseen_overflow">9+</string>
 
@@ -1040,6 +1045,8 @@
 
     <string name="assistant_mic_label">Assistant</string>
     <string name="assistant_listening">Listening…</string>
+    <string name="assistant_speaking">Speaking…</string>
+    <string name="assistant_on_phone">On the phone</string>
 
     <!-- phone: car phone screen (recents, contacts, keypad) -->
     <string name="phone_tab_recents">Recents</string>

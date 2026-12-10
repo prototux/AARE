@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">В автомобілі немає навігаційного застосунку</string>
     <string name="notif_assistant_title">Асистент</string>
     <string name="notif_assistant_choose_text">Виберіть голосового асистента в налаштуваннях AARE на телефоні</string>
-    <string name="notif_assistant_no_car_screen">%1$s не має екрана для автомобіля: він відкрився на телефоні</string>
     <string name="notif_assistant_cant_open">Не вдається відкрити %1$s. Виберіть іншого асистента в налаштуваннях AARE</string>
     <string name="notif_parked_only_title">Недоступно під час керування</string>
     <string name="notif_parked_only_text">Паркуйтеся, щоб це використати</string>

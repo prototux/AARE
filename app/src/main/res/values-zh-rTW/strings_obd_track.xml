@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The track pages of the Cockpit app: Track, Lap and Dyno (net.prototux.aare.obdapp.track). -->
+<resources>
+    <string name="obd_tab_track">賽道</string>
+    <string name="obd_tab_lap">圈速</string>
+    <string name="obd_tab_dyno">馬力測試</string>
+    <string name="obd_track_warning">僅限賽道或封閉場地。切勿在公共道路上使用。</string>
+    <string name="obd_g_title">G 力（手機）</string>
+    <string name="obd_g_accel">加速 %1$s</string>
+    <string name="obd_g_brake">煞車 %1$s</string>
+    <string name="obd_g_lateral">橫向 %1$s</string>
+    <string name="obd_g_reset">重設最大值</string>
+    <string name="obd_g_hint">請將手機穩固固定在支架上。它會在你加速與煞車時學習哪個方向是前方。</string>
+    <string name="obd_test_0_100">0-100 km/h</string>
+    <string name="obd_test_80_120">80-120 km/h</string>
+    <string name="obd_test_quarter">402 m</string>
+    <string name="obd_test_brake">100-0 km/h</string>
+    <string name="obd_test_off">點選以就緒</string>
+    <string name="obd_test_stop">已就緒：請停車</string>
+    <string name="obd_test_below">已就緒：請保持低於 %1$d km/h</string>
+    <string name="obd_test_above">已就緒：請超過 %1$d km/h</string>
+    <string name="obd_test_ready">準備好了：出發</string>
+    <string name="obd_test_ready_brake">準備好了：煞車</string>
+    <string name="obd_test_running">測量中…</string>
+    <string name="obd_best">最佳 %1$s</string>
+    <string name="obd_lap_arm">開始圈速計時</string>
+    <string name="obd_lap_disarm">停止</string>
+    <string name="obd_lap_waiting">已就緒：起跑線設在你開始移動的位置</string>
+    <string name="obd_lap_last">上一圈</string>
+    <string name="obd_lap_best">最佳</string>
+    <string name="obd_lap_delta">差距</string>
+    <string name="obd_lap_count">圈數</string>
+    <string name="obd_lap_no_gps">車輛沒有提供 GPS</string>
+    <string name="obd_dyno_arm">就緒</string>
+    <string name="obd_dyno_disarm">結束</string>
+    <string name="obd_dyno_off">按下就緒後，在 2 檔或 3 檔從低轉速全油門加速到接近斷油轉速。</string>
+    <string name="obd_dyno_armed">已就緒：全油門</string>
+    <string name="obd_dyno_peak">%1$.0f 匹馬力，%2$.0f rpm</string>
+    <string name="obd_dyno_note">輪上馬力，依加速度與車重（在「設定」中）估算。僅供粗略參考，並非真正的動力計測試。</string>
+    <string name="obd_history_records">最佳</string>
+    <string name="obd_history_lap">圈速</string>
+    <string name="obd_history_dyno">馬力測試</string>
+    <string name="obd_set_mass">含駕駛的車重</string>
+</resources>

@@ -19,4 +19,11 @@ class ShellWifiTest {
         assertFalse(ShellWifi.shellRefused("exit 255: Unknown command: network-requests-set-user-approved"))
         assertFalse(ShellWifi.shellRefused("android.os.DeadObjectException"))
     }
+
+    @Test
+    fun aLeftOnApprovalIsTriedAFewStartsThenLeft() {
+        for (tries in 0 until ShellWifi.MAX_RECOVER_TRIES) assertFalse("$tries", ShellWifi.giveUpRecovering(tries))
+        assertTrue(ShellWifi.giveUpRecovering(ShellWifi.MAX_RECOVER_TRIES))
+        assertTrue(ShellWifi.giveUpRecovering(ShellWifi.MAX_RECOVER_TRIES + 1))
+    }
 }
