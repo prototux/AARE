@@ -74,6 +74,16 @@ data class PrivilegedState(
     /** Switching the phone's location on and off for a drive: it runs in the launcher's helper, so its gate. */
     val locationSwitch: Boolean get() = appLauncher
 
+    /**
+     * Starting the location bridge for car apps (LocationBridgeService) at a drive's start: a fixed
+     * command of the launcher's helper, so its gate. Android 11 brought the rule it works around
+     * (no while-in-use location for a foreground service started from the background).
+     */
+    val locationBridge: Boolean get() = appLauncher
+
+    /** Opening the assistant's voice session on the phone through the launcher's helper, which works with AARE in the background. */
+    val voiceSession: Boolean get() = appLauncher
+
     /** Approving the car's Wi-Fi network through Shizuku: [audioShizuku]'s Android 12+, stricter than it looks needed. */
     val wifiApproval: Boolean get() = audioShizuku
 
