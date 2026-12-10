@@ -798,9 +798,15 @@ class Settings(context: Context) {
         prefs.edit { putStringSet("known_cars", cars.map { (n, t) -> "$n\t$t" }.toSet()) }
     }
 
-    /** Also forgets who its head unit said it was (KnownHeadUnits). */
+    /** Also forgets who its head unit said it was (KnownHeadUnits) and its dashboard layouts. */
     fun forgetCar(name: String) {
-        prefs.edit { putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet()) }
+        val layouts = net.prototux.aare.ui.car.DashLayoutStore.fromJson(dashboardLayouts)
+        val kept = layouts.forgetCar(name)
+        prefs.edit {
+            putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet())
+            // Layouts from a newer AARE read as none here: left alone (kept is the same store then).
+            if (kept !== layouts) putString("dashboard_layouts", kept.toJson())
+        }
         KnownHeadUnits(appContext).forgetCar(name)
     }
 

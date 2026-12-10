@@ -1,5 +1,8 @@
 package net.prototux.aare.ui
 
+import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.host.CarRuntime
+import androidx.compose.runtime.collectAsState
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -454,6 +457,10 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
     var store by remember { mutableStateOf(DashLayoutStore.fromJson(settings.dashboardLayouts)) }
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
     var renameTarget by remember { mutableStateOf<RenameTarget?>(null) }
+    // "Your cars": a car forgotten there drops out of this list too.
+    var carNames by remember { mutableStateOf(settings.knownCars.keys) }
+    // Asked before deleting: a layout (its id), or a car's whole screen size (id null).
+    var removeTarget by remember { mutableStateOf<RemoveTarget?>(null) }
 
     // Stay in sync when the car connects (remembering a new HU / size) or edits a layout on-screen.
     val latestStore by rememberUpdatedState(store)
@@ -470,6 +477,7 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
             if (prefKey == "dashboard_layouts") {
                 store = DashLayoutStore.fromJson(settings.dashboardLayouts)
             }
+            if (prefKey == "known_cars") carNames = settings.knownCars.keys
         }
         settings.registerListener(listener)
         onDispose {
@@ -495,7 +503,11 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
         )
         Spacer(Modifier.height(10.dp))
 
-        val headUnits = store.knownHeadUnits()
+        // Which of them is connected now: AARE can keep several for one car (a dongle update, a new screen size).
+        val projection by ProjectionService.state.collectAsState()
+        val liveKey = if (projection.connected) CarRuntime.connectedHeadUnitKey else null
+        // The cars "Your cars" still has (and the one connected now, whatever it's called there).
+        val headUnits = store.knownHeadUnits(carNames).let { known -> if (liveKey != null && liveKey !in known && liveKey in store.knownHeadUnits()) known + liveKey else known }
         if (headUnits.isEmpty()) {
             Text(
                 stringResource(R.string.dash_layout_phone_empty),
@@ -509,6 +521,7 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
                 }
                 HeadUnitLayoutBlock(
                     entry = store.forHeadUnit(key),
+                    connected = key == liveKey,
                     onSelect = { layoutId -> persist(store.selectLayout(key, layoutId)) },
                     onEdit = { layoutId -> editorTarget = EditorTarget(key, layoutId) },
                     onNew = {
@@ -529,8 +542,9 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
                         editorTarget = EditorTarget(key, id)
                     },
                     onRename = { layout -> renameTarget = RenameTarget(key, layout.id, layout.name) },
-                    onDelete = { layout -> persist(store.deleteLayout(key, layout.id)) },
+                    onDelete = { layout -> removeTarget = RemoveTarget(key, layout.id, layout.name) },
                     onStar = { layout -> persist(store.setFavorite(key, layout.id, !layout.favorite)) },
+                    onRemoveHeadUnit = { removeTarget = RemoveTarget(key, null, key.headUnitName) },
                 )
             }
         }
@@ -554,6 +568,29 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
         )
     }
 
+    removeTarget?.let { rt ->
+        AlertDialog(
+            onDismissRequest = { removeTarget = null },
+            title = {
+                Text(
+                    if (rt.layoutId != null) stringResource(R.string.dash_layout_delete_title, rt.name)
+                    else stringResource(R.string.dash_layout_remove_hu_title, rt.name, rt.key.widthDp, rt.key.heightDp),
+                )
+            },
+            text = {
+                Text(stringResource(if (rt.layoutId != null) R.string.dash_layout_delete_body else R.string.dash_layout_remove_hu_body))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    persist(if (rt.layoutId != null) store.deleteLayout(rt.key, rt.layoutId) else store.forgetHeadUnit(rt.key))
+                    removeTarget = null
+                    pruneUnusedImages()
+                }) { Text(stringResource(R.string.dash_layout_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
+
     renameTarget?.let { rt ->
         RenameLayoutDialog(
             initialName = rt.currentName,
@@ -569,6 +606,7 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
 @Composable
 private fun HeadUnitLayoutBlock(
     entry: HeadUnitLayouts,
+    connected: Boolean,
     onSelect: (String?) -> Unit,
     onEdit: (String?) -> Unit,
     onNew: () -> Unit,
@@ -576,18 +614,31 @@ private fun HeadUnitLayoutBlock(
     onRename: (NamedDashLayout) -> Unit,
     onDelete: (NamedDashLayout) -> Unit,
     onStar: (NamedDashLayout) -> Unit,
+    onRemoveHeadUnit: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(entry.key.headUnitName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(entry.key.headUnitName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (connected) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(CONNECTED_GREEN))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.dash_layout_hu_connected), style = MaterialTheme.typography.labelMedium, color = CONNECTED_GREEN, maxLines = 1)
+                    }
+                }
                 Text(
                     stringResource(R.string.dash_layout_hu_size, entry.key.widthDp, entry.key.heightDp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            // This screen size and its layouts (a car keeps one per size it connected at).
+            IconButton(onClick = onRemoveHeadUnit) {
+                Icon(Icons.Rounded.Delete, stringResource(R.string.dash_layout_remove_hu))
             }
         }
 
@@ -2651,3 +2702,13 @@ private fun phoneCardShape(cornerDp: Int?, scale: Float) = when {
     cornerDp != null && cornerDp >= DASH_CORNER_ROUND -> RoundedCornerShape(50)
     else -> RoundedCornerShape(((cornerDp ?: PHONE_CORNER_START) * scale).dp)
 }
+
+/** The "connected now" light on a head unit: green, readable on light and dark backgrounds. */
+private val CONNECTED_GREEN = androidx.compose.ui.graphics.Color(0xFF2EA043)
+
+/** What a delete confirmation is for: layout [layoutId] named [name], or (layoutId null) all of [key], named [name] after its car. */
+private data class RemoveTarget(
+    val key: HeadUnitKey,
+    val layoutId: String?,
+    val name: String,
+)

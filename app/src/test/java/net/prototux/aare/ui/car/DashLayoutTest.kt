@@ -1115,4 +1115,25 @@ class DashLayoutTest {
         assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 520f))
         assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(32, 32, 520f))
     }
+
+    @Test
+    fun forgettingACarRemovesEveryScreenSizeOfItAndOnlyListsTheCarsStillKnown() {
+        val wide = HeadUnitKey("Mazda Connect", 1700, 640)
+        val narrow = HeadUnitKey("Mazda Connect", 800, 480)
+        val other = HeadUnitKey("AAWireless", 1280, 720)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val store = DashLayoutStore()
+            .saveLayout(wide, NamedDashLayout("a", "A", leaf))
+            .rememberHeadUnit(narrow)
+            .saveLayout(other, NamedDashLayout("b", "B", leaf))
+        // The phone's editor lists only the cars "Your cars" still has.
+        assertEquals(listOf(other), store.knownHeadUnits(setOf("AAWireless")))
+        assertEquals(listOf(wide, narrow, other), store.knownHeadUnits(setOf("Mazda Connect", "AAWireless")))
+        // Forgetting the car takes all its screen sizes and layouts, and nothing else.
+        val forgotten = store.forgetCar("Mazda Connect")
+        assertEquals(listOf(other), forgotten.knownHeadUnits())
+        assertEquals("b", forgotten.forHeadUnit(other).activeLayoutId)
+        // A car with nothing remembered: the same store, so nothing is saved.
+        assertTrue(forgotten.forgetCar("Unknown") === forgotten)
+    }
 }

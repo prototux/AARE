@@ -300,7 +300,7 @@
     <string name="setup_car_last_connected">Last connected %1$s</string>
     <string name="setup_action_forget">Forget</string>
     <string name="setup_forget_car_title">Forget %1$s?</string>
-    <string name="setup_forget_car_body">What AARE remembers about its head unit is deleted too. The car shows up here again the next time it connects.</string>
+    <string name="setup_forget_car_body">Its dashboard layouts and what AARE remembers about its head unit are deleted too. The car shows up here again the next time it connects.</string>
     <string name="setup_forget_trusted_body">The car will ask for Trust again the next time it connects.</string>
     <string name="setup_section_trusted_head_units">Trusted head units</string>
     <string name="setup_trusted_head_units_hint">A paired wireless car is trusted on its first connection; a new USB or developer head unit only after you tap Trust (in its notification or on the home screen). Only trust a head unit you are connected to right now. If a head unit shows a different certificate later, you are asked again: only trust it if its software was updated.</string>
@@ -451,6 +451,12 @@
     <string name="dash_layout_too_small">That doesn\'t fit: a card would get too small</string>
     <string name="dash_layout_phone_empty">Connect to a car once so AARE remembers its screen size.</string>
     <string name="dash_layout_hu_size">%1$d × %2$d dp</string>
+    <string name="dash_layout_hu_connected">Connected now</string>
+    <string name="dash_layout_delete_title">Delete %1$s?</string>
+    <string name="dash_layout_delete_body">This layout is gone for good. If the car shows it now, it switches to Automatic.</string>
+    <string name="dash_layout_remove_hu">Remove this screen</string>
+    <string name="dash_layout_remove_hu_title">Remove %1$s at %2$d × %3$d dp?</string>
+    <string name="dash_layout_remove_hu_body">All its saved layouts are deleted. The screen comes back the next time the car connects at this size.</string>
     <string name="dash_layout_edit">Edit</string>
     <string name="dash_layout_rename">Rename</string>
     <string name="dash_layout_copy">Copy</string>
