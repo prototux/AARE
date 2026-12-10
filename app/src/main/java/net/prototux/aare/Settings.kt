@@ -173,6 +173,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("resume_after_call", false)
         set(v) = prefs.edit { putBoolean("resume_after_call", v) }
 
+    /**
+     * Move a call to the car's Bluetooth hands-free link as soon as Android lists it, while
+     * connected (CallToCar). On by default: it only asks for the route a car call normally takes
+     * anyway, once (plus one retry), and never after the user moves the call elsewhere.
+     * "Calls on the phone's speaker" wins over it. Off: calls go where Android routes them.
+     */
+    var callsToCar: Boolean
+        get() = prefs.getBoolean("calls_to_car", true)
+        set(v) = prefs.edit { putBoolean("calls_to_car", v) }
+
     /** Where the car screen's bar goes: next to the driver ([RAIL_AUTO]), [RAIL_LEFT], [RAIL_RIGHT] or [RAIL_BOTTOM]. */
     var railPosition: String
         get() = prefs.getString("rail_position", null)
