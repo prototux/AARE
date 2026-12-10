@@ -1286,8 +1286,9 @@ second `onAppCreate`, and the old binder's death ended the new session.
 
 - **A token per session** (`host/ReplyGate.kt`, pure, JVM-tested): `connect()` opens the gate,
   `cleanup()` closes it. `call()` and the death recipient keep the token they started under and do
-  nothing once it is stale; the recipient is unlinked in `cleanup()` too. Answers of the running
-  session are handled as before, on the same threads.
+  nothing once it is stale (a stale failure still gets its logcat line); the recipient is unlinked
+  first thing in `cleanup()`, where the gate closes. Answers of the running session are handled as
+  before, on the same threads.
 - The latch of the surface wait counts down for a stale answer as well: the app did let go.
 - The connect timeout keeps its own counter (`connectSeq`): it has to tell attempts apart, and it
   ends one with `fail()`, which closes the gate.

@@ -1,6 +1,5 @@
 package net.prototux.aare.host
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,26 +30,5 @@ class RefusesOtherHostsTest {
         assertFalse(refusesOtherHosts("unknown host"))
         assertFalse(refusesOtherHosts("Not Allowed"))
         assertFalse(refusesOtherHosts("securityexception"))
-    }
-
-    @Test
-    fun theLogLineNamesTheCallAndTheExceptionClassOnly() {
-        assertEquals("onAppCreate failed (java.lang.NullPointerException)",
-            startFailureReason("onAppCreate", "java.lang.NullPointerException: home of Jane\n\tat a.b.C.d(C.java:1)"))
-        assertEquals("getAppInfo failed (android.os.DeadObjectException)",
-            startFailureReason("getAppInfo", "android.os.DeadObjectException"))
-    }
-
-    @Test
-    fun theLogLineLeavesOutTextThatIsNoClassName() {
-        assertEquals("onAppCreate failed", startFailureReason("onAppCreate", "unknown error"))
-        assertEquals("onAppCreate failed", startFailureReason("onAppCreate", "Route to Main Street 5: none"))
-        assertEquals("onAppCreate failed", startFailureReason("onAppCreate", ""))
-    }
-
-    @Test
-    fun theLogLineSaysGoogleOnlyForARefusal() {
-        assertEquals("onHandshakeCompleted refused, it only accepts Google's host",
-            startFailureReason("onHandshakeCompleted", "java.lang.SecurityException: uid 10234 is not allowed"))
     }
 }

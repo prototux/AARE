@@ -26,6 +26,15 @@ class ReplyGateTest {
         assertTrue(gate.isCurrent(new))
     }
 
+    /** A connect without a cleanup before it: the gate alone ends the earlier session. */
+    @Test
+    fun aSecondOpenWithoutCloseMakesTheFirstTokenStale() {
+        val first = gate.open()
+        val second = gate.open()
+        assertFalse(gate.isCurrent(first))
+        assertTrue(gate.isCurrent(second))
+    }
+
     @Test
     fun closeTwiceIsHarmless() {
         gate.open()

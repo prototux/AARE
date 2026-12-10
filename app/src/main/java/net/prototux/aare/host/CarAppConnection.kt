@@ -168,7 +168,7 @@ class CarAppConnection(
     fun connect(intent: Intent? = null) {
         // Released (the car left, or the app was removed): nothing tracks this connection any more, so
         // a bind now would never be undone and keep the app running. A screen still holding it can ask.
-        if (released) { net.prototux.aare.DiagLog.add("car apps: ${info.packageName} asked for after it was released; not started"); return }
+        if (released) { DiagLog.add("car apps: ${info.packageName} asked for after it was released; not started"); return }
         if (status == Status.CONNECTING || status == Status.READY) {
             intent?.let { newIntent(it) }
             return
@@ -514,6 +514,9 @@ class CarAppConnection(
     }
 
     private fun cleanup() {
+        // First: whatever answers from here on belongs to an ended session.
+        replies.close()
+        unlinkDeath()
         main.removeCallbacks(restartForSize)
         sessionSurfaceSize = null
         carApp = null
@@ -528,8 +531,6 @@ class CarAppConnection(
         // time can't add it back after this removal (CarData's add/remove don't lock, so no lock order issue).
         synchronized(hardwareSubscriptions) { cleanedUp = true; hardwareSubscriptions.clear(); CarData.removeListener(carDataListener) }
         mic?.stop()
-        replies.close()
-        unlinkDeath()
     }
 
     private fun unbind() {
@@ -543,8 +544,8 @@ class CarAppConnection(
     /**
      * Calls a oneway app method with a done-callback. Results are unwrapped from their Bundleable
      * and delivered on the main thread; failures are logged and, during the handshake, end the
-     * connection with an explanation. An answer that comes after its session ended is dropped: by
-     * then it would be taken for the next session's. [answered] counts down for it all the same.
+     * connection with an explanation. An answer that comes after its session ended is dropped (a
+     * failure is still logged): by then it would be taken for the next session's. [answered] counts down for it all the same.
      */
     private fun call(name: String, onSuccess: ((Any?) -> Unit)? = null, answered: java.util.concurrent.CountDownLatch? = null, block: (IOnDoneCallback) -> Unit) {
         val session = replies.current
@@ -553,14 +554,14 @@ class CarAppConnection(
 
             override fun onSuccess(response: Bundleable?) {
                 answered?.countDown()
-                val value = runCatching { response?.get() }.getOrElse { e -> main.post { if (replies.isCurrent(session)) onFailure(name, e.toString()) }; return }
+                val value = runCatching { response?.get() }.getOrElse { e -> main.post { onFailure(name, e.toString(), replies.isCurrent(session)) }; return }
                 main.post { if (replies.isCurrent(session)) onSuccess?.invoke(value) }
             }
 
             override fun onFailure(response: Bundleable) {
                 answered?.countDown()
                 val msg = runCatching { (response.get() as FailureResponse).stackTrace }.getOrDefault("unknown error")
-                main.post { if (replies.isCurrent(session)) onFailure(name, msg) }
+                main.post { onFailure(name, msg, replies.isCurrent(session)) }
             }
         }
         try {
@@ -571,8 +572,10 @@ class CarAppConnection(
         }
     }
 
-    private fun onFailure(call: String, message: String) {
+    /** [ofRunningSession] false: a late answer of an ended session, logged and nothing more. */
+    private fun onFailure(call: String, message: String, ofRunningSession: Boolean = true) {
         Log.w(TAG, "${info.packageName}.$call failed: ${message.lineSequence().firstOrNull()}")
+        if (!ofRunningSession) return
         if (status == Status.CONNECTING) {
             fail(
                 if (refusesOtherHosts(message)) context.getString(R.string.carapp_error_google_only, info.label)
@@ -880,3 +883,23 @@ internal data class SurfaceSize(val width: Int, val height: Int, val dpi: Int)
 
 /** Whether an app that sizes its map once, from its session's first surface ([first]), needs a new session for [now]. */
 internal fun mapNeedsNewSession(first: SurfaceSize, now: SurfaceSize): Boolean = first != now
+
+/**
+ * Whether a failed start says the app only accepts Google's host: its host validator refused ours.
+ * [message] is what the app's failure carried (a stack trace or an exception's text).
+ */
+internal fun refusesOtherHosts(message: String): Boolean =
+    "Unknown host" in message || "not allowed" in message || "SecurityException" in message
+
+/**
+ * A failed start's line for the log: the call that failed and the exception's class when the
+ * failure names one. Never the exception's own text, which is the app's and may hold anything.
+ */
+internal fun startFailureReason(call: String, message: String): String {
+    if (refusesOtherHosts(message)) return "$call refused, it only accepts Google's host"
+    val exception = message.lineSequence().firstOrNull().orEmpty().substringBefore(':').trim()
+    return if (EXCEPTION_CLASS.matches(exception)) "$call failed ($exception)" else "$call failed"
+}
+
+/** A qualified class name that ends like a throwable's: other dotted text (a host name, a person's) is the app's. */
+private val EXCEPTION_CLASS = Regex("""[A-Za-z_][\w$]*(\.[A-Za-z_][\w$]*)*\.([A-Z][\w$]*)?(Exception|Error|Throwable)""")
