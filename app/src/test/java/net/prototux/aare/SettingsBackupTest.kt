@@ -41,6 +41,14 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theVideoEncoderChoiceTravelsWithTheBackup() {
+        // A car-side workaround, not phone-specific or secret: it moves to a new phone with the rest.
+        val all = mapOf("force_h264" to true, "software_h264_encoder" to true)
+        val restored = SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString()))
+        assertEquals(all, restored.values)
+    }
+
+    @Test
     fun onlyAllowedKeysAreExported() {
         val all = mapOf(
             "instance_id" to "abc-123",

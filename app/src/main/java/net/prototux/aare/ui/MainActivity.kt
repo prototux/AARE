@@ -772,7 +772,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             Text(stringResource(R.string.setup_hint_lower_resolution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.forceH264 = it }
             if (forceH264) {
-                Toggle(stringResource(R.string.encoder_software), stringResource(R.string.encoder_software_subtitle), softwareH264) {
+                Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264) {
                     softwareH264 = it; settings.softwareH264Encoder = it
                 }
             }
