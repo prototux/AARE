@@ -164,11 +164,9 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     override fun CardVisual(modifier: Modifier, ownCard: Boolean, channel: net.prototux.aare.audio.Mix, bars: String?) =
         MediaCardVisual(this, modifier, ownCard, channel = channel, bars = bars)
 
+    // Reads visualSettings so Compose subscribes to visualizer preference changes.
     override val cardVisualOn: Boolean
-        get() {
-            @Suppress("UNUSED_EXPRESSION") visualSettings
-            return settings.visualizerOnCard
-        }
+        get() = visualSettings.let { settings.visualizerOnCard }
 
     @Composable
     override fun FullScreen(driving: Boolean, modifier: Modifier) = VisualizerFullScreen(this, driving, modifier)

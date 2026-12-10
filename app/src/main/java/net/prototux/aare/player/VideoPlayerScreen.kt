@@ -365,7 +365,8 @@ private fun Controls(
                         Text(stringResource(R.string.video_sync_label), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
                         Text(if (syncMs == 0) "0 ms" else "%+d ms".format(syncMs), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
-                    CircleButton(Icons.Rounded.Add, stringResource(R.string.video_sync_later), onClick = { onSync(SYNC_STEP_MS) })
+                    CircleButton(Icons.Rounded.Add, stringResource(R.string.video_sync_later), onClick = { onSync(SYNC_STEP_MS) },
+                        modifier = knob.syncEndModifier())
                 }
             }
         }
@@ -450,6 +451,13 @@ internal class VideoKnobOrder {
     /** The first control right of the island (sound sync). */
     fun syncStartModifier(hasSides: Boolean, playFocus: FocusRequester): Modifier =
         Modifier.focusRequester(syncStart).focusProperties { previous = if (hasSides) islandEnd else playFocus }
+
+    /**
+     * The last control right of the island: stops Compose from stepping forward into the floating
+     * [VideoIsland] (which is composed after [Controls]) in an infinite loop, letting [rotaryWrap]
+     * wrap cleanly back to the top of the screen.
+     */
+    fun syncEndModifier(): Modifier = Modifier.focusProperties { next = FocusRequester.Cancel }
 }
 
 /**
