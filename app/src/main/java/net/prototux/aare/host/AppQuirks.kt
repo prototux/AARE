@@ -72,6 +72,13 @@ object AppQuirks {
     fun takesWazeNavigationFormat(packageName: String, versionCode: Long?): Boolean =
         packageName == WAZE && WAZE_NAVIGATION_FORMAT.matches(packageName, versionCode)
 
+    /**
+     * Map apps that are told their surface is gone when AARE hides them, and get it again as a new
+     * onSurfaceAvailable when shown: they tear down their renderer on stop and stay blank if the
+     * same surface is offered again. Others keep their surface while hidden, as before.
+     */
+    val SURFACE_GONE_WHEN_HIDDEN = setOf("app.vela")
+
     /** Navigation apps whose cluster session is never started (default). */
     val CLUSTER_DISABLED = AppList.of(
         "com.example::",
@@ -82,10 +89,13 @@ object AppQuirks {
     val FORCE_ICON_TINT = AppList.of("com.nhn.android.nmap::")
 
     /**
-     * Car App Library services never listed or started: Zoom's meeting services
-     * ("package/class").
+     * Car App Library services never listed or started ("package/class"): Zoom's meeting services,
+     * and Google Messages' car screen, which only runs under Google's own host (it crashes
+     * here). Without it, Messages gets AARE's own conversations screen, replying through its
+     * notification.
      */
     val HIDDEN_CAR_APP_SERVICES = setOf(
+        "com.google.android.apps.messaging/com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule",
         "us.zoom.videomeetings/com.zipow.videobox.auto.ZmAutoMeetingService",
         "us.zoom.videomeetings/com.zipow.videobox.auto.ZmAutoMeetingServiceV2",
         "us.zoom.videomeetings4intune/com.zipow.videobox.auto.ZmAutoMeetingService",

@@ -483,7 +483,7 @@ private fun StatusCard(state: ProjectionService.State) {
         // room left and its label wrapped a letter a line.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(R.string.setup_preview_car_screen), Icons.Rounded.Tv) { ctx.startActivity(Intent(ctx, CarPreviewActivity::class.java)) }
-            if (state.connected) Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.stop(ctx) }
+            if (state.connected) Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.disconnect(ctx) }
         }
     }
 }
@@ -650,6 +650,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var pauseWhileRecording by remember { mutableStateOf(settings.pauseWhileRecording) }
     var callsOnSpeaker by remember { mutableStateOf(settings.callsOnPhoneSpeaker) }
     var resumeAfterCall by remember { mutableStateOf(settings.resumeAfterCall) }
+    var callsToCar by remember { mutableStateOf(settings.callsToCar) }
     var autoPair by remember { mutableStateOf(settings.autoPairCarBluetooth) }
     var cars by remember { mutableStateOf(settings.knownCars) }
     // The car "Forget" was pressed for, asked about first.
@@ -687,6 +688,11 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall) {
                     resumeAfterCall = it; settings.resumeAfterCall = it
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
+                Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
+                    callsToCar = it; settings.callsToCar = it
                 }
             }
             Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
@@ -1101,6 +1107,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
     var controlSize by remember { mutableStateOf(settings.carControlSize) }
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
+    var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
@@ -1179,19 +1186,34 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
             Toggle(stringResource(R.string.setup_toggle_weather_title), stringResource(R.string.setup_toggle_weather_subtitle), weather) {
                 weather = it; settings.showWeather = it
             }
-            Spacer(Modifier.height(8.dp))
-            DashboardCardsEditor(cards, 48.dp) { cards = it; settings.dashboardCards = it.map(DashCard::id) }
+            // Automatic (the cards in order and the big map) or the layouts made in the layout editor;
+            // the switch picks what the car shows, and the options for it.
             Spacer(Modifier.height(12.dp))
+            Choices(stringResource(R.string.dash_mode_title), listOf("auto" to stringResource(R.string.dash_mode_auto), "custom" to stringResource(R.string.dash_mode_custom)),
+                if (dashCustom) "custom" else "auto") { dashCustom = it == "custom"; settings.dashboardCustom = dashCustom }
+            Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            if (dashCustom) {
+                DashLayoutPhoneEditor(settings)
+            } else {
+                DashboardCardsEditor(cards, 48.dp) { cards = it; settings.dashboardCards = it.map(DashCard::id) }
+                Spacer(Modifier.height(8.dp))
+                Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
+                    mapBig = it; settings.dashboardMapBig = it
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.dash_settings_card_options_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
             Choices(stringResource(R.string.setup_choice_map_inset), listOf("0" to stringResource(R.string.setup_map_inset_none), "24" to stringResource(R.string.setup_map_inset_small),
                 "40" to stringResource(R.string.setup_map_inset_medium), "56" to stringResource(R.string.setup_map_inset_large)), mapInset.toString()) {
                 mapInset = it.toInt(); settings.mapCardBottomInset = mapInset
             }
             Text(stringResource(R.string.setup_hint_map_inset),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
-                mapBig = it; settings.dashboardMapBig = it
-            }
             Spacer(Modifier.height(12.dp))
             Choices(stringResource(R.string.setup_choice_agenda_count), (1..5).map { it.toString() to it.toString() }, agendaCount.toString()) {
                 agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
@@ -2175,6 +2197,9 @@ private fun CarQuirkRows(car: String, known: KnownHeadUnits) {
     }
     QuirkRow(stringResource(R.string.quirks_pause_on_guidance_only_title), stringResource(R.string.quirks_pause_on_guidance_only_subtitle), q.pauseOnGuidanceOnly, on, off) {
         set(q.copy(pauseOnGuidanceOnly = it))
+    }
+    QuirkRow(stringResource(R.string.quirks_ask_again_when_refused_title), stringResource(R.string.quirks_ask_again_when_refused_subtitle), q.askAgainWhenRefused, on, off) {
+        set(q.copy(askAgainWhenRefused = it))
     }
     QuirkRow(stringResource(R.string.quirks_wireless_title), stringResource(R.string.quirks_wireless_subtitle), q.wireless,
         stringResource(R.string.quirks_wireless_allow), stringResource(R.string.quirks_wireless_block)) {

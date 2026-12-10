@@ -119,6 +119,11 @@
       "apply": { "mediaOnGainTransient": true }
     },
     {
+      "_comment": "Refuses the music's request once right after the phone's mic closed (voice typing): ask again.",
+      "match": { "make": "Mazda", "headUnitMake": "Panasonic", "headUnitModel": "CMU3A" },
+      "apply": { "askAgainWhenRefused": true }
+    },
+    {
       "_comment": "An unsolicited GAIN_TRANSIENT_GUIDANCE_ONLY doesn't stop the phone's music.",
       "match": { "exact": true, "make": "SYNC" },
       "apply": { "pauseOnGuidanceOnly": false }

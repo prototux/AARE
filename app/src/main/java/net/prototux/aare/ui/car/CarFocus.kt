@@ -133,3 +133,12 @@ object CarFocusVisibility {
     /** When the car screen was last touched, or a knob or key used (elapsedRealtime), for things that wake on any input. */
     var inputAt by mutableLongStateOf(0L)
 }
+
+/**
+ * Something on the car screen that takes the knob's keys before the focus moves (main thread): the
+ * dashboard's layout editor, which steps through its own controls. The handler returns null for a
+ * key it leaves alone, which then goes to the car screen as usual. See ProjectionDisplay.
+ */
+internal object CarKnobCapture {
+    var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean?)? = null
+}

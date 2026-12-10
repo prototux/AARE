@@ -31,6 +31,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import net.prototux.aare.ui.car.CarFocusVisibility
+import net.prototux.aare.ui.car.CarKnobCapture
 
 /**
  * The car screen, rendered on the phone.
@@ -119,6 +120,8 @@ class ProjectionDisplay(
             decor.requestFocusFromTouch()
             if (!decor.isInTouchMode) return true
         }
+        // A screen that takes the knob first (the dashboard's layout editor).
+        CarKnobCapture.handler?.invoke(androidx.compose.ui.input.key.KeyEvent(event))?.let { return it }
         return decor.dispatchKeyEvent(event)
     }
 
