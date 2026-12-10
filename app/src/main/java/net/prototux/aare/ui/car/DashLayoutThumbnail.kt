@@ -2,21 +2,15 @@ package net.prototux.aare.ui.car
 
 import net.prototux.aare.ui.theme.LocalCarDimens
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.CarRepair
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Event
@@ -34,15 +28,12 @@ import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -87,41 +78,6 @@ internal fun DashLayoutThumbnail(root: DashNode, widthDp: Float, heightDp: Float
                 if (icon >= 8.dp) Icon(dashCardIcon(l.leaf.cardId), null, tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(minOf(icon, 40.dp)))
             }
-        }
-    }
-}
-
-/**
- * One choice of the layout picker: the layout's thumbnail with its name under it (and a star if
- * starred). [current]: the layout shown now, outlined.
- */
-@Composable
-internal fun DashLayoutTile(
-    name: String, root: DashNode, widthDp: Float, heightDp: Float, current: Boolean, starred: Boolean,
-    modifier: Modifier = Modifier, thumbWidth: Dp = 200.dp, cornerDp: Int? = null,
-) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier.clip(shape).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        DashLayoutThumbnail(
-            root, widthDp, heightDp,
-            Modifier.width(thumbWidth).clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .border(if (current) 3.dp else 1.dp, if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                .padding(6.dp),
-            cornerDp = cornerDp,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (starred) {
-                Icon(Icons.Rounded.Star, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-            }
-            Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.width(thumbWidth - 24.dp))
         }
     }
 }

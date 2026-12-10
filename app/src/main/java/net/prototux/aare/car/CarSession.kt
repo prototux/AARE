@@ -79,6 +79,10 @@ import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.ui.car.homePressed
+import net.prototux.aare.ui.car.CarKnobCapture
+import net.prototux.aare.ui.car.CarScreen
+import net.prototux.aare.ui.car.canPickDashLayout
+import net.prototux.aare.ui.car.layoutSwitchPressed
 import net.prototux.aare.ui.car.switchToNextDashLayout
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.audio.AudioChannelSink
@@ -1151,6 +1155,7 @@ class CarSession(
         }
         // A screen taking car keys itself (the video player) gets them before the default actions; Home and Back always stay with the shell.
         if (code != KeyEvent.KEYCODE_HOME && code != KeyEvent.KEYCODE_BACK && runtime.screenInput?.onKey(code, down, longPress) == true) return
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER && dashboardKnobPress(key)) return
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, key.longPress)
             KeyEvent.KEYCODE_BACK -> if (!down) back()
@@ -1181,6 +1186,41 @@ class CarSession(
             KEYCODE_RADIO -> if (!down) exitToCar()
             else -> dispatchCarKey(key)
         }
+    }
+
+    /** The knob's press held back on the dashboard (see [dashboardKnobPress]), and whether its long press fired. */
+    private var knobDown: CarKey? = null
+    private var knobLongFired = false
+
+    /**
+     * On the dashboard, with layouts to switch to, the knob's press waits for its up: a short one
+     * works the card under the knob as before (its down and up go through together), a long one
+     * (the key injector's) is the layout switch (see layoutSwitchPressed) and its up goes nowhere.
+     * True when the key was taken here. Not while something else drives the knob (the layout shelf),
+     * which gets the press as usual.
+     */
+    private fun dashboardKnobPress(key: CarKey): Boolean {
+        if (key.down) {
+            if (key.repeat == 0 && !key.longPress) {
+                knobDown = null
+                knobLongFired = false
+                val ui = runtime.ui
+                if (ui.screen != CarScreen.Dashboard || !ui.canPickDashLayout() || CarKnobCapture.handler != null) return false
+                knobDown = key
+                return true
+            }
+            if (knobDown == null) return false
+            if (key.longPress && !knobLongFired) {
+                knobLongFired = true
+                runtime.ui.layoutSwitchPressed(runtime.actions)
+            }
+            return true
+        }
+        val first = knobDown ?: return false
+        knobDown = null
+        if (knobLongFired) { knobLongFired = false; return true }
+        dispatchCarKey(first)
+        return false
     }
 
     /** A key for the car screen itself: the D-pad, Enter, letters... */

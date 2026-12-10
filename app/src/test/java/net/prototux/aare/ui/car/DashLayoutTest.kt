@@ -1115,4 +1115,105 @@ class DashLayoutTest {
         assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 520f))
         assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(32, 32, 520f))
     }
+
+    /** Actions that switch layouts like the runtime does (Custom on for a saved one), and count opening the app list. */
+    private class SwitchActions(val state: CarUiState) {
+        var launcherOpened = 0
+        val actions: CarActions = java.lang.reflect.Proxy.newProxyInstance(CarActions::class.java.classLoader, arrayOf(CarActions::class.java)) { _, m, args ->
+            when (m.name) {
+                "switchDashLayout" -> {
+                    val id = args?.get(0) as String?
+                    val key = state.headUnitKey!!
+                    state.dashLayouts = state.dashLayouts.selectLayout(key, id)
+                    if (id != null) state.dashboardCustom = true
+                }
+                "openLauncher" -> launcherOpened++
+                "goHome" -> state.screen = CarScreen.Dashboard
+            }
+            if (m.returnType == java.lang.Boolean.TYPE) false else null
+        } as CarActions
+    }
+
+    private fun carWithLayouts(vararg layouts: NamedDashLayout): CarUiState {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        return CarUiState().apply {
+            headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp
+            dashLayouts = layouts.fold(DashLayoutStore().rememberHeadUnit(car)) { s, l -> s.saveLayout(car, l, activate = false) }
+        }
+    }
+
+    @Test
+    fun homeOnTheDashboardIsTheLayoutSwitchAndPutsTheLayoutBack() {
+        val state = carWithLayouts(NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id)))
+        val fake = SwitchActions(state)
+        // Home on the dashboard opens the shelf; it never opens the app list (the rail's Apps does).
+        state.homePressed(fake.actions, touchscreen = true, rotary = true)
+        assertTrue(state.layoutPickerOpen)
+        assertEquals(0, fake.launcherOpened)
+        // A long press of the knob tries the next one; Home closes the shelf and the layout stays as it was.
+        state.layoutSwitchPressed(fake.actions)
+        assertEquals("a", state.layoutPreviewId)
+        state.homePressed(fake.actions, touchscreen = true, rotary = true)
+        assertFalse(state.layoutPickerOpen)
+        assertNull(state.activeDashLayoutId())
+        // From the app list, Home goes back to the dashboard and opens nothing.
+        state.screen = CarScreen.Launcher
+        state.homePressed(fake.actions, touchscreen = true, rotary = true)
+        assertEquals(CarScreen.Dashboard, state.screen)
+        assertFalse(state.layoutPickerOpen)
+    }
+
+    @Test
+    fun withPreviewTheShelfTriesLayoutsAndOnlyAPressKeepsOne() {
+        val a = NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), favorite = true)
+        val b = NamedDashLayout("b", "B", DashNode.Leaf("media", DashCard.MEDIA.id), favorite = true)
+        val state = carWithLayouts(a, b)
+        val fake = SwitchActions(state)
+        state.layoutSwitchPressed(fake.actions)
+        assertTrue(state.layoutPickerOpen)
+        assertNull(state.layoutPreviewId) // starts on Automatic, the one shown
+        state.stepDashLayoutPreview(1, wrap = false)
+        state.stepDashLayoutPreview(1, wrap = false)
+        state.stepDashLayoutPreview(1, wrap = false) // a turn stops at the last
+        assertEquals("b", state.layoutPreviewId)
+        assertNull(state.activeDashLayoutId()) // only tried, not kept
+        state.layoutSwitchPressed(fake.actions) // the switch goes round
+        assertNull(state.layoutPreviewId)
+        state.stepDashLayoutPreview(1, wrap = false)
+        state.keepDashLayoutPreview(fake.actions)
+        assertFalse(state.layoutPickerOpen)
+        assertEquals("a", state.activeDashLayoutId())
+    }
+
+    @Test
+    fun withoutPreviewTheSwitchGoesStraightToTheNextAndNamesIt() {
+        val a = NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id))
+        val b = NamedDashLayout("b", "B", DashNode.Leaf("media", DashCard.MEDIA.id))
+        val state = carWithLayouts(a, b).apply { dashboardLayoutPreview = false }
+        val fake = SwitchActions(state)
+        state.layoutSwitchPressed(fake.actions, now = 1_000)
+        assertFalse(state.layoutPickerOpen)
+        assertEquals("a", state.activeDashLayoutId())
+        assertTrue(state.layoutNameShowing(now = 1_000 + LAYOUT_NAME_MS - 1))
+        assertFalse(state.layoutNameShowing(now = 1_000 + LAYOUT_NAME_MS))
+        // While the name shows, a turn steps on and stops at the ends.
+        state.stepDashLayout(fake.actions, 1, wrap = false, now = 2_000)
+        state.stepDashLayout(fake.actions, 1, wrap = false, now = 2_100)
+        assertEquals("b", state.activeDashLayoutId())
+        state.layoutSwitchPressed(fake.actions, now = 3_000) // pressed again: round to Automatic
+        assertNull(state.activeDashLayoutId())
+    }
+
+    @Test
+    fun theRailButtonFollowsItsSettingOnEveryScreen() {
+        val state = carWithLayouts(NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id)))
+        assertFalse(state.showsLayoutButton())
+        state.dashboardLayoutButton = true
+        assertTrue(state.showsLayoutButton())
+        // In an app or the app list too: a press goes to the dashboard first.
+        state.screen = CarScreen.Launcher
+        assertTrue(state.showsLayoutButton())
+        state.layout = CarLayout.CLASSIC
+        assertFalse(state.showsLayoutButton())
+    }
 }

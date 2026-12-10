@@ -98,7 +98,6 @@ internal fun DockShell(
                     if (state.driverOnRight) Dock(state, actions)
                 }
             }
-            OverMap { DashLayoutPicker(state, actions) }
             overlay(Modifier.align(Alignment.BottomCenter))
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
@@ -124,8 +123,8 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     val homeButton: @Composable () -> Unit = {
         val home = state.screen == CarScreen.Launcher
         Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
-            // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
-            .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null) {
+            // A long press: the layout switch (see DashLayoutSwitch), once there's a saved layout.
+            .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.layoutSwitchPressed(actions) }) else null) {
                 if (home) actions.goHome() else actions.openLauncher()
             }, contentAlignment = Alignment.Center) {
             Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home),

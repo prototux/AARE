@@ -1,57 +1,98 @@
 package net.prototux.aare.ui.car
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.foundation.focusGroup
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import net.prototux.aare.R
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.shape.RoundedCornerShape
+import net.prototux.aare.ui.theme.OverMap
 
 /**
- * The dashboard's quick layout switch: once a car has a saved layout, Home pressed on the dashboard
- * (the car's key, or a long press on the rail's Apps/Home button or the Dock's) opens a small
- * picker, Automatic and the layouts starred in the editor (all of them while none is), and picking
- * one shows it at once, without the editor. Home from an app still goes straight to the dashboard.
- * The wheel's "Next layout" key (`CarKeyAction.NEXT_LAYOUT`) cycles the same choices.
+ * Switching the dashboard's layout without the editor, once a car has a saved layout: Home pressed on
+ * the dashboard, a long press of the knob there, a long press on the rail's Apps/Home button or the
+ * Dock's, or the rail's layout button (a setting, for touch screens). It offers Automatic and the
+ * starred layouts (all saved ones while none is starred). Home from an app still goes straight to
+ * the dashboard. The wheel's "Next layout" key (`CarKeyAction.NEXT_LAYOUT`) switches straight on.
+ *
+ * - Preview on ([CarUiState.dashboardLayoutPreview], the default): a shelf of the layouts opens
+ *   beside the dashboard, which is laid out smaller to make room; turning (or switching again)
+ *   tries each one on the dashboard itself, a press keeps it, Back or Home puts the old one back.
+ * - Preview off: it switches straight to the next layout and names it for [LAYOUT_NAME_MS]; while
+ *   the name shows, a turn switches on to the next or previous one.
  */
+
+/** How long the layout's name shows after a switch with preview off (and the knob switches layouts). */
+internal const val LAYOUT_NAME_MS = 3000L
+
+/** How long the dashboard's cards take to move into a new layout. */
+internal const val LAYOUT_MORPH_MS = 320
 
 /** This car's saved layouts, none before the editor has saved one. */
 internal fun CarUiState.savedDashLayouts(): List<NamedDashLayout> =
     headUnitKey?.let { dashLayouts.forHeadUnit(it).layouts }.orEmpty()
 
-/** The saved layouts the picker offers: the starred ones, or all of them while none is starred. */
+/** The saved layouts the switch offers: the starred ones, or all of them while none is starred. */
 internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
     val saved = savedDashLayouts()
     return saved.filter { it.favorite }.ifEmpty { saved }
@@ -62,25 +103,26 @@ internal fun CarUiState.activeDashLayoutId(): String? =
     if (!dashboardCustom) null else headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayoutId }
 
 /**
- * "Next layout" (a wheel key): the dashboard's next layout, cycling Automatic and the saved ones.
- * Nothing without a saved layout, or in the Classic look, whose home is the app grid.
+ * What the switch goes through, in order: Automatic (null), then the starred layouts. The layout
+ * shown now stays in it even when it isn't starred, so switching starts from it.
  */
-internal fun CarUiState.switchToNextDashLayout(actions: CarActions) {
-    if (headUnitKey == null || layout == CarLayout.CLASSIC) return
-    val choices = listOf<String?>(null) + pickableDashLayouts().map { it.id }
-    if (choices.size < 2) return
-    val i = choices.indexOf(activeDashLayoutId()).coerceAtLeast(0)
-    actions.switchDashLayout(choices[(i + 1) % choices.size])
+internal fun CarUiState.dashLayoutChoices(): List<String?> {
+    val active = activeDashLayoutId()
+    val saved = pickableDashLayouts().map { it.id }
+    return listOf<String?>(null) + saved + listOfNotNull(active?.takeIf { it !in saved })
 }
 
-/** Whether there's a layout to pick: a saved one, and a dashboard (not Classic's app grid, not while editing). */
+/** Whether there's a layout to switch to: a saved one, and a dashboard (not Classic's app grid, not while editing). */
 internal fun CarUiState.canPickDashLayout(): Boolean =
     layout != CarLayout.CLASSIC && !editingLayout && savedDashLayouts().isNotEmpty()
 
+/** Preview off: the name of the layout just switched to is showing (and the knob switches layouts). */
+internal fun CarUiState.layoutNameShowing(now: Long = SystemClock.uptimeMillis()): Boolean = now < layoutNameUntil
+
 /**
- * Home: from elsewhere, the dashboard; on the dashboard, the launcher when the layout hides the
- * app rail (so the apps stay reachable), otherwise the layout picker (opened or closed) when
- * there's a layout to pick.
+ * Home: from elsewhere, the dashboard; on the dashboard, with the shelf open, puts the layout back
+ * and closes it; the launcher when the layout hides the app rail (so the apps stay reachable);
+ * otherwise the layout switch ([layoutSwitchPressed]) when there's a layout to switch to.
  */
 internal fun CarUiState.homePressed(
     actions: CarActions,
@@ -89,84 +131,267 @@ internal fun CarUiState.homePressed(
 ) {
     when {
         screen != CarScreen.Dashboard -> actions.goHome()
+        layoutPickerOpen -> layoutPickerOpen = false
         railHiddenForLayout(layoutHidesRail, touchscreen, rotary) -> {
             layoutPickerOpen = false
             actions.openLauncher()
         }
-        canPickDashLayout() -> layoutPickerOpen = !layoutPickerOpen
+        canPickDashLayout() -> layoutSwitchPressed(actions)
         else -> actions.goHome()
     }
 }
 
-/** A long press on the Apps/Home button: the dashboard with its layout picker open. */
-internal fun CarUiState.openLayoutPicker(actions: CarActions) {
+/**
+ * The layout switch (Home or a long knob press on the dashboard, a long press on Apps/Home, the
+ * rail's layout button): with preview
+ * on, opens the shelf, or with it open tries the next layout; with preview off, the next layout.
+ * From elsewhere it first goes to the dashboard.
+ */
+internal fun CarUiState.layoutSwitchPressed(actions: CarActions, now: Long = SystemClock.uptimeMillis()) {
     if (!canPickDashLayout()) return
     if (screen != CarScreen.Dashboard) actions.goHome()
-    layoutPickerOpen = true
+    if (!dashboardLayoutPreview) { switchToNextDashLayout(actions, now); return }
+    if (!layoutPickerOpen) {
+        layoutPreviewId = activeDashLayoutId()
+        layoutPickerOpen = true
+    } else stepDashLayoutPreview(1, wrap = true)
 }
 
-/** The picker over the dashboard while [CarUiState.layoutPickerOpen]; a tap outside or Back closes it. */
-@Composable
-internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {
-    val open = state.layoutPickerOpen && state.screen == CarScreen.Dashboard && state.canPickDashLayout()
-    // Leaving the dashboard (or the last saved layout going) closes it for next time.
-    LaunchedEffect(open) { if (!open) state.layoutPickerOpen = false }
-    if (!open) return
-    BackHandler { state.layoutPickerOpen = false }
-    val active = state.activeDashLayoutId()
-    // The dashboard's own area, as the car last drew it (the screen if not measured yet).
-    val entry = state.headUnitKey?.let { state.dashLayouts.forHeadUnit(it) }
-    val w = (entry?.contentWidthDp?.takeIf { it > 0 } ?: state.screenWidthDp).toFloat().coerceAtLeast(1f)
-    val h = (entry?.contentHeightDp?.takeIf { it > 0 } ?: state.screenHeightDp).toFloat().coerceAtLeast(1f)
-    val automatic = remember(w, h, state.dashboardCards, state.dashboardMapBig) {
-        defaultDashLayout(w, h, cardOrder = state.dashboardCards.map { it.id }, mapBig = state.dashboardMapBig)
+/** With the shelf open: tries the layout [by] steps on; a turn stops at the ends, the switch goes round. */
+internal fun CarUiState.stepDashLayoutPreview(by: Int, wrap: Boolean) {
+    val choices = dashLayoutChoices()
+    val i = choices.indexOf(layoutPreviewId).coerceAtLeast(0)
+    layoutPreviewId = choices[if (wrap) Math.floorMod(i + by, choices.size) else (i + by).coerceIn(0, choices.size - 1)]
+}
+
+/** Keeps the layout tried in the shelf and closes it. */
+internal fun CarUiState.keepDashLayoutPreview(actions: CarActions) {
+    val id = layoutPreviewId
+    layoutPickerOpen = false
+    if (id != activeDashLayoutId()) actions.switchDashLayout(id)
+}
+
+/**
+ * The next layout straight away, its name showing for a moment ("Next layout" on a wheel key, and
+ * the switch with preview off). Nothing without a saved layout, or in the Classic look.
+ */
+internal fun CarUiState.switchToNextDashLayout(actions: CarActions, now: Long = SystemClock.uptimeMillis()) =
+    stepDashLayout(actions, 1, wrap = true, now)
+
+/** Switches [by] layouts on and shows its name; a turn stops at the ends, the switch goes round. */
+internal fun CarUiState.stepDashLayout(actions: CarActions, by: Int, wrap: Boolean, now: Long = SystemClock.uptimeMillis()) {
+    if (headUnitKey == null || !canPickDashLayout()) return
+    val choices = dashLayoutChoices()
+    if (choices.size < 2) return
+    val i = choices.indexOf(activeDashLayoutId()).coerceAtLeast(0)
+    val next = choices[if (wrap) Math.floorMod(i + by, choices.size) else (i + by).coerceIn(0, choices.size - 1)]
+    if (next != activeDashLayoutId()) actions.switchDashLayout(next)
+    layoutNameUntil = now + LAYOUT_NAME_MS
+}
+
+/**
+ * Whether the rail shows its layout button: the setting, and a layout to switch to. On every
+ * screen: from an app or the app list, it goes to the dashboard first ([layoutSwitchPressed]).
+ */
+internal fun CarUiState.showsLayoutButton(): Boolean =
+    dashboardLayoutButton && canPickDashLayout()
+
+/**
+ * Knob and D-pad handler for the layout shelf and name banner: turns and tilts step through
+ * layouts, and a press confirms/dismisses only after seeing its own KeyDown so a releasing KeyUp
+ * from the long press that opened the shelf cannot immediately close it.
+ */
+internal class LayoutKnobKeys(
+    private val onStep: (Int) -> Unit,
+    private val onConfirm: () -> Unit,
+) {
+    private var pressDown = false
+
+    fun onKey(key: Key, down: Boolean, shift: Boolean): Boolean? {
+        val step = when (key) {
+            Key.Tab -> if (shift) -1 else 1
+            Key.DirectionDown, Key.DirectionRight -> 1
+            Key.DirectionUp, Key.DirectionLeft -> -1
+            else -> null
+        }
+        return when {
+            step != null -> { if (down) onStep(step); true }
+            key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter -> {
+                if (down) pressDown = true else if (pressDown) { pressDown = false; onConfirm() }
+                true
+            }
+            else -> null
+        }
     }
+
+    fun onKeyEvent(e: KeyEvent): Boolean? = onKey(e.key, e.type == KeyEventType.KeyDown, e.isShiftPressed)
+}
+
+/** The room left between the shelf tab and the screen's corners, along the edge it's docked to. */
+private val SHELF_TAB_INSET = 28.dp
+
+/** How much room the shelf takes: below the dashboard, or beside it (first) on a very wide screen. */
+internal fun dashShelfSize(widthDp: Float, heightDp: Float): Pair<Boolean, Float> {
+    val side = widthDp > heightDp * 2.1f
+    return side to if (side) (widthDp * 0.2f).coerceIn(200f, 320f) else (heightDp * 0.27f).coerceIn(130f, 210f)
+}
+
+/**
+ * The shelf while [CarUiState.layoutPickerOpen]: a row of the layouts under the dashboard (a column
+ * beside it on a very wide screen). The dashboard itself shows the layout tried ([CarUiState.layoutPreviewId]).
+ */
+@Composable
+internal fun BoxScope.DashLayoutShelf(state: CarUiState, actions: CarActions, widthDp: Float, heightDp: Float, automatic: DashNode) {
+    val open = state.layoutPickerOpen && state.screen == CarScreen.Dashboard && state.canPickDashLayout()
+    // Leaving the dashboard (or the last saved layout going) closes it, the layout as it was.
+    LaunchedEffect(open) { if (!open) state.layoutPickerOpen = false }
+    if (open) {
+        BackHandler { state.layoutPickerOpen = false }
+        // The knob drives the shelf while open (outside AnimatedVisibility so closing releases it at once).
+        DisposableEffect(Unit) {
+            val keys = LayoutKnobKeys(
+                onStep = { state.stepDashLayoutPreview(it, wrap = false) },
+                onConfirm = { state.keepDashLayoutPreview(actions) },
+            )
+            val handler: (KeyEvent) -> Boolean? = keys::onKeyEvent
+            CarKnobCapture.handler = handler
+            onDispose { if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null }
+        }
+    }
+    val (side, size) = dashShelfSize(widthDp, heightDp)
+    AnimatedVisibility(
+        open,
+        Modifier.align(if (side) Alignment.CenterEnd else Alignment.BottomCenter),
+        enter = if (side) slideInHorizontally(tween(LAYOUT_MORPH_MS)) { it } + fadeIn() else slideInVertically(tween(LAYOUT_MORPH_MS)) { it } + fadeIn(),
+        exit = if (side) slideOutHorizontally(tween(LAYOUT_MORPH_MS)) { it } + fadeOut() else slideOutVertically(tween(LAYOUT_MORPH_MS)) { it } + fadeOut(),
+    ) {
+        // Solid over a theme's backdrop, like the rest of what's drawn over the map.
+        OverMap { ShelfContent(state, actions, widthDp, heightDp, automatic, side, size.dp, open) }
+    }
+}
+
+@Composable
+private fun ShelfContent(state: CarUiState, actions: CarActions, widthDp: Float, heightDp: Float, automatic: DashNode, side: Boolean, size: Dp, open: Boolean) {
+    val active = state.activeDashLayoutId()
+    val saved = state.savedDashLayouts()
     class Choice(val id: String?, val name: String, val root: DashNode, val starred: Boolean, val cornerDp: Int? = null)
-    val choices = listOf(Choice(null, stringResource(R.string.dash_layout_automatic), automatic, false)) +
-        // The layout shown now stays on the list even when it isn't starred, so it's marked.
-        (state.pickableDashLayouts() + state.savedDashLayouts().filter { it.id == active })
-            .distinctBy { it.id }.map { Choice(it.id, it.name, it.root, it.favorite, it.cornerDp) }
-    fun pick(id: String?) {
-        state.layoutPickerOpen = false
-        if (id != active) actions.switchDashLayout(id)
+    val automaticName = stringResource(R.string.dash_layout_automatic)
+    val choices = state.dashLayoutChoices().mapNotNull { id ->
+        if (id == null) Choice(null, automaticName, automatic, false)
+        else saved.firstOrNull { it.id == id }?.let { Choice(it.id, it.name, it.root, it.favorite, it.cornerDp) }
+    }
+    val cursor = choices.indexOfFirst { it.id == state.layoutPreviewId }.coerceAtLeast(0)
+    // Hold rotary focus inside the shelf while open so shrinking/swapping preview cards can't drop
+    // focus off a card and bounce it onto another card.
+    val shelfFocus = remember { FocusRequester() }
+    LaunchedEffect(open, CarFocusVisibility.keyInput) {
+        if (open && CarFocusVisibility.rotary && CarFocusVisibility.keyInput) {
+            withFrameNanos { }
+            runCatching { shelfFocus.requestFocus() }
+        }
     }
     val list = rememberLazyListState()
-    val focus = remember { FocusRequester() }
-    // The knob starts on the layout shown now. Its tile is composed only once the list has scrolled
-    // to it, so focus is asked for after the next frames, not straight after the scroll.
-    LaunchedEffect(Unit) {
-        list.scrollToItem(choices.indexOfFirst { it.id == active }.coerceAtLeast(0))
-        repeat(3) { withFrameNanos { }; if (runCatching { focus.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) return@LaunchedEffect }
-    }
-    Box(
-        Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)).pointerInput(Unit) {
-            awaitEachGesture { awaitFirstDown().consume(); state.layoutPickerOpen = false }
-        },
-    )
-    Column(
-        Modifier.align(Alignment.Center).fillMaxWidth(0.94f).fillMaxHeight(0.82f)
-            .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(vertical = 12.dp),
-    ) {
-        Text(stringResource(R.string.dash_layout_switch), style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-        // Most of the screen's height, so a layout's small cards can be made out; at most about 60 %
-        // of the width, so the next one shows beside it and there's clearly more to scroll to.
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val tall = (maxHeight - NAME_ROOM) * (w / h)
-            val thumb = minOf(tall, maxWidth * 0.6f).coerceAtLeast(160.dp)
-            // The knob stays in the picker: turning past the first or last layout goes nowhere. A focus
-            // asked for from outside (a ringing call) still gets through.
-            LazyRow(Modifier.focusProperties { onExit = { if (requestedFocusDirection != FocusDirection.Enter) cancelFocusChange() } }.focusGroup(),
-                state = list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(choices) { i, c ->
-                    DashLayoutTile(c.name, c.root, w, h, current = c.id == active, starred = c.starred,
-                        thumbWidth = thumb, cornerDp = c.cornerDp, modifier = Modifier.let { if (c.id == active) it.focusRequester(focus) else it }.carClickable(RoundedCornerShape(16.dp)) { pick(c.id) })
+    LaunchedEffect(cursor) { list.animateScrollToItem((cursor - 1).coerceAtLeast(0)) }
+    // A tab pulled out of the screen's edge: square where it meets the edge, rounded on the inside.
+    val shape = if (side) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) else RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    val padding = 12.dp
+    val nameRoom = 26.dp
+    val thumbW = if (side) size - padding * 2 - 8.dp else (size - padding * 2 - nameRoom - 8.dp) * (widthDp / heightDp)
+    val tile: @Composable (Int, Choice) -> Unit = { i, c ->
+        val on = i == cursor
+        val ring by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else Color.Transparent, tween(180), label = "ring")
+        Column(
+            Modifier.width(thumbW + 8.dp).clip(RoundedCornerShape(14.dp))
+                // Touch: a tap tries a layout, a second tap keeps it.
+                .carClickable(RoundedCornerShape(14.dp)) {
+                    if (on) state.keepDashLayoutPreview(actions) else state.layoutPreviewId = c.id
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DashLayoutThumbnail(c.root, widthDp, heightDp,
+                Modifier.width(thumbW + 8.dp).border(3.dp, ring, RoundedCornerShape(14.dp)).padding(4.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(3.dp),
+                cornerDp = c.cornerDp)
+            Row(Modifier.height(nameRoom).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (c.id == active) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    Spacer(Modifier.width(6.dp))
                 }
+                if (c.starred) {
+                    Icon(Icons.Rounded.Star, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(c.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+    val surface = Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .let { if (open && CarFocusVisibility.rotary) it.rotaryArea().focusRequester(shelfFocus).focusable() else it }
+    if (side) {
+        LazyColumn(Modifier.padding(vertical = SHELF_TAB_INSET).then(surface).width(size).fillMaxHeight(), state = list, contentPadding = PaddingValues(padding),
+            verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            itemsIndexed(choices) { i, c -> tile(i, c) }
+        }
+    } else {
+        LazyRow(Modifier.padding(horizontal = SHELF_TAB_INSET).then(surface).fillMaxWidth().height(size), state = list, contentPadding = PaddingValues(padding),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            itemsIndexed(choices) { i, c -> tile(i, c) }
         }
     }
 }
 
-/** Room under a preview for its name, and the tile's padding. */
-private val NAME_ROOM = 72.dp
+/**
+ * Preview off: the layout's name at the top of the dashboard for [LAYOUT_NAME_MS] after a switch,
+ * with a dot per layout. While it shows, a turn switches on and a press or Back hides it.
+ */
+@Composable
+internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(state.layoutNameUntil) {
+        val left = state.layoutNameUntil - SystemClock.uptimeMillis()
+        if (left <= 0) { visible = false; return@LaunchedEffect }
+        visible = true
+        delay(left)
+        visible = false
+    }
+    val shown = visible && state.screen == CarScreen.Dashboard
+    if (shown) {
+        BackHandler { state.layoutNameUntil = 0L }
+        DisposableEffect(Unit) {
+            val keys = LayoutKnobKeys(
+                onStep = { state.stepDashLayout(actions, it, wrap = false) },
+                onConfirm = { state.layoutNameUntil = 0L },
+            )
+            val handler: (KeyEvent) -> Boolean? = keys::onKeyEvent
+            CarKnobCapture.handler = handler
+            onDispose { if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null }
+        }
+    }
+    val choices = state.dashLayoutChoices()
+    val active = state.activeDashLayoutId()
+    val name = active?.let { id -> state.savedDashLayouts().firstOrNull { it.id == id }?.name } ?: stringResource(R.string.dash_layout_automatic)
+    AnimatedVisibility(
+        shown, Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+        enter = slideInVertically(tween(260)) { -it * 2 } + fadeIn(), exit = slideOutVertically(tween(220)) { -it * 2 } + fadeOut(),
+    ) {
+        OverMap { Row(
+            Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(start = 10.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Dashboard, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                choices.forEach { id ->
+                    val w by animateDpAsState(if (id == active) 20.dp else 7.dp, tween(240), label = "dot")
+                    Box(Modifier.size(w, 7.dp).clip(CircleShape).background(
+                        if (id == active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+                }
+            }
+        } }
+    }
+}
