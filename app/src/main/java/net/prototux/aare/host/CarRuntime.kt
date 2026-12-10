@@ -659,18 +659,18 @@ class CarRuntime(
         for (app in found) {
             val id = carId(app)
             carApps[id] = app
-            if (app.packageName in hidden) continue
             val kind = when {
                 app.isNavigation -> CarAppKind.NAVIGATION
                 app.packageName == assistantPkg -> CarAppKind.ASSISTANT
                 else -> CarAppKind.TEMPLATED
             }
+            if (!inAppList(app.packageName, kind, hidden)) continue
             entries += CarAppEntry(id, app.packageName, app.label, app.icon, kind)
         }
         val messagingOnly = AndroidAutoApps.messagingOnly(messaging)
         for (m in media.apps.value) {
             // An app that has a car UI of its own is shown once, as that; a messaging app, as messaging.
-            if (m.packageName in hidden || m.packageName in messagingOnly || entries.any { it.packageName == m.packageName }) continue
+            if (!inAppList(m.packageName, CarAppKind.MEDIA, hidden) || m.packageName in messagingOnly || entries.any { it.packageName == m.packageName }) continue
             entries += CarAppEntry(mediaId(m.packageName), m.packageName, m.label, m.icon, CarAppKind.MEDIA)
         }
         // Built in, like Android Auto's: calls, the car-side settings and notifications. Always in
@@ -685,10 +685,10 @@ class CarRuntime(
             entries += CarAppEntry(PHONE_SCREEN_ID, context.packageName, context.getString(R.string.phone_section_title), builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
         }
         // Ordinary phone apps the user allowed onto the car screen (parked only by default; needs root/Shizuku).
+        // Listed even when the package is hidden (see inAppList).
         if (settings.standaloneApps && Privileged.now(context).appLauncher) {
             val rules = settings.standaloneDrivingRules
             for (pkg in settings.standaloneAppPackages) {
-                if (pkg in hidden) continue
                 val info = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
                 val label = context.packageManager.getApplicationLabel(info).toString()
                 // A calendar app shows today's date on its icon, like it does on the phone's own home screen.
@@ -715,7 +715,7 @@ class CarRuntime(
             entries += CarAppEntry(VIDEOS_ID, context.packageName, context.getString(R.string.videos_app_label), builtinIcon(R.drawable.ic_car_videos), CarAppKind.VIDEOS)
         }
         for (m in messaging) {
-            if (m.packageName in hidden || entries.any { it.packageName == m.packageName }) continue
+            if (!inAppList(m.packageName, CarAppKind.MESSAGING, hidden) || entries.any { it.packageName == m.packageName }) continue
             entries += CarAppEntry(messagingId(m.packageName), m.packageName, m.label, m.icon, CarAppKind.MESSAGING)
         }
         // The order chosen on the phone first, then alphabetical.
@@ -1430,6 +1430,17 @@ class CarRuntime(
 
         /** The built-ins of [hidden] (Settings.hiddenApps) the app grid leaves out; never Settings. */
         fun launcherHiddenIds(hidden: Set<String>): Set<String> = HIDEABLE_BUILTIN_IDS intersect hidden
+
+        /**
+         * Whether [pkg]'s entry of [kind] goes in the car's app list, with [hidden] the packages
+         * hidden on the phone (Settings.hiddenApps). Hiding a package takes its native entries off
+         * (car app, media, messaging). A launched phone app ([CarAppKind.STANDALONE]) stays: picking
+         * it is a later, more explicit choice than hiding the package. The native entries stay as
+         * they are, not replaced by it: the launched version is parked-only by default, so a visible
+         * native media entry is what keeps working while driving.
+         */
+        fun inAppList(pkg: String, kind: CarAppKind, hidden: Set<String>): Boolean =
+            kind == CarAppKind.STANDALONE || pkg !in hidden
 
         /** Started runtimes, oldest first. Main thread. */
         private val running = ArrayList<CarRuntime>()
