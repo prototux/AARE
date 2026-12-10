@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -95,7 +96,10 @@ fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier
                 if (usesMap(template)) OverMap(render) else render()
             }
         }
-        if (compact && onOpen != null) Box(Modifier.fillMaxSize().carClickable(LocalCardOutline.current, onClick = onOpen))
+        if (compact && onOpen != null) {
+            val card = LocalCardOutline.current
+            Box(Modifier.fillMaxSize().carClickable(card ?: RectangleShape, card = card != null, onClick = onOpen))
+        }
         conn.alert?.let { OverMap { AlertCard(it, conn, host, Modifier.align(Alignment.TopCenter)) } }
     }
 }
@@ -257,7 +261,7 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
 @Composable
 fun CarAppLauncherCard(info: CarAppInfo, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     Column(
-        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).carClickable(LocalCardOutline.current, onClick = onOpen).padding(24.dp),
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).carClickable(LocalCardOutline.current ?: RectangleShape, card = LocalCardOutline.current != null, onClick = onOpen).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

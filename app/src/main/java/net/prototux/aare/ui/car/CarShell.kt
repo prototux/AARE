@@ -860,7 +860,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                 .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
                 .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
                 .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
-                .carClickable(shape, onClick = onClick)
+                .carClickable(shape, card = true, onClick = onClick)
                 .drawWithContent {
                     drawContent()
                     // Its own line, over the content and under the focus ring (half the stroke is clipped off).

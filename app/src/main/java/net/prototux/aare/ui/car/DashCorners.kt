@@ -25,10 +25,10 @@ internal val LocalCardShape = staticCompositionLocalOf<Shape?> { null }
 
 /**
  * Inside a [Card], the card's shape: for content that fills the card and draws its own focus ring
- * (a hosted app's map), so the ring follows the card's corners instead of being cut off by them.
- * A square everywhere else.
+ * (a hosted app's map), so the ring follows the card's corners instead of being cut off by them,
+ * and is a card's thin ring. Null elsewhere.
  */
-internal val LocalCardOutline = staticCompositionLocalOf<Shape> { androidx.compose.ui.graphics.RectangleShape }
+internal val LocalCardOutline = staticCompositionLocalOf<Shape?> { null }
 
 /**
  * How far a card's content keeps from its edges so the corners don't cut into it: a corner of
