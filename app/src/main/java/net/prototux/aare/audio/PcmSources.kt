@@ -2,7 +2,6 @@ package net.prototux.aare.audio
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -20,6 +19,7 @@ import java.io.InputStream
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.privileged.PrivilegedState
@@ -57,9 +57,6 @@ object CaptureMethods {
     val MEDIA_USAGES = intArrayOf(AudioAttributes.USAGE_MEDIA, AudioAttributes.USAGE_GAME, AudioAttributes.USAGE_UNKNOWN)
     val GUIDANCE_USAGES = intArrayOf(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, AudioAttributes.USAGE_ASSISTANT)
 
-    fun audioPolicyAvailable(context: Context): Boolean =
-        context.checkSelfPermission("android.permission.MODIFY_AUDIO_ROUTING") == PackageManager.PERMISSION_GRANTED
-
     /**
      * What the phone offers now, in detail, for the car audio screen ([CaptureStatus]); Shizuku and
      * root as [privileged] says (a screen passes the state it collects, see [Privileged.state]).
@@ -67,7 +64,7 @@ object CaptureMethods {
     fun setup(context: Context, playbackConsent: Boolean, privileged: PrivilegedState = Privileged.now(context)): CaptureStatus.Setup =
         CaptureStatus.Setup(
             sdk = Build.VERSION.SDK_INT,
-            privileged = audioPolicyAvailable(context),
+            privileged = Capability.PRIVILEGED_AUDIO.granted(context),
             rootFound = privileged.rootFound,
             rootAllowed = privileged.rootUsable,
             shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
@@ -82,7 +79,7 @@ object CaptureMethods {
     fun env(context: Context, playbackConsent: Boolean): CaptureOrder.Env {
         val p = Privileged.now(context)
         return CaptureOrder.Env(
-            privileged = audioPolicyAvailable(context),
+            privileged = Capability.PRIVILEGED_AUDIO.granted(context),
             shizuku = p.audioShizuku,
             root = p.audioRoot,
             playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,

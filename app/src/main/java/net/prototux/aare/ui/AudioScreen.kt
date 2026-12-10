@@ -1,8 +1,6 @@
 package net.prototux.aare.ui
 
 import android.content.Intent
-import android.media.projection.MediaProjectionConfig
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +56,7 @@ import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CaptureStatus.Reason
 import net.prototux.aare.audio.CaptureStatus.State
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.root.Root
 import net.prototux.aare.service.ProjectionService
 import rikka.shizuku.Shizuku
@@ -89,11 +88,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         allowRoot = { Root.ask(ctx) { recheck() } },
         openShizuku = { ctx.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)?.let { ctx.startSafely(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         allowShizuku = { runCatching { Shizuku.requestPermission(SHIZUKU_REQUEST) } },
-        allowCapture = {
-            val mpm = ctx.getSystemService(MediaProjectionManager::class.java)
-            consent.launch(if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-                else mpm.createScreenCaptureIntent())
-        },
+        allowCapture = { Capability.SCREEN_CAPTURE.fixIntent(ctx)?.let(consent::launch) },
     )
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         StatusCard(report)
