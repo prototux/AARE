@@ -23,8 +23,9 @@ data class AppVersions(val packageName: String, val minVersion: Long = 0, val ma
 }
 
 /**
- * A per-app rule list. An app matches only when it's listed and its installed
- * version is in one of its ranges: an app whose version can't be read never matches.
+ * A per-app rule list. An app matches only when it's listed and its installed version is in one
+ * of its ranges: an app whose version can't be read never matches, unless the rule asks with
+ * [matchesOrUnreadable].
  */
 class AppList(val entries: List<AppVersions>) {
     fun matches(packageName: String, versionCode: Long?): Boolean =
@@ -32,6 +33,13 @@ class AppList(val entries: List<AppVersions>) {
 
     /** Listed at all, whatever the version. */
     operator fun contains(packageName: String): Boolean = entries.any { it.packageName == packageName }
+
+    /**
+     * For a rule an app must not lose because its version can't be read: in one of its ranges when
+     * the version is known, listed at all when it isn't.
+     */
+    fun matchesOrUnreadable(packageName: String, versionCode: Long?): Boolean =
+        if (versionCode != null) matches(packageName, versionCode) else packageName in this
 
     companion object {
         fun of(vararg specs: String) = AppList(specs.map { requireNotNull(AppVersions.parse(it)) { "bad app spec $it" } })
@@ -44,6 +52,14 @@ class AppList(val entries: List<AppVersions>) {
  */
 object AppQuirks {
     private const val WAZE = "com.waze"
+    private const val SAMPLE_SHOWCASE = "androidx.car.app.sample.showcase"
+    private const val SAMPLE_NAVIGATION = "androidx.car.app.sample.navigation"
+
+    /**
+     * The lower bound of a rule that never looked at the version: an empty one starts at 0, and a
+     * versionCode can be negative (it is a plain int on older systems).
+     */
+    private const val ANY = Long.MIN_VALUE
 
     /**
      * Navigation apps whose alerts ("Accept new route?") also show as heads-up notifications while
@@ -51,8 +67,8 @@ object AppQuirks {
      * app.
      */
     val NAVIGATION_ALERTS_AS_NOTIFICATIONS = AppList.of(
-        "androidx.car.app.sample.showcase::",
-        "androidx.car.app.sample.navigation::",
+        "$SAMPLE_SHOWCASE::",
+        "$SAMPLE_NAVIGATION::",
         "$WAZE:1023092:",
         "com.ubercab.driver.exo::",
         "com.ubercab.driver::",
@@ -63,8 +79,8 @@ object AppQuirks {
      * only Waze itself does, the samples are listed for testing (default).
      */
     val WAZE_NAVIGATION_FORMAT = AppList.of(
-        "androidx.car.app.sample.showcase::",
-        "androidx.car.app.sample.navigation::",
+        "$SAMPLE_SHOWCASE::",
+        "$SAMPLE_NAVIGATION::",
         "$WAZE:1023098:",
     )
 
@@ -77,7 +93,39 @@ object AppQuirks {
      * onSurfaceAvailable when shown: they tear down their renderer on stop and stay blank if the
      * same surface is offered again. Others keep their surface while hidden, as before.
      */
-    val SURFACE_GONE_WHEN_HIDDEN = setOf("app.vela")
+    val SURFACE_GONE_WHEN_HIDDEN = AppList.of("app.vela::")
+
+    /**
+     * Apps whose own action countdowns ("TimedActionParams" title variants, see
+     * [net.prototux.aare.host.templates.rowCountdown]) run. Other apps only get the default action's.
+     */
+    val TIMED_ACTION_PARAMS = AppList.of(
+        "$SAMPLE_SHOWCASE::",
+        "$SAMPLE_NAVIGATION::",
+        "$WAZE::",
+        "com.ubercab.driver::",
+        "com.ubercab.driver.exo::",
+        "com.ubercab.driver.debug::",
+        "com.ubercab.driver.internal::",
+    )
+
+    /**
+     * Apps that size their map renderer once per car session, from the first surface they get: a
+     * later surface of another size (the dashboard's map card going full screen) is drawn at the old
+     * size, with an empty strip beside it (#413). Their session is restarted on a new size instead.
+     * A version that sizes its map again gets an upper bound here and is left alone from then on.
+     */
+    val MAP_SIZED_ONCE = AppList.of(
+        "net.osmand:$ANY:", "net.osmand.plus:$ANY:", "net.osmand.dev:$ANY:", // SurfaceRenderer.setupOffscreenRenderer
+        "com.tomtom.gplay.navapp:$ANY:",
+    )
+
+    /** Apps for which a new MapTemplate header title is a new screen: Waze from the listed version. */
+    val MAP_HEADER_STARTS_SCREEN = AppList.of(
+        "$SAMPLE_SHOWCASE:$ANY:",
+        "$SAMPLE_NAVIGATION:$ANY:",
+        "$WAZE:1030423:",
+    )
 
     /** Navigation apps whose cluster session is never started (default). */
     val CLUSTER_DISABLED = AppList.of(
