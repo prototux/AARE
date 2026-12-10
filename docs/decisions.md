@@ -778,8 +778,8 @@ wheel's voice key included:
 - **Red stop button, the voice button stops too**: the red stop, and a second press stops as well.
 Stopping closes the assistant opened on the car screen, or closes the bar and takes its app's
 microphone away (told through its stop-recording callback), or makes an assistant app open full
-screen stop listening. An assistant that only runs on the phone can't be stopped from the car, so a
-press still opens it.
+screen stop listening. An assistant opened on the phone runs as a session with its own bar, stopped
+the same ways (see "Phone assistants: a session like a car app's").
 
 Stopping the assistant bar (its big red stop button, the back key, or the voice button again) sends
 back to the assistant first, while its app is still started (hiding the bar stops it): Lapin takes
@@ -1207,3 +1207,47 @@ ProjectionService has the launcher's helper run
   start changes nothing. One log line says it started, or why not.
 - **On by default** (Settings > Location > Location for car apps): it only acts where the user
   already allowed Shizuku or root. A plain boolean, so it is in the settings backup.
+
+## Phone assistants: a session like a car app's
+
+Owner's decision: when the voice button opens a phone assistant (no car app: Google, Gemini,
+Dicio...), AARE runs it as a session, for that session only and without changing the opt-in
+settings: the music pauses while it listens and speaks and plays on after, it hears the car's
+microphone, and the car screen shows a small bar with a stop. It works while driving (it's voice);
+nothing of the phone's screen is shown. `host/PhoneAssistantController.kt`, `PhoneAssistantSession.kt`.
+
+- **The music: audio focus, as a voice reply does.** AARE holds transient exclusive focus with the
+  assistant usage from just before the assistant opens to the session's end. Media apps pause on
+  the transient loss and play on when it is given back, and what the driver paused by voice ("stop
+  the music") stays paused, since the app itself was paused. The assistant's own focus requests (to
+  speak) go over AARE's and come back to it, so they aren't fought. Rejected: pausing and playing
+  the media session (the car-side pattern of *Pause while recording*): it would play again music the
+  assistant was asked to stop. Not covered: an assistant that takes permanent focus makes the music
+  app drop it for good, as it would without AARE. *Pause while recording*, if on, waits for the
+  session's end before playing on. Focus refused (a call): the assistant still runs.
+- **The microphone: the session's time window.** The car's microphone for phone apps
+  (`CarMicForApps`) is turned on for the session when Shizuku or root allows it, even with *Car
+  microphone for phone apps* off, and back to the setting at its end. Not only the assistant's uid:
+  the injection matches capture presets, and a uid-matched recorder mix is a new helper interface no
+  phone here could test; during a session any voice recording hears the car, which is the assistant
+  in practice. No voice-session message to the car, as for phone apps (see "Car microphone for phone
+  apps"); to revisit if a car only sends its mic during one.
+- **The end** (`PhoneAssistantSession`, pure, JVM-tested), from AARE's own view of the phone's
+  audio (no privilege: recordings without uids, and only the streams that play): the assistant's
+  recording (voice sources of `PhoneAppsMic`, Android 7+) and its voice (the assistant usage, or
+  speech that isn't navigation or a call, Android 8+; counted once it has listened, so a podcast
+  fading out doesn't count). It ends 1.5 s after its voice and recording stop; after listening with
+  no answer yet, 6 s (the answer is looked up); 30 s with nothing from the start (it never opened,
+  or Android 6, which reports neither); 2 min in all; on Stop; when the car goes (`CarRuntime.stop`).
+  A new press with *the voice button asks again* starts the session again, keeping focus and mic.
+- **The bar** sits where the assistant bar does: the assistant's name, Listening / Speaking / On the
+  phone, and the assistant bar's stop (a car-screen control at the full touch target, the knob
+  reaches it; red per *Stopping the assistant*). Stop, Back and the voice button (per that setting)
+  end the session and ask the assistant to close: `hideVoiceSession` (launcher helper, call 18) runs
+  `cmd voiceinteraction hide` only when the package AARE names is installed and the active voice
+  interaction service, so it never closes another assistant's session. The music then waits for it
+  up to 3 s, so it doesn't play over the last words. An assistant opened by its voice command
+  activity can't be closed so: only AARE's side ends. The notice "it opened on the phone" is gone:
+  the bar says so; a failed open still gives its notice, and ends the session at once.
+- Not verified on a phone: that the shell may run `cmd voiceinteraction hide` on every Android
+  version, and which usage each assistant speaks with (Google's uses the assistant usage).
