@@ -1847,8 +1847,8 @@ then runs them. The calls to the app, their order and their thread (main) are un
   `AppQuirks.SURFACE_GONE_WHEN_HIDDEN`, once per surface.
 - **A surface arrives** (`surfaceCalls`): another owner's surface is released first; the same
   owner's at another size is destroyed before the new one is sent; a hidden app already told its
-  surface is gone keeps the new one until it is shown; the resize check is scheduled for apps that
-  size their map once, at every surface.
+  surface is gone keeps the new one until it is shown, and no destroy goes out for the old one; the
+  resize check is scheduled for apps that size their map once, at every surface.
 - **A new map size** (`resizeRestart`): a new session only when the app is ready and the size
   differs from its session's first.
 - **The app died** (`afterDeath`): ignored when idle or failed; on screen, three reconnects, after
@@ -1861,6 +1861,9 @@ then runs them. The calls to the app, their order and their thread (main) are un
 - Not covered: the tests check the steps the rules return, not that the connection runs them; that
   part is a `when` per step, compiled, not tested. `setVisible`'s own choice (connect again when
   opened after a stop) stays in the connection. Not verified on a phone.
+- Left for a later step: `MapSizedOnceTest` and `RetriesAfterCrashTest` still test
+  `mapNeedsNewSession` and `retriesAfterCrash`, which now live in `CarAppSessionRules.kt`; they
+  were left untouched here and can be folded into `CarAppSessionRulesTest`.
 
 ## One lease for the shared audio helper, Shizuku or root
 

@@ -276,13 +276,18 @@ class CarAppConnection(
 
     fun surfaceAvailable(owner: Any, s: Surface, width: Int, height: Int, dpi: Int) {
         val previous = surface
-        val holder = surfaceOwner.let { if (it == null) SurfaceHolder.NONE else if (it === owner) SurfaceHolder.SAME_OWNER else SurfaceHolder.OTHER_OWNER }
+        val holder = when {
+            surfaceOwner == null -> SurfaceHolder.NONE
+            surfaceOwner === owner -> SurfaceHolder.SAME_OWNER
+            else -> SurfaceHolder.OTHER_OWNER
+        }
         // The catalog's version, not a fresh read: this runs at every surface, and a stale one only restarts an updated app until the next scan.
         val sizedOnce = TemplateQuirks.mapSizedOnce(info.packageName, info.versionCode)
         for (step in surfaceCalls(holder, previous?.size(), SurfaceSize(width, height, dpi), surfaceGoneSent, sizedOnce)) when (step) {
             SurfaceCall.RELEASE_OTHER_OWNER -> surfaceOwner?.let { surfaceDestroyed(it) }
             // The same surface at a new size (the map area resized: a card opened, the dashboard's map
             // card going full screen): gone first, so an app that sizes its renderer once per surface builds it afresh.
+            // (The rule only gives this step with a previous surface.)
             SurfaceCall.DESTROY_OLD -> if (previous != null) surfaceCallback?.let { cb -> call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(previous), it) } }
             SurfaceCall.KEEP_NEW -> { surfaceOwner = owner; surface = SurfaceContainer(s, width, height, dpi) }
             SurfaceCall.SEND_NEW -> sendSurface()
@@ -480,7 +485,7 @@ class CarAppConnection(
             VisibilityCall.SEND_SURFACE -> sendSurface()
             // Apps that tear down their renderer on stop ignore the same surface offered again and
             // stay blank: tell them it's gone before they stop, so it comes back as a new
-            // onSurfaceAvailable when they start again.
+            // onSurfaceAvailable when they start again. (The rule only gives this step with a surface and a callback.)
             VisibilityCall.SURFACE_GONE -> if (container != null && cb != null) {
                 surfaceGoneSent = true
                 call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(container), it) }
@@ -521,6 +526,7 @@ class CarAppConnection(
         val next = afterDeath(diedIn, visible, retries, if (readyAt == 0L) 0L else android.os.SystemClock.elapsedRealtime() - readyAt)
         readyAt = 0L
         when (next) {
+            // Can't happen here: deathIgnored returned above, before the teardown.
             AfterDeath.Ignored -> Unit
             is AfterDeath.StayStopped -> retries = next.retries
             is AfterDeath.Reconnect -> {

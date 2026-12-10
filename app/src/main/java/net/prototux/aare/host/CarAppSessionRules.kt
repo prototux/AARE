@@ -32,7 +32,10 @@ internal fun visibilityCalls(
     surfaceGoneSent: Boolean,
     goneWhenHidden: Boolean,
 ): List<VisibilityCall> = when {
-    visible && !started -> listOfNotNull(VisibilityCall.START, VisibilityCall.RESUME, VisibilityCall.SEND_SURFACE.takeIf { hasSurface })
+    visible && !started -> listOfNotNull(
+        VisibilityCall.START, VisibilityCall.RESUME,
+        VisibilityCall.SEND_SURFACE.takeIf { hasSurface },
+    )
     !visible && started -> listOfNotNull(
         VisibilityCall.SURFACE_GONE.takeIf { hasSurface && hasSurfaceCallback && !surfaceGoneSent && goneWhenHidden },
         VisibilityCall.PAUSE, VisibilityCall.STOP,
@@ -70,6 +73,9 @@ internal enum class SurfaceCall {
  * through a display of their own size it once per surface and never follow a second
  * onSurfaceAvailable: the same owner's surface at another size is destroyed first, so they build it
  * afresh. [sizedOnce]: [TemplateQuirks.mapSizedOnce].
+ *
+ * The new surface is held back on [surfaceGoneSent] alone, whether or not the app is on screen by
+ * now: it goes out with the next show, as the connection always did.
  */
 internal fun surfaceCalls(
     holder: SurfaceHolder,

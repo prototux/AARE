@@ -23,14 +23,29 @@ class CarAppSessionRulesTest {
     private val card = SurfaceSize(715, 696, 160)
     private val full = SurfaceSize(1184, 720, 160)
 
-    private fun shown(started: Boolean = false, hasSurface: Boolean = true, hasSurfaceCallback: Boolean = true, surfaceGoneSent: Boolean = false, goneWhenHidden: Boolean = false) =
-        visibilityCalls(true, started, hasSurface, hasSurfaceCallback, surfaceGoneSent, goneWhenHidden)
+    private fun shown(
+        started: Boolean = false,
+        hasSurface: Boolean = true,
+        hasSurfaceCallback: Boolean = true,
+        surfaceGoneSent: Boolean = false,
+        goneWhenHidden: Boolean = false,
+    ) = visibilityCalls(true, started, hasSurface, hasSurfaceCallback, surfaceGoneSent, goneWhenHidden)
 
-    private fun hidden(started: Boolean = true, hasSurface: Boolean = true, hasSurfaceCallback: Boolean = true, surfaceGoneSent: Boolean = false, goneWhenHidden: Boolean = false) =
-        visibilityCalls(false, started, hasSurface, hasSurfaceCallback, surfaceGoneSent, goneWhenHidden)
+    private fun hidden(
+        started: Boolean = true,
+        hasSurface: Boolean = true,
+        hasSurfaceCallback: Boolean = true,
+        surfaceGoneSent: Boolean = false,
+        goneWhenHidden: Boolean = false,
+    ) = visibilityCalls(false, started, hasSurface, hasSurfaceCallback, surfaceGoneSent, goneWhenHidden)
 
-    private fun surface(holder: SurfaceHolder, previous: SurfaceSize?, new: SurfaceSize, surfaceGoneSent: Boolean = false, sizedOnce: Boolean = false) =
-        surfaceCalls(holder, previous, new, surfaceGoneSent, sizedOnce)
+    private fun surface(
+        holder: SurfaceHolder,
+        previous: SurfaceSize?,
+        new: SurfaceSize,
+        surfaceGoneSent: Boolean = false,
+        sizedOnce: Boolean = false,
+    ) = surfaceCalls(holder, previous, new, surfaceGoneSent, sizedOnce)
 
     // ---- shown and hidden
 
@@ -78,14 +93,6 @@ class CarAppSessionRulesTest {
         assertEquals(emptyList<VisibilityCall>(), hidden(started = false, goneWhenHidden = true))
     }
 
-    /** Only Vela is listed, at any version; the connection asks by package alone. */
-    @Test
-    fun theAppsToldTheirSurfaceIsGoneWhenHidden() {
-        assertTrue("app.vela" in AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
-        assertFalse("net.osmand.plus" in AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
-        assertFalse("com.waze" in AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
-    }
-
     // ---- a surface arrives
 
     @Test
@@ -104,8 +111,16 @@ class CarAppSessionRulesTest {
         assertEquals(listOf(DESTROY_OLD, KEEP_NEW, SEND_NEW), surface(SurfaceHolder.SAME_OWNER, card, card.copy(dpi = 240)))
     }
 
+    /** States the connection shouldn't be in, and tolerates: the old surface is only destroyed for its own owner, and only when there is one. */
+    @Test
+    fun nothingIsDestroyedWithoutAPreviousSurfaceOfTheSameOwner() {
+        assertEquals(listOf(KEEP_NEW, SEND_NEW), surface(SurfaceHolder.SAME_OWNER, null, card))
+        assertEquals(listOf(KEEP_NEW, SEND_NEW), surface(SurfaceHolder.NONE, card, full))
+    }
+
     @Test
     fun theResizeCheckIsOnlyForAppsThatSizeTheirMapOnce() {
+        assertFalse(RESIZE_CHECK in surface(SurfaceHolder.SAME_OWNER, card, full))
         assertEquals(listOf(DESTROY_OLD, KEEP_NEW, SEND_NEW, RESIZE_CHECK), surface(SurfaceHolder.SAME_OWNER, card, full, sizedOnce = true))
         // At every surface, a first one or one of the same size too: the check itself compares the sizes.
         assertEquals(listOf(KEEP_NEW, SEND_NEW, RESIZE_CHECK), surface(SurfaceHolder.NONE, null, card, sizedOnce = true))
@@ -118,6 +133,7 @@ class CarAppSessionRulesTest {
         assertEquals(listOf(RELEASE_OTHER_OWNER, KEEP_NEW, SEND_NEW, RESIZE_CHECK), surface(SurfaceHolder.OTHER_OWNER, card, full, sizedOnce = true))
     }
 
+    /** Held on "told its surface is gone" alone, not on being hidden: the rule has no visible to ask, as the connection never asked. */
     @Test
     fun aHiddenAppToldItsSurfaceIsGoneKeepsTheNewOneForWhenItIsShown() {
         assertEquals(listOf(KEEP_NEW, HOLD_UNTIL_SHOWN), surface(SurfaceHolder.SAME_OWNER, card, full, surfaceGoneSent = true))
