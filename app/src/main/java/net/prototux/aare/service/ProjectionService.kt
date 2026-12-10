@@ -444,9 +444,13 @@ class ProjectionService : Service() {
     }
 
     /** Whether the car at [address] has a Bluetooth link now ([WirelessConnector.isConnected]). */
+    /**
+     * Whether the car's Bluetooth link is up. When Android won't say (no adapter, or a ROM that
+     * blocks the hidden call), it counts as up: an unknown answer must not end the reconnects.
+     */
     private fun carBluetoothConnected(address: String): Boolean = runCatching {
         getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
-    }.getOrNull()?.let(WirelessConnector::isConnected) ?: false
+    }.getOrNull()?.let(WirelessConnector::connectedOrUnknown) ?: true
 
     /** Ends a reconnect series (or the watch of a session not reconnected); [why] is logged if there was one. */
     private fun endReconnecting(why: String?) {
