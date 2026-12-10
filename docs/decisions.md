@@ -1491,3 +1491,13 @@ for the knob's focus to land on, so a car driven by a knob could not use them. O
   focus or the pane cancels any touch still down.
 - Not driven in a car yet: built against the head unit's input reports, not tried on a car whose
   knob tilts.
+
+## Hidden apps and launched phone apps (owner, 2026-12-10, PR #158)
+
+A phone app picked as a launched (standalone) app shows in the car's app list **even when its
+package is hidden** on the phone (`CarRuntime.inAppList`): picking it is the later, more explicit
+choice. Its native entries (car app, media, messaging) stay exactly as hiding left them: a pick
+never replaces or removes them. The launched version is parked-only by default, so with Spotify
+picked, removing the native media entry would lose the one that keeps working while driving.
+The phone's app order and rail lists follow the same rule (a hidden package's pick is listed there,
+once per package). Rejected: letting a pick take over the package (the PR's first version).

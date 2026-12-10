@@ -185,7 +185,6 @@ import net.prototux.aare.ui.car.StyleChoices
 import net.prototux.aare.ui.car.Swatch
 import net.prototux.aare.ui.car.WALLPAPER_NAMES
 import net.prototux.aare.ui.car.dtcText
-import net.prototux.aare.ui.car.launchedCandidates
 import net.prototux.aare.ui.car.movedAmong
 import net.prototux.aare.ui.car.movedBy
 import net.prototux.aare.ui.car.railGapDp
@@ -1390,8 +1389,9 @@ private fun AppsCard(settings: Settings) {
             val media = AndroidAutoApps.mediaApps(ctx).filter { it.packageName !in carPkgs && it.packageName !in messagingOnly }
             val shown = carPkgs + media.map { it.packageName }
             val messages = messaging.filter { it.packageName !in shown }
-            val launched = launchedCandidates(settings.standaloneApps && launcher, settings.standaloneAppPackages,
-                shown + messages.map { it.packageName })
+            // Every pick, also one whose package has a native entry: launcherCandidates keeps it
+            // when that entry is hidden, as the car does (CarRuntime.inAppList).
+            val launched = if (settings.standaloneApps && launcher) settings.standaloneAppPackages else emptySet()
             LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched })
         }
     }
@@ -1564,12 +1564,16 @@ private fun JellyfinSettings(settings: Settings) {
 private fun launcherCandidates(l: LauncherLists, hidden: Set<String>, phoneScreen: Boolean, browser: Boolean, videos: Boolean): List<Triple<String, String, android.graphics.Bitmap?>> {
     val ctx = LocalContext.current
     val homeApp = remember { HomeStore(ctx).load().hasContent }
-    return buildList {
+    val native = buildList {
         l.carApps.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.media.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.messaging.forEach { add(Triple(it.packageName, it.label, it.icon)) }
-        l.launched.forEach { add(Triple(it.pkg, it.label, it.icon)) }
-    }.filter { it.first !in hidden } + listOfNotNull(
+    }.filter { it.first !in hidden }
+    // A launched app is listed even when its package is hidden (CarRuntime.inAppList), and once per
+    // package: when a visible native entry has the same key, that one stands for both.
+    val taken = native.mapTo(HashSet()) { it.first }
+    val launched = l.launched.filter { it.pkg !in taken }.map { Triple(it.pkg, it.label, it.icon) }
+    return native + launched + listOfNotNull(
         if (CarRuntime.PHONE_ID !in hidden) Triple(CarRuntime.PHONE_ID, stringResource(R.string.setup_app_entry_phone), null) else null,
         // Settings is always in the car's list (never hidden): always in this order too.
         Triple(CarRuntime.SETTINGS_ID, stringResource(R.string.setup_app_entry_settings), null),
