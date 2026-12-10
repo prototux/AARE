@@ -37,14 +37,17 @@ class CarAudioOutTest {
         override val config: AudioConfiguration = AudioConfiguration.newBuilder()
             .setSamplingRate(16_000).setNumberOfBits(16).setNumberOfChannels(1).build()
         @Volatile override var started = false
-        override val hasRoom get() = started
+        /** A stalled link: the car's ack window stays full, and what's sent meanwhile is lost. */
+        @Volatile var stalled = false
+        override val hasRoom get() = started && !stalled
         /** "start", "stop", or the index of the sound sent ("-" for silence), in order. */
         val events: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
         val timestamps: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
         override fun startPlayback() { started = true; events += "start" }
         override fun stopPlayback() { started = false; events += "stop" }
         override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
-            events += if (buf[offset] == 0.toByte()) "-" else (buf[offset + 2].toInt() and 0xff).toString()
+            if (stalled) return false
+            events +=  if (buf[offset] == 0.toByte()) "-" else (buf[offset + 2].toInt() and 0xff).toString()
             timestamps += timestampUs
             return true
         }
@@ -94,16 +97,18 @@ class CarAudioOutTest {
         stream: AudioStreamType = AudioStreamType.AUDIO_STREAM_MEDIA,
         granted: Boolean = true,
         starts: Boolean = true,
+        silenceMs: Long = CarAudioOut.SILENCE_MS,
+        sink: FakeSink = FakeSink(stream),
+        holdThroughStalls: Boolean = false,
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
-        val sink = FakeSink(stream)
         val focus = FakeFocus(granted)
         val failures = AtomicInteger()
         val failed = CountDownLatch(1)
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { failures.incrementAndGet(); failed.countDown() },
-            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 })
+            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -137,12 +142,52 @@ class CarAudioOutTest {
         assertEquals((0..19).toList(), r.sink.sent)
     }
 
+    @Test fun musicThroughAStalledWirelessLinkComesLateButWhole() {
+        // The link stalls from message 6 to 15 (640 ms), then catches up: without the bigger hold
+        // the live backlog (4) would lose 6 of them.
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val (r, _) = run(sounds(0..29), sink = sink, holdThroughStalls = true) { _, i -> sink.stalled = i in 6..15 }
+        assertEquals((0..29).toList(), r.sink.sent)
+    }
+
+    @Test fun aSecondStallAfterCatchingUpIsHeldToo() {
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val (r, _) = run(sounds(0..59), sink = sink, holdThroughStalls = true) { _, i -> sink.stalled = i in 6..15 || i in 36..45 }
+        assertEquals((0..59).toList(), r.sink.sent)
+    }
+
+    @Test fun withoutTheHoldAStallKeepsOnlyTheLiveBacklog() {
+        // USB, or AARE's own player: as before, the oldest go so the music stays near real time.
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val (r, _) = run(sounds(0..29), sink = sink) { _, i -> sink.stalled = i in 6..15 }
+        assertTrue("some of the stall was let go", r.sink.sent.size < 30)
+        assertEquals((16..29).toList(), r.sink.sent.filter { it >= 16 })
+    }
+
     @Test fun threeSecondsOfSilenceCloseTheStream() {
         // 50 quiet messages are 3.2 s.
         val (r, _) = run(sounds(0..4) + List(50) { Quiet })
         assertEquals(listOf(true, false), r.focus.requests)
         assertEquals(1, r.sink.events.count { it == "stop" })
         assertFalse(r.sink.started)
+    }
+
+    @Test fun theVoiceEnginesGuidanceClosesAfterEightHundredMsOfSilence() {
+        // 15 quiet messages at 64 ms each are 960 ms (> 800 ms, well under 3 s).
+        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = AudioStreamType.AUDIO_STREAM_GUIDANCE,
+            silenceMs = CarAudioOut.VOICE_ENGINE_SILENCE_MS)
+        assertEquals(listOf(true, false), r.focus.requests)
+        assertEquals(1, r.sink.events.count { it == "stop" })
+        assertFalse(r.sink.started)
+    }
+
+    @Test fun capturedGuidanceKeepsTheThreeSecondSilence() {
+        // Root, Shizuku or screen capture of navigation voice: unchanged, 960 ms of silence doesn't close it.
+        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = AudioStreamType.AUDIO_STREAM_GUIDANCE)
+        // The stream stays open through all of it: only the test's own stop closes it, at the end.
+        assertEquals("start", r.sink.events.first())
+        assertEquals(15, r.sink.events.count { it == "-" })
+        assertEquals(listOf("stop"), r.sink.events.filter { it == "start" || it == "stop" }.drop(1))
     }
 
     @Test fun losingFocusMidStreamClosesItAndOpensANewOneWithAFreshLead() {

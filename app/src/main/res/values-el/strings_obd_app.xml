@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Cockpit app on the car screen, for an OBD2 adapter (net.prototux.aare.obdapp, ui/car/obd). -->
+<resources>
+    <string name="obd_app_label">Πίνακας οργάνων</string>
+    <string name="obd_tab_dash">Πίνακας</string>
+    <string name="obd_tab_trip">Διαδρομή</string>
+    <string name="obd_tab_history">Ιστορικό</string>
+    <string name="obd_tab_settings">Ρυθμίσεις</string>
+    <string name="obd_simulated_badge">Εικονικός προσαρμογέας</string>
+    <string name="obd_waiting">Αναμονή για τον προσαρμογέα…</string>
+
+    <string name="obd_gear">Ταχύτητα</string>
+    <string name="obd_oil">Λάδι</string>
+    <string name="obd_fuel_use">Κατανάλωση</string>
+    <string name="obd_pedal">Πεντάλ</string>
+    <string name="obd_peak">μέγ. %1$s</string>
+    <string name="obd_unit_kmpl">km/L</string>
+
+    <string name="obd_trip_distance">Απόσταση</string>
+    <string name="obd_trip_time">Χρόνος</string>
+    <string name="obd_trip_average">Μέσος όρος</string>
+    <string name="obd_trip_now">Τώρα</string>
+    <string name="obd_trip_range">Αυτονομία</string>
+    <string name="obd_trip_reset">Μηδενισμός διαδρομής</string>
+    <string name="obd_trip_note">Η διαδρομή είναι αυτή η σύνδεση με το αυτοκίνητο· περνά στο Ιστορικό όταν αποσυνδεθεί το αυτοκίνητο ή με τον Μηδενισμό. Η κατανάλωση είναι εκτίμηση εκτός αν την αναφέρει το αυτοκίνητο. Αυτονομία = καύσιμο που απομένει × ο μέσος όρος της διαδρομής (μέγεθος ρεζερβουάρ στις Ρυθμίσεις).</string>
+
+    <string name="obd_history_recent">Πρόσφατες</string>
+    <string name="obd_history_empty">Τίποτα ακόμη. Εδώ κρατιούνται διαδρομές 1 km ή περισσότερο.</string>
+    <string name="obd_history_trip">Διαδρομή</string>
+    <string name="obd_history_clear">Εκκαθάριση ιστορικού</string>
+    <string name="obd_history_clear_confirm">Πατήστε ξανά για εκκαθάριση</string>
+
+    <string name="obd_set_engine">Δεύτερο όργανο</string>
+    <string name="obd_set_engine_auto">Αυτόματα</string>
+    <string name="obd_set_engine_turbo">Turbo (υπερτροφοδότηση)</string>
+    <string name="obd_set_engine_na">Ατμοσφαιρικός (φορτίο)</string>
+    <string name="obd_set_rpm_max">Στροφόμετρο έως</string>
+    <string name="obd_set_redline">Κόκκινη γραμμή / φως αλλαγής</string>
+    <string name="obd_set_displacement">Κυβισμός κινητήρα</string>
+    <string name="obd_set_tank">Ρεζερβουάρ</string>
+    <string name="obd_set_fuel">Καύσιμο</string>
+    <string name="obd_set_fuel_petrol">Βενζίνη</string>
+    <string name="obd_set_fuel_diesel">Πετρέλαιο</string>
+    <string name="obd_set_ethanol">Αιθανόλη (χωρίς αισθητήρα)</string>
+    <string name="obd_set_gears">Ταχύτητες που εντοπίστηκαν: %1$d</string>
+    <string name="obd_set_gears_forget">Διαγραφή</string>
+    <string name="obd_coolant_short">Ψυκτικό</string>
+    <string name="obd_dash_card">Αυτοκίνητο</string>
+    <string name="obd_set_card">Κάρτα αυτοκινήτου (πίνακας ελέγχου)</string>
+    <string name="obd_set_card_pick">Επιλογή</string>
+    <string name="obd_set_card_hint">Πατήστε τις τιμές με τη σειρά που θέλετε, έως %1$d. Εμφανίζονται στην κάρτα Αυτοκίνητο του πίνακα ελέγχου.</string>
+    <string name="obd_done">Τέλος</string>
+    <string name="obd_card_gauge">Υπερτροφ. / φορτίο</string>
+    <string name="obd_card_now">Κατανάλωση τώρα</string>
+    <string name="obd_track_parked">Μόνο σε στάθμευση: τα Track, Lap και Dyno προορίζονται για πίστα ή κλειστό χώρο. Η λειτουργία συνοδηγού το άρει, με δική σας ευθύνη.</string>
+    <string name="obd_set_page_car">Αυτοκίνητο</string>
+    <string name="obd_set_page_gauges">Όργανα</string>
+    <string name="obd_set_note_car">Κυβισμός: για την κατανάλωση σε αυτοκίνητα χωρίς αισθητήρα ροής αέρα. Αιθανόλη: όταν το αυτοκίνητο δεν έχει αισθητήρα (0 σκέτη βενζίνη, 27 βραζιλιάνικη βενζίνη, 100 αιθανόλη). Κρατήστε πατημένο το − ή το + για μεγαλύτερα βήματα.</string>
+    <string name="obd_set_note_gauges">Αυτόματα: φορτίο κινητήρα μέχρι να δει υπερτροφοδότηση και μετά το όργανο turbo. Κρατήστε πατημένο το − ή το + για μεγαλύτερα βήματα.</string>
+</resources>

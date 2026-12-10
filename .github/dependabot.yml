@@ -21,3 +21,7 @@ updates:
       # Fixes within the current one (1.8.x) still come through.
       - dependency-name: "androidx.car.app:*"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # Compose BOM 2026.12 brings material3 1.5.0, which needs Android 7 (minSdk 24); AARE still
+      # supports Android 6. Held until that is decided; lift this when minSdk moves.
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: [">=2026.12.00"]

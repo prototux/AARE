@@ -138,22 +138,60 @@ stand-in for the navigation app's map. `tools/mockups.sh` renders them and copie
 ## Configurable dashboard
 
 The dashboard is an ordered list of cards (`DashCard`: map, music, next calendar event, latest
-notification, weather), each shown or hidden and moved up or down in the settings, in the car and
-on the phone. No free placement or sizes: car screens range from 800×480 to 2560×720 and
-portrait, so the screen shape still decides the arrangement (`dashboardSlots`), and the order only
-decides which card goes where: the first gets the big space, the others fill what is left (3 cards
-at most; 2 on small screens). A card with nothing to show gives its place to the next, the map
-stands in when nothing is left, and the last card can't be hidden.
+notification, weather, smart home, the OBD2 car card, the next turn and arrival, clock, phone,
+speed, car health and music queue), each shown or hidden and moved up or down in the settings, in
+the car and on the phone. By default the screen shape decides the arrangement
+(`dashboardSlots`, now also written as `defaultDashLayout`), and the order only decides which card
+goes where: the first gets the big space, the others fill what is left (3 cards at most; 2 on small
+screens). A card with nothing to show gives its place to the next, the map stands in when nothing is
+left, and the last card can't be hidden.
 
 - It replaces the "music first" and "next calendar event" switches; their values give the first
-  list. The calendar is read only when its card is shown; the weather when it is next to the clock
-  or its card is shown.
+  list. The calendar is read only when a card shows it; the weather when it is next to the clock or
+  a card shows it.
 - With no event, the latest notification now fills that slot on ordinary landscape screens too.
 - *Map always big* (off by default) is the one exception to the first card getting the big space:
   with it on, the map keeps the big space wherever it is in the order and the other cards fill the
   rest in order, so the music can come first with a big map, as with the old "music first" switch.
   Its side in the landscape layout follows the order too (first only when the map is first), so a
   card that comes and goes before it doesn't move it.
+
+### Saved layouts (free placement and sizes, opt in)
+
+This used to say "no free placement or sizes", because car screens range from 800×480 to 2560×720
+and portrait, and one arrangement can't suit them all. Saved layouts answer that by belonging to one
+screen: several layouts per car, to switch between.
+
+- A layout is a split tree (`DashNode`: rows and columns of cards, each split with its weights), made
+  in the layout editor on the car (Settings, *Personalize layout*) or on the phone (Car screen,
+  Dashboard layout: Custom), which draws the car's screen to scale: resize by dragging a divider (or
+  grabbing it with the knob and turning), swap, add and remove cards, *hide when empty* per card.
+- Layouts are saved per head unit (`HeadUnitKey`: its name and screen size in dp), several per car,
+  named, one of them active (`DashLayoutStore`, the `dashboard_layouts` setting, in the backup). A
+  different car or a resized screen gets its own, or the automatic one.
+- *Automatic* stays the default and is drawn exactly as before (the same arrangement, the cards
+  unchanged: checked pixel for pixel against the previous release at six screen sizes). The editor
+  is opt in: *Dashboard layout: Automatic / Custom* on the phone; personalizing switches to Custom.
+- A saved layout that no longer fits (a card below `DISPLAY_MIN_SIZES`, the screen got smaller)
+  falls back to the automatic one rather than drawing cards too small to use. A malformed setting
+  never throws: it reads as no layout.
+- Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
+  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic and the layouts
+  starred in the editor, or every saved one while none is starred. No rail button: the rail stays
+  as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
+  wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
+  no dashboard, so neither there.
+- On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
+  automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
+  a media card too narrow for previous, play/pause and next shows play/pause alone.
+- **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
+  version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
+  read and write it; a change that older apps can't read gets a new version. A setting without a
+  version, or with an older one, reads as no layouts. One from a newer version also reads as none,
+  and is never saved over on its own (`fromNewerVersion`): restoring a newer backup into this app
+  keeps those layouts for the newer one. Only the user saving a layout in an editor replaces them.
+- The editor works with the knob (every control is `carClickable`; the knob steps through the
+  editor's controls only, `CarKnobCapture`) and is closed while driving without Passenger mode.
 
 ## Wireless bootstrap and USB: compatibility first
 
@@ -467,6 +505,22 @@ bar rather than full screen.
   `Assistants.startOnPhone`, same as when the setting is off.
 - It shares `LaunchedAppSurface` with `StandaloneAppScreen`, and installs no Back handler: the
   car's Back closes the bar first.
+
+## Launched apps: the screen's decisions live in `LaunchState`
+
+What a launched app's screen does next (connect, start, hand over a surface, open a place, move the
+keyboard, release) is decided by `launch/LaunchState.kt`, a pure function of state and event that
+gives the next state and a list of effects, tested in `LaunchStateTest`. `StandaloneAppScreen`,
+`LaunchedAppSurface` and the assistant bar keep the threads and the helper calls, and only run the
+effects: a change to the launch flow goes in the model, with its test, not in a composable.
+`launch/LaunchModel.kt` holds the state for the composition, which reads `started` and `phase`.
+
+- The first step changed no behaviour, so it kept today's quirks, each pinned by a test and to be
+  flipped on purpose in a later step: a start that fails (id -1, or no helper) still shows
+  "Starting" for ever; a dead helper's notice is only cleared by a start that works; an "audio
+  only" app is restarted after a drive, because its caller's `audioOnly` is false again by then.
+- The assistant bar shares the surface's steps only: it keeps its own "started", and gives up
+  (release, open on the phone) when the start fails.
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper
@@ -638,8 +692,8 @@ under `minSdk 23`; `AndroidManifest.xml`'s `<uses-sdk tools:overrideLibrary="rik
 lifts that check. This is safe here because the override only removes a build-time refusal, not a
 runtime guarantee, and nothing in AARE calls into Shizuku below API 24 regardless: every call site
 is either behind an explicit `SDK_INT` check at or above Shizuku's own floor (Android 12,
-`CaptureMethods.shizukuAvailable`/`shizukuNeedsPermission`'s callers in `MainActivity`, the Shizuku
-Wi-Fi approval and Bluetooth auto-pairing paths) or behind `Shizuku.pingBinder()` finding a live
+`PrivilegedState`'s car audio, launcher, Wi-Fi approval and Bluetooth pairing gates, read through
+`Privileged`) or behind `Shizuku.pingBinder()` finding a live
 binder — which it never can below API 24, because `ShizukuProvider` (the component that would set
 that binder) is declared `android:enabled="@bool/shizuku_provider_enabled"`, false in
 `values/bools.xml` and true only from `values-v24/bools.xml`, so it never starts with the app
@@ -778,8 +832,8 @@ wheel's voice key included:
 - **Red stop button, the voice button stops too**: the red stop, and a second press stops as well.
 Stopping closes the assistant opened on the car screen, or closes the bar and takes its app's
 microphone away (told through its stop-recording callback), or makes an assistant app open full
-screen stop listening. An assistant that only runs on the phone can't be stopped from the car, so a
-press still opens it.
+screen stop listening. An assistant opened on the phone runs as a session with its own bar, stopped
+the same ways (see "Phone assistants: a session like a car app's").
 
 Stopping the assistant bar (its big red stop button, the back key, or the voice button again) sends
 back to the assistant first, while its app is still started (hiding the bar stops it): Lapin takes
@@ -1021,3 +1075,376 @@ authorization is offered only when no other method can work.
   the user turned it off.
 - **The car's notice** when only screen capture is left and it isn't authorized: open AARE on the
   phone, where Android asks.
+
+## A USB head unit's serial that changes at each connection
+
+A trusted certificate is kept under the accessory strings the head unit reports (`UsbPeerKey`):
+maker, model and serial. Some head units send a Java array reference as their serial (`[B@1a2b3c`),
+new at each connection, so they asked for *Trust* every time (#452).
+
+- **Such a serial is left out of the key;** every other serial is kept, so no car trusted today
+  loses its trust.
+- Safe because the key only says where to look: a new certificate under a known key still needs
+  the user's *Trust*.
+- Rejected: dropping the serial for every car (two cars of the same make and model would then share
+  one key, for no gain on cars whose serial is stable).
+
+## The notification's Stop becomes Disconnect during a drive; the capture consent outlives it
+
+Screen capture is the only car-audio method without root or Shizuku, and Android asks for its consent
+on the phone each time the service that holds it starts. Before this, the notification's Stop ended the
+drive and released the consent with the service, so the next drive asked again, on a phone that is
+usually out of reach by then. This changes it for everyone, not only for people who turn the new
+options on:
+
+- **While connected, the action is Disconnect** (`ProjectionService.disconnect()`): it ends the drive
+  and stops reconnecting, like Stop did, but keeps the service while it holds the consent. Without a
+  consent the service goes away as before.
+- **Between drives, Stop** releases the consent and ends the service, as before. The waiting
+  notification uses its own channel at minimum importance (no status bar icon), and Android still
+  lists the service under Active apps, where it can be stopped too.
+- **The cost of waiting is next to nothing:** no wakelock and no capture outside a session; only the
+  service and its notification.
+
+## Videos: cleartext allowed in the manifest, the browser still blocks it; media3 for the player
+
+- **Cleartext is allowed app-wide** (`res/xml/network_security_config.xml`, system CAs only). Jellyfin
+  defaults to https://, but many home servers only speak http://, and a network security config
+  can't limit cleartext to an address the user types in. So the manifest allows it, and AARE's own
+  code decides: Jellyfin goes to plain http:// only when the user turned on "allow plain http on my
+  home network" for that server and the address is on the home network (`HomeNetwork`, checked
+  before every connection and every redirect hop, playback included).
+- **The car Browser blocks plain http:// pages itself** (`BrowserScreen`, in its `WebViewClient`):
+  the manifest no longer does it for the Browser, and a page from the open internet over http is
+  never loaded.
+- **Redirects carry the sign-in only on the same server:** API calls and playback
+  (`SameHostHttpDataSource`) follow a redirect only to the same host, and never from https down to
+  http.
+- **media3 ExoPlayer (+ HLS) is the new dependency** for the car's video player: local files and
+  Jellyfin, including the server's HLS re-encodes. It's AndroidX's player, already used through
+  `media3-session` for the media controls, so it adds no new vendor. Android's `MediaPlayer` gives
+  no access to its decoded sound, which `CarVideoPlayer` taps to send to the car's media channel.
+
+## One privileged state for Shizuku and root
+
+`privileged/Privileged` is the one place that knows what AARE may do with elevated rights now:
+Shizuku (its binder answers, version 11+, and it allows AARE) and root (allowed by the user, an su
+binary found), with a named gate for each feature that uses them (`PrivilegedState`: car audio,
+the Shizuku audio helper, the car mic for phone apps, the app launcher, the location switch, the
+Wi-Fi approval, Bluetooth pairing, the setup grants).
+
+- **Code about to use a helper reads it now** (`Privileged.now`), as each feature did before with
+  its own copy of the Shizuku check. **Screens collect `Privileged.state`** (`rememberPrivileged`),
+  which Shizuku's binder-received, binder-dead and permission-result listeners keep current while
+  a screen watches it, and `Root.ask`/`forbid` and every resume refresh. So the location, standalone
+  apps and assistant options follow Shizuku being granted or revoked without leaving the screen.
+- **The gates are the ones the features had, unchanged.** Some look stricter than needed (the
+  launcher, location switch, Wi-Fi approval and Bluetooth pairing share car audio's Android 12+
+  gate; the car mic's root path needs 12+ where its Shizuku path needs 10+). Loosening one is a
+  behaviour change of its own, not part of this.
+- The gate logic is pure (`PrivilegedState.read` with injected answers) and tested on the JVM.
+- The listeners are added only from API 24, Shizuku's own floor (see the `minSdk 23` section above).
+
+This is step 1 of 6 of a refactor of the privileged helpers, each its own pull request:
+1. this shared state;
+2. one helper-binding layer (Shizuku and root) with timeouts and binder-death handling;
+3. process hygiene (commands that time out, drained output);
+4. hardening;
+5. fixed commands, including the phone-location bridge (#424) and the assistant's voice session;
+6. a registry of permissions and capabilities (each one's check, gate and fix).
+
+**Step 2: one helper-binding layer.** `privileged/HelperBinding` is how every privileged helper is
+bound: a small state machine (idle, binding, bound, dead, released) over a `HelperTransport`, either
+`ShizukuHelper` (a user service: its args, its own connection, the remove flag the caller chooses) or
+`RootHelper` (the su handover). Both watch the helper's binder for death. The audio helpers (shared,
+reference-counted), the setup grant, the Wi-Fi approval, Bluetooth pairing and the app launcher all
+use it, each keeping its own wait (8 s launcher and setup, 5 s audio, Wi-Fi and Bluetooth), process
+name and remove flag (the Shizuku audio helper still stays up after its last user).
+
+- **An answer after release is ignored, and its helper ended.** Only the audio helper guarded this
+  before. The launcher also reconnects after a release or a death (its single-use latch made a second
+  connect return with no helper), and connecting while connected no longer starts a second root helper.
+- **A helper's death reaches its caller**, never after a release (removing a helper kills it on
+  purpose): the standalone app screen shows that the app stopped (the existing placeholder) until a
+  new surface starts it again, the assistant bar opens the assistant on the phone as for a failed
+  start, a Bluetooth pairing is left to Android's dialog, and the audio helpers log it (their captures
+  already failed over through the closed pipes).
+- **The assistant bar has its own launcher helper** (key `assistant`; the location switch keeps
+  `location`): sharing the launched app's made `startAssistant`, which stops the helper's display
+  first, close that app's display.
+- **No fallback from Shizuku to root**: a failed Shizuku bind still gives up. Adding one is a
+  behaviour change left for later.
+- AIDL files and transaction ids are unchanged. The state machine is tested on the JVM with a fake
+  transport (late answer, timeout, death, double release).
+
+**Step 3: process hygiene, and root that stops working.** `privileged/runFixed` runs a fixed command
+without a shell, reads its output on a thread of its own while it runs, kills it at the timeout
+(asked to end, then forced) and keeps only the start of the output. Plain JVM, so the app and the
+helper processes share it, and it is tested with real commands of the build host.
+
+- **The timeouts now fire.** Root.ask (10 s, the root manager's prompt included) and the setup helper
+  (15 s) read to the end before their timed wait, so a hung command blocked them for ever; the
+  display wake-up had no timeout and now has 5 s. The location switch (10 s) and the Wi-Fi approval
+  (5 s) keep theirs. A root helper's stdout is drained as well as its stderr.
+- **A root refused by su is unavailable until asked again.** When su refuses AARE (Root.ask gets a
+  clear no, or a root helper ends with su's denial or su can't be run), `Privileged` marks root
+  refused for this run: `PrivilegedState.rootRefused`, and every root gate reads `rootUsable`. So the
+  Shizuku paths take over, the car audio screen offers to allow root again, and the root card shows
+  it off and refused. Asking again (the card, the audio screen) or AARE's next start checks su again;
+  the stored setting doesn't change. A prompt left unanswered, or a helper that fails otherwise, is
+  not a refusal.
+- **The mixed car audio method ("Shizuku or root") records with Shizuku** when root is refused or
+  root's own method already failed in the session (`CaptureOrder.mixedHelper`, tested): before, it
+  took root whenever the setting was on, and a drive with su refusing lost its sound once Shizuku's
+  own method died.
+- **A Wi-Fi approval left on by a killed run** is tried back at five starts at most, then the note is
+  dropped (logged once): the next join ends with "no" anyway.
+
+**Step 4: hardening.** A second lock on each helper, for a binder that leaks (only AARE receives
+them: Shizuku hands them over, the root broadcast goes to AARE's package). AARE's own calls are
+unchanged.
+
+- **Only AARE's uid is served.** Each helper's Stub checks every call in `onTransact`
+  (`privileged/HelperCaller`, pure and tested) and answers any other uid with a SecurityException.
+  The helper learns AARE's uid when it starts: from the Context Shizuku builds for AARE's package and
+  user, or, for the root helpers, from the package AARE gives them (the package manager; without it
+  the helper hands nothing back). The framework's own calls (interface name, ping, dump) are open,
+  and teardown is also open to the helper's own uid: Shizuku's server, which runs as that uid, sends
+  it when AARE removes a helper.
+- **No input without a display.** The launcher dropped nothing: a touch or key with no virtual
+  display went to the phone's own screen. It is now dropped, logged once until the next display.
+- **Only what AARE sends** (`privileged/HelperInput`, tested): installed packages of the usual name
+  form for start, the assistant and view; real key codes; one finger's down, move, up or cancel,
+  kept on the display (a drag leaving the car's view goes on along its edge); for the audio policy,
+  only the media and guidance usages (`CaptureMethods`), never a call's; PCM of 8 to 192 kHz, mono or
+  stereo.
+- **The su command line quotes every word** (`RootHandover.command`, tested with hostile strings run
+  through `sh`).
+- **Left for the owner to decide:** the root launcher (`LaunchMain`) still runs as uid 0, unlike the
+  audio helper, which starts again as the shell. Dropping it may change which display flags and
+  input injection Android allows it, and needs testing on phones first.
+
+**Step 5: fixed commands.** `privileged/PrivilegedCommand` is every command a helper runs, each a
+fixed argv (no shell; the only input a package name `HelperInput` accepted), tested on the JVM: the
+location switch, the display wake-up, and two new calls of the launcher's helper (the only one over
+both Shizuku and root), `startLocationBridge` (16) and `showVoiceSession` (17), ids 9 to 14 left
+unused. AARE calls the new ones on a helper of their own (`AppLauncher.command`, key `command`):
+bound, called, released, one at a time, never a helper that hosts a display.
+
+- **The assistant from the background.** `showVoiceSession(pkg)` accepts an installed package with a
+  voice command activity. If it is the active voice interaction service's package, it runs
+  `cmd voiceinteraction show` (its session, as the assistant gesture shows it); otherwise, or when
+  that fails, `am start -a android.intent.action.VOICE_COMMAND -p <pkg> -f 0x10000000`. Run by the
+  shell or root, both open while AARE is in the background, where AARE's own start is dropped. The
+  voice button uses it for an assistant opened on the phone when the launcher's gate allows; else
+  AARE opens it itself as before, and the car screen says to open AARE once on the phone when AARE
+  isn't in the foreground (Android would drop the start). Not verified: whether the shell may run
+  `cmd voiceinteraction show` on every Android version (the fallback covers it).
+
+**Step 6: one registry of permissions and capabilities.** `permissions/Capability` lists every
+right AARE checks before it uses it: the setup's runtime permissions, notification access, Do Not
+Disturb access, the touch service, mock location, background location, the screen-capture consent,
+a companion car, Shizuku, root and the privileged audio. Each has its check (`granted`), the Android
+versions where it exists (`appliesOn`), the screen that grants it (`fixIntent`, AARE's app settings
+as the fallback) and whether the Shizuku setup grants it (only the runtime permissions and
+notification access, with its existing commands). Behaviour unchanged.
+
+- **One copy of each check.** Notification access was written four times, the touch service checked
+  in the settings while the mirror asked the running service: screens and features now ask the
+  registry. Where a feature needs the service running now (the bound notification listener, the
+  connected touch service), it still asks the service's `instance`: running, not only allowed.
+- **The "Finish setting up" card** (`permissions/SetupChecklist`, tested) keeps its rows and their
+  order: the Shizuku shortcut, the runtime permissions, notification access, the car audio.
+- **Checked before trying:** the phone location feed checks it is the mock location app before it
+  adds its providers, and Bluetooth pairing checks BLUETOOTH_CONNECT before it starts the bond.
+  Same outcome, without the exception.
+
+The refactor's six steps are done. Left for the owner to decide: loosening the Android 12+ gates
+the launcher, location switch, location bridge, Wi-Fi approval and Bluetooth pairing share with car
+audio; whether the root launcher (`LaunchMain`) stops running as uid 0; whether the card also lists
+the rights asked for on feature screens (DND, the touch service, mock and background location, a
+companion car); Shizuku grants for mock location (appops) and Do Not Disturb.
+
+## Location for car apps: a bridge service Shizuku or root starts (#424)
+
+When AARE's foreground service starts from the background (the car's Bluetooth or USB, the phone in
+a pocket), Android gives it no while-in-use location, and car apps bound with
+BIND_INCLUDE_CAPABILITIES inherit nothing: their map has no position until AARE is opened. A location
+foreground service started by the shell or root does get the capability, for AARE's whole process,
+and the car apps inherit it (tested in a car with Shizuku in #424). So at each session's start
+ProjectionService has the launcher's helper run
+`am start-foreground-service -n <AARE's package>/net.prototux.aare.service.LocationBridgeService`.
+
+- **Exported, behind INTERACT_ACROSS_USERS_FULL.** The shell (Shizuku) can only start an exported
+  service. Only the system, the shell and root hold that permission (as for the ShizukuProvider);
+  root could start it unexported, but Shizuku can't, and one entry serves both.
+- **No one-time token.** The service reads nothing of its intent and returns nothing. During a drive
+  it runs in the foreground with the location type; without a session it stops at once, never with
+  that type. So whoever starts it can only give AARE, during a drive, the capability it should have
+  then. A token would guard nothing more, and the shell, root and the system can already do far more.
+- **A fixed command.** The command is built in the helper with the package the helper was built
+  with (BuildConfig), not one AARE sends.
+- **Its lifecycle.** Started with startForegroundService, it calls startForeground before anything
+  else (stopping first would crash AARE): the location type during a session, otherwise, or if
+  Android refuses it, the connected-device type, only to keep that promise, and stops. It stops
+  itself when ProjectionService's state goes unconnected (the session's end, or the service's
+  destruction), and dies with the process. ProjectionService never stops it: a stop that arrived
+  between the shell's start and the bridge's startForeground would crash AARE.
+- **One notification.** The bridge shows ProjectionService's own notification: same id and channel,
+  same content. Android keeps a foreground notification that another foreground service of the app
+  still uses, so there is exactly one AARE notification: when the bridge stops first (the usual
+  case: at the session's end) ProjectionService's stays; if ProjectionService stops first, the
+  notification stays until the bridge stops a moment later, then goes. A minimal silent channel was
+  rejected: a foreground service's notification is always listed, so it would be a second one.
+- **When.** At each session's start, when the setting is on, `PrivilegedState.locationBridge` (the
+  launcher's gate) allows it and AARE has a location permission (Android refuses the type without
+  one: `bridgeStart`, tested). Whether AARE already has the capability isn't checked: a second
+  start changes nothing. One log line says it started, or why not.
+- **On by default** (Settings > Location > Location for car apps): it only acts where the user
+  already allowed Shizuku or root. A plain boolean, so it is in the settings backup.
+
+## Phone assistants: a session like a car app's
+
+Owner's decision: when the voice button opens a phone assistant (no car app: Google, Gemini,
+Dicio...), AARE runs it as a session, for that session only and without changing the opt-in
+settings: the music pauses while it listens and speaks and plays on after, it hears the car's
+microphone, and the car screen shows a small bar with a stop. It works while driving (it's voice);
+nothing of the phone's screen is shown. `host/PhoneAssistantController.kt`, `PhoneAssistantSession.kt`.
+
+- **The music: audio focus, as a voice reply does.** AARE holds transient exclusive focus with the
+  assistant usage from just before the assistant opens to the session's end. Media apps pause on
+  the transient loss and play on when it is given back, and what the driver paused by voice ("stop
+  the music") stays paused, since the app itself was paused. The assistant's own focus requests (to
+  speak) go over AARE's and come back to it, so they aren't fought. Rejected: pausing and playing
+  the media session (the car-side pattern of *Pause while recording*): it would play again music the
+  assistant was asked to stop. Not covered: an assistant that takes permanent focus makes the music
+  app drop it for good, as it would without AARE. *Pause while recording*, if on, waits for the
+  session's end before playing on. Focus refused (a call): the assistant still runs.
+- **The microphone: the session's time window.** The car's microphone for phone apps
+  (`CarMicForApps`) is turned on for the session when Shizuku or root allows it, even with *Car
+  microphone for phone apps* off, and back to the setting at its end. Not only the assistant's uid:
+  the injection matches capture presets, and a uid-matched recorder mix is a new helper interface no
+  phone here could test; during a session any voice recording hears the car, which is the assistant
+  in practice. No voice-session message to the car, as for phone apps (see "Car microphone for phone
+  apps"); to revisit if a car only sends its mic during one.
+- **The end** (`PhoneAssistantSession`, pure, JVM-tested), from AARE's own view of the phone's
+  audio (no privilege: recordings without uids, and only the streams that play): the assistant's
+  recording (voice sources of `PhoneAppsMic`, Android 7+) and its voice (the assistant usage, or
+  speech that isn't navigation or a call, Android 8+; counted once it has listened, so a podcast
+  fading out doesn't count). It ends 1.5 s after its voice and recording stop; after listening with
+  no answer yet, 6 s (the answer is looked up); 30 s with nothing from the start (it never opened,
+  or Android 6, which reports neither); 2 min in all; on Stop; when the car goes (`CarRuntime.stop`).
+  A new press with *the voice button asks again* starts the session again, keeping focus and mic.
+- **The bar** sits where the assistant bar does: the assistant's name, Listening / Speaking / On the
+  phone, and the assistant bar's stop (a car-screen control at the full touch target, the knob
+  reaches it; red per *Stopping the assistant*). Stop, Back and the voice button (per that setting)
+  end the session and ask the assistant to close: `hideVoiceSession` (launcher helper, call 18) runs
+  `cmd voiceinteraction hide` only when the package AARE names is installed and the active voice
+  interaction service, so it never closes another assistant's session. The music then waits for it
+  up to 3 s, so it doesn't play over the last words. An assistant opened by its voice command
+  activity can't be closed so: only AARE's side ends. The notice "it opened on the phone" is gone:
+  the bar says so; a failed open still gives its notice, and ends the session at once.
+- Not verified on a phone: that the shell may run `cmd voiceinteraction hide` on every Android
+  version, and which usage each assistant speaks with (Google's uses the assistant usage).
+
+## Car apps: answers of an ended session are dropped
+
+A car app answers the host's calls later, on its own time (oneway done-callbacks), and its binder's
+death is reported later still. `CarAppConnection` took whatever arrived for the session running at
+that moment, so after a restart (a new map size, "Try again") the previous session could act on the
+new one: a late failure failed the new connect, a late handshake success after the 10 s wait ran a
+second `onAppCreate`, and the old binder's death ended the new session.
+
+- **A token per session** (`host/ReplyGate.kt`, pure, JVM-tested): `connect()` opens the gate,
+  `cleanup()` closes it. `call()` and the death recipient keep the token they started under and do
+  nothing once it is stale (a stale failure still gets its logcat line); the recipient is unlinked
+  first thing in `cleanup()`, where the gate closes. Answers of the running session are handled as
+  before, on the same threads.
+- The latch of the surface wait counts down for a stale answer as well: the app did let go.
+- The connect timeout keeps its own counter (`connectSeq`): it has to tell attempts apart, and it
+  ends one with `fail()`, which closes the gate.
+- **A failed start and a stopped app write one line to the connection log**: the package and a
+  reason in AARE's words (no answer, not bound, refused, the API level, the call that failed with
+  the exception's class). Never the exception's text or a stack trace: they are the app's and may
+  hold anything, and the log is posted with reports.
+- Rejected: one sequence number for both the timeout and the answers. `connectSeq` only moves on a
+  new connect, so an answer between `cleanup()` and the next connect would still pass.
+- Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
+  before every new connect. Not verified on a phone.
+
+## One lease for the shared audio helper, Shizuku or root
+
+The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with
+different rules. They are now two configurations of `privileged/HelperLease` (JVM-tested with the
+fake transport of `HelperBindingTest`), which is the root one's rule: the first `acquire` binds, the
+last `release` unbinds, and a binding that is dead or released is let go and replaced at the next
+`acquire`, whatever its users still hold. `release(service)` counts only for the helper the current
+binding handed out, so the service is the generation token.
+
+- **What changes, Shizuku only:** after its helper died, the next capture binds a new one even
+  while the guidance stream or the car microphone hasn't released the old one yet (it got null at
+  once before, until every user had gone), and those users' late releases no longer count against
+  the new helper. The rebind is bounded by the same 5 s wait; the helper is still left running
+  (`remove = false`). The price: if that rebind hangs, each attempt made while the old users still
+  hold costs its thread the 5 s (it cost nothing before); for the car microphone that is its own
+  handler thread, so a stop asked meanwhile waits behind it.
+- **Root, two details differ from its own old code:** a helper counts as gone when its binding saw
+  the death, not when `isBinderAlive` says so (the same event, a moment later); and the lock is no
+  longer held during the start, so a second capture that asks while the first one's `su` start is
+  running waits for that same start and fails with it, instead of making a second attempt of its
+  own after it. Rejected: holding the lock through the bind for both (a release on the main thread
+  would wait behind a 5 s Shizuku bind), and a retry by the waiters (a Shizuku waiter would bind
+  again straight after a timeout, and wait twice).
+- **Root, three smaller ones, accepted:** the "may root audio run" check is read before the lock,
+  not under it. The line "the root helper could not be started" is now written once per capture
+  that got no helper, so also for each one that waited on a failed start, and for a helper that
+  started and died (or was replaced) before it could be handed out.
+- **Root's wait is 12 s.** Root answers before its bind returns, so the lease's wait only bounds a
+  capture that joins while another one starts the helper. 12 s covers the whole start (the process,
+  the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
+- Not verified on a phone: the Shizuku rebind after a real helper death.
+
+## Now playing visualizer: a tap on what the car plays, parked only
+
+- **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
+  capture of its own: they follow what the car actually plays, whatever the capture method, AARE's
+  own players included. No new permission, and nothing more is captured.
+- **The tap costs nothing while nobody listens:** one volatile null check per chunk. A visual on
+  screen copies each accepted chunk into a small ring; guidance is never tapped.
+- **Off by default**, and each place is switched on its own (now playing, full screen, the
+  dashboard's media card). With them off, the screens are as before.
+- **Nothing moves while driving** (`ui.drivingRestricted`): now playing shows the plain player with
+  its controls always there and the usual top bar, the media card has no bars, and the tap is let
+  go. The full screen is parked or passenger mode only. The animated player buttons (the island,
+  which folds the transport buttons away after a few seconds) only exist with the visual on, so a
+  driver never needs two taps to pause.
+- **After a voice input the full screen comes back** (within 30 s, music playing, the same screen):
+  the voice button, the assistant or a car app on the car's mic close it so it doesn't cover them.
+- Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
+  not what goes to the car (AARE's own players, a capture with the phone muted).
+
+## Navigation voice without root: AARE as the phone's voice engine
+
+Android lets a normal app capture media, game and "unknown" sounds, never navigation guidance, so
+without root or Shizuku a navigation app's prompts can't reach the car's guidance channel. Many
+navigation apps (CoMaps, Organic Maps, OsmAnd...) don't play prompts themselves: they hand the text
+to the phone's chosen voice engine. AARE can be that engine.
+
+- **`CarTtsService` speaks through the user's real engine** (`DelegateEngine`, the best installed
+  one or the one chosen in AARE), with `synthesizeToFile`: the only public way to get an engine's
+  audio instead of having it play. With a car connected, the prompt goes to the car's guidance
+  channel (`CarVoice`) and nothing plays on the phone; without one it plays on the phone, as any
+  engine's would. It needs no permission: the user picks AARE in the phone's voice settings.
+- **A shorter close-after-silence, for this source only** (`CarAudioOut.VOICE_ENGINE_SILENCE_MS`,
+  800 ms instead of 3 s): the engine sends finished prompts, so the car's own sound can come back
+  soon after one ends, and 800 ms still covers the pause between two sentences. Captured navigation
+  voice (root, Shizuku, screen capture) keeps 3 s: it can't tell a prompt's end from a pause.
+- **Off by itself when not chosen:** until the user selects AARE as the voice engine, nothing changes;
+  `Settings.carVoice` turns the car side off without changing the phone's engine.
+
+## Calls to the car: off by default (owner, 2026-12-10)
+
+Moving a call to the car's hands-free link as soon as Android lists it (#525) changes where calls go on
+every car, so it is an opt-in switch (*Move calls to the car*) until reporters confirm it. The
+connection log names the call device by kind only: a car's or a headset's Bluetooth name is often a
+person's name.

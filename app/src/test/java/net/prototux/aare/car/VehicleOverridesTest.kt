@@ -164,7 +164,7 @@ class VehicleOverridesTest {
     @Test fun theNewKeysAreParsed() {
         val o = VehicleOverrides.parse("""{"rules":[{"match":{"make":"X"},"apply":{"videoResolutions":["800x480"],"pixelAspect":1.1515,
             "reportedPixelAspect":true,"singleChannelCapture":true,"forceElectric":true,"wifiMediaStartSilence":8,"wifiGuidanceStartSilence":4,
-            "mediaOnGainTransient":true,"pauseOnGuidanceOnly":false,"wireless":false,"exitToCar":false,"exitLabel":"make"}}]}""").single().override
+            "mediaOnGainTransient":true,"pauseOnGuidanceOnly":false,"askAgainWhenRefused":true,"wireless":false,"exitToCar":false,"exitLabel":"make"}}]}""").single().override
         assertEquals(setOf("800x480"), o.videoResolutions)
         assertEquals(1.1515f, o.pixelAspect!!, 1e-6f)
         assertEquals(true, o.reportedPixelAspect)
@@ -174,6 +174,7 @@ class VehicleOverridesTest {
         assertEquals(4, o.wifiGuidanceStartSilence)
         assertEquals(true, o.mediaOnGainTransient)
         assertEquals(false, o.pauseOnGuidanceOnly)
+        assertEquals(true, o.askAgainWhenRefused)
         assertEquals(false, o.wireless)
         assertEquals(false, o.exitToCar)
         assertEquals("make", o.exitLabel)
@@ -214,6 +215,12 @@ class VehicleOverridesTest {
         // Focus.
         assertEquals(true, shipped(hu(headUnitMake = "ZJ"))!!.mediaOnGainTransient)
         assertEquals(false, shipped(hu(make = "SYNC"))!!.pauseOnGuidanceOnly)
+        // Asking again after a refusal: the Mazda's Panasonic head unit only.
+        assertEquals(true, shipped(hu(make = "Mazda", headUnitMake = "Panasonic", headUnitModel = "CMU3A"))!!.askAgainWhenRefused)
+        assertEquals(null, shipped(hu(make = "Toyota", headUnitMake = "Panasonic", headUnitModel = "CMU3A"))?.askAgainWhenRefused)
+        assertEquals(null, shipped(hu(make = "Mazda", headUnitMake = "Visteon"))?.askAgainWhenRefused)
+        assertEquals(false, VehicleOverrides.effective(VehicleOverride(askAgainWhenRefused = true), QuirkSettings(askAgainWhenRefused = QuirkChoice.OFF))?.askAgainWhenRefused)
+        assertEquals(true, VehicleOverrides.effective(null, QuirkSettings(askAgainWhenRefused = QuirkChoice.ON))?.askAgainWhenRefused)
         // Wireless, and the SYNC 1.0 head unit gets both its rules.
         assertEquals(false, shipped(hu(headUnitMake = "ALPINE", headUnitModel = "iLX-705D"))!!.wireless)
         assertEquals(false, shipped(hu(year = "2021", headUnitMake = "Pioneer", headUnitModel = "9inch Display Audio"))!!.wireless)
@@ -366,9 +373,9 @@ class VehicleOverridesTest {
 
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
-        val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF)
+        val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(12, stored.size)
+        assertEquals(13, stored.size)
         assertEquals(q, QuirkSettings.of { QuirkChoice.of(stored[it]) })
         assertEquals(QuirkSettings(), QuirkSettings.of { QuirkChoice.of(null) })
     }

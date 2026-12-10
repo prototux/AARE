@@ -63,6 +63,7 @@ import net.prototux.aare.host.templates.KeyboardSink
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
+import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.AppIcon
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -117,7 +118,7 @@ internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRun
         }) else null)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                !CarNotificationListener.accessGranted(context) ->
+                !Capability.NOTIFICATION_LISTENER.granted(context) ->
                     Placeholder(stringResource(R.string.msg_no_access), loading = false, icon = Icons.Rounded.Forum)
                 // Access granted, listener not bound (yet): nothing to show, it reconnects.
                 listener == null -> Placeholder(stringResource(R.string.msg_listener_not_ready), loading = false, icon = Icons.Rounded.Forum)
@@ -199,7 +200,7 @@ private fun ConversationView(c: Conversation, driving: Boolean, voiceReply: Bool
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill(stringResource(R.string.msg_action_read_aloud), selected = true, icon = Icons.Rounded.RecordVoiceOver, onClick = { listener?.readAloud(c) })
-            c.markRead?.let { pi -> Pill(stringResource(R.string.msg_action_mark_read), selected = false, icon = Icons.Rounded.DoneAll, onClick = { runCatching { pi.send() }; onMarkedRead() }) }
+            c.markRead?.let { pi -> Pill(stringResource(R.string.msg_action_mark_read), selected = false, icon = Icons.Rounded.DoneAll, onClick = { listener?.markRead(c.key, pi) ?: runCatching { pi.send() }; onMarkedRead() }) }
             if (c.canReply && !driving) Pill(stringResource(R.string.msg_action_reply), selected = false, icon = Icons.AutoMirrored.Rounded.Reply, onClick = onReply)
             if (c.canReply && voiceReply) Pill(stringResource(R.string.msg_action_voice_reply), selected = false, icon = Icons.Rounded.Mic, onClick = onVoiceReply)
         }
