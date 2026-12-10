@@ -1,5 +1,7 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -472,12 +474,13 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
     }
 }
 
-/** Over the whole dashboard while editing: the dividers' handles, the card picker and the layout bar. */
-@Composable
 /**
+ * Over the whole dashboard while editing: the dividers' handles, the card picker and the layout bar.
  * [inset]: where the cards start, in dp from the dashboard's top left (the layout's margin, see dashSpacing).
  * [padding]: the dashboard's default space around the cards, which the layout bar keeps clear of.
  */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry, inset: Float = 0f, padding: Float = 0f) {
     LaunchedEffect(geometry) { editor.forgetStale(geometry) }
     // The knob goes through the editor's controls only (see DashEditor.onKey).
@@ -486,14 +489,16 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry, 
         CarKnobCapture.handler = handler
         onDispose { if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null }
     }
-    // A dialog opened: the knob goes to its first control. Closed: back to what opened it. Opened, or
-    // a press that removed the focused control (a removed card): the first control. In touch mode the
+    // A dialog opened: the knob goes to its first control, and stays on the control it's on while a
+    // press there changes the layout (a corner or density step). Closed: back to what opened it. A
+    // press that removed the focused control (a removed card): the first control. In touch mode the
     // request just fails.
     val dialog = editor.mode.takeIf { it.isDialog }
     LaunchedEffect(dialog, geometry) {
         delay(100)
         val keys = editor.focusItems.keys
         val target = when {
+            dialog != null && editor.focusedItem.let { it != null && it >= ORDER_DIALOG && it in keys } -> null
             dialog != null -> keys.filter { it >= ORDER_DIALOG }.minOrNull()
             editor.returnFocus != null -> editor.returnFocus.also { editor.returnFocus = null }?.takeIf { it in keys }
                 ?: keys.filter { it < ORDER_DIALOG }.minOrNull()
@@ -548,10 +553,11 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry, 
             Text(hint, style = MaterialTheme.typography.bodyMedium, color = Color.White,
                 modifier = Modifier.padding(bottom = 6.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 6.dp))
         }
-        Row(
+        // Wraps onto a second line on a narrow screen, so Done always stays on it.
+        FlowRow(
             Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(40.dp)).padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ToolbarButton(active?.name ?: stringResource(R.string.dash_layout_automatic), null, Modifier.editorItem(editor, ORDER_BAR),
                 trailing = Icons.Rounded.ArrowDropDown) { editor.open(EditMode.Layouts, from = ORDER_BAR) }
@@ -572,6 +578,8 @@ private fun EditorDialog(title: String, modifier: Modifier, content: @Composable
             .widthIn(max = 760.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp))
             .pointerInput(Unit) { detectTapGestures { } }
+            // A short screen or many layouts: it scrolls (the knob brings its control into view).
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -580,11 +588,12 @@ private fun EditorDialog(title: String, modifier: Modifier, content: @Composable
     }
 }
 
-/** A row in a dialog: a [label] in front, then its buttons. */
+/** A row in a dialog: a [label] in front, then its buttons, wrapping onto more lines on a narrow screen. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DialogRow(label: String?, content: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (label != null) Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.widthIn(min = 140.dp), maxLines = 1)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (label != null) Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.align(Alignment.CenterVertically).widthIn(min = 140.dp), maxLines = 1)
         content()
     }
 }
