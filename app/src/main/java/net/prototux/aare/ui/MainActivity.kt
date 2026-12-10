@@ -589,7 +589,7 @@ private fun ShizukuGrantResult(items: List<ShizukuSetupClient.Item>, onDismiss: 
 }
 
 @Composable
-private fun Check(title: String, subtitle: String, done: Boolean, onClick: () -> Unit) {
+internal fun Check(title: String, subtitle: String, done: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = !done, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
@@ -1258,7 +1258,7 @@ private fun saveWallpaper(context: android.content.Context, uri: Uri): Boolean {
  * Decodes [uri] upright (cameras store portrait photos sideways with an EXIF orientation tag) and
  * already scaled down towards [maxPx], so a 200 MP photo is never decoded at full size.
  */
-private fun decodeWallpaper(context: android.content.Context, uri: Uri, maxPx: Int): Bitmap {
+internal fun decodeWallpaper(context: android.content.Context, uri: Uri, maxPx: Int): Bitmap {
     val resolver = context.contentResolver
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         // ImageDecoder applies the EXIF orientation itself.

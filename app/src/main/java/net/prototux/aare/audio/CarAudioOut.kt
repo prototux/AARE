@@ -26,6 +26,8 @@ class CarAudioOut(
     private val onFailed: () -> Unit = {},
     /** The source started (on the audio thread): its method works on this phone. */
     private val onStarted: () -> Unit = {},
+    /** Silence that closes the car's stream: [SILENCE_MS], or [VOICE_ENGINE_SILENCE_MS] for AARE's own voice engine. */
+    private val silenceMs: Long = SILENCE_MS,
     /** elapsedRealtime, and its nanoseconds for the stream's timestamps: replaced in tests. */
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val nanoClock: () -> Long = SystemClock::elapsedRealtimeNanos,
@@ -168,7 +170,7 @@ class CarAudioOut(
                 if (!playing && lastSound == now) {
                     focus.request(true)
                     playing = true
-                } else if (playing && now - lastSound > SILENCE_MS) {
+                } else if (playing && now - lastSound > silenceMs) {
                     noteDropped()
                     noteStream(now)
                     channel.stopPlayback()
@@ -291,7 +293,12 @@ class CarAudioOut(
 
     companion object {
         private const val TAG = "AareAudioOut"
-        private const val SILENCE_MS = 3_000L
+        const val SILENCE_MS = 3_000L
+        /**
+         * For AARE's voice engine, which sends only finished prompts: the car's own sound comes back
+         * soon after one ends, and this is still long enough for the pause between two sentences.
+         */
+        const val VOICE_ENGINE_SILENCE_MS = 800L
         /** Sound kept while waiting for the car's focus grant. */
         private const val MAX_QUEUED_MS = 1_000
         /** Backlog kept once media plays. */

@@ -1423,6 +1423,25 @@ binding handed out, so the service is the generation token.
 - Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
   not what goes to the car (AARE's own players, a capture with the phone muted).
 
+## Navigation voice without root: AARE as the phone's voice engine
+
+Android lets a normal app capture media, game and "unknown" sounds, never navigation guidance, so
+without root or Shizuku a navigation app's prompts can't reach the car's guidance channel. Many
+navigation apps (CoMaps, Organic Maps, OsmAnd...) don't play prompts themselves: they hand the text
+to the phone's chosen voice engine. AARE can be that engine.
+
+- **`CarTtsService` speaks through the user's real engine** (`DelegateEngine`, the best installed
+  one or the one chosen in AARE), with `synthesizeToFile`: the only public way to get an engine's
+  audio instead of having it play. With a car connected, the prompt goes to the car's guidance
+  channel (`CarVoice`) and nothing plays on the phone; without one it plays on the phone, as any
+  engine's would. It needs no permission: the user picks AARE in the phone's voice settings.
+- **A shorter close-after-silence, for this source only** (`CarAudioOut.VOICE_ENGINE_SILENCE_MS`,
+  800 ms instead of 3 s): the engine sends finished prompts, so the car's own sound can come back
+  soon after one ends, and 800 ms still covers the pause between two sentences. Captured navigation
+  voice (root, Shizuku, screen capture) keeps 3 s: it can't tell a prompt's end from a pause.
+- **Off by itself when not chosen:** until the user selects AARE as the voice engine, nothing changes;
+  `Settings.carVoice` turns the car side off without changing the phone's engine.
+
 ## Mazda Connect (Visteon): the video starts once the car hands over its screen (#457)
 
 Three PRs fixed the same black screen on Visteon units in three ways: START on focus (#457, Mazda
