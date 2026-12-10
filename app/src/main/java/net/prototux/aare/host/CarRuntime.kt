@@ -93,6 +93,7 @@ import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.headUnitKey
 import net.prototux.aare.ui.car.LocalMediaCardBackdrop
 import net.prototux.aare.ui.car.CarUiState
+import net.prototux.aare.ui.car.barHideable
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.HomeButton
 import net.prototux.aare.ui.car.HomeScreen
@@ -466,6 +467,10 @@ class CarRuntime(
         ui.textScale = CarTextSize.byId(settings.carTextSize).fontScale
         ui.controlScale = CarControlSize.byId(settings.carControlSize).scale
         ui.darkBar = settings.darkBar
+        ui.hideBar = settings.hideBar
+        ui.barButtonPosition = settings.barButtonPosition
+        // Shown again for good (setting off, or driving): the next time it hides, it starts hidden.
+        if (!ui.barHideable) ui.barRevealed = false
         ui.dashboardCards = DashCard.parse(settings.dashboardCards)
         ui.dashboardMapBig = settings.dashboardMapBig
         ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboardLayouts)
@@ -523,7 +528,7 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "show_weather", "car_chrome", "ignore_driving",
+            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
@@ -1043,6 +1048,11 @@ class CarRuntime(
         override fun saveDashLayouts(json: String) {
             ui.dashLayouts = DashLayoutStore.fromJson(json)
             settings.dashboardLayouts = json
+        }
+
+        override fun moveBarButton(x: Float, y: Float) {
+            settings.barButtonPosition = x to y
+            ui.barButtonPosition = settings.barButtonPosition
         }
         override fun switchDashLayout(layoutId: String?) {
             val key = ui.headUnitKey ?: return
