@@ -11,7 +11,12 @@ import android.view.Surface;
  * app_process helper (LaunchMain), which hands this same binder back to the app over a broadcast.
  */
 interface ILaunchHost {
-    /** Create the display into [surface] and launch [packageName] on it. Returns the virtual display id, or -1. */
+    /**
+     * Create the display into [surface] and launch [packageName] on it. Returns the virtual display
+     * id (0 or more), or a negative code (LaunchCode): -1 no display could be made, -2 the display
+     * was made but the app did not start on it, and the display was removed again. -3 is never
+     * returned: the app uses it for "no helper".
+     */
     int start(in Surface surface, int width, int height, int dpi, String packageName, boolean keepDisplayAwake) = 1;
 
     /** The car screen's surface changed size (new [surface]/size). */
@@ -35,7 +40,7 @@ interface ILaunchHost {
     /**
      * Like [start], but opens [packageName]'s voice UI (ACTION_VOICE_COMMAND, else ACTION_ASSIST),
      * or its main activity if it has neither: for an assistant on the car screen. Returns the
-     * display id, or -1 (and no display) if nothing could be opened.
+     * display id, or [start]'s codes: -1 no display, -2 (and no display left) nothing could be opened.
      */
     int startAssistant(in Surface surface, int width, int height, int dpi, String packageName) = 7;
 

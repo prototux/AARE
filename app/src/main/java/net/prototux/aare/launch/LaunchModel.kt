@@ -8,14 +8,17 @@ import androidx.compose.runtime.setValue
  * A [LaunchState] the composition can read. Events come from the main thread and from the workers
  * that connect and start; only the main thread's change the state, a worker's just ask what to do.
  *
- * The composition sees [started] and [phase] alone: a surface coming or going changes neither, so
- * it redraws nothing.
+ * The composition sees [started], [phase] and [failure] alone: a surface coming or going changes
+ * none of them, so it redraws nothing (but for the surface that comes after a failure).
  */
 internal class LaunchModel {
     private var current = LaunchState()
     var started by mutableStateOf(current.started)
         private set
     var phase by mutableStateOf(current.phase)
+        private set
+    /** Why the app isn't there, while [phase] is [LaunchPhase.FAILED]. */
+    var failure by mutableStateOf(current.failure)
         private set
 
     /** Takes [event] in, and gives what to do about it, in order. */
@@ -26,6 +29,7 @@ internal class LaunchModel {
             current = next
             started = next.started
             phase = next.phase
+            failure = next.failure
         }
         return effects
     }
