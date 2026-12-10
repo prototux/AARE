@@ -547,11 +547,10 @@ class CarAppConnection(
     private fun onFailure(call: String, message: String) {
         Log.w(TAG, "${info.packageName}.$call failed: ${message.lineSequence().firstOrNull()}")
         if (status == Status.CONNECTING) {
-            fail(when {
-                "Unknown host" in message || "not allowed" in message || "SecurityException" in message ->
-                    context.getString(R.string.carapp_error_google_only, info.label)
-                else -> context.getString(R.string.carapp_error_cant_start, info.label, message.lineSequence().first().take(120))
-            })
+            fail(
+                if (refusesOtherHosts(message)) context.getString(R.string.carapp_error_google_only, info.label)
+                else context.getString(R.string.carapp_error_cant_start, info.label, message.lineSequence().first().take(120))
+            )
         }
     }
 
