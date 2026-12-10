@@ -57,6 +57,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.host.templates.AppThemeColors
@@ -181,7 +182,7 @@ class CarAppConnection(
         // without a limit it showed "Starting" forever, and the driver couldn't tell why.
         val seq = ++connectSeq
         main.postDelayed({
-            if (connectSeq == seq && status == Status.CONNECTING) fail(context.getString(R.string.carapp_error_no_answer, info.label))
+            if (connectSeq == seq && status == Status.CONNECTING) fail(context.getString(R.string.carapp_error_no_answer, info.label), "no answer in ${CONNECT_TIMEOUT_MS / 1000} s")
         }, CONNECT_TIMEOUT_MS)
         val bindIntent = Intent(CarAppInfo.SERVICE_ACTION).setComponent(info.service)
         // A second session of the same app, for the cluster display: the library tells them apart by SessionInfo.
@@ -195,7 +196,7 @@ class CarAppConnection(
                 Context.BIND_AUTO_CREATE or Context.BIND_INCLUDE_CAPABILITIES or Context.BIND_IMPORTANT or allowActivityStarts)
         }.getOrElse { log("bind failed", it); false }
         bound = ok
-        if (!ok) fail(context.getString(R.string.carapp_error_start, info.label))
+        if (!ok) fail(context.getString(R.string.carapp_error_start, info.label), "its service couldn't be bound")
     }
 
     /** On screen (map on the dashboard counts) or not: drives the app's Screen lifecycle. */
@@ -363,7 +364,7 @@ class CarAppConnection(
 
         override fun onServiceDisconnected(name: ComponentName) = onAppDied()
         override fun onBindingDied(name: ComponentName) = onAppDied()
-        override fun onNullBinding(name: ComponentName) = fail(context.getString(R.string.carapp_error_refused, info.label))
+        override fun onNullBinding(name: ComponentName) = fail(context.getString(R.string.carapp_error_refused, info.label), "it refused the binding")
     }
 
     /** Reports the death of [binder] to the session that is running now, and to no later one. */
@@ -388,7 +389,7 @@ class CarAppConnection(
             val appMin = appInfo?.minCarAppApiLevel ?: CarAppApiLevels.LEVEL_1
             libraryVersion = appInfo?.libraryDisplayVersion ?: ""
             if (appMin > hostMax) {
-                fail(context.getString(R.string.carapp_error_api_level, info.label, appMin, hostMax))
+                fail(context.getString(R.string.carapp_error_api_level, info.label, appMin, hostMax), "it needs car API level $appMin, the host has $hostMax")
                 return@call
             }
             apiLevel = minOf(appLatest, hostMax)
@@ -482,6 +483,7 @@ class CarAppConnection(
         // FAILED: this death was handled already (the death recipient and the disconnect both report one crash).
         if (status == Status.IDLE || status == Status.FAILED) return
         Log.w(TAG, "${info.packageName} died or unbound")
+        DiagLog.add("car apps: ${info.packageName} stopped (it died or was unbound)")
         // It won't send navigationEnded any more: don't leave its trip on the dashboard and cluster.
         if (navigating) { navigating = false; trip = null; env.navigationEnded(this) }
         cleanup()
@@ -501,8 +503,10 @@ class CarAppConnection(
         else if (visible) error = context.getString(R.string.carapp_error_stopped_repeatedly, info.label)
     }
 
-    private fun fail(message: String) {
+    /** [message] is shown on the car screen; [reason] goes to the log, without the app's own text. */
+    private fun fail(message: String, reason: String) {
         Log.w(TAG, "${info.packageName}: $message")
+        DiagLog.add("car apps: ${info.packageName} didn't start: $reason")
         cleanup()
         unbind()
         status = Status.FAILED
@@ -572,7 +576,8 @@ class CarAppConnection(
         if (status == Status.CONNECTING) {
             fail(
                 if (refusesOtherHosts(message)) context.getString(R.string.carapp_error_google_only, info.label)
-                else context.getString(R.string.carapp_error_cant_start, info.label, message.lineSequence().first().take(120))
+                else context.getString(R.string.carapp_error_cant_start, info.label, message.lineSequence().first().take(120)),
+                startFailureReason(call, message),
             )
         }
     }
