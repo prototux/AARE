@@ -46,9 +46,11 @@ class MicTakeover(private val holdMs: Long = 1_500) {
     private var refused = false
     /** When the last recording stopped while open, or -1. */
     private var idleSince = -1L
+    /** Hold time for the current idle period (defaults to [holdMs], or overridden per close). */
+    private var activeHoldMs = holdMs
 
     /** A recording to take over is going on ([recording]) or not, at [now] (ms). */
-    fun onRecording(recording: Boolean, now: Long): Action {
+    fun onRecording(recording: Boolean, now: Long, holdMs: Long = this.holdMs): Action {
         if (recording) {
             idleSince = -1
             if (open || refused) return Action.NONE
@@ -56,15 +58,18 @@ class MicTakeover(private val holdMs: Long = 1_500) {
             return Action.OPEN
         }
         refused = false
-        if (open && idleSince < 0) idleSince = now
+        if (open && idleSince < 0) {
+            idleSince = now
+            activeHoldMs = holdMs
+        }
         return Action.NONE
     }
 
     /** When [onTick] should run next, or -1 if nothing is pending. */
-    fun nextTick(): Long = if (open && idleSince >= 0) idleSince + holdMs else -1
+    fun nextTick(): Long = if (open && idleSince >= 0) idleSince + activeHoldMs else -1
 
     fun onTick(now: Long): Action {
-        if (!open || idleSince < 0 || now - idleSince < holdMs) return Action.NONE
+        if (!open || idleSince < 0 || now - idleSince < activeHoldMs) return Action.NONE
         open = false
         idleSince = -1
         return Action.CLOSE

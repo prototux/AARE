@@ -43,11 +43,14 @@ class CarAudioOutTest {
         /** "start", "stop", or the index of the sound sent ("-" for silence), in order. */
         val events: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
         val timestamps: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
+        /** Each chunk's first sample, as sent. */
+        val levels: MutableList<Int> = java.util.Collections.synchronizedList(mutableListOf())
         override fun startPlayback() { started = true; events += "start" }
         override fun stopPlayback() { started = false; events += "stop" }
         override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
             if (stalled) return false
             events +=  if (buf[offset] == 0.toByte()) "-" else (buf[offset + 2].toInt() and 0xff).toString()
+            levels += (buf[offset + 1].toInt() shl 8) or (buf[offset].toInt() and 0xff)
             timestamps += timestampUs
             return true
         }
@@ -103,6 +106,7 @@ class CarAudioOutTest {
         silenceMs: Long = CarAudioOut.SILENCE_MS,
         sink: FakeSink = FakeSink(stream),
         holdThroughStalls: Boolean = false,
+        fadeIn: Boolean = false,
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
@@ -112,7 +116,7 @@ class CarAudioOutTest {
         val failed = CountDownLatch(1)
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { endings += it; failures.incrementAndGet(); failed.countDown() },
-            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls)
+            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls, fadeIn = fadeIn)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -121,6 +125,21 @@ class CarAudioOutTest {
     }
 
     private fun sounds(range: IntRange) = range.map { Sound(it) }
+
+    @Test fun musicFadesInAtTheStreamsStart() {
+        val (r, _) = run(sounds(0..9), fadeIn = true)
+        val levels = r.sink.levels.toList()
+        assertEquals(10, levels.size)
+        // From silence, up over FADE_MS (2400 frames at 16 kHz: about two and a half chunks), then as it is.
+        assertTrue("starts quiet: ${levels[0]}", levels[0] < 0x100)
+        assertTrue("rising: $levels", levels[1] in (levels[0] + 1) until 0x4040)
+        assertEquals(List(6) { 0x4040 }, levels.drop(4))
+    }
+
+    @Test fun promptsDontFadeIn() {
+        val (r, _) = run(sounds(0..5), stream = AudioStreamType.AUDIO_STREAM_GUIDANCE, fadeIn = true)
+        assertEquals(List(6) { 0x4040 }, r.sink.levels.toList())
+    }
 
     @Test fun buildsALeadThenSendsEverythingInOrder() {
         val (r, _) = run(sounds(0..9))
