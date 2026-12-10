@@ -45,7 +45,7 @@ class QuirksTableTest {
     @Test
     fun mapSizedOnceAtEveryVersionAndWithoutOne() {
         for (row in table) for (version in versions)
-            assertEquals("${row.packageName} at $version", row.mapSizedOnce, mapSizedOnce(row.packageName, version))
+            assertEquals("${row.packageName} at $version", row.mapSizedOnce, TemplateQuirks.mapSizedOnce(row.packageName, version))
     }
 
     @Test
@@ -66,8 +66,21 @@ class QuirksTableTest {
         assertEquals(true, TemplateQuirks.mapHeaderStartsScreen("com.waze", 1030423))
     }
 
-    private fun mapSizedOnce(packageName: String, @Suppress("UNUSED_PARAMETER") versionCode: Long?) =
-        TemplateQuirks.mapSizedOnce(packageName)
+    @Test
+    fun aBoundedEntryStopsAboveItsBound() {
+        val fixedLater = AppList.of("net.osmand::5000")
+        assertEquals(true, fixedLater.matchesOrUnreadable("net.osmand", 5000))
+        assertEquals(false, fixedLater.matchesOrUnreadable("net.osmand", 5001))
+        // Unreadable: it can't be told whether the app is past the bound, so the rule still holds.
+        assertEquals(true, fixedLater.matchesOrUnreadable("net.osmand", null))
+        assertEquals(false, fixedLater.matchesOrUnreadable("net.osmand.plus", null))
+    }
+
+    @Test
+    fun noListedQuirkHasAnUpperBound() {
+        val lists = listOf(AppQuirks.TIMED_ACTION_PARAMS, AppQuirks.MAP_SIZED_ONCE, AppQuirks.MAP_HEADER_STARTS_SCREEN, AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
+        for (entry in lists.flatMap { it.entries }) assertEquals(entry.packageName, Long.MAX_VALUE, entry.maxVersion)
+    }
 
     private companion object {
         const val MIDDLE = 2_000_000_000L
