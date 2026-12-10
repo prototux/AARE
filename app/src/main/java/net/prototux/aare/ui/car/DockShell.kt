@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.prototux.aare.ui.theme.carBackdrop
@@ -76,7 +77,15 @@ internal fun DockShell(
                     }
                 }
             }
-            if (maxHeight > maxWidth) {
+            val portrait = maxHeight > maxWidth
+            if (state.barHideable) {
+                // The dock hidden behind its button (a setting): the content takes the whole screen.
+                content(Modifier.fillMaxSize())
+                val side = when { portrait -> Alignment.BottomCenter; state.driverOnRight -> Alignment.CenterEnd; else -> Alignment.CenterStart }
+                HiddenBar(state, actions, DpSize(maxWidth, maxHeight), barButtonDefaultX(portrait, state.driverOnRight), side) {
+                    Dock(state, actions, horizontal = portrait)
+                }
+            } else if (portrait) {
                 // Portrait screens: the dock along the bottom, as in CarPlay on tall screens.
                 Column(Modifier.fillMaxSize()) {
                     content(Modifier.weight(1f).fillMaxWidth())

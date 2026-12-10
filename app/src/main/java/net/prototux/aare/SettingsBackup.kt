@@ -38,6 +38,7 @@ object SettingsBackup {
         "max_video_height" to Type.INT,
         "prefer_60fps" to Type.BOOLEAN,
         "force_h264" to Type.BOOLEAN,
+        "software_h264_encoder" to Type.BOOLEAN,
         "constant_bitrate_video" to Type.BOOLEAN,
         "calls_on_phone_speaker" to Type.BOOLEAN,
         "resume_after_call" to Type.BOOLEAN,
@@ -51,6 +52,10 @@ object SettingsBackup {
         "show_weather" to Type.BOOLEAN,
         "wallpaper" to Type.STRING,
         "dark_bar" to Type.BOOLEAN,
+        // The hidden bar and where its button was dragged: how the screen looks, nothing more.
+        "hide_bar" to Type.BOOLEAN,
+        "bar_button_x" to Type.FLOAT,
+        "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)

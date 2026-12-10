@@ -50,6 +50,7 @@ import net.prototux.aare.ui.car.AppIcon
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.barTucked
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
@@ -161,6 +162,8 @@ internal fun PhoneAssistantBar(shown: PhoneAssistantShown, runtime: CarRuntime, 
 private fun assistantBarPadding(ui: CarUiState): Modifier {
     val d = LocalCarDimens.current
     return when {
+        // The bar is hidden behind its button: nothing to keep clear of.
+        ui.barTucked -> Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
         ui.railBottom -> Modifier.padding(bottom = d.railWidth + 12.dp, start = 12.dp, end = 12.dp)
         ui.railOnRight -> Modifier.padding(end = d.railWidth + 12.dp, start = 12.dp, bottom = 12.dp)
         else -> Modifier.padding(start = d.railWidth + 12.dp, end = 12.dp, bottom = 12.dp)

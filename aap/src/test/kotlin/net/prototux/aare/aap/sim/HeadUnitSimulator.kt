@@ -117,6 +117,8 @@ class HeadUnitSimulator(
     private val videoUiConfig: UiConfig? = null,
     /** Send the service discovery response in the clear after TLS, like an older Sony XAV (#418). */
     private val plaintextDiscovery: Boolean = false,
+    /** False: stays silent on video focus requests, like a car that waits for video first (#162). */
+    private val answerVideoFocus: Boolean = true,
 ) {
     /** False when encoding like a proto3 head unit: fields set to 0 are not written. */
     private val writeZeros = !omitZeroFields
@@ -151,6 +153,8 @@ class HeadUnitSimulator(
     @Volatile var ackVideo = true
     val pingsAnswered = AtomicInteger()
     val focusRequests = AtomicInteger()
+    /** On the video channel, in order: "start" for each START received, "focus" for each focus notification sent. */
+    val videoEvents = LinkedBlockingQueue<String>()
     val sensorRequests = ConcurrentHashMap.newKeySet<SensorType>()
     /** Every sensor request in arrival order: (type, min_update_period). */
     val sensorRequestLog = java.util.concurrent.LinkedBlockingQueue<Pair<SensorType, Long>>()
@@ -162,6 +166,8 @@ class HeadUnitSimulator(
     @Volatile var videoStart: Start? = null
     /** Every START the phone sent, by channel, latest last. */
     val starts = ConcurrentHashMap<Int, LinkedBlockingQueue<Start>>()
+    /** STOP messages on the video channel. */
+    val videoStops = AtomicInteger()
     /** UI configs the phone confirmed (UPDATE_UI_CONFIG_REPLY), in order. */
     val uiConfigReplies = LinkedBlockingQueue<UiConfig>()
     /** Video frames received when each UI config reply arrived. */
@@ -316,8 +322,9 @@ class HeadUnitSimulator(
                 val start = Start.parseFrom(m.bodyBytes())
                 starts.computeIfAbsent(m.channel) { LinkedBlockingQueue() }.add(start)
                 sessionIds[m.channel] = start.sessionId
-                if (m.channel == video) videoStart = start
+                if (m.channel == video) { videoStart = start; videoEvents.add("start") }
             }
+            MediaMsg.STOP -> if (m.channel == video) videoStops.incrementAndGet()
             MediaMsg.UPDATE_UI_CONFIG_REPLY -> {
                 framesAtUiConfigReply.add(videoFrames.get())
                 uiConfigReplies.add(UpdateUiConfigReply.parseFrom(m.bodyBytes()).uiConfig)
@@ -325,9 +332,12 @@ class HeadUnitSimulator(
             MediaMsg.VIDEO_FOCUS_REQUEST -> {
                 focusRequests.incrementAndGet()
                 val r = VideoFocusRequestNotification.parseFrom(m.bodyBytes())
-                send(video, MediaMsg.VIDEO_FOCUS_NOTIFICATION, VideoFocusNotification.newBuilder()
-                    .setFocus(if (r.mode == VideoFocusMode.VIDEO_FOCUS_NATIVE) VideoFocusMode.VIDEO_FOCUS_NATIVE else VideoFocusMode.VIDEO_FOCUS_PROJECTED)
-                    .setUnsolicited(false).build())
+                if (answerVideoFocus) {
+                    videoEvents.add("focus")
+                    send(video, MediaMsg.VIDEO_FOCUS_NOTIFICATION, VideoFocusNotification.newBuilder()
+                        .setFocus(if (r.mode == VideoFocusMode.VIDEO_FOCUS_NATIVE) VideoFocusMode.VIDEO_FOCUS_NATIVE else VideoFocusMode.VIDEO_FOCUS_PROJECTED)
+                        .setUnsolicited(false).build())
+                }
             }
             MediaMsg.VIDEO_FOCUS_NOTIFICATION -> focusNotifications.add(VideoFocusNotification.parseFrom(m.bodyBytes()).focus)
             MediaMsg.CODEC_CONFIG -> {

@@ -140,6 +140,14 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("force_h264", v) }
 
     /**
+     * With [forceH264]: encode with the phone's software H.264 encoder (VideoEncoder.softwareH264),
+     * for head units that play the default encoder's stream as a slideshow. Off by default.
+     */
+    var softwareH264Encoder: Boolean
+        get() = prefs.getBoolean("software_h264_encoder", false)
+        set(v) = prefs.edit { putBoolean("software_h264_encoder", v) }
+
+    /**
      * Encode the car screen at a constant bitrate (VideoEncoder.constantBitrate): for head units
      * that drop the link when the whole picture changes, as with the phone screen. Off: variable.
      */
@@ -188,7 +196,13 @@ class Settings(context: Context) {
     var railPosition: String
         get() = prefs.getString("rail_position", null)
             ?: if (prefs.contains("rail_right")) (if (prefs.getBoolean("rail_right", false)) RAIL_RIGHT else RAIL_LEFT) else RAIL_AUTO
-        set(v) = prefs.edit { putString("rail_position", v); remove("rail_right") }
+        set(v) = prefs.edit {
+            putString("rail_position", v)
+            remove("rail_right")
+            // The hidden bar's button follows the bar to its new side, rather than stay where it was dragged.
+            remove("bar_button_x")
+            remove("bar_button_y")
+        }
 
     /**
      * The car screen's theme, an id from `CarThemes`. Before themes, the only choice was the style
@@ -276,6 +290,29 @@ class Settings(context: Context) {
     var darkBar: Boolean
         get() = prefs.getBoolean("dark_bar", false)
         set(v) = prefs.edit { putBoolean("dark_bar", v) }
+
+    /**
+     * Hide the car screen's bar behind a small button that brings it back for a few seconds. Off by
+     * default: it changes how the screen looks and takes one more tap to reach home or the apps.
+     */
+    var hideBar: Boolean
+        get() = prefs.getBoolean("hide_bar", false)
+        set(v) = prefs.edit { putBoolean("hide_bar", v) }
+
+    /**
+     * Where the user dragged the hidden bar's button, as fractions (0..1) of the room it can move in
+     * across and down the screen; null: its place next to the bar (see barButtonDefaultX).
+     */
+    var barButtonPosition: Pair<Float, Float>?
+        get() {
+            val x = prefs.getFloat("bar_button_x", Float.NaN)
+            val y = prefs.getFloat("bar_button_y", Float.NaN)
+            return if (x.isFinite() && y.isFinite()) x.coerceIn(0f, 1f) to y.coerceIn(0f, 1f) else null
+        }
+        set(v) = prefs.edit {
+            if (v == null) { remove("bar_button_x"); remove("bar_button_y") }
+            else { putFloat("bar_button_x", v.first.coerceIn(0f, 1f)); putFloat("bar_button_y", v.second.coerceIn(0f, 1f)) }
+        }
 
     /**
      * Act on `aare://` links from the chosen assistant (AssistantLinkActivity). Off by default: the
