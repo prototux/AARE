@@ -1148,15 +1148,16 @@ class ProjectionService : Service() {
         /**
          * The service's ongoing notification showing [text]. [keepingConsent]: no car, only a
          * screen-capture consent kept, which lives as long as the service: it says why it stays.
-         * [connected]: Disconnect ends the drive but keeps the consent; waiting, Stop releases it, on the
-         * minimised [CHANNEL_WAITING].
+         * [connected]: Disconnect ends the drive but keeps the consent; waiting, Stop releases it. Only
+         * the kept consent goes on the minimised [CHANNEL_WAITING]: "reconnecting" or "waiting for
+         * USB" stay on the normal channel, where the user sees them.
          */
         private fun foregroundNotification(context: Context, text: String, keepingConsent: Boolean, connected: Boolean): Notification {
             val shown = if (keepingConsent) context.getString(R.string.notif_keeping_consent_suffix, text) else text
             val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val action = if (connected) ACTION_DISCONNECT else ACTION_STOP
             val stop = PendingIntent.getService(context, if (connected) 5 else 1, Intent(context, ProjectionService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
-            return notificationBuilder(context, if (connected) CHANNEL else CHANNEL_WAITING)
+            return notificationBuilder(context, if (keepingConsent) CHANNEL_WAITING else CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(shown)

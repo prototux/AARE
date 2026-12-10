@@ -1442,6 +1442,13 @@ to the phone's chosen voice engine. AARE can be that engine.
 - **Off by itself when not chosen:** until the user selects AARE as the voice engine, nothing changes;
   `Settings.carVoice` turns the car side off without changing the phone's engine.
 
+## Calls to the car: off by default (owner, 2026-12-10)
+
+Moving a call to the car's hands-free link as soon as Android lists it (#525) changes where calls go on
+every car, so it is an opt-in switch (*Move calls to the car*) until reporters confirm it. The
+connection log names the call device by kind only: a car's or a headset's Bluetooth name is often a
+person's name.
+
 ## Knob areas: turns stay inside an area once the car has tilted
 
 A rotary knob used to walk every focusable item on the car screen in layout order, so getting from
