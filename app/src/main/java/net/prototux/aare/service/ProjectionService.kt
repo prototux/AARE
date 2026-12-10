@@ -602,7 +602,10 @@ class ProjectionService : Service() {
             } else {
                 log("USB: ${e.message}")
                 // Nothing opens this accessory again: forget it and let the service go.
-                if (UsbReattach.same(usbAccessory, accessory)) usbAccessory = null
+                if (UsbReattach.same(usbAccessory, accessory)) {
+                    usbAccessory = null
+                    usbRetries = 0
+                }
                 scheduleIdleStop()
             }
             return

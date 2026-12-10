@@ -261,14 +261,20 @@ through `scheduleIdleStop()` (same 3 s, posted on the main thread as before).
 - **A certificate download keeps the service** until its result is stored and announced. Before, a
   download started from the notification on a stopped service lost it after 3 s: the thread ran on,
   but its result was dropped. Downloads are counted, so a second one started meanwhile is kept too,
-  and the end of each asks for an idle check, as nothing else would stop the service then.
+  and the end of each asks for an idle check, as nothing else would stop the service then. That
+  check is new at that moment, so it also stops a service that was only lingering after a failed
+  wireless connection (below) once a download started meanwhile ends; any other start command
+  already did the same.
 - **A USB accessory that fails to open twice lets the service go:** the second failure forgets the
-  accessory (when it is still that one) and asks for an idle check. Before, the service stayed with
-  its "Not connected" notification until the user stopped it.
-- **Deferred (flag F2): no idle check after a failed wireless connection** (the final failure in
-  `connectWireless` and its early returns), so that service still stays as it did. The owner holds
-  this back until a check on a phone shows that a start from the Bluetooth receiver, with the
-  service stopped, still connects: stopping more often makes that the common path.
+  accessory (when it is still that one), resets its retry budget and asks for an idle check.
+  Before, the service stayed with its "Not connected" notification until the user stopped it. With
+  the accessory forgotten, a later wireless session that ends no longer waits for that USB head
+  unit: it goes to the idle check too.
+- **Deferred (item F2 of the connection refactor plan): no idle check after a failed wireless
+  connection** (the final failure in `connectWireless` and its early returns), so that service
+  still stays as it did. The owner holds this back until a check on a phone shows that a start from
+  the Bluetooth receiver, with the service stopped, still connects: stopping more often makes that
+  the common path.
 - Every other path is unchanged; `ServiceIdleTest` holds the predicate to the old formula for all
   128 combinations of the conditions it had.
 - Not verified on a phone: the two fixes (unit tests cover the predicate, not the service's wiring).
