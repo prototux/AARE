@@ -258,6 +258,8 @@
     <string name="update_available_title">Update available — %1$s</string>
     <string name="update_available_subtitle">You have %1$s. Tap to view the release.</string>
     <string name="setup_section_location">Location</string>
+    <string name="setup_toggle_location_for_car_apps_title">Location for car apps</string>
+    <string name="setup_toggle_location_for_car_apps_subtitle">When AARE starts by itself, lets car apps like Vela see the position. Uses Shizuku or root.</string>
     <string name="setup_toggle_car_gps_title">Use the car\'s GPS</string>
     <string name="setup_toggle_car_gps_subtitle">While connected, apps on the phone see the car\'s position instead of the phone\'s own, so navigation apps don\'t mix the two</string>
     <string name="setup_toggle_location_on_title">Location on when connected</string>
@@ -788,6 +790,7 @@
     <string name="notif_assistant_title">Assistant</string>
     <string name="notif_assistant_choose_text">Choose a voice assistant in AARE\'s settings on the phone</string>
     <string name="notif_assistant_no_car_screen">%1$s has no car screen: it opened on the phone</string>
+    <string name="notif_assistant_open_aare_once">%1$s can\'t open on the phone while AARE is in the background: open AARE once on the phone</string>
     <string name="notif_assistant_cant_open">%1$s can\'t be opened. Choose another assistant in AARE\'s settings</string>
     <string name="notif_parked_only_title">Not available while driving</string>
     <string name="notif_parked_only_text">Park to use this</string>

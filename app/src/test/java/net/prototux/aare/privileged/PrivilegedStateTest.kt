@@ -22,6 +22,8 @@ class PrivilegedStateTest {
         "launcherRoot" to launcherRoot,
         "appLauncher" to appLauncher,
         "locationSwitch" to locationSwitch,
+        "locationBridge" to locationBridge,
+        "voiceSession" to voiceSession,
         "wifiApproval" to wifiApproval,
         "bluetoothPairing" to bluetoothPairing,
         "setupGrants" to setupGrants,
@@ -50,7 +52,8 @@ class PrivilegedStateTest {
 
     @Test fun rootOnAndroid12AndLater() {
         val gates = state(31, root = true).gates()
-        assertEquals(setOf("audioRoot", "carMicRoot", "carMic", "launcherRoot", "appLauncher", "locationSwitch"), gates.filterValues { it }.keys)
+        assertEquals(setOf("audioRoot", "carMicRoot", "carMic", "launcherRoot", "appLauncher", "locationSwitch",
+            "locationBridge", "voiceSession"), gates.filterValues { it }.keys)
     }
 
     @Test fun rootBelowAndroid12IsNeverUsed() {

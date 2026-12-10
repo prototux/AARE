@@ -17,7 +17,8 @@ import net.prototux.aare.root.RootHandover
  *
  * One helper per [key]: Shizuku tells user services apart by their tag only, so two launchers with
  * the same key would share one helper, its display, and its end when one releases it. Hence
- * [KEY_ASSISTANT] for the assistant bar, which can open over a launched app.
+ * [KEY_ASSISTANT] for the assistant bar, which can open over a launched app, and [KEY_COMMAND] for
+ * the one-off fixed commands ([command]).
  *
  * [onDeath] is called (on a binder thread) when the helper dies while connected, not after
  * [release]: the display is gone and every call fails. [connect] again starts a new one.
@@ -66,6 +67,14 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
     fun setLocationEnabled(on: Boolean): Boolean =
         runCatching { host?.setLocationEnabled(on) ?: false }.onFailure { Log.w(TAG, "setLocationEnabled", it) }.getOrDefault(false)
 
+    /** Start AARE's location bridge through the helper ([ILaunchHost.startLocationBridge]); false if it can't. */
+    fun startLocationBridge(): Boolean =
+        runCatching { host?.startLocationBridge() ?: false }.onFailure { Log.w(TAG, "startLocationBridge", it) }.getOrDefault(false)
+
+    /** Open [pkg]'s voice session on the phone through the helper ([ILaunchHost.showVoiceSession]); false if it can't. */
+    fun showVoiceSession(pkg: String): Boolean =
+        runCatching { host?.showVoiceSession(pkg) ?: false }.onFailure { Log.w(TAG, "showVoiceSession", it) }.getOrDefault(false)
+
     /** Create the display into [surface] and launch [pkg] on it. Returns the display id, or -1. */
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int =
         runCatching { host?.start(surface, width, height, dpi, pkg, keepDisplayAwake) ?: -1 }
@@ -104,6 +113,30 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
         const val KEY_ASSISTANT = "assistant"
         /** The phone location switch's. */
         const val KEY_LOCATION = "location"
+        /** The one-off fixed commands' ([command]): never a helper that hosts a display. */
+        const val KEY_COMMAND = "command"
+
+        /** One fixed command at a time: two would share the [KEY_COMMAND] helper, and the first release would end it. */
+        private val commandLock = Any()
+
+        /**
+         * Runs [call] on a helper of its own ([KEY_COMMAND]): binds, calls, releases. False if no
+         * helper could be bound. Blocks up to the bind's wait plus the command's; off the main thread.
+         */
+        fun command(context: Context, call: (AppLauncher) -> Boolean): Boolean = synchronized(commandLock) {
+            val launcher = AppLauncher(context, KEY_COMMAND)
+            try {
+                launcher.connect() && call(launcher)
+            } finally {
+                launcher.release()
+            }
+        }
+
+        /** Starts the location bridge (LocationBridgeService) through [command]. */
+        fun startLocationBridge(context: Context): Boolean = command(context) { it.startLocationBridge() }
+
+        /** Opens [pkg]'s voice session on the phone through [command]: works with AARE in the background. */
+        fun showVoiceSession(context: Context, pkg: String): Boolean = command(context) { it.showVoiceSession(pkg) }
         /** A process name suffix for the helper of [key]: letters, digits and underscores only. */
         internal fun helperName(key: String) = key.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")
     }

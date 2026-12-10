@@ -540,6 +540,15 @@ class Settings(context: Context) {
         get() = prefs.getFloat("call_bar_y", 0f)
         set(v) = prefs.edit { putFloat("call_bar_y", v) }
 
+    /**
+     * When a drive starts, Shizuku or root starts the location bridge (LocationBridgeService), so car
+     * apps that only have the location while in use get the position although AARE started by
+     * itself. On by default: it only acts where Shizuku or root is allowed.
+     */
+    var locationForCarApps: Boolean
+        get() = prefs.getBoolean("location_for_car_apps", true)
+        set(v) = prefs.edit { putBoolean("location_for_car_apps", v) }
+
     /** When a car connects, the phone's location goes on (with Shizuku or root). */
     var locationOnInCar: Boolean
         get() = prefs.getBoolean("location_on_in_car", false)

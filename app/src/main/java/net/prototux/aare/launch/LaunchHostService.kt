@@ -21,8 +21,9 @@ import android.view.MotionEvent
 import android.view.Surface
 import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.privileged.HelperInput
-import net.prototux.aare.privileged.runFixed
+import net.prototux.aare.privileged.PrivilegedCommand
 import net.prototux.aare.privileged.HiddenApi
+import net.prototux.aare.BuildConfig
 import kotlin.system.exitProcess
 
 /**
@@ -266,8 +267,8 @@ class LaunchHostService : ILaunchHost.Stub {
         Thread {
             runCatching {
                 Thread.sleep(500)
-                val r = runFixed(listOf("/system/bin/cmd", "power", "wakeup"), WAKEUP_TIMEOUT_MS)
-                if (r.ok) Log.i(TAG, "woke phone to keep display $virtualDisplayId active")
+                val r = PrivilegedCommand.Wakeup.run()
+                if (PrivilegedCommand.Wakeup.succeeded(r)) Log.i(TAG, "woke phone to keep display $virtualDisplayId active")
                 else Log.w(TAG, "phone wake failed for display $virtualDisplayId (${r.outcome}): ${r.output}")
             }.onFailure { Log.w(TAG, "phone wake failed for display $virtualDisplayId", it) }
         }.apply { name = "AARE-display-wakeup"; isDaemon = true }.start()
@@ -289,10 +290,49 @@ class LaunchHostService : ILaunchHost.Stub {
 
     override fun setLocationEnabled(on: Boolean): Boolean {
         // Bounded: a hanging command would hold every later switch, which wait on one thread.
-        val r = runFixed(listOf("cmd", "location", "set-location-enabled", on.toString()), LOCATION_TIMEOUT_MS)
-        if (!r.ok) Log.w(TAG, "location not switched (${r.outcome}): ${r.output}")
-        return r.ok
+        val command = PrivilegedCommand.LocationEnabled(on)
+        val r = command.run()
+        val ok = command.succeeded(r)
+        if (!ok) Log.w(TAG, "location not switched (${r.outcome}): ${r.output}")
+        return ok
     }
+
+    override fun startLocationBridge(): Boolean {
+        // AARE's own service only: the package is the one this helper was built with, never the caller's word.
+        val command = PrivilegedCommand.StartLocationBridge(BuildConfig.APPLICATION_ID)
+        val r = command.run()
+        val ok = command.succeeded(r)
+        if (ok) Log.i(TAG, "location bridge started") else Log.w(TAG, "location bridge not started (${r.outcome}): ${r.output}")
+        return ok
+    }
+
+    override fun showVoiceSession(packageName: String): Boolean {
+        val ctx = callerContext() ?: return false
+        if (!mayLaunch(ctx, packageName)) return false
+        if (!handlesVoiceCommand(ctx, packageName)) {
+            Log.w(TAG, "refused the voice session of $packageName: it has no voice command activity")
+            return false
+        }
+        // The active voice interaction service's own session, as its assistant gesture shows it; its
+        // voice command activity when it isn't the active one, or the session didn't show.
+        val active = PrivilegedCommand.ActiveVoiceService.run()
+        if (active.ok && PrivilegedCommand.voicePackage(active.output) == packageName) {
+            val r = PrivilegedCommand.ShowVoiceSession.run()
+            if (PrivilegedCommand.ShowVoiceSession.succeeded(r)) return true
+            Log.w(TAG, "voice session of $packageName not shown (${r.outcome}): ${r.output}")
+        }
+        val command = PrivilegedCommand.VoiceCommand(packageName)
+        val r = command.run()
+        val ok = command.succeeded(r)
+        if (!ok) Log.w(TAG, "voice command of $packageName not opened (${r.outcome}): ${r.output}")
+        return ok
+    }
+
+    /** Whether [pkg] has an activity for ACTION_VOICE_COMMAND: what showVoiceSession may open. */
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun handlesVoiceCommand(ctx: Context, pkg: String): Boolean = runCatching {
+        ctx.packageManager.resolveActivity(Intent(Intent.ACTION_VOICE_COMMAND).setPackage(pkg), 0) != null
+    }.getOrDefault(false)
 
     /** Launch [pkg]'s main activity onto [onDisplay]. */
     @SuppressLint("QueryPermissionsNeeded")
@@ -429,10 +469,6 @@ class LaunchHostService : ILaunchHost.Stub {
         const val DISPLAY_IME_POLICY_FALLBACK_DISPLAY = 1 // WindowManager.DISPLAY_IME_POLICY_FALLBACK_DISPLAY, hidden
         const val USER_CURRENT = -2
 
-        /** How long `cmd location` may take before the switch gives up. */
-        const val LOCATION_TIMEOUT_MS = 10_000L
-        /** How long `cmd power wakeup` may take: it answers at once, so a few seconds is plenty. */
-        const val WAKEUP_TIMEOUT_MS = 5_000L
         // VirtualDisplay flags (public + hidden bits). Hidden ones let a foreign app run and take focus.
         const val FLAG_PUBLIC = 1 shl 0
         const val FLAG_PRESENTATION = 1 shl 1
