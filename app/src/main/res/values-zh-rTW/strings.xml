@@ -784,7 +784,6 @@
     <string name="notif_navigation_no_app_text">車上沒有導航軟體</string>
     <string name="notif_assistant_title">助理</string>
     <string name="notif_assistant_choose_text">請在手機上的 AARE 設定中選擇語音助理</string>
-    <string name="notif_assistant_no_car_screen">%1$s 沒有車機畫面：已在手機上開啟</string>
     <string name="notif_assistant_cant_open">無法開啟 %1$s。請在 AARE 設定中選擇其他助理</string>
     <string name="notif_parked_only_title">行駛時無法使用</string>
     <string name="notif_parked_only_text">請停車後使用</string>

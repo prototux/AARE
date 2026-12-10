@@ -41,6 +41,11 @@ sealed class PrivilegedCommand(
         override fun succeeded(r: FixedRun) = r.ok && FAILURE_WORDS.none { r.output.contains(it, ignoreCase = true) }
     }
 
+    /** Hides the active voice interaction service's session: it stops listening or speaking. */
+    data object HideVoiceSession : PrivilegedCommand(listOf("cmd", "voiceinteraction", "hide"), 10_000) {
+        override fun succeeded(r: FixedRun) = ShowVoiceSession.succeeded(r)
+    }
+
     /** Opens [packageName]'s voice command activity in a new task. */
     class VoiceCommand(packageName: String) : PrivilegedCommand(
         listOf("am", "start", "-a", ACTION_VOICE_COMMAND, "-p", packageName, "-f", FLAG_NEW_TASK), 10_000,

@@ -751,7 +751,6 @@
     <string name="notif_navigation_no_app_text">Tidak ada aplikasi navigasi di mobil</string>
     <string name="notif_assistant_title">Asisten</string>
     <string name="notif_assistant_choose_text">Pilih asisten suara di pengaturan AARE di ponsel</string>
-    <string name="notif_assistant_no_car_screen">%1$s tidak punya layar mobil: dibuka di ponsel</string>
     <string name="notif_assistant_cant_open">%1$s tidak dapat dibuka. Pilih asisten lain di pengaturan AARE</string>
     <string name="notif_parked_only_title">Tidak tersedia saat berkendara</string>
     <string name="notif_parked_only_text">Parkir untuk memakai ini</string>

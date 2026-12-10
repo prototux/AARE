@@ -63,6 +63,13 @@ interface ILaunchHost {
      */
     boolean showVoiceSession(String packageName) = 17;
 
+    /**
+     * Hides the voice session [showVoiceSession] showed: only when [packageName] is an installed
+     * package and the active voice interaction service's, so it never closes another assistant's.
+     * False if nothing was hidden (an assistant opened by its voice command activity can't be).
+     */
+    boolean hideVoiceSession(String packageName) = 18;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }
