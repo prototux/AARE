@@ -683,6 +683,8 @@
     <string name="quirks_mic_setup_subtitle">Ein: sendet SETUP, wenn der Mikrofonkanal öffnet. Aus: sendet es nie.</string>
     <string name="quirks_video_headers_once_title">Video-Kopfdaten nur einmal</string>
     <string name="quirks_video_headers_once_subtitle">Auf Ein stellen, wenn das Auto den Ton abspielt, aber kein Bild zeigt. Ein: SPS/PPS des Videos nur am Anfang. Aus: vor jedem Schlüsselbild, wie üblich. Manche Autoradios können das nicht dekodieren.</string>
+    <string name="quirks_start_video_on_focus_title">Video erst bei Fokus starten</string>
+    <string name="quirks_start_video_on_focus_subtitle">Auf Ein stellen, wenn das Auto jedes Bild bestätigt, aber seinen eigenen Bildschirm behält. Ein: Das Video startet erst, wenn das Auto seinen Bildschirm übergibt. Aus: sobald das Auto bereit ist, wie üblich. Manche Mazda-Connect-Geräte brauchen Ein.</string>
     <string name="vehicles_malformed_at">vehicles.json hat einen Fehler in Zeile %1$d, Spalte %2$d (%3$s): Die Regeln darin werden ignoriert.</string>
     <string name="vehicles_malformed">vehicles.json kann nicht verwendet werden (%1$s): Die Regeln darin werden ignoriert.</string>
     <string name="setup_toggle_force_h264_title">H.264-Video erzwingen</string>

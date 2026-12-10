@@ -306,6 +306,49 @@ class VehicleOverridesTest {
         assertEquals(false, VehicleOverrides.effective(rule, QuirkSettings())?.micSetup)
     }
 
+    @Test fun startVideoOnFocusFromARuleOrTheSetting() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"startVideoOnFocus":true}}]}""").single().override
+        assertEquals(true, rule.startVideoOnFocus)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings())?.startVideoOnFocus)
+        assertEquals(false, VehicleOverrides.effective(rule, QuirkSettings(startVideoOnFocus = QuirkChoice.OFF))?.startVideoOnFocus)
+        assertEquals(true, VehicleOverrides.effective(null, QuirkSettings(startVideoOnFocus = QuirkChoice.ON))?.startVideoOnFocus)
+    }
+
+    @Test fun builtInRuleStartsMazdaConnectVideoOnFocus() {
+        val cx5 = HeadUnitIdentity("Mazda", "452482d33db62d7a4ef02603b518ea0a",
+            "Mazda 452482d33db62d7a4ef02603b518ea0a Visteon Connectivity Master Unit",
+            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
+        val o = VehicleOverrides.resolve(emptyList(), builtIn, cx5)
+        assertEquals(true, o?.startVideoOnFocus)
+        assertEquals("the microphone keeps its SETUP (#476)", null, o?.micSetup)
+        assertEquals("the media key is left as it is until a car shows it needs more", null, o?.focusOnMediaKey)
+        val mazda6 = cx5.copy(model = "MAZ_CMU-150", name = "Mazda MAZ_CMU-150 Visteon Connectivity Master Unit")
+        assertEquals(true, VehicleOverrides.resolve(emptyList(), builtIn, mazda6)?.startVideoOnFocus)
+    }
+
+    /** Only the head units the rule was made for: every other car keeps the START on the Config. */
+    @Test fun mazdaConnectRuleMatchesExactly() {
+        val cx5 = HeadUnitIdentity("Mazda", "x", "Mazda x Visteon Connectivity Master Unit",
+            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
+        fun startsOnFocus(id: HeadUnitIdentity) = VehicleOverrides.resolve(emptyList(), builtIn, id)?.startVideoOnFocus
+        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "Panasonic", headUnitModel = "CMU3A", name = "Mazda x Panasonic CMU3A")))
+        assertEquals(null, startsOnFocus(cx5.copy(headUnitModel = "Connectivity Master Unit 2")))
+        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "", headUnitModel = "")))
+        assertEquals(null, startsOnFocus(cx5.copy(make = "Mazda Motor Europe")))
+        assertEquals(null, startsOnFocus(cx5.copy(make = "Ford")))
+        assertEquals(null, startsOnFocus(HeadUnitIdentity("Volkswagen", "VW_7_A0_HATCHBACK", "Volkswagen VW_7_A0_HATCHBACK Visteon MIB Regio",
+            headUnitMake = "Visteon", headUnitModel = "MIB Regio")))
+        assertEquals("one built-in rule turns it on", 1, builtIn.count { it.override.startVideoOnFocus == true })
+    }
+
+    @Test fun focusOnMediaKeyFromARule() {
+        val o = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"focusOnMediaKey":true}}]}""").single().override
+        assertEquals(true, o.focusOnMediaKey)
+        assertEquals(null, VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{}}]}""").single().override.focusOnMediaKey)
+        assertEquals("a user rule's value wins", false, VehicleOverride(focusOnMediaKey = false).over(o).focusOnMediaKey)
+        assertEquals(true, VehicleOverride().over(o).focusOnMediaKey)
+    }
+
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {
         val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{"videoHeadersOnce":true}}]}""").single().override
         assertEquals(true, rule.videoHeadersOnce)
@@ -385,9 +428,10 @@ class VehicleOverridesTest {
 
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
-        val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON)
+        val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
+            startVideoOnFocus = QuirkChoice.ON)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(14, stored.size)
+        assertEquals(15, stored.size)
         assertEquals(q, QuirkSettings.of { QuirkChoice.of(stored[it]) })
         assertEquals(QuirkSettings(), QuirkSettings.of { QuirkChoice.of(null) })
     }

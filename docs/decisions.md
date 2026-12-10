@@ -222,6 +222,34 @@ only adds a fallback or only applies after a failure.
 - USB accessories are matched by model only ("Android Auto", "Android Open Automotive Protocol"):
   some head units send another manufacturer. A failed openAccessory is retried once after 500 ms.
 
+## Mazda Connect (Visteon): the video starts once the car hands over its screen (#457)
+
+Three PRs fixed the same black screen on Visteon units in three ways: START on focus (#457, Mazda
+CX-5), START on focus with a fallback (#162, VW Play), and waiting for the car's offer, a media key
+that asks for the screen and a fresh stream on each focus (#477, Mazda 6). One mechanism is kept:
+#457's `startVideoOnFocus`, with #162's fallback and #477's exact match.
+
+- **Gated to one rule, matched exactly**: `make` Mazda, `headUnitMake` Visteon, `headUnitModel`
+  Connectivity Master Unit (`exact`). Every other head unit keeps the START on its Config, and the
+  wire is the same as before for it.
+- **The fallback (#162, filipeniquini)**: if the car never answers the focus request, even after
+  the three retries, the stream starts anyway, as the car may wait for video first (the Mazda 2 in
+  #474). An answer, even a refusal, wins. If the car's focus then comes after all, its stream is
+  replaced by a fresh START, so a car whose focus is only late (the CX-5 answered once the phone's
+  hands-free link was up) still gets its START after its focus. Accepted: a car that waits for
+  video and then gives focus gets that one STOP and START, the same as after its reverse camera.
+- **`micSetup: false` is dropped** for these Mazdas: the Mazda 6 log (#476) shows the microphone
+  working with its SETUP.
+- **`focusOnMediaKey` (#477) is a key, off in the built-in rule**: the media key also asks for the
+  screen. It is for a car whose menu entry for the phone sends only that key; whether the Mazda 6
+  still needs it with the START on focus is for its owner to say.
+- Rejected from #477: `videoFocusAtStart` wait/native (`startVideoOnFocus` already holds START back
+  until the car hands over its screen) and `restartVideoOnFocus` for every focus.
+- **Locked**: the START decision (focus, chosen configuration, running stream) is under one lock in
+  `VideoChannel`. The Config's start runs on the session's scheduler, the car's focus on the reader
+  thread and the fallback on the main thread; unlocked, a START could be missed or sent twice.
+- Not verified in a car: the fallback and its later restart, and the media key.
+
 ## Steering-wheel key remapper
 
 A user remap is checked once, in `CarSession.onKey`, before the big `when (code)` that gives each
@@ -414,6 +442,23 @@ the head unit's own version back in the AAP version exchange. "Wireless compatib
 - No error text goes to the head unit: a failed WifiConnectionStatus carries the status only (the
   text is for the driver, and ours is a log line).
 - The per-car memory moves to `KnownHeadUnits` (#233) once that is merged.
+## Phone apps on the car screen through Shizuku on Android 17 (#464)
+
+From Android 17 the display service refuses a virtual display whose package isn't the calling uid's
+("packageName must match the owner uid"). Through Shizuku the launch helper runs as the shell with a
+context Shizuku made for AARE's package, and the shell package context built from it still sends AARE's
+op package and attribution, so no display was made and the app never started (found and fixed by
+poodle64, tested on a Pixel 10 Pro with Android 17 and Shizuku).
+
+- **Gated to Android 17 and the shell uid** (`callerIdentity` in `LaunchHostService.kt`): only then is the
+  shell package context wrapped in the audio helper's `ShellContext` (package, op package and
+  attribution all say `com.android.shell`) and given its own `DisplayManager(context)`, since
+  getSystemService on a wrapper answers with the base context's manager. Root, and the shell before
+  Android 17, keep the previous path exactly.
+- **Reuses `audio/ShellContext` and `SHELL_PACKAGE`** rather than a copy in the launch helper.
+- **No AIDL change:** the fix is inside the helper process; `ILaunchHost` keeps its ids.
+- Not run on our test phone: it has Android 16, which never takes the new path.
+
 ## Rail apps: a flat chosen list replaces the dynamic slots, not alongside them
 
 When the user picks apps for the rail on the phone (`Settings.railApps`), the rail shows exactly
@@ -569,6 +614,16 @@ default) adds a button that dictates the answer, while driving too, as Android A
 - A weak signal (tunnels, driving), a server error or a busy recognizer offers *Again*; only no
   recognizer or no permission is final.
 - It sends through the same reply action as the keyboard reply (`CarNotificationListener.reply`).
+
+## Hidden apps and launched phone apps (owner, 2026-12-10, PR #158)
+
+A phone app picked as a launched (standalone) app shows in the car's app list **even when its
+package is hidden** on the phone (`CarRuntime.inAppList`): picking it is the later, more explicit
+choice. Its native entries (car app, media, messaging) stay exactly as hiding left them: a pick
+never replaces or removes them. The launched version is parked-only by default, so with Spotify
+picked, removing the native media entry would lose the one that keeps working while driving.
+The phone's app order and rail lists follow the same rule (a hidden package's pick is listed there,
+once per package). Rejected: letting a pick take over the package (the PR's first version).
 
 ## Car apps' own colours
 
@@ -775,6 +830,27 @@ left out of backups, and nobody notices until a phone is replaced.
   KB). Failures show a fixed message and log only the exception's kind: a JSON error's message
   quotes the file. After an import the settings screen is rebuilt (`key` on a generation counter),
   so no card keeps showing, and on its next tap writing back, a value from before the import.
+
+## Hiding the car screen's bar behind a button (PR #154, 2026-12-10)
+
+An opt-in setting (`Settings.hideBar`, **off by default**) hides the bar (the rail, the dock, the
+classic bottom bar) behind a small round button over the content (`HiddenBar.kt`). Pressing it
+brings the bar back over the content for 4 s.
+
+- **Not while driving.** The bar only hides with no driving restrictions (parked, or Passenger
+  mode, `barHideable`): while driving, home, the voice button and the apps stay one tap away.
+  Nothing in the driving rules names the bar, so this is the cautious reading; lifting it is one
+  line in `barHideable`.
+- **The wait restarts on every touch in the bar, and the bar never hides while the knob's focus
+  is in it** (`barHidesAgain`). Brought back with the knob, the focus goes into the bar.
+- **The button is a full car touch target** (`LocalCarDimens.touchTarget`, `carClickable`) in its
+  own floating knob area, so a knob reaches and presses it. A long press and drag moves it (touch
+  only); the place is kept as fractions of the screen and reset when the bar changes side.
+- **The setting reaches the car through `CarUiState`** (`hideBar`, `barButtonPosition`, set by
+  `CarRuntime.applyScreenSettings`; the drag is saved through `CarActions.moveBarButton`), not by
+  reading `Settings` inside the composable.
+- **Backed up:** `hide_bar`, `bar_button_x` and `bar_button_y` are cosmetic, so they move with a
+  settings file like the other screen settings.
 
 ## Split screen: which app can take the second pane
 
@@ -1371,6 +1447,23 @@ nothing of the phone's screen is shown. `host/PhoneAssistantController.kt`, `Pho
   the bar says so; a failed open still gives its notice, and ends the session at once.
 - Not verified on a phone: that the shell may run `cmd voiceinteraction hide` on every Android
   version, and which usage each assistant speaks with (Google's uses the assistant usage).
+
+## Software H.264 encoder: an opt-in, with the default encoder as fallback
+
+Some head units play the phone's default (hardware) H.264 stream as a slideshow, while the phone's
+software encoder plays smoothly on them (reported on a Pixel with a factory Nissan unit). Under
+**Force H.264**, the setting **Software H.264 encoder** (`software_h264_encoder`, off by default)
+encodes the car's video in software:
+
+- **Picked from what the phone lists** (`VideoEncoder.softwareH264Encoder`): `c2.android.avc.encoder`
+  first (Android 10 and later), then `OMX.google.h264.encoder` (older releases). No name is forced.
+- **Video never breaks over it:** with no software encoder, or if it refuses every configuration
+  or fails to start, the encoder is started exactly as with the setting off. The diagnostic log
+  says which encoder ran and why the default was used.
+- **Off: unchanged.** With the setting off (or the stream not H.264) the encoder path is main's.
+- **In the settings backup**: a car-side workaround, not phone-specific or secret.
+- Costs more CPU and battery than the hardware encoder; it is a workaround for one kind of car,
+  not a default.
 
 ## Car apps: answers of an ended session are dropped
 

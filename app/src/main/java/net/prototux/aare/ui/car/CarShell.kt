@@ -154,6 +154,14 @@ fun CarShell(
             // without touch (known as the car connects), or a knob seen turning on a touch screen.
             if (railHiddenForLayout(state.layoutHidesRail, CarFocusVisibility.touchscreen, CarFocusVisibility.rotary)) {
                 ContentArea(state, actions, appContent, navMap, Modifier.fillMaxSize())
+            } else if (state.barHideable) {
+                // The bar hidden behind its button (a setting): the content takes the whole screen.
+                ContentArea(state, actions, appContent, navMap, Modifier.fillMaxSize())
+                val bottom = portrait || state.railBottom
+                val side = when { bottom -> Alignment.BottomCenter; state.railOnRight -> Alignment.CenterEnd; else -> Alignment.CenterStart }
+                HiddenBar(state, actions, area, barButtonDefaultX(bottom, state.railOnRight), side) {
+                    Rail(state, actions, horizontal = bottom, area)
+                }
             } else if (portrait || state.railBottom) {
                 Column(Modifier.fillMaxSize()) {
                     ContentArea(state, actions, appContent, navMap, Modifier.weight(1f))
@@ -311,7 +319,7 @@ private fun SplitPane(
 }
 
 /** Calls [onTouch] for every finger put down here, before the content gets it and without taking it. */
-private fun Modifier.onTouched(onTouch: () -> Unit): Modifier = pointerInput(Unit) {
+internal fun Modifier.onTouched(onTouch: () -> Unit): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) if (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.changedToDown() }) onTouch()
     }

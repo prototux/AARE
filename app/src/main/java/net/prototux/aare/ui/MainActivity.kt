@@ -185,7 +185,6 @@ import net.prototux.aare.ui.car.StyleChoices
 import net.prototux.aare.ui.car.Swatch
 import net.prototux.aare.ui.car.WALLPAPER_NAMES
 import net.prototux.aare.ui.car.dtcText
-import net.prototux.aare.ui.car.launchedCandidates
 import net.prototux.aare.ui.car.movedAmong
 import net.prototux.aare.ui.car.movedBy
 import net.prototux.aare.ui.car.railGapDp
@@ -645,6 +644,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var fps60 by remember { mutableStateOf(settings.prefer60fps) }
     var maxH by remember { mutableIntStateOf(settings.maxVideoHeight) }
     var forceH264 by remember { mutableStateOf(settings.forceH264) }
+    var softwareH264 by remember { mutableStateOf(settings.softwareH264Encoder) }
     var constantBitrate by remember { mutableStateOf(settings.constantBitrateVideo) }
     var resume by remember { mutableStateOf(settings.resumeMedia) }
     var pauseWhileRecording by remember { mutableStateOf(settings.pauseWhileRecording) }
@@ -770,6 +770,11 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             }
             Text(stringResource(R.string.setup_hint_lower_resolution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.forceH264 = it }
+            if (forceH264) {
+                Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264) {
+                    softwareH264 = it; settings.softwareH264Encoder = it
+                }
+            }
             Toggle(stringResource(R.string.setup_toggle_constant_bitrate_title), stringResource(R.string.setup_toggle_constant_bitrate_subtitle), constantBitrate) {
                 constantBitrate = it; settings.constantBitrateVideo = it
             }
@@ -1101,6 +1106,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
     var chrome by remember { mutableStateOf(settings.carChrome) }
     var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
     var darkBar by remember { mutableStateOf(settings.darkBar) }
+    var hideBar by remember { mutableStateOf(settings.hideBar) }
     var splitScreen by remember { mutableStateOf(settings.splitScreen) }
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
     var textSize by remember { mutableStateOf(settings.carTextSize) }
@@ -1159,6 +1165,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
             }
             Text(stringResource(R.string.setup_hint_status_items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Toggle(stringResource(R.string.setup_toggle_dark_bar_title), stringResource(R.string.setup_toggle_dark_bar_subtitle), darkBar) { darkBar = it; settings.darkBar = it }
+            Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }
             Toggle(stringResource(R.string.setup_toggle_split_screen_title), stringResource(R.string.setup_toggle_split_screen_subtitle), splitScreen) {
                 splitScreen = it; settings.splitScreen = it
             }
@@ -1390,8 +1397,9 @@ private fun AppsCard(settings: Settings) {
             val media = AndroidAutoApps.mediaApps(ctx).filter { it.packageName !in carPkgs && it.packageName !in messagingOnly }
             val shown = carPkgs + media.map { it.packageName }
             val messages = messaging.filter { it.packageName !in shown }
-            val launched = launchedCandidates(settings.standaloneApps && launcher, settings.standaloneAppPackages,
-                shown + messages.map { it.packageName })
+            // Every pick, also one whose package has a native entry: launcherCandidates keeps it
+            // when that entry is hidden, as the car does (CarRuntime.inAppList).
+            val launched = if (settings.standaloneApps && launcher) settings.standaloneAppPackages else emptySet()
             LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched })
         }
     }
@@ -1564,12 +1572,16 @@ private fun JellyfinSettings(settings: Settings) {
 private fun launcherCandidates(l: LauncherLists, hidden: Set<String>, phoneScreen: Boolean, browser: Boolean, videos: Boolean): List<Triple<String, String, android.graphics.Bitmap?>> {
     val ctx = LocalContext.current
     val homeApp = remember { HomeStore(ctx).load().hasContent }
-    return buildList {
+    val native = buildList {
         l.carApps.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.media.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.messaging.forEach { add(Triple(it.packageName, it.label, it.icon)) }
-        l.launched.forEach { add(Triple(it.pkg, it.label, it.icon)) }
-    }.filter { it.first !in hidden } + listOfNotNull(
+    }.filter { it.first !in hidden }
+    // A launched app is listed even when its package is hidden (CarRuntime.inAppList), and once per
+    // package: when a visible native entry has the same key, that one stands for both.
+    val taken = native.mapTo(HashSet()) { it.first }
+    val launched = l.launched.filter { it.pkg !in taken }.map { Triple(it.pkg, it.label, it.icon) }
+    return native + launched + listOfNotNull(
         if (CarRuntime.PHONE_ID !in hidden) Triple(CarRuntime.PHONE_ID, stringResource(R.string.setup_app_entry_phone), null) else null,
         // Settings is always in the car's list (never hidden): always in this order too.
         Triple(CarRuntime.SETTINGS_ID, stringResource(R.string.setup_app_entry_settings), null),
@@ -2219,6 +2231,9 @@ private fun CarQuirkRows(car: String, known: KnownHeadUnits) {
     }
     QuirkRow(stringResource(R.string.quirks_video_headers_once_title), stringResource(R.string.quirks_video_headers_once_subtitle), q.videoHeadersOnce, on, off) {
         set(q.copy(videoHeadersOnce = it))
+    }
+    QuirkRow(stringResource(R.string.quirks_start_video_on_focus_title), stringResource(R.string.quirks_start_video_on_focus_subtitle), q.startVideoOnFocus, on, off) {
+        set(q.copy(startVideoOnFocus = it))
     }
 }
 

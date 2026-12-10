@@ -41,6 +41,14 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theVideoEncoderChoiceTravelsWithTheBackup() {
+        // A car-side workaround, not phone-specific or secret: it moves to a new phone with the rest.
+        val all = mapOf("force_h264" to true, "software_h264_encoder" to true)
+        val restored = SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString()))
+        assertEquals(all, restored.values)
+    }
+
+    @Test
     fun onlyAllowedKeysAreExported() {
         val all = mapOf(
             "instance_id" to "abc-123",
@@ -119,6 +127,15 @@ class SettingsBackupTest {
         val all = mapOf<String, Any?>("rail_apps" to "phone\nmaps", "compact_rail" to true, "split_screen" to true, "calendar_agenda_count" to 3,
             "car_key_map" to setOf("5=home"), "car_voice" to true, "voice_engine" to "com.google.android.tts",
             "mute_phone_capturing" to false, "keep_notifications_capturing" to true)
+        val restored = SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString()))
+        assertEquals(all, restored.values)
+        assertTrue(restored.skipped.isEmpty())
+    }
+
+    @Test
+    fun theHiddenBarAndItsButtonPositionMove() {
+        // Cosmetic only: the switch and where its button was dragged, a float pair.
+        val all = mapOf<String, Any?>("hide_bar" to true, "bar_button_x" to 0.25f, "bar_button_y" to 0.75f)
         val restored = SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString()))
         assertEquals(all, restored.values)
         assertTrue(restored.skipped.isEmpty())
