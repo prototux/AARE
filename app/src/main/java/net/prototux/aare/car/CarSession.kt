@@ -1937,8 +1937,12 @@ class CarSession(
         private const val CALL_CHECK_MS = 1_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
         private const val RECORDING_DONE_HOLD_MS = 5_000L
-        /** Wait after a car app closes the car's mic before playing again: long enough to skip a quick reopen, short enough not to drag. */
-        private const val CAR_MIC_HOLD_MS = 1_250L
+        /**
+         * Wait after a car app closes the car's mic before playing again: long enough to skip a quick
+         * reopen and for the assistant's spoken answer to start (one came ~1.5 s after its mic closed,
+         * and 1.25 s let the music through for a moment), short enough not to drag when none comes.
+         */
+        private const val CAR_MIC_HOLD_MS = 3_000L
         /** How long the car's media sound stays faded out after a mic opens (see [onMicStateChanged]). */
         private const val HUSH_MS = 1_500L
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
