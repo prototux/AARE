@@ -24,6 +24,8 @@ import net.prototux.aare.privileged.HelperInput
 import net.prototux.aare.privileged.PrivilegedCommand
 import net.prototux.aare.privileged.HiddenApi
 import net.prototux.aare.BuildConfig
+import net.prototux.aare.audio.SHELL_PACKAGE
+import net.prototux.aare.audio.ShellContext
 import kotlin.system.exitProcess
 
 /**
@@ -276,7 +278,7 @@ class LaunchHostService : ILaunchHost.Stub {
 
     /** Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it. */
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
-        val dm = ctx.getSystemService(DisplayManager::class.java) ?: return null
+        val dm = displayManager(ctx) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
         for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
@@ -446,9 +448,29 @@ class LaunchHostService : ILaunchHost.Stub {
     /** Whom this process acts as: the shell's own package through Shizuku, as its uid doesn't own AARE's. */
     private fun callerContext(): Context? {
         val ctx = injectedContext ?: systemContext() ?: return null
-        if (android.os.Process.myUid() != android.os.Process.SHELL_UID) return ctx
-        return runCatching { ctx.createPackageContext("com.android.shell", 0) }
-            .onFailure { Log.w(TAG, "no shell context: ${it.message}") }.getOrDefault(ctx)
+        val identity = callerIdentity(android.os.Process.myUid(), Build.VERSION.SDK_INT)
+        if (identity == CallerIdentity.OWN) return ctx
+        return runCatching {
+            val shell = ctx.createPackageContext(SHELL_PACKAGE, 0)
+            // A package context keeps the op package and attribution of the context it was made from
+            // (AARE's, as Shizuku injects it); from Android 17 the display service refuses those for
+            // the shell uid, so every name it checks must say the shell.
+            if (identity == CallerIdentity.SHELL_EVERYWHERE) ShellContext(shell) else shell
+        }.onFailure { Log.w(TAG, "no shell context: ${it.message}") }.getOrDefault(ctx)
+    }
+
+    /**
+     * The display service for [ctx]. getSystemService on a [ShellContext] answers with its base's
+     * manager, which sends the base's op package ("packageName must match the owner uid" from Android
+     * 17), so that one gets a manager of its own. Every other context keeps getSystemService.
+     */
+    private fun displayManager(ctx: Context): DisplayManager? {
+        if (ctx is ShellContext) {
+            runCatching { DisplayManager::class.java.getDeclaredConstructor(Context::class.java).newInstance(ctx) }
+                .onFailure { Log.w(TAG, "DisplayManager(context) unavailable: ${(it.cause ?: it).message}") }
+                .getOrNull()?.let { return it }
+        }
+        return ctx.getSystemService(DisplayManager::class.java)
     }
 
     /** The system context of this (app_process) process, when Shizuku did not inject one. */
@@ -490,6 +512,23 @@ class LaunchHostService : ILaunchHost.Stub {
         const val FLAG_ALWAYS_UNLOCKED = 1 shl 12 // hidden, API 30+
         const val FULL_FLAGS = FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY or FLAG_TRUSTED or FLAG_OWN_DISPLAY_GROUP or FLAG_ALWAYS_UNLOCKED
     }
+}
+
+/** How the launch helper names itself to system services. */
+internal enum class CallerIdentity {
+    /** Root, or anything not the shell: the context as it came. */
+    OWN,
+    /** The shell before Android 17: the shell's package context, as it has always been. */
+    SHELL,
+    /** The shell from Android 17: package, op package and attribution all say the shell. */
+    SHELL_EVERYWHERE,
+}
+
+/** Which [CallerIdentity] a helper running as [uid] on SDK level [sdk] uses; 37 is Android 17. */
+internal fun callerIdentity(uid: Int, sdk: Int): CallerIdentity = when {
+    uid != android.os.Process.SHELL_UID -> CallerIdentity.OWN
+    sdk >= 37 -> CallerIdentity.SHELL_EVERYWHERE
+    else -> CallerIdentity.SHELL
 }
 
 /** The display to focus before display [gone] goes: the top one of [displays] (top to bottom, repeats allowed) other than it, else the phone's. */
