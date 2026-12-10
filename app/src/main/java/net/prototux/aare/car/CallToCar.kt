@@ -179,8 +179,8 @@ class CallToCar(context: Context, private val route: Boolean, private val carAdd
                 AudioDeviceInfo.TYPE_BLE_HEADSET -> "Bluetooth LE headset"
                 else -> "type ${d.type}"
             }
-            val product = d.productName?.toString()?.takeIf { it.isNotBlank() }
-            return if (product != null && d.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) "$kind \"$product\"" else kind
+            // Never the device's own name: a car's or a headset's Bluetooth name is often a person's.
+            return kind
         }
     }
 }
