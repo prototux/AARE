@@ -1144,6 +1144,23 @@ handles them; **nothing changes for any other car**:
 - Rejected (from the first version of the pull request): a 15 s Bluetooth timeout and ending a
   reconnect on any Bluetooth drop for every car; both could break adapters that work today.
 
+## Car audio: what follows a capture's end, decided in one tested place
+
+A step of the capture refactor, with no change of behaviour.
+
+- **The capture says how it ended:** `CarAudioOut.Ended`, `REFUSED_AT_START` (the source's `start()`
+  failed) or `DIED` (it started, then a read ended it). A `stop()` during either reports nothing, as
+  before.
+- **`CaptureRecovery.decide` is pure** and returns what the session does next, plus whether the
+  failure is kept as the phone's refusal. Today every end gives the same answer: the next method
+  (the other channel too for `CaptureOrder.FAILURE_MOVES_BOTH`) and a remembered refusal.
+  `CaptureRecoveryTest` holds the whole table; a change of behaviour is an edit of that table.
+- **`hadWorked`** is "the source's `start()` succeeded in this session", from `onStarted`: the pump
+  has no first-sound signal, and a capture of a silent phone reads silence, not nothing.
+- `Restart` and `GiveUp` are in the type but not returned; `forced` and `restartsAllowed` are passed
+  and not read yet. AARE's voice engine and the video player's stream have no capture method, so
+  their ends don't go through it.
+
 ## Root car audio over the helper's binder
 
 Replaces the stdin/stdout framing (`SuAudioWire`, `SuAudio`, `SuSource`) of "Root car audio: music
