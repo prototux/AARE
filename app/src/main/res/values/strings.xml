@@ -430,6 +430,12 @@
     <string name="dash_layout_personalize_parked">When parked, or with Passenger mode on</string>
     <string name="dash_layout_automatic">Automatic</string>
     <string name="dash_layout_switch">Dashboard layout</string>
+    <string name="dash_layout_preview_title">Preview layouts when switching</string>
+    <string name="dash_layout_preview_subtitle">Hold the knob on the dashboard (or press Home there) to see your starred layouts: turning tries each one, pressing keeps it, Back goes back. Off: it switches straight to the next layout.</string>
+    <string name="dash_layout_button_title">Layout button on the rail</string>
+    <string name="dash_layout_button_subtitle">A button above the microphone that switches layouts, for touch screens.</string>
+    <string name="dash_layout_starter_commute">Commute</string>
+    <string name="dash_layout_starter_music">Music first</string>
     <string name="dash_layout_add_column">Add column</string>
     <string name="dash_layout_add_row">Add row</string>
     <string name="dash_layout_favorite">Star</string>

@@ -79,6 +79,10 @@ import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.ui.car.homePressed
+import net.prototux.aare.ui.car.CarKnobCapture
+import net.prototux.aare.ui.car.CarScreen
+import net.prototux.aare.ui.car.canPickDashLayout
+import net.prototux.aare.ui.car.layoutSwitchPressed
 import net.prototux.aare.ui.car.switchToNextDashLayout
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.audio.AudioChannelSink
@@ -408,6 +412,10 @@ class CarSession(
             ?: inputServices.firstOrNull(::realTouch)
             ?: inputServices.firstOrNull()
         val hasTouch = mainInput?.let(::realTouch) == true
+        // A car that lists the rotary controller has a knob before its first turn (the layout switch's hold).
+        val listsKnob = mainInput?.inputSourceService?.keycodesSupportedList?.contains(KeyInjector.KEYCODE_ROTARY_CONTROLLER) == true
+        main.post { carListsKnob = listsKnob }
+        DiagLog.add("input: the car ${if (listsKnob) "lists" else "doesn't list"} a rotary controller")
         main.post { runtime.touchscreen = hasTouch; net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = hasTouch }
         mainInput?.let { s ->
             InputChannel(s, inputListener).also { ch ->
@@ -1151,6 +1159,7 @@ class CarSession(
         }
         // A screen taking car keys itself (the video player) gets them before the default actions; Home and Back always stay with the shell.
         if (code != KeyEvent.KEYCODE_HOME && code != KeyEvent.KEYCODE_BACK && runtime.screenInput?.onKey(code, down, longPress) == true) return
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER && dashboardKnobPress.onKey(key)) return
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, key.longPress)
             KeyEvent.KEYCODE_BACK -> if (!down) back()
@@ -1182,6 +1191,22 @@ class CarSession(
             else -> dispatchCarKey(key)
         }
     }
+
+    /**
+     * The car lists a rotary controller among its keys (main thread). The knob's first turn sets
+     * CarFocusVisibility.rotary; this lets a hold work before it, e.g. a press on the map card first thing.
+     */
+    private var carListsKnob = false
+
+    /** The knob's press on the dashboard: a long one is the layout switch (knob cars only, so D-pad cars keep theirs). */
+    private val dashboardKnobPress = DashboardKnobPress(
+        active = {
+            val ui = runtime.ui
+            (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard && ui.canPickDashLayout() && CarKnobCapture.handler == null
+        },
+        onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },
+        pass = { dispatchCarKey(it) },
+    )
 
     /** A key for the car screen itself: the D-pad, Enter, letters... */
     private fun dispatchCarKey(key: CarKey) {

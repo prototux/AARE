@@ -58,6 +58,8 @@ object SettingsBackup {
         "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
+        "dashboard_layout_preview" to Type.BOOLEAN, // the layout switch previews each layout
+        "dashboard_layout_button" to Type.BOOLEAN, // the rail's layout button
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_media_first" to Type.BOOLEAN, // before dashboard_cards, same
         "show_calendar" to Type.BOOLEAN, // before dashboard_cards, same
