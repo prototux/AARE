@@ -33,6 +33,8 @@ class AppLauncher(private val context: Context, private val key: String, private
     private val lock = Any()
     /** The current binding; a new one for each connect after a release or a death. */
     @Volatile private var binding: HelperBinding<ILaunchHost>? = null
+    /** [abandonConnect] was called: [connect] binds nothing more. Guarded by [lock]. */
+    private var abandoned = false
     private val host: ILaunchHost? get() = binding?.current
 
     /**
@@ -41,6 +43,7 @@ class AppLauncher(private val context: Context, private val key: String, private
      */
     override fun connect(): Boolean {
         val b = synchronized(lock) {
+            if (abandoned) return false
             binding?.takeIf { it.currentState.let { s -> s == HelperBinding.State.BINDING || s == HelperBinding.State.BOUND } }
                 ?: run {
                     // Released, dead or never made: a new helper (the old one is let go first, as it shares the tag).
@@ -110,7 +113,25 @@ class AppLauncher(private val context: Context, private val key: String, private
     override fun view(uri: String, pkg: String): Boolean =
         runCatching { host?.view(uri, pkg) == true }.onFailure { Log.w(TAG, "view", it) }.getOrDefault(false)
 
-    /** Stops the display and lets the helper go; a late answer is then ignored. Idempotent, any thread. */
+    /**
+     * Lets go of a helper that is not bound yet, so a [connect] waiting for it returns false now,
+     * and those that follow at once. A bound helper is left for [stop] and [unbind]. Any thread.
+     */
+    override fun abandonConnect() {
+        synchronized(lock) {
+            abandoned = true
+            binding?.takeIf { it.currentState != HelperBinding.State.BOUND }?.also { binding = null }
+        }?.release()
+    }
+
+    /**
+     * Stops the display and lets the helper go; a late answer is then ignored. Idempotent, any thread.
+     *
+     * For a caller that waits for it (the fixed commands, the location switch). It takes the
+     * binding before it stops, so nothing else reaches the helper meanwhile; [stop] then [unbind]
+     * are the same two calls for a [LaunchSession], which keeps the others away by its queue and
+     * must still have the helper to give up on a stop that hangs.
+     */
     fun release() {
         val b = synchronized(lock) { binding.also { binding = null } } ?: return
         b.current?.let { h -> runCatching { h.stop() } }

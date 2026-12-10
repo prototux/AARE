@@ -85,10 +85,11 @@ internal fun StandaloneAppScreen(
     val model = remember(packageName) { LaunchModel() }
     // The helper died under the app: its display is gone, so the screen says so rather than show a
     // frozen picture. A new surface (parking again, reopening) connects a new helper.
+    val latestRuntime by rememberUpdatedState(runtime)
     val session = remember(packageName) {
         LaunchSession.open(context, helperKey, packageName, model::send,
             onHelperDied = { model.send(LaunchEvent.HelperDied) },
-            onDestinationLost = { runtime.noticeDestinationNotOpened() })
+            onDestinationLost = { latestRuntime.noticeDestinationNotOpened() })
     }
     val started = model.started
 

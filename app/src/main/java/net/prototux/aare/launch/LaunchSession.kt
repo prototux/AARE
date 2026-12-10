@@ -22,6 +22,8 @@ interface LaunchHelper {
     fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
     fun key(eventTime: Long, action: Int, keyCode: Int)
     fun view(uri: String, pkg: String): Boolean
+    /** Gives up a [connect] that waits, which returns false now, as those after it do. A bound helper stays. Does not block. */
+    fun abandonConnect()
     /** Tears the display down, giving the phone its focus back. A helper that hangs keeps this waiting. */
     fun stop()
     /** Lets the helper go, stopped or not. [connect] then binds a new one. */
@@ -43,7 +45,7 @@ internal class Picture(val surface: Surface, val width: Int, val height: Int)
  * run as one piece, so nothing asked meanwhile comes between a connect and its start. Touches
  * waiting for a busy helper are thinned ([TouchQueue]).
  *
- * Called from the main thread, but for [connected] (any). Answers come back on [main].
+ * Called from the main thread, but for [connected] and [helperDied] (any). Answers come back on [main].
  */
 internal class LaunchSession(
     private val helper: LaunchHelper,
@@ -53,6 +55,8 @@ internal class LaunchSession(
     private val send: (LaunchEvent) -> List<LaunchEffect>,
     /** A place the helper did not open. On [main]. */
     private val onDestinationLost: () -> Unit = {},
+    /** The helper died while bound. On [main], and not after a [release]: that screen has closed. */
+    private val onHelperDied: () -> Unit = {},
     private val log: (String) -> Unit = DiagLog::add,
     /** How long a release waits for the helper to stop its display before it unbinds all the same. */
     private val stopTimeoutMs: Long = STOP_TIMEOUT_MS,
@@ -61,13 +65,18 @@ internal class LaunchSession(
     private val lock = Any()
     /** The calls not yet made, oldest first. [queue] holds one [next] for each. Guarded by [lock]. */
     private var waiting = emptyList<HelperCall>()
-    /** [release] was asked: nothing more is taken. Guarded by [lock]. */
-    private var released = false
+    /** [release] was asked: nothing more is taken. Written under [lock]. */
+    @Volatile private var released = false
+    /** [letGo] is at work: the helper is still bound, for its stop, and is not to be used. */
+    @Volatile private var lettingGo = false
     /** The surface last handed over, to release when the next one replaces it. Only read and written on [queue]. */
     private var held: Surface? = null
 
-    /** Whether a helper is bound now: calls made without one do nothing. */
-    val connected: Boolean get() = helper.connected
+    /** Whether a helper is bound now, and not being let go: calls made without one do nothing. */
+    val connected: Boolean get() = !released && !lettingGo && helper.connected
+
+    /** The helper died while bound. Any thread. */
+    fun helperDied() = main.execute { if (!released) onHelperDied() }
 
     /**
      * A surface has its picture: the app is started on it ([start], on the worker: the display's
@@ -80,14 +89,17 @@ internal class LaunchSession(
         start: (LaunchHelper, Picture) -> Int,
         onStarted: (Boolean) -> Unit,
     ) {
-        // Always one of the two: a surface no call takes is let go at once, see [handOver].
+        var taken = false
         for (effect in send(event)) when (effect) {
-            LaunchEffect.Resize -> resize(picture, dpi)
-            is LaunchEffect.SpawnWorker -> handOver(picture) {
-                steps(send(LaunchEvent.WorkerStarted(effect.surface)), picture, start, onStarted)
+            LaunchEffect.Resize -> { resize(picture, dpi); taken = true }
+            is LaunchEffect.SpawnWorker -> {
+                handOver(picture) { steps(send(LaunchEvent.WorkerStarted(effect.surface)), picture, start, onStarted) }
+                taken = true
             }
             else -> Unit
         }
+        // A surface no call takes is let go at once, as [handOver] does with one it could not queue.
+        if (!taken) releaseSurface(picture.surface)
     }
 
     /** The surface changed size: the display follows, if [send] says so. */
@@ -125,12 +137,15 @@ internal class LaunchSession(
      * one being bound: a tap on "Starting" must not land in the app seconds later.
      */
     private fun input(call: HelperCall) {
-        if (helper.connected) post(call)
+        if (connected) post(call)
     }
 
     /**
      * Stops the display and lets the helper go, after everything asked before; what is asked
      * after is dropped. Returns at once. Idempotent.
+     *
+     * A helper still being bound is given up now rather than in its turn: the connect waiting for
+     * it would hold the queue for seconds, and this key's next screen behind it, for nothing.
      */
     fun release() {
         synchronized(lock) {
@@ -138,6 +153,7 @@ internal class LaunchSession(
             released = true
             waiting = waiting + HelperCall.Step(::letGo)
         }
+        helper.abandonConnect()
         queue.execute(::next)
     }
 
@@ -209,15 +225,21 @@ internal class LaunchSession(
     /**
      * On [queue]: stop, so the phone gets its focus back, then unbind. A helper that does not
      * answer the stop is waited for [stopTimeoutMs] and unbound all the same, which ends its
-     * process and the call with it: the queue's next screen must not wait for ever.
+     * process and the call with it: the queue's next screen must not wait for ever. Meanwhile
+     * the screen has no helper ([connected]), as a touch or Back is not for one on its way out.
      */
     private fun letGo() {
-        if (helper.connected) {
-            val stop = Thread({ helper.stop() }, "aare-launch-stop").apply { isDaemon = true }
-            stop.start()
-            stop.join(stopTimeoutMs)
+        lettingGo = true
+        try {
+            if (helper.connected) {
+                val stop = Thread({ helper.stop() }, "aare-launch-stop").apply { isDaemon = true }
+                stop.start()
+                stop.join(stopTimeoutMs)
+            }
+            helper.unbind()
+        } finally {
+            lettingGo = false
         }
-        helper.unbind()
     }
 
     companion object {
@@ -226,7 +248,7 @@ internal class LaunchSession(
         /**
          * The session of [packageName]'s screen, with a helper of its own under [key] (see
          * [AppLauncher]). [onHelperDied] is told on the main thread when the helper dies while
-         * bound: the display is gone, and the next surface binds a new one.
+         * bound, until the release: the display is gone, and the next surface binds a new one.
          */
         fun open(
             context: Context,
@@ -237,8 +259,10 @@ internal class LaunchSession(
             onDestinationLost: () -> Unit = {},
         ): LaunchSession {
             val handler = Handler(Looper.getMainLooper())
-            val launcher = AppLauncher(context, key) { handler.post(onHelperDied) }
-            return LaunchSession(launcher, packageName, HelperQueues.shared.of(key), Executor { handler.post(it) }, send, onDestinationLost)
+            lateinit var session: LaunchSession
+            val launcher = AppLauncher(context, key) { session.helperDied() }
+            session = LaunchSession(launcher, packageName, HelperQueues.shared.of(key), Executor { handler.post(it) }, send, onDestinationLost, onHelperDied)
+            return session
         }
     }
 }

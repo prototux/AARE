@@ -9,6 +9,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import net.prototux.aare.privileged.FakeService
 import net.prototux.aare.privileged.FakeTransport
 import net.prototux.aare.privileged.FakeUserServices
@@ -16,6 +17,7 @@ import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.HelperTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,6 +36,12 @@ class LaunchSessionTest {
     /** As [AppLauncher] over a fake transport: a binding per connect after an unbind, and each call noted. */
     private inner class FakeHelper(private val name: String, private val transport: () -> HelperTransport<FakeService>) : LaunchHelper {
         @Volatile private var binding: HelperBinding<FakeService>? = null
+        private var abandoned = false
+        var onDeath: () -> Unit = {}
+        var connectTimeoutMs = 1_000L
+        /** Run by a start and by a stop once noted, on their threads. */
+        var duringStart: () -> Unit = {}
+        var duringStop: () -> Unit = {}
         /** Reached when a start begins, which then waits for [startMayEnd]. */
         val startBegan = CountDownLatch(1)
         var startMayEnd: CountDownLatch? = null
@@ -44,8 +52,12 @@ class LaunchSessionTest {
         private fun note(call: String) { calls += "$name $call" }
 
         override fun connect(): Boolean {
-            val b = binding ?: HelperBinding(transport()) { note("died") }.also { binding = it }
-            val service = b.connect(1_000)
+            val b = synchronized(this) {
+                if (abandoned) null
+                else binding?.takeIf { it.currentState == HelperBinding.State.BINDING || it.currentState == HelperBinding.State.BOUND }
+                    ?: HelperBinding(transport()) { note("died"); onDeath() }.also { binding?.release(); binding = it }
+            }
+            val service = b?.connect(connectTimeoutMs)
             note("connect ${service?.name}")
             return service != null
         }
@@ -53,6 +65,7 @@ class LaunchSessionTest {
         override fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int {
             note("start ${width}x$height")
             startBegan.countDown()
+            duringStart()
             startMayEnd?.await()
             return startResult
         }
@@ -62,9 +75,16 @@ class LaunchSessionTest {
         override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) = note("touch $action@$eventTime")
         override fun key(eventTime: Long, action: Int, keyCode: Int) = note("key $action")
         override fun view(uri: String, pkg: String): Boolean { note("view $uri"); return connected }
+        override fun abandonConnect() {
+            synchronized(this) {
+                abandoned = true
+                binding?.takeIf { it.currentState != HelperBinding.State.BOUND }?.also { binding = null }
+            }?.release()
+        }
         override fun stop() {
             if (!connected) return
             note("stop")
+            duringStop()
             stopMayEnd?.await()
         }
         override fun unbind() {
@@ -85,9 +105,14 @@ class LaunchSessionTest {
         val model = LaunchModel()
         val started = ArrayList<Boolean>()
         var lost = 0
+        var died = 0
         val released = ArrayList<Surface>()
         val logged = ArrayList<String>()
-        val session = LaunchSession(helper, "org.example", queue, inline, model::send, { lost++ }, { logged += it }, stopTimeoutMs, { released += it })
+        val session = LaunchSession(helper, "org.example", queue, inline, model::send, { lost++ }, { died++ }, { logged += it }, stopTimeoutMs, { released += it })
+
+        init {
+            helper.onDeath = session::helperDied
+        }
 
         fun picture(width: Int = 800, height: Int = 480) = Picture(Surface(SurfaceTexture(0)), width, height)
 
@@ -241,67 +266,199 @@ class LaunchSessionTest {
         assertEquals(listOf("a touch 2@101", "a touch 2@102", "a touch 2@103"), calls)
     }
 
-    @Test
+    @Test(timeout = 10_000)
     fun aHungStartDoesNotBlockQueueingARelease() {
         val worker = Executors.newSingleThreadExecutor()
         val a = Screen("a", SerialQueue(worker))
-        a.helper.startMayEnd = CountDownLatch(1)
-        a.show()
-        assertTrue(a.helper.startBegan.await(5, TimeUnit.SECONDS))
-        // Returns while the start still hangs, and nothing is asked of the helper beside it.
-        a.session.release()
-        assertEquals(listOf("a connect a", "a keyboardInCar true", "a start 800x480"), calls.toList())
-        a.helper.startMayEnd!!.countDown()
+        val startMayEnd = CountDownLatch(1).also { a.helper.startMayEnd = it }
+        try {
+            a.show()
+            assertTrue(a.helper.startBegan.await(5, TimeUnit.SECONDS))
+            // Returns while the start still hangs, and nothing is asked of the helper beside it.
+            a.session.release()
+            assertEquals(listOf("a connect a", "a keyboardInCar true", "a start 800x480"), calls.toList())
+        } finally {
+            startMayEnd.countDown()
+        }
         worker.shutdown()
         assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS))
         assertEquals(listOf("a connect a", "a keyboardInCar true", "a start 800x480", "a stop", "a unbind"), calls.toList())
     }
 
-    @Test
+    @Test(timeout = 10_000)
     fun aHungStopIsCutOffAndTheHelperIsUnboundAllTheSame() {
         val transport = FakeTransport(answerOnBind = FakeService("a"))
         val a = Screen("a", stopTimeoutMs = 50, transport = { transport })
-        a.helper.stopMayEnd = CountDownLatch(1)
-        a.show()
-        a.session.release()
-        assertEquals(listOf("a stop", "a unbind"), calls.takeLast(2))
-        assertEquals(1, transport.unbinds.get())
-        a.helper.stopMayEnd!!.countDown()
+        val stopMayEnd = CountDownLatch(1).also { a.helper.stopMayEnd = it }
+        try {
+            a.show()
+            a.session.release()
+            assertEquals(listOf("a stop", "a unbind"), calls.takeLast(2))
+            assertEquals(1, transport.unbinds.get())
+        } finally {
+            stopMayEnd.countDown()
+        }
     }
 
-    /** Shizuku's one helper per tag: a release that ran after the reopen's bind would remove the new helper. */
+    /** A drive took the surface while the app started: the helper goes in the start's own turn, and the next surface binds a new one. */
     @Test
+    fun aSurfaceThatWentDuringItsStartHasItsHelperLetGoAndTheNextOneStartsAgain() {
+        val a = Screen("a")
+        a.helper.duringStart = { a.model.send(LaunchEvent.SurfaceGone) }
+        a.show()
+        assertEquals(listOf("a connect a", "a keyboardInCar true", "a start 800x480", "a stop", "a unbind"), calls)
+        assertEquals(emptyList<Boolean>(), a.started)
+        assertFalse(a.session.connected)
+
+        calls.clear()
+        a.helper.duringStart = {}
+        a.show()
+        assertEquals(listOf("a connect a", "a keyboardInCar true", "a start 800x480"), calls)
+        assertEquals(listOf(true), a.started)
+    }
+
+    @Test(timeout = 10_000)
+    fun aHelperBeingLetGoTakesNoTouchAndIsUnboundWhenItsStopHangs() {
+        val a = Screen("a", stopTimeoutMs = 500)
+        val stopMayEnd = CountDownLatch(1).also { a.helper.stopMayEnd = it }
+        val connectedDuringStop = AtomicReference<Boolean>()
+        val asked = CountDownLatch(1)
+        a.helper.duringStart = { a.model.send(LaunchEvent.SurfaceGone) }
+        a.helper.duringStop = {
+            connectedDuringStop.set(a.session.connected)
+            a.tap(10)
+            asked.countDown()
+        }
+        try {
+            a.show()
+            assertTrue(asked.await(5, TimeUnit.SECONDS))
+            assertEquals(false, connectedDuringStop.get())
+            assertEquals(listOf("a connect a", "a keyboardInCar true", "a start 800x480", "a stop", "a unbind"), calls.toList())
+        } finally {
+            stopMayEnd.countDown()
+        }
+    }
+
+    /**
+     * Shizuku's one helper per tag: a release that ran after the reopen's bind would remove the
+     * new helper. On real threads, with the old stop held: a queue per screen would let the new
+     * one connect meanwhile.
+     */
+    @Test(timeout = 10_000)
     fun aReopenOnTheSameKeyConnectsOnlyAfterTheOldReleaseRan() {
         val shizuku = FakeUserServices()
-        val worker = Held()
-        val queues = HelperQueues(worker)
-        val old = Screen("old", queues.of("launch:org.example")) { shizuku.transport("launch") }
-        old.show()
-        worker.run()
-        calls.clear()
+        val pool = Executors.newCachedThreadPool()
+        val queues = HelperQueues(pool)
+        assertSame(queues.of(KEY), queues.of(KEY))
+        val old = Screen("old", queues.of(KEY), stopTimeoutMs = 60_000) { shizuku.transport("launch") }
+        val new = Screen("new", queues.of(KEY)) { shizuku.transport("launch") }
+        val stopBegan = CountDownLatch(1)
+        val stopMayEnd = CountDownLatch(1).also { old.helper.stopMayEnd = it }
+        old.helper.duringStop = stopBegan::countDown
+        val oldStart = listOf("old connect launch#1", "old keyboardInCar true", "old start 800x480")
+        try {
+            old.show()
+            assertTrue(old.helper.startBegan.await(5, TimeUnit.SECONDS))
+            old.session.release()
+            new.show()
+            assertTrue(stopBegan.await(5, TimeUnit.SECONDS))
+            // The old screen's stop hangs: the new one's turn has not come.
+            assertFalse(new.helper.startBegan.await(200, TimeUnit.MILLISECONDS))
+            assertEquals(oldStart + "old stop", calls.toList())
+        } finally {
+            stopMayEnd.countDown()
+        }
+        assertTrue(new.helper.startBegan.await(5, TimeUnit.SECONDS))
+        pool.shutdown()
+        assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
 
-        old.session.release()
-        val new = Screen("new", queues.of("launch:org.example")) { shizuku.transport("launch") }
-        new.show()
-        worker.run()
-
-        assertEquals(listOf("old stop", "old unbind", "new connect launch#2", "new keyboardInCar true", "new start 800x480"), calls)
+        assertEquals(
+            oldStart + listOf("old stop", "old unbind", "new connect launch#2", "new keyboardInCar true", "new start 800x480"),
+            calls.toList(),
+        )
         assertTrue(new.session.connected)
         assertEquals(listOf(true), new.started)
     }
 
+    /** A helper that never answers its bind: the screen closed on "Starting" does not keep the reopened one waiting for it. */
+    @Test(timeout = 10_000)
+    fun aReleaseGivesUpAConnectStillWaitingAndTheReopenConnectsAtOnce() {
+        val pool = Executors.newCachedThreadPool()
+        val queues = HelperQueues(pool)
+        val silent = FakeTransport()
+        val bound = CountDownLatch(1)
+        silent.afterBind = bound::countDown
+        val old = Screen("old", queues.of(KEY), transport = { silent })
+        old.helper.connectTimeoutMs = 60_000
+        old.show()
+        assertTrue(bound.await(5, TimeUnit.SECONDS))
+
+        old.model.send(LaunchEvent.Disposed)
+        old.session.release()
+        val new = Screen("new", queues.of(KEY))
+        new.show()
+        assertTrue(new.helper.startBegan.await(5, TimeUnit.SECONDS))
+        pool.shutdown()
+        assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+
+        // The old screen's two unbinds find nothing left: the stale surface's, then the release's.
+        assertEquals(
+            listOf("old connect null", "old unbind", "old unbind", "new connect new", "new keyboardInCar true", "new start 800x480"),
+            calls.toList(),
+        )
+        assertEquals(1, silent.unbinds.get())
+        assertEquals(emptyList<Boolean>(), old.started)
+    }
+
     @Test
+    fun aReleaseLeavesABoundHelperForItsStop() {
+        val queue = Held()
+        val a = Screen("a", queue)
+        a.show()
+        queue.run()
+        calls.clear()
+        a.session.release()
+        assertFalse(a.session.connected)
+        assertTrue(a.helper.connected)
+        queue.run()
+        assertEquals(listOf("a stop", "a unbind"), calls)
+    }
+
+    @Test
+    fun aHelperThatDiesIsToldUntilTheRelease() {
+        val queue = Held()
+        val transports = ArrayList<FakeTransport>()
+        val a = Screen("a", queue) { FakeTransport(answerOnBind = FakeService("a")).also { transports += it } }
+        a.show()
+        queue.run()
+        transports.last().death!!.invoke()
+        assertEquals(1, a.died)
+
+        a.show()
+        queue.run()
+        a.session.release()
+        calls.clear()
+        // The release has not had its turn, so the helper is still bound and its death still heard.
+        transports.last().death!!.invoke()
+        assertEquals(listOf("a died"), calls)
+        assertEquals(1, a.died)
+    }
+
+    @Test(timeout = 10_000)
     fun twoKeysDoNotWaitForEachOther() {
         val pool = Executors.newCachedThreadPool()
         val queues = HelperQueues(pool)
         val a = Screen("a", queues.of("launch:a"))
         val b = Screen("b", queues.of("launch:b"))
-        a.helper.startMayEnd = CountDownLatch(1)
-        a.show()
-        assertTrue(a.helper.startBegan.await(5, TimeUnit.SECONDS))
-        b.show()
-        assertTrue(b.helper.startBegan.await(5, TimeUnit.SECONDS))
-        a.helper.startMayEnd!!.countDown()
+        val startMayEnd = CountDownLatch(1).also { a.helper.startMayEnd = it }
+        try {
+            a.show()
+            assertTrue(a.helper.startBegan.await(5, TimeUnit.SECONDS))
+            b.show()
+            assertTrue(b.helper.startBegan.await(5, TimeUnit.SECONDS))
+        } finally {
+            startMayEnd.countDown()
+        }
         pool.shutdown()
         assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
     }
@@ -351,5 +508,6 @@ class LaunchSessionTest {
 
     private companion object {
         const val DPI = 160
+        const val KEY = "launch:org.example"
     }
 }
