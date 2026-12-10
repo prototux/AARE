@@ -763,6 +763,8 @@ class CarSession(
         val (logicalWidth, logicalHeight) = PixelAspect.logicalSize(layout.contentWidth, layout.contentHeight, pixelAspect)
         runtime.screenWidthDp = logicalWidth * 160 / dpi
         runtime.screenHeightDp = logicalHeight * 160 / dpi
+        runtime.ui.screenWidthDp = runtime.screenWidthDp
+        runtime.ui.screenHeightDp = runtime.screenHeightDp
         runtime.rightHandDrive = rightHandDrive
         projectionLayout.value = layout
         // Pass the declared panel as-is (0 when the head unit declares none); the mapper resolves

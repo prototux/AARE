@@ -108,7 +108,7 @@ class CarScreenMockups {
         if (screen != CarScreen.Dashboard) phoneGuidance = PhoneGuidance("mock", "maps", "Maps", "300 m", "Turn right onto Aarstrasse",
             "12 min · 8.4 km", arrow = null, distance = null, instruction = "Turn right onto Aarstrasse")
         weather = Weather(18, "°C", 1, day = !night)
-        nextEvent = NextEvent("Coffee with Sam", startMs = System.currentTimeMillis() + 45 * 60_000, allDay = false, location = "Bern")
+        nextEvents = listOf(NextEvent("Coffee with Sam", startMs = System.currentTimeMillis() + 45 * 60_000, allDay = false, location = "Bern"))
     }
 
     private fun app(id: String, label: String, kind: CarAppKind, color: Int) = CarAppEntry(id, "mock.$id", label, appIcon(label, color), kind)
@@ -153,7 +153,7 @@ class CarScreenMockups {
 
 /** A drawn stand-in for a navigation app's map: streets, a route and the car's position. */
 @androidx.compose.runtime.Composable
-private fun MapStandIn(night: Boolean, modifier: Modifier) {
+internal fun MapStandIn(night: Boolean, modifier: Modifier) {
     val ground = if (night) Color(0xFF1B2330) else Color(0xFFE8EAED)
     val street = if (night) Color(0xFF34404F) else Color.White
     Canvas(modifier.fillMaxSize().background(ground)) {

@@ -175,6 +175,24 @@ class CarUiState {
     var dashboardCards by mutableStateOf(DashCard.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
+    /** The layouts made in the layout editor, per head unit (a setting). */
+    internal var dashLayouts by mutableStateOf(DashLayoutStore())
+    /** The dashboard uses this car's chosen layout ([dashLayouts]); false: always the automatic one. */
+    var dashboardCustom by mutableStateOf(false)
+
+    /**
+     * Whether the dashboard can show [card]: in the automatic card list, or in this car's chosen layout.
+     * What the car fetches (weather, calendar) follows it, so a card placed only in a layout gets its data.
+     */
+    fun dashboardUses(card: DashCard): Boolean =
+        card in dashboardCards || dashboardCustom && headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.any { it.cardId == card.id } } == true
+    /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
+    var screenWidthDp by mutableStateOf(0)
+    var screenHeightDp by mutableStateOf(0)
+    /** The dashboard shows the layout editor. */
+    var editingLayout by mutableStateOf(false)
+    /** Set by the layout editor while it's open: Back first closes what's open in it (true if it did). */
+    var layoutEditorBack: (() -> Boolean)? = null
     /** The weather next to the clock (a setting; the weather card is one of [dashboardCards]). */
     var weatherInBar by mutableStateOf(true)
     /** The clock, phone signal and battery the bar shows: not those the car draws itself (and a setting). */
@@ -250,6 +268,8 @@ interface CarActions {
     fun focusPane(pane: CarPane)
     /** Send a home action (its confirmation, if it has one, was already asked). */
     fun runHomeAction(id: String)
+    /** Save the dashboard layouts (the layout editor, and the dashboard's size for the phone's editor). */
+    fun saveDashLayouts(json: String) {}
 }
 
 /** The app a message from [packageName] opens: its conversations where the car screen has them, else any app of it. */
@@ -258,3 +278,7 @@ fun messageApp(apps: List<CarAppEntry>, packageName: String): CarAppEntry? =
 
 /** The standard space between the rail's apps, in dp: tighter on a [compact] rail, wider on a [bottom] bar. */
 fun railGapDp(compact: Boolean, bottom: Boolean): Int = (if (compact) 6 else 8) + (if (bottom) 4 else 0)
+
+/** The saved-layout key of the car connected now, or null before the car's name and screen size are known. */
+internal val CarUiState.headUnitKey: HeadUnitKey?
+    get() = if (headUnitName.isNotBlank() && screenWidthDp > 0 && screenHeightDp > 0) HeadUnitKey(headUnitName, screenWidthDp, screenHeightDp) else null

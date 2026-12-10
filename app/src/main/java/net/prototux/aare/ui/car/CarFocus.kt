@@ -129,3 +129,12 @@ internal fun carAdjustKey(keyCode: Int, shift: Boolean, vertical: Boolean, adjus
 object CarFocusVisibility {
     var keyInput by mutableStateOf(false)
 }
+
+/**
+ * Something on the car screen that takes the knob's keys before the focus moves (main thread): the
+ * dashboard's layout editor, which steps through its own controls. The handler returns null for a
+ * key it leaves alone, which then goes to the car screen as usual. See ProjectionDisplay.
+ */
+internal object CarKnobCapture {
+    var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean?)? = null
+}

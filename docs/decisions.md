@@ -138,22 +138,52 @@ stand-in for the navigation app's map. `tools/mockups.sh` renders them and copie
 ## Configurable dashboard
 
 The dashboard is an ordered list of cards (`DashCard`: map, music, next calendar event, latest
-notification, weather), each shown or hidden and moved up or down in the settings, in the car and
-on the phone. No free placement or sizes: car screens range from 800×480 to 2560×720 and
-portrait, so the screen shape still decides the arrangement (`dashboardSlots`), and the order only
-decides which card goes where: the first gets the big space, the others fill what is left (3 cards
-at most; 2 on small screens). A card with nothing to show gives its place to the next, the map
-stands in when nothing is left, and the last card can't be hidden.
+notification, weather, smart home, the OBD2 car card), each shown or hidden and moved up or down in
+the settings, in the car and on the phone. By default the screen shape decides the arrangement
+(`dashboardSlots`, now also written as `defaultDashLayout`), and the order only decides which card
+goes where: the first gets the big space, the others fill what is left (3 cards at most; 2 on small
+screens). A card with nothing to show gives its place to the next, the map stands in when nothing is
+left, and the last card can't be hidden.
 
 - It replaces the "music first" and "next calendar event" switches; their values give the first
-  list. The calendar is read only when its card is shown; the weather when it is next to the clock
-  or its card is shown.
+  list. The calendar is read only when a card shows it; the weather when it is next to the clock or
+  a card shows it.
 - With no event, the latest notification now fills that slot on ordinary landscape screens too.
 - *Map always big* (off by default) is the one exception to the first card getting the big space:
   with it on, the map keeps the big space wherever it is in the order and the other cards fill the
   rest in order, so the music can come first with a big map, as with the old "music first" switch.
   Its side in the landscape layout follows the order too (first only when the map is first), so a
   card that comes and goes before it doesn't move it.
+
+### Saved layouts (free placement and sizes, opt in)
+
+This used to say "no free placement or sizes", because car screens range from 800×480 to 2560×720
+and portrait, and one arrangement can't suit them all. Saved layouts answer that by belonging to one
+screen: several layouts per car, to switch between.
+
+- A layout is a split tree (`DashNode`: rows and columns of cards, each split with its weights), made
+  in the layout editor on the car (Settings, *Personalize layout*): resize by dragging a divider (or
+  grabbing it with the knob and turning), swap, add and remove cards, *hide when empty* per card.
+- Layouts are saved per head unit (`HeadUnitKey`: its name and screen size in dp), several per car,
+  named, one of them active (`DashLayoutStore`, the `dashboard_layouts` setting, in the backup). A
+  different car or a resized screen gets its own, or the automatic one.
+- *Automatic* stays the default and is drawn exactly as before (the same arrangement, the cards
+  unchanged: checked pixel for pixel against the previous release at six screen sizes). The editor
+  is opt in: *Dashboard layout: Automatic / Custom* on the phone; personalizing switches to Custom.
+- A saved layout that no longer fits (a card below `DISPLAY_MIN_SIZES`, the screen got smaller)
+  falls back to the automatic one rather than drawing cards too small to use. A malformed setting
+  never throws: it reads as no layout.
+- On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
+  automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
+  a media card too narrow for previous, play/pause and next shows play/pause alone.
+- **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
+  version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
+  read and write it; a change that older apps can't read gets a new version. A setting without a
+  version, or with an older one, reads as no layouts. One from a newer version also reads as none,
+  and is never saved over on its own (`fromNewerVersion`): restoring a newer backup into this app
+  keeps those layouts for the newer one. Only the user saving a layout in an editor replaces them.
+- The editor works with the knob (every control is `carClickable`; the knob steps through the
+  editor's controls only, `CarKnobCapture`) and is closed while driving without Passenger mode.
 
 ## Wireless bootstrap and USB: compatibility first
 
