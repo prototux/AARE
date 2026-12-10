@@ -124,8 +124,15 @@ class CaptureRecoveryTest {
     }
 
     @Test fun aForcedMethodIsNeverLeftForAnotherAfterItWorked() {
-        for (row in table.filter { it.forced && it.ended == DIED && it.hadWorked }) {
-            assertTrue("$row", row.action is Restart || row.action is GiveUp)
+        for (row in table.filter { it.forced && it.ended == DIED && it.hadWorked }) for (restart in listOf(true, false)) for (pending in listOf(true, false)) {
+            val action = decide(row, restart, pending).action
+            assertTrue("$row, restart=$restart, pending=$pending: $action", action is Restart || action is Wait || action is GiveUp)
+        }
+    }
+
+    @Test fun aWaitingRestartChangesNothingForADeathThatNeverWorked() {
+        for (row in table.filter { it.ended == DIED && !it.hadWorked }) for (restart in listOf(true, false)) {
+            assertEquals("$row", Decision(NextMethod(row.method in CaptureOrder.FAILURE_MOVES_BOTH), true), decide(row, restart, pending = true))
         }
     }
 

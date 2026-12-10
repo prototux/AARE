@@ -19,8 +19,9 @@ object CaptureRecovery {
         /** A restart of the method is already waiting, and it covers this channel: nothing more to do. */
         data object Wait : Action
         /**
-         * Leave the method for the rest of the session, when it is the forced one: there is no
-         * other, so the driver is told. [moveOther] as for [NextMethod].
+         * Leave the method for the rest of the session, when it is the forced one. The session
+         * carries it out as [NextMethod]; the forced setting is what leaves no other method to
+         * take, so the driver is told. [moveOther] as for [NextMethod].
          */
         data class GiveUp(val moveOther: Boolean) : Action
     }
@@ -39,7 +40,8 @@ object CaptureRecovery {
      *
      * A method that died after it worked is started again (its helper died; a new one usually
      * works) and isn't held against it. Once the limiter says no, and for every refusal, it is
-     * left and the refusal remembered. A forced method is never left for another one.
+     * left and the refusal remembered. A forced method that died after it worked ends in [Action.GiveUp],
+     * not in the next method; one refused at its start gets what it got before restarts.
      */
     fun decide(method: CaptureMethod, ended: CarAudioOut.Ended, hadWorked: Boolean, forced: Boolean,
         restart: CaptureRestartLimiter.Attempt?, restartPending: Boolean): Decision {

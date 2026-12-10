@@ -1322,7 +1322,8 @@ class CarSession(
     fun onCaptureConsentChanged() = main.post {
         if (closed || !settings.carAudio) return@post
         failedCapture -= CaptureMethod.PLAYBACK_CAPTURE
-        // A screen capture that ended with its consent starts here, not a second time after its delay.
+        // A screen capture that ended with its consent starts here, not a second time after its delay
+        // (its limiter keeps the restart counted). Media only, as the loop: screen capture feeds no other channel.
         cancelRestart(CaptureMethod.PLAYBACK_CAPTURE)
         for (ch in readyAudio) {
             if (ch.streamType != AudioStreamType.AUDIO_STREAM_MEDIA) continue
@@ -1466,10 +1467,14 @@ class CarSession(
     private fun leaveMethod(channel: AudioChannel, method: CaptureMethod, moveOther: Boolean, remember: Boolean, why: String?) {
         failedCapture += method
         if (remember) captureFailed(method, why)
+        // A restart of the method still waiting (this channel was started and refused meanwhile)
+        // has nothing to start again: its channels move now, not a second time after its delay.
+        val waiting = cancelRestart(method)?.channels.orEmpty()
         startAudio(channel)
+        waiting.filter { it.streamType != channel.streamType && awaitsStart(it) }.forEach(::startAudio)
         // Split capture gone: the other channel goes to the next method too (the mixed
         // stream needs the media channel alone, or nav voice would play twice).
-        if (moveOther) restartOthers(setOf(channel))
+        if (moveOther) restartOthers(waiting + channel)
     }
 
     /** Starts the running channels not in [done] again with what's best now, the video player's excepted. */
@@ -1484,6 +1489,9 @@ class CarSession(
     /** Whether a capture may take [channel]: the car's first of its type, and not the video player's right now. */
     private fun mayCapture(channel: AudioChannel) =
         isPrimary(channel) && !(channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)
+
+    /** Whether a waiting restart still has [channel] to start: nothing (a new offer from the car, the video player) took it meanwhile. */
+    private fun awaitsStart(channel: AudioChannel) = mayCapture(channel) && !audioOuts.containsKey(channel.streamType)
 
     /** A restart of a method that died, waiting for its delay, with the channels that ended meanwhile. */
     private class PendingRestart(val task: Runnable, val both: Boolean) {
@@ -1508,14 +1516,13 @@ class CarSession(
     private fun restartCapture(method: CaptureMethod) {
         val pending = pendingRestarts.remove(method) ?: return
         if (closed) return
-        pending.channels.filter(::mayCapture).forEach(::startAudio)
+        pending.channels.filter(::awaitsStart).forEach(::startAudio)
         if (pending.both) restartOthers(pending.channels)
     }
 
-    /** Drops [method]'s waiting restart, if any (main thread). */
-    private fun cancelRestart(method: CaptureMethod) {
-        pendingRestarts.remove(method)?.let { main.removeCallbacks(it.task) }
-    }
+    /** Drops and returns [method]'s waiting restart, if any (main thread). */
+    private fun cancelRestart(method: CaptureMethod): PendingRestart? =
+        pendingRestarts.remove(method)?.also { main.removeCallbacks(it.task) }
 
     private val phoneMute = PhoneMute(context)
 
@@ -1782,7 +1789,9 @@ class CarSession(
         autoPair?.stop(); autoPair = null
         settings.unregisterListener(carKeyPrefsListener)
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
-        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA))
+        // A capture waiting for its restart still counts as feeding it.
+        val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
+        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         keys.clear()
