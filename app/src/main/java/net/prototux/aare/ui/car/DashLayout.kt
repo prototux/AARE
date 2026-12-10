@@ -612,6 +612,26 @@ internal fun addCard(
     return normalizeTree(insert(root))
 }
 
+/**
+ * Adds [cardId] as a whole new column of the dashboard ([axis] HORIZONTAL: at the right, full
+ * height) or row (VERTICAL: at the bottom, full width). A dashboard already split that way gets one
+ * more part, an equal share taken from the others; otherwise the whole layout and the new card
+ * split, the new card a third.
+ */
+internal fun addEdgeCard(root: DashNode, cardId: String, axis: SplitAxis, newLeafId: String? = null): DashNode {
+    if (cardId.isBlank()) return root
+    val used = root.leaves().mapTo(HashSet()) { it.id }
+    val leaf = DashNode.Leaf(id = nextUniqueLeafId(cardId, used, preferred = newLeafId), cardId = cardId)
+    val next = if (root is DashNode.Split && root.axis == axis) {
+        val share = 1f / (root.children.size + 1)
+        val total = root.weights.sum().takeIf { it > 0f } ?: 1f
+        root.copy(children = root.children + leaf, weights = root.weights.map { it / total * (1f - share) } + share)
+    } else {
+        DashNode.Split(axis, listOf(root, leaf), listOf(2f / 3f, 1f / 3f))
+    }
+    return normalizeTree(next)
+}
+
 /** Whether splitting [targetLeafId] to add [cardId] still fits every card's minimum size. */
 internal fun canAddCard(
     root: DashNode,

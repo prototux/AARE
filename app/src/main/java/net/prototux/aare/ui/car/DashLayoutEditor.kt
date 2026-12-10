@@ -29,6 +29,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TableRows
+import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Visibility
@@ -81,8 +83,11 @@ internal sealed interface EditMode {
     data object None : EditMode
     /** Swap: [source] picked, the next card pressed takes its place. */
     data class Swap(val source: String) : EditMode
-    /** Picking a card type for [leafId]: to change it, or to add a new card beside it. */
-    data class Pick(val leafId: String, val add: Boolean) : EditMode
+    /**
+     * Picking a card type for [leafId]: to change it, or to add a new card beside it; with [edge],
+     * for a new column (HORIZONTAL) or row (VERTICAL) of the whole dashboard, [leafId] unused.
+     */
+    data class Pick(val leafId: String, val add: Boolean, val edge: SplitAxis? = null) : EditMode
     /** A divider taken with the knob (or D-pad): turns move it by [deltaDp], a press lets go. */
     data class Grab(val divider: DividerId, val deltaDp: Float) : EditMode
 }
@@ -193,7 +198,7 @@ internal class DashEditor(
         val ids = geometry.leaves.map { it.leaf.id }.toSet()
         val stale = when (val m = mode) {
             is EditMode.Swap -> m.source !in ids
-            is EditMode.Pick -> m.leafId !in ids
+            is EditMode.Pick -> m.edge == null && m.leafId !in ids
             is EditMode.Grab -> geometry.divider(m.divider) == null
             EditMode.None -> false
         }
@@ -447,7 +452,8 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
             onPick = { cardId ->
                 val tree = editor.tree
                 editor.commit(
-                    if (pick.add) addCard(tree, pick.leafId, cardId, widthDp = editor.widthDp, heightDp = editor.heightDp, gutterDp = editor.gutterDp)
+                    if (pick.edge != null) addEdgeCard(tree, cardId, pick.edge)
+                    else if (pick.add) addCard(tree, pick.leafId, cardId, widthDp = editor.widthDp, heightDp = editor.heightDp, gutterDp = editor.gutterDp)
                     else changeCard(tree, pick.leafId, cardId),
                 )
             },
@@ -479,10 +485,17 @@ internal fun BoxScope.EditorOverlay(editor: DashEditor, geometry: DashGeometry) 
             ToolbarButton(active?.name ?: stringResource(R.string.dash_layout_automatic), null, Modifier.editorItem(editor, ORDER_BAR), editor::nextLayout)
             if (active != null) ToolbarButton(stringResource(if (active.favorite) R.string.dash_layout_unfavorite else R.string.dash_layout_favorite),
                 if (active.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, Modifier.editorItem(editor, ORDER_BAR + 1), editor::toggleFavorite)
-            ToolbarButton(stringResource(R.string.dash_layout_new), Icons.Rounded.Add, Modifier.editorItem(editor, ORDER_BAR + 2), editor::newLayoutFromCurrent)
-            if (active != null) ToolbarButton(stringResource(R.string.dash_layout_delete), Icons.Rounded.Delete, Modifier.editorItem(editor, ORDER_BAR + 3), editor::deleteActive)
-            if (editor.canUndo) ToolbarButton(stringResource(R.string.dash_layout_undo), Icons.AutoMirrored.Rounded.Undo, Modifier.editorItem(editor, ORDER_BAR + 4), editor::undo)
-            ToolbarButton(stringResource(R.string.dash_layout_done), Icons.Rounded.Check, Modifier.editorItem(editor, ORDER_BAR + 5), editor::close)
+            // A whole column or row, then its card: easier than splitting one card after another.
+            ToolbarButton(stringResource(R.string.dash_layout_add_column), Icons.Rounded.ViewColumn, Modifier.editorItem(editor, ORDER_BAR + 2)) {
+                editor.tooSmall = false; editor.mode = EditMode.Pick("", add = true, edge = SplitAxis.HORIZONTAL)
+            }
+            ToolbarButton(stringResource(R.string.dash_layout_add_row), Icons.Rounded.TableRows, Modifier.editorItem(editor, ORDER_BAR + 3)) {
+                editor.tooSmall = false; editor.mode = EditMode.Pick("", add = true, edge = SplitAxis.VERTICAL)
+            }
+            ToolbarButton(stringResource(R.string.dash_layout_new), Icons.Rounded.Add, Modifier.editorItem(editor, ORDER_BAR + 4), editor::newLayoutFromCurrent)
+            if (active != null) ToolbarButton(stringResource(R.string.dash_layout_delete), Icons.Rounded.Delete, Modifier.editorItem(editor, ORDER_BAR + 5), editor::deleteActive)
+            if (editor.canUndo) ToolbarButton(stringResource(R.string.dash_layout_undo), Icons.AutoMirrored.Rounded.Undo, Modifier.editorItem(editor, ORDER_BAR + 6), editor::undo)
+            ToolbarButton(stringResource(R.string.dash_layout_done), Icons.Rounded.Check, Modifier.editorItem(editor, ORDER_BAR + 7), editor::close)
         }
     }
 }
