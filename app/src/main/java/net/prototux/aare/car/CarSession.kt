@@ -1124,9 +1124,13 @@ class CarSession(
         bleKnob = BleKnob(context, address) { e ->
             main.post {
                 if (closed) return@post
+                // Like the car's own knob: a turn makes tilts jump between areas, a tilt keeps turns in one.
                 when (e) {
-                    is KnobEvent.Rotate -> rotate(e.steps)
-                    is KnobEvent.Key -> keys.onKey(e.code, e.down, 0, false)
+                    is KnobEvent.Rotate -> { net.prototux.aare.ui.car.CarFocusVisibility.rotary = true; rotate(e.steps) }
+                    is KnobEvent.Key -> {
+                        if (e.down && net.prototux.aare.ui.car.CarFocusVisibility.isTilt(e.code)) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
+                        keys.onKey(e.code, e.down, 0, false)
+                    }
                 }
             }
         }.also { it.start() }

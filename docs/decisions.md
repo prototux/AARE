@@ -2019,7 +2019,8 @@ Key codes are Android's, plus the car's own keys past 65535, so a knob's keys go
 path and remapping as the car's (`car_keys_seen`, *Car buttons*); other codes are dropped, a turn
 moves at most 10 detents, and unknown packet kinds are dropped, which leaves room for a version 2.
 AARE takes events only from a bonded knob and only over an encrypted link, checked
-with `BluetoothDevice.isEncrypted()` (a system API, called by reflection; if it can't be called the
-events are dropped): Android doesn't encrypt a link to a bonded LE device unless the device asks,
+with `BluetoothDevice.getEncryptionStatus()` from Android 16 QPR1 (API 36.1), public, and before
+that `isEncrypted()` (a system API, called by reflection; if it can't be called the events are
+dropped, and the log says so once): Android doesn't encrypt a link to a bonded LE device unless the device asks,
 so a device that copies the knob's address would otherwise get its keys through. The template
 firmware asks for encryption as the phone connects and sends nothing before. See `knob/`.

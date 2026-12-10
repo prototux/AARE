@@ -192,14 +192,23 @@ internal class BleKnob(context: Context, private val address: String, private va
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
         /**
-         * Whether the link to [device] is encrypted, or null if that can't be told: it's
-         * `BluetoothDevice.isEncrypted()`, a system API that apps can only call by reflection.
-         * Null counts as not encrypted, so a phone that blocks the call drops the knob's events
-         * rather than take them from anyone at its address.
+         * Whether the LE link to [device] is encrypted, or null if that can't be told. From Android
+         * 16 QPR1 (API 36.1) it's the public `getEncryptionStatus`; before, `isEncrypted()`, a
+         * system API that apps can only call by reflection. Null counts as not encrypted, so a
+         * phone that blocks the call drops the knob's events rather than take them from anyone at
+         * its address. A failure is logged once per run.
          */
         fun linkEncrypted(device: BluetoothDevice): Boolean? = runCatching {
-            BluetoothDevice::class.java.getMethod("isEncrypted").invoke(device) as Boolean
-        }.onFailure { DiagLog.add("knob: can't tell whether the link is encrypted ($it)") }.getOrNull()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1)
+                encryptionStatus(device)
+            else BluetoothDevice::class.java.getMethod("isEncrypted").invoke(device) as Boolean
+        }.onFailure { if (!encryptionCheckFailed) { encryptionCheckFailed = true; DiagLog.add("knob: can't tell whether the link is encrypted, so its events are dropped ($it)") } }.getOrNull()
+
+        @Volatile private var encryptionCheckFailed = false
+
+        @SuppressLint("NewApi") // API 36.1, which linkEncrypted checks: a minor version @RequiresApi can't say
+        private fun encryptionStatus(device: BluetoothDevice): Boolean? =
+            device.getEncryptionStatus(BluetoothDevice.TRANSPORT_LE)?.let { it.algorithm != BluetoothDevice.ENCRYPTION_ALGORITHM_NONE }
 
         /** Whether the knob at [address] is bonded, as AARE needs; false without the permission to tell. */
         fun bonded(context: Context, address: String): Boolean = permitted(context) && runCatching {
