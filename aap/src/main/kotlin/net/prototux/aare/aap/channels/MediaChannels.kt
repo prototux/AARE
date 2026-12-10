@@ -319,6 +319,8 @@ class VideoChannel(
     val codec: MediaCodecType = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP,
     /** Allow drop overflow mode on this head unit (see [dropsOverflow]); off by default. */
     private val allowDropOverflow: Boolean = false,
+    /** How long a UI config reply waits for a frame; tests on slow machines give it longer. */
+    private val uiReplyWaitMs: Long = UI_REPLY_WAIT_MS,
 ) : MediaSinkChannel(service, "video", codec) {
 
     interface Listener {
@@ -472,7 +474,7 @@ class VideoChannel(
         listener.onUiConfig(next) {
             if (started && focused) {
                 uiReplies.add(next)
-                session.schedule({ if (uiReplies.remove(next)) sendUiConfigReply(next) }, UI_REPLY_WAIT_MS, TimeUnit.MILLISECONDS)
+                session.schedule({ if (uiReplies.remove(next)) sendUiConfigReply(next) }, uiReplyWaitMs, TimeUnit.MILLISECONDS)
             } else {
                 sendUiConfigReply(next) // nothing on the car's screen to wait for
             }
