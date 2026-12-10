@@ -357,6 +357,13 @@
     <string name="dash_layout_corners_title">Card corners</string>
     <string name="dash_layout_corners_theme">Theme corners</string>
     <string name="dash_layout_corners_layout">Layout\'s corners</string>
+    <string name="dash_layout_layout">Layout</string>
+    <string name="dash_layout_layouts">Layouts</string>
+    <string name="dash_layout_add_beside">Add beside</string>
+    <string name="dash_layout_swap_hint">Press the card to swap with. Back cancels.</string>
+    <string name="dash_layout_swap_cancel">Swapping this one</string>
+    <string name="dash_layout_toggle_on">%1$s: On</string>
+    <string name="dash_layout_toggle_off">%1$s: Off</string>
     <string name="dash_layout_corners_square">Square</string>
     <string name="dash_layout_corners_value">%1$d dp corners</string>
     <string name="dash_layout_corners_round">Round</string>
