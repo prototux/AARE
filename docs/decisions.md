@@ -1404,6 +1404,44 @@ binding handed out, so the service is the generation token.
   the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
 - Not verified on a phone: the Shizuku rebind after a real helper death.
 
+## Now playing visualizer: a tap on what the car plays, parked only
+
+- **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
+  capture of its own: they follow what the car actually plays, whatever the capture method, AARE's
+  own players included. No new permission, and nothing more is captured.
+- **The tap costs nothing while nobody listens:** one volatile null check per chunk. A visual on
+  screen copies each accepted chunk into a small ring; guidance is never tapped.
+- **Off by default**, and each place is switched on its own (now playing, full screen, the
+  dashboard's media card). With them off, the screens are as before.
+- **Nothing moves while driving** (`ui.drivingRestricted`): now playing shows the plain player with
+  its controls always there and the usual top bar, the media card has no bars, and the tap is let
+  go. The full screen is parked or passenger mode only. The animated player buttons (the island,
+  which folds the transport buttons away after a few seconds) only exist with the visual on, so a
+  driver never needs two taps to pause.
+- **After a voice input the full screen comes back** (within 30 s, music playing, the same screen):
+  the voice button, the assistant or a car app on the car's mic close it so it doesn't cover them.
+- Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
+  not what goes to the car (AARE's own players, a capture with the phone muted).
+
+## Navigation voice without root: AARE as the phone's voice engine
+
+Android lets a normal app capture media, game and "unknown" sounds, never navigation guidance, so
+without root or Shizuku a navigation app's prompts can't reach the car's guidance channel. Many
+navigation apps (CoMaps, Organic Maps, OsmAnd...) don't play prompts themselves: they hand the text
+to the phone's chosen voice engine. AARE can be that engine.
+
+- **`CarTtsService` speaks through the user's real engine** (`DelegateEngine`, the best installed
+  one or the one chosen in AARE), with `synthesizeToFile`: the only public way to get an engine's
+  audio instead of having it play. With a car connected, the prompt goes to the car's guidance
+  channel (`CarVoice`) and nothing plays on the phone; without one it plays on the phone, as any
+  engine's would. It needs no permission: the user picks AARE in the phone's voice settings.
+- **A shorter close-after-silence, for this source only** (`CarAudioOut.VOICE_ENGINE_SILENCE_MS`,
+  800 ms instead of 3 s): the engine sends finished prompts, so the car's own sound can come back
+  soon after one ends, and 800 ms still covers the pause between two sentences. Captured navigation
+  voice (root, Shizuku, screen capture) keeps 3 s: it can't tell a prompt's end from a pause.
+- **Off by itself when not chosen:** until the user selects AARE as the voice engine, nothing changes;
+  `Settings.carVoice` turns the car side off without changing the phone's engine.
+
 ## Calls to the car: off by default (owner, 2026-12-10)
 
 Moving a call to the car's hands-free link as soon as Android lists it (#525) changes where calls go on

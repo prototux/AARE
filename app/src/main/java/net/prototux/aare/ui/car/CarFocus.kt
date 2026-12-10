@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -128,6 +129,18 @@ internal fun carAdjustKey(keyCode: Int, shift: Boolean, vertical: Boolean, adjus
  */
 object CarFocusVisibility {
     var keyInput by mutableStateOf(false)
+
+    /** Whether the car has a rotary knob (it sent a turn this session). Reset when the session ends. */
+    var rotary by mutableStateOf(false)
+
+    /**
+     * Whether the car's screen takes touch, from its input service at connection (false: a knob or
+     * a touchpad only). Known from the start, unlike [rotary], which waits for the first turn.
+     */
+    var touchscreen by mutableStateOf(true)
+
+    /** When the car screen was last touched, or a knob or key used (elapsedRealtime), for things that wake on any input. */
+    var inputAt by mutableLongStateOf(0L)
 }
 
 /**
