@@ -125,6 +125,15 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theHiddenBarAndItsButtonPositionMove() {
+        // Cosmetic only: the switch and where its button was dragged, a float pair.
+        val all = mapOf<String, Any?>("hide_bar" to true, "bar_button_x" to 0.25f, "bar_button_y" to 0.75f)
+        val restored = SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString()))
+        assertEquals(all, restored.values)
+        assertTrue(restored.skipped.isEmpty())
+    }
+
+    @Test
     fun theDashboardLayoutsMove() {
         val layouts = """{"v":1,"hus":[{"hu":"Mazda","w":1706,"h":640,"layouts":[{"id":"demo","name":"Demo!","root":{"t":"l","id":"map","c":"map"}}],"active":"demo"}]}"""
         val back = SettingsBackup.import(JSONObject(SettingsBackup.export(mapOf("dashboard_layouts" to layouts)).toString()))

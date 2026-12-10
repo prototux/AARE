@@ -170,6 +170,12 @@ class CarUiState {
     var driverOnRight by mutableStateOf(false)
     /** The rail stays dark even with day colors (a setting). */
     var darkBar by mutableStateOf(false)
+    /** The bar hides behind a button that brings it back for a few seconds (a setting, off by default), see [barTucked]. */
+    var hideBar by mutableStateOf(false)
+    /** Where the user dragged that button, as fractions of the room it moves in (a setting); null: next to the bar. */
+    var barButtonPosition by mutableStateOf<Pair<Float, Float>?>(null)
+    /** The hidden bar was brought back by its button, for a few seconds (see HiddenBar). */
+    var barRevealed by mutableStateOf(false)
     /** The rail's status widgets, in order (a setting). */
     var railWidgets by mutableStateOf(RailWidget.DEFAULT)
     /** The rail's chosen apps, in order (a setting; empty = the rail's built-in set). */
@@ -282,6 +288,8 @@ interface CarActions {
     fun runHomeAction(id: String)
     /** Save the dashboard layouts (the layout editor, and the dashboard's size for the phone's editor). */
     fun saveDashLayouts(json: String) {}
+    /** The hidden bar's button was dragged here (fractions of the room it moves in, see Settings.barButtonPosition). */
+    fun moveBarButton(x: Float, y: Float) {}
     /** Shows saved layout [layoutId] on the dashboard, or the automatic one for null. */
     fun switchDashLayout(layoutId: String?) {}
     /** Play this track of [CarUiState.mediaQueue]. */
@@ -301,6 +309,31 @@ fun railGapDp(compact: Boolean, bottom: Boolean): Int = (if (compact) 6 else 8) 
 internal val CarUiState.layoutHidesRail: Boolean
     get() = layout == CarLayout.TASKBAR && dashboardCustom && !editingLayout && screen == CarScreen.Dashboard &&
         headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.hideRail } == true
+
+/**
+ * Whether the bar may hide behind its button now: the setting is on and no driving restrictions
+ * apply (parked, or Passenger mode). While driving the bar stays where it is: home, the voice
+ * button and the apps one tap away, as the driving rules expect of the rest of the screen.
+ */
+internal fun barHideable(hideBar: Boolean, drivingRestricted: Boolean): Boolean = hideBar && !drivingRestricted
+
+internal val CarUiState.barHideable: Boolean get() = barHideable(hideBar, drivingRestricted)
+
+/** The bar is hidden now, only its button shows: what the assistant's bar no longer has to keep clear of. */
+internal val CarUiState.barTucked: Boolean get() = barHideable && !barRevealed
+
+/** Where the hidden bar's button sits across the screen by default (0 left, 1 right): next to where the bar was. */
+internal fun barButtonDefaultX(bottom: Boolean, onRight: Boolean): Float = when {
+    bottom -> 0.5f
+    onRight -> 1f
+    else -> 0f
+}
+
+/**
+ * Whether the revealed bar hides again after its few seconds: not while the knob's focus is in it
+ * (the driver is using it; a touch restarts the wait instead, see HiddenBar).
+ */
+internal fun barHidesAgain(revealed: Boolean, focusInBar: Boolean): Boolean = revealed && !focusInBar
 
 /** Whether the app rail is hidden: only when the layout asks for it AND keys stand in for it (no touchscreen, or a knob seen turning). */
 internal fun railHiddenForLayout(layoutHidesRail: Boolean, touchscreen: Boolean, rotary: Boolean): Boolean =
