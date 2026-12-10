@@ -32,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.focus.FocusRequester
@@ -73,10 +75,15 @@ import net.prototux.aare.launch.isStandaloneNavigation
 import net.prototux.aare.launch.StandalonePlaybackGuard
 import net.prototux.aare.launch.standaloneDisplay
 import net.prototux.aare.notify.PhoneGuidance
+import net.prototux.aare.player.VideoCard
+import net.prototux.aare.player.VideoFloating
+import net.prototux.aare.player.VideoSession
+import net.prototux.aare.player.VideosMemory
 import net.prototux.aare.player.VideosScreen
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.HISTORY_MAX
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarCall
@@ -112,12 +119,15 @@ import net.prototux.aare.ui.car.canOpenBeside
 import net.prototux.aare.ui.car.leftAlone
 import net.prototux.aare.ui.car.messageApp
 import net.prototux.aare.ui.car.openInPanes
+import net.prototux.aare.ui.car.layoutHidesRail
+import net.prototux.aare.ui.car.railHiddenForLayout
 import net.prototux.aare.ui.car.snapSplitRatio
 import net.prototux.aare.ui.theme.CarControlSize
 import net.prototux.aare.ui.theme.CarTextSize
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
 import net.prototux.aare.ui.theme.LocalCarControlScale
+import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.forPhone
 import net.prototux.aare.ui.theme.withAccent
 
@@ -612,6 +622,7 @@ class CarRuntime(
 
     fun stop() {
         stopped = true
+        main.post { VideoSession.close() }
         running.remove(this)
         phoneAssistant.disconnect()
         HomeHub.stop(this)
@@ -1218,6 +1229,37 @@ class CarRuntime(
         fun onRotary(delta: Int): Boolean
     }
 
+    /** The floating video back to the full player, in the Videos app. */
+    private fun expandVideo() {
+        val item = VideoSession.item ?: return
+        val entry = ui.app(VIDEOS_ID) ?: return
+        VideosMemory.openPlaying(item, VideoSession.queue)
+        VideoSession.mode = VideoSession.Mode.FULL
+        actions.openApp(entry)
+    }
+
+    /**
+     * The floating video, let go against a side: into a split pane beside the app on screen, or on
+     * the dashboard into its video card. False when neither is there (it stays floating).
+     */
+    private fun dockVideo(): Boolean {
+        val item = VideoSession.item ?: return false
+        val entry = ui.app(VIDEOS_ID) ?: return false
+        val primary = (ui.screen as? CarScreen.App)?.appId
+        if (primary != null && primary != VIDEOS_ID && ui.layout == CarLayout.TASKBAR) {
+            VideosMemory.openPlaying(item, VideoSession.queue)
+            actions.openBeside(entry)
+            if (ui.secondaryAppId != VIDEOS_ID) return false
+            VideoSession.mode = VideoSession.Mode.FULL
+            return true
+        }
+        if (ui.screen == CarScreen.Dashboard && VideoSession.cardsOnScreen > 0) {
+            VideoSession.mode = VideoSession.Mode.CARD
+            return true
+        }
+        return false
+    }
+
     fun registerScreenBack(appId: String, handler: () -> Boolean) { screenBacks[appId] = handler }
 
     fun unregisterScreenBack(appId: String, handler: () -> Boolean) {
@@ -1336,9 +1378,14 @@ class CarRuntime(
         val baseDensity = LocalDensity.current
         // No bars while driving (the sound tap is let go too).
         val dashCardHooks = androidx.compose.runtime.remember {
-            DashCardHooks(icon = icons::load, visualizer = { mod, channel, bars ->
-                if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true, channel = channel, bars = bars)
-            })
+            DashCardHooks(
+                icon = icons::load,
+                visualizer = { mod, channel, bars ->
+                    if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true, channel = channel, bars = bars)
+                },
+                video = { mod -> VideoCard(ui.drivingRestricted, onExpand = ::expandVideo, modifier = mod) },
+                hasVideo = { VideoSession.item != null },
+            )
         }
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         CompositionLocalProvider(
@@ -1396,6 +1443,35 @@ class CarRuntime(
                     // The assistant bar can sit over a navigation app's map: solid in a glass theme.
                     overlay = { mod ->
                         FullScreenAfterVoiceEffect()
+                        if (!media.fullScreen && VideoSession.mode == VideoSession.Mode.FLOATING && VideoSession.item != null) {
+                            val d = LocalCarDimens.current
+                            val rail = if (ui.compactRail && ui.layout == CarLayout.TASKBAR) minOf(d.railWidth, d.touchTarget + 4.dp) else d.railWidth
+                            val portrait = screenHeightDp > screenWidthDp
+                            val barHidden = ui.barHideable || (ui.layout == CarLayout.TASKBAR &&
+                                railHiddenForLayout(ui.layoutHidesRail, CarFocusVisibility.touchscreen, CarFocusVisibility.rotary))
+                            val bottomBar = !barHidden && (ui.layout == CarLayout.CLASSIC || portrait || (ui.layout == CarLayout.TASKBAR && ui.railBottom))
+                            val sideBar = !barHidden && !bottomBar
+                            val barOnRight = if (ui.layout == CarLayout.DOCK) ui.driverOnRight else ui.railOnRight
+                            val primary = (ui.screen as? CarScreen.App)?.appId
+                            val hasVideos = ui.app(VIDEOS_ID) != null
+                            val dockLabel = when {
+                                hasVideos && primary != null && primary != VIDEOS_ID && ui.splitScreenSetting && ui.layout == CarLayout.TASKBAR ->
+                                    stringResource(R.string.video_dock_beside)
+                                hasVideos && ui.screen == CarScreen.Dashboard && VideoSession.cardsOnScreen > 0 ->
+                                    stringResource(R.string.video_dock_card)
+                                else -> null
+                            }
+                            VideoFloating(
+                                ui.drivingRestricted,
+                                onExpand = ::expandVideo,
+                                onDock = ::dockVideo,
+                                modifier = mod,
+                                dockLabel = dockLabel,
+                                insetStart = if (sideBar && !barOnRight) rail else 0.dp,
+                                insetEnd = if (sideBar && barOnRight) rail else 0.dp,
+                                insetBottom = if (bottomBar) rail else 0.dp,
+                            )
+                        }
                         if (media.fullScreen) MediaFullScreen(mod)
                         OverMap {
                         val entry = ui.app(ui.assistantAppId)

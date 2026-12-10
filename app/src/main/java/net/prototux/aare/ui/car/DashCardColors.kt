@@ -35,8 +35,8 @@ internal fun cardTakesArt(cardId: String): Boolean = cardId == DashCard.VISUALIZ
 /** The background a card is drawn with: its own, else its layout's, else null (the theme's). */
 internal fun resolveCardColor(leafArgb: Int?, layoutArgb: Int?): Int? = leafArgb ?: layoutArgb
 
-/** Cards whose background the user can't see: the map is the navigation app's own surface, edge to edge. */
-internal fun cardTakesColor(cardId: String): Boolean = cardId != DashCard.MAP.id
+/** Cards whose background the user can't see: the map and video fill the card edge to edge. */
+internal fun cardTakesColor(cardId: String): Boolean = cardId != DashCard.MAP.id && cardId != DashCard.VIDEO.id
 
 /**
  * Light text on a dark background, dark on a light one. Null (keep the theme's) when the colour
