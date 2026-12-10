@@ -1395,9 +1395,27 @@ worked is started again before the next method is tried (below).
   nothing there. That is accepted: a source that starts and dies at once, every time, costs three
   short restarts (3.5 s) before the step down, where it cost none. The table's `DIED` rows without
   `hadWorked` keep the function total and step down at once.
-- Not covered: the car microphone for phone apps isn't bound again after its helper died (a later
-  step). AARE's voice engine and the video player's stream have no capture method, so their ends
-  don't go through `decide`.
+- **The car microphone for phone apps is bound again too** after its helper died, while the
+  setting or a phone assistant's session still wants it (it stayed off for the session before).
+  It has no capture method, so it has its own pure decision, `CarMicRecovery.decide` (bind again,
+  or stay off), and its own `CaptureRestartLimiter` with the same numbers: 3 in any 60 s, after
+  0.5 s, 1 s and 2 s, then off as before. `CarMicRebinder` holds the one waiting rebind on
+  `CarMicForApps`' own thread; `CarMicRecoveryTest` covers both.
+  - The rebind is a plain bind: the helper's lease replaces the dead helper, and the mic injection
+    is installed again. A phone app that was recording through the car loses the car's mic at the
+    death, as before; what records after the rebind gets it again.
+  - Turning the feature off drops the waiting rebind, and so does the session's end. Asking for
+    it again while a rebind waits (a phone assistant's session starting or ending does) leaves the
+    rebind its delay: a bind before it would find no helper yet, and nothing would try again.
+    After it gave up, asking again binds at once, as before. Nothing changes while the helper
+    lives, and there is no setting.
+  - A helper that is already dead when its death watch is set counts as a death (it showed
+    "ready" and stayed silent for the session before).
+  - A rebind that fails (the new helper isn't up after the delay, or the policy is refused) leaves
+    it off, like a first bind that fails: only a death after a bind that worked is a candidate,
+    as for a capture. Whether 0.5 s is always enough is **to confirm on a phone**.
+- Not covered: AARE's voice engine and the video player's stream have no capture method, so their
+  ends don't go through `decide`.
 
 ## Root car audio over the helper's binder
 
