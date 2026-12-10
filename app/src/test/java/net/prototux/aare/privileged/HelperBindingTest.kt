@@ -175,6 +175,7 @@ class HelperBindingTest {
     }
 
     // What a launched app's screen met when another one, on the same tag, was released after it bound.
+    // Pins the fake's one helper per tag and the binding's answer to its end, not which tag a launcher uses.
     @Test fun twoBindingsOfOneTagShareTheHelperAndItsEnd() {
         val services = FakeUserServices()
         val deaths = AtomicInteger()
@@ -200,6 +201,7 @@ class HelperBindingTest {
         assertSame(helpers[1], second.current)
         assertEquals(HelperBinding.State.BOUND, second.currentState)
         assertSame(helpers[2], video.current)
+        assertEquals(HelperBinding.State.BOUND, video.currentState)
         assertEquals(0, deaths.get())
     }
 }

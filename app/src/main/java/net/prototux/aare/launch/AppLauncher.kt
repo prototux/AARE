@@ -156,20 +156,25 @@ class AppLauncher(private val context: Context, private val key: String, private
         fun hideVoiceSession(context: Context, pkg: String): Boolean = command(context) { it.hideVoiceSession(pkg) }
 
         /** The longest part of a key kept readable in [helperName]; the hash tells longer ones apart. */
-        private const val NAME_LENGTH = 64
+        internal const val NAME_LENGTH = 64
+        /** The underscore and the hex digits [helperName] adds after a key that is not plain. */
+        internal const val HASH_LENGTH = 9
 
         /**
          * The name of [key]'s helper, as its Shizuku tag and its process name's suffix: letters,
          * digits and underscores only. A key that is already one is its own name. Any other gets
          * a short hash of the whole key after it, as replacing alone would give a.b_c and a_b.c
-         * one name, and so one helper.
+         * one name, and so one helper. Distinct among the keys in use: the fixed plain ones and
+         * those of [appKey] and [videoKey], not a plain key written to look like a hashed name.
          */
         internal fun helperName(key: String): String {
+            require(key.isNotEmpty()) { "a helper needs a key" }
             val plain = key.map { if (it.isPlain()) it else '_' }.joinToString("")
             if (plain == key && key.length <= NAME_LENGTH) return key
             return plain.take(NAME_LENGTH) + "_" + shortHash(key)
         }
 
+        // ASCII only: a process name takes no other letters.
         private fun Char.isPlain() = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_'
 
         /** The same at each run, so an app keeps its helper's name. */

@@ -9,7 +9,7 @@ class HelperNameTest {
     private val packages = listOf(
         "com.a", "com.b", "a.b_c", "a_b.c", "a.b.c", "a_b_c", "org.wisso.newpipematerial", "com.android.calculator2",
         "com.google.android.deskclock", "x1.y2_z3.w4", "A.B", "a.b", "n" + ".very_long_part9".repeat(16),
-        "n" + ".very_long_part9".repeat(16) + "x",
+        "n" + ".very_long_part9".repeat(16) + "x", "com.\u00e9.x", "com.e.x", "a-b", "a\$b",
     )
     private val keys = packages.flatMap { listOf(AppLauncher.appKey(it), AppLauncher.videoKey(it)) }
 
@@ -30,7 +30,8 @@ class HelperNameTest {
     fun everyNameIsALegalProcessSuffixOfBoundedLength() {
         for (key in keys) {
             val name = AppLauncher.helperName(key)
-            assertTrue(name, Regex("[A-Za-z0-9_]{1,73}").matches(name))
+            assertTrue(name, Regex("[A-Za-z0-9_]+").matches(name))
+            assertTrue(name, name.length <= AppLauncher.NAME_LENGTH + AppLauncher.HASH_LENGTH)
         }
     }
 
@@ -38,6 +39,11 @@ class HelperNameTest {
     @Test
     fun aNameIsTheSameEachTime() {
         assertEquals("launch_com_a_0396d9b3", AppLauncher.helperName("launch:com.a"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun anEmptyKeyHasNoName() {
+        AppLauncher.helperName("")
     }
 
     @Test

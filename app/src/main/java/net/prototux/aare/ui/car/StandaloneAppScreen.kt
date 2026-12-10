@@ -77,7 +77,10 @@ internal fun StandaloneAppScreen(
     resumeAfterDrive: Boolean = false,
     /** The car app this is the screen of, which Back is looked up by: a media app's video is its media app's. */
     appId: String = CarRuntime.standaloneId(packageName),
-    /** Whose helper this screen binds: one per app and role, so a screen that closes never ends another's. */
+    /**
+     * Whose helper this screen binds: one per app and role, so a screen that closes never ends
+     * another's. Must follow from [packageName] alone, which the launcher below is remembered by.
+     */
     helperKey: String = AppLauncher.appKey(packageName),
 ) {
     val context = LocalContext.current

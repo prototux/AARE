@@ -34,7 +34,8 @@ internal class FakeTransport(private val answerOnBind: FakeService? = null, priv
 
 /**
  * Shizuku's user services as a binding sees them: one helper per tag, shared by every bind of that
- * tag, and ended for all of them by the first unbind (as with remove).
+ * tag, and ended for all of them by the first unbind (as with remove), whoever bound it. A model
+ * of Shizuku, not Shizuku: what it really does with a tag is checked on a phone only.
  */
 internal class FakeUserServices {
     private val lock = Any()
@@ -47,15 +48,16 @@ internal class FakeUserServices {
 
     /** A transport for one bind of the helper with [tag]. */
     fun transport(tag: String): HelperTransport<FakeService> = object : HelperTransport<FakeService> {
+        /** Guarded by [lock]. */
         private var sink: HelperTransport.Sink<FakeService>? = null
 
         override fun bind(sink: HelperTransport.Sink<FakeService>) {
             val service = synchronized(lock) {
                 val record = records.getOrPut(tag) { Record(FakeService("$tag#${++started}")) }
                 record.sinks += sink
+                this.sink = sink
                 record.service
             }
-            this.sink = sink
             sink.connected(service)
         }
 
