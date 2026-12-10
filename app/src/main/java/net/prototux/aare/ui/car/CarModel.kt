@@ -1,13 +1,18 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.Settings
 import android.graphics.Bitmap
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
+import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.AareTheme
 
@@ -15,7 +20,7 @@ import net.prototux.aare.ui.theme.AareTheme
  * What kind of app an entry in the launcher is, which decides where its UI goes. [EXIT] has no UI:
  * it hands the screen back to the car's own.
  */
-enum class CarAppKind { NAVIGATION, MEDIA, TEMPLATED, ASSISTANT, MESSAGING, PHONE_SCREEN, BROWSER, CAR_DATA, STANDALONE, PHONE, SETTINGS, NOTIFICATIONS, EXIT }
+enum class CarAppKind { NAVIGATION, MEDIA, TEMPLATED, ASSISTANT, MESSAGING, PHONE_SCREEN, BROWSER, CAR_DATA, VIDEOS, HOME, OBD, STANDALONE, PHONE, SETTINGS, NOTIFICATIONS, EXIT }
 
 /** One launchable app on the car screen. */
 @Stable
@@ -25,6 +30,11 @@ class CarAppEntry(
     val label: String,
     val icon: Bitmap?,
     val kind: CarAppKind,
+    /**
+     * Takes the navigation app's place (rail, dashboard, "navigate to"): a hosted navigation app, or
+     * a phone navigation app launched on the car screen ([CarAppKind.STANDALONE]).
+     */
+    val isNavigation: Boolean = kind == CarAppKind.NAVIGATION,
 )
 
 @Stable
@@ -38,6 +48,10 @@ class NowPlaying(
     val durationMs: Long,
     val updatedAtMs: Long,
 )
+
+/** A track of the playing app's queue, for the dashboard's queue card. */
+@Immutable
+data class QueueTrack(val id: Long, val title: String, val subtitle: String, val current: Boolean)
 
 /** The car UI's navigation: the dashboard, the app grid, or one app full screen. */
 sealed interface CarScreen {
@@ -57,6 +71,10 @@ class CarNotice(
     val timeMs: Long = System.currentTimeMillis(),
     /** A message from a contact: its text is hidden while driving, like in the messaging screens. */
     val message: Boolean = false,
+    /** A tap on it: its app on the car screen, if there is one. */
+    val open: (() -> Unit)? = null,
+    /** The phone notification it came from, so it goes away once read. */
+    val source: String? = null,
 )
 
 /** Head-unit geometry: the drawable area inside the video margins, and the rail side. */
@@ -68,6 +86,9 @@ data class CarGeometry(
     val railStart: Boolean = true,
 )
 
+/** How many notifications the notification centre keeps. */
+internal const val HISTORY_MAX = 30
+
 /**
  * All state the car UI reads. The session and hosts write it from the main thread.
  */
@@ -75,8 +96,19 @@ data class CarGeometry(
 class CarUiState {
     var night by mutableStateOf(true)
     var screen by mutableStateOf<CarScreen>(CarScreen.Dashboard)
+    /**
+     * Every app the car can open, in the user's order: also the built-ins hidden from the app grid,
+     * since the bell, the call card, the rail's phone button and the steering-wheel keys open them
+     * from here. The grids show [launcherApps].
+     */
     val apps = mutableStateListOf<CarAppEntry>()
+    /** Ids of built-in apps (CarRuntime.HIDEABLE_BUILTIN_IDS) the user hid from the app grid only. */
+    var launcherHidden by mutableStateOf<Set<String>>(emptySet())
+    /** What the app grid and launcher list show: [apps] without the ones in [launcherHidden]. */
+    val launcherApps: List<CarAppEntry> get() = apps.withoutLauncherHidden(launcherHidden)
     var nowPlaying by mutableStateOf<NowPlaying?>(null)
+    /** The playing app's queue around the current track; empty when it shares none. */
+    var mediaQueue by mutableStateOf<List<QueueTrack>>(emptyList())
     /** The navigation app whose map is shown on the dashboard. */
     var activeNavAppId by mutableStateOf<String?>(null)
     /** The media app the dashboard's media card controls. */
@@ -87,6 +119,20 @@ class CarUiState {
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
+    private var cleared: List<CarNotice> = emptyList()
+    /** Empties [history] but keeps what it held for [restoreHistory], so "Clear all" can be undone. */
+    fun clearHistory() { if (history.isNotEmpty()) cleared = history.toList(); history.clear() }
+    /** Puts back what [clearHistory] removed, under anything that arrived since; false when there is nothing to restore. */
+    fun restoreHistory(): Boolean {
+        if (cleared.isEmpty()) return false
+        val back = cleared
+        cleared = emptyList()
+        history.addAll(back.filter { old -> history.none { it.key == old.key } })
+        while (history.size > HISTORY_MAX) history.removeAt(history.lastIndex)
+        return true
+    }
+    /** Lets go of what [clearHistory] kept, once the undo is no longer offered. */
+    fun discardCleared() { cleared = emptyList() }
     /** Notifications not seen in the notification centre yet. */
     var unseen by mutableStateOf(0)
     /** The dashboard's wallpaper: a built-in name, or "custom" with [wallpaperImage]. */
@@ -98,14 +144,24 @@ class CarUiState {
     var tripPackage by mutableStateOf<String?>(null)
     /** The weather next to the clock, if known and wanted. */
     var weather by mutableStateOf<Weather?>(null)
-    /** The next calendar event, for the dashboard. */
-    var nextEvent by mutableStateOf<NextEvent?>(null)
+    /** The next calendar events, earliest first (a setting decides how many), for the dashboard. */
+    var nextEvents by mutableStateOf<List<NextEvent>>(emptyList())
     /** The phone call ringing or on, if any. */
     var call by mutableStateOf<CarCall?>(null)
     /** The apps opened last, newest first (ids): the rail shows the recent ones. */
     val recentAppIds = mutableStateListOf<String>()
     /** The voice assistant showing as a bar over the screen (an app entry id), or null. */
     var assistantAppId by mutableStateOf<String?>(null)
+    /** A phone assistant without a car app, opened on the car screen through the launcher (see [assistantAppId]). */
+    var assistantStandalonePkg by mutableStateOf<String?>(null)
+    /** A phone assistant without a car app, opened on the phone, running as a session (its bar), or null. */
+    var phoneAssistant by mutableStateOf<PhoneAssistantShown?>(null)
+    /** How the assistant is stopped (Settings.ASSISTANT_STOP_*). */
+    var assistantStopStyle by mutableStateOf(Settings.ASSISTANT_STOP_VOICE_BUTTON)
+    /** The voice button is a stop button now: the assistant is on, and that's the chosen way to stop it. */
+    val voiceButtonIsStop: Boolean
+        get() = assistantStopStyle == Settings.ASSISTANT_STOP_VOICE_BUTTON &&
+            (listening || assistantAppId != null || assistantStandalonePkg != null || phoneAssistant != null)
     /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
     var phoneGuidance by mutableStateOf<PhoneGuidance?>(null)
     /** Right-hand drive: the rail goes to the right, next to the driver. */
@@ -114,27 +170,86 @@ class CarUiState {
     var driverOnRight by mutableStateOf(false)
     /** The rail stays dark even with day colors (a setting). */
     var darkBar by mutableStateOf(false)
-    /** The rail is normally hidden, with a floating button available to reveal it. */
-    var barHidden by mutableStateOf(false)
-    /** The hidden rail has been revealed for a short time. */
-    var barTemporarilyVisible by mutableStateOf(false)
-    /** Whether overlays should currently leave room for the rail. */
-    val barVisible: Boolean get() = !barHidden || barTemporarilyVisible
+    /** The rail's status widgets, in order (a setting). */
+    var railWidgets by mutableStateOf(RailWidget.DEFAULT)
+    /** The rail's chosen apps, in order (a setting; empty = the rail's built-in set). */
+    var railApps by mutableStateOf<List<String>>(emptyList())
+    /** A narrower rail: smaller icons, tighter spacing (a setting). */
+    var compactRail by mutableStateOf(false)
+    /** The space between the rail's apps in dp (a setting; null = the standard one, [railGapDp]). */
+    var railSpacing by mutableStateOf<Int?>(null)
     /** The dashboard's cards, in order (a setting). */
     var dashboardCards by mutableStateOf(DashCard.DEFAULT)
+    /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
+    var dashboardMapBig by mutableStateOf(false)
+    /** The layouts made in the layout editor, per head unit (a setting). */
+    internal var dashLayouts by mutableStateOf(DashLayoutStore())
+    /** The dashboard uses this car's chosen layout ([dashLayouts]); false: always the automatic one. */
+    var dashboardCustom by mutableStateOf(false)
+
+    /**
+     * Whether the dashboard can show [card]: in the automatic card list, or in this car's chosen layout.
+     * What the car fetches (weather, calendar) follows it, so a card placed only in a layout gets its data.
+     */
+    fun dashboardUses(card: DashCard): Boolean =
+        card in dashboardCards || dashboardCustom && headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.any { it.cardId == card.id } } == true
+    /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
+    var screenWidthDp by mutableStateOf(0)
+    var screenHeightDp by mutableStateOf(0)
+    /** Phone cards on screen now: while there is one, it shows the call instead of the floating strip. */
+    var phoneCardsShown by mutableIntStateOf(0)
+    /** The dashboard shows the layout editor. */
+    var editingLayout by mutableStateOf(false)
+
+    /** The dashboard's layout picker is open (Home on the dashboard), see DashLayoutSwitch. */
+    var layoutPickerOpen by mutableStateOf(false)
+    /** Set by the layout editor while it's open: Back first closes what's open in it (true if it did). */
+    var layoutEditorBack: (() -> Boolean)? = null
     /** The weather next to the clock (a setting; the weather card is one of [dashboardCards]). */
     var weatherInBar by mutableStateOf(true)
+    /** The clock, phone signal and battery the bar shows: not those the car draws itself (and a setting). */
+    var chrome by mutableStateOf(CarChrome.ALL)
     /** The theme (a setting, with the phone's accent colours if asked). */
     var theme by mutableStateOf(AareTheme)
     /** Where things go: a taskbar and dashboard, or a dock and app pages (a setting). */
     var layout by mutableStateOf(CarLayout.TASKBAR)
     /** The rail runs along the bottom instead of a side. */
     var railBottom by mutableStateOf(false)
-    /** The user's raw bar-position setting, used to reset the reveal button when it changes. */
-    var railPosition by mutableStateOf("")
+    /** Split screen is on (a setting): an app can be opened beside the current one. */
+    var splitScreenSetting by mutableStateOf(false)
+    /** The app sharing the screen with the current one, when split; null for one pane. */
+    var secondaryAppId by mutableStateOf<String?>(null)
+    /** The primary pane's share of the content width while split; one of [snapSplitRatio]'s rest points. */
+    var splitRatio by mutableStateOf(0.5f)
+    /** Which pane the rotary/D-pad knob is in, while split: where a physical back key applies. */
+    var focusedPane by mutableStateOf(CarPane.PRIMARY)
+    /** Smart-home buttons and values (the phone's "Home actions"), for the Home card and app. */
+    var home by mutableStateOf(HomeUi())
+    /** Font-scale multiplier for the car screen's text (a setting). Independent of [controlScale]. */
+    var textScale by mutableStateOf(1f)
+    /** Multiplier for [net.prototux.aare.ui.theme.CarDimens] (touch targets, icons…) (a setting). */
+    var controlScale by mutableStateOf(1f)
 
     fun app(id: String?): CarAppEntry? = apps.firstOrNull { it.id == id }
 }
+
+/** The smart-home buttons and values the car shows. */
+@Immutable
+data class HomeUi(val buttons: List<HomeButton> = emptyList(), val tiles: List<HomeTileUi> = emptyList()) {
+    val isEmpty: Boolean get() = buttons.isEmpty() && tiles.isEmpty()
+}
+
+/** One action's button: [confirm] asks first; [running] while it is being sent. */
+@Immutable
+data class HomeButton(val id: String, val label: String, val confirm: Boolean, val onCard: Boolean, val running: Boolean)
+
+/** One value: [value] null while unknown; [failed] when the last update didn't work. */
+@Immutable
+data class HomeTileUi(val id: String, val label: String, val value: String?, val unit: String, val failed: Boolean)
+
+/** These apps without the [hidden] ones, for the app grid: everything else still reaches them. */
+internal fun List<CarAppEntry>.withoutLauncherHidden(hidden: Set<String>): List<CarAppEntry> =
+    if (hidden.isEmpty()) this else filter { it.id !in hidden }
 
 /** A phone call, ringing or on, for the car's call card. */
 @Stable
@@ -154,4 +269,43 @@ interface CarActions {
     fun endCall()
     /** Navigate to a place (an address or a name) in the car's navigation app. */
     fun navigateTo(place: String)
+    /** Opens [app] beside the current one (a long-press in the rail): only for [canOpenBeside] kinds. */
+    fun openBeside(app: CarAppEntry)
+    /** Closes the second pane; the current app stays, full screen. */
+    fun closeSplit()
+    /** The divider was released at this raw ratio (0..1 of the primary pane's share): snaps it, or
+     * closes whichever pane the drag reached the edge of. */
+    fun commitSplitRatio(raw: Float)
+    /** The rotary/D-pad knob (or a tap) moved into this pane. */
+    fun focusPane(pane: CarPane)
+    /** Send a home action (its confirmation, if it has one, was already asked). */
+    fun runHomeAction(id: String)
+    /** Save the dashboard layouts (the layout editor, and the dashboard's size for the phone's editor). */
+    fun saveDashLayouts(json: String) {}
+    /** Shows saved layout [layoutId] on the dashboard, or the automatic one for null. */
+    fun switchDashLayout(layoutId: String?) {}
+    /** Play this track of [CarUiState.mediaQueue]. */
+    fun mediaSkipTo(track: QueueTrack) {}
+    /** Opens [app] (the music player) with the full-screen visualizer over it, where that's allowed; else just the player. */
+    fun openVisualizer(app: CarAppEntry) = openApp(app)
 }
+
+/** The app a message from [packageName] opens: its conversations where the car screen has them, else any app of it. */
+fun messageApp(apps: List<CarAppEntry>, packageName: String): CarAppEntry? =
+    apps.filter { it.packageName == packageName }.let { own -> own.firstOrNull { it.kind == CarAppKind.MESSAGING } ?: own.firstOrNull() }
+
+/** The standard space between the rail's apps, in dp: tighter on a [compact] rail, wider on a [bottom] bar. */
+fun railGapDp(compact: Boolean, bottom: Boolean): Int = (if (compact) 6 else 8) + (if (bottom) 4 else 0)
+
+/** The dashboard shows a layout that hides the app rail ([NamedDashLayout.hideRail]); only the Taskbar shell has a rail, and it also needs a knob or non-touch screen. */
+internal val CarUiState.layoutHidesRail: Boolean
+    get() = layout == CarLayout.TASKBAR && dashboardCustom && !editingLayout && screen == CarScreen.Dashboard &&
+        headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.hideRail } == true
+
+/** Whether the app rail is hidden: only when the layout asks for it AND keys stand in for it (no touchscreen, or a knob seen turning). */
+internal fun railHiddenForLayout(layoutHidesRail: Boolean, touchscreen: Boolean, rotary: Boolean): Boolean =
+    layoutHidesRail && (!touchscreen || rotary)
+
+/** The saved-layout key of the car connected now, or null before the car's name and screen size are known. */
+internal val CarUiState.headUnitKey: HeadUnitKey?
+    get() = if (headUnitName.isNotBlank() && screenWidthDp > 0 && screenHeightDp > 0) HeadUnitKey(headUnitName, screenWidthDp, screenHeightDp) else null

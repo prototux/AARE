@@ -1,6 +1,8 @@
 package net.prototux.aare.ui.car
 
 import android.graphics.SurfaceTexture
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -11,13 +13,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,88 +34,104 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import net.prototux.aare.R
+import net.prototux.aare.host.Assistants
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.launch.LaunchEffect
+import net.prototux.aare.launch.LaunchEvent
+import net.prototux.aare.launch.LaunchModel
+import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.media.Placeholder
+import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.withContext
 
 /**
  * Hosts an ordinary phone app on the car screen (NewPipe, an emulator, a browser app…). A
  * [TextureView] gives its surface to the privileged [AppLauncher], which puts a virtual display
  * there, launches [packageName] on it, and receives the car's touches we forward.
  *
- * Not an Android Auto app, so — like the phone-screen mirror — it is paused while driving. The
- * privileged core is device-tested; here it just wires the surface, touches and lifecycle.
+ * Not an Android Auto app, so — like the phone-screen mirror — it is paused while driving unless
+ * its driving rule says otherwise: the caller decides, through [driving] (false for a navigation
+ * app) and [audioOnly]. The privileged core is device-tested; here it just wires the surface,
+ * touches, places to open and lifecycle.
  */
 @Composable
-internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageName: String, modifier: Modifier) {
+internal fun StandaloneAppScreen(
+    runtime: CarRuntime,
+    driving: Boolean,
+    packageName: String,
+    modifier: Modifier,
+    /** While [driving], the app keeps playing under the card ("audio only"), rather than being paused. */
+    audioOnly: Boolean = false,
+    /** Handles the car's Back instead of the launched app (true if handled), e.g. to close a media app's video. */
+    onBack: (() -> Boolean)? = null,
+    /**
+     * After a drive, hand the app (still running on its display) the new surface instead of
+     * relaunching it: for a media app's video, where a relaunch would end playback. Other launched
+     * apps keep the relaunch they always had on parking again ("audio only" ones resume too, see below).
+     */
+    resumeAfterDrive: Boolean = false,
+    /** The car app this is the screen of, which Back is looked up by: a media app's video is its media app's. */
+    appId: String = CarRuntime.standaloneId(packageName),
+) {
     val context = LocalContext.current
-    val launcher = remember(packageName) { AppLauncher(context) }
-    var started by remember(packageName) { mutableStateOf(false) }
+    val model = remember(packageName) { LaunchModel() }
+    // The helper died under the app: its display is gone, so the screen says so rather than show a
+    // frozen picture. A new surface (parking again, reopening) connects a new helper.
+    val launcher = remember(packageName) {
+        AppLauncher(context) { Handler(Looper.getMainLooper()).post { model.send(LaunchEvent.HelperDied) } }
+    }
+    val started = model.started
 
+    val backOverride by rememberUpdatedState(onBack)
     DisposableEffect(packageName) {
-        // Hardware / head-unit Back goes to the launched app.
+        // Hardware / head-unit Back goes to the launched app, unless the caller takes it.
         val back: () -> Boolean = {
-            val t = android.os.SystemClock.uptimeMillis()
-            launcher.key(t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
-            launcher.key(t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)
-            launcher.connected
+            backOverride?.invoke() ?: run {
+                val t = android.os.SystemClock.uptimeMillis()
+                launcher.key(t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
+                launcher.key(t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)
+                launcher.connected
+            }
         }
-        runtime.screenBack = back
+        runtime.registerScreenBack(appId, back)
         onDispose {
-            if (runtime.screenBack === back) runtime.screenBack = null
-            launcher.release()
+            runtime.unregisterScreenBack(appId, back)
+            // A place that never made it (no launcher) mustn't come back on the next, unrelated open.
+            runtime.standaloneViews.remove(packageName)
+            if (LaunchEffect.Release in model.send(LaunchEvent.Disposed)) launcher.release()
+        }
+    }
+
+    // A destination for a navigation app ("navigate to"), opened on its display once that is up.
+    // (The model answers from "started" as it is when the effect runs, not as it was composed:
+    // they differ only when the helper dies in between, and then nothing is sent to it.)
+    val pendingView = runtime.standaloneViews[packageName]
+    LaunchedEffect(started, pendingView) {
+        for (effect in model.send(LaunchEvent.PendingDestination(pendingView))) if (effect is LaunchEffect.View) {
+            runtime.standaloneViews.remove(packageName)
+            withContext(Dispatchers.IO) { launcher.view(effect.uri, packageName) }
+        }
+    }
+
+    // An app allowed while driving (a navigation app) stays on its display: its keyboard goes back
+    // to the phone once driving starts, and to the car screen when parked again.
+    val restricted = runtime.ui.drivingRestricted
+    LaunchedEffect(started, restricted) {
+        for (effect in model.send(LaunchEvent.DrivingRestricted(restricted))) if (effect is LaunchEffect.KeyboardInCar) {
+            withContext(Dispatchers.IO) { launcher.keyboardInCar(effect.inCar) }
         }
     }
 
     Box(modifier.background(Color.Black)) {
         if (!driving) {
-            androidx.compose.ui.viewinterop.AndroidView(
-                factory = { ctx ->
-                    TextureView(ctx).apply {
-                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                                val surface = Surface(st)
-                                // connect() blocks (binds Shizuku / spawns su), so do it off the main thread.
-                                Thread {
-                                    if (launcher.connect()) {
-                                        val id = launcher.start(
-                                            surface, w, h, runtime.densityDpi, packageName,
-                                            runtime.settings.standaloneKeepScreenAwake,
-                                        )
-                                        started = id >= 0
-                                    }
-                                }.apply { isDaemon = true }.start()
-                            }
-                            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                                launcher.resize(Surface(st), w, h, runtime.densityDpi)
-                            }
-                            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = true
-                            override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            // Forward the car's touches to the launched app's display (single pointer for now).
-            Box(Modifier.fillMaxSize().pointerInput(packageName) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val t0 = down.uptimeMillis
-                    launcher.touch(t0, t0, MotionEvent.ACTION_DOWN, down.position.x, down.position.y, 0)
-                    down.consume()
-                    while (true) {
-                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (change.pressed) {
-                            launcher.touch(t0, change.uptimeMillis, MotionEvent.ACTION_MOVE, change.position.x, change.position.y, 0)
-                        } else {
-                            launcher.touch(t0, change.uptimeMillis, MotionEvent.ACTION_UP, change.position.x, change.position.y, 0)
-                            change.consume()
-                            break
-                        }
-                        change.consume()
-                    }
-                }
-            })
+            // On a car with a knob and no touch, a cursor stands in for the finger.
+            CursorPane(Modifier.fillMaxSize()) {
+                LaunchedAppSurface(model, launcher, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
+                    start = { surface, w, h -> launcher.keyboardInCar(!runtime.ui.drivingRestricted); launcher.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
+                    resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
+            }
             // A quiet reminder that this isn't an Android Auto app.
             Text(
                 stringResource(R.string.standalone_not_native),
@@ -121,9 +140,119 @@ internal fun StandaloneAppScreen(runtime: CarRuntime, driving: Boolean, packageN
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 3.dp),
             )
-            if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
+            when (model.phase) {
+                LaunchPhase.DIED -> {
+                    val label = remember(packageName) { Assistants.label(context, packageName) ?: packageName }
+                    Placeholder(stringResource(R.string.carapp_error_stopped, label), loading = false)
+                }
+                LaunchPhase.STARTING -> Placeholder(stringResource(R.string.standalone_starting), loading = true)
+                LaunchPhase.STARTED -> Unit
+            }
         } else {
-            Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)
+            if (audioOnly) Placeholder(stringResource(R.string.standalone_audio_only_driving), loading = false, icon = Icons.Rounded.Headphones)
+            else Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)
         }
     }
+}
+
+/**
+ * A launched app's picture and touches: a [TextureView] whose surface [start] hands to [launcher]
+ * (after connecting it, which blocks, so off the main thread), and the car's touches forwarded to
+ * the app's display. [model] decides each step; [onStarted] gets whether it started, on the main
+ * thread.
+ *
+ * The connection can finish after this left the screen (the app closed, or driving began), and
+ * after its owner released [launcher]: then nothing is started, or what was started is released
+ * again, and [onStarted] isn't called.
+ */
+@Composable
+internal fun LaunchedAppSurface(
+    model: LaunchModel,
+    launcher: AppLauncher,
+    packageName: String,
+    /** The car screen's density, for the display. */
+    dpi: Int,
+    modifier: Modifier,
+    /** Creates the display into the surface (width, height) and launches the app: its id, or -1. */
+    start: (Surface, Int, Int) -> Int,
+    onStarted: (Boolean) -> Unit = {},
+    /** Hand a new surface to the app already running on its display instead of starting it again. */
+    resumeAfterDrive: Boolean = false,
+    audioOnly: Boolean = false,
+) {
+    // This surface's number: what a view that outlived it sends still belongs to it, not to the next.
+    val number = remember(model) { AtomicInteger() }
+    DisposableEffect(model) {
+        number.set(model.show())
+        onDispose { model.send(LaunchEvent.SurfaceGone) }
+    }
+    val latestStart by rememberUpdatedState(start)
+    val latestOnStarted by rememberUpdatedState(onStarted)
+    val latestDpi by rememberUpdatedState(dpi)
+    val latestResumeAfterDrive by rememberUpdatedState(resumeAfterDrive)
+    val latestAudioOnly by rememberUpdatedState(audioOnly)
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        val surface = Surface(st)
+                        for (effect in model.send(LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly))) when (effect) {
+                            LaunchEffect.Resize -> launcher.resize(surface, w, h, latestDpi)
+                            is LaunchEffect.SpawnWorker -> Thread {
+                                onWorker(model.send(LaunchEvent.WorkerStarted(effect.surface)), surface, w, h)
+                            }.apply { isDaemon = true }.start()
+                            else -> Unit
+                        }
+                    }
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                        if (LaunchEffect.Resize in model.send(LaunchEvent.SurfaceResized)) launcher.resize(Surface(st), w, h, latestDpi)
+                    }
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                        model.send(LaunchEvent.SurfaceDestroyed)
+                        return true
+                    }
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+
+                    /** Connects and starts as [model] says, each answer bringing the next step. Worker thread. */
+                    private fun onWorker(effects: List<LaunchEffect>, surface: Surface, w: Int, h: Int) {
+                        for (effect in effects) when (effect) {
+                            is LaunchEffect.Connect ->
+                                onWorker(model.send(LaunchEvent.ConnectResult(effect.surface, launcher.connect())), surface, w, h)
+                            is LaunchEffect.Start ->
+                                onWorker(model.send(LaunchEvent.StartResult(effect.surface, latestStart(surface, w, h))), surface, w, h)
+                            LaunchEffect.Release -> launcher.release()
+                            is LaunchEffect.Report -> Handler(Looper.getMainLooper()).post {
+                                for (told in model.send(LaunchEvent.StartReported(effect.surface, effect.id))) {
+                                    if (told is LaunchEffect.Result) latestOnStarted(told.started)
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        },
+        modifier = modifier,
+    )
+    // Forward the car's touches to the launched app's display (single pointer for now).
+    Box(modifier.pointerInput(packageName) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val t0 = down.uptimeMillis
+            launcher.touch(t0, t0, MotionEvent.ACTION_DOWN, down.position.x, down.position.y, 0)
+            down.consume()
+            while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (change.pressed) {
+                    launcher.touch(t0, change.uptimeMillis, MotionEvent.ACTION_MOVE, change.position.x, change.position.y, 0)
+                } else {
+                    launcher.touch(t0, change.uptimeMillis, MotionEvent.ACTION_UP, change.position.x, change.position.y, 0)
+                    change.consume()
+                    break
+                }
+                change.consume()
+            }
+        }
+    })
 }

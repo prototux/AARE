@@ -20,6 +20,7 @@ import net.prototux.aare.aap.wireless.JoinResult
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.aap.wireless.WifiSecurity
 import net.prototux.aare.aap.wireless.WppStatus
+import net.prototux.aare.devlog.DevLog
 import java.net.Inet4Address
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -42,6 +43,8 @@ internal class HeadUnitNetwork(
     /** How long the request may take, user approval included. */
     private val timeoutMs: Long,
     private val matchBssid: Boolean = true,
+    /** Called right before the network request; the handle it returns is closed (in a finally) once the request is answered. */
+    private val preApprove: ((WifiCredentials) -> AutoCloseable?)? = null,
 ) {
     private val context = context.applicationContext
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -59,6 +62,38 @@ internal class HeadUnitNetwork(
     @Volatile private var pending: CompletableFuture<JoinResult>? = null
     @Volatile private var released = false
 
+    /**
+     * Held while on the head unit's network: asks Android to keep the Wi-Fi radio out of power
+     * save. Without it the phone drops into power save as the screen turns off or on (lock and
+     * unlock), and for about a second audio and video to the car stall (2026-11-21 car logs).
+     * Low latency is the mode that works on Android 14+ (high perf is ignored there), but Android
+     * honours it only while the app counts as in the foreground; high perf covers older phones.
+     */
+    private val radioLocks = listOfNotNull(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) lock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "low latency") else null,
+        @Suppress("DEPRECATION") lock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "high perf"),
+    )
+
+    private fun lock(mode: Int, name: String): Pair<WifiManager.WifiLock, String>? =
+        runCatching { wifi?.createWifiLock(mode, "AARE:car")?.apply { setReferenceCounted(false) } }
+            .getOrNull()?.let { it to name }
+
+    // Synchronized: a release racing a join must not leave a lock held.
+    @Synchronized
+    private fun holdRadio() {
+        // Joined can be reported twice (an existing network, then its callback): once is enough.
+        if (released || radioLocks.isNotEmpty() && radioLocks.all { it.first.isHeld }) return
+        val held = radioLocks.mapNotNull { (lock, name) ->
+            runCatching { lock.acquire() }.fold({ name }, { e -> log.w("wireless: Wi-Fi $name lock refused: ${e.message}"); null })
+        }
+        log.i("wireless: holding Wi-Fi out of power save (${held.ifEmpty { listOf("no lock") }.joinToString()})")
+    }
+
+    @Synchronized
+    private fun letRadioGo() {
+        radioLocks.forEach { (lock, _) -> runCatching { if (lock.isHeld) lock.release() } }
+    }
+
     /** Blocks until the phone has an IPv4 address on the head unit's network, or fails. */
     fun join(credentials: WifiCredentials): JoinResult {
         if (released) return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled")
@@ -67,6 +102,7 @@ internal class HeadUnitNetwork(
             return JoinResult.Failed(WppStatus.PHONE_WIFI_DISABLED, "Wi-Fi is turned off on the phone")
         }
         ssid = credentials.ssid
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) DevLog.learn(credentials.ssid)
         findExisting(credentials)?.let { return it }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return joinLegacy(credentials)
 
@@ -84,7 +120,7 @@ internal class HeadUnitNetwork(
         pending = result
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(n: Network) {
-                log.i("wireless: \"${credentials.ssid}\" available as $n")
+                log.i("wireless: the car's Wi-Fi available as $n")
                 network = n
                 connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
             }
@@ -102,7 +138,7 @@ internal class HeadUnitNetwork(
 
             override fun onLost(n: Network) {
                 if (n != network) return
-                log.w("wireless: lost the head unit's network \"${credentials.ssid}\"")
+                log.w("wireless: lost the head unit's network")
                 if (!result.isDone) {
                     network = null
                 } else {
@@ -111,22 +147,29 @@ internal class HeadUnitNetwork(
             }
         }
         callback = cb
-        log.i("wireless: requesting network \"${credentials.ssid}\" (${credentials.security}); Android may ask the user to approve")
-        connectivity.requestNetwork(request, cb, timeoutMs.toInt())
-        if (released) { // raced with release()
-            runCatching { connectivity.unregisterNetworkCallback(cb) }
-            return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled")
-        }
-        return try {
-            result.get(timeoutMs + 5_000, TimeUnit.MILLISECONDS)
-        } catch (e: TimeoutException) {
-            JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "no address on \"${credentials.ssid}\" after ${timeoutMs / 1000} s")
+        val approval = preApprove?.let { runCatching { it(credentials) }.onFailure { e -> log.w("wireless: pre-approval failed", e) }.getOrNull() }
+        try {
+            log.i("wireless: requesting the car's Wi-Fi (${credentials.security}); Android may ask the user to approve")
+            connectivity.requestNetwork(request, cb, timeoutMs.toInt())
+            if (released) { // raced with release()
+                runCatching { connectivity.unregisterNetworkCallback(cb) }
+                return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled")
+            }
+            return try {
+                result.get(timeoutMs + 5_000, TimeUnit.MILLISECONDS)
+            } catch (e: TimeoutException) {
+                JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "no address on \"${credentials.ssid}\" after ${timeoutMs / 1000} s")
+            }
+        } finally {
+            // The approval covers every AARE request while it is on: only this join needed it.
+            approval?.let { runCatching { it.close() } }
         }
     }
 
     /** Drops the network request (Android then disconnects from the head unit). Idempotent. */
     fun release() {
         released = true
+        letRadioGo()
         pending?.complete(JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "cancelled"))
         callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         callback = null
@@ -166,7 +209,7 @@ internal class HeadUnitNetwork(
         val id = wm.addNetwork(conf)
         if (id == -1) return JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "Android refused to add \"${c.ssid}\"")
         legacyNetworkId = id
-        log.i("wireless: joining \"${c.ssid}\" (Android 8/9)")
+        log.i("wireless: joining the car's Wi-Fi (Android 8/9)")
 
         val result = CompletableFuture<JoinResult>()
         pending = result
@@ -191,7 +234,7 @@ internal class HeadUnitNetwork(
 
             override fun onLost(n: Network) {
                 if (n != network) return
-                log.w("wireless: lost the head unit's network \"${c.ssid}\"")
+                log.w("wireless: lost the head unit's network")
                 if (result.isDone) onLost?.invoke() else network = null
             }
         }
@@ -266,7 +309,7 @@ internal class HeadUnitNetwork(
             return null
         }
         // Keep the listen callback for the session: it reports when that network goes away.
-        log.i("wireless: already connected to \"$ssid\", using that network")
+        log.i("wireless: already connected to the car's Wi-Fi, using that network")
         network = n
         callback = cb
         return joined(lp)
@@ -274,11 +317,12 @@ internal class HeadUnitNetwork(
 
     private fun onExistingLost(n: Network, found: CompletableFuture<Network>) {
         if (n != network || !found.isDone) return
-        log.w("wireless: lost the head unit's network \"$ssid\"")
+        log.w("wireless: lost the head unit's network")
         onLost?.invoke()
     }
 
     private fun joined(lp: LinkProperties): JoinResult.Joined {
+        holdRadio()
         val gateway = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
             ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) lp.dhcpServerAddress else null
         return JoinResult.Joined(localAddress = ipv4(lp)?.hostAddress, gateway = gateway?.hostAddress)
