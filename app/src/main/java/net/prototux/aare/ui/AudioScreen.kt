@@ -64,18 +64,21 @@ import net.prototux.aare.audio.CaptureStatus.State
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.root.Root
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.tts.VoiceEngines
 import rikka.shizuku.Shizuku
 
 /**
  * The car audio page (the design chosen in docs/decisions.md): what you hear in the car and through
  * which method, the method selector, the methods in the order AARE tries them, why the others aren't
- * used, then the car microphone and the sound settings. Everything comes from CaptureStatus.
+ * used, navigation voice, then the car microphone and the sound settings. Everything comes from
+ * CaptureStatus.
  */
 @Composable
 internal fun AudioSettings(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, openVisuals: () -> Unit) {
     val ctx = LocalContext.current
     val live by CaptureStatus.live.collectAsState()
     var forced by remember { mutableStateOf(settings.forcedCaptureMethod) }
+    var voiceEnabled by remember { mutableStateOf(settings.carVoice) }
     var mutePhone by remember { mutableStateOf(settings.mutePhoneWhileCapturing) }
     var keepNotifications by remember { mutableStateOf(settings.keepNotificationsWhileCapturing) }
     var captureDetails by remember { mutableStateOf(false) }
@@ -87,6 +90,9 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
     // Shizuku's answer to the permission request (and Shizuku starting or stopping) arrives here.
     val privileged = rememberPrivileged()
     @Suppress("UNUSED_EXPRESSION") refresh
+    val voiceDefault = VoiceEngines.aareIsDefault(ctx)
+    val voiceSpeaker = VoiceEngines.delegate(ctx, settings.voiceEngine)
+    val voiceReady = voiceEnabled && voiceDefault && voiceSpeaker != null
     val setup = CaptureMethods.setup(ctx, state.audioCapture, privileged)
     val report = CaptureStatus.report(setup, live, settings.captureRefusals, forced)
     // The system app (Magisk module) is on its way out: shown only where it is installed.
@@ -107,7 +113,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         captureInfo = { captureDetails = true },
     )
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        StatusCard(report, mutePhone = mutePhone)
+        StatusCard(report, voiceReady = voiceReady, mutePhone = mutePhone)
         Section(stringResource(R.string.audio_how_title)) {
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Rounded.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
@@ -140,6 +146,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
                 Text(stringResource(b), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        CarVoiceSection(voiceEnabled, { voiceEnabled = it; settings.carVoice = it }, voiceDefault, voiceSpeaker)
         CarMicSection(settings)
         SoundSection(
             settings = settings,
@@ -175,7 +182,7 @@ private fun PlaybackCaptureDetails(onDismiss: () -> Unit) {
 
 /** What you hear in the car: three plain answers, then the method in use. */
 @Composable
-private fun StatusCard(report: CaptureStatus.Report, mutePhone: Boolean) {
+private fun StatusCard(report: CaptureStatus.Report, voiceReady: Boolean, mutePhone: Boolean) {
     val active = report.active
     val ok = active != null
     val bg = if (ok) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
@@ -188,9 +195,16 @@ private fun StatusCard(report: CaptureStatus.Report, mutePhone: Boolean) {
         val mixed = active == CaptureMethod.SHIZUKU
         val capture = active == CaptureMethod.PLAYBACK_CAPTURE
         Answer(stringResource(R.string.audio_status_working), if (ok) Mark.YES else Mark.NO, null, fg)
-        Answer(stringResource(R.string.audio_status_apart), if (split) Mark.YES else if (mixed) Mark.PARTLY else Mark.NO,
+        Answer(
+            stringResource(R.string.audio_status_apart),
+            when {
+                split -> Mark.YES
+                mixed || (capture && voiceReady) -> Mark.PARTLY
+                else -> Mark.NO
+            },
             when {
                 mixed -> stringResource(R.string.audio_status_apart_mixed)
+                capture && voiceReady -> stringResource(R.string.audio_status_apart_voice)
                 capture -> stringResource(R.string.audio_status_apart_none)
                 else -> null
             }, fg)
@@ -296,6 +310,38 @@ private fun WhyNotRow(e: CaptureStatus.Entry, act: Actions, offerCapture: Boolea
             }
             action?.let { (label, run) -> OutlinedButton(onClick = run, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(label)) } }
         }
+    }
+}
+
+/**
+ * Navigation voice through AARE's voice engine: whether it's on, whether AARE is the phone's voice
+ * engine (the one step only the user can do, in the system settings), and which engine speaks.
+ */
+@Composable
+private fun CarVoiceSection(
+    enabled: Boolean,
+    onEnabled: (Boolean) -> Unit,
+    isDefault: Boolean,
+    speaker: VoiceEngines.Engine?,
+) {
+    val ctx = LocalContext.current
+    Section(stringResource(R.string.voice_section_title)) {
+        Toggle(stringResource(R.string.voice_toggle_title), stringResource(R.string.voice_toggle_subtitle), enabled, onEnabled)
+        if (!enabled) return@Section
+        Spacer(Modifier.height(4.dp))
+        Check(
+            stringResource(R.string.voice_default_title),
+            if (isDefault) stringResource(R.string.voice_default_ready) else stringResource(R.string.voice_default_not_ready),
+            isDefault,
+        ) {
+            runCatching { ctx.startActivity(VoiceEngines.settingsIntent()) }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            speaker?.let { stringResource(R.string.voice_speaks_with, it.label) } ?: stringResource(R.string.voice_no_engine),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (speaker == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
