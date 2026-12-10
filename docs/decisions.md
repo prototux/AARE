@@ -1510,5 +1510,9 @@ handles them; **nothing changes for any other car**:
   Bluetooth address, so who they are was never kept and the quirk could not apply before their
   next session. Every other car is still kept only by the address it announces, because the
   wireless address can be an adapter passing a head unit's identity through.
+- **Stop reconnecting once the screen is switched off.** These screens keep Bluetooth up while
+  they're on, so during a reconnect series a Bluetooth drop also cancels the attempt under way, and
+  no attempt starts while the screen has no Bluetooth link (`reconnectEndsWithoutBluetooth`, using
+  `WirelessConnector.isConnected`). Other cars and adapters are reconnected as before.
 - Rejected (from the first version of the pull request): a 15 s Bluetooth timeout and ending a
   reconnect on any Bluetooth drop for every car; both could break adapters that work today.

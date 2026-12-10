@@ -429,11 +429,8 @@ class ProjectionService : Service() {
                 updateNotification(status)
                 delay(wait)
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
-                // A changingWifi screen keeps its Bluetooth up while it's on: with none, it was switched
-                // off (the disconnect may have come before the watch started), and an attempt would
-                // only go through its Bluetooth timeouts. Other cars and adapters may drop Bluetooth
-                // once Wi-Fi is up and still reconnect, so they're dialled as before.
-                if (session == null && changingWifi(address) && !carBluetoothConnected(address)) {
+                // The disconnect may have come before the watch started: look at the link itself.
+                if (session == null && reconnectEndsWithoutBluetooth(changingWifi(address)) { carBluetoothConnected(address) }) {
                     endReconnecting("the car's Bluetooth is not connected"); return@launch
                 }
                 if (session == null) {
@@ -1269,3 +1266,13 @@ internal fun wirelessCarNotReady(e: Throwable, changingWifi: Boolean): Boolean =
  */
 internal fun wirelessRetryBudget(changingWifi: Boolean, bluetoothConnected: () -> Boolean): Int =
     if (changingWifi && bluetoothConnected()) ProjectionService.WIRELESS_RETRIES_WHILE_CONNECTED else ProjectionService.WIRELESS_RETRIES
+
+/**
+ * Whether a reconnect series ends before its next attempt because the car has no Bluetooth link.
+ * Only for a `changingWifi` screen, which keeps Bluetooth up while it's on: with none it was
+ * switched off, and an attempt would only go through its Bluetooth timeouts. Other cars and
+ * adapters may drop Bluetooth once Wi-Fi is up and still reconnect, so [bluetoothConnected] isn't
+ * even asked for them and they're dialled as before.
+ */
+internal fun reconnectEndsWithoutBluetooth(changingWifi: Boolean, bluetoothConnected: () -> Boolean): Boolean =
+    changingWifi && !bluetoothConnected()
