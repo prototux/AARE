@@ -852,6 +852,35 @@ brings the bar back over the content for 4 s.
 - **Backed up:** `hide_bar`, `bar_button_x` and `bar_button_y` are cosmetic, so they move with a
   settings file like the other screen settings.
 
+## The car's position on the phone: the providers belong to the process
+
+`car/PhoneLocationFeed.kt` kept the set of test providers it had added per feed, so per session.
+When an old session's teardown ran after a newer session's feed had started, its `close()`
+removed the providers the newer one fed, and every later fix of that drive was refused: the
+phone's apps were back on the phone's own position.
+
+- **`car/PhoneLocationOwner.kt`** (pure, JVM-tested): the providers that are on are kept once for
+  the process in an `OwnedSlot`, owned by the feed that added them last. A feed's `stop()` or
+  `close()` removes them only while it is that owner; the last owner's removes them as before.
+- **With one session at a time nothing changes**: the same calls to the location service, in the
+  same order, on the same threads (`PhoneLocationOwnerTest` pins them). Also kept: a new feed
+  adds the providers itself at its first fix although the old one has them on, an old session's
+  late fixes are still set while both run, and a `stop()` forgets a refusal.
+- **A new feed takes over what is on**, also a provider only the old feed could add, so its end
+  removes every one of them. A new feed that is refused takes nothing: the old one still removes.
+- **One lock for all feeds** (the owner) instead of one per feed: two sessions' threads meet here.
+- **`TestProviders`** (add and enable, set a location, remove) is all the model sees of the
+  location service. The real one, `LocationManagerProviders`, is a thin wrapper that only runs
+  on a device: **not covered by the JVM tests, and the overlap itself is unverified on a car**.
+- **The clean-up at service start is unchanged** (`PhoneLocationFeed.recover`): it removes every
+  provider once when AARE is the mock location app. It has no marker of its own, unlike the
+  full-volume one: removing a provider that is not on is refused and ignored.
+- The teardown order of `CarSession` is unchanged.
+- **Known gap**, pinned in `PhoneLocationOwnerTest`: a replaced session that stops sharing and
+  shares again before its teardown takes the providers back, and its end removes them although
+  the new session still feeds (the same shape as the full-volume marker's gap).
+- Not done here: moving `OwnedSlot` to a neutral package now that it has a third user.
+
 ## Split screen: which app can take the second pane
 
 `CarAppConnection.surfaceAvailable` only ever has one surface owner per connection (an onSurfaceDestroyed before a new onSurfaceAvailable), and an app is never in both panes, so two *different* hosted Car App Library apps (two `CarAppConnection`s, two bound services, two surfaces) run side by side without sharing anything.

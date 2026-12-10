@@ -5,7 +5,7 @@ package net.prototux.aare.car
  * connected and clears when it ends goes through one: a session that ends late, after a newer
  * one already set its own value, clears nothing. Owners are compared by identity.
  *
- * No lock of its own: its users (CaptureStatus, FullVolumeMarker) call it under theirs.
+ * No lock of its own: its users (CaptureStatus, FullVolumeMarker, PhoneLocationOwner) call it under theirs.
  */
 internal class OwnedSlot<T : Any> {
     private var owner: Any? = null
