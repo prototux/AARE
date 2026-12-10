@@ -271,20 +271,25 @@ class CarAppConnection(
 
     // ------------------------------------------------------------------ surface (main thread)
 
+    /** onSurfaceDestroyed went out for the current surface when the app was hidden (main thread). */
+    private var surfaceGoneSent = false
+
     fun surfaceAvailable(owner: Any, s: Surface, width: Int, height: Int, dpi: Int) {
+        // Hidden and told its surface is gone: keep the new one for when it's shown (applyVisibility).
+        val hiddenGone = surfaceGoneSent
         surfaceOwner?.takeIf { it !== owner }?.let { surfaceDestroyed(it) }
         // The same surface at a new size (the map area resized: a card opened, the dashboard's map
         // card going full screen). Apps that render through a VirtualDisplay of their own size it
         // once, when the surface comes, and never follow a second onSurfaceAvailable: their map
         // froze. Telling them the old surface is gone first makes them build it afresh.
         val previous = surface
-        if (surfaceOwner === owner && previous != null &&
+        if (surfaceOwner === owner && previous != null && !surfaceGoneSent &&
             (previous.width != width || previous.height != height || previous.dpi != dpi)) {
             surfaceCallback?.let { cb -> call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(previous), it) } }
         }
         surfaceOwner = owner
         surface = SurfaceContainer(s, width, height, dpi)
-        sendSurface()
+        if (hiddenGone) surfaceGoneSent = true else sendSurface()
         // Once the size settles (a divider dragged sends many): a split pane resized live would restart it at every step.
         if (TemplateQuirks.mapSizedOnce(info.packageName)) {
             main.removeCallbacks(restartForSize)
@@ -315,8 +320,11 @@ class CarAppConnection(
         val container = surface
         surfaceOwner = null
         surface = null
+        val alreadyGone = surfaceGoneSent
+        surfaceGoneSent = false
         val cb = surfaceCallback ?: return
-        if (container == null) return
+        // The app was told when it was hidden: not a second time for the same surface.
+        if (container == null || alreadyGone) return
         // The surface goes once this returns: wait for the app to have let go of it. An app still
         // drawing on it then (Blitzer.de, its render thread) aborts with "no surface".
         val answered = java.util.concurrent.CountDownLatch(1)
@@ -347,6 +355,7 @@ class CarAppConnection(
         val cb = surfaceCallback ?: return
         val container = surface ?: return
         call("onSurfaceAvailable") { cb.onSurfaceAvailable(Bundleable.create(container), it) }
+        surfaceGoneSent = false
         if (sessionSurfaceSize == null) sessionSurfaceSize = SurfaceSize(container.width, container.height, container.dpi)
         visibleArea?.let { r -> call("onVisibleAreaChanged") { cb.onVisibleAreaChanged(r, it) } }
         stableArea?.let { r -> call("onStableAreaChanged") { cb.onStableAreaChanged(r, it) } }
@@ -464,6 +473,15 @@ class CarAppConnection(
             surface?.let { sendSurface() }
         } else if (!visible && started) {
             started = false
+            // Apps that tear down their renderer on stop ignore the same surface offered again and
+            // stay blank: tell them it's gone before they stop, so it comes back as a new
+            // onSurfaceAvailable when they start again.
+            val container = surface
+            val cb = surfaceCallback
+            if (container != null && cb != null && !surfaceGoneSent && info.packageName in AppQuirks.SURFACE_GONE_WHEN_HIDDEN) {
+                surfaceGoneSent = true
+                call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(container), it) }
+            }
             call("onAppPause") { app.onAppPause(it) }
             call("onAppStop") { app.onAppStop(it) }
         }

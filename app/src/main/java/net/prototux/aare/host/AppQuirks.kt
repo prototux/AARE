@@ -72,6 +72,13 @@ object AppQuirks {
     fun takesWazeNavigationFormat(packageName: String, versionCode: Long?): Boolean =
         packageName == WAZE && WAZE_NAVIGATION_FORMAT.matches(packageName, versionCode)
 
+    /**
+     * Map apps that are told their surface is gone when AARE hides them, and get it again as a new
+     * onSurfaceAvailable when shown: they tear down their renderer on stop and stay blank if the
+     * same surface is offered again. Others keep their surface while hidden, as before.
+     */
+    val SURFACE_GONE_WHEN_HIDDEN = setOf("app.vela")
+
     /** Navigation apps whose cluster session is never started (default). */
     val CLUSTER_DISABLED = AppList.of(
         "com.example::",
