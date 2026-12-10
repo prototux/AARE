@@ -459,6 +459,29 @@ poodle64, tested on a Pixel 10 Pro with Android 17 and Shizuku).
 - **No AIDL change:** the fix is inside the helper process; `ILaunchHost` keeps its ids.
 - Not run on our test phone: it has Android 16, which never takes the new path.
 
+## Sessions: one kind for what a link is (`LinkKind`, `SessionInfo`)
+
+`ProjectionService` told its sessions apart with two booleans: `wireless`, which was true for the
+head unit server too (it meant "not USB"), and `wirelessProjection`, the one that meant wireless.
+What it remembered of a session sat in four fields and the UI state.
+
+- **`service/LinkKind.kt`**: `USB`, `WIRELESS`, `HEAD_UNIT_SERVER`. The kind answers what the callers
+  passed by hand: `wireless` (not USB: what `CarSession` is told and what `replacesSession` reads),
+  `trustOnFirstUse` and `endedByWirelessOff` (wireless only), `watchesBluetooth` (not USB, and a peer
+  key that is an address: the head unit server's "tcp" is what keeps it out).
+- **A LAN one-shot is not a kind** but `SessionInfo.lanOneShot`: it differs from another head unit
+  server session only in what its end does to the listener, and it is cleared once that is settled.
+- **`SessionInfo` stays after the session ended** (kind, peer key, start, certificate name): the
+  reconnects and the next certificate are decided then. `keepAfterHangUp` reads the certificate name
+  from it, not from the UI state.
+- **Behaviour kept as it was**, quirks included, and pinned by `LinkKindTest` and the table in
+  `SessionReplaceTest`. One fix, in its own commit: the reconnect after a certificate download asks
+  for a last session of kind `WIRELESS` and for the wireless setting (`reconnectsAfterCertificateDownload`);
+  before, a head unit server session counted, and the setting wasn't asked.
+- `Settings.WIRELESS_KEY` names the key the service listens for, after `HOME_ACTIONS_KEY`.
+- Not covered by tests: the order of calls in `startSession` and `onEnded`, which was checked by
+  reading; the service itself has no unit tests.
+
 ## Rail apps: a flat chosen list replaces the dynamic slots, not alongside them
 
 When the user picks apps for the rail on the phone (`Settings.railApps`), the rail shows exactly
