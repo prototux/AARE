@@ -122,6 +122,7 @@
     <string name="dash_card_map">Plattegrond</string>
     <string name="dash_card_media">Muziek</string>
     <string name="dash_card_calendar">Volgende agenda-afspraak</string>
+    <string name="dash_no_events">Geen afspraken</string>
     <string name="dash_card_notification">Laatste melding</string>
     <string name="dash_card_weather">Weer</string>
     <string name="rail_widgets_title">Widgets op balk/taakbalk</string>

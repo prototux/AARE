@@ -132,6 +132,7 @@
     <string name="dash_card_map">Landkarte</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Nächster Kalendertermin</string>
+    <string name="dash_no_events">Keine Termine</string>
     <string name="dash_card_notification">Letzte Benachrichtigung</string>
     <string name="dash_card_weather">Wetter</string>
     <string name="rail_widgets_title">Widgets der Leiste/Taskleiste</string>

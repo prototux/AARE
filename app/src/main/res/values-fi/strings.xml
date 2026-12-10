@@ -122,6 +122,7 @@
     <string name="dash_card_map">Kartta</string>
     <string name="dash_card_media">Musiikki</string>
     <string name="dash_card_calendar">Seuraava kalenteritapahtuma</string>
+    <string name="dash_no_events">Ei tapahtumia</string>
     <string name="dash_card_notification">Viimeisin ilmoitus</string>
     <string name="dash_card_weather">Sää</string>
     <string name="rail_widgets_title">Listan/tehtäväpalkin widgetit</string>

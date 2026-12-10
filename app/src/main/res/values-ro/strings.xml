@@ -122,6 +122,7 @@
     <string name="dash_card_map">Hartă</string>
     <string name="dash_card_media">Muzică</string>
     <string name="dash_card_calendar">Următorul eveniment din calendar</string>
+    <string name="dash_no_events">Niciun eveniment</string>
     <string name="dash_card_notification">Ultima notificare</string>
     <string name="dash_card_weather">Vremea</string>
     <string name="rail_widgets_title">Widgeturi bară/bară de activități</string>

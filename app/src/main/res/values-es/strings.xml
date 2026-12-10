@@ -122,6 +122,7 @@
     <string name="dash_card_map">Mapa</string>
     <string name="dash_card_media">Música</string>
     <string name="dash_card_calendar">Próximo evento del calendario</string>
+    <string name="dash_no_events">Sin eventos</string>
     <string name="dash_card_notification">Última notificación</string>
     <string name="dash_card_weather">Tiempo</string>
     <string name="rail_widgets_title">Widgets de la barra/barra de tareas</string>
