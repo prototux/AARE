@@ -76,6 +76,7 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.ui.car.homePressed
 import net.prototux.aare.ui.car.switchToNextDashLayout
@@ -210,6 +211,7 @@ class CarSession(
         runtime.projection = projection
         runtime.exitToCar = ::exitToCar
         runtime.onDrivingRestricted = { calibration.onDrivingChanged() }
+        runtime.phoneAssistantMic = { on -> main.post { phoneAssistantMic(on) } }
         runtime.onTrip = { _, trip ->
             guidanceChanged(hosted = true, guiding = trip != null)
             navBridge?.update(trip)
@@ -440,11 +442,12 @@ class CarSession(
                 if (autoReplies(m.packageName, settings.mutedMessageApps)) drivingMode.onMessage(m.key, m.group)
                 if (showsMessage(m.packageName, m.group, settings.groupMessages, settings.mutedMessageApps)) {
                     val open = runtime.opener(m.packageName)
-                    runtime.remember(m.title, m.text, m.icon, m.actions, open)
-                    if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, open = open)
+                    runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
+                    if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
                     if (settings.readMessagesAloud) m.readAloud()
                 }
             }
+            net.prototux.aare.notify.CarNotificationListener.removed = { key -> runtime.forget(key) }
             if (settings.resumeMedia) runtime.resumeMedia()
             startPlaybackStatus()
             phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
@@ -463,10 +466,28 @@ class CarSession(
         if (key == "car_mic_for_phone_apps") main.post { applyPhoneAppsMic() }
     }
 
-    /** Starts or stops the car's mic for phone apps to match the setting (main thread). */
+    /** A phone assistant's session wants the car's mic for phone apps, whatever the setting (main thread). */
+    private var micForPhoneAssistant = false
+
+    /**
+     * A phone assistant's session started (true) or ended: its app hears the car's mic for that
+     * session only (CarMicForApps, which then serves any voice recording: the platform can't keep
+     * it to the assistant's uid), when Shizuku or root allows it (main thread).
+     */
+    private fun phoneAssistantMic(on: Boolean) {
+        if (closed || micForPhoneAssistant == on) return
+        if (on && CarMicForApps.helper(context) == null) {
+            DiagLog.add("phone assistant: no car mic for it (needs Shizuku or root, allowed for AARE)")
+            return
+        }
+        micForPhoneAssistant = on
+        applyPhoneAppsMic()
+    }
+
+    /** Starts or stops the car's mic for phone apps to match the setting, or a phone assistant's session (main thread). */
     private fun applyPhoneAppsMic() {
         if (closed) return
-        val on = settings.carMicForPhoneApps
+        val on = settings.carMicForPhoneApps || micForPhoneAssistant
         // Once made, the same instance stays for the session: its one thread orders every on/off.
         val existing = phoneAppsMic
         when {
@@ -496,6 +517,8 @@ class CarSession(
         // An assistant's spoken answer or a call still going: music now would talk over it.
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
         if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
+        // A phone assistant's session: its answer may follow the recording; the session gives the music back at its end.
+        if (runtime.phoneAssistantRunning) { main.postDelayed(resumeAfterRecording, CALL_CHECK_MS); return@Runnable }
         pausedForRecording = false
         // The car's Bluetooth went while the app recorded (walked away, car off): it would play on the phone.
         if (!mayResumeAfterMic(speakerAtRecordingPause, mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java)))) {
@@ -1161,7 +1184,7 @@ class CarSession(
      * The assistant overlay closes before anything under it handles Back.
      */
     private fun back() {
-        if (runtime.ui.assistantAppId == null && display?.back() == true) return
+        if (runtime.ui.assistantAppId == null && runtime.ui.phoneAssistant == null && display?.back() == true) return
         runtime.back()
     }
 
@@ -1270,7 +1293,14 @@ class CarSession(
                     else -> PolicySource(context, RootAudio, usages, rate, ch, captureVolume())
                 }
             }
-            CaptureMethod.SHIZUKU -> OutputSource(context, if (CaptureMethods.rootAvailable(context)) RootAudio else ShellAudio, rate, ch)
+            CaptureMethod.SHIZUKU -> {
+                // Shizuku when root is refused, or root's own method already failed here.
+                val helper = when (CaptureOrder.mixedHelper(CaptureMethods.env(context, p != null), failedCapture)) {
+                    CaptureOrder.MixedHelper.ROOT -> RootAudio
+                    else -> ShellAudio
+                }
+                OutputSource(context, helper, rate, ch)
+            }
             CaptureMethod.PLAYBACK_CAPTURE -> PlaybackCaptureSource(p ?: return, rate, ch)
         }
         DiagLog.add(if (guidance) "car audio, navigation channel (${rate} Hz, $ch ch): ${method.label}" else "car audio: ${method.label}")
@@ -1501,7 +1531,7 @@ class CarSession(
             context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty()
                 .any { it.address.equals(carAddress, ignoreCase = true) }
         }.getOrDefault(false)
-        val shizuku = CaptureMethods.shizukuAvailable()
+        val shizuku = Privileged.now(context).bluetoothPairing
         if (!AutoPairing.shouldStart(settings.autoPairCarBluetooth, shizuku, carAddress, alreadyPaired, bonded)) {
             if (settings.autoPairCarBluetooth && !alreadyPaired && !bonded) {
                 DiagLog.add("car bluetooth: not pairing automatically (${AutoPairing.whyNot(Build.VERSION.SDK_INT, shizuku)})")
@@ -1541,6 +1571,7 @@ class CarSession(
         main.removeCallbacks(videoFocusCheck)
         keys.clear()
         net.prototux.aare.notify.CarNotificationListener.sink = null
+        net.prototux.aare.notify.CarNotificationListener.removed = null
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         playerHasMedia = false
         if (CarPlayerAudio.listener === playerAudioListener) { CarPlayerAudio.listener = null; CarPlayerAudio.mediaFormat = null }
