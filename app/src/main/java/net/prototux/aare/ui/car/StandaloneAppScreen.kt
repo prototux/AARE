@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import net.prototux.aare.R
+import net.prototux.aare.host.Assistants
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.media.Placeholder
@@ -73,8 +74,13 @@ internal fun StandaloneAppScreen(
     appId: String = CarRuntime.standaloneId(packageName),
 ) {
     val context = LocalContext.current
-    val launcher = remember(packageName) { AppLauncher(context) }
     var started by remember(packageName) { mutableStateOf(false) }
+    // The helper died under the app: its display is gone, so say so rather than show a frozen
+    // picture. A new surface (parking again, reopening) connects a new helper and clears it.
+    var helperDied by remember(packageName) { mutableStateOf(false) }
+    val launcher = remember(packageName) {
+        AppLauncher(context) { Handler(Looper.getMainLooper()).post { started = false; helperDied = true } }
+    }
 
     val backOverride by rememberUpdatedState(onBack)
     DisposableEffect(packageName) {
@@ -115,7 +121,7 @@ internal fun StandaloneAppScreen(
         if (!driving) {
             LaunchedAppSurface(launcher, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
                 start = { surface, w, h -> launcher.keyboardInCar(!runtime.ui.drivingRestricted); launcher.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
-                onStarted = { started = it },
+                onStarted = { started = it; if (it) helperDied = false },
                 // Back from a drive: the app kept running on its display, so it gets the new
                 // surface rather than a restart (start() relaunches it, which would end a video, or
                 // the audio an "audio only" app kept playing through the drive).
@@ -128,7 +134,10 @@ internal fun StandaloneAppScreen(
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 3.dp),
             )
-            if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
+            if (helperDied) {
+                val label = remember(packageName) { Assistants.label(context, packageName) ?: packageName }
+                Placeholder(stringResource(R.string.carapp_error_stopped, label), loading = false)
+            } else if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
         } else {
             if (audioOnly) Placeholder(stringResource(R.string.standalone_audio_only_driving), loading = false, icon = Icons.Rounded.Headphones)
             else Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)

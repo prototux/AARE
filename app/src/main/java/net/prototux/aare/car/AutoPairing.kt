@@ -18,7 +18,7 @@ internal object AutoPairing {
 
     /**
      * For the log, why an opted-in pairing with an unpaired car didn't start. AARE uses Shizuku
-     * only on Android 12+ (CaptureMethods.shizukuAvailable), so on 10 or 11 that is the reason,
+     * only on Android 12+ (PrivilegedState.bluetoothPairing), so on 10 or 11 that is the reason,
      * not Shizuku itself.
      */
     fun whyNot(sdk: Int, shizukuAvailable: Boolean): String = when {
