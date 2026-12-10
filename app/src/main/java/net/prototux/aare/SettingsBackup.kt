@@ -72,6 +72,8 @@ object SettingsBackup {
         "call_bar_x" to Type.FLOAT,
         "call_bar_y" to Type.FLOAT,
         "car_gps" to Type.BOOLEAN,
+        // Only acts through Shizuku or root, which a file can't allow; on is the default.
+        "location_for_car_apps" to Type.BOOLEAN,
         "resume_media" to Type.BOOLEAN,
         "pause_while_recording" to Type.BOOLEAN,
         "message_banners" to Type.BOOLEAN,

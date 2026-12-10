@@ -722,7 +722,14 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             }
         }
         Section(stringResource(R.string.setup_section_location)) {
-            if (rememberPrivileged().locationSwitch) {
+            val locationPrivileged = rememberPrivileged()
+            if (locationPrivileged.locationBridge) {
+                var bridge by remember { mutableStateOf(settings.locationForCarApps) }
+                Toggle(stringResource(R.string.setup_toggle_location_for_car_apps_title), stringResource(R.string.setup_toggle_location_for_car_apps_subtitle), bridge) {
+                    bridge = it; settings.locationForCarApps = it
+                }
+            }
+            if (locationPrivileged.locationSwitch) {
                 var locationOn by remember { mutableStateOf(settings.locationOnInCar) }
                 Toggle(stringResource(R.string.setup_toggle_location_on_title), stringResource(R.string.setup_toggle_location_on_subtitle), locationOn) {
                     locationOn = it; settings.locationOnInCar = it

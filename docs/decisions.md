@@ -1152,3 +1152,58 @@ unchanged.
 - **Left for the owner to decide:** the root launcher (`LaunchMain`) still runs as uid 0, unlike the
   audio helper, which starts again as the shell. Dropping it may change which display flags and
   input injection Android allows it, and needs testing on phones first.
+
+**Step 5: fixed commands.** `privileged/PrivilegedCommand` is every command a helper runs, each a
+fixed argv (no shell; the only input a package name `HelperInput` accepted), tested on the JVM: the
+location switch, the display wake-up, and two new calls of the launcher's helper (the only one over
+both Shizuku and root), `startLocationBridge` (16) and `showVoiceSession` (17), ids 9 to 14 left
+unused. AARE calls the new ones on a helper of their own (`AppLauncher.command`, key `command`):
+bound, called, released, one at a time, never a helper that hosts a display.
+
+- **The assistant from the background.** `showVoiceSession(pkg)` accepts an installed package with a
+  voice command activity. If it is the active voice interaction service's package, it runs
+  `cmd voiceinteraction show` (its session, as the assistant gesture shows it); otherwise, or when
+  that fails, `am start -a android.intent.action.VOICE_COMMAND -p <pkg> -f 0x10000000`. Run by the
+  shell or root, both open while AARE is in the background, where AARE's own start is dropped. The
+  voice button uses it for an assistant opened on the phone when the launcher's gate allows; else
+  AARE opens it itself as before, and the car screen says to open AARE once on the phone when AARE
+  isn't in the foreground (Android would drop the start). Not verified: whether the shell may run
+  `cmd voiceinteraction show` on every Android version (the fallback covers it).
+
+## Location for car apps: a bridge service Shizuku or root starts (#424)
+
+When AARE's foreground service starts from the background (the car's Bluetooth or USB, the phone in
+a pocket), Android gives it no while-in-use location, and car apps bound with
+BIND_INCLUDE_CAPABILITIES inherit nothing: their map has no position until AARE is opened. A location
+foreground service started by the shell or root does get the capability, for AARE's whole process,
+and the car apps inherit it (tested in a car with Shizuku in #424). So at each session's start
+ProjectionService has the launcher's helper run
+`am start-foreground-service -n <AARE's package>/net.prototux.aare.service.LocationBridgeService`.
+
+- **Exported, behind INTERACT_ACROSS_USERS_FULL.** The shell (Shizuku) can only start an exported
+  service. Only the system, the shell and root hold that permission (as for the ShizukuProvider);
+  root could start it unexported, but Shizuku can't, and one entry serves both.
+- **No one-time token.** The service reads nothing of its intent and returns nothing. During a drive
+  it runs in the foreground with the location type; without a session it stops at once, never with
+  that type. So whoever starts it can only give AARE, during a drive, the capability it should have
+  then. A token would guard nothing more, and the shell, root and the system can already do far more.
+- **A fixed command.** The command is built in the helper with the package the helper was built
+  with (BuildConfig), not one AARE sends.
+- **Its lifecycle.** Started with startForegroundService, it calls startForeground before anything
+  else (stopping first would crash AARE): the location type during a session, otherwise, or if
+  Android refuses it, the connected-device type, only to keep that promise, and stops. It stops
+  itself when ProjectionService's state goes unconnected (the session's end, or the service's
+  destruction), and dies with the process. ProjectionService never stops it: a stop that arrived
+  between the shell's start and the bridge's startForeground would crash AARE.
+- **One notification.** The bridge shows ProjectionService's own notification: same id and channel,
+  same content. Android keeps a foreground notification that another foreground service of the app
+  still uses, so there is exactly one AARE notification: when the bridge stops first (the usual
+  case: at the session's end) ProjectionService's stays; if ProjectionService stops first, the
+  notification stays until the bridge stops a moment later, then goes. A minimal silent channel was
+  rejected: a foreground service's notification is always listed, so it would be a second one.
+- **When.** At each session's start, when the setting is on, `PrivilegedState.locationBridge` (the
+  launcher's gate) allows it and AARE has a location permission (Android refuses the type without
+  one: `bridgeStart`, tested). Whether AARE already has the capability isn't checked: a second
+  start changes nothing. One log line says it started, or why not.
+- **On by default** (Settings > Location > Location for car apps): it only acts where the user
+  already allowed Shizuku or root. A plain boolean, so it is in the settings backup.

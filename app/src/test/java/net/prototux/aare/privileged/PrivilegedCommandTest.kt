@@ -24,6 +24,10 @@ class PrivilegedCommandTest {
         )
     }
 
+    @Test fun theBridgeClassIsTheService() {
+        assertEquals(net.prototux.aare.service.LocationBridgeService::class.java.name, PrivilegedCommand.BRIDGE_CLASS)
+    }
+
     @Test fun voiceSession() {
         assertEquals(listOf("cmd", "settings", "get", "secure", "voice_interaction_service"), PrivilegedCommand.ActiveVoiceService.argv)
         assertEquals(listOf("cmd", "voiceinteraction", "show"), PrivilegedCommand.ShowVoiceSession.argv)
