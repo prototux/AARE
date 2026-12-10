@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">Ingen navigeringsapp i bilen</string>
     <string name="notif_assistant_title">Assistent</string>
     <string name="notif_assistant_choose_text">Välj en röstassistent i AAREs inställningar på telefonen</string>
-    <string name="notif_assistant_no_car_screen">%1$s har ingen bilskärm: den öppnades på telefonen</string>
     <string name="notif_assistant_cant_open">%1$s kan inte öppnas. Välj en annan assistent i AAREs inställningar</string>
     <string name="notif_parked_only_title">Inte tillgängligt under körning</string>
     <string name="notif_parked_only_text">Parkera för att använda detta</string>

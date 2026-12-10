@@ -100,7 +100,7 @@ internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(speed, fontSize = text(minOf(stripHeight * 0.45f, 44.dp)), fontWeight = FontWeight.Bold, fontFamily = numberFont, maxLines = 1)
                     Spacer(Modifier.width(8.dp))
-                    Text("km/h", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.unit_kmh), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         RevBar(r.rpm, rpmMax, redline, Modifier.fillMaxWidth().height(10.dp))
@@ -116,7 +116,7 @@ internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
                     // The gear over the unit, so a wide font (the digital-dash one) still leaves room.
                     Column(Modifier.padding(bottom = (8 * k).dp)) {
                         if (gear != null) Text(gear, fontSize = text((18 * k).dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                        Text("km/h", fontSize = text((18 * k).dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(stringResource(R.string.unit_kmh), fontSize = text((18 * k).dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.height((8 * k).dp))

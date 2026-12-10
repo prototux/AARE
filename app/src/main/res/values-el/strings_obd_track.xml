@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The track pages of the Cockpit app: Track, Lap and Dyno (net.prototux.aare.obdapp.track). -->
+<resources>
+    <string name="obd_tab_track">Track</string>
+    <string name="obd_tab_lap">Lap</string>
+    <string name="obd_tab_dyno">Dyno</string>
+    <string name="obd_track_warning">Μόνο σε πίστα ή κλειστό χώρο. Ποτέ σε δημόσιους δρόμους.</string>
+    <string name="obd_g_title">Δύναμη G (τηλέφωνο)</string>
+    <string name="obd_g_accel">Επιτάχυνση %1$s</string>
+    <string name="obd_g_brake">Πέδηση %1$s</string>
+    <string name="obd_g_lateral">Πλάγια %1$s</string>
+    <string name="obd_g_reset">Μηδενισμός μέγιστου</string>
+    <string name="obd_g_hint">Κρατήστε το τηλέφωνο σταθερά στη βάση του. Μαθαίνει προς ποια κατεύθυνση είναι το εμπρός καθώς επιταχύνετε και φρενάρετε.</string>
+    <string name="obd_test_0_100">0-100 km/h</string>
+    <string name="obd_test_80_120">80-120 km/h</string>
+    <string name="obd_test_quarter">402 m</string>
+    <string name="obd_test_brake">100-0 km/h</string>
+    <string name="obd_test_off">Πατήστε για οπλισμό</string>
+    <string name="obd_test_stop">Οπλισμένο: σταματήστε το αυτοκίνητο</string>
+    <string name="obd_test_below">Οπλισμένο: μείνετε κάτω από %1$d km/h</string>
+    <string name="obd_test_above">Οπλισμένο: ξεπεράστε τα %1$d km/h</string>
+    <string name="obd_test_ready">Έτοιμο: ξεκινήστε</string>
+    <string name="obd_test_ready_brake">Έτοιμο: φρενάρετε</string>
+    <string name="obd_test_running">Μέτρηση…</string>
+    <string name="obd_best">Καλύτερο %1$s</string>
+    <string name="obd_lap_arm">Έναρξη χρονομέτρου γύρου</string>
+    <string name="obd_lap_disarm">Διακοπή</string>
+    <string name="obd_lap_waiting">Οπλισμένο: η γραμμή εκκίνησης ορίζεται εκεί που αρχίζετε να κινείστε</string>
+    <string name="obd_lap_last">Τελευταίος</string>
+    <string name="obd_lap_best">Καλύτερος</string>
+    <string name="obd_lap_delta">Διαφορά</string>
+    <string name="obd_lap_count">Γύροι</string>
+    <string name="obd_lap_no_gps">Δεν υπάρχει GPS από το αυτοκίνητο</string>
+    <string name="obd_dyno_arm">Οπλισμός</string>
+    <string name="obd_dyno_disarm">Τέλος</string>
+    <string name="obd_dyno_off">Οπλίστε και μετά πατήστε γκάζι τέρμα σε 2η ή 3η ταχύτητα από χαμηλές στροφές μέχρι κοντά στον περιοριστή.</string>
+    <string name="obd_dyno_armed">Οπλισμένο: πλήρες γκάζι</string>
+    <string name="obd_dyno_peak">%1$.0f hp στις %2$.0f rpm</string>
+    <string name="obd_dyno_note">Ισχύς στους τροχούς, εκτιμώμενη από την επιτάχυνση και το βάρος του αυτοκινήτου (Ρυθμίσεις). Χονδρική ένδειξη, όχι πραγματικό δυναμόμετρο.</string>
+    <string name="obd_history_records">Καλύτερα</string>
+    <string name="obd_history_lap">Γύρος</string>
+    <string name="obd_history_dyno">Dyno</string>
+    <string name="obd_set_mass">Βάρος με τον οδηγό</string>
+</resources>

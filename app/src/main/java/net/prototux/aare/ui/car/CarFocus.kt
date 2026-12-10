@@ -7,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,6 +22,24 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import android.util.Log
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusTargetModifierNode
+import androidx.compose.ui.focus.Focusability
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.traverseAncestors
+import androidx.compose.ui.platform.LocalFocusManager
 
 /**
  * A clear focus highlight for non-touch head units driven by a rotary controller or D-pad: a thick
@@ -76,7 +96,12 @@ fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onStep: (Int
     var adjusting by remember { mutableStateOf(false) }
     val color = MaterialTheme.colorScheme.primary
     val shown = focused && CarFocusVisibility.keyInput
-    onFocusChanged { focused = it.isFocused; if (!it.isFocused) adjusting = false }
+    // While adjusting, the knob's keys are this control's: rotaryWrap lets them through.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (adjusting) CarFocusVisibility.adjusting = false } }
+    onFocusChanged {
+        focused = it.isFocused
+        if (!it.isFocused && adjusting) { adjusting = false; CarFocusVisibility.adjusting = false }
+    }
         .border(width = if (!shown) 0.dp else if (adjusting) 6.dp else 3.dp, color = if (shown) color else Color.Transparent, shape = shape)
         .onKeyEvent { event ->
             val down = event.type == KeyEventType.KeyDown
@@ -85,6 +110,7 @@ fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onStep: (Int
             // Act on the press; the release of a key the press used goes with it.
             if (down) {
                 adjusting = key.adjusting
+                CarFocusVisibility.adjusting = key.adjusting
                 if (key.step != 0) onStep(key.step)
             }
             key.consumed
@@ -128,4 +154,236 @@ internal fun carAdjustKey(keyCode: Int, shift: Boolean, vertical: Boolean, adjus
  */
 object CarFocusVisibility {
     var keyInput by mutableStateOf(false)
+
+    /**
+     * Whether the car has a rotary knob (it sent a turn). Only then does a tilt jump between
+     * [rotaryArea]s, and (with a tilt too, [cursor]) do touch-only screens get a cursor, see
+     * [CursorPane]: a D-pad alone keeps moving from item to item, as before. Reset when the session ends.
+     */
+    var rotary by mutableStateOf(false)
+
+    /**
+     * Whether the car has sent a tilt (a D-pad direction) this session. A knob that only turns and
+     * presses has no other way out of an area, and can't move a cursor: its turns walk the whole
+     * screen, as before, until the car tilts. Reset when the session ends.
+     */
+    var tilt by mutableStateOf(false)
+
+    /** Touch-only screens get the knob's cursor ([CursorPane]): the car's knob both turns and tilts. */
+    val cursor: Boolean get() = rotary && tilt
+
+    /** A car key that is a tilt: D-pad up, down, left or right. */
+    fun isTilt(keycode: Int): Boolean = keycode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
+
+    /**
+     * Counts the knob's moves (turns and tilts, on the press). A screen that puts the focus somewhere
+     * for the driver when it opens (a music app's play/pause) does so only while this is unchanged:
+     * once the knob has moved, the driver has chosen where to go.
+     */
+    var knobMoves by mutableIntStateOf(0)
+
+    /** A key that moves focus (a knob's turn or tilt), not one that presses. */
+    fun isMoveKey(keycode: Int): Boolean = isTilt(keycode) || keycode == KeyEvent.KEYCODE_TAB
+
+    /** A [carAdjustable] control is adjusting: the knob's turns and tilts go to it, not to [rotaryWrap]. */
+    var adjusting = false
+
+    /**
+     * Whether the car's screen takes touch, from its input service at connection (false: a knob or
+     * a touchpad only). Known from the start, unlike [rotary], which waits for the first turn.
+     */
+    var touchscreen by mutableStateOf(true)
+
+    /** When the car screen was last touched, or a knob or key used (elapsedRealtime), for things that wake on any input. */
+    var inputAt by mutableLongStateOf(0L)
+}
+
+/**
+ * Something on the car screen that takes the knob's keys before the focus moves (main thread): the
+ * dashboard's layout editor, which steps through its own controls. The handler returns null for a
+ * key it leaves alone, which then goes to the car screen as usual. See ProjectionDisplay.
+ */
+internal object CarKnobCapture {
+    var handler: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean?)? = null
+}
+
+/**
+ * One knob area: turning the knob (Tab and Shift+Tab, see
+ * CarSession) moves focus only among this area's items, looping from the last back to the first,
+ * see [rotaryWrap] (on a car whose knob also tilts). Tilting the knob (the D-pad) moves to the next area that way, except in an
+ * area laid out as a grid ([tiltWithin], a keyboard), where it moves from key to key and leaves at
+ * the edge.
+ *
+ * A [floating] area lies over the others (the call strip, a banner): it isn't beside anything, so
+ * a tilt reaches it, and leaves it, by the areas' centres instead of their edges. An [upFirst] area
+ * (a banner, up for a few seconds) is where a tilt up goes from anywhere.
+ */
+fun Modifier.rotaryArea(tiltWithin: Boolean = false, floating: Boolean = false, upFirst: Boolean = false): Modifier = composed {
+    // Entering through a FocusRequester lands on the area's first item (as a screen's starting
+    // focus does); the node's own requestFocus doesn't, a group isn't focusable itself.
+    val entry = remember { FocusRequester() }
+    focusRequester(entry) then RotaryAreaElement(entry, tiltWithin, floating, upFirst)
+}
+
+private data class RotaryAreaElement(val entry: FocusRequester, val tiltWithin: Boolean, val floating: Boolean, val upFirst: Boolean) : ModifierNodeElement<RotaryAreaNode>() {
+    override fun create() = RotaryAreaNode(entry, tiltWithin, floating, upFirst)
+    override fun update(node: RotaryAreaNode) { node.entry = entry; node.tiltWithin = tiltWithin; node.floating = floating; node.upFirst = upFirst }
+}
+
+/** A focus group whose focus state reads synchronously, unlike onFocusChanged's (dispatched later). */
+internal class RotaryAreaNode(var entry: FocusRequester, var tiltWithin: Boolean, var floating: Boolean, var upFirst: Boolean) :
+    DelegatingNode(), GlobalPositionAwareModifierNode, TraversableNode {
+    val target = delegate(FocusTargetModifierNode(Focusability.Never))
+    val hasFocus: Boolean get() = isAttached && target.focusState.hasFocus
+    var bounds: Rect = Rect.Zero
+    override val traverseKey: Any get() = RotaryAreaKey
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        bounds = if (coordinates.isAttached) coordinates.boundsInRoot() else Rect.Zero
+    }
+    override fun onAttach() { RotaryAreas.areas += this }
+    override fun onDetach() { RotaryAreas.areas -= this }
+}
+
+private object RotaryAreaKey
+
+/** The car screen's [rotaryArea]s (main thread; one car screen at a time). */
+internal object RotaryAreas {
+    val areas = mutableListOf<RotaryAreaNode>()
+
+    /** The areas holding others (the content around the dashboard's cards). */
+    private fun parents(): Set<RotaryAreaNode> {
+        val out = HashSet<RotaryAreaNode>()
+        for (a in areas) if (a.isAttached) a.traverseAncestors(RotaryAreaKey) { out += it as RotaryAreaNode; true }
+        return out
+    }
+
+    /** The innermost area holding focus. */
+    fun focused(): RotaryAreaNode? {
+        val focused = areas.filter { it.hasFocus }
+        val outer = parents()
+        return focused.firstOrNull { it !in outer } ?: focused.lastOrNull()
+    }
+
+    /** The innermost areas beside [from] towards [dir], nearest first, see [rankAreas]. */
+    fun beside(from: RotaryAreaNode, dir: FocusDirection): List<RotaryAreaNode> {
+        if (from.bounds.isEmpty) return emptyList()
+        val outer = parents()
+        val candidates = areas.filter { it !== from && it.isAttached && it !in outer && !it.bounds.isEmpty }
+        return rankAreas(AreaBox(from.bounds, from.floating, from.upFirst), dir, candidates) { AreaBox(it.bounds, it.floating, it.upFirst) }
+    }
+}
+
+/** Where a [rotaryArea] is and how it sits, for [rankAreas]. */
+internal data class AreaBox(val bounds: Rect, val floating: Boolean = false, val upFirst: Boolean = false)
+
+/**
+ * The [candidates] a tilt [dir] from [from] can go to, nearest first: closest edge, then best lined
+ * up. Floating areas, which overlap the others, are compared by their centres and come after the
+ * areas beside [from], so a tilt only lands on one where nothing else is that way; an [AreaBox.upFirst]
+ * one comes first for a tilt up.
+ */
+internal fun <T> rankAreas(from: AreaBox, dir: FocusDirection, candidates: List<T>, box: (T) -> AreaBox): List<T> {
+    val f = from.bounds
+    fun score(b: Rect, byCentre: Boolean): Float? {
+        val (gap, off) = when (dir) {
+            FocusDirection.Left -> (if (byCentre) f.center.x - b.center.x else f.left - b.right) to (b.center.y - f.center.y)
+            FocusDirection.Right -> (if (byCentre) b.center.x - f.center.x else b.left - f.right) to (b.center.y - f.center.y)
+            FocusDirection.Up -> (if (byCentre) f.center.y - b.center.y else f.top - b.bottom) to (b.center.x - f.center.x)
+            else -> (if (byCentre) b.center.y - f.center.y else b.top - f.bottom) to (b.center.x - f.center.x)
+        }
+        // Beyond from's edge (a little overlap allowed), not merely overlapping it; by centre, that way at all.
+        if (if (byCentre) gap <= 0f else gap < -EDGE_SLACK) return null
+        return 13 * gap.coerceAtLeast(0f).let { it * it } + off * off
+    }
+    val first = if (dir == FocusDirection.Up) candidates.filter { box(it).upFirst } else emptyList()
+    val (overlapping, beside) = candidates.partition { from.floating || box(it).floating }
+    fun ranked(list: List<T>, byCentre: Boolean) =
+        list.mapNotNull { a -> score(box(a).bounds, byCentre)?.let { a to it } }.sortedBy { it.second }.map { it.first }
+    return first + (ranked(beside, false) + ranked(overlapping, true)).filter { it !in first }
+}
+
+/** How far (px) areas may overlap and still count as side by side. */
+private const val EDGE_SLACK = 24f
+
+/**
+ * On the car screen's root: a knob turn moves focus as usual, and if that took it out of the area
+ * it was in, puts it back at that area's other end instead. (Compose's own focus-exit veto can't
+ * do this: a vetoed move counts as a failed one, and Compose then wraps around the whole screen.)
+ * With no area focused yet (touch mode), the turn goes through as usual, so the first detent
+ * still finds the screen's starting point. A tilt goes to the next area, see [tiltToArea].
+ *
+ * Only once the car has sent both a turn and a tilt ([turnsStayInArea]): a knob that can't tilt
+ * would otherwise never leave its first area (the rail, a ringing call's Answer, a keyboard).
+ */
+fun Modifier.rotaryWrap(): Modifier = composed {
+    val focus = LocalFocusManager.current
+    onPreviewKeyEvent { e ->
+        if (CarFocusVisibility.adjusting) return@onPreviewKeyEvent false
+        val tilt = when (e.key) {
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            else -> null
+        }
+        if (tilt != null) return@onPreviewKeyEvent tiltToArea(e.type, tilt)
+        if (e.key != Key.Tab) return@onPreviewKeyEvent false
+        if (!turnsStayInArea(CarFocusVisibility.rotary, CarFocusVisibility.tilt)) return@onPreviewKeyEvent false
+        val area = RotaryAreas.focused() ?: return@onPreviewKeyEvent false
+        if (e.type == KeyEventType.KeyDown) {
+            val dir = if (e.isShiftPressed) FocusDirection.Previous else FocusDirection.Next
+            val moved = focus.moveFocus(dir)
+            // Left the area (or found nothing): enter it again from the far end, the first item
+            // going forward, the last going back.
+            if (!moved || !area.hasFocus) {
+                val back = if (dir == FocusDirection.Next) {
+                    runCatching { area.entry.requestFocus() }.getOrDefault(false) && area.hasFocus
+                } else {
+                    // The last item: enter at the first, walk forward until the next step would
+                    // leave, then step back (bounded, a long list doesn't hang the car screen).
+                    var ok = runCatching { area.entry.requestFocus() }.getOrDefault(false) && area.hasFocus
+                    if (ok) {
+                        for (i in 0 until MAX_WRAP_STEPS) {
+                            if (!focus.moveFocus(FocusDirection.Next)) break
+                            if (!area.hasFocus) { focus.moveFocus(FocusDirection.Previous); break }
+                        }
+                        ok = area.hasFocus
+                    }
+                    ok
+                }
+                Log.d("AareFocus", "knob ${if (dir == FocusDirection.Next) "next" else "previous"}: left the area (moved=$moved), wrapped=$back")
+            }
+        }
+        true
+    }
+}
+
+/**
+ * Whether a knob turn stays inside its area ([rotaryWrap]): only on a car with a knob that has
+ * also tilted. A turn-and-press knob, or a D-pad alone, walks the whole screen as on main.
+ */
+internal fun turnsStayInArea(rotary: Boolean, tilt: Boolean): Boolean = rotary && tilt
+
+/** How many items a backward wrap walks at most: past that, a long list stops short of its end. */
+private const val MAX_WRAP_STEPS = 200
+
+/**
+ * A knob tilt (D-pad) on a car with a knob: focus jumps to the next area that way, whatever item
+ * it was on; the turn then moves within it. With no area that way, the tilt
+ * moves focus as usual (a list or a hosted app inside the area). Cars without a knob, whose D-pad
+ * is the only way to move between items, keep the usual D-pad behaviour.
+ */
+private fun tiltToArea(type: KeyEventType, dir: FocusDirection): Boolean {
+    if (!CarFocusVisibility.rotary) return false
+    val from = RotaryAreas.focused() ?: return false
+    // A keyboard: the tilt moves to the next key, and past its edge to whatever is that way.
+    if (from.tiltWithin) return false
+    val areas = RotaryAreas.beside(from, dir)
+    if (areas.isEmpty()) return false
+    if (type != KeyEventType.KeyDown) return true
+    // The nearest area with something to focus (a card with no buttons can't take it).
+    val to = areas.firstOrNull { runCatching { it.entry.requestFocus() }.getOrDefault(false) && it.hasFocus }
+    Log.d("AareFocus", "knob tilt $dir: ${if (to != null) "moved to the next area" else "no focusable area that way"}")
+    // Nothing to land on: let the tilt move focus as usual.
+    return to != null
 }

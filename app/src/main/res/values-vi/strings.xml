@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">Không có ứng dụng điều hướng trên xe</string>
     <string name="notif_assistant_title">Trợ lý</string>
     <string name="notif_assistant_choose_text">Chọn một trợ lý giọng nói trong cài đặt AARE trên điện thoại</string>
-    <string name="notif_assistant_no_car_screen">%1$s không có màn hình dành cho xe: đã mở trên điện thoại</string>
     <string name="notif_assistant_cant_open">Không thể mở %1$s. Hãy chọn trợ lý khác trong cài đặt AARE</string>
     <string name="notif_parked_only_title">Không khả dụng khi đang lái xe</string>
     <string name="notif_parked_only_text">Đỗ xe để dùng tính năng này</string>

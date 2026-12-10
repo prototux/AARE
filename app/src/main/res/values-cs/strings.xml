@@ -388,7 +388,6 @@
     <string name="notif_navigation_no_app_text">V autě není navigační aplikace</string>
     <string name="notif_assistant_title">Asistent</string>
     <string name="notif_assistant_choose_text">Vyberte hlasového asistenta v nastavení AARE na telefonu</string>
-    <string name="notif_assistant_no_car_screen">%1$s nemá obrazovku pro auto: otevřel se na telefonu</string>
     <string name="notif_assistant_cant_open">%1$s nelze otevřít. Vyberte jiného asistenta v nastavení AARE</string>
     <string name="notif_parked_only_title">Nedostupné za jízdy</string>
     <string name="notif_parked_only_text">Zaparkujte, abyste to mohli použít</string>
