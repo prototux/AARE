@@ -53,6 +53,7 @@ import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.launch.isStandaloneNavigation
@@ -1063,14 +1064,29 @@ class CarRuntime(
         assistantOnPhone(pkg)
     }
 
-    /** Opens the assistant [pkg] on the phone, for one with no car app, and says so on the car screen. */
+    /**
+     * Opens the assistant [pkg] on the phone, for one with no car app, and says so on the car screen.
+     * Through the launcher's helper when Shizuku or root allows it, which opens it with AARE in the
+     * background too; else (or if that fails) AARE opens it itself.
+     */
     private fun assistantOnPhone(pkg: String) {
         val label = Assistants.label(context, pkg) ?: pkg
-        if (Assistants.startOnPhone(context, pkg)) {
-            notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_no_car_screen, label))
-        } else {
-            notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_cant_open, label))
+        if (!Privileged.now(context).voiceSession) { assistantOpenedByAare(pkg, label); return }
+        scope.launch {
+            val shown = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppLauncher.showVoiceSession(context, pkg) }
+            if (shown) notice(context.getString(R.string.notif_assistant_title), context.getString(R.string.notif_assistant_no_car_screen, label))
+            else assistantOpenedByAare(pkg, label)
         }
+    }
+
+    /** [assistantOnPhone] without the helper: Android drops the start while AARE is in the background, and the notice says so. */
+    private fun assistantOpenedByAare(pkg: String, label: String) {
+        val text = when (Assistants.phoneNotice(Assistants.startOnPhone(context, pkg), Assistants.startBlocked(context))) {
+            Assistants.PhoneNotice.OPENED -> R.string.notif_assistant_no_car_screen
+            Assistants.PhoneNotice.OPEN_AARE_ONCE -> R.string.notif_assistant_open_aare_once
+            Assistants.PhoneNotice.CANT_OPEN -> R.string.notif_assistant_cant_open
+        }
+        notice(context.getString(R.string.notif_assistant_title), context.getString(text, label))
     }
 
     /**
