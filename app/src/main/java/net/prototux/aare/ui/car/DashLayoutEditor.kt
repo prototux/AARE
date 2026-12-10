@@ -118,8 +118,35 @@ private const val KNOB_STEP_DP = 16f
 
 /** Knob order of the editor's controls: the cards, then the dividers, then the bar; an open dialog apart. */
 private const val ORDER_DIVIDERS = 10_000
-private const val ORDER_BAR = 20_000
-private const val ORDER_DIALOG = 30_000
+internal const val ORDER_BAR = 20_000
+internal const val ORDER_DIALOG = 30_000
+
+/**
+ * The editor control the knob goes to next, from [current] among [order] (sorted, the controls
+ * shown now). A turn, or a tilt left or right, steps through them in order, wrapping. Outside a
+ * dialog ([picking] false), a tilt down jumps to the bar under the cards (it's the next control
+ * anyway when there are no others) and a tilt up from the bar goes back to [barReturn], the control
+ * it came from, or else steps back as before. Null: nothing to move to.
+ */
+internal fun editorKnobTarget(order: List<Int>, current: Int?, forward: Boolean, tilt: Int, picking: Boolean, barReturn: Int?): Int? {
+    if (order.isEmpty()) return null
+    if (!picking && tilt != 0) {
+        val inBar = current != null && current >= ORDER_BAR
+        if (tilt > 0 && !inBar) return order.firstOrNull { it >= ORDER_BAR } ?: step(order, current, forward)
+        if (tilt > 0) return current
+        if (inBar && barReturn != null && barReturn in order) return barReturn
+    }
+    return step(order, current, forward)
+}
+
+private fun step(order: List<Int>, current: Int?, forward: Boolean): Int {
+    val i = order.indexOf(current)
+    return when {
+        i < 0 -> if (forward) order.first() else order.last()
+        forward -> order[(i + 1) % order.size]
+        else -> order[(i - 1 + order.size) % order.size]
+    }
+}
 
 /**
  * The dashboard's layout editor. The dashboard draws its cards as always (the map keeps its surface:
@@ -165,6 +192,8 @@ internal class DashEditor(
     /** The controls the knob goes through, by order; the one focused now, if any. */
     val focusItems = mutableStateMapOf<Int, FocusRequester>()
     var focusedItem: Int? = null
+    /** The control a tilt down into the bar came from, for a tilt up to go back to. */
+    private var barReturn: Int? = null
     /** Focus is somewhere in the dashboard (an editor control, or a card's own control reached by a tilt). */
     var dashFocused = false
 
@@ -283,15 +312,12 @@ internal class DashEditor(
         if (focusedItem == null && !dashFocused && !picking) return null
         if (e.type == KeyEventType.KeyDown) {
             val order = focusItems.keys.filter { (it >= ORDER_DIALOG) == picking }.sorted()
-            if (order.isNotEmpty()) {
-                val i = order.indexOf(focusedItem)
-                val next = when {
-                    i < 0 -> if (forward) order.first() else order.last()
-                    forward -> order[(i + 1) % order.size]
-                    else -> order[(i - 1 + order.size) % order.size]
-                }
-                runCatching { focusItems[next]?.requestFocus() }
-            }
+            val tilt = when (e.key) { Key.DirectionDown -> 1; Key.DirectionUp -> -1; else -> 0 }
+            val from = focusedItem
+            val next = editorKnobTarget(order, from, forward, tilt, picking, barReturn)
+            // Into the bar by a tilt down: a tilt up comes back here.
+            if (tilt > 0 && next != null && next >= ORDER_BAR && (from == null || from < ORDER_BAR)) barReturn = from
+            if (next != null && next != from) runCatching { focusItems[next]?.requestFocus() }
         }
         return true
     }
