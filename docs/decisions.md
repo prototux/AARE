@@ -1371,3 +1371,10 @@ second `onAppCreate`, and the old binder's death ended the new session.
   new connect, so an answer between `cleanup()` and the next connect would still pass.
 - Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
   before every new connect. Not verified on a phone.
+
+## Calls to the car: off by default (owner, 2026-12-10)
+
+Moving a call to the car's hands-free link as soon as Android lists it (#525) changes where calls go on
+every car, so it is an opt-in switch (*Move calls to the car*) until reporters confirm it. The
+connection log names the call device by kind only: a car's or a headset's Bluetooth name is often a
+person's name.
