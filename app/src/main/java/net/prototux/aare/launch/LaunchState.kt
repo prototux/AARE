@@ -1,0 +1,119 @@
+package net.prototux.aare.launch
+
+/** What a launched app's screen shows over its picture. */
+enum class LaunchPhase { STARTING, STARTED, DIED }
+
+/**
+ * Where a launched phone app's screen is: the decisions of
+ * [net.prototux.aare.ui.car.StandaloneAppScreen] and its surface, as a pure function. The screen
+ * keeps the threads and the helper calls; it sends each [LaunchEvent] to [on] and does the
+ * [LaunchEffect]s that come back, in order.
+ */
+data class LaunchState(
+    val started: Boolean = false,
+    /** The helper died under the app. Only a start that works clears it. */
+    val helperDied: Boolean = false,
+    /** Counts the surfaces put on screen: a connection belongs to the one it was made for. */
+    val surface: Int = 0,
+    /** Whether surface number [surface] is still on screen. */
+    val shown: Boolean = false,
+) {
+    val phase: LaunchPhase
+        get() = when {
+            helperDied -> LaunchPhase.DIED
+            // Also after a start that failed: nothing tells it apart from one still under way.
+            !started -> LaunchPhase.STARTING
+            else -> LaunchPhase.STARTED
+        }
+
+    fun on(event: LaunchEvent): Pair<LaunchState, List<LaunchEffect>> = when (event) {
+        is LaunchEvent.SurfaceAvailable ->
+            // The app kept running on its display through a drive: it gets the new surface rather
+            // than a restart, which would end a video, or the sound of an "audio only" app.
+            if (started && (event.resumeAfterDrive || event.audioOnly)) effects(LaunchEffect.Resize)
+            else effects(LaunchEffect.Connect(surface))
+        LaunchEvent.SurfaceResized -> effects(LaunchEffect.Resize)
+        LaunchEvent.SurfaceDestroyed -> effects()
+        is LaunchEvent.WorkerStarted -> effects(if (shows(event.surface)) LaunchEffect.Connect(event.surface) else LaunchEffect.Release)
+        is LaunchEvent.ConnectResult -> effects(
+            when {
+                // Gone meanwhile: its owner's release may have run before this connected.
+                !shows(event.surface) -> LaunchEffect.Release
+                event.connected -> LaunchEffect.Start(event.surface)
+                else -> LaunchEffect.Report(event.surface, NOT_STARTED)
+            },
+        )
+        is LaunchEvent.StartResult ->
+            effects(if (shows(event.surface)) LaunchEffect.Report(event.surface, event.id) else LaunchEffect.Release)
+        is LaunchEvent.StartReported -> reported(event)
+        LaunchEvent.HelperDied -> copy(started = false, helperDied = true) to emptyList()
+        is LaunchEvent.Driving ->
+            // A drive takes the surface away and leaves the app on its display: no release.
+            if (event.on) copy(shown = false) to emptyList()
+            else copy(surface = surface + 1, shown = true) to emptyList()
+        is LaunchEvent.DrivingRestricted -> if (started) effects(LaunchEffect.KeyboardInCar(!event.on)) else effects()
+        LaunchEvent.Disposed -> copy(shown = false) to listOf(LaunchEffect.Release)
+        is LaunchEvent.PendingDestination ->
+            if (started && event.uri != null) effects(LaunchEffect.View(event.uri)) else effects()
+    }
+
+    private fun reported(event: LaunchEvent.StartReported): Pair<LaunchState, List<LaunchEffect>> {
+        if (!shows(event.surface)) return effects()
+        val ok = event.id >= 0
+        return copy(started = ok, helperDied = helperDied && !ok) to listOf(LaunchEffect.Result(ok))
+    }
+
+    private fun shows(surface: Int) = shown && surface == this.surface
+
+    private fun effects(vararg effects: LaunchEffect) = this to effects.toList()
+
+    companion object {
+        /** The id of a start that didn't happen or didn't work. */
+        const val NOT_STARTED = -1
+    }
+}
+
+/** What happened to a launched app's screen. Main thread, but for the three a worker sends. */
+sealed interface LaunchEvent {
+    /** The surface is there, with the caller's wishes as they are now. */
+    data class SurfaceAvailable(val resumeAfterDrive: Boolean = false, val audioOnly: Boolean = false) : LaunchEvent
+    data object SurfaceResized : LaunchEvent
+    data object SurfaceDestroyed : LaunchEvent
+    /** The worker of [LaunchEffect.Connect] runs (worker thread). */
+    data class WorkerStarted(val surface: Int) : LaunchEvent
+    /** Worker thread. */
+    data class ConnectResult(val surface: Int, val connected: Boolean) : LaunchEvent
+    /** The display's id, or -1 (worker thread). */
+    data class StartResult(val surface: Int, val id: Int) : LaunchEvent
+    /** [StartResult], back on the main thread ([LaunchEffect.Report]). */
+    data class StartReported(val surface: Int, val id: Int) : LaunchEvent
+    data object HelperDied : LaunchEvent
+    /** The surface leaves the screen for a drive ([on]), or comes (back) to it. */
+    data class Driving(val on: Boolean) : LaunchEvent
+    /** The driving restriction, which can be on with the app shown (a navigation app); sent again once started. */
+    data class DrivingRestricted(val on: Boolean) : LaunchEvent
+    data object Disposed : LaunchEvent
+    /** A place waiting to be opened in the app, or none; sent again once started. */
+    data class PendingDestination(val uri: String?) : LaunchEvent
+}
+
+/** What the screen does next. */
+sealed interface LaunchEffect {
+    /**
+     * From [LaunchEvent.SurfaceAvailable]: start a worker thread, which sends
+     * [LaunchEvent.WorkerStarted]. From that: connect the helper (it blocks) and send
+     * [LaunchEvent.ConnectResult].
+     */
+    data class Connect(val surface: Int) : LaunchEffect
+    /** Create the display and launch the app, on the worker; send [LaunchEvent.StartResult]. */
+    data class Start(val surface: Int) : LaunchEffect
+    /** Hand the surface to the display the app is on. */
+    data object Resize : LaunchEffect
+    data class View(val uri: String) : LaunchEffect
+    data class KeyboardInCar(val inCar: Boolean) : LaunchEffect
+    data object Release : LaunchEffect
+    /** Send [LaunchEvent.StartReported] from the main thread. */
+    data class Report(val surface: Int, val id: Int) : LaunchEffect
+    /** Tell the owner whether the app started. */
+    data class Result(val started: Boolean) : LaunchEffect
+}
