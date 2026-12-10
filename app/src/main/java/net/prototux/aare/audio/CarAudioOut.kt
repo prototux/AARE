@@ -42,6 +42,8 @@ class CarAudioOut(
      * reach the car. Fades back in when it turns false.
      */
     private val hushed: () -> Boolean = { false },
+    /** Media only: each stream comes in over [FADE_MS] instead of at full level (off in tests that read the samples back). */
+    private val fadeIn: Boolean = true,
 ) {
     /** How a capture ended by itself. */
     enum class Ended {
@@ -165,7 +167,12 @@ class CarAudioOut(
         }
         // The visualizer's copy of the music (see PcmTap): only what the car got, when it got it.
         if (!guidance) PcmTap.open(this, PcmTap.Format(rate, channels))
+        // Gain of the fade-in at a stream's start (media only): the music comes in over FADE_MS
+        // rather than at full level, on connecting and after a pause, a call or a prompt.
+        var startGain = 1f
         fun send(b: ByteArray, ts: Long) {
+            // The silence put ahead of the sound doesn't use up the fade.
+            if (startGain < 1f && !isSilent(b, 10, chunk)) startGain = fade(b, 10, chunk, channels, startGain, 1f, fadeStep)
             if (!channel.sendPcm(b, 10, chunk, ts)) return
             if (!guidance) PcmTap.ring?.write(b, 10, chunk, clock())
         }
@@ -206,6 +213,7 @@ class CarAudioOut(
                     channel.startPlayback()
                     if (!channel.started) { queue(ts); continue }
                     startedAtMs = now; maxQueued = queued.size; focusDropped = 0; underflowsAtStart = channel.underflows
+                    if (!guidance && fadeIn) startGain = 0f
                     // Silence ahead of the sound, stamped like the sound's start. Not
                     // more than the stream was quiet for (stoppedAtMs is 0 before the first one).
                     val silent = StartSilence.cap(startSilence, now - stoppedAtMs, 1000.0 / chunkMs)
@@ -350,7 +358,7 @@ class CarAudioOut(
          */
         fun chunkBytes(rate: Int, channels: Int): Int = (if (rate == 44_100 || rate == 48_000) 2048 else 1024) * channels * 2
 
-        /** How long the hush fade takes, either way. */
+        /** How long the hush fade takes, either way, and a media stream's fade-in at its start. */
         const val FADE_MS = 150
 
         /**
