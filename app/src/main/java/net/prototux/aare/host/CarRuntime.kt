@@ -756,6 +756,9 @@ class CarRuntime(
         }
     }
 
+    /** Event occurrence keys dismissed in this session: prevents an in-flight refresh from restoring one. Main thread. */
+    private val dismissedEventKeys = HashSet<String>()
+
     /** The weather (every 30 minutes) and the next calendar event (every 5), for the rail and the dashboard. */
     private suspend fun watchDashboardInfo() {
         var lastWeather = 0L
@@ -770,7 +773,9 @@ class CarRuntime(
                 }
             }
             ui.nextEvents = if (ui.dashboardUses(DashCard.CALENDAR))
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) } else emptyList()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) }
+                    .filterNot { it.key.isNotEmpty() && it.key in dismissedEventKeys }
+            else emptyList()
             // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
             val uses = { ui.dashboardUses(DashCard.WEATHER) to ui.dashboardUses(DashCard.CALENDAR) }
             val before = uses()
@@ -1058,13 +1063,14 @@ class CarRuntime(
             if (!this@CarRuntime.navigateTo(place)) noticeNoNavigation()
         }
         override fun dismissEvent(event: NextEvent) {
+            if (event.key.isNotEmpty()) dismissedEventKeys += event.key
             ui.nextEvents = ui.nextEvents.filterNot { (it.key.isNotEmpty() && it.key == event.key) || it == event }
             scope.launch {
                 val updated = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     DashboardInfo.dismiss(context, event)
                     if (ui.dashboardUses(DashCard.CALENDAR)) DashboardInfo.nextEvents(context, settings.calendarAgendaCount) else emptyList()
                 }
-                if (!stopped) ui.nextEvents = updated
+                if (!stopped) ui.nextEvents = updated.filterNot { it.key.isNotEmpty() && it.key in dismissedEventKeys }
             }
         }
         override fun saveDashLayouts(json: String) {

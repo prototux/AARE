@@ -174,31 +174,43 @@ internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, onDism
     // A narrow card (a saved layout) gets less padding and a time that shrinks to fit; at the
     // automatic layout's sizes it's as it always was.
     BoxWithConstraints(modifier) {
-    val narrow = LocalDashFit.current && maxWidth < 220.dp
-    Column(Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 8.dp, end = 4.dp, bottom = 14.dp) else cardPadding(start = 24.dp, top = 12.dp, end = 8.dp, bottom = 24.dp)),
-        verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
-            Spacer(Modifier.width(if (narrow) 6.dp else 10.dp))
-            if (narrow) FitText(time, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), minSize = 10.sp)
-            else Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-            RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false, onClick = onDismiss)
-        }
-        Spacer(Modifier.height(6.dp))
-        CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
-        if (event.location.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer)
-                    .carClickable(MaterialTheme.shapes.medium) { onNavigate(event.location) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                CardText(event.location, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, minSize = 10.sp)
+        val narrow = LocalDashFit.current && maxWidth < 220.dp
+        val touch = LocalCarDimens.current.touchTarget
+        val endPad = if (narrow) 4.dp else 24.dp
+        // Overlay the 76 dp dismiss button in the top-end corner so the header row keeps its
+        // original height (a short card with a 2-line title and location stays unclipped), while
+        // reserving horizontal space beside the time and title so text never draws under the X.
+        val clearDismiss = (touch - endPad).coerceAtLeast(0.dp)
+        Column(
+            Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(Modifier.padding(end = clearDismiss), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
+                Spacer(Modifier.width(if (narrow) 6.dp else 10.dp))
+                if (narrow) FitText(time, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), minSize = 10.sp)
+                else Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.padding(end = clearDismiss)) {
+                CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
+            }
+            if (event.location.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer)
+                        .carClickable(MaterialTheme.shapes.medium) { onNavigate(event.location) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    CardText(event.location, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, minSize = 10.sp)
+                }
             }
         }
-    }
+        Box(Modifier.align(Alignment.TopEnd)) {
+            RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false, onClick = onDismiss)
+        }
     }
 }
 
