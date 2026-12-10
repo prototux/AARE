@@ -19,6 +19,9 @@ import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Alert
 import androidx.car.app.navigation.model.Trip
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +33,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +86,7 @@ import net.prototux.aare.ui.car.CarPane
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarSettingsScreen
 import net.prototux.aare.ui.car.CarShell
+import net.prototux.aare.ui.car.LocalMediaCardBackdrop
 import net.prototux.aare.ui.car.DashCardHooks
 import net.prototux.aare.ui.car.QueueTrack
 import net.prototux.aare.ui.car.LocalDashCardHooks
@@ -1080,6 +1093,8 @@ class CarRuntime(
      */
     fun assistant() {
         onAssistant?.invoke()
+        // Before the assistant's bar or screen: one that isn't a message opens full screen, before the mic.
+        makeWayForVoice()
         // A press while the assistant is on stops it, like Back (unless the chosen style is the red
         // stop with the voice button asking again): the assistant opened on the car screen closes, the
         // assistant bar closes and its app loses the car's microphone.
@@ -1196,6 +1211,62 @@ class CarRuntime(
         ui.assistantAppId = null
     }
 
+    /**
+     * A media view on the whole screen (the full-screen visualizer), over the rail too. Back and a
+     * knob press leave it. It holds the focus and keeps the knob's turns and the D-pad, so they
+     * can't move the focus on the screen hidden under it. Leaving the screen it was opened from closes it.
+     */
+    private val afterVoice = FullScreenAfterVoice<CarScreen>()
+    /** A phone app records for a voice input (CarSession). */
+    private var micVoice by mutableStateOf(false)
+
+    /** A voice input starts: the full-screen visualizer makes way, and comes back after (see [FullScreenAfterVoice]). Main thread. */
+    private fun makeWayForVoice() {
+        afterVoice.begin(if (media.fullScreen) ui.screen else null, android.os.SystemClock.uptimeMillis())
+        media.exitFullScreen()
+    }
+
+    /** A phone app started recording (the assistant, voice typing). Main thread. */
+    fun voiceStarted() { makeWayForVoice(); micVoice = true }
+
+    /** The recording is done. Main thread. */
+    fun voiceEnded() { micVoice = false }
+
+    /** A call took over from the voice input: the full screen stays closed. Main thread. */
+    fun voiceCancelled() = afterVoice.cancel()
+
+    @Composable
+    private fun FullScreenAfterVoiceEffect() {
+        val playing = media.playback.collectAsState().value?.playing == true
+        // A phone app recording, a car app listening on the car's mic, or the assistant's bar up (car app, standalone, or phone session).
+        val active = micVoice || ui.listening || ui.assistantAppId != null || ui.assistantStandalonePkg != null || ui.phoneAssistant != null
+        LaunchedEffect(ui.screen, playing, active) {
+            if (afterVoice.shouldReopen(ui.screen, playing, active, android.os.SystemClock.uptimeMillis())) media.enterFullScreen(ui.drivingRestricted)
+        }
+    }
+
+    @Composable
+    private fun MediaFullScreen(modifier: Modifier) {
+        val openedOn = remember { ui.screen }
+        // The car's Back reaches Compose's handlers first (CarSession.back), and the media screen
+        // under this one has its own (now playing -> browse): this one, composed later, comes first.
+        androidx.activity.compose.BackHandler { media.exitFullScreen() }
+        LaunchedEffect(ui.screen) { if (ui.screen != openedOn) media.exitFullScreen() }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        media.FullScreen(ui.drivingRestricted, modifier.fillMaxSize()
+            .focusRequester(focus)
+            .onPreviewKeyEvent { e ->
+                when (e.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.type == KeyEventType.KeyUp) media.exitFullScreen(); true }
+                    // The knob's turns (Tab) and the D-pad: nothing to move to here.
+                    Key.Tab, Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown -> true
+                    else -> false
+                }
+            }
+            .focusable())
+    }
+
     /** Back key from the car: applies to the focused pane while split, the one app otherwise. */
     fun back() {
         if (ui.assistantStandalonePkg != null) { ui.assistantStandalonePkg = null; return }
@@ -1237,10 +1308,13 @@ class CarRuntime(
         val mediaApps by media.apps.collectAsState()
         // Ambient, not reset by a nested CarTheme (the dark-bar rail calls it again): see LocalCarControlScale.
         val baseDensity = LocalDensity.current
+        // No bars on the media card while driving (the sound tap is let go too).
+        val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         val dashCardHooks = androidx.compose.runtime.remember { DashCardHooks(icon = icons::load) }
         CompositionLocalProvider(
             LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
+            LocalMediaCardBackdrop provides cardBackdrop,
             LocalDashCardHooks provides dashCardHooks,
         ) {
             CarTheme(night = ui.night, theme = ui.theme) {
@@ -1290,7 +1364,10 @@ class CarRuntime(
                         }
                     },
                     // The assistant bar can sit over a navigation app's map: solid in a glass theme.
-                    overlay = { mod -> OverMap {
+                    overlay = { mod ->
+                        FullScreenAfterVoiceEffect()
+                        if (media.fullScreen) MediaFullScreen(mod)
+                        OverMap {
                         val entry = ui.app(ui.assistantAppId)
                         val conn = entry?.let { shownConnection(it.id) }
                         val standalonePkg = ui.assistantStandalonePkg
