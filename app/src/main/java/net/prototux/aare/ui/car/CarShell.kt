@@ -198,9 +198,10 @@ internal fun ContentArea(
     // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
-    // or a banner: some area holds it then), put it back.
-    LaunchedEffect(contentFocused, state.screen) {
-        if (contentFocused || !CarFocusVisibility.rotary) return@LaunchedEffect
+    // or a banner: some area holds it then), put it back. Not while the layout picker is open: it
+    // sits over the screen outside any area and keeps the knob to itself.
+    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen) {
+        if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen) return@LaunchedEffect
         delay(FOCUS_LOST_GRACE_MS)
         if (RotaryAreas.focused() == null) {
             val ok = runCatching { focusEntry.requestFocus() }.getOrDefault(false)
