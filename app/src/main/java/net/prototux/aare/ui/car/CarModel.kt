@@ -275,6 +275,8 @@ interface CarActions {
     fun endCall()
     /** Navigate to a place (an address or a name) in the car's navigation app. */
     fun navigateTo(place: String)
+    /** Hide this calendar occurrence from the dashboard; the next event takes its place. */
+    fun dismissEvent(event: NextEvent) {}
     /** Opens [app] beside the current one (a long-press in the rail): only for [canOpenBeside] kinds. */
     fun openBeside(app: CarAppEntry)
     /** Closes the second pane; the current app stays, full screen. */

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Navigation
@@ -111,7 +112,7 @@ private fun FittedWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fi
  * where it has a place. Only the rows the card's height holds are shown.
  */
 @Composable
-internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) -> Unit, modifier: Modifier) {
+internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) -> Unit, onDismiss: (NextEvent) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val items = remember(events) { labelAgenda(events, System.currentTimeMillis(), TimeZone.getDefault()) }
     val rowHeight = LocalCarDimens.current.touchTarget
@@ -122,9 +123,9 @@ internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) ->
         val first = items.first()
         if (items.size == 1 || rows <= 1) {
             // A later day's event says which day; today's keeps the card's usual time (or "Today").
-            CalendarCard(first.event, onNavigate, Modifier.fillMaxSize(), whenLabel = agendaWhen(first, context).takeIf { first.day != AgendaDay.Today })
+            CalendarCard(first.event, onNavigate, { onDismiss(first.event) }, Modifier.fillMaxSize(), whenLabel = agendaWhen(first, context).takeIf { first.day != AgendaDay.Today })
         } else {
-            AgendaRows(items.take(rows), rowHeight, context, onNavigate)
+            AgendaRows(items.take(rows), rowHeight, context, onNavigate, onDismiss)
         }
     }
 }
@@ -137,8 +138,8 @@ internal fun agendaRowsThatFit(height: Dp, rowHeight: Dp, padding: Dp, spacing: 
     ((height - padding * 2 + spacing) / (rowHeight + spacing)).toInt().coerceAtLeast(0)
 
 @Composable
-private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context, onNavigate: (String) -> Unit) {
-    Column(Modifier.padding(cardPadding(20.dp, AGENDA_PADDING)), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
+private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context, onNavigate: (String) -> Unit, onDismiss: (NextEvent) -> Unit) {
+    Column(Modifier.padding(cardPadding(start = 20.dp, top = AGENDA_PADDING, end = 8.dp, bottom = AGENDA_PADDING)), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
         items.forEach { item ->
             Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -148,6 +149,7 @@ private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context,
                 if (item.event.location.isNotBlank()) {
                     RoundIcon(Icons.Rounded.Navigation, stringResource(R.string.dash_event_navigate), filled = false) { onNavigate(item.event.location) }
                 }
+                RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { onDismiss(item.event) }
             }
         }
     }
@@ -164,38 +166,51 @@ private fun agendaWhen(item: AgendaItem, context: Context): String {
     return if (item.event.allDay) day else "$day · " + DateFormat.getTimeFormat(context).format(item.event.startMs)
 }
 
-/** The next calendar event, with a shortcut to navigate to its place. */
+/** The next calendar event, with a shortcut to navigate to its place and a button to dismiss it. */
 @Composable
-internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, modifier: Modifier, whenLabel: String? = null) {
+internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, onDismiss: () -> Unit, modifier: Modifier, whenLabel: String? = null) {
     val context = LocalContext.current
     val time = whenLabel ?: if (event.allDay) stringResource(R.string.dash_event_today) else DateFormat.getTimeFormat(context).format(event.startMs)
     // A narrow card (a saved layout) gets less padding and a time that shrinks to fit; at the
     // automatic layout's sizes it's as it always was.
     BoxWithConstraints(modifier) {
-    val narrow = LocalDashFit.current && maxWidth < 220.dp
-    Column(Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
-        verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
-            Spacer(Modifier.width(if (narrow) 6.dp else 10.dp))
-            if (narrow) FitText(time, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), minSize = 10.sp)
-            else Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        }
-        Spacer(Modifier.height(6.dp))
-        CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
-        if (event.location.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer)
-                    .carClickable(MaterialTheme.shapes.medium) { onNavigate(event.location) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                CardText(event.location, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, minSize = 10.sp)
+        val narrow = LocalDashFit.current && maxWidth < 220.dp
+        val touch = LocalCarDimens.current.touchTarget
+        val endPad = if (narrow) 4.dp else 24.dp
+        // Overlay the 76 dp dismiss button in the top-end corner so the header row keeps its
+        // original height (a short card with a 2-line title and location stays unclipped), while
+        // reserving horizontal space beside the time and title so text never draws under the X.
+        val clearDismiss = (touch - endPad).coerceAtLeast(0.dp)
+        Column(
+            Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(Modifier.padding(end = clearDismiss), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
+                Spacer(Modifier.width(if (narrow) 6.dp else 10.dp))
+                if (narrow) FitText(time, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), minSize = 10.sp)
+                else Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.padding(end = clearDismiss)) {
+                CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
+            }
+            if (event.location.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer)
+                        .carClickable(MaterialTheme.shapes.medium) { onNavigate(event.location) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    CardText(event.location, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, minSize = 10.sp)
+                }
             }
         }
-    }
+        Box(Modifier.align(Alignment.TopEnd)) {
+            RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false, onClick = onDismiss)
+        }
     }
 }
 
