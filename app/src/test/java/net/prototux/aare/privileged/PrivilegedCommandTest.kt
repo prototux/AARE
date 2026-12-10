@@ -31,6 +31,7 @@ class PrivilegedCommandTest {
     @Test fun voiceSession() {
         assertEquals(listOf("cmd", "settings", "get", "secure", "voice_interaction_service"), PrivilegedCommand.ActiveVoiceService.argv)
         assertEquals(listOf("cmd", "voiceinteraction", "show"), PrivilegedCommand.ShowVoiceSession.argv)
+        assertEquals(listOf("cmd", "voiceinteraction", "hide"), PrivilegedCommand.HideVoiceSession.argv)
         assertEquals(
             listOf("am", "start", "-a", "android.intent.action.VOICE_COMMAND", "-p", "com.example.voice", "-f", "0x10000000"),
             PrivilegedCommand.VoiceCommand("com.example.voice").argv,
@@ -46,7 +47,8 @@ class PrivilegedCommandTest {
 
     @Test fun everyCommandHasATimeout() {
         val all = listOf(PrivilegedCommand.LocationEnabled(true), PrivilegedCommand.Wakeup, PrivilegedCommand.StartLocationBridge("a.b"),
-            PrivilegedCommand.ActiveVoiceService, PrivilegedCommand.ShowVoiceSession, PrivilegedCommand.VoiceCommand("a.b"))
+            PrivilegedCommand.ActiveVoiceService, PrivilegedCommand.ShowVoiceSession, PrivilegedCommand.HideVoiceSession,
+            PrivilegedCommand.VoiceCommand("a.b"))
         for (c in all) assertTrue(c.argv.toString(), c.timeoutMs in 1..15_000)
     }
 
@@ -67,6 +69,8 @@ class PrivilegedCommandTest {
         assertFalse(show.succeeded(FixedRun(0, "callback failed")))
         assertFalse(show.succeeded(FixedRun(0, "showSessionForActiveService() returned false")))
         assertFalse(show.succeeded(FixedRun(255, "")))
+        assertFalse(PrivilegedCommand.HideVoiceSession.succeeded(FixedRun(0, "hideSessionFromSession() failed")))
+        assertTrue(PrivilegedCommand.HideVoiceSession.succeeded(FixedRun(0, "")))
     }
 
     @Test fun activeVoicePackage() {

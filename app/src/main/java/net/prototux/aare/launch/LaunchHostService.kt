@@ -328,6 +328,18 @@ class LaunchHostService : ILaunchHost.Stub {
         return ok
     }
 
+    override fun hideVoiceSession(packageName: String): Boolean {
+        val ctx = callerContext() ?: return false
+        if (!mayLaunch(ctx, packageName)) return false
+        // Only the session of the assistant AARE opened: hide acts on the active service, whoever it is.
+        val active = PrivilegedCommand.ActiveVoiceService.run()
+        if (!active.ok || PrivilegedCommand.voicePackage(active.output) != packageName) return false
+        val r = PrivilegedCommand.HideVoiceSession.run()
+        val ok = PrivilegedCommand.HideVoiceSession.succeeded(r)
+        if (!ok) Log.w(TAG, "voice session of $packageName not hidden (${r.outcome}): ${r.output}")
+        return ok
+    }
+
     /** Whether [pkg] has an activity for ACTION_VOICE_COMMAND: what showVoiceSession may open. */
     @SuppressLint("QueryPermissionsNeeded")
     private fun handlesVoiceCommand(ctx: Context, pkg: String): Boolean = runCatching {

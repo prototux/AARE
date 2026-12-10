@@ -75,6 +75,10 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
     fun showVoiceSession(pkg: String): Boolean =
         runCatching { host?.showVoiceSession(pkg) ?: false }.onFailure { Log.w(TAG, "showVoiceSession", it) }.getOrDefault(false)
 
+    /** Hide [pkg]'s voice session on the phone through the helper ([ILaunchHost.hideVoiceSession]); false if it can't. */
+    fun hideVoiceSession(pkg: String): Boolean =
+        runCatching { host?.hideVoiceSession(pkg) ?: false }.onFailure { Log.w(TAG, "hideVoiceSession", it) }.getOrDefault(false)
+
     /** Create the display into [surface] and launch [pkg] on it. Returns the display id, or -1. */
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int =
         runCatching { host?.start(surface, width, height, dpi, pkg, keepDisplayAwake) ?: -1 }
@@ -137,6 +141,9 @@ class AppLauncher(private val context: Context, private val key: String = KEY_AP
 
         /** Opens [pkg]'s voice session on the phone through [command]: works with AARE in the background. */
         fun showVoiceSession(context: Context, pkg: String): Boolean = command(context) { it.showVoiceSession(pkg) }
+
+        /** Hides [pkg]'s voice session (when it is the active voice service's) through [command]. */
+        fun hideVoiceSession(context: Context, pkg: String): Boolean = command(context) { it.hideVoiceSession(pkg) }
         /** A process name suffix for the helper of [key]: letters, digits and underscores only. */
         internal fun helperName(key: String) = key.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")
     }
