@@ -69,6 +69,19 @@ class PhoneAssistantSessionTest {
     }
 
     @Test
+    fun speechBeforeItListensDoesNotCount() {
+        // A podcast fading out as the focus is taken: it must not end the session before the assistant opens.
+        assertEquals(State.OPENING, s.onSpeaking(true, 0))
+        assertEquals(State.OPENING, s.onSpeaking(false, 200))
+        assertEquals(State.OPENING, s.onTick(200 + PhoneAssistantSession.QUIET_MS))
+        assertEquals(PhoneAssistantSession.IDLE_MS, s.nextTick())
+        // Once it listened, its voice counts.
+        s.onRecording(true, 2_000)
+        s.onRecording(false, 4_000)
+        assertEquals(State.SPEAKING, s.onSpeaking(true, 5_000))
+    }
+
+    @Test
     fun nothingFromTheAssistantEndsItAfterTheIdleTimeout() {
         assertEquals(PhoneAssistantSession.IDLE_MS, s.nextTick())
         assertEquals(State.OPENING, s.onTick(PhoneAssistantSession.IDLE_MS - 1))

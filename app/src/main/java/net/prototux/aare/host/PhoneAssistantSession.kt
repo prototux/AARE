@@ -17,6 +17,10 @@ import android.media.AudioAttributes
  * - it has run for [maxMs] in all, whatever happens;
  * - the driver stopped it ([stop]) or the car went ([disconnect]).
  *
+ * Speech counts only once it has listened: until then what plays is more likely the music or a
+ * podcast still fading out as the focus is taken (some assistants speak with the media usage),
+ * which would otherwise end the session before the assistant even opened.
+ *
  * Not thread-safe: one thread drives it. Times are any monotonic clock, in ms.
  */
 class PhoneAssistantSession(
@@ -45,7 +49,11 @@ class PhoneAssistantSession(
 
     private var startedAt = 0L
     private var recording = false
-    private var speaking = false
+    /** Speech plays, the assistant's or not ([speaking] says whether it counts). */
+    private var speech = false
+    /** It recorded since [start]: speech counts from then on. */
+    private var listened = false
+    private val speaking: Boolean get() = speech && listened
     /** It recorded or spoke at least once since [start]. */
     private var heardFrom = false
     /** It spoke since it last started listening: the answer came. */
@@ -59,7 +67,8 @@ class PhoneAssistantSession(
     fun start(now: Long) {
         startedAt = now
         recording = false
-        speaking = false
+        speech = false
+        listened = false
         heardFrom = false
         answered = false
         quietSince = -1
@@ -71,6 +80,7 @@ class PhoneAssistantSession(
     fun onRecording(on: Boolean, now: Long): State {
         if (!running) return state
         if (on && !recording) answered = false
+        if (on) listened = true
         recording = on
         return changed(now)
     }
@@ -78,8 +88,8 @@ class PhoneAssistantSession(
     /** The assistant plays its voice or stopped. */
     fun onSpeaking(on: Boolean, now: Long): State {
         if (!running) return state
-        if (on) answered = true
-        speaking = on
+        speech = on
+        if (speaking) answered = true
         return changed(now)
     }
 
