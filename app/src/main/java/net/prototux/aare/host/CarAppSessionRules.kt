@@ -40,6 +40,12 @@ internal fun visibilityCalls(
     else -> emptyList()
 }
 
+/** A map surface's size, as the app is told it. */
+internal data class SurfaceSize(val width: Int, val height: Int, val dpi: Int)
+
+/** Whether an app that sizes its map once, from its session's first surface ([first]), needs a new session for [now]. */
+internal fun mapNeedsNewSession(first: SurfaceSize, now: SurfaceSize): Boolean = first != now
+
 /** Who holds the app's map surface when a surface arrives. */
 internal enum class SurfaceHolder { NONE, SAME_OWNER, OTHER_OWNER }
 
@@ -89,6 +95,12 @@ internal fun surfaceCalls(
 internal fun resizeRestart(status: Status, firstSize: SurfaceSize?, nowSize: SurfaceSize?): Boolean =
     status == Status.READY && firstSize != null && nowSize != null && mapNeedsNewSession(firstSize, nowSize)
 
+/** How long an app must have been up for a crash to start the reconnect count afresh. */
+internal const val STABLE_MS = 60_000L
+
+/** The reconnects already used before this crash: none once it ran [STABLE_MS] since it came up. */
+internal fun retriesAfterCrash(retries: Int, upMs: Long) = if (upMs >= STABLE_MS) 0 else retries
+
 /** What follows an app's death. [retries] is the reconnect count to keep from here on. */
 internal sealed interface AfterDeath {
     /** Not running, or this death was handled already. */
@@ -100,6 +112,9 @@ internal sealed interface AfterDeath {
     data class GiveUp(val retries: Int) : AfterDeath
 }
 
+/** A death that changes nothing: the app isn't running, or this death was handled already (the death recipient and the disconnect both report one crash). */
+internal fun deathIgnored(status: Status): Boolean = status == Status.IDLE || status == Status.FAILED
+
 /** Reconnects in a row before an app on screen is given up. */
 internal const val MAX_RECONNECTS = 3
 
@@ -109,7 +124,7 @@ internal const val MAX_RECONNECTS = 3
  * than the one before; the count starts afresh once it ran [STABLE_MS]. Off screen nothing is counted.
  */
 internal fun afterDeath(status: Status, visible: Boolean, retries: Int, upMs: Long): AfterDeath {
-    if (status == Status.IDLE || status == Status.FAILED) return AfterDeath.Ignored
+    if (deathIgnored(status)) return AfterDeath.Ignored
     val used = retriesAfterCrash(retries, upMs)
     if (!visible) return AfterDeath.StayStopped(used)
     val next = used + 1
