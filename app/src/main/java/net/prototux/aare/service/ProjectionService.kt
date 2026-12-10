@@ -702,6 +702,9 @@ class ProjectionService : Service() {
         _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
         s.start()
         startLocationBridge()
+        // An update or a restart took the screen-capture consent with the service: take it back now if
+        // Android gives it without asking (allowed from here: AARE is the car link's companion app).
+        net.prototux.aare.audio.CaptureConsentActivity.takeBackIfSilent(this, projection != null, "car connected")
     }
 
     /**

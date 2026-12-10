@@ -209,6 +209,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         applyDebugExtras(intent)
         setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { Home() } } }
+        if (savedInstanceState == null)
+            net.prototux.aare.audio.CaptureConsentActivity.takeBackIfSilent(this, ProjectionService.state.value.audioCapture, "AARE opened")
     }
 
     // singleTask: when AARE is already open, ./headunit.sh's intent arrives here.
