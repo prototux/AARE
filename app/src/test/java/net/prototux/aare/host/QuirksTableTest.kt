@@ -5,10 +5,11 @@ import org.junit.Test
 
 /**
  * Every package a template or surface quirk lists, and the answer it gets at each version: the
- * oldest, one in the middle, the newest and one that can't be read (null).
+ * lowest a versionCode can be (it is a plain, possibly negative, int on older systems), a
+ * negative one, zero, one in the middle, the newest and one that can't be read (null).
  */
 class QuirksTableTest {
-    private val versions = listOf(0L, MIDDLE, Long.MAX_VALUE, null)
+    private val versions = listOf(Long.MIN_VALUE, -1L, 0L, MIDDLE, Long.MAX_VALUE, null)
 
     /** One package's answers; [mapHeader] is per version, in the order of [versions]. */
     private class Expected(
@@ -22,7 +23,7 @@ class QuirksTableTest {
     private val table = listOf(
         Expected("androidx.car.app.sample.showcase", timedActions = true, mapHeader = WHEN_READABLE),
         Expected("androidx.car.app.sample.navigation", timedActions = true, mapHeader = WHEN_READABLE),
-        Expected("com.waze", timedActions = true, mapHeader = listOf(false, true, true, false)),
+        Expected("com.waze", timedActions = true, mapHeader = listOf(false, false, false, true, true, false)),
         Expected("com.ubercab.driver", timedActions = true),
         Expected("com.ubercab.driver.exo", timedActions = true),
         Expected("com.ubercab.driver.debug", timedActions = true),
@@ -69,13 +70,14 @@ class QuirksTableTest {
     @Test
     fun aBoundedEntryStopsAboveItsBound() {
         val fixedLater = AppList.of("net.osmand::5000")
-        assertEquals(true, fixedLater.matchesOrUnreadable("net.osmand", 5000))
-        assertEquals(false, fixedLater.matchesOrUnreadable("net.osmand", 5001))
+        assertEquals(true, TemplateQuirks.mapSizedOnce("net.osmand", 5000, fixedLater))
+        assertEquals(false, TemplateQuirks.mapSizedOnce("net.osmand", 5001, fixedLater))
         // Unreadable: it can't be told whether the app is past the bound, so the rule still holds.
-        assertEquals(true, fixedLater.matchesOrUnreadable("net.osmand", null))
-        assertEquals(false, fixedLater.matchesOrUnreadable("net.osmand.plus", null))
+        assertEquals(true, TemplateQuirks.mapSizedOnce("net.osmand", null, fixedLater))
+        assertEquals(false, TemplateQuirks.mapSizedOnce("net.osmand.plus", null, fixedLater))
     }
 
+    /** Today's state, not a rule: the first app fixed gets a bound, and its entry leaves this test. */
     @Test
     fun noListedQuirkHasAnUpperBound() {
         val lists = listOf(AppQuirks.TIMED_ACTION_PARAMS, AppQuirks.MAP_SIZED_ONCE, AppQuirks.MAP_HEADER_STARTS_SCREEN, AppQuirks.SURFACE_GONE_WHEN_HIDDEN)
@@ -84,7 +86,7 @@ class QuirksTableTest {
 
     private companion object {
         const val MIDDLE = 2_000_000_000L
-        val NEVER = listOf(false, false, false, false)
-        val WHEN_READABLE = listOf(true, true, true, false)
+        val NEVER = List(6) { false }
+        val WHEN_READABLE = listOf(true, true, true, true, true, false)
     }
 }

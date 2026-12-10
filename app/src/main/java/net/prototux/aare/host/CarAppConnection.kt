@@ -291,6 +291,7 @@ class CarAppConnection(
         surface = SurfaceContainer(s, width, height, dpi)
         if (hiddenGone) surfaceGoneSent = true else sendSurface()
         // Once the size settles (a divider dragged sends many): a split pane resized live would restart it at every step.
+        // The catalog's version, not a fresh read: this runs at every surface, and a stale one only restarts an updated app until the next scan.
         if (TemplateQuirks.mapSizedOnce(info.packageName, info.versionCode)) {
             main.removeCallbacks(restartForSize)
             main.postDelayed(restartForSize, RESIZE_SETTLE_MS)
@@ -306,7 +307,7 @@ class CarAppConnection(
         val first = sessionSurfaceSize ?: return
         if (status != Status.READY || !mapNeedsNewSession(first, SurfaceSize(now.width, now.height, now.dpi))) return
         Log.i(TAG, "${info.packageName}: map surface now ${now.width}x${now.height}, was ${first.width}x${first.height}: restarting its session")
-        DiagLog.add("car apps: ${info.packageName} restarted for a quirk (${TemplateQuirks.MAP_SIZED_ONCE})")
+        DiagLog.add("car apps: ${info.packageName} restarted for a quirk (${TemplateQuirks.MAP_SIZED_ONCE_NAME})")
         if (navigating) { navigating = false; trip = null; env.navigationEnded(this) }
         surfaceCallback?.let { cb -> call("onSurfaceDestroyed") { cb.onSurfaceDestroyed(Bundleable.create(now), it) } }
         cleanup()

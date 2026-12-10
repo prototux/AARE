@@ -23,8 +23,9 @@ data class AppVersions(val packageName: String, val minVersion: Long = 0, val ma
 }
 
 /**
- * A per-app rule list. An app matches only when it's listed and its installed
- * version is in one of its ranges: an app whose version can't be read never matches.
+ * A per-app rule list. An app matches only when it's listed and its installed version is in one
+ * of its ranges: an app whose version can't be read never matches, unless the rule asks with
+ * [matchesOrUnreadable].
  */
 class AppList(val entries: List<AppVersions>) {
     fun matches(packageName: String, versionCode: Long?): Boolean =
@@ -53,6 +54,12 @@ object AppQuirks {
     private const val WAZE = "com.waze"
     private const val SAMPLE_SHOWCASE = "androidx.car.app.sample.showcase"
     private const val SAMPLE_NAVIGATION = "androidx.car.app.sample.navigation"
+
+    /**
+     * The lower bound of a rule that never looked at the version: an empty one starts at 0, and a
+     * versionCode can be negative (it is a plain int on older systems).
+     */
+    private const val ANY = Long.MIN_VALUE
 
     /**
      * Navigation apps whose alerts ("Accept new route?") also show as heads-up notifications while
@@ -109,14 +116,14 @@ object AppQuirks {
      * A version that sizes its map again gets an upper bound here and is left alone from then on.
      */
     val MAP_SIZED_ONCE = AppList.of(
-        "net.osmand::", "net.osmand.plus::", "net.osmand.dev::", // SurfaceRenderer.setupOffscreenRenderer
-        "com.tomtom.gplay.navapp::",
+        "net.osmand:$ANY:", "net.osmand.plus:$ANY:", "net.osmand.dev:$ANY:", // SurfaceRenderer.setupOffscreenRenderer
+        "com.tomtom.gplay.navapp:$ANY:",
     )
 
     /** Apps for which a new MapTemplate header title is a new screen: Waze from the listed version. */
     val MAP_HEADER_STARTS_SCREEN = AppList.of(
-        "$SAMPLE_SHOWCASE::",
-        "$SAMPLE_NAVIGATION::",
+        "$SAMPLE_SHOWCASE:$ANY:",
+        "$SAMPLE_NAVIGATION:$ANY:",
         "$WAZE:1030423:",
     )
 

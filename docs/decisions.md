@@ -1721,11 +1721,16 @@ covers ("package:min:max", an empty bound open-ended). The template quirks (own 
 a new map header title as a new screen, the map sized once per session) and the surface taken
 from a hidden app are lists there too, with the packages and bounds they had; `TemplateQuirks`
 only holds their rules. A workaround for an app's bug ends by giving its entry an upper bound when
-the app is fixed, not by a code change; none has one yet.
+the app is fixed, not by a code change; none has one yet. An empty lower bound is 0, and a
+versionCode can be negative on older systems, so the entries of a rule that never looked at the
+version (the map sized once, the samples' map header) start at the lowest value instead.
 
 What an unreadable version means is the rule's choice, not the list's. Most quirks are off then
 (`matches`). The map sized once is on (`matchesOrUnreadable`): leaving such an app alone would
 leave its map at the old size, and restarting one that didn't need it only costs its screens.
+It reads the version the app catalog saw (it is asked at every surface), the map header rule a
+fresh one, once per connection: with an upper bound, an app updated past it is still restarted
+until the catalog is built again.
 A session restarted for a quirk writes one line to the diagnostics log, with the package and the
 quirk's name, so a report shows which workaround ran.
 
