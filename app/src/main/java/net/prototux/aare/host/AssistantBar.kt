@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import net.prototux.aare.ui.car.rotaryArea
 import net.prototux.aare.R
 import net.prototux.aare.media.Pill
 import net.prototux.aare.ui.car.AppIcon
@@ -84,7 +85,7 @@ internal fun AssistantBar(
         }
     }
 
-    Box(modifier.then(assistantBarPadding(runtime.ui))) {
+    Box(modifier.then(assistantBarPadding(runtime.ui)).rotaryArea(floating = true)) {
         Column(
             Modifier.widthIn(max = 960.dp).fillMaxWidth().clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -133,7 +134,8 @@ internal fun PhoneAssistantBar(shown: PhoneAssistantShown, runtime: CarRuntime, 
         else -> Icons.Rounded.PhoneAndroid to R.string.assistant_on_phone
     }
     val listening = shown.state == PhoneAssistantSession.State.LISTENING
-    Box(modifier.then(assistantBarPadding(runtime.ui))) {
+    // Its own knob area, floating over the screen like the car app assistant's bar: a tilt reaches Stop.
+    Box(modifier.then(assistantBarPadding(runtime.ui)).rotaryArea(floating = true)) {
         Row(
             Modifier.widthIn(max = 960.dp).fillMaxWidth().clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 20.dp, vertical = 16.dp),
