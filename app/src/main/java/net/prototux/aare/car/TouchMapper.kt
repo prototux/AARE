@@ -20,6 +20,9 @@ import kotlin.math.abs
  *  - a panel strictly larger than the visible area on both axes AND sharing its aspect ratio: the
  *    head unit really reports visible-area pixels, not panel pixels (e.g. Ford SYNC 4, #74), so map
  *    1:1 + margin — scaling by the declared panel would land every tap short of the far edge;
+ *  - a panel equal to the whole video frame whose margins give the visible area a different
+ *    aspect: the reports are that area's pixels, not the frame's, so map 1:1 + margin — scaling
+ *    the frame axis into the strip lands taps short of its far edge, by more as they approach it;
  *  - otherwise the declared panel, scaled into the visible area — correct whether the panel is
  *    smaller than the display (upscale) or larger (downscale);
  *  - plus a runtime guard: a coordinate past the declared panel proves the panel is too small, so
@@ -55,9 +58,24 @@ class TouchMapper(
     private val visiblePixels = touchWidth > natW && touchHeight > natH &&
         aspectClose(touchWidth, touchHeight, natW, natH)
 
+    /** The declared panel is the whole frame, but margins give the visible area another aspect: its pixels. */
+    private val visibleStrip = layout.width > 0 && layout.height > 0 &&
+        touchWidth == layout.width && touchHeight == layout.height &&
+        !aspectClose(layout.width, layout.height, visW, visH)
+
     // The source extent each axis's coordinates are expressed in; may latch to the visible area.
-    private var srcX = if (visiblePixels) natW else if (touchWidth > 0) touchWidth else visW
-    private var srcY = if (visiblePixels) natH else if (touchHeight > 0) touchHeight else visH
+    private var srcX = when {
+        visiblePixels -> natW
+        visibleStrip -> visW
+        touchWidth > 0 -> touchWidth
+        else -> visW
+    }
+    private var srcY = when {
+        visiblePixels -> natH
+        visibleStrip -> visH
+        touchHeight > 0 -> touchHeight
+        else -> visH
+    }
 
     private var downTime = 0L
 
