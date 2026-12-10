@@ -164,6 +164,19 @@
             </intent-filter>
         </activity>
 
+        <!--
+          Started by Shizuku or root (AppLauncher.startLocationBridge), never by AARE itself: only a
+          foreground service started by the shell or root gets the while-in-use location when AARE
+          started from the background. Hence exported, behind a permission only the system, the shell
+          and root hold (like the ShizukuProvider below). It reads nothing from its intent. Location
+          during a drive; connected device only to stop at once without one. See docs/decisions.md.
+        -->
+        <service
+            android:name=".service.LocationBridgeService"
+            android:exported="true"
+            android:foregroundServiceType="location|connectedDevice"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <service
             android:name=".notify.CarNotificationListener"
             android:exported="true"
