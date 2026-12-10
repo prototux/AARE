@@ -199,6 +199,7 @@ class VideoEncoder(
     }
 
     private inner class Callback : MediaCodec.Callback() {
+        private var codecConfigSent = false
         override fun onInputBufferAvailable(codec: MediaCodec, index: Int) = Unit // Surface input
 
         override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
@@ -209,10 +210,18 @@ class VideoEncoder(
                     if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
                         val cfg = ByteArray(info.size)
                         buf.get(cfg)
+                        codecConfigSent = true
                         sink.onCodecConfig(cfg, 0, cfg.size)
                     } else {
                         val out = obtain(headroom + info.size)
                         buf.get(out, headroom, info.size)
+                        if (kind == VideoCodecKind.H264 && !codecConfigSent &&
+                            info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0) {
+                            h264ParameterSets(out, headroom, info.size)?.let { cfg ->
+                                codecConfigSent = true
+                                sink.onCodecConfig(cfg, 0, cfg.size)
+                            }
+                        }
                         sink.onFrame(out, headroom, info.size, info.presentationTimeUs + bootClockOffsetUs(),
                             info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0)
                     }
@@ -268,6 +277,35 @@ class VideoEncoder(
             return list.codecInfos.firstOrNull { it.name == name }?.isHardwareAccelerated == true
         }
     }
+}
+
+/** Extract Annex-B SPS and PPS from a keyframe when the encoder emits no separate config. */
+internal fun h264ParameterSets(data: ByteArray, offset: Int, length: Int): ByteArray? {
+    val end = offset + length
+    fun startAt(i: Int): Int = when {
+        i + 3 < end && data[i] == 0.toByte() && data[i + 1] == 0.toByte() &&
+            data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte() -> 4
+        i + 2 < end && data[i] == 0.toByte() && data[i + 1] == 0.toByte() &&
+            data[i + 2] == 1.toByte() -> 3
+        else -> 0
+    }
+    val config = java.io.ByteArrayOutputStream()
+    var hasSps = false
+    var hasPps = false
+    var i = offset
+    while (i < end) {
+        val prefix = startAt(i)
+        if (prefix == 0 || i + prefix >= end) { i++; continue }
+        val type = data[i + prefix].toInt() and 0x1f
+        var next = i + prefix + 1
+        while (next < end && startAt(next) == 0) next++
+        if (type == 7 || type == 8) {
+            config.write(data, i, next - i)
+            if (type == 7) hasSps = true else hasPps = true
+        }
+        i = next
+    }
+    return if (hasSps && hasPps) config.toByteArray() else null
 }
 
 /** The lowest H.264 level whose macroblock rate (and frame size) covers the stream. */
