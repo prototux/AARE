@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.ui.unit.sp
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.Image
@@ -7,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Cloud
@@ -78,10 +79,28 @@ internal fun WeatherChip(weather: Weather?) {
 /** The weather as a dashboard card: the sky and the temperature, big. */
 @Composable
 internal fun WeatherCard(weather: Weather) {
-    Row(Modifier.fillMaxSize().padding(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+    if (LocalDashFit.current) FittedWeatherCard(weather) else Row(Modifier.fillMaxSize().padding(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Icon(weatherIcon(weather), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
         Spacer(Modifier.width(16.dp))
         Text("${weather.temperature}${weather.unit}", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** [WeatherCard] on a saved layout: it grows with the card. */
+@Composable
+private fun FittedWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
+    // The icon and the temperature grow with the card: side by side when it's wide, stacked when it's tall.
+    val tall = maxHeight > maxWidth * 0.9f
+    val s = if (tall) cardScale(maxWidth, maxHeight, 160f, 200f, hi = 3.5f) else cardScale(maxWidth, maxHeight, 190f, 100f, hi = 3.5f)
+    val icon: @Composable () -> Unit = { Icon(weatherIcon(weather), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size((56 * s).dp)) }
+    val temp: @Composable () -> Unit = {
+        FitText("${weather.temperature}${weather.unit}", MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface,
+            maxSize = (44 * s).sp, minSize = 14.sp)
+    }
+    if (tall) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { icon(); Spacer(Modifier.height(6.dp)); temp() }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) { icon(); Spacer(Modifier.width((12 * s).dp)); temp() }
     }
 }
 
@@ -99,7 +118,7 @@ internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) ->
     BoxWithConstraints(modifier) {
         // As many rows as the card's height holds (each the navigate button's touch target tall),
         // never a clipped one; room for one only, or one event: the single-event card.
-        val rows = agendaRowsThatFit(maxHeight, rowHeight, padding = AGENDA_PADDING, spacing = AGENDA_SPACING)
+        val rows = agendaRowsThatFit(maxHeight, rowHeight, padding = cardPad(AGENDA_PADDING), spacing = AGENDA_SPACING)
         val first = items.first()
         if (items.size == 1 || rows <= 1) {
             // A later day's event says which day; today's keeps the card's usual time (or "Today").
@@ -119,7 +138,7 @@ internal fun agendaRowsThatFit(height: Dp, rowHeight: Dp, padding: Dp, spacing: 
 
 @Composable
 private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context, onNavigate: (String) -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = AGENDA_PADDING), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
+    Column(Modifier.padding(cardPadding(20.dp, AGENDA_PADDING)), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
         items.forEach { item ->
             Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -150,14 +169,20 @@ private fun agendaWhen(item: AgendaItem, context: Context): String {
 internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, modifier: Modifier, whenLabel: String? = null) {
     val context = LocalContext.current
     val time = whenLabel ?: if (event.allDay) stringResource(R.string.dash_event_today) else DateFormat.getTimeFormat(context).format(event.startMs)
-    Column(modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
+    // A narrow card (a saved layout) gets less padding and a time that shrinks to fit; at the
+    // automatic layout's sizes it's as it always was.
+    BoxWithConstraints(modifier) {
+    val narrow = LocalDashFit.current && maxWidth < 220.dp
+    Column(Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
+        verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(10.dp))
-            Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
+            Spacer(Modifier.width(if (narrow) 6.dp else 10.dp))
+            if (narrow) FitText(time, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), minSize = 10.sp)
+            else Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.height(6.dp))
-        Text(event.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
         if (event.location.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Row(
@@ -167,10 +192,10 @@ internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, modifi
             ) {
                 Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(event.location, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CardText(event.location, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, minSize = 10.sp)
             }
         }
+    }
     }
 }
 
@@ -196,7 +221,7 @@ internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {
 /** The latest message, for the third card of very wide dashboards. */
 @Composable
 internal fun LatestNotification(n: CarNotice, driving: Boolean) {
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.padding(cardPadding(24.dp)), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))

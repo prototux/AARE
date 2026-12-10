@@ -101,8 +101,16 @@ enum class Capability(
 
         override fun fixIntent(context: Context): Intent? {
             val mpm = context.getSystemService(MediaProjectionManager::class.java) ?: return null
-            return if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-                else mpm.createScreenCaptureIntent()
+            // Audio capture takes whatever app is shared: the shared app only picks the video, which
+            // car audio doesn't use. "A single app" avoids Android's screen-share protections, which
+            // mute notifications while the entire screen is shared; the phone screen needs the
+            // entire screen.
+            return when {
+                Build.VERSION.SDK_INT < 34 -> mpm.createScreenCaptureIntent()
+                net.prototux.aare.Settings(context).keepNotificationsWhileCapturing ->
+                    mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForUserChoice())
+                else -> mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+            }
         }
     },
 

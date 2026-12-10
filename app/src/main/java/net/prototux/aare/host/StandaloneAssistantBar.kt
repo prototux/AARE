@@ -33,6 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.launch.LaunchEffect
+import net.prototux.aare.launch.LaunchEvent
+import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.ui.car.LaunchedAppSurface
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -56,12 +59,15 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
             Handler(Looper.getMainLooper()).post { runtime.assistantStandaloneFailed(packageName) }
         }
     }
+    // The model only runs the surface's steps here: its own "started" is not read. The bar's is
+    // the one that counts, as a failed start releases the helper and gives up.
+    val model = remember(packageName) { LaunchModel() }
     var started by remember(packageName) { mutableStateOf(false) }
 
     // No Back handler of its own: the car's Back closes the bar (CarRuntime.back), and one installed
     // here would replace the handler of the screen underneath.
     DisposableEffect(packageName) {
-        onDispose { launcher.release() }
+        onDispose { if (LaunchEffect.Release in model.send(LaunchEvent.Disposed)) launcher.release() }
     }
 
     val d = LocalCarDimens.current
@@ -76,7 +82,7 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
             Modifier.widthIn(max = 960.dp).fillMaxWidth().height(420.dp)
                 .clip(MaterialTheme.shapes.large).background(Color.Black),
         ) {
-            LaunchedAppSurface(launcher, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
+            LaunchedAppSurface(model, launcher, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
                 start = { surface, w, h -> launcher.keyboardInCar(!runtime.ui.drivingRestricted); launcher.startAssistant(surface, w, h, runtime.densityDpi, packageName) },
                 onStarted = { ok ->
                     if (ok) started = true
