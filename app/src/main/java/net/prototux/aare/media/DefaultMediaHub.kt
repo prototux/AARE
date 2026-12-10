@@ -1,6 +1,7 @@
 package net.prototux.aare.media
 
 import android.content.Context
+import net.prototux.aare.DiagLog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -79,7 +80,15 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             if (list.isEmpty()) flowOf(emptyList())
             else combine(list.map { s -> s.state.map { s as PlaybackSource to it } }) { it.toList() }
         }
+        var wasPlaying = emptySet<String>()
         combine(ours, others) { a, b -> a + b }.collect { all ->
+            val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
+            for (pauseKey in othersToPause(playingNow.map { it.key to it.packageName }, wasPlaying)) {
+                val target = playingNow.first { it.key == pauseKey }
+                DiagLog.add("media: ${target.packageName} was still playing under the new app, pausing it")
+                target.pause()
+            }
+            wasPlaying = playingNow.mapTo(HashSet()) { it.key }
             val key = pickSource(all.map { (s, st) -> st.candidate(s) }, _current.value?.key)
             val pick = all.firstOrNull { it.first.key == key }
             _current.value = pick?.first
@@ -98,7 +107,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             c.connect()
             return
         }
-        // one connection at a time; the old app keeps playing and shows up through the tracker
+        // one connection at a time; the old app shows up through the tracker, and pauses once the new one plays
         c?.release()
         ui = null
         _connection.value = MediaConnection(context, scope, app, art).also { it.connect() }
@@ -183,3 +192,16 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 /** True once [status] is [MediaConnection.Status.Ready]; false if it fails first or stays connecting for [timeoutMs]. */
 internal suspend fun awaitSettled(status: Flow<MediaConnection.Status>, timeoutMs: Long): Boolean =
     withTimeoutOrNull(timeoutMs) { status.firstOrNull { it !is MediaConnection.Status.Connecting } } is MediaConnection.Status.Ready
+
+/**
+ * One app plays at a time: when an app starts playing, the others still playing are paused
+ * (Android's own audio focus doesn't always do it: some OEMs separate apps' focus and some apps
+ * ignore transient losses). [playing] is every source playing now as (key, package), [wasPlaying]
+ * the keys playing before. Returns the keys to pause. Sessions of the app that just started are
+ * left alone (our connection and its session are the same player).
+ */
+internal fun othersToPause(playing: List<Pair<String, String>>, wasPlaying: Set<String>): List<String> {
+    val started = playing.filter { it.first !in wasPlaying }.map { it.second }.toSet()
+    if (started.isEmpty()) return emptyList()
+    return playing.filter { it.second !in started }.map { it.first }
+}
