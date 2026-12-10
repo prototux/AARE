@@ -1627,9 +1627,6 @@ class CarSession(
         if (method in refused) settings.captureRefusals = refused - method
     }
 
-    // The head unit normally answers the focus request sent with START. Some setups (Mazda with an
-    // AAWireless dongle) sometimes never do, and the car screen stays black until the driver
-    // switches to the car's own screen and back: ask again a few times while it has said nothing.
     /**
      * The car answered with its own screen at connection: ask to be shown again (StartFocusAsk),
      * only for a car whose vehicles.json or Car quirks say so (askProjectionSeconds).
@@ -1656,6 +1653,9 @@ class CarSession(
         }
     }
 
+    // The head unit normally answers the focus request sent with START. Some setups (Mazda with an
+    // AAWireless dongle) sometimes never do, and the car screen stays black until the driver
+    // switches to the car's own screen and back: ask again a few times while it has said nothing.
     // With vehicles.json startVideoOnFocus, the stream then starts anyway, as the car may be waiting
     // for video before it answers (from filipeniquini's VW Play fix, #162).
     private var videoFocusAsks = 0
