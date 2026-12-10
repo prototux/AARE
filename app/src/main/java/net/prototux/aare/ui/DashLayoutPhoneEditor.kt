@@ -131,6 +131,10 @@ import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.Mix
+import net.prototux.aare.ui.car.contentSizeAt
+import net.prototux.aare.ui.car.DASH_DENSITY_MAX
+import net.prototux.aare.ui.car.DASH_DENSITY_MIN
+import net.prototux.aare.ui.car.DASH_DENSITY_STEP
 import net.prototux.aare.ui.car.ART_OPACITY_STEP
 import net.prototux.aare.ui.car.BARS_SPECTRUM
 import net.prototux.aare.ui.car.BARS_THEME
@@ -773,8 +777,10 @@ internal fun PhoneLayoutEditorContent(
     val entry = store.forHeadUnit(key)
     var editingLayoutId by remember(key, initialLayoutId) { mutableStateOf(initialLayoutId) }
     val activeSaved = editingLayoutId?.let { id -> entry.layouts.firstOrNull { it.id == id } }
-    val (screenW, screenH) = remember(entry.contentWidthDp, entry.contentHeightDp, key) {
-        phoneEditorContentSize(entry)
+    // The car draws a layout with a density of its own at that density: the area it gets, in dp, scales.
+    val (screenW, screenH) = remember(entry.contentWidthDp, entry.contentHeightDp, key, entry.carDensityDpi, activeSaved?.densityDpi) {
+        val (w, h) = phoneEditorContentSize(entry)
+        contentSizeAt(w, h, entry.carDensityDpi, activeSaved?.densityDpi)
     }
     // The layout's own gap and margin (see dashSpacing): the cards get the room inside the margin.
     val spacing = dashSpacing(activeSaved?.gapDp, activeSaved?.marginDp, DEFAULT_GUTTER_DP)
@@ -1206,6 +1212,10 @@ internal fun PhoneLayoutEditorContent(
 
                     SpacingSlider(R.string.dash_layout_border_title, R.string.dash_layout_border_hint, activeSaved?.marginDp) { dp ->
                         editLayoutSetting { s, id -> s.setLayoutMargin(key, id, dp) }
+                    }
+
+                    DensitySlider(activeSaved?.densityDpi, entry.carDensityDpi) { dpi ->
+                        editLayoutSetting { s, id -> s.setLayoutDensity(key, id, dpi) }
                     }
 
                     val hideRail = activeSaved?.hideRail == true
@@ -1979,6 +1989,38 @@ private fun LayoutCornerSlider(cornerDp: Int?, onChange: (Int?) -> Unit) {
             steps = steps - 1,
         )
         Text(stringResource(R.string.dash_layout_corners_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A layout's screen density: Auto (the car's own) at the far left, then [DASH_DENSITY_MIN] to
+ * [DASH_DENSITY_MAX] dpi in steps of [DASH_DENSITY_STEP]. Saved when the thumb is let go.
+ */
+@Composable
+private fun DensitySlider(densityDpi: Int?, carDensityDpi: Int, onChange: (Int?) -> Unit) {
+    val steps = (DASH_DENSITY_MAX - DASH_DENSITY_MIN) / DASH_DENSITY_STEP + 1 // positions after Auto
+    fun toPos(dpi: Int?) = if (dpi == null) 0f else ((dpi - DASH_DENSITY_MIN) / DASH_DENSITY_STEP + 1).toFloat()
+    fun toDpi(pos: Float): Int? = Math.round(pos).let { p -> if (p <= 0) null else DASH_DENSITY_MIN + (p - 1) * DASH_DENSITY_STEP }
+    var pos by remember(densityDpi) { mutableFloatStateOf(toPos(densityDpi)) }
+    val shown = toDpi(pos)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dash_layout_density_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                shown?.let { stringResource(R.string.dash_layout_density_value, it) }
+                    ?: if (carDensityDpi > 0) stringResource(R.string.dash_layout_density_auto_long, carDensityDpi) else stringResource(R.string.dash_layout_density_auto_unknown),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val dpi = toDpi(pos); if (dpi != densityDpi) onChange(dpi) },
+            valueRange = 0f..steps.toFloat(),
+            steps = steps - 1,
+        )
+        Text(stringResource(R.string.dash_layout_density_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

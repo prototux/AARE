@@ -101,7 +101,7 @@ internal sealed interface EditMode {
     data class Card(val leafId: String) : EditMode
     /** The Layouts dialog: Automatic and the saved layouts, then Star, New, Delete. */
     data object Layouts : EditMode
-    /** The Layout settings dialog: corners, the app rail, a new column or row. */
+    /** The Layout settings dialog: density, corners, the app rail, a new column or row. */
     data object Settings : EditMode
 }
 
@@ -226,6 +226,20 @@ internal class DashEditor(
 
     /** Stars the layout shown (or takes the star off): Home's layout picker offers the starred ones. */
     fun toggleFavorite() { active?.let { save(state.dashLayouts.setFavorite(key, it.id, !it.favorite)) } }
+
+    /**
+     * The shown layout's screen density [by] steps of [DASH_DENSITY_STEP] from where it is (Auto:
+     * the car's own); the car screen follows at once (CarRuntime.applyDensity), so this is its preview.
+     */
+    fun stepDensity(by: Int) {
+        val a = active ?: return
+        val from = a.densityDpi ?: state.carDensityDpi.takeIf { it > 0 } ?: 160
+        val next = (Math.round((from + by * DASH_DENSITY_STEP) / DASH_DENSITY_STEP.toFloat()) * DASH_DENSITY_STEP).coerceIn(DASH_DENSITY_MIN, DASH_DENSITY_MAX)
+        save(state.dashLayouts.setLayoutDensity(key, a.id, next))
+    }
+
+    /** The shown layout back to Auto density: what the car reports. */
+    fun autoDensity() { active?.let { save(state.dashLayouts.setLayoutDensity(key, it.id, null)) } }
 
     /** The shown layout's corners, a step of [LAYOUT_CORNER_STEPS] up ([up]) or down, wrapping round the theme's. */
     fun stepLayoutCorner(up: Boolean) {
@@ -670,7 +684,7 @@ private fun LayoutsDialog(editor: DashEditor, modifier: Modifier) {
     }
 }
 
-/** The shown layout's settings: corners, the app rail; a new column or row. */
+/** The shown layout's settings: density, corners, the app rail; a new column or row. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LayoutSettingsDialog(editor: DashEditor, modifier: Modifier) {
@@ -679,6 +693,10 @@ private fun LayoutSettingsDialog(editor: DashEditor, modifier: Modifier) {
     EditorDialog(active?.name ?: stringResource(R.string.dash_layout_automatic), modifier) {
         // Automatic has none of its own: any change makes it a saved layout (Add column and Add row do).
         if (active != null) {
+            DialogRow(stringResource(R.string.dash_layout_density_title)) {
+                Stepper(editor, o, active.densityDpi?.let { stringResource(R.string.dash_layout_density_value, it) } ?: stringResource(R.string.dash_layout_density_auto),
+                    onStep = { editor.stepDensity(if (it) 1 else -1) }, onReset = editor::autoDensity)
+            }
             DialogRow(stringResource(R.string.dash_layout_corners_title)) {
                 Stepper(editor, o + 10, cornerLabel(active.cornerDp, R.string.dash_layout_corners_theme),
                     onStep = editor::stepLayoutCorner, onReset = editor::themeCorners)

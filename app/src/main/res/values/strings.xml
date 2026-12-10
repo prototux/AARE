@@ -364,6 +364,12 @@
     <string name="dash_layout_swap_cancel">Swapping this one</string>
     <string name="dash_layout_toggle_on">%1$s: On</string>
     <string name="dash_layout_toggle_off">%1$s: Off</string>
+    <string name="dash_layout_density_value">%1$d dpi</string>
+    <string name="dash_layout_density_auto">Auto dpi</string>
+    <string name="dash_layout_density_title">Screen density</string>
+    <string name="dash_layout_density_auto_long">Auto (%1$d dpi, from the car)</string>
+    <string name="dash_layout_density_auto_unknown">Auto (from the car)</string>
+    <string name="dash_layout_density_hint">Higher makes everything on the car screen bigger. Used while this layout shows.</string>
     <string name="dash_layout_corners_square">Square</string>
     <string name="dash_layout_corners_value">%1$d dp corners</string>
     <string name="dash_layout_corners_round">Round</string>

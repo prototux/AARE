@@ -74,6 +74,8 @@ import net.prototux.aare.launch.StandalonePlaybackGuard
 import net.prototux.aare.launch.standaloneDisplay
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.player.VideosScreen
+import net.prototux.aare.ui.car.resolveCarDensity
+import net.prototux.aare.ui.car.layoutDensityDpi
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
@@ -184,6 +186,54 @@ class CarRuntime(
     override var screenWidthDp by mutableIntStateOf(1280)
     override var screenHeightDp by mutableIntStateOf(720)
     override var densityDpi by mutableIntStateOf(160)
+
+    /** A vehicles.json dpi for this car (it wins over a layout's), set by the session with [showCarScreen]. */
+    private var vehicleDensityDpi: Int? = null
+    /** The car's own density and the screen's logical size in px, as the session last laid it out (0: not yet). */
+    private var carDensityDpi = 0
+    private var logicalWidthPx = 0
+    private var logicalHeightPx = 0
+
+    /**
+     * The session laid the car screen out: its logical size, the car's own density and any
+     * vehicles.json one. The density drawn at then follows the shown layout (see [applyDensity]).
+     */
+    fun showCarScreen(logicalWidth: Int, logicalHeight: Int, carDpi: Int, vehicleDpi: Int?) {
+        logicalWidthPx = logicalWidth
+        logicalHeightPx = logicalHeight
+        carDensityDpi = carDpi
+        vehicleDensityDpi = vehicleDpi
+        // The layouts are found by the screen's size at the car's own density, so a layout's density can't move it.
+        val base = vehicleDpi ?: carDpi
+        ui.carDensityDpi = base
+        ui.screenWidthDp = logicalWidth * 160 / base
+        ui.screenHeightDp = logicalHeight * 160 / base
+        applyDensity(force = true)
+    }
+
+    /**
+     * The car screen's density from the shown layout (resolveCarDensity), live: the car UI follows
+     * at once (Root), car apps get the new configuration and their map surface again (MapSurface).
+     */
+    private fun applyDensity(force: Boolean = false) {
+        if (carDensityDpi <= 0) return
+        val dpi = resolveCarDensity(vehicleDensityDpi, ui.layoutDensityDpi, carDensityDpi)
+        if (!force && dpi == densityDpi) return
+        val changed = dpi != densityDpi
+        densityDpi = dpi
+        ui.densityDpi = dpi
+        screenWidthDp = logicalWidthPx * 160 / dpi
+        screenHeightDp = logicalHeightPx * 160 / dpi
+        if (changed && !force) {
+            Log.i(TAG, "car screen density $dpi dpi (the layout's)")
+            configurationChanged()
+        }
+    }
+
+    init {
+        // A switch to a layout with another density (or an edit of the shown one's) applies it.
+        scope.launch { snapshotFlow { ui.layoutDensityDpi }.collect { applyDensity() } }
+    }
     /** The car's screen takes touch (false for cars with only a knob or a touchpad), from its input service. */
     var touchscreen by mutableStateOf(true)
     @Volatile override var carLocation: Location? = null
@@ -1331,6 +1381,14 @@ class CarRuntime(
     /** The whole car screen. */
     @Composable
     fun Root(modifier: Modifier = Modifier) {
+        // [modifier] insets the UI into the car's visible area, in Dp at the car's density: applied
+        // out here, so a layout with its own density doesn't shrink or grow the margins (the UI would
+        // spill into them and the car would cut it off).
+        androidx.compose.foundation.layout.Box(modifier) { RootContent() }
+    }
+
+    @Composable
+    private fun RootContent() {
         val mediaApps by media.apps.collectAsState()
         // Ambient, not reset by a nested CarTheme (the dark-bar rail calls it again): see LocalCarControlScale.
         val baseDensity = LocalDensity.current
@@ -1342,7 +1400,8 @@ class CarRuntime(
         }
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         CompositionLocalProvider(
-            LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * ui.textScale),
+            // The density the car screen is drawn at: the car's, or the shown layout's own (applyDensity).
+            LocalDensity provides Density(if (ui.densityDpi > 0) ui.densityDpi / 160f else baseDensity.density, baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
             LocalDashCardHooks provides dashCardHooks,
             LocalMediaCardBackdrop provides cardBackdrop,
@@ -1415,7 +1474,6 @@ class CarRuntime(
                                 bigStop = ui.assistantStopStyle != Settings.ASSISTANT_STOP_VOICE_BUTTON)
                         }
                     } },
-                    modifier = modifier,
                 )
             }
         }

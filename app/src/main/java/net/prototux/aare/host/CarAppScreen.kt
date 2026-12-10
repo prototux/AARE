@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -220,6 +221,13 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
     private fun SizedMapSurface(modifier: Modifier) {
         val owner = remember { Any() }
         val dpi = runtime.densityDpi
+        val currentDpi = rememberUpdatedState(dpi)
+        // The surface as last offered, so a density change (a layout with its own) offers it again at the new one.
+        val offered = remember { OfferedSurface() }
+        LaunchedEffect(dpi) {
+            val s = offered.surface ?: return@LaunchedEffect
+            if (s.isValid) conn.surfaceAvailable(owner, s, offered.width, offered.height, dpi)
+        }
         AndroidView(
             // Clipped: up to Android 10 a SurfaceView punches its hole by clearing the whole canvas
             // clip, which without this erases everything drawn before it (a bar on the left, the
@@ -230,9 +238,10 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
                     holder.addCallback(object : SurfaceHolder.Callback {
                         override fun surfaceCreated(holder: SurfaceHolder) = Unit
                         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                            conn.surfaceAvailable(owner, holder.surface, width, height, dpi)
+                            offered.surface = holder.surface; offered.width = width; offered.height = height
+                            conn.surfaceAvailable(owner, holder.surface, width, height, currentDpi.value)
                         }
-                        override fun surfaceDestroyed(holder: SurfaceHolder) = conn.surfaceDestroyed(owner)
+                        override fun surfaceDestroyed(holder: SurfaceHolder) { offered.surface = null; conn.surfaceDestroyed(owner) }
                     })
                 }
             },
@@ -266,3 +275,6 @@ fun CarAppLauncherCard(info: CarAppInfo, modifier: Modifier = Modifier, onOpen: 
         Text(info.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
 }
+
+/** A map surface as last offered to the app, with its size. */
+private class OfferedSurface(var surface: android.view.Surface? = null, var width: Int = 0, var height: Int = 0)

@@ -615,8 +615,12 @@ internal fun Dashboard(
         val h = maxHeight.value - 2 * pad
         val key = state.headUnitKey
         // The phone's layout editor draws at this size: the screen minus the rail and margins.
-        if (key != null) LaunchedEffect(key, w.roundToInt(), h.roundToInt()) {
-            val next = state.dashLayouts.rememberContentSize(key, w.roundToInt(), h.roundToInt())
+        // Remembered at the car's own density: a layout with its own density is drawn at that size scaled (contentSizeAt).
+        val drawnAt = state.densityDpi
+        val carDpi = state.carDensityDpi
+        if (key != null) LaunchedEffect(key, w.roundToInt(), h.roundToInt(), drawnAt, carDpi) {
+            val k = if (drawnAt > 0 && carDpi > 0) drawnAt.toFloat() / carDpi else 1f
+            val next = state.dashLayouts.rememberContentSize(key, (w * k).roundToInt(), (h * k).roundToInt(), carDpi)
             if (next !== state.dashLayouts) actions.saveDashLayouts(next.toJson())
         }
         // The layout editor (opened from the car's settings) lays its controls over the same cards.
