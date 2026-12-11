@@ -79,6 +79,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.CarFocusVisibility
@@ -158,6 +159,8 @@ internal fun MapScaffold(
         }
     }
     if (panMode && !panOffered) LaunchedEffect(Unit) { setPan(false) }
+    // Whether the app lets its map be panned (Action.PAN): without it neither drags nor the knob move the map.
+    LaunchedEffect(panOffered) { DiagLog.add("car apps: ${host.appLabel} map: panning ${if (panOffered) "offered" else "not offered"}") }
     // the gesture detector outlives recompositions: read the current template through this
     val onMapDrag by rememberUpdatedState { if (panOffered) setPan(true) }
     // Like Android Auto, drags and flings move the map only where the app offers panning.
