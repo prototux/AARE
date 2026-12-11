@@ -354,6 +354,8 @@
     <string name="dash_card_speed">Speed</string>
     <string name="dash_card_vehicle">Car health</string>
     <string name="dash_card_visualizer">Visualizer</string>
+    <string name="dash_card_video">Video</string>
+    <string name="dash_video_none">No video playing</string>
     <string name="dash_layout_corners_title">Card corners</string>
     <string name="dash_layout_corners_theme">Theme corners</string>
     <string name="dash_layout_corners_layout">Layout\'s corners</string>
@@ -845,6 +847,15 @@
     <string name="video_paused_driving">The picture is hidden while driving. The sound carries on.</string>
     <string name="video_error">Can\'t play this video (%1$s)</string>
     <string name="video_play">Play</string>
+    <string name="video_floating_close">Close the video</string>
+    <string name="video_floating_expand">Full screen</string>
+    <string name="video_floating_move">Move or resize</string>
+    <string name="video_floating_move_hint">Turn to move, tilt up or down to resize, press when done</string>
+    <string name="video_floating_smaller">Smaller</string>
+    <string name="video_floating_bigger">Bigger</string>
+    <string name="video_floating_done">Done</string>
+    <string name="video_dock_beside">Dock beside the app</string>
+    <string name="video_dock_card">Into the Video card</string>
     <string name="video_pause">Pause</string>
     <string name="video_back_10">Back 10 seconds</string>
     <string name="video_forward_10">Forward 10 seconds</string>

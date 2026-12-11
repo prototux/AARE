@@ -110,16 +110,26 @@ fun Modifier.carClickable(
  * move the focus: a control that took them whenever it was focused would trap the focus on it.
  * Keep the touch gesture next to it (e.g. a `pointerInput` drag): this only adds the key path.
  */
-fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onStep: (Int) -> Unit): Modifier = composed {
+fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onAdjustingChange: (Boolean) -> Unit = {}, onStep: (Int) -> Unit): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     var adjusting by remember { mutableStateOf(false) }
     val color = MaterialTheme.colorScheme.primary
     val shown = focusRingShown(focused, CarFocusVisibility.keyInput, LocalCardGlowing.current)
+    // Back stops adjusting (e.g. scrubbing a video seek bar) instead of leaving the screen.
+    androidx.activity.compose.BackHandler(enabled = adjusting) {
+        adjusting = false
+        CarFocusVisibility.adjusting = false
+        onAdjustingChange(false)
+    }
     // While adjusting, the knob's keys are this control's: rotaryWrap lets them through.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (adjusting) CarFocusVisibility.adjusting = false } }
     onFocusChanged {
         focused = it.isFocused
-        if (!it.isFocused && adjusting) { adjusting = false; CarFocusVisibility.adjusting = false }
+        if (!it.isFocused && adjusting) {
+            adjusting = false
+            CarFocusVisibility.adjusting = false
+            onAdjustingChange(false)
+        }
     }
         .border(width = if (!shown) 0.dp else if (adjusting) 6.dp else 3.dp, color = if (shown) color else Color.Transparent, shape = shape)
         .onKeyEvent { event ->
@@ -128,6 +138,7 @@ fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onStep: (Int
             val key = carAdjustKey(event.nativeKeyEvent.keyCode, event.isShiftPressed, vertical, adjusting)
             // Act on the press; the release of a key the press used goes with it.
             if (down) {
+                if (adjusting != key.adjusting) onAdjustingChange(key.adjusting)
                 adjusting = key.adjusting
                 CarFocusVisibility.adjusting = key.adjusting
                 if (key.step != 0) onStep(key.step)
