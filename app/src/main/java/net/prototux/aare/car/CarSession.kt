@@ -654,8 +654,9 @@ class CarSession(
         if (closed || mode != AudioManager.MODE_NORMAL || audioFocus.mediaFocus || !(pausedForCall || pausedByCar)) return@OnModeChangedListener
         // The call may have begun just after the car's loss: what it paused plays on with the answer.
         pausedForCall = pausedForCall || pausedByCar
-        // Some cars hand the sound back by themselves a few seconds after the call (a Mazda: 3 to 6 s);
-        // asked at once, they answer LOSS and then never do. Ask only if they haven't by then.
+        // Some cars hand the sound back by themselves a few seconds after the call (a Mazda: often 3 s);
+        // asked at once, they answer LOSS and then never do. Ask only if they haven't by then: a
+        // longer wait is a long silence on the drives they don't.
         main.postDelayed(askAfterCall, ASK_AFTER_CALL_MS)
     } }
 
@@ -2001,7 +2002,7 @@ class CarSession(
         /** How often a paused resume looks again whether the phone's call or assistant answer ended. */
         private const val CALL_CHECK_MS = 1_000L
         /** How long after a call the car gets to hand the music's sound back by itself before it is asked. */
-        private const val ASK_AFTER_CALL_MS = 8_000L
+        private const val ASK_AFTER_CALL_MS = 4_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
         private const val RECORDING_DONE_HOLD_MS = 5_000L
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
