@@ -93,7 +93,13 @@ class DashLayoutMockups {
     ), listOf(0.28f, 0.72f))
     @Test fun editorCorners() = shot(layout = setLeafCorner(newCards, "speed", DASH_CORNER_ROUND), corner = 6, editing = true)
 
-    private fun shot(layout: DashNode? = null, editing: Boolean = false, guide: Boolean = false, picker: Boolean = false, corner: Int? = null) {
+    /** The editor's dialogs: a card pressed, the layout's name, the Layout button. */
+    @Test fun editorCardDialog() = shot(layout = setLeafCorner(newCards, "speed", DASH_CORNER_ROUND), corner = 6, editing = true, mode = EditMode.Card("queue"))
+    @Test fun editorLayoutsDialog() = shot(layout = musicFirst, editing = true, mode = EditMode.Layouts)
+    @Test fun editorSettingsDialog() = shot(layout = musicFirst, editing = true, mode = EditMode.Settings)
+
+    private fun shot(layout: DashNode? = null, editing: Boolean = false, guide: Boolean = false, picker: Boolean = false, corner: Int? = null, mode: EditMode = EditMode.None) {
+        editorStartMode = mode
         val state = CarUiState().apply {
             night = true
             theme = CarThemes.byId("aare")

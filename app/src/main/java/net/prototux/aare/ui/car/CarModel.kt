@@ -116,6 +116,8 @@ class CarUiState {
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
     var headUnitName by mutableStateOf("")
+    /** The phone's car-screen preview, not a car: it doesn't record the car's dashboard size. */
+    var preview by mutableStateOf(false)
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
@@ -199,6 +201,10 @@ class CarUiState {
      */
     fun dashboardUses(card: DashCard): Boolean =
         card in dashboardCards || dashboardCustom && headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.any { it.cardId == card.id } } == true
+    /** The car's own screen density (dpi; 0 before the video is set up), which [screenWidthDp] is at. */
+    var carDensityDpi by mutableIntStateOf(0)
+    /** The density the car screen is drawn at now: [carDensityDpi], or the shown layout's own (see resolveCarDensity). */
+    var densityDpi by mutableIntStateOf(0)
     /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
     var screenWidthDp by mutableStateOf(0)
     var screenHeightDp by mutableStateOf(0)
@@ -338,6 +344,11 @@ internal fun barHidesAgain(revealed: Boolean, focusInBar: Boolean): Boolean = re
 /** Whether the app rail is hidden: only when the layout asks for it AND keys stand in for it (no touchscreen, or a knob seen turning). */
 internal fun railHiddenForLayout(layoutHidesRail: Boolean, touchscreen: Boolean, rotary: Boolean): Boolean =
     layoutHidesRail && (!touchscreen || rotary)
+
+/** The shown layout's own screen density, null for Auto (the Automatic layout, or one without). */
+internal val CarUiState.layoutDensityDpi: Int?
+    // In the editor, the layout edited shows whatever the Automatic/Custom setting.
+    get() = if (!dashboardCustom && !editingLayout) null else headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.densityDpi }
 
 /** The saved-layout key of the car connected now, or null before the car's name and screen size are known. */
 internal val CarUiState.headUnitKey: HeadUnitKey?
