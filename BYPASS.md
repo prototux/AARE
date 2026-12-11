@@ -70,3 +70,9 @@ Sur Xiaomi, activer « Installer via USB » dans les options développeur.
 ## État
 Vérifié dans l'aperçu voiture du téléphone et avec l'unité de bureau (`./headunit.sh`) : autostart, Waze, Spotify, Radarbot, Blitzer.
 **Pas encore testé dans une vraie voiture.**
+
+## APK prêt à installer
+[`release/AARE-dev.apk`](release/AARE-dev.apk) (build debug de cette branche, s'installe à côté d'AARE officiel) :
+```bash
+adb install -r release/AARE-dev.apk
+```
