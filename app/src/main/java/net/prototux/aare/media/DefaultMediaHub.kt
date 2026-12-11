@@ -83,7 +83,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         var wasPlaying = emptySet<String>()
         combine(ours, others) { a, b -> a + b }.collect { all ->
             val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
-            for (pauseKey in othersToPause(playingNow.map { it.key to it.packageName }, wasPlaying)) {
+            for (pauseKey in othersToPause(playingNow.map { it.key to it.packageName }, wasPlaying, apps.value.mapTo(HashSet()) { it.packageName })) {
                 val target = playingNow.first { it.key == pauseKey }
                 DiagLog.add("media: ${target.packageName} was still playing under the new app, pausing it")
                 target.pause()
@@ -199,9 +199,13 @@ internal suspend fun awaitSettled(status: Flow<MediaConnection.Status>, timeoutM
  * ignore transient losses). [playing] is every source playing now as (key, package), [wasPlaying]
  * the keys playing before. Returns the keys to pause. Sessions of the app that just started are
  * left alone (our connection and its session are the same player).
+ *
+ * Only a media app starting ([mediaApps]: the packages with a media browser, the ones that can be
+ * picked) counts: an app reading aloud or an assistant answering also shows as a playing session,
+ * but it talks over the music for a moment and nothing would start the music again after it.
  */
-internal fun othersToPause(playing: List<Pair<String, String>>, wasPlaying: Set<String>): List<String> {
-    val started = playing.filter { it.first !in wasPlaying }.map { it.second }.toSet()
+internal fun othersToPause(playing: List<Pair<String, String>>, wasPlaying: Set<String>, mediaApps: Set<String>): List<String> {
+    val started = playing.filter { it.first !in wasPlaying && it.second in mediaApps }.map { it.second }.toSet()
     if (started.isEmpty()) return emptyList()
     return playing.filter { it.second !in started }.map { it.first }
 }
