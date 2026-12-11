@@ -1,10 +1,25 @@
 package net.prototux.aare.ui.car
 
-/** A card the dashboard can show. */
-enum class DashCard(
-    /** Stored in the settings: never change it once released. */
-    val id: String,
-) {
+/** A place in the dashboard's order: one of AARE's cards ([DashCard]) or one of the user's own ([FaceCard]). */
+sealed interface DashItem {
+    /** Stored in the settings and in saved layouts: never change it once released. */
+    val id: String
+}
+
+/** One of the user's own cards, drawn from its file (`FaceStore`). */
+data class FaceCard(val faceId: String) : DashItem {
+    override val id: String get() = PREFIX + faceId
+
+    companion object {
+        const val PREFIX = "face:"
+
+        /** The card of a saved id, or null when it isn't one of the user's cards. */
+        fun of(id: String): FaceCard? = if (id.startsWith(PREFIX) && id.length > PREFIX.length) FaceCard(id.removePrefix(PREFIX)) else null
+    }
+}
+
+/** A card of AARE's the dashboard can show. */
+enum class DashCard(override val id: String) : DashItem {
     MAP("map"),
     MEDIA("media"),
     CALENDAR("calendar"),
@@ -17,6 +32,7 @@ enum class DashCard(
     CAR("car"),
     /** The next turn and the trip (arrival, time and distance left) while a navigation app guides. */
     TRIP("trip"),
+    /** The time, in the style picked on the phone (Car screen > Clock and custom cards). */
     CLOCK("clock"),
     /** Battery, signal and calls; on the dashboard it replaces the floating call strip. */
     PHONE("phone"),
@@ -31,7 +47,10 @@ enum class DashCard(
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */
-        fun parse(ids: List<String>): List<DashCard> = ids.mapNotNull { id -> entries.firstOrNull { it.id == id } }.distinct()
+        fun parse(ids: List<String>): List<DashItem> = ids.mapNotNull { id -> FaceCard.of(id) ?: byId(id) }.distinct()
+
+        /** AARE's card with this saved id, or null (one of the user's, or from a later version). */
+        fun byId(id: String): DashCard? = entries.firstOrNull { it.id == id }
 
         /** Before the dashboard was configurable: the map, the music, the next event, else the latest notification. */
         val DEFAULT = listOf(MAP, MEDIA, CALENDAR, NOTIFICATION)
@@ -43,14 +62,14 @@ enum class DashCard(
  * ([shown]: no calendar event, no notification…), at most [slots]. The first slot is the big one.
  * The map if nothing is left, so the dashboard is never empty.
  */
-internal fun dashboardSlots(order: List<DashCard>, slots: Int, shown: (DashCard) -> Boolean): List<DashCard> =
+internal fun dashboardSlots(order: List<DashItem>, slots: Int, shown: (DashItem) -> Boolean): List<DashItem> =
     order.filter(shown).take(slots).ifEmpty { listOf(DashCard.MAP) }
 
 /**
  * The cards to draw, in drawing order, and the index in [cards] of the one that gets the big size.
  * [bigFirst]: the big card comes before the others in the user's order, so in the default row its slot is drawn first.
  */
-internal data class DashSlots(val cards: List<DashCard>, val big: Int, val bigFirst: Boolean)
+internal data class DashSlots(val cards: List<DashItem>, val big: Int, val bigFirst: Boolean)
 
 /** 0 for the big card, then 1, 2… for the others in their order: the position in the size list. */
 internal fun DashSlots.rank(i: Int): Int = when {
@@ -62,17 +81,16 @@ internal fun DashSlots.rank(i: Int): Int = when {
 /**
  * [dashboardSlots] and which card is big: the first, or with [mapBig] the map wherever it is in [order].
  * The map then takes a slot even past the [slots] limit; the other cards fill the rest, in order.
- * Its side follows [order], not the cards drawn: [DashSlots.bigFirst] only when the map is first in [order].
+ * It is then drawn first, as if first in [order]: on the left, like the first card without the setting.
  */
-internal fun dashboardLayout(order: List<DashCard>, slots: Int, mapBig: Boolean, shown: (DashCard) -> Boolean): DashSlots {
+internal fun dashboardLayout(order: List<DashItem>, slots: Int, mapBig: Boolean, shown: (DashItem) -> Boolean): DashSlots {
     if (!mapBig || DashCard.MAP !in order) return DashSlots(dashboardSlots(order, slots, shown), 0, bigFirst = true)
-    val others = order.filter { it != DashCard.MAP && shown(it) }.take(slots - 1).toSet()
-    val cards = order.filter { it == DashCard.MAP || it in others }
-    return DashSlots(cards, cards.indexOf(DashCard.MAP), bigFirst = order.first() == DashCard.MAP)
+    val others = order.filter { it != DashCard.MAP && shown(it) }.take(slots - 1)
+    return DashSlots(listOf(DashCard.MAP) + others, 0, bigFirst = true)
 }
 
 /** This order with [card] shown (added at the end) or hidden. The last card stays: an empty dashboard is no use. */
-internal fun List<DashCard>.withCard(card: DashCard, shown: Boolean): List<DashCard> = when {
+internal fun List<DashItem>.withCard(card: DashItem, shown: Boolean): List<DashItem> = when {
     shown -> if (card in this) this else this + card
     size <= 1 -> this
     else -> this - card
@@ -120,3 +138,23 @@ internal fun dashboardLayout(width: Float, height: Float, @Suppress("UNUSED_PARA
 internal const val BIG_WEIGHT = 1.6f
 internal const val MEDIA_WEIGHT = 1f
 internal const val THIRD_WEIGHT = 0.9f
+
+
+/**
+ * The cards taking turns in the last place of the automatic dashboard (Settings.dashboardTakeTurns),
+ * by id: the one that has the place ([leaves], the cards drawn, the last that isn't the map), then
+ * those of [order] there was no room for that have something to show ([visible]). The map never
+ * takes turns: its surface would be torn down and rebuilt on every change. Empty when there is
+ * nothing to take turns with.
+ */
+internal fun dashboardTurns(order: List<String>, leaves: List<String>, visible: (String) -> Boolean): List<String> {
+    val holder = leaves.lastOrNull { it != DashCard.MAP.id } ?: return emptyList()
+    val rest = order.filter { it != DashCard.MAP.id && it !in leaves && visible(it) }
+    return if (rest.isEmpty()) emptyList() else listOf(holder) + rest
+}
+
+/** The card of [turning] that comes after [current] when the cards change by themselves, round and round; null to stay. */
+internal fun <T> nextInTurn(turning: List<T>, current: T): T? {
+    val i = turning.indexOf(current)
+    return if (i < 0 || turning.size < 2) null else turning[(i + 1) % turning.size]
+}

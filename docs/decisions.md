@@ -153,8 +153,9 @@ left, and the last card can't be hidden.
 - *Map always big* (off by default) is the one exception to the first card getting the big space:
   with it on, the map keeps the big space wherever it is in the order and the other cards fill the
   rest in order, so the music can come first with a big map, as with the old "music first" switch.
-  Its side in the landscape layout follows the order too (first only when the map is first), so a
-  card that comes and goes before it doesn't move it.
+  The map is then drawn first, on the left like the first card without the setting, and listed
+  first in the settings, where it can't be moved; a card that comes and goes doesn't move it. (It
+  used to follow its place in the order, so a map after the music went to the right.)
 
 ### Saved layouts (free placement and sizes, opt in)
 
@@ -192,6 +193,38 @@ screen: several layouts per car, to switch between.
   keeps those layouts for the newer one. Only the user saving a layout in an editor replaces them.
 - The editor works with the knob (every control is `carClickable`; the knob steps through the
   editor's controls only, `CarKnobCapture`) and is closed while driving without Passenger mode.
+
+### Clock styles and custom cards (a public file format)
+
+- The clock card has styles, picked on the phone (*Car screen > Clock and custom cards*): its own
+  plain one, the default, so nothing changes for people who update, and nine bundled designs. The
+  designs are files of the custom card format (`app/src/main/assets/faces`), so they double as
+  examples.
+- A custom card is one JSON file, written by hand on a computer and imported on the phone
+  (`docs/custom-cards.md`): a canvas and its layers, like a smartwatch face. People will write this
+  format, so it is public and versioned: `"aareCard": 1`. A file for a newer version is refused on
+  import, saying so, rather than drawn wrongly. An unknown key is ignored (keys starting with `_` or
+  `$` are notes); an unknown layer type, icon, value or condition makes the file refused, naming it.
+  The version only goes up when a file that is valid today would draw differently.
+- A card can't run code or reach the network: it only reads what the dashboard has already. The
+  weather and the calendar are fetched for it only while a card that shows them is among the
+  dashboard's cards. Limits: 2 MB, 200 layers, pictures shown at 1024 px at most. Pictures are
+  decoded off the main thread, once per design.
+- The files live in the app's own storage (`FaceStore`), not in the settings backup. A card's id is
+  `face:<file id>`, in the automatic card order and in saved layouts alike, so it can be placed
+  anywhere a card of AARE's can. A deleted card's place in a saved layout closes up, as an unknown
+  card's does; importing a file with the same card name replaces the card and keeps its places.
+- A card is drawn inside the slot's own frame like any other (`Card`): the layout's or the card's
+  corners, colour, picture, border and padding. A design's `background` shows only when the slot
+  has no colour or picture of its own, so a layout's look applies to custom cards too. Their values
+  (time, weather, next event, music, car data) come from the same state as AARE's own cards.
+- *Cards without room take turns* (off by default, automatic dashboard only): the cards the screen
+  has no room for share its last place, one at a time, with a swipe and, if chosen, by themselves
+  every few seconds (*Change cards automatically*). The map never takes turns: its surface would be
+  torn down on every change. Saved layouts place every card themselves, so they don't need it.
+- Lines in the automatic card list part the big card, the small one above and those below, as on
+  the usual three-place screen. Below, the first shown takes the place, the others show only in the
+  place of a card with nothing to show, or take turns there with the setting on.
 
 ## Wireless bootstrap and USB: compatibility first
 

@@ -37,6 +37,8 @@ Services, no account.
   Night and Retro, with an accent colour of your choice ([see them below](https://github.com/prototux/AARE/wiki/Using-AARE#styles)).
 - **Your dashboard:** map, music, next calendar event, latest notification and weather, shown,
   hidden and ordered as you like, over a wallpaper or your own photo.
+- **Your own cards:** clocks and gauges drawn like smartwatch faces, from
+  [JSON files](docs/custom-cards.md).
 - **Every screen:** wide, ultra-wide (1920x720 and up) and portrait head units, day and night
   colours from the car, and video on the instrument cluster.
 

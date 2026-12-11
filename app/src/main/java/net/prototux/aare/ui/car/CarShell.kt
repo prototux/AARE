@@ -603,10 +603,13 @@ internal fun Dashboard(
             DashCard.VEHICLE.id -> car.hasVehicleData()
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
             DashCard.VISUALIZER.id -> state.nowPlaying?.playing == true && !state.drivingRestricted
-            else -> false
+            // One of the user's cards: while its file is there.
+            else -> FaceCard.of(id)?.let { it.faceId in state.faces } == true
         }
     }
-    val known: (String) -> Boolean = { id -> DashCard.entries.any { it.id == id } }
+    // The user's cards are known while their file is there: a deleted one's place in a saved layout closes up.
+    val known: (String) -> Boolean = { id -> DashCard.byId(id) != null || FaceCard.of(id)?.let { it.faceId in state.faces } == true }
+    val ownCards = remember(state.faces) { state.faces.entries.associate { (id, spec) -> FaceCard(id).id to spec.name } }
     // The whole area, not padded by the caller: a layout's Border can be narrower than [padding], and
     // a card laid out past its parent's edge would be cut short and miss touches there.
     BoxWithConstraints(modifier) {
@@ -658,6 +661,9 @@ internal fun Dashboard(
         // automatic layout draws them exactly as before the editor, a small screen's strip compact.
         val fit = editor != null || tree != automatic
         val strip = !fit && dashboardLayout(w, h, gutter.value) == DashLayout.NARROW && geometry.leaves.size > 1
+        // The automatic dashboard only, with the setting on: the cards with no room take turns in its last place.
+        val turns = if (editor != null || tree != automatic || !state.dashTakeTurns) emptyList()
+            else dashboardTurns(state.dashboardCards.map { it.id }, tree.leaves().map { it.cardId }, hasContent)
         val big = geometry.leaves.maxByOrNull { it.rect.width * it.rect.height }?.leaf?.id
         Box(Modifier.fillMaxSize().onFocusChanged { editor?.dashFocused = it.hasFocus }) {
             // All the cards side by side under one parent, keyed by card, the same with or without the
@@ -686,17 +692,24 @@ internal fun Dashboard(
                             LocalCardBorder provides leaf.borderArgb?.takeIf { leaf.borderDp > 0 }?.let { CardBorder(Color(it), leaf.borderDp.dp) },
                             LocalCardArt provides (if (leaf.showArt && cardTakesArt(leaf.cardId)) leaf.artOpacity / 100f else 0f),
                             LocalCardInset provides cardInsets(corner, card.width, card.height),
+                            LocalOwnCards provides ownCards,
                         ) {
                             // A strip too low for the full card (a small screen's second card) gets the compact one.
                             val compact = if (fit) card.height < 140f else strip && leaf.id != big
-                            if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            if (turns.isNotEmpty() && leaf.cardId == turns.first()) CardStack(
+                                turns, turns,
+                                current = { state.dashTurnCard?.takeIf { it in turns } ?: turns.first() },
+                                onCurrent = { state.dashTurnCard = it },
+                                seconds = state.dashRotateSeconds, modifier = Modifier.fillMaxSize(),
+                            ) { id, m -> DashSlot(id, primaryMap = false, state, actions, navMap, m, compact = compact) }
+                            else if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
                             else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
                         }
                         if (editor != null) EditorVeil(editor, leaf, i, card, geometry)
                     }
                 }
             }
-            if (editor != null) EditorOverlay(editor, geometry, ox, pad)
+            if (editor != null) CompositionLocalProvider(LocalOwnCards provides ownCards) { EditorOverlay(editor, geometry, ox, pad) }
         }
     }
 }
@@ -731,8 +744,12 @@ private fun DashSlot(
     modifier: Modifier,
     compact: Boolean,
 ) {
-    when (DashCard.entries.firstOrNull { it.id == cardId }) {
-        null -> Unit
+    when (DashCard.byId(cardId)) {
+        // One of the user's cards (nothing for an id from a later version).
+        null -> FaceCard.of(cardId)?.let { state.faces[it.faceId] }?.let { spec ->
+            val background = !slotHasBackground()
+            Card(modifier) { FaceView(spec, state, Modifier.fillMaxSize(), background) }
+        }
         DashCard.MAP -> if (primaryMap) NavCard(state, actions, navMap, modifier) else Card(modifier, onClick = { state.app(state.activeNavAppId)?.let(actions::openApp) }) {
             Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.dash_layout_map_elsewhere), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
@@ -757,7 +774,7 @@ private fun DashSlot(
             }
         }
         DashCard.TRIP -> TripCard(state, actions, compact, modifier)
-        DashCard.CLOCK -> ClockCard(modifier)
+        DashCard.CLOCK -> ClockCard(state, modifier)
         DashCard.PHONE -> PhoneCard(state, actions, modifier)
         DashCard.SPEED -> SpeedCard(CarData.state.collectAsState().value, modifier)
         DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
@@ -791,7 +808,7 @@ private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
         else -> R.string.common_nothing_to_show
     }
     Column(Modifier.fillMaxSize().padding(cardPadding(12.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        FitText(stringResource(cardLabel(cardId)), MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, minSize = 12.sp)
+        FitText(cardName(cardId), MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, minSize = 12.sp)
         FitText(stringResource(message), MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center, minSize = 11.sp, maxLines = 3)
     }
