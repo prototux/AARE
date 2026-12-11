@@ -838,6 +838,7 @@ class CarSession(
                 }
                 // Over the whole frame, margins included: its first step moves them.
                 CalibrationOverlay(Modifier.fillMaxSize())
+                net.prototux.aare.ui.car.BootSplash(runtime.appsReady, Modifier.fillMaxSize())
             }
         }
         display = pd

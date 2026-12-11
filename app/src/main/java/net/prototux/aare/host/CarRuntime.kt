@@ -156,6 +156,10 @@ class CarRuntime(
     override var densityDpi by mutableIntStateOf(160)
     /** The car's screen takes touch (false for cars with only a knob or a touchpad), from its input service. */
     var touchscreen by mutableStateOf(true)
+
+    /** The first app scan is shown: the car screen's boot animation can go. */
+    var appsReady by mutableStateOf(false)
+        private set
     @Volatile override var carLocation: Location? = null
     @Volatile override var carHeading: Float? = null
 
@@ -605,9 +609,12 @@ class CarRuntime(
     fun refreshApps() {
         scope.launch {
             val (found, messaging) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                (CarAppCatalog.query(context) to AndroidAutoApps.messagingApps(context)).also { (apps, _) -> allowAutoStart(apps) }
+                CarAppCatalog.query(context) to AndroidAutoApps.messagingApps(context)
             }
             applyApps(found, messaging)
+            appsReady = true
+            // After the apps are shown: granting it takes seconds (one shell command per app).
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { allowAutoStart(found) }
         }
     }
 
@@ -623,12 +630,14 @@ class CarRuntime(
         val launched = if (settings.standaloneApps) settings.standaloneAppPackages +
             (if (settings.lockedAppsAsPhoneApps) LockedApps.NAVIGATION + LockedApps.MEDIA else emptySet()) else emptySet()
         val wanted = (found.map { it.packageName } + AndroidAutoApps.mediaApps(context).map { it.packageName } + launched)
-            .filter { it !in RomAutoStart.done }.toSet()
+            .filter { it !in RomAutoStart.done && installed(it) }.toSet()
         if (wanted.isEmpty()) return
         val changed = net.prototux.aare.setup.ShizukuSetupClient(context).allowAutoStart(wanted, launched.filter { it in wanted }) ?: return
         RomAutoStart.done += wanted
         if (changed.isNotEmpty()) net.prototux.aare.DiagLog.add("Autostart allowed (MIUI/HyperOS): ${changed.joinToString()}")
     }
+
+    private fun installed(pkg: String) = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
 
     /** Whether [pkg] is one the user listed as a launched phone app, launching being on and possible. */
     private fun chosenAsPhoneApp(pkg: String): Boolean =

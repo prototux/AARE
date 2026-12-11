@@ -1033,4 +1033,6 @@
     <string name="calibration_car_target">Touch the centre of target %1$d</string>
     <string name="calibration_car_target_retry">Touch target %1$d again</string>
     <string name="calibration_car_verify">Touch the green target to keep this calibration (%1$d s)</string>
+    <string name="boot_loading">loading the apps…</string>
+    <string name="boot_ready">ready</string>
 </resources>

@@ -55,6 +55,12 @@ en USB filaire, avec **Shizuku, sans root**.
   (corrige « connection lost » avec l'unité de bureau quand les deux AARE sont installés).
   `headunit.sh` prend AARE dev s'il est installé (`AARE_PACKAGE=net.prototux.aare` pour forcer l'officiel).
 
+### 6. Écran de démarrage ASCII (Catppuccin Mocha)
+- `ui/car/BootSplash.kt` : au branchement, la voiture affiche un anneau ASCII qui tourne, des pétales et le titre AARE
+  (décalage rouge/bleu), jusqu'à ce que les apps soient chargées. L'image bouge en continu : plus d'écran figé.
+- `host/CarRuntime.kt` : les apps s'affichent d'abord, l'autorisation autostart passe après en arrière-plan
+  et seulement pour les apps installées (tableau de bord complet en ~3 s au lieu de ~9 s).
+
 ### Tests
 - `LockedAppsTest.kt`, `setup/RomAutoStartTest.kt` (nouveaux), `DrivingRulesTest.kt`, `StandaloneNavigationTest.kt` (mis à jour).
 - `./build.sh :app:testDebugUnitTest :app:assembleDebug`

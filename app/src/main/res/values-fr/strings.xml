@@ -918,4 +918,6 @@
     <string name="calibration_car_target">Touchez le centre de la cible %1$d</string>
     <string name="calibration_car_target_retry">Touchez à nouveau la cible %1$d</string>
     <string name="calibration_car_verify">Touchez la cible verte pour garder ce calibrage (%1$d s)</string>
+    <string name="boot_loading">chargement des apps…</string>
+    <string name="boot_ready">prêt</string>
 </resources>
