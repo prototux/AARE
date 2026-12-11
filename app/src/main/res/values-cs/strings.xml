@@ -122,6 +122,15 @@
     <string name="dash_card_map">Mapa</string>
     <string name="dash_card_media">Hudba</string>
     <string name="dash_card_calendar">Další událost v kalendáři</string>
+    <string name="dash_cards_hint_turns">První karta dostane nejvíc místa, druhá je vidět vždy a ostatní se střídají: zobrazíte je přejetím prstem.</string>
+    <string name="dash_stack_previous">Předchozí karta</string>
+    <string name="dash_stack_next">Další karta</string>
+    <string name="dash_stack_position">Karta %1$d z %2$d</string>
+    <string name="dash_rotate_title">Střídat karty automaticky</string>
+    <string name="dash_rotate_never">Nikdy</string>
+    <string name="dash_rotate_seconds">%1$d s</string>
+    <string name="dash_take_turns_title">Karty, které se nevejdou, se střídají</string>
+    <string name="dash_take_turns_subtitle">Na posledním místě, jedna po druhé: přejetím je uvidíte</string>
     <string name="dash_no_events">Žádné události</string>
     <string name="faces_page_title">Hodiny a vlastní karty</string>
     <string name="faces_section_own">Vlastní karty</string>

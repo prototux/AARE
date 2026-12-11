@@ -217,6 +217,12 @@ screen: several layouts per car, to switch between.
   corners, colour, picture, border and padding. A design's `background` shows only when the slot
   has no colour or picture of its own, so a layout's look applies to custom cards too. Their values
   (time, weather, next event, music, car data) come from the same state as AARE's own cards.
+- *Cards without room take turns* (off by default, automatic dashboard only): the cards the screen
+  has no room for share its last place, one at a time, with a swipe and, if chosen, by themselves
+  every few seconds (*Change cards automatically*). The map never takes turns: its surface would be
+  torn down on every change. With it on, lines in the card list part the big card, the one that
+  always shows and those that take turns (`dashboardZones`, for the usual three places). Saved
+  layouts place every card themselves, so they don't need it.
 
 ## Wireless bootstrap and USB: compatibility first
 

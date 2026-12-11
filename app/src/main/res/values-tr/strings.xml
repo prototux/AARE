@@ -326,6 +326,15 @@
     <string name="dash_card_map">Harita</string>
     <string name="dash_card_media">Müzik</string>
     <string name="dash_card_calendar">Sonraki takvim etkinliği</string>
+    <string name="dash_cards_hint_turns">İlk kart en çok yeri alır, ikincisi her zaman görünür, diğerleri sırayla gösterilir: görmek için kaydırın.</string>
+    <string name="dash_stack_previous">Önceki kart</string>
+    <string name="dash_stack_next">Sonraki kart</string>
+    <string name="dash_stack_position">Kart %1$d / %2$d</string>
+    <string name="dash_rotate_title">Kartları otomatik değiştir</string>
+    <string name="dash_rotate_never">Asla</string>
+    <string name="dash_rotate_seconds">%1$d sn</string>
+    <string name="dash_take_turns_title">Yeri olmayan kartlar sırayla gösterilir</string>
+    <string name="dash_take_turns_subtitle">Son yerde, birer birer: görmek için kaydırın</string>
     <string name="dash_no_events">Etkinlik yok</string>
     <string name="faces_page_title">Saat ve özel kartlar</string>
     <string name="faces_section_own">Özel kartlar</string>

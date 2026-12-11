@@ -122,6 +122,15 @@
     <string name="dash_card_map">Карта</string>
     <string name="dash_card_media">Музыка</string>
     <string name="dash_card_calendar">Следующее событие календаря</string>
+    <string name="dash_cards_hint_turns">Первая карточка получает больше всего места, вторая видна всегда, остальные сменяют друг друга: проведите пальцем, чтобы их увидеть.</string>
+    <string name="dash_stack_previous">Предыдущая карточка</string>
+    <string name="dash_stack_next">Следующая карточка</string>
+    <string name="dash_stack_position">Карточка %1$d из %2$d</string>
+    <string name="dash_rotate_title">Менять карточки автоматически</string>
+    <string name="dash_rotate_never">Никогда</string>
+    <string name="dash_rotate_seconds">%1$d с</string>
+    <string name="dash_take_turns_title">Карточки без места сменяют друг друга</string>
+    <string name="dash_take_turns_subtitle">На последнем месте, по одной: проведите, чтобы увидеть их</string>
     <string name="dash_no_events">Нет событий</string>
     <string name="faces_page_title">Часы и свои карточки</string>
     <string name="faces_section_own">Свои карточки</string>

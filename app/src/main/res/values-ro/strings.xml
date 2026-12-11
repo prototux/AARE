@@ -122,6 +122,15 @@
     <string name="dash_card_map">Hartă</string>
     <string name="dash_card_media">Muzică</string>
     <string name="dash_card_calendar">Următorul eveniment din calendar</string>
+    <string name="dash_cards_hint_turns">Primul card primește cel mai mult spațiu, al doilea se vede mereu, iar celelalte alternează: glisează ca să le vezi.</string>
+    <string name="dash_stack_previous">Cardul anterior</string>
+    <string name="dash_stack_next">Cardul următor</string>
+    <string name="dash_stack_position">Cardul %1$d din %2$d</string>
+    <string name="dash_rotate_title">Schimbă cardurile automat</string>
+    <string name="dash_rotate_never">Niciodată</string>
+    <string name="dash_rotate_seconds">%1$d s</string>
+    <string name="dash_take_turns_title">Cardurile fără loc se schimbă pe rând</string>
+    <string name="dash_take_turns_subtitle">Pe ultimul loc, câte unul: glisează pentru a le vedea</string>
     <string name="dash_no_events">Niciun eveniment</string>
     <string name="faces_page_title">Ceas și carduri personalizate</string>
     <string name="faces_section_own">Carduri personalizate</string>

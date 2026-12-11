@@ -140,3 +140,42 @@ internal const val BIG_WEIGHT = 1.6f
 internal const val MEDIA_WEIGHT = 1f
 internal const val THIRD_WEIGHT = 0.9f
 
+
+/**
+ * The cards taking turns in the last place of the automatic dashboard (Settings.dashboardTakeTurns),
+ * by id: the one that has the place ([leaves], the cards drawn, the last that isn't the map), then
+ * those of [order] there was no room for that have something to show ([visible]). The map never
+ * takes turns: its surface would be torn down and rebuilt on every change. Empty when there is
+ * nothing to take turns with.
+ */
+internal fun dashboardTurns(order: List<String>, leaves: List<String>, visible: (String) -> Boolean): List<String> {
+    val holder = leaves.lastOrNull { it != DashCard.MAP.id } ?: return emptyList()
+    val rest = order.filter { it != DashCard.MAP.id && it !in leaves && visible(it) }
+    return if (rest.isEmpty()) emptyList() else listOf(holder) + rest
+}
+
+/** The card of [turning] that comes after [current] when the cards change by themselves, round and round; null to stay. */
+internal fun <T> nextInTurn(turning: List<T>, current: T): T? {
+    val i = turning.indexOf(current)
+    return if (i < 0 || turning.size < 2) null else turning[(i + 1) % turning.size]
+}
+
+/** What a card's place in the automatic order means, for the settings' list. */
+internal enum class DashZone { BIG, FIXED, TURNING }
+
+/**
+ * Each card of [order]'s zone on the usual screen (3 places), with *Cards without room take turns*
+ * on: the big one, those that always show, and those that take turns in the last place. The
+ * settings draw a line between zones. As on the dashboard, the map never takes turns.
+ */
+internal fun dashboardZones(order: List<DashItem>, mapBig: Boolean): Map<DashItem, DashZone> {
+    val layout = dashboardLayout(order, 3, mapBig) { true }
+    val turns = dashboardTurns(order.map { it.id }, layout.cards.map { it.id }) { true }.toSet()
+    return order.associateWith { card ->
+        when {
+            card == layout.cards[layout.big] -> DashZone.BIG
+            card.id in turns -> DashZone.TURNING
+            else -> DashZone.FIXED
+        }
+    }
+}

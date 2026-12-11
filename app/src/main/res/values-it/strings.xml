@@ -122,6 +122,15 @@
     <string name="dash_card_map">Mappa</string>
     <string name="dash_card_media">Musica</string>
     <string name="dash_card_calendar">Prossimo evento in calendario</string>
+    <string name="dash_cards_hint_turns">La prima scheda ha più spazio, la seconda si vede sempre e le altre si alternano: scorri per vederle.</string>
+    <string name="dash_stack_previous">Scheda precedente</string>
+    <string name="dash_stack_next">Scheda successiva</string>
+    <string name="dash_stack_position">Scheda %1$d di %2$d</string>
+    <string name="dash_rotate_title">Cambia scheda automaticamente</string>
+    <string name="dash_rotate_never">Mai</string>
+    <string name="dash_rotate_seconds">%1$d s</string>
+    <string name="dash_take_turns_title">Le schede senza posto si alternano</string>
+    <string name="dash_take_turns_subtitle">Nell’ultimo posto, una alla volta: scorri per vederle</string>
     <string name="dash_no_events">Nessun evento</string>
     <string name="faces_page_title">Orologio e schede personalizzate</string>
     <string name="faces_section_own">Schede personalizzate</string>

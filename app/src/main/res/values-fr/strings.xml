@@ -122,6 +122,15 @@
     <string name="dash_card_map">Plan</string>
     <string name="dash_card_media">Musique</string>
     <string name="dash_card_calendar">Prochain événement de l\'agenda</string>
+    <string name="dash_cards_hint_turns">La première carte a le plus de place, la deuxième reste toujours visible et les autres se relaient : balayez pour les voir.</string>
+    <string name="dash_stack_previous">Carte précédente</string>
+    <string name="dash_stack_next">Carte suivante</string>
+    <string name="dash_stack_position">Carte %1$d sur %2$d</string>
+    <string name="dash_rotate_title">Faire défiler les cartes automatiquement</string>
+    <string name="dash_rotate_never">Jamais</string>
+    <string name="dash_rotate_seconds">%1$d s</string>
+    <string name="dash_take_turns_title">Les cartes sans place se relaient</string>
+    <string name="dash_take_turns_subtitle">À la dernière place, une à la fois : balayez pour les voir</string>
     <string name="dash_no_events">Aucun événement</string>
     <string name="faces_page_title">Horloge et cartes personnalisées</string>
     <string name="faces_section_own">Cartes personnalisées</string>

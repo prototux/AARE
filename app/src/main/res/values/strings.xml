@@ -345,6 +345,15 @@
     <string name="dash_card_map">Map</string>
     <string name="dash_card_media">Music</string>
     <string name="dash_card_calendar">Next calendar event</string>
+    <string name="dash_cards_hint_turns">The first card gets the most room, the second always shows and the rest take turns: swipe to see them.</string>
+    <string name="dash_stack_previous">Previous card</string>
+    <string name="dash_stack_next">Next card</string>
+    <string name="dash_stack_position">Card %1$d of %2$d</string>
+    <string name="dash_rotate_title">Change cards automatically</string>
+    <string name="dash_rotate_never">Never</string>
+    <string name="dash_rotate_seconds">%1$d s</string>
+    <string name="dash_take_turns_title">Cards without room take turns</string>
+    <string name="dash_take_turns_subtitle">In the last place, one at a time: swipe to see them</string>
     <string name="dash_no_events">No events</string>
     <string name="faces_page_title">Clock and custom cards</string>
     <string name="faces_section_own">Custom cards</string>

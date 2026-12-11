@@ -326,6 +326,15 @@
     <string name="dash_card_map">Χάρτης</string>
     <string name="dash_card_media">Μουσική</string>
     <string name="dash_card_calendar">Επόμενο συμβάν ημερολογίου</string>
+    <string name="dash_cards_hint_turns">Η πρώτη κάρτα παίρνει τον περισσότερο χώρο, η δεύτερη φαίνεται πάντα και οι υπόλοιπες εναλλάσσονται: σύρετε για να τις δείτε.</string>
+    <string name="dash_stack_previous">Προηγούμενη κάρτα</string>
+    <string name="dash_stack_next">Επόμενη κάρτα</string>
+    <string name="dash_stack_position">Κάρτα %1$d από %2$d</string>
+    <string name="dash_rotate_title">Αυτόματη αλλαγή καρτών</string>
+    <string name="dash_rotate_never">Ποτέ</string>
+    <string name="dash_rotate_seconds">%1$d δ</string>
+    <string name="dash_take_turns_title">Οι κάρτες χωρίς χώρο εναλλάσσονται</string>
+    <string name="dash_take_turns_subtitle">Στην τελευταία θέση, μία τη φορά: σύρετε για να τις δείτε</string>
     <string name="dash_no_events">Δεν υπάρχουν συμβάντα</string>
     <string name="faces_page_title">Ρολόι και προσαρμοσμένες κάρτες</string>
     <string name="faces_section_own">Προσαρμοσμένες κάρτες</string>

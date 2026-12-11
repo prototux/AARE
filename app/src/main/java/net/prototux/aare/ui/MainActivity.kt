@@ -181,6 +181,7 @@ import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.HandshakeChoice
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
+import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.DashboardCardsEditor
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.RailWidgetsEditor
@@ -1118,6 +1119,8 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var controlSize by remember { mutableStateOf(settings.carControlSize) }
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
+    var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
+    var rotate by remember { mutableIntStateOf(settings.dashboardRotateSeconds) }
     LaunchedEffect(Unit) { net.prototux.aare.faces.FaceStore.load(ctx) }
     val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
@@ -1212,10 +1215,18 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {
-                DashboardCardsEditor(cards, 48.dp, own = ownCards) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
+                DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
                 Spacer(Modifier.height(8.dp))
                 Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
                     mapBig = it; settings.dashboardMapBig = it
+                }
+                Spacer(Modifier.height(8.dp))
+                Toggle(stringResource(R.string.dash_take_turns_title), stringResource(R.string.dash_take_turns_subtitle), takeTurns) {
+                    takeTurns = it; settings.dashboardTakeTurns = it
+                }
+                if (takeTurns) {
+                    Spacer(Modifier.height(8.dp))
+                    Select(stringResource(R.string.dash_rotate_title), rotateOptions(rotate), rotate.toString()) { rotate = it.toInt(); settings.dashboardRotateSeconds = rotate }
                 }
             }
             Spacer(Modifier.height(16.dp))

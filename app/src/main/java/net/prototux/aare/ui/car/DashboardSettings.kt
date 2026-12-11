@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +30,10 @@ import net.prototux.aare.R
 /**
  * The dashboard's cards, for the car's and the phone's settings: each can be shown or hidden, and
  * the shown ones moved up or down (the first gets the most room). [own]: the user's own cards, by
- * card id with their names, listed like the others. [rowHeight] is the touch target: the car's is
- * bigger than the phone's.
+ * card id with their names, listed like the others. With [takeTurns] (the setting), lines part the
+ * big card, those that always show and those that take turns ([dashboardZones], [mapBig]: the map
+ * is the big one wherever it is). [rowHeight] is the touch target: the car's is bigger than the
+ * phone's.
  */
 @Composable
 internal fun DashboardCardsEditor(
@@ -37,6 +41,8 @@ internal fun DashboardCardsEditor(
     rowHeight: Dp,
     available: List<DashCard> = DashCard.entries,
     own: Map<String, String> = emptyMap(),
+    mapBig: Boolean = false,
+    takeTurns: Boolean = false,
     onChange: (List<DashItem>) -> Unit,
 ) {
     val all: List<DashItem> = available + own.keys.mapNotNull(FaceCard::of)
@@ -44,11 +50,14 @@ internal fun DashboardCardsEditor(
     val listed = order.filter { it in all }
     Column {
         Text(stringResource(R.string.dash_cards_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.dash_cards_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (takeTurns) R.string.dash_cards_hint_turns else R.string.dash_cards_hint),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val zones = if (takeTurns) dashboardZones(listed, mapBig) else emptyMap()
         // The shown cards in their order, then the hidden ones.
         (listed + all.filter { it !in order }).forEach { card ->
             val i = listed.indexOf(card)
             val shown = i >= 0
+            if (i > 0 && zones[card] != zones[listed[i - 1]]) HorizontalDivider(Modifier.padding(vertical = 10.dp))
             // The last shown card can't be hidden: an empty dashboard is no use.
             val canToggle = !(shown && listed.size == 1)
             Row(Modifier.fillMaxWidth().heightIn(min = rowHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -75,6 +84,15 @@ internal fun DashboardCardsEditor(
             }
         }
     }
+}
+
+/** The seconds between changes the settings offer, 0 (never) first. */
+internal val ROTATE_SECONDS = listOf(0, 5, 10, 15, 30, 60)
+
+/** [ROTATE_SECONDS] named, with the [current] one if it's another (a restored backup's), for a choice in the car's and the phone's settings. */
+@Composable
+internal fun rotateOptions(current: Int): List<Pair<String, String>> = (ROTATE_SECONDS + current).distinct().sorted().map {
+    it.toString() to if (it == 0) stringResource(R.string.dash_rotate_never) else stringResource(R.string.dash_rotate_seconds, it)
 }
 
 private val DashCard.label: Int

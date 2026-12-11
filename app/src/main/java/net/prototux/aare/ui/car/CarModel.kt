@@ -218,6 +218,12 @@ class CarUiState {
     var clockFace by mutableStateOf<FaceSpec?>(null)
     /** The user's own cards, by id; one whose file can't be read isn't here. */
     var faces by mutableStateOf<Map<String, FaceSpec>>(emptyMap())
+    /** The automatic dashboard's cards without room take turns in its last place (a setting, off by default). */
+    var dashTakeTurns by mutableStateOf(false)
+    /** Seconds before the cards taking turns change by themselves; 0: only with a swipe (a setting). */
+    var dashRotateSeconds by mutableStateOf(0)
+    /** The id of the card showing among those taking turns; null: the first of them. */
+    var dashTurnCard by mutableStateOf<String?>(null)
     /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
     var screenWidthDp by mutableStateOf(0)
     var screenHeightDp by mutableStateOf(0)

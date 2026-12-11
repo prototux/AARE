@@ -661,6 +661,9 @@ internal fun Dashboard(
         // automatic layout draws them exactly as before the editor, a small screen's strip compact.
         val fit = editor != null || tree != automatic
         val strip = !fit && dashboardLayout(w, h, gutter.value) == DashLayout.NARROW && geometry.leaves.size > 1
+        // The automatic dashboard only, with the setting on: the cards with no room take turns in its last place.
+        val turns = if (editor != null || tree != automatic || !state.dashTakeTurns) emptyList()
+            else dashboardTurns(state.dashboardCards.map { it.id }, tree.leaves().map { it.cardId }, hasContent)
         val big = geometry.leaves.maxByOrNull { it.rect.width * it.rect.height }?.leaf?.id
         Box(Modifier.fillMaxSize().onFocusChanged { editor?.dashFocused = it.hasFocus }) {
             // All the cards side by side under one parent, keyed by card, the same with or without the
@@ -693,7 +696,13 @@ internal fun Dashboard(
                         ) {
                             // A strip too low for the full card (a small screen's second card) gets the compact one.
                             val compact = if (fit) card.height < 140f else strip && leaf.id != big
-                            if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            if (turns.isNotEmpty() && leaf.cardId == turns.first()) CardStack(
+                                turns, turns,
+                                current = { state.dashTurnCard?.takeIf { it in turns } ?: turns.first() },
+                                onCurrent = { state.dashTurnCard = it },
+                                seconds = state.dashRotateSeconds, modifier = Modifier.fillMaxSize(),
+                            ) { id, m -> DashSlot(id, primaryMap = false, state, actions, navMap, m, compact = compact) }
+                            else if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
                             else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
                         }
                         if (editor != null) EditorVeil(editor, leaf, i, card, geometry)

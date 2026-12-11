@@ -75,6 +75,8 @@ internal fun CarSettingsScreen(
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
+    var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
+    var rotate by remember { mutableStateOf(settings.dashboardRotateSeconds) }
     // The user's cards, listed by their names (read by the car's runtime already).
     val own by FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { FaceCard(f.id).id to it.name } }.toMap() }
@@ -118,11 +120,16 @@ internal fun CarSettingsScreen(
             RailWidgetsEditor(railWidgets, LocalCarDimens.current.touchTarget) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
         }
         item {
-            DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget, available = DashCard.entries.filter { it != DashCard.CAR || settings.obdAdapter }, own = ownCards) {
+            DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget, available = DashCard.entries.filter { it != DashCard.CAR || settings.obdAdapter }, own = ownCards,
+                mapBig = mapBig, takeTurns = takeTurns) {
                 cards = it; settings.dashboardCards = it.map(DashItem::id)
             }
         }
         item { SwitchRow(stringResource(R.string.dash_map_big_title), mapBig) { mapBig = it; settings.dashboardMapBig = it } }
+        item { SwitchRow(stringResource(R.string.dash_take_turns_title), takeTurns) { takeTurns = it; settings.dashboardTakeTurns = it } }
+        if (takeTurns) item {
+            CarSelect(stringResource(R.string.dash_rotate_title), rotateOptions(rotate), rotate.toString()) { rotate = it.toInt(); settings.dashboardRotateSeconds = rotate }
+        }
         item {
             Choice(stringResource(R.string.setup_choice_agenda_count), (1..5).map { it.toString() to it.toString() }, agendaCount.toString()) {
                 agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()

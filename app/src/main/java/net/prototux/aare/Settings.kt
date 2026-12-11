@@ -339,6 +339,19 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_map_big", false)
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
+    /**
+     * On the automatic dashboard, the cards there is no room for take turns in its last place, with
+     * a swipe (and by themselves, [dashboardRotateSeconds]). Off: only those that fit show, as before.
+     */
+    var dashboardTakeTurns: Boolean
+        get() = prefs.getBoolean("dashboard_take_turns", false)
+        set(v) = prefs.edit { putBoolean("dashboard_take_turns", v) }
+
+    /** Seconds before the cards taking turns change by themselves; 0: only with a swipe. */
+    var dashboardRotateSeconds: Int
+        get() = prefs.getInt("dashboard_rotate_seconds", 0).let { if (it <= 0) 0 else it.coerceIn(3, 600) }
+        set(v) = prefs.edit { putInt("dashboard_rotate_seconds", v) }
+
     /** The clock card's style: [net.prototux.aare.faces.FaceStore.PLAIN_CLOCK] or one of the bundled designs. */
     var clockFace: String
         get() = prefs.getString("clock_face", null) ?: net.prototux.aare.faces.FaceStore.PLAIN_CLOCK

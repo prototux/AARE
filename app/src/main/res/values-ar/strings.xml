@@ -120,6 +120,15 @@
     <string name="dash_card_map">الخريطة</string>
     <string name="dash_card_media">الموسيقى</string>
     <string name="dash_card_calendar">حدث التقويم التالي</string>
+    <string name="dash_cards_hint_turns">تحصل البطاقة الأولى على أكبر مساحة، وتظهر الثانية دائمًا، وتتناوب البقية: مرّر لرؤيتها.</string>
+    <string name="dash_stack_previous">البطاقة السابقة</string>
+    <string name="dash_stack_next">البطاقة التالية</string>
+    <string name="dash_stack_position">البطاقة %1$d من %2$d</string>
+    <string name="dash_rotate_title">تبديل البطاقات تلقائيًا</string>
+    <string name="dash_rotate_never">أبدًا</string>
+    <string name="dash_rotate_seconds">%1$d ث</string>
+    <string name="dash_take_turns_title">البطاقات التي لا مكان لها تتناوب</string>
+    <string name="dash_take_turns_subtitle">في المكان الأخير، واحدة تلو الأخرى: اسحب لرؤيتها</string>
     <string name="dash_no_events">لا توجد أحداث</string>
     <string name="faces_page_title">الساعة والبطاقات المخصصة</string>
     <string name="faces_section_own">البطاقات المخصصة</string>

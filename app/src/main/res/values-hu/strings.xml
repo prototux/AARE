@@ -122,6 +122,15 @@
     <string name="dash_card_map">Térkép</string>
     <string name="dash_card_media">Zene</string>
     <string name="dash_card_calendar">Következő naptáresemény</string>
+    <string name="dash_cards_hint_turns">Az első kártya kapja a legtöbb helyet, a második mindig látszik, a többi váltakozik: húzással láthatók.</string>
+    <string name="dash_stack_previous">Előző kártya</string>
+    <string name="dash_stack_next">Következő kártya</string>
+    <string name="dash_stack_position">%1$d. kártya, összesen %2$d</string>
+    <string name="dash_rotate_title">Kártyák automatikus váltása</string>
+    <string name="dash_rotate_never">Soha</string>
+    <string name="dash_rotate_seconds">%1$d mp</string>
+    <string name="dash_take_turns_title">A hely nélküli kártyák váltakoznak</string>
+    <string name="dash_take_turns_subtitle">Az utolsó helyen, egyenként: húzd el a megtekintésükhöz</string>
     <string name="dash_no_events">Nincs esemény</string>
     <string name="faces_page_title">Óra és egyéni kártyák</string>
     <string name="faces_section_own">Egyéni kártyák</string>

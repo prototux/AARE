@@ -326,6 +326,15 @@
     <string name="dash_card_map">地圖</string>
     <string name="dash_card_media">音樂</string>
     <string name="dash_card_calendar">下一個日曆活動</string>
+    <string name="dash_cards_hint_turns">第一張卡片空間最大，第二張一直顯示，其餘輪流顯示：滑動即可查看。</string>
+    <string name="dash_stack_previous">上一張卡片</string>
+    <string name="dash_stack_next">下一張卡片</string>
+    <string name="dash_stack_position">第 %1$d 張，共 %2$d 張</string>
+    <string name="dash_rotate_title">自動切換卡片</string>
+    <string name="dash_rotate_never">永不</string>
+    <string name="dash_rotate_seconds">%1$d 秒</string>
+    <string name="dash_take_turns_title">放不下的卡片輪流顯示</string>
+    <string name="dash_take_turns_subtitle">在最後一格，一次一張：滑動即可查看</string>
     <string name="dash_no_events">沒有活動</string>
     <string name="faces_page_title">時鐘與自訂卡片</string>
     <string name="faces_section_own">自訂卡片</string>

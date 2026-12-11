@@ -325,6 +325,15 @@
     <string name="dash_card_map">地図</string>
     <string name="dash_card_media">音楽</string>
     <string name="dash_card_calendar">次の予定</string>
+    <string name="dash_cards_hint_turns">最初のカードが最も広く、2番目は常に表示され、残りは順番に表示されます：スワイプで切り替えます。</string>
+    <string name="dash_stack_previous">前のカード</string>
+    <string name="dash_stack_next">次のカード</string>
+    <string name="dash_stack_position">カード %1$d / %2$d</string>
+    <string name="dash_rotate_title">カードを自動で切り替える</string>
+    <string name="dash_rotate_never">しない</string>
+    <string name="dash_rotate_seconds">%1$d 秒</string>
+    <string name="dash_take_turns_title">入りきらないカードを順番に表示</string>
+    <string name="dash_take_turns_subtitle">最後の枠に1枚ずつ：スワイプで切り替えます</string>
     <string name="dash_no_events">予定なし</string>
     <string name="faces_page_title">時計とカスタムカード</string>
     <string name="faces_section_own">カスタムカード</string>

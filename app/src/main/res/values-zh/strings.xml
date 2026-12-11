@@ -120,6 +120,15 @@
     <string name="dash_card_map">地图</string>
     <string name="dash_card_media">音乐</string>
     <string name="dash_card_calendar">下一个日历活动</string>
+    <string name="dash_cards_hint_turns">第一张卡片占用最多空间，第二张始终显示，其余的轮流显示：滑动即可查看。</string>
+    <string name="dash_stack_previous">上一张卡片</string>
+    <string name="dash_stack_next">下一张卡片</string>
+    <string name="dash_stack_position">第 %1$d 张，共 %2$d 张</string>
+    <string name="dash_rotate_title">自动切换卡片</string>
+    <string name="dash_rotate_never">从不</string>
+    <string name="dash_rotate_seconds">%1$d 秒</string>
+    <string name="dash_take_turns_title">放不下的卡片轮流显示</string>
+    <string name="dash_take_turns_subtitle">在最后一个位置逐个显示：滑动查看</string>
     <string name="dash_no_events">没有活动</string>
     <string name="faces_page_title">时钟和自定义卡片</string>
     <string name="faces_section_own">自定义卡片</string>

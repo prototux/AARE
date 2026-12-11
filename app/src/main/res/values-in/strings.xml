@@ -313,6 +313,15 @@
     <string name="dash_card_map">Peta</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Acara kalender berikutnya</string>
+    <string name="dash_cards_hint_turns">Kartu pertama mendapat ruang terbanyak, kartu kedua selalu tampil, dan sisanya bergantian: geser untuk melihatnya.</string>
+    <string name="dash_stack_previous">Kartu sebelumnya</string>
+    <string name="dash_stack_next">Kartu berikutnya</string>
+    <string name="dash_stack_position">Kartu %1$d dari %2$d</string>
+    <string name="dash_rotate_title">Ganti kartu otomatis</string>
+    <string name="dash_rotate_never">Tidak pernah</string>
+    <string name="dash_rotate_seconds">%1$d dtk</string>
+    <string name="dash_take_turns_title">Kartu tanpa ruang bergantian</string>
+    <string name="dash_take_turns_subtitle">Di tempat terakhir, satu per satu: geser untuk melihatnya</string>
     <string name="dash_no_events">Tidak ada acara</string>
     <string name="faces_page_title">Jam dan kartu kustom</string>
     <string name="faces_section_own">Kartu kustom</string>

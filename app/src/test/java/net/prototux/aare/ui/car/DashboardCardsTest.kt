@@ -118,4 +118,68 @@ class DashboardCardsTest {
         val order = listOf(MEDIA, gone, WEATHER)
         assertEquals(listOf(WEATHER, gone, MEDIA), order.movedAmong(order - gone, 1, -1))
     }
+
+    /** [order] by id, the automatic dashboard drawing [leaves] (also by id): who takes turns in its last place. */
+    private fun turns(order: String, leaves: String, visible: (String) -> Boolean = { true }) =
+        dashboardTurns(order.split(" "), leaves.split(" "), visible).joinToString(" ")
+
+    @Test
+    fun theCardsWithoutRoomTakeTurnsInTheLastPlace() {
+        assertEquals("weather clock face:a", turns("map media weather clock face:a", "map media weather"))
+        assertEquals("weather face:a", turns("map media weather clock face:a", "map media weather") { it != "clock" })
+        // Everything fits: nothing takes turns.
+        assertEquals("", turns("map media weather", "map media weather"))
+        assertEquals("", turns("map", "map"))
+    }
+
+    @Test
+    fun theMapNeverTakesTurns() {
+        // The map drawn last: the card before it holds the place.
+        assertEquals("weather clock", turns("media weather map clock", "media weather map"))
+        assertEquals("", turns("map media", "map"))
+    }
+
+    @Test
+    fun theCardsTakeTurnsRoundAndRound() {
+        val turning = listOf(WEATHER, MEDIA, DashCard.CLOCK)
+        assertEquals(MEDIA, nextInTurn(turning, WEATHER))
+        assertEquals(WEATHER, nextInTurn(turning, DashCard.CLOCK))
+        assertEquals(null, nextInTurn(listOf(DashCard.CLOCK), DashCard.CLOCK))
+        assertEquals(null, nextInTurn(listOf(WEATHER, DashCard.CLOCK), MEDIA))
+    }
+
+    @Test
+    fun swipesGoRoundBothWays() {
+        val cards = listOf(WEATHER, MEDIA, DashCard.CLOCK)
+        assertEquals(WEATHER, stackNeighbour(cards, DashCard.CLOCK, 1))
+        assertEquals(DashCard.CLOCK, stackNeighbour(cards, WEATHER, -1))
+        assertEquals(DashCard.CLOCK, stackNeighbour(cards, DashCard.CLOCK, 0))
+        // The one shown is gone: from the first.
+        assertEquals(MEDIA, stackNeighbour(cards, CALENDAR, 1))
+    }
+
+    @Test
+    fun aSwipeGoesAllTheWayOrBack() {
+        fun step(dragged: Float, furthest: Float = dragged) = swipeStep(dragged, furthest, enough = 24f)
+        assertEquals(1, step(-100f))
+        assertEquals(-1, step(100f))
+        assertEquals(1, step(-25f)) // short, but a swipe
+        assertEquals(0, step(-20f)) // not one
+        assertEquals(0, step(-60f, furthest = -150f)) // drawn back
+        assertEquals(1, step(-120f, furthest = -150f)) // a finger that slips a little as it lifts
+        assertEquals(0, step(0f))
+    }
+
+    @Test
+    fun theListIsPartedIntoTheBigTheFixedAndTheTurningCards() {
+        fun zones(vararg order: DashItem, mapBig: Boolean = false) = dashboardZones(order.toList(), mapBig).values.joinToString("") { it.name.take(1) }
+        val clock = DashCard.CLOCK
+        assertEquals("BFTT", zones(MAP, MEDIA, WEATHER, clock))
+        assertEquals("FBTT", zones(MEDIA, MAP, WEATHER, clock, mapBig = true))
+        // Everything fits: nothing takes turns.
+        assertEquals("BFF", zones(MEDIA, WEATHER, clock))
+        assertEquals("B", zones(MAP))
+        // The map can't take turns: the card before it holds the place.
+        assertEquals("BTFT", zones(MEDIA, WEATHER, MAP, clock))
+    }
 }

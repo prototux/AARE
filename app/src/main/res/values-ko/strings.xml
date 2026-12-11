@@ -326,6 +326,15 @@
     <string name="dash_card_map">지도</string>
     <string name="dash_card_media">음악</string>
     <string name="dash_card_calendar">다음 캘린더 일정</string>
+    <string name="dash_cards_hint_turns">첫 번째 카드가 가장 넓고, 두 번째는 항상 보이며, 나머지는 번갈아 표시됩니다: 스와이프해서 보세요.</string>
+    <string name="dash_stack_previous">이전 카드</string>
+    <string name="dash_stack_next">다음 카드</string>
+    <string name="dash_stack_position">카드 %1$d/%2$d</string>
+    <string name="dash_rotate_title">카드 자동 전환</string>
+    <string name="dash_rotate_never">안 함</string>
+    <string name="dash_rotate_seconds">%1$d초</string>
+    <string name="dash_take_turns_title">자리가 없는 카드는 번갈아 표시</string>
+    <string name="dash_take_turns_subtitle">마지막 자리에 한 번에 하나씩: 스와이프해서 보세요</string>
     <string name="dash_no_events">일정 없음</string>
     <string name="faces_page_title">시계 및 사용자 지정 카드</string>
     <string name="faces_section_own">사용자 지정 카드</string>
