@@ -153,8 +153,9 @@ left, and the last card can't be hidden.
 - *Map always big* (off by default) is the one exception to the first card getting the big space:
   with it on, the map keeps the big space wherever it is in the order and the other cards fill the
   rest in order, so the music can come first with a big map, as with the old "music first" switch.
-  Its side in the landscape layout follows the order too (first only when the map is first), so a
-  card that comes and goes before it doesn't move it.
+  The map is then drawn first, on the left like the first card without the setting, and listed
+  first in the settings, where it can't be moved; a card that comes and goes doesn't move it. (It
+  used to follow its place in the order, so a map after the music went to the right.)
 
 ### Saved layouts (free placement and sizes, opt in)
 

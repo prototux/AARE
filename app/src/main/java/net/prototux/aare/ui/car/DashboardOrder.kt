@@ -81,13 +81,12 @@ internal fun DashSlots.rank(i: Int): Int = when {
 /**
  * [dashboardSlots] and which card is big: the first, or with [mapBig] the map wherever it is in [order].
  * The map then takes a slot even past the [slots] limit; the other cards fill the rest, in order.
- * Its side follows [order], not the cards drawn: [DashSlots.bigFirst] only when the map is first in [order].
+ * It is then drawn first, as if first in [order]: on the left, like the first card without the setting.
  */
 internal fun dashboardLayout(order: List<DashItem>, slots: Int, mapBig: Boolean, shown: (DashItem) -> Boolean): DashSlots {
     if (!mapBig || DashCard.MAP !in order) return DashSlots(dashboardSlots(order, slots, shown), 0, bigFirst = true)
-    val others = order.filter { it != DashCard.MAP && shown(it) }.take(slots - 1).toSet()
-    val cards = order.filter { it == DashCard.MAP || it in others }
-    return DashSlots(cards, cards.indexOf(DashCard.MAP), bigFirst = order.first() == DashCard.MAP)
+    val others = order.filter { it != DashCard.MAP && shown(it) }.take(slots - 1)
+    return DashSlots(listOf(DashCard.MAP) + others, 0, bigFirst = true)
 }
 
 /** This order with [card] shown (added at the end) or hidden. The last card stays: an empty dashboard is no use. */
