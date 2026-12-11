@@ -345,6 +345,7 @@
     <string name="dash_card_map">Map</string>
     <string name="dash_card_media">Music</string>
     <string name="dash_card_calendar">Next calendar event</string>
+    <string name="dash_no_events">No events</string>
     <string name="dash_card_notification">Latest notification</string>
     <string name="dash_card_weather">Weather</string>
     <string name="dash_card_home">Home</string>

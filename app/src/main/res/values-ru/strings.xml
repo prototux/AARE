@@ -122,6 +122,7 @@
     <string name="dash_card_map">Карта</string>
     <string name="dash_card_media">Музыка</string>
     <string name="dash_card_calendar">Следующее событие календаря</string>
+    <string name="dash_no_events">Нет событий</string>
     <string name="dash_card_notification">Последнее уведомление</string>
     <string name="dash_card_weather">Погода</string>
     <string name="rail_widgets_title">Виджеты панели/панели задач</string>

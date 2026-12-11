@@ -690,6 +690,9 @@ internal fun Dashboard(
                             // A strip too low for the full card (a small screen's second card) gets the compact one.
                             val compact = if (fit) card.height < 140f else strip && leaf.id != big
                             if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            // A calendar kept on screen with nothing today: the coming week's first event, else "No events".
+                            else if (leaf.cardId == DashCard.CALENDAR.id && state.laterEvents.isNotEmpty())
+                                Card(Modifier.fillMaxSize()) { CalendarAgendaCard(state.laterEvents, actions::navigateTo, Modifier.fillMaxSize()) }
                             else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
                         }
                         if (editor != null) EditorVeil(editor, leaf, i, card, geometry)
@@ -788,6 +791,7 @@ private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
         DashCard.TRIP.id -> R.string.dash_trip_none
         DashCard.QUEUE.id -> R.string.dash_queue_empty
         DashCard.CAR.id -> R.string.dash_car_none
+        DashCard.CALENDAR.id -> R.string.dash_no_events
         else -> R.string.common_nothing_to_show
     }
     Column(Modifier.fillMaxSize().padding(cardPadding(12.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

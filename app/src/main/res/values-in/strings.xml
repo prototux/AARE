@@ -313,6 +313,7 @@
     <string name="dash_card_map">Peta</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Acara kalender berikutnya</string>
+    <string name="dash_no_events">Tidak ada acara</string>
     <string name="dash_card_notification">Notifikasi terbaru</string>
     <string name="dash_card_weather">Cuaca</string>
     <string name="dash_card_home">Beranda</string>

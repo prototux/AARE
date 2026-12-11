@@ -325,6 +325,7 @@
     <string name="dash_card_map">地図</string>
     <string name="dash_card_media">音楽</string>
     <string name="dash_card_calendar">次の予定</string>
+    <string name="dash_no_events">予定なし</string>
     <string name="dash_card_notification">最新の通知</string>
     <string name="dash_card_weather">天気</string>
     <string name="dash_card_home">ホーム</string>

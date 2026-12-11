@@ -120,6 +120,7 @@
     <string name="dash_card_map">地图</string>
     <string name="dash_card_media">音乐</string>
     <string name="dash_card_calendar">下一个日历活动</string>
+    <string name="dash_no_events">没有活动</string>
     <string name="dash_card_notification">最新通知</string>
     <string name="dash_card_weather">天气</string>
     <string name="rail_widgets_title">状态栏/任务栏小组件</string>

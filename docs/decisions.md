@@ -552,6 +552,15 @@ so it's a plain JVM-testable function; `CalendarAgendaCard` calls it with the re
 and still renders a single event exactly as `CalendarCard` always has, so the on-screen look at the
 default setting is unchanged, not just the data behind it.
 
+A calendar card kept on screen when empty (a saved layout's slot without *hide when empty*) is
+the "always show it" choice; there is no setting of its own for that. With nothing in the next
+12 hours it shows the coming week's first event instead (`laterEvents`: `selectAgenda` with
+`weekAhead`, the first day that has one, so a meeting next week doesn't hide today's all-day
+event), and "No events" when there is none. The check for whether the card has something
+(`hasContent`) still looks 12 hours ahead, so a slot set to hide when empty, and the automatic
+dashboard, behave as before. The week is read only while the 12 hours have nothing and the
+dashboard uses the calendar; an agenda (more than one event) already looks a week ahead.
+
 ## Reconnecting a wireless link that dropped
 
 A wireless session that reached the car screen and then failed without a bye-bye from either side
