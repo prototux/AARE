@@ -31,6 +31,12 @@ class DelegateEngine(private val context: Context, val packageName: String?) {
     private val done = ConcurrentHashMap<String, CountDownLatch>()
     private val failed = ConcurrentHashMap.newKeySet<String>()
     private val ids = AtomicInteger()
+    /**
+     * The engine turned a prompt away without trying: its process went (an app update, the system
+     * freeing memory) and Android doesn't bind again by itself. Make a new [DelegateEngine].
+     */
+    @Volatile var lost = false
+        private set
     /** The locale last given to the engine, so it isn't set again for every prompt. */
     private var language: Locale? = null
 
@@ -84,7 +90,10 @@ class DelegateEngine(private val context: Context, val packageName: String?) {
         val latch = CountDownLatch(1)
         done[id] = latch
         try {
-            if (t.synthesizeToFile(text, Bundle(), file, id) != TextToSpeech.SUCCESS) return null
+            if (t.synthesizeToFile(text, Bundle(), file, id) != TextToSpeech.SUCCESS) {
+                lost = true
+                return null
+            }
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(SYNTH_TIMEOUT_S)
             while (!latch.await(50, TimeUnit.MILLISECONDS)) {
                 if (cancelled() || System.nanoTime() > deadline) { runCatching { t.stop() }; return null }
