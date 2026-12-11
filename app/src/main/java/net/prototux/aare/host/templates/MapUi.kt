@@ -17,6 +17,7 @@ import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.navigation.model.PanModeDelegate
 import androidx.car.app.navigation.model.PlaceListNavigationTemplate
 import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
+import android.os.SystemClock
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -46,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -56,6 +58,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -65,9 +74,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.car.CarFocusVisibility
+import net.prototux.aare.ui.car.CarKnobCapture
 import net.prototux.aare.ui.car.carClickable
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -147,6 +162,19 @@ internal fun MapScaffold(
     val onMapDrag by rememberUpdatedState { if (panOffered) setPan(true) }
     // Like Android Auto, drags and flings move the map only where the app offers panning.
     val canPan by rememberUpdatedState(panOffered || panMode)
+    // A knob in pan mode, as in Android Auto: tilts move the map, turns zoom, a press leaves pan mode.
+    val exitPan by rememberUpdatedState { setPan(false) }
+    val knobScope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
+    if (panMode && CarFocusVisibility.rotary) DisposableEffect(host) {
+        val knob = MapKnob(host, knobScope, density, { registry.map }) { exitPan() }
+        val handler: (KeyEvent) -> Boolean? = knob::onKey
+        CarKnobCapture.handler = handler
+        onDispose {
+            knob.stop()
+            if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null
+        }
+    }
     DisposableEffect(Unit) {
         onDispose { if (panState.value) delegate?.let { d -> safeCall("onPanModeChanged") { d.sendPanModeChanged(false, host.done) } } }
     }
@@ -297,6 +325,108 @@ private fun Modifier.mapGestures(host: TemplateHost, canPan: () -> Boolean, onDr
         }
     }
 }
+
+/**
+ * The knob on a map in pan mode, like Android Auto: a tilt moves the map that way (speeding up
+ * while held), a turn zooms around the map's centre (clockwise in), and a press leaves pan mode.
+ */
+private class MapKnob(
+    private val host: TemplateHost,
+    private val scope: CoroutineScope,
+    private val density: Float,
+    private val map: () -> Rect,
+    private val exit: () -> Unit,
+) {
+    private var held: Key? = null
+    private var job: Job? = null
+    /** A press began in pan mode: only its release leaves it (not the release of the press that opened it). */
+    private var pressed = false
+    /** Off once it has left pan mode: the keys go back to the screen at once, not at the next frame. */
+    private var active = true
+
+    fun onKey(e: KeyEvent): Boolean? {
+        if (!active) return null
+        val down = when (e.type) {
+            KeyEventType.KeyDown -> true
+            KeyEventType.KeyUp -> false
+            else -> return null
+        }
+        return when (e.key) {
+            Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown -> {
+                if (down) pan(e.key) else if (held == e.key) stop()
+                true
+            }
+            Key.Tab -> {
+                if (down) zoom(if (e.isShiftPressed) 1f / ZOOM_STEP else ZOOM_STEP)
+                true
+            }
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                if (down) pressed = true
+                else if (pressed) { stop(); active = false; exit() }
+                true
+            }
+            else -> null
+        }
+    }
+
+    private fun pan(key: Key) {
+        if (held == key) return // the car repeating a held key
+        stop()
+        held = key
+        val (x, y) = mapKnobScroll(key.nativeKeyCode) ?: return
+        // A nudge right away (a car may send the release with the press), then for as long as it's held.
+        val nudge = PAN_NUDGE_DP * density
+        safeCall("onScroll") { host.mapScroll(x * nudge, y * nudge) }
+        job = scope.launch {
+            val start = SystemClock.uptimeMillis()
+            var last = start
+            // Bounded: a lost release must not leave the map running.
+            while (last - start < PAN_MAX_HOLD_MS) {
+                delay(PAN_FRAME_MS)
+                val now = SystemClock.uptimeMillis()
+                val step = mapKnobPanSpeedDpS(now - start) * density * (now - last) / 1000f
+                safeCall("onScroll") { host.mapScroll(x * step, y * step) }
+                last = now
+            }
+            if (held == key) held = null
+        }
+    }
+
+    private fun zoom(factor: Float) {
+        val m = map()
+        if (m.width <= 0f || m.height <= 0f) return
+        safeCall("onScale") { host.mapScale(m.width / 2f, m.height / 2f, factor) }
+    }
+
+    fun stop() {
+        job?.cancel(); job = null
+        held = null
+    }
+}
+
+/**
+ * Which way a tilt ([keyCode], a D-pad key) scrolls the map, as the app's onScroll distances:
+ * positive x shows what is to the east, as a drag to the left does. Null for any other key.
+ */
+internal fun mapKnobScroll(keyCode: Int): Pair<Float, Float>? = when (keyCode) {
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1f to 0f
+    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1f to 0f
+    android.view.KeyEvent.KEYCODE_DPAD_UP -> 0f to -1f
+    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> 0f to 1f
+    else -> null
+}
+
+/** How fast a tilt held for [heldMs] moves the map (dp a second): slow at first, full speed after [PAN_RAMP_MS]. */
+internal fun mapKnobPanSpeedDpS(heldMs: Long): Float =
+    PAN_MIN_DP_S + (PAN_MAX_DP_S - PAN_MIN_DP_S) * (heldMs / PAN_RAMP_MS).coerceIn(0f, 1f)
+
+internal const val ZOOM_STEP = 1.25f
+private const val PAN_NUDGE_DP = 24f
+internal const val PAN_MIN_DP_S = 250f
+internal const val PAN_MAX_DP_S = 1000f
+internal const val PAN_RAMP_MS = 1500f
+private const val PAN_FRAME_MS = 16L
+private const val PAN_MAX_HOLD_MS = 10_000L
 
 // ---------------------------------------------------------------- card placement
 

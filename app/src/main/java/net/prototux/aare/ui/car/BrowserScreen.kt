@@ -151,7 +151,8 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
         Column(Modifier.fillMaxSize()) {
             // Toolbar
             Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 6.dp, vertical = 6.dp),
+                // Its own knob pane: a tilt goes between the bar, the page and the rail.
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 6.dp, vertical = 6.dp).rotaryArea(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ToolButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), canBack || canDismissBlocked()) { navigateBack() }
