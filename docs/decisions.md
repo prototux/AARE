@@ -2072,3 +2072,21 @@ for the knob's focus to land on, so a car driven by a knob could not use them. O
   focus or the pane cancels any touch still down.
 - Not driven in a car yet: built against the head unit's input reports, not tried on a car whose
   knob tilts.
+
+## Bluetooth knob protocol (PR #460)
+
+Knobs for head units without one speak a small protocol of AARE's own, version 1, documented in
+`docs/ble-knob.md` so that other firmware can follow it: service
+`4e179f0f-476c-44d7-befb-715f5bb30b9d`, one notify characteristic
+`c8afb5f6-c58b-4469-9810-add7b2990256`, 4-byte packets (`01 kk kk kk` key down, `03 kk kk kk`
+key up, a 24-bit little-endian key code; `02 dd 00 00` a turn of `dd` signed detents). Not HID: a
+HID knob would also type into the phone's own apps.
+Key codes are Android's, plus the car's own keys past 65535, so a knob's keys go through the same
+path and remapping as the car's (`car_keys_seen`, *Car buttons*); other codes are dropped, a turn
+moves at most 10 detents, and unknown packet kinds are dropped, which leaves room for a version 2.
+AARE takes events only from a bonded knob and only over an encrypted link, checked
+with `BluetoothDevice.getEncryptionStatus()` from Android 16 QPR1 (API 36.1), public, and before
+that `isEncrypted()` (a system API, called by reflection; if it can't be called the events are
+dropped, and the log says so once): Android doesn't encrypt a link to a bonded LE device unless the device asks,
+so a device that copies the knob's address would otherwise get its keys through. The template
+firmware asks for encryption as the phone connects and sends nothing before. See `knob/`.

@@ -175,6 +175,22 @@
     <string name="quirks_wireless_block">Block</string>
     <string name="quirks_changing_wifi_title">New Wi-Fi name each time</string>
     <string name="quirks_changing_wifi_subtitle">For aftermarket screens whose Wi-Fi is called something new on every connection (carplay_wifi_…). On: wait until the phone sees that network before asking Android to join it, and keep retrying for about three minutes while the screen stays connected over Bluetooth. Off: as for any car.</string>
+    <!-- ble knob: a Bluetooth LE knob for head units without one (knob.BleKnob, docs/ble-knob.md) -->
+    <string name="ble_knob_title">Bluetooth knob</string>
+    <string name="ble_knob_hint">A knob of your own, for a car screen without one: an ESP32 or similar running the AARE knob protocol (docs/ble-knob.md). Its turns and buttons work like a car\'s knob. AARE connects to it while it projects. On Android 11 and earlier, finding it needs location turned on.</string>
+    <string name="ble_knob_scan">Find knob</string>
+    <string name="ble_knob_scanning">Looking for knobs…</string>
+    <string name="ble_knob_picked">Knob: %1$s (%2$s)</string>
+    <string name="ble_knob_connected">Connected</string>
+    <string name="ble_knob_not_connected">Not connected: AARE connects to it while projecting</string>
+    <string name="ble_knob_forget">Forget knob</string>
+    <string name="ble_knob_buttons_hint">Once you have pressed them, its buttons are listed under Advanced → Car buttons, where each one can be given an action.</string>
+    <string name="ble_knob_none_found">No knob found. Is it on and close by?</string>
+    <string name="ble_knob_scan_failed">Couldn\'t look for knobs: check the Bluetooth permission, and that Bluetooth (and on Android 11 and earlier, location) is on.</string>
+    <string name="ble_knob_pairing">Pairing…</string>
+    <string name="ble_knob_pair_failed">Couldn\'t pair with the knob. Try again, and accept Android\'s pairing request.</string>
+    <string name="ble_knob_not_bonded">Not paired: AARE only takes the buttons of a paired knob.</string>
+    <string name="ble_knob_pair">Pair</string>
     <string name="quirks_force_electric_title">Force electric</string>
     <string name="quirks_force_electric_subtitle">On: tell apps the car is electric even if it reports no fuel type or an unknown one. Off: use what the car reports.</string>
     <string name="quirks_exit_to_car_title">Exit-to-car entry</string>
