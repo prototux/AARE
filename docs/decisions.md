@@ -221,9 +221,10 @@ screen: several layouts per car, to switch between.
 - *Cards without room take turns* (off by default, automatic dashboard only): the cards the screen
   has no room for share its last place, one at a time, with a swipe and, if chosen, by themselves
   every few seconds (*Change cards automatically*). The map never takes turns: its surface would be
-  torn down on every change. With it on, lines in the card list part the big card, the one that
-  always shows and those that take turns (`dashboardZones`, for the usual three places). Saved
-  layouts place every card themselves, so they don't need it.
+  torn down on every change. Saved layouts place every card themselves, so they don't need it.
+- Lines in the automatic card list part the big card, the small one above and those below, as on
+  the usual three-place screen. Below, the first shown takes the place, the others show only in the
+  place of a card with nothing to show, or take turns there with the setting on.
 
 ## Wireless bootstrap and USB: compatibility first
 

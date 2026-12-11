@@ -30,10 +30,10 @@ import net.prototux.aare.R
 /**
  * The dashboard's cards, for the car's and the phone's settings: each can be shown or hidden, and
  * the shown ones moved up or down (the first gets the most room). [own]: the user's own cards, by
- * card id with their names, listed like the others. With [mapBig] the map is the big card, on the left, wherever it is in the order, so it is
- * listed first and doesn't move: the others move below it. With [takeTurns] (the setting), lines part the
- * big card, those that always show and those that take turns ([dashboardZones], [mapBig]: the map
- * is the big one wherever it is). [rowHeight] is the touch target: the car's is bigger than the
+ * card id with their names, listed like the others. With [mapBig] the map is the big card, on the
+ * left, wherever it is in the order, so it is listed first and doesn't move: the others move below
+ * it. Lines part the big card, the small one above and those below, which take turns in the last
+ * place with [takeTurns]: as on the usual screen, three places. [rowHeight] is the touch target: the car's is bigger than the
  * phone's.
  */
 @Composable
@@ -53,7 +53,6 @@ internal fun DashboardCardsEditor(
         Text(stringResource(R.string.dash_cards_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(if (takeTurns) R.string.dash_cards_hint_turns else R.string.dash_cards_hint),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val zones = if (takeTurns) dashboardZones(listed, mapBig) else emptyMap()
         val pinned = mapBig && DashCard.MAP in listed
         // The cards the arrows move: all the shown ones, or with the map pinned, the others.
         val movable = if (pinned) listed - DashCard.MAP else listed
@@ -63,7 +62,7 @@ internal fun DashboardCardsEditor(
             val k = shownRows.indexOf(card)
             val shown = k >= 0
             val i = movable.indexOf(card)
-            if (k > 0 && zones[card] != zones[shownRows[k - 1]]) HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            if (k == 1 || k == 2) HorizontalDivider(Modifier.padding(vertical = 10.dp))
             // The last shown card can't be hidden: an empty dashboard is no use.
             val canToggle = !(shown && listed.size == 1)
             Row(Modifier.fillMaxWidth().heightIn(min = rowHeight), verticalAlignment = Alignment.CenterVertically) {

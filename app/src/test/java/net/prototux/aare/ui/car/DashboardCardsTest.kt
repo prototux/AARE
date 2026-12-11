@@ -170,19 +170,6 @@ class DashboardCardsTest {
     }
 
     @Test
-    fun theListIsPartedIntoTheBigTheFixedAndTheTurningCards() {
-        fun zones(vararg order: DashItem, mapBig: Boolean = false) = dashboardZones(order.toList(), mapBig).values.joinToString("") { it.name.take(1) }
-        val clock = DashCard.CLOCK
-        assertEquals("BFTT", zones(MAP, MEDIA, WEATHER, clock))
-        assertEquals("FBTT", zones(MEDIA, MAP, WEATHER, clock, mapBig = true))
-        // Everything fits: nothing takes turns.
-        assertEquals("BFF", zones(MEDIA, WEATHER, clock))
-        assertEquals("B", zones(MAP))
-        // The map can't take turns: the card before it holds the place.
-        assertEquals("BTFT", zones(MEDIA, WEATHER, MAP, clock))
-    }
-
-    @Test
     fun withTheMapAlwaysBigTheOthersMoveAroundItsPlace() {
         // The settings list the map first and move only the others, around the map's slot.
         val order = listOf(MEDIA, MAP, WEATHER)

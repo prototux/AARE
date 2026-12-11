@@ -158,23 +158,3 @@ internal fun <T> nextInTurn(turning: List<T>, current: T): T? {
     val i = turning.indexOf(current)
     return if (i < 0 || turning.size < 2) null else turning[(i + 1) % turning.size]
 }
-
-/** What a card's place in the automatic order means, for the settings' list. */
-internal enum class DashZone { BIG, FIXED, TURNING }
-
-/**
- * Each card of [order]'s zone on the usual screen (3 places), with *Cards without room take turns*
- * on: the big one, those that always show, and those that take turns in the last place. The
- * settings draw a line between zones. As on the dashboard, the map never takes turns.
- */
-internal fun dashboardZones(order: List<DashItem>, mapBig: Boolean): Map<DashItem, DashZone> {
-    val layout = dashboardLayout(order, 3, mapBig) { true }
-    val turns = dashboardTurns(order.map { it.id }, layout.cards.map { it.id }) { true }.toSet()
-    return order.associateWith { card ->
-        when {
-            card == layout.cards[layout.big] -> DashZone.BIG
-            card.id in turns -> DashZone.TURNING
-            else -> DashZone.FIXED
-        }
-    }
-}
