@@ -8,6 +8,7 @@ import aap_protobuf.aaw.WifiStartRequestOuterClass.WifiStartRequest
 import aap_protobuf.aaw.WifiStartResponseOuterClass.WifiStartResponse
 import aap_protobuf.aaw.WifiVersionRequestOuterClass.WifiProjectionProtocolInfo
 import aap_protobuf.aaw.WifiVersionRequestOuterClass.WifiVersionRequest
+import aap_protobuf.aaw.WifiVersionRequestOuterClass.WppCarInfo
 import aap_protobuf.aaw.WifiVersionResponseOuterClass.WifiVersionResponse
 import aap_protobuf.service.wifiprojection.message.AccessPointTypeOuterClass.AccessPointType
 import com.google.protobuf.MessageLite
@@ -774,6 +775,26 @@ class WirelessBootstrapTest {
         // the head unit answered our request: no WifiStartResponse from us, only the join result
         assertEquals(WppStatus.SUCCESS, status(hu.read().also { assertEquals(WppMessageId.CONNECTION_STATUS, it.id) }))
         assertEquals("10.0.0.9" to 5288, phone.ready.poll(2, TimeUnit.SECONDS))
+    }
+
+    @Test(timeout = 10_000)
+    fun havalGetsAStartRequestOnTheFirstBluetoothLink() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23") }
+        start(phone, WirelessBootstrap.Options(
+            messageTimeoutMs = 4_000, keepaliveIntervalMs = 0, frameGapMs = 0, pingIntervalMs = 0,
+        ))
+        val version = versionRequest().toBuilder()
+            .setCarInfo(WppCarInfo.newBuilder().setHeadUnitModel("GWMV3.5GWM202401Oversea"))
+            .build()
+
+        hu.send(WppMessageId.VERSION_REQUEST, version)
+        hu.expect(WppMessageId.VERSION_RESPONSE)
+        assertEquals(0, hu.expect(WppMessageId.START_REQUEST).payload.size)
+        hu.send(WppMessageId.START_RESPONSE, startResponse(Status.STATUS_SUCCESS, ip = "10.0.0.1", port = 30515))
+        hu.expect(WppMessageId.INFO_REQUEST)
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        assertEquals(WppStatus.SUCCESS, status(hu.expect(WppMessageId.CONNECTION_STATUS)))
+        assertEquals("10.0.0.1" to 30515, phone.ready.poll(2, TimeUnit.SECONDS))
     }
 
     @Test(timeout = 10_000)
