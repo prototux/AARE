@@ -7,7 +7,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +28,11 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import android.util.Log
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusTargetModifierNode
@@ -53,13 +62,47 @@ import androidx.compose.ui.platform.LocalFocusManager
  *
  * Prefer [carClickable], which pairs this with the click itself so the two can't drift apart.
  */
-fun Modifier.carFocusHighlight(shape: Shape): Modifier = composed {
+fun Modifier.carFocusHighlight(shape: Shape, card: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val color = MaterialTheme.colorScheme.primary
     val shown = focusRingShown(focused, CarFocusVisibility.keyInput, LocalCardGlowing.current)
+    // A whole card's ring ([card]): a thin line, after the card's glow, that fades to half after a while.
+    var dimmed by remember { mutableStateOf(false) }
+    if (card) LaunchedEffect(shown) {
+        dimmed = false
+        if (shown) { delay(CARD_RING_DIM_MS); dimmed = true }
+    }
+    val alpha = if (card) animateFloatAsState(if (dimmed) CARD_RING_DIM_ALPHA else 1f, tween(600), label = "cardRingDim").value else 1f
+    val inner = MaterialTheme.colorScheme.onPrimary
     onFocusChanged { focused = it.isFocused }
-        .border(width = if (shown) 3.dp else 0.dp, color = if (shown) color else Color.Transparent, shape = shape)
+        .border(
+            width = if (!shown) 0.dp else if (card) CARD_RING_WIDTH else 3.dp,
+            color = if (!shown) Color.Transparent else if (card) color.copy(alpha = alpha) else color,
+            shape = shape,
+        )
+        // A button's ring gets a dim veil and a second ring inside it, in the color that reads on the
+        // first: on a button filled with the ring's own color (the play button), the ring alone can't
+        // be seen. Not on whole cards, which keep their thin ring.
+        .drawWithContent {
+            val button = shown && !card
+            // Under the content (over the element's own background), so labels stay sharp.
+            if (button) drawOutline(shape.createOutline(size, layoutDirection, this), inner.copy(alpha = 0.3f))
+            drawContent()
+            if (!button) return@drawWithContent
+            val w = 4.dp.toPx()
+            val at = 3.dp.toPx() + w / 2 // the middle of the inner ring, past the 3 dp border
+            if (size.minDimension > at * 4) {
+                val outline = shape.createOutline(Size(size.width - at * 2, size.height - at * 2), layoutDirection, this)
+                translate(at, at) { drawOutline(outline, inner, style = Stroke(w)) }
+            }
+        }
 }
+
+/** A whole dashboard card's focus ring: thinner than a button's, the card being much bigger. */
+internal val CARD_RING_WIDTH = 1.dp
+/** After this long on one card, its ring fades to [CARD_RING_DIM_ALPHA]: still there, less in the way. */
+internal const val CARD_RING_DIM_MS = 10_000L
+internal const val CARD_RING_DIM_ALPHA = 0.5f
 
 /**
  * Whether a focused item's focus ring is drawn: while driven by keys ([keyInput]), except while
@@ -83,19 +126,21 @@ internal const val CARD_GLOW_MS = 1000L
  * The knob-friendly way to make a car-screen element clickable: [carFocusHighlight] plus the click
  * itself, in one call, so a new clickable can't forget the highlight (and an old one can't lose it
  * in a refactor). [onClick] null means this element isn't clickable right now (e.g. a card with no
- * action) and is a no-op, matching the common null-check-then-click pattern it replaces.
+ * action) and is a no-op, matching the common null-check-then-click pattern it replaces. [card]:
+ * the element is a whole dashboard card, with a card's thin ring (see [carFocusHighlight]).
  */
 fun Modifier.carClickable(
     shape: Shape,
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    card: Boolean = false,
     onClick: (() -> Unit)?,
 ): Modifier = when {
     onClick == null -> this
-    onLongClick != null -> carFocusHighlight(shape)
+    onLongClick != null -> carFocusHighlight(shape, card)
         .combinedClickable(enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
-    else -> carFocusHighlight(shape).clickable(enabled = enabled, onClick = onClick)
+    else -> carFocusHighlight(shape, card).clickable(enabled = enabled, onClick = onClick)
 }
 
 /**
