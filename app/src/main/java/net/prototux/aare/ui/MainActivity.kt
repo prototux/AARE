@@ -1356,6 +1356,14 @@ private fun AppsCard(settings: Settings) {
         }
         if (l != null) AppOrder(settings, l, hidden, phoneScreen, browser)
         if (l != null) RailAppsSection(settings, l, hidden, phoneScreen, browser)
+        if (net.prototux.aare.launch.RomAutoStart.isXiaomiRom) {
+            var romAutoStart by remember { mutableStateOf(settings.romAutoStart) }
+            Section(stringResource(R.string.rom_autostart_section)) {
+                Toggle(stringResource(R.string.rom_autostart_title), stringResource(R.string.rom_autostart_subtitle), romAutoStart) {
+                    romAutoStart = it; settings.romAutoStart = it
+                }
+            }
+        }
         StandaloneAppsSection(settings, ctx)
         val unsupported by produceState(emptyList<UnsupportedCarApp>(), l) {
             if (l != null) value = withContext(Dispatchers.IO) { AndroidAutoApps.unsupported(ctx, l.carApps.map { it.packageName }) }
@@ -1480,6 +1488,7 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
     var enabled by remember { mutableStateOf(settings.standaloneApps) }
     var keepAwake by remember { mutableStateOf(settings.standaloneKeepScreenAwake) }
     var mediaVideo by remember { mutableStateOf(settings.mediaVideo) }
+    var lockedApps by remember { mutableStateOf(settings.lockedAppsAsPhoneApps) }
     var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
     var rules by remember { mutableStateOf(settings.standaloneDrivingRules) }
     val available = remember { AppLauncher.available(ctx) }
@@ -1503,6 +1512,9 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
             }
             Toggle(stringResource(R.string.standalone_media_video_title), stringResource(R.string.standalone_media_video_subtitle), mediaVideo) {
                 mediaVideo = it; settings.mediaVideo = it
+            }
+            Toggle(stringResource(R.string.standalone_locked_title), stringResource(R.string.standalone_locked_subtitle), lockedApps) {
+                lockedApps = it; settings.lockedAppsAsPhoneApps = it
             }
             val apps by produceState<List<LaunchableApp>?>(null) {
                 value = withContext(Dispatchers.IO) { launchableApps(ctx) }

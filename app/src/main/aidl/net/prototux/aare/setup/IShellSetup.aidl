@@ -17,6 +17,14 @@ interface IShellSetup {
     /** pm enable, or pm disable-user, for Google's Android Auto. */
     Bundle setAndroidAutoEnabled(boolean enabled) = 3;
 
+    /**
+     * On Xiaomi's ROMs (MIUI/HyperOS) only: lets these apps be started by AARE while they aren't
+     * running (their own "autostart" app op, and for [background] also "open windows from the
+     * background"), as the user would in each app's permissions. Returns "changed" (the packages
+     * switched) besides the usual keys.
+     */
+    Bundle allowAutoStart(in String[] packages, in String[] background) = 4;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -43,6 +44,7 @@ import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.launch.LockedApps
 import net.prototux.aare.media.AppBadge
 import net.prototux.aare.media.MediaApp
 
@@ -69,9 +71,17 @@ internal fun mediaVideoOffered(enabled: Boolean, launcherAvailable: Boolean, dri
 @Composable
 internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boolean, modifier: Modifier) {
     val settings = runtime.settings
-    val enabled = settings.standaloneApps && settings.mediaVideo
     val launcherAvailable = remember { AppLauncher.available(runtime.context) }
-    var open by remember(app.packageName) { mutableStateOf(false) }
+    // An app that refuses AARE as its Android Auto host (Spotify…) has no library to browse here:
+    // its own app opens straight away instead, its sound kept while driving (see LockedApps).
+    val locked = settings.standaloneApps && settings.lockedAppsAsPhoneApps && launcherAvailable &&
+        LockedApps.isLockedMedia(app.packageName)
+    val enabled = settings.standaloneApps && (settings.mediaVideo || locked)
+    var open by remember(app.packageName) { mutableStateOf(locked) }
+    // "Passenger" on the driving player: the app itself while driving, for this screen only: leaving
+    // it ends this, so it can't stay on for the driver's next trip (unlike passenger mode).
+    var passenger by remember(app.packageName) { mutableStateOf(false) }
+    val driving = driving && !passenger
     var fullScreen by remember(app.packageName) { mutableStateOf(false) }
     val view = mediaVideoView(open && enabled, driving)
     if (view == MediaVideoView.PLAYER) {
@@ -85,7 +95,17 @@ internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boole
             // Stays composed while driving, so the app (and its sound) keeps running under the art.
             StandaloneAppScreen(runtime, driving, app.packageName, Modifier.fillMaxSize(), onBack = { open = false; true }, resumeAfterDrive = true,
                 appId = CarRuntime.mediaId(app.packageName))
-            if (view == MediaVideoView.ART) {
+            if (view == MediaVideoView.ART && locked) {
+                // Not a video app: while driving, its player from its session (queue, shuffle, radio…),
+                // what Android Auto offers, rather than a "video paused" card. carBackdrop as below.
+                Box(Modifier.fillMaxSize()) {
+                    runtime.media.SessionPlayer(app.packageName, Modifier.fillMaxSize().carBackdrop().background(MaterialTheme.colorScheme.background))
+                    Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                        net.prototux.aare.media.Pill(stringResource(R.string.media_passenger_open_app), selected = false,
+                            onClick = { passenger = true }, icon = Icons.Rounded.Person)
+                    }
+                }
+            } else if (view == MediaVideoView.ART) {
                 // carBackdrop: a glass theme's background is transparent, and the paused app's screen is under it.
                 CoverArt(np, app, Modifier.fillMaxSize().carBackdrop().background(MaterialTheme.colorScheme.background))
             } else if (fullScreen) {
@@ -94,7 +114,7 @@ internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boole
                 }
             }
         }
-        if (view == MediaVideoView.ART || !fullScreen) {
+        if ((view == MediaVideoView.ART && !locked) || (view == MediaVideoView.VIDEO && !fullScreen)) {
             ControlBar(np, app, runtime.actions, video = view == MediaVideoView.VIDEO,
                 onFullScreen = { fullScreen = true }, onClose = { open = false })
         }

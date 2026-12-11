@@ -197,4 +197,9 @@ internal val KNOWN_NAVIGATION = setOf(
     "net.daum.android.map", // KakaoMap
     "com.locnall.KimGiSa", // Kakao Navi
     "com.skt.tmap.ku", // TMAP
+    // Speed camera warners: a map and alerts meant for the drive, with no maps category of their own.
+    "com.vialsoft.radarbot_free", // Radarbot
+    "com.vialsoft.radarbot", // Radarbot Pro
+    "de.blitzer.plus", // Blitzer.de PRO
+    "com.coyotesystems.android", // Coyote
 )

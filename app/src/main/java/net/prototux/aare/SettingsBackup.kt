@@ -128,6 +128,8 @@ object SettingsBackup {
         "location_off_always",
         "companion_wifi_shizuku",
         "standalone_driving_rules", // which phone apps show while driving
+        "locked_apps_as_phone_apps", // Google-locked apps as phone apps, through root or Shizuku
+        "rom_autostart", // changes other apps' autostart (Xiaomi) through Shizuku
         "cert_auto_update", // a daily request to a third-party repository, replacing the certificate
     )
 

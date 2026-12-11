@@ -63,6 +63,14 @@ interface MediaHub {
     @Composable
     fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?)
 
+    /**
+     * [packageName]'s player from its own media session (now playing, transport, its extra buttons
+     * and queue), for an app that won't give AARE its library (Spotify…): what can be picked while
+     * driving. Nothing in a hub without session access.
+     */
+    @Composable
+    fun SessionPlayer(packageName: String, modifier: Modifier) {}
+
     /** Disconnects everything. */
     fun release()
 }

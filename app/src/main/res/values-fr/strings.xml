@@ -406,6 +406,7 @@
     <string name="media_video_full_screen">Plein écran</string>
     <string name="media_video_exit_full_screen">Quitter le plein écran</string>
     <string name="media_video_paused_driving">Vidéo suspendue pendant la conduite ; le son continue.</string>
+    <string name="media_passenger_open_app">Passager : app complète</string>
     <string name="media_now_playing_label">Lecture en cours</string>
     <string name="media_nothing_here">Rien ici</string>
     <string name="media_couldnt_load_more">Impossible de charger plus de contenu</string>
@@ -475,6 +476,7 @@
     <string name="standalone_keep_awake_subtitle">Maintient l\'écran physique du téléphone allumé pendant qu\'une application est ouverte. Sur les téléphones Android 17 concernés, les écrans virtuels s\'arrêtent quand l\'écran du téléphone est éteint. Consomme plus de batterie.</string>
     <string name="standalone_need_root">Nécessite root ou Shizuku. Configurez l\'un des deux dans Audio voiture, puis revenez ici.</string>
     <string name="standalone_not_native">Pas une app Android Auto · usage à l\'arrêt</string>
+    <string name="standalone_not_native_driving">Pas une app Android Auto</string>
     <string name="standalone_starting">Démarrage…</string>
     <string name="standalone_paused_driving">Suspendu pendant la conduite.</string>
     <string name="standalone_audio_only_driving">Écran masqué pendant la conduite. Le son continue.</string>
@@ -485,6 +487,11 @@
     <string name="standalone_rule_navigation_note">Affichée pendant la conduite et utilisée comme app de navigation de la voiture : elle prend la place de la carte et ouvre les destinations que vous demandez.</string>
     <string name="standalone_media_video_title">Vidéo des apps multimédias</string>
     <string name="standalone_media_video_subtitle">Ajoute « Afficher la vidéo » à l\'écran multimédia de la voiture : l\'app multimédia s\'ouvre sur l\'écran de la voiture pour sa vidéo. À l\'arrêt uniquement ; la pochette revient quand vous roulez.</string>
+    <string name="standalone_locked_title">Ouvrir les apps verrouillées par Google comme apps du téléphone</string>
+    <string name="standalone_locked_subtitle">Waze, Google Maps, Spotify, YouTube Music et les autres apps qui refusent tout hôte Android Auto autre que celui de Google s\'ouvrent en app du téléphone sur l\'écran de la voiture : les apps de navigation restent affichées en roulant, les apps multimédias continuent de jouer derrière leur pochette.</string>
+    <string name="rom_autostart_section">Xiaomi (MIUI / HyperOS)</string>
+    <string name="rom_autostart_title">Autoriser les apps voiture à démarrer seules</string>
+    <string name="rom_autostart_subtitle">Ce téléphone empêche AARE d\'ouvrir une app qui ne tourne pas déjà : les apps voiture ne démarraient qu\'après avoir été ouvertes sur le téléphone. Avec Shizuku, AARE active le « Démarrage automatique » de ses apps voiture, multimédia et lancées à la connexion de la voiture.</string>
     <!-- browser: the in-car WebView browser -->
     <string name="browser_app_label">Navigateur</string>
     <string name="browser_app_row_subtitle">Un navigateur web sur l\'écran de la voiture, pour quand vous êtes garé</string>

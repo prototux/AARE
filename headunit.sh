@@ -32,18 +32,26 @@ export ANDROID_SERIAL=$SERIAL
 echo "Phone: $SERIAL"
 
 # AARE listens on the abstract unix socket @aare_hu (only adb may connect); the official app listens on TCP 5277.
+# The debug build (net.prototux.aare.dev, installed beside the released app) listens on @aare_hu_dev,
+# and is the one used when installed; AARE_PACKAGE=net.prototux.aare picks the released one.
 if [ "$MODE" = aare ]; then
-    adb forward tcp:5277 localabstract:aare_hu >/dev/null
     command -v ffmpeg >/dev/null || { echo "ffmpeg not found: install it (it decodes the car screen)" >&2; exit 1; }
-    if ! adb shell pm path net.prototux.aare >/dev/null 2>&1; then
-        echo "AARE isn't installed on $SERIAL: ./build.sh && adb install -r app/build/outputs/apk/debug/app-debug.apk" >&2
+    if [ -z "$AARE_PACKAGE" ]; then
+        if adb shell pm path net.prototux.aare.dev >/dev/null 2>&1; then AARE_PACKAGE=net.prototux.aare.dev
+        else AARE_PACKAGE=net.prototux.aare; fi
+    fi
+    if ! adb shell pm path "$AARE_PACKAGE" >/dev/null 2>&1; then
+        echo "AARE ($AARE_PACKAGE) isn't installed on $SERIAL: ./build.sh && adb install -r app/build/outputs/apk/debug/app-debug.apk" >&2
         exit 1
     fi
+    SOCKET="aare_hu$(echo "${AARE_PACKAGE#net.prototux.aare}" | tr . _)"
+    echo "AARE: $AARE_PACKAGE (@$SOCKET)"
+    adb forward tcp:5277 "localabstract:$SOCKET" >/dev/null
     # Debug builds of AARE turn their head unit server on when asked (release builds: toggle it in the app).
-    adb shell am start -n net.prototux.aare/.ui.MainActivity --ez hu_server true >/dev/null 2>&1 || true
+    adb shell am start -n "$AARE_PACKAGE/net.prototux.aare.ui.MainActivity" --ez hu_server true >/dev/null 2>&1 || true
     # adb forward accepts connections even when nothing listens on the phone, so check the phone itself
     # (an abstract socket shows as @aare_hu in /proc/net/unix).
-    listening() { adb shell cat /proc/net/unix 2>/dev/null | grep -q '@aare_hu'; }
+    listening() { adb shell cat /proc/net/unix 2>/dev/null | grep -qw "@$SOCKET"; }
     i=0
     while ! listening && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done
     if ! listening; then
@@ -60,7 +68,7 @@ if [ "$MODE" = aare ]; then
         "$ROOT/build.sh" :headunit:installDist --console=plain -q
         echo "$SUM" > "$STAMP"
     fi
-    exec "$BIN" --serial "$SERIAL" "$@"
+    exec "$BIN" --serial "$SERIAL" --adb-target "localabstract:$SOCKET" "$@"
 fi
 
 # ---- official Android Auto, with Google's Desktop Head Unit (DHU)

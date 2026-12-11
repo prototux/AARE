@@ -20,9 +20,9 @@ class DrivingRulesTest {
     }
 
     @Test
-    fun withoutARuleEveryAppIsParkedOnly() {
+    fun withoutARuleANavigationAppStaysAndOthersAreParkedOnly() {
         assertEquals(PAUSED, standaloneDisplay(null, drivingRestricted = true, navigation = false))
-        assertEquals(PAUSED, standaloneDisplay(null, drivingRestricted = true, navigation = true))
+        assertEquals(SHOWN, standaloneDisplay(null, drivingRestricted = true, navigation = true))
     }
 
     @Test

@@ -61,6 +61,19 @@ class ShizukuSetupClient(context: Context) {
         return if (androidAutoState() == want) null else r.failure()
     }
 
+    /**
+     * On Xiaomi's ROMs, lets [packages] be started by AARE while they aren't running (their
+     * "autostart"), and [background] also open their screen from the background. Without it, the
+     * ROM refuses AARE's connection to a car app or media app that isn't already open on the phone.
+     * The packages it switched, or null if the helper didn't start.
+     */
+    fun allowAutoStart(packages: Collection<String>, background: Collection<String>): List<String>? = withHelper { s ->
+        val b = s.allowAutoStart(packages.toTypedArray(), background.toTypedArray())
+        val r = logged(b)
+        if (!r.ok) Log.w(TAG, "autostart: ${r.failure()}")
+        b.getStringArray(ShellSetupService.KEY_CHANGED)?.toList().orEmpty()
+    }
+
     private class Result(val command: String, val exit: Int, val output: String) {
         val ok get() = ShizukuSetup.succeeded(exit, output)
         fun failure() = output.lineSequence().firstOrNull { it.isNotBlank() } ?: "exit code $exit"

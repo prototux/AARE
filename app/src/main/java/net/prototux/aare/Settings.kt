@@ -441,6 +441,27 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("media_video", false)
         set(v) = prefs.edit { putBoolean("media_video", v) }
 
+    /**
+     * Open the apps Google locks to Android Auto (Waze, Google Maps, Spotify…, see
+     * [net.prototux.aare.launch.LockedApps]) as phone apps on the car screen, with [standaloneApps]
+     * on and root or Shizuku. On by default: without root their car entry can only fail.
+     */
+    var lockedAppsAsPhoneApps: Boolean
+        get() = prefs.getBoolean("locked_apps_as_phone_apps", true)
+        set(v) = prefs.edit { putBoolean("locked_apps_as_phone_apps", v) }
+
+    /** [standaloneDrivingRules] with the locked apps' defaults under them (see [lockedAppsAsPhoneApps]). */
+    val effectiveDrivingRules: Map<String, net.prototux.aare.launch.StandaloneDrivingRule>
+        get() = net.prototux.aare.launch.LockedApps.withDefaults(standaloneDrivingRules, standaloneApps && lockedAppsAsPhoneApps)
+
+    /**
+     * On Xiaomi's ROMs, switch on "autostart" for the car, media and launched apps through Shizuku
+     * (see CarRuntime.allowAutoStart), so they open from the car without being opened on the phone first.
+     */
+    var romAutoStart: Boolean
+        get() = prefs.getBoolean("rom_autostart", true)
+        set(v) = prefs.edit { putBoolean("rom_autostart", v) }
+
     /** The packages the user allows onto the car screen (see [standaloneApps]). */
     var standaloneAppPackages: Set<String>
         get() = prefs.getStringSet("standalone_app_pkgs", emptySet()) ?: emptySet()

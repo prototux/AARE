@@ -127,8 +127,13 @@ class TcpServer(
 
     companion object {
         const val PORT = 5277
-        /** Abstract unix socket name: `adb forward tcp:5277 localabstract:aare_hu`. */
-        const val LOCAL_NAME = "aare_hu"
+        /**
+         * Abstract unix socket name: `adb forward tcp:5277 localabstract:aare_hu`. A build with another
+         * application id (the debug one, net.prototux.aare.dev) gets its own ("aare_hu_dev"), so it
+         * can run beside the released app without either taking the other's name.
+         */
+        val LOCAL_NAME: String = "aare_hu" + net.prototux.aare.BuildConfig.APPLICATION_ID
+            .removePrefix("net.prototux.aare").replace('.', '_')
         private const val SHELL_UID = 2000
         private const val ROOT_UID = 0
         private const val TAG = "AareTcpServer"

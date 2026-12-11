@@ -8,8 +8,9 @@ class StandaloneNavigationTest {
     @Test
     fun onlyANavigationAppWithTheNavigationRuleCounts() {
         assertTrue(isStandaloneNavigation(StandaloneDrivingRule.NAVIGATION, navigationApp = true))
-        // Navigation apps are parked only until the user chooses otherwise.
-        assertFalse(isStandaloneNavigation(null, navigationApp = true))
+        // Navigation apps (Waze, Radarbot, Blitzer.de…) are navigation until the user chooses otherwise.
+        assertTrue(isStandaloneNavigation(null, navigationApp = true))
+        assertFalse(isStandaloneNavigation(null, navigationApp = false))
         assertFalse(isStandaloneNavigation(StandaloneDrivingRule.AUDIO_ONLY, navigationApp = true))
         assertFalse(isStandaloneNavigation(StandaloneDrivingRule.NAVIGATION, navigationApp = false))
     }

@@ -31,10 +31,12 @@ enum class StandaloneDrivingRule(val key: String) {
 
 /**
  * The rule that applies to an app with [rule] stored (null: none) that is, or not, a [navigation]
- * app: parked only unless the user chose otherwise, and never navigation for an app that isn't one.
+ * app: a navigation app (Waze, Radarbot, Blitzer.de…) is one unless the user chose otherwise, any
+ * other app is parked only, and never navigation for an app that isn't one.
  */
 fun effectiveDrivingRule(rule: StandaloneDrivingRule?, navigation: Boolean): StandaloneDrivingRule =
-    rule?.takeIf { it in StandaloneDrivingRule.offered(navigation) } ?: StandaloneDrivingRule.PARKED_ONLY
+    rule?.takeIf { it in StandaloneDrivingRule.offered(navigation) }
+        ?: if (navigation) StandaloneDrivingRule.NAVIGATION else StandaloneDrivingRule.PARKED_ONLY
 
 /**
  * Whether [pkg] is a navigation app, which may be given [StandaloneDrivingRule.NAVIGATION]: one the

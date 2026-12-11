@@ -59,6 +59,25 @@ object ShizukuSetup {
         line.startsWith("Error") || line.startsWith("Invalid") || line.contains("Exception") || line.startsWith("Failure")
     }
 
+    /** MIUI/HyperOS's own app ops: OP_AUTO_START, and OP_BACKGROUND_START_ACTIVITY. */
+    const val MIUI_OP_AUTO_START = "10008"
+    const val MIUI_OP_BACKGROUND_START = "10021"
+
+    /** A package name, as the autostart command takes it: nothing that could be read as an option. */
+    fun isPackageName(pkg: String): Boolean = PACKAGE_NAME.matches(pkg)
+    private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")
+
+    fun getAppOp(pkg: String, op: String, userId: Int) = listOf("appops", "get", "--user", "$userId", pkg, op)
+
+    fun allowAppOp(pkg: String, op: String, userId: Int) = listOf("appops", "set", "--user", "$userId", pkg, op, "allow")
+
+    /** Whether `appops get` said the op is allowed ("MIUIOP(10008): allow; time=…"). */
+    fun appOpAllowed(output: String): Boolean = output.lineSequence().any { Regex(":\\s*allow\\b").containsMatchIn(it) }
+
+    /** Whether the ROM is Xiaomi's (MIUI or HyperOS), from these system properties. */
+    fun isXiaomiRom(prop: (String) -> String?): Boolean =
+        listOf("ro.miui.ui.version.name", "ro.mi.os.version.name").any { !prop(it).isNullOrBlank() }
+
     enum class AndroidAutoState { NOT_INSTALLED, ENABLED, DISABLED }
 
     /**

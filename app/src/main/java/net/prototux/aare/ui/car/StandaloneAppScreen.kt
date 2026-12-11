@@ -71,10 +71,20 @@ internal fun StandaloneAppScreen(
     resumeAfterDrive: Boolean = false,
     /** The car app this is the screen of, which Back is looked up by: a media app's video is its media app's. */
     appId: String = CarRuntime.standaloneId(packageName),
+    /** It stays on screen while driving (the navigation rule): its reminder then doesn't say "parked". */
+    shownWhileDriving: Boolean = false,
+    /**
+     * The app's display is the runtime's, shared by the dashboard's map card and the full screen
+     * (see CarRuntime.sharedLauncher): switching between them hands it the new surface instead of
+     * restarting the app, and leaving one doesn't end it.
+     */
+    shared: Boolean = false,
+    /** On the dashboard: no reminder over the app. */
+    compact: Boolean = false,
 ) {
     val context = LocalContext.current
-    val launcher = remember(packageName) { AppLauncher(context) }
-    var started by remember(packageName) { mutableStateOf(false) }
+    val launcher = remember(packageName, shared) { if (shared) runtime.sharedLauncher(packageName) else AppLauncher(context) }
+    var started by remember(packageName, shared) { mutableStateOf(shared && runtime.sharedStarted(packageName)) }
 
     val backOverride by rememberUpdatedState(onBack)
     DisposableEffect(packageName) {
@@ -92,7 +102,8 @@ internal fun StandaloneAppScreen(
             runtime.unregisterScreenBack(appId, back)
             // A place that never made it (no launcher) mustn't come back on the next, unrelated open.
             runtime.standaloneViews.remove(packageName)
-            launcher.release()
+            // A shared display outlives this screen: the runtime ends it (another app, or the drive's end).
+            if (!shared) launcher.release()
         }
     }
 
@@ -115,14 +126,16 @@ internal fun StandaloneAppScreen(
         if (!driving) {
             LaunchedAppSurface(launcher, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
                 start = { surface, w, h -> launcher.keyboardInCar(!runtime.ui.drivingRestricted); launcher.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
-                onStarted = { started = it },
+                onStarted = { started = it; if (shared) runtime.setSharedStarted(packageName, it) },
                 // Back from a drive: the app kept running on its display, so it gets the new
                 // surface rather than a restart (start() relaunches it, which would end a video, or
-                // the audio an "audio only" app kept playing through the drive).
-                resumeInstead = { started && (resumeAfterDrive || audioOnly) })
+                // the audio an "audio only" app kept playing through the drive). A shared display
+                // always: the app runs on it whichever screen showed it last.
+                resumeInstead = { if (shared) runtime.sharedStarted(packageName) else started && (resumeAfterDrive || audioOnly) },
+                onGone = { if (shared) runtime.releaseShared(packageName) else launcher.release() })
             // A quiet reminder that this isn't an Android Auto app.
-            Text(
-                stringResource(R.string.standalone_not_native),
+            if (!compact) Text(
+                stringResource(if (shownWhileDriving) R.string.standalone_not_native_driving else R.string.standalone_not_native),
                 style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
@@ -157,6 +170,8 @@ internal fun LaunchedAppSurface(
     onStarted: (Boolean) -> Unit,
     /** True to hand a new surface to the app already running on its display instead of starting it again. */
     resumeInstead: () -> Boolean = { false },
+    /** Ends [launcher] when this left before it connected or started (see below). */
+    onGone: () -> Unit = { launcher.release() },
 ) {
     val shown = remember(launcher) { AtomicBoolean(true) }
     DisposableEffect(shown) {
@@ -167,6 +182,7 @@ internal fun LaunchedAppSurface(
     val latestOnStarted by rememberUpdatedState(onStarted)
     val latestDpi by rememberUpdatedState(dpi)
     val latestResumeInstead by rememberUpdatedState(resumeInstead)
+    val latestOnGone by rememberUpdatedState(onGone)
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             TextureView(ctx).apply {
@@ -181,7 +197,7 @@ internal fun LaunchedAppSurface(
                             val id = if (shown.get() && launcher.connect() && shown.get()) latestStart(surface, w, h) else -1
                             if (!shown.get()) {
                                 // Gone meanwhile: its owner's release() may have run before this connected or started.
-                                launcher.release()
+                                latestOnGone()
                                 return@Thread
                             }
                             Handler(Looper.getMainLooper()).post { if (shown.get()) latestOnStarted(id >= 0) }

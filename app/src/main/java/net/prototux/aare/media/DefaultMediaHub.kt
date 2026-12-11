@@ -122,6 +122,13 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
         MediaAppScreen(this, app, driving, modifier, onShowVideo)
 
+    /** [packageName]'s own media session, through the tracker: whatever our connection to it does. */
+    internal fun sessionOf(packageName: String): kotlinx.coroutines.flow.Flow<PlaybackSource?> =
+        tracker.sources.map { list -> list.firstOrNull { it.packageName == packageName } }
+
+    @Composable
+    override fun SessionPlayer(packageName: String, modifier: Modifier) = SessionPlayerView(this, packageName, modifier)
+
     override fun release() {
         discovery.release()
         tracker.release()

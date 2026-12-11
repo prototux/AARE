@@ -248,13 +248,136 @@ class LaunchHostService : ILaunchHost.Stub {
         (cmd.exitValue() == 0).also { if (!it) Log.w(TAG, "location not switched: $out") }
     }.onFailure { Log.w(TAG, "location not switched: ${it.message}") }.getOrDefault(false)
 
-    /** Launch [pkg]'s main activity onto [onDisplay]. */
+    /**
+     * Launch [pkg]'s main activity onto [onDisplay].
+     *
+     * Some ROMs (Xiaomi's MIUI/HyperOS, Chinese builds above all) refuse to cold-start an app that
+     * isn't running when the start comes from another process onto a secondary display: nothing
+     * opens, or the app opens on the phone instead, and the car stays on "Starting…". The same
+     * launch works once the app runs. So after the plain start, check that the app really is on
+     * [onDisplay] and alive; if not, do what a user would by hand: open it on the phone (which
+     * these ROMs allow), then move its task onto the car's display, or start it there again.
+     */
     @SuppressLint("QueryPermissionsNeeded")
     private fun launch(ctx: Context, pkg: String, onDisplay: Int): Boolean = runCatching {
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return false
-        startOn(ctx, intent, ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay).toBundle())
+        val onCar = { ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay).toBundle() }
+        allowRomBackgroundStarts(pkg)
+        val started = startOn(ctx, Intent(intent), onCar())
+        if (awaitOnDisplay(pkg, onDisplay, COLD_START_WAIT_MS) != false) return started
+
+        Log.i(TAG, "$pkg is not up on display $onDisplay after a cold start: opening it on the phone first")
+        // Without CLEAR_TASK: an app already open on the phone keeps its state.
+        val onPhone = Intent(intent).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startOn(ctx, onPhone, ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle())
+        val task = awaitTask(pkg, WARM_START_WAIT_MS)
+        if (task != null && task.displayId != onDisplay && moveTaskToDisplay(task.taskId, onDisplay) &&
+            awaitOnDisplay(pkg, onDisplay, MOVE_WAIT_MS) != false) {
+            Log.i(TAG, "$pkg moved onto display $onDisplay")
+            return true
+        }
+        // The app runs now: the same start as the first one, which these ROMs let through.
+        startOn(ctx, Intent(intent), onCar())
+        (awaitOnDisplay(pkg, onDisplay, WARM_START_WAIT_MS) != false).also {
+            if (it) Log.i(TAG, "$pkg started on display $onDisplay once warm")
+            else Log.w(TAG, "$pkg still not on display $onDisplay")
+        }
     }.onFailure { Log.w(TAG, "startActivity($pkg) failed: ${it.message}") }.getOrDefault(false)
+
+    /** A root task of an app: its id and the display it is on. */
+    private data class AppTask(val taskId: Int, val displayId: Int)
+
+    /**
+     * [pkg]'s root tasks, top to bottom, across displays; null when Android won't list them (then
+     * nothing can be checked, and the launch is taken as it went).
+     */
+    private fun tasksOf(pkg: String): List<AppTask>? = runCatching {
+        val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+        val tasks = atm.javaClass.getMethod("getAllRootTaskInfos").invoke(atm) as List<*>
+        tasks.filterNotNull().filter { t ->
+            listOf("topActivity", "baseActivity", "realActivity").any { f ->
+                (runCatching { t.javaClass.getField(f).get(t) }.getOrNull() as? android.content.ComponentName)?.packageName == pkg
+            }
+        }.map { t ->
+            val id = runCatching { t.javaClass.getField("taskId").getInt(t) }.getOrElse { t.javaClass.getField("rootTaskId").getInt(t) }
+            AppTask(id, t.javaClass.getField("displayId").getInt(t))
+        }
+    }.onFailure { Log.w(TAG, "root tasks not listed: ${(it.cause ?: it).message}") }.getOrNull()
+
+    /** Whether [pkg] has a running process (`pidof`, as the shell or root may run it). */
+    private fun processAlive(pkg: String): Boolean? = runCatching {
+        val p = ProcessBuilder("pidof", pkg).redirectErrorStream(true).start()
+        if (!p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) { p.destroy(); return null }
+        p.exitValue() == 0
+    }.getOrNull()
+
+    /**
+     * Waits up to [timeoutMs] for [pkg] to have a task on [display] and a live process: true once it
+     * does, false if it never did, null if this can't be told (no task listing on this Android).
+     */
+    private fun awaitOnDisplay(pkg: String, display: Int, timeoutMs: Long): Boolean? {
+        val end = android.os.SystemClock.uptimeMillis() + timeoutMs
+        while (true) {
+            val tasks = tasksOf(pkg) ?: return null
+            if (tasks.any { it.displayId == display } && processAlive(pkg) != false) return true
+            if (android.os.SystemClock.uptimeMillis() >= end) return false
+            Thread.sleep(POLL_MS)
+        }
+    }
+
+    /** Waits up to [timeoutMs] for any task of [pkg], on any display. */
+    private fun awaitTask(pkg: String, timeoutMs: Long): AppTask? {
+        val end = android.os.SystemClock.uptimeMillis() + timeoutMs
+        while (true) {
+            tasksOf(pkg)?.firstOrNull()?.let { return it }
+            if (android.os.SystemClock.uptimeMillis() >= end) return null
+            Thread.sleep(POLL_MS)
+        }
+    }
+
+    /** Moves root task [taskId] onto [display]: the task manager's call, else `am display move-stack`. */
+    private fun moveTaskToDisplay(taskId: Int, display: Int): Boolean {
+        val int = Int::class.javaPrimitiveType
+        val viaBinder = runCatching {
+            val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+            runCatching { atm.javaClass.getMethod("moveRootTaskToDisplay", int, int).invoke(atm, taskId, display) }
+                .getOrElse { atm.javaClass.getMethod("moveStackToDisplay", int, int).invoke(atm, taskId, display) }
+            true
+        }.onFailure { Log.i(TAG, "moveRootTaskToDisplay: ${(it.cause ?: it).message}") }.getOrDefault(false)
+        if (viaBinder) return true
+        return runShell(listOf("am", "display", "move-stack", taskId.toString(), display.toString())) == 0
+    }
+
+    /**
+     * On Xiaomi's ROMs, lets [pkg] be started from the background and by another app: MIUI/HyperOS's
+     * own app ops "autostart" (10008) and "open new windows while running in the background" (10021),
+     * which the user would otherwise switch on in the app's permissions. A no-op elsewhere.
+     */
+    private fun allowRomBackgroundStarts(pkg: String) {
+        if (!isXiaomiRom) return
+        for (op in XIAOMI_START_OPS) {
+            val exit = runShell(listOf("appops", "set", pkg, op, "allow"))
+            if (exit != 0) Log.i(TAG, "appops $op for $pkg: exit $exit")
+        }
+    }
+
+    private val isXiaomiRom: Boolean by lazy {
+        listOf("ro.miui.ui.version.name", "ro.mi.os.version.name").any { prop ->
+            runCatching {
+                val p = ProcessBuilder("getprop", prop).redirectErrorStream(true).start()
+                p.inputStream.bufferedReader().readText().isNotBlank().also { p.waitFor() }
+            }.getOrDefault(false)
+        }
+    }
+
+    /** Runs [cmd] (bounded), returning its exit code, or -1 if it didn't finish. */
+    private fun runShell(cmd: List<String>): Int = runCatching {
+        val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
+        if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) { p.destroy(); return -1 }
+        p.inputStream.bufferedReader().readText().trim().takeIf { it.isNotEmpty() }?.let { Log.i(TAG, "${cmd.joinToString(" ")}: $it") }
+        p.exitValue()
+    }.getOrDefault(-1)
 
     /**
      * Open [pkg]'s voice UI onto [onDisplay] (what the voice button asks of an assistant, as
@@ -381,6 +504,14 @@ class LaunchHostService : ILaunchHost.Stub {
         const val DISPLAY_IME_POLICY_LOCAL = 0 // WindowManager.DISPLAY_IME_POLICY_LOCAL, hidden
         const val DISPLAY_IME_POLICY_FALLBACK_DISPLAY = 1 // WindowManager.DISPLAY_IME_POLICY_FALLBACK_DISPLAY, hidden
         const val USER_CURRENT = -2
+
+        // Checking that a launched app really came up on the car's display (see launch()).
+        const val COLD_START_WAIT_MS = 2500L
+        const val WARM_START_WAIT_MS = 5000L
+        const val MOVE_WAIT_MS = 1500L
+        const val POLL_MS = 150L
+        /** MIUI/HyperOS app ops: OP_AUTO_START, OP_BACKGROUND_START_ACTIVITY. */
+        val XIAOMI_START_OPS = listOf("10008", "10021")
 
         // VirtualDisplay flags (public + hidden bits). Hidden ones let a foreign app run and take focus.
         /** How long `cmd location` may take before the switch gives up. */

@@ -53,6 +53,8 @@ import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.launch.LockedApps
+import net.prototux.aare.launch.RomAutoStart
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.launch.isStandaloneNavigation
@@ -573,6 +575,7 @@ class CarRuntime(
         midnightRefresh = null
         settings.unregisterListener(settingsListener)
         playbackGuard.release()
+        sharedLaunchers.keys.toList().forEach { releaseShared(it) }
         lightSensor?.stop()
         lightSensor = null
         connections.values.forEach { it.release() }
@@ -590,7 +593,7 @@ class CarRuntime(
      * its sound is allowed while driving, through the car's media screen.
      */
     private fun parkedOnlyPackages(): Set<String> {
-        val rules = settings.standaloneDrivingRules
+        val rules = settings.effectiveDrivingRules
         val hostedMedia = ui.apps.filter { it.kind == CarAppKind.MEDIA }.mapTo(HashSet()) { it.packageName }
         return ui.apps.filter {
             it.kind == CarAppKind.STANDALONE && it.packageName !in hostedMedia &&
@@ -602,21 +605,52 @@ class CarRuntime(
     fun refreshApps() {
         scope.launch {
             val (found, messaging) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                CarAppCatalog.query(context) to AndroidAutoApps.messagingApps(context)
+                (CarAppCatalog.query(context) to AndroidAutoApps.messagingApps(context)).also { (apps, _) -> allowAutoStart(apps) }
             }
             applyApps(found, messaging)
         }
     }
+
+    /**
+     * On Xiaomi's ROMs (MIUI/HyperOS), switches on "autostart" for the apps AARE connects to: the
+     * car apps in [found], the media apps and the launched ones. Without it the ROM refuses
+     * AARE's connection to an app that isn't already open on the phone ("WakePathChecker …
+     * AutoStart … Reject"), so a car app only started once opened by hand. Through Shizuku, once
+     * per app and process; off with [Settings.romAutoStart]. Blocking: a background thread.
+     */
+    private fun allowAutoStart(found: List<CarAppInfo>) {
+        if (!settings.romAutoStart || !RomAutoStart.isXiaomiRom || !net.prototux.aare.setup.ShizukuSetupClient.available()) return
+        val launched = if (settings.standaloneApps) settings.standaloneAppPackages +
+            (if (settings.lockedAppsAsPhoneApps) LockedApps.NAVIGATION + LockedApps.MEDIA else emptySet()) else emptySet()
+        val wanted = (found.map { it.packageName } + AndroidAutoApps.mediaApps(context).map { it.packageName } + launched)
+            .filter { it !in RomAutoStart.done }.toSet()
+        if (wanted.isEmpty()) return
+        val changed = net.prototux.aare.setup.ShizukuSetupClient(context).allowAutoStart(wanted, launched.filter { it in wanted }) ?: return
+        RomAutoStart.done += wanted
+        if (changed.isNotEmpty()) net.prototux.aare.DiagLog.add("Autostart allowed (MIUI/HyperOS): ${changed.joinToString()}")
+    }
+
+    /** Whether [pkg] is one the user listed as a launched phone app, launching being on and possible. */
+    private fun chosenAsPhoneApp(pkg: String): Boolean =
+        settings.standaloneApps && pkg in settings.standaloneAppPackages && AppLauncher.available(context)
 
     private fun applyApps(found: List<CarAppInfo>, messaging: List<PhoneApp>) {
         val hidden = settings.hiddenApps
         val assistantPkg = assistantPackage()
         carApps.clear()
         val entries = ArrayList<CarAppEntry>()
+        // Apps Google locks to Android Auto, opened as phone apps instead (see LockedApps).
+        val lockedAsPhoneApps = settings.standaloneApps && settings.lockedAppsAsPhoneApps && AppLauncher.available(context)
         for (app in found) {
             val id = carId(app)
             carApps[id] = app
             if (app.packageName in hidden) continue
+            // An app the user chose to launch as a phone app shows once, as that (Radarbot whose
+            // Android Auto side fails, say): the launched app below takes its place.
+            if (chosenAsPhoneApp(app.packageName)) continue
+            // Its car entry would only say "Google only": the launched app below takes its place.
+            // (Spotify has one too: it then shows as the media app below, which opens its own app.)
+            if (lockedAsPhoneApps && (LockedApps.isLockedNavigation(app.packageName) || LockedApps.isLockedMedia(app.packageName))) continue
             val kind = when {
                 app.isNavigation -> CarAppKind.NAVIGATION
                 app.packageName == assistantPkg -> CarAppKind.ASSISTANT
@@ -643,9 +677,11 @@ class CarRuntime(
         }
         // Ordinary phone apps the user allowed onto the car screen (parked only by default; needs root/Shizuku).
         if (settings.standaloneApps && AppLauncher.available(context)) {
-            val rules = settings.standaloneDrivingRules
-            for (pkg in settings.standaloneAppPackages) {
-                if (pkg in hidden) continue
+            val rules = settings.effectiveDrivingRules
+            val packages = LinkedHashSet(settings.standaloneAppPackages)
+            if (lockedAsPhoneApps) packages += LockedApps.NAVIGATION
+            for (pkg in packages) {
+                if (pkg in hidden || entries.any { it.id == standaloneId(pkg) }) continue
                 val info = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
                 val label = context.packageManager.getApplicationLabel(info).toString()
                 // A calendar app shows today's date on its icon, like it does on the phone's own home screen.
@@ -771,6 +807,35 @@ class CarRuntime(
         ui.activeNavAppId = nav.id
         showApp(nav.id)
         return true
+    }
+
+    // ------------------------------------------------------------- shared displays of launched navigation apps
+
+    /**
+     * A launched navigation app (Waze, Radarbot…) has one display, shared by the dashboard's map card
+     * and its full screen: a display each would restart the app, and its route, on every switch.
+     * Its own Shizuku helper (keyed by package), so a media app's video can run beside it. Main thread.
+     */
+    private val sharedLaunchers = HashMap<String, AppLauncher>()
+    private val sharedStartedPkgs = HashSet<String>()
+
+    fun sharedLauncher(pkg: String): AppLauncher {
+        // One navigation app at a time: another's display (and its process's work) ends here.
+        (sharedLaunchers.keys - pkg).forEach { releaseShared(it) }
+        return sharedLaunchers.getOrPut(pkg) { AppLauncher(context, "nav_$pkg") }
+    }
+
+    fun sharedStarted(pkg: String) = pkg in sharedStartedPkgs
+
+    fun setSharedStarted(pkg: String, started: Boolean) {
+        if (started && pkg in sharedLaunchers) sharedStartedPkgs += pkg else sharedStartedPkgs -= pkg
+    }
+
+    /** Ends [pkg]'s shared display (off the main thread: unbinding its helper may block). */
+    fun releaseShared(pkg: String) {
+        sharedStartedPkgs -= pkg
+        val l = sharedLaunchers.remove(pkg) ?: return
+        Thread { l.release() }.apply { isDaemon = true; name = "AARE-release-$pkg" }.start()
     }
 
     /**
@@ -1146,11 +1211,12 @@ class CarRuntime(
                             CarAppKind.PHONE_SCREEN -> MirrorScreen(this, ui.drivingRestricted, mod)
                             CarAppKind.STANDALONE -> {
                                 // isNavigation: a navigation app with the navigation rule, shown while driving.
-                                val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
+                                val shown = standaloneDisplay(settings.effectiveDrivingRules[app.packageName],
                                     ui.drivingRestricted, navigation = app.isNavigation)
                                 // Parked only also means its sound stops: see playbackGuard.
                                 StandaloneAppScreen(this, shown != StandaloneDisplay.SHOWN, app.packageName, mod,
-                                    audioOnly = shown == StandaloneDisplay.AUDIO_ONLY)
+                                    audioOnly = shown == StandaloneDisplay.AUDIO_ONLY, shownWhileDriving = app.isNavigation,
+                                    shared = app.isNavigation)
                             }
                             CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
                             CarAppKind.CAR_DATA -> CarDataScreen(mod)
@@ -1164,7 +1230,13 @@ class CarRuntime(
                     },
                     navMap = { app, mod ->
                         val info = carApps[app.id]
-                        if (info != null && !AppQuirks.dashboardNavigationSupported(info.packageName, info.versionCode)) {
+                        if (app.kind == CarAppKind.STANDALONE) {
+                            // A launched navigation app: live on the dashboard, beside the media card, on
+                            // the same display as its full screen (see sharedLauncher).
+                            val shown = standaloneDisplay(settings.effectiveDrivingRules[app.packageName], ui.drivingRestricted, navigation = true)
+                            StandaloneAppScreen(this, shown != StandaloneDisplay.SHOWN, app.packageName, mod,
+                                shownWhileDriving = true, shared = true, compact = true)
+                        } else if (info != null && !AppQuirks.dashboardNavigationSupported(info.packageName, info.versionCode)) {
                             CarAppLauncherCard(info, mod) { actions.openApp(app) }
                         } else {
                             shownConnection(app.id)?.let { CarAppScreen(it, this, mod, compact = true, onOpen = { actions.openApp(app) }) }

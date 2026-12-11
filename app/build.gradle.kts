@@ -49,6 +49,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Beside the released AARE on the same phone (see src/debug/AndroidManifest.xml).
+            applicationIdSuffix = ".dev"
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             optimization {

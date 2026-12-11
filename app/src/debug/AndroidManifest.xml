@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug build ("AARE dev", net.prototux.aare.dev): installs beside the released AARE, so it must
+     not define what the released one already does (a permission, a provider authority). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <permission android:name="android.car.permission.TEMPLATE_RENDERER" tools:node="remove" />
+    <application android:label="AARE dev" tools:replace="android:label">
+        <provider
+            android:name=".host.CarControlProvider"
+            android:authorities="${applicationId}.car"
+            tools:replace="android:authorities" />
+    </application>
+</manifest>
