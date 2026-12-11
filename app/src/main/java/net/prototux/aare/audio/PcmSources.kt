@@ -87,6 +87,34 @@ object CaptureMethods {
         )
     }
 
+    /**
+     * Android gives the screen-capture consent without asking: the user allowed AARE's PROJECT_MEDIA
+     * app-op (`adb shell appops set net.prototux.aare PROJECT_MEDIA allow`). Nothing asks for it; without
+     * it nothing changes.
+     */
+    fun consentWithoutAsking(context: Context): Boolean = runCatching {
+        val ops = context.getSystemService(android.app.AppOpsManager::class.java)
+        ops.unsafeCheckOpNoThrow("android:project_media", android.os.Process.myUid(), context.packageName) == android.app.AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
+
+    /**
+     * Car audio is on, the screen-capture consent is the method it would use with one, and Android
+     * gives it without asking: so it can be taken back with nothing to tap.
+     */
+    fun silentConsentWanted(context: Context): Boolean {
+        val settings = Settings(context)
+        return silentConsentWanted(
+            sdk = Build.VERSION.SDK_INT,
+            carAudio = settings.carAudio,
+            method = { CaptureOrder.best(env(context, playbackConsent = true), forced = settings.forcedCaptureMethod) },
+            withoutAsking = { consentWithoutAsking(context) },
+        )
+    }
+
+    /** [silentConsentWanted]'s rule; [method] and [withoutAsking] are read only when needed. */
+    internal fun silentConsentWanted(sdk: Int, carAudio: Boolean, method: () -> CaptureMethod?, withoutAsking: () -> Boolean): Boolean =
+        sdk >= Build.VERSION_CODES.Q && carAudio && method() == CaptureMethod.PLAYBACK_CAPTURE && withoutAsking()
+
     /** The method to use now (see [CaptureOrder.best]), skipping [exclude] (methods that already failed). */
     fun best(context: Context, projection: MediaProjection?, exclude: Set<CaptureMethod> = emptySet()): CaptureMethod? =
         CaptureOrder.best(env(context, projection != null), exclude, Settings(context).forcedCaptureMethod)

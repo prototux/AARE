@@ -716,6 +716,11 @@
     <string name="audio_about_capture">Works on any phone once you allow it. Music and other media; navigation voice goes through Navigation voice below. Some apps opt out, and the phone keeps playing unless Silence the phone is on.</string>
     <string name="audio_playback_details_title">Screen-capture audio</string>
     <string name="audio_playback_details">Android lets AARE copy what the phone\'s media apps play and send it to the car. No root or Shizuku needed.\n\n• Navigation voice: apps that speak with the phone\'s voice engine (CoMaps, Organic Maps, OsmAnd…) reach the car through Navigation voice below, on the car\'s navigation channel, which lowers the music around them. Turn it on there and choose AARE as the phone\'s voice engine. Apps that play their own recorded voice aren\'t covered.\n\n• Some apps don\'t allow their sound to be copied, and stay on the phone.\n\n• The copy doesn\'t stop the phone playing: Silence the phone turns its media volume down while the car plays.\n\n• Android calls this screen sharing. AARE only takes the sound. With Keep notifications on, choose \"A single app\" and any app, so notifications aren\'t muted.</string>
+    <string name="audio_playback_details_adb">Asked again after every restart or update? Android can give the consent by itself: run this once from a computer with adb (USB debugging on), and AARE takes it back without asking. Optional, and nothing else needs it.</string>
+    <string name="audio_consent_tip_title">Tip: skip the consent after a restart</string>
+    <string name="audio_consent_tip">Android asks for screen capture again after every restart or update. Run this once from a computer with adb (USB debugging on) and AARE gets it back by itself. Optional.</string>
+    <string name="audio_consent_tip_copy">Copy</string>
+    <string name="audio_consent_tip_copied">Command copied</string>
     <string name="audio_toggle_mute_phone_title">Silence the phone while the car plays</string>
     <string name="audio_toggle_mute_phone_subtitle">Screen capture copies the sound, so the phone would keep playing too: its media volume goes to 0 while connected and comes back after</string>
     <string name="audio_toggle_keep_notifications_title">Keep notifications while capturing audio</string>

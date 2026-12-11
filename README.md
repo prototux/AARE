@@ -96,6 +96,11 @@ The long guides are on the [wiki](https://github.com/prototux/AARE/wiki/Home):
   | Signal bars on the car screen | Android 9 |
   | Hanging up or declining from the car | Android 9 |
 
+  Car audio by screen capture asks for Android's consent again after every restart or update.
+  Optional: run `adb shell appops set net.prototux.aare PROJECT_MEDIA allow` once from a computer,
+  and Android gives it without asking; AARE then takes it back by itself. The Car audio page shows
+  the same tip until it's set.
+
   On Android 17, wireless head units and the head unit server's network mode also need the
   *Local network* permission (asked during setup): without it, Android silently drops the
   connection to the head unit.
