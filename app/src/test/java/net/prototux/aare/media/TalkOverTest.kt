@@ -26,4 +26,8 @@ class TalkOverTest {
         assertEquals(TalkStep(listOf("browser:music", "session:music"), setOf("music")),
             talkOver(listOf("browser:music" to "music", "session:music" to "music", "session:claude" to "claude"),
                 setOf("browser:music", "session:music"), media, emptySet()))
+
+    @Test fun aMediaAppAndATalkerStartingTogetherPauseNothingHere() =
+        assertEquals(TalkStep(emptyList(), emptySet()),
+            talkOver(listOf("session:radio" to "radio", "session:claude" to "claude"), emptySet(), media, emptySet()))
 }

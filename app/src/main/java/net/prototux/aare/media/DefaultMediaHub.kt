@@ -84,7 +84,10 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         var wasPlaying = emptySet<String>()
         var talkHeld = emptySet<String>()
         var resumeAfterTalk: Job? = null
+        var talkSince = 0L
+        var latest = emptyList<Pair<PlaybackSource, SourceState>>()
         combine(ours, others) { a, b -> a + b }.collect { all ->
+            latest = all
             val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
             val playing = playingNow.map { it.key to it.packageName }
             val mediaApps = apps.value.mapTo(HashSet()) { it.packageName }
@@ -99,6 +102,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
                 DiagLog.add("media: an app started talking, pausing ${target.packageName} until it stops")
                 target.pause()
             }
+            if (talkHeld.isEmpty() && talk.held.isNotEmpty()) talkSince = android.os.SystemClock.elapsedRealtime()
             talkHeld = talk.held
             if (talkHeld.isEmpty() || playing.any { it.second !in mediaApps }) {
                 resumeAfterTalk?.cancel()
@@ -110,8 +114,10 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
                     resumeAfterTalk = null
                     val held = talkHeld
                     talkHeld = emptySet()
+                    // A long "talk" was a video or the like, not a voice: the music stays paused.
+                    if (android.os.SystemClock.elapsedRealtime() - talkSince > TALK_LONGEST_MS) return@launch
                     for (pkg in held) {
-                        val mine = all.map { it.first }.filter { it.packageName == pkg }
+                        val mine = latest.map { it.first }.filter { it.packageName == pkg }
                         if (mine.any { it.state.value.info?.playing == true }) continue
                         val target = mine.firstOrNull { it.isConnection } ?: mine.firstOrNull() ?: continue
                         DiagLog.add("media: the app stopped talking, playing ${target.packageName} again")
@@ -254,8 +260,10 @@ internal data class TalkStep(val pause: List<String>, val held: Set<String>)
  */
 internal fun talkOver(playing: List<Pair<String, String>>, wasPlaying: Set<String>, mediaApps: Set<String>, held: Set<String>): TalkStep {
     val started = playing.filter { it.first !in wasPlaying }
-    var keep = if (started.any { it.second in mediaApps }) emptySet() else held
-    if (started.none { it.second !in mediaApps }) return TalkStep(emptyList(), keep)
+    // A media app starting: the user chose what plays now ([othersToPause] handles the rest).
+    if (started.any { it.second in mediaApps }) return TalkStep(emptyList(), emptySet())
+    var keep = held
+    if (started.isEmpty()) return TalkStep(emptyList(), keep)
     val music = playing.filter { it.second in mediaApps }
     keep = keep + music.map { it.second }
     return TalkStep(music.map { it.first }, keep)
@@ -263,3 +271,6 @@ internal fun talkOver(playing: List<Pair<String, String>>, wasPlaying: Set<Strin
 
 /** How long the talking must have stopped before the music plays again. */
 private const val TALK_RESUME_MS = 2_000L
+
+/** Talking longer than this was a video or the like: the music isn't played again after it. */
+private const val TALK_LONGEST_MS = 5 * 60_000L
