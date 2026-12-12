@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,12 +82,42 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             else combine(list.map { s -> s.state.map { s as PlaybackSource to it } }) { it.toList() }
         }
         var wasPlaying = emptySet<String>()
+        var talkHeld = emptySet<String>()
+        var resumeAfterTalk: Job? = null
         combine(ours, others) { a, b -> a + b }.collect { all ->
             val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
-            for (pauseKey in othersToPause(playingNow.map { it.key to it.packageName }, wasPlaying, apps.value.mapTo(HashSet()) { it.packageName })) {
+            val playing = playingNow.map { it.key to it.packageName }
+            val mediaApps = apps.value.mapTo(HashSet()) { it.packageName }
+            for (pauseKey in othersToPause(playing, wasPlaying, mediaApps)) {
                 val target = playingNow.first { it.key == pauseKey }
                 DiagLog.add("media: ${target.packageName} was still playing under the new app, pausing it")
                 target.pause()
+            }
+            val talk = talkOver(playing, wasPlaying, mediaApps, talkHeld)
+            for (pauseKey in talk.pause) {
+                val target = playingNow.first { it.key == pauseKey }
+                DiagLog.add("media: an app started talking, pausing ${target.packageName} until it stops")
+                target.pause()
+            }
+            talkHeld = talk.held
+            if (talkHeld.isEmpty() || playing.any { it.second !in mediaApps }) {
+                resumeAfterTalk?.cancel()
+                resumeAfterTalk = null
+            } else if (resumeAfterTalk == null) {
+                // Not at once: a voice reading aloud can drop its player between sentences.
+                resumeAfterTalk = scope.launch {
+                    delay(TALK_RESUME_MS)
+                    resumeAfterTalk = null
+                    val held = talkHeld
+                    talkHeld = emptySet()
+                    for (pkg in held) {
+                        val mine = all.map { it.first }.filter { it.packageName == pkg }
+                        if (mine.any { it.state.value.info?.playing == true }) continue
+                        val target = mine.firstOrNull { it.isConnection } ?: mine.firstOrNull() ?: continue
+                        DiagLog.add("media: the app stopped talking, playing ${target.packageName} again")
+                        target.playPause()
+                    }
+                }
             }
             wasPlaying = playingNow.mapTo(HashSet()) { it.key }
             val key = pickSource(all.map { (s, st) -> st.candidate(s) }, _current.value?.key)
@@ -209,3 +240,26 @@ internal fun othersToPause(playing: List<Pair<String, String>>, wasPlaying: Set<
     if (started.isEmpty()) return emptyList()
     return playing.filter { it.second !in started }.map { it.first }
 }
+
+/** What [talkOver] decides: the keys to pause now, and the apps to play again once the talking stops. */
+internal data class TalkStep(val pause: List<String>, val held: Set<String>)
+
+/**
+ * An app that isn't a media app ([mediaApps]) starting to play is talking: the Claude app reading
+ * aloud, an assistant answering. Its voice can't always reach the car (the Claude app refuses
+ * capture, so it plays from the phone with the phone's volume back on, music included), so the
+ * media apps playing ([playing], (key, package)) pause and are played again once it stops.
+ * [held]: the apps paused for talking so far. A media app starting meanwhile drops them: the user
+ * chose what plays now.
+ */
+internal fun talkOver(playing: List<Pair<String, String>>, wasPlaying: Set<String>, mediaApps: Set<String>, held: Set<String>): TalkStep {
+    val started = playing.filter { it.first !in wasPlaying }
+    var keep = if (started.any { it.second in mediaApps }) emptySet() else held
+    if (started.none { it.second !in mediaApps }) return TalkStep(emptyList(), keep)
+    val music = playing.filter { it.second in mediaApps }
+    keep = keep + music.map { it.second }
+    return TalkStep(music.map { it.first }, keep)
+}
+
+/** How long the talking must have stopped before the music plays again. */
+private const val TALK_RESUME_MS = 2_000L
