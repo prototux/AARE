@@ -107,10 +107,14 @@ internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRun
                 // Access granted, listener not bound (yet): nothing to show, it reconnects.
                 listener == null -> Placeholder(stringResource(R.string.msg_listener_not_ready), loading = false, icon = Icons.Rounded.Forum)
                 conversations == null -> Placeholder(stringResource(R.string.common_loading), loading = true)
-                open != null && replying -> ReplyView(open, onSent = { ok ->
-                    replying = false
-                    runtime.notice(open.title, if (ok) context.getString(R.string.msg_reply_sent) else context.getString(R.string.msg_reply_rejected, app.label))
-                }, onCancel = { replying = false })
+                open != null && replying -> {
+                    val sent: (Boolean) -> Unit = { ok ->
+                        replying = false
+                        runtime.notice(open.title, if (ok) context.getString(R.string.msg_reply_sent) else context.getString(R.string.msg_reply_rejected, app.label))
+                    }
+                    if (driving) VoiceReplyView(open, sent, onCancel = { replying = false })
+                    else ReplyView(open, sent, onCancel = { replying = false })
+                }
                 open != null -> ConversationView(open, driving, onReply = { replying = true }, onMarkedRead = { openKey = null })
                 conversations!!.isEmpty() -> Placeholder(stringResource(R.string.msg_no_new_messages, app.label), loading = false, icon = Icons.Rounded.Forum)
                 else -> ConversationList(conversations!!, app, driving) { openKey = it.key }
@@ -180,9 +184,128 @@ private fun ConversationView(c: Conversation, driving: Boolean, onReply: () -> U
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill(stringResource(R.string.msg_action_read_aloud), selected = true, icon = Icons.Rounded.RecordVoiceOver, onClick = { listener?.readAloud(c) })
             c.markRead?.let { pi -> Pill(stringResource(R.string.msg_action_mark_read), selected = false, icon = Icons.Rounded.DoneAll, onClick = { runCatching { pi.send() }; onMarkedRead() }) }
-            if (c.canReply && !driving) Pill(stringResource(R.string.msg_action_reply), selected = false, icon = Icons.AutoMirrored.Rounded.Reply, onClick = onReply)
+            if (c.canReply) Pill(stringResource(R.string.msg_action_reply), selected = false, icon = Icons.AutoMirrored.Rounded.Reply, onClick = onReply)
         }
     }
+}
+
+/**
+ * The hands-free reply, as Android Auto asks it, as a conversation: "Do you want to reply?" (yes/
+ * no), then "What's the message?" (dictation until a pause), it reads the draft back and asks
+ * "Can I send it?" (yes / change / cancel). Nothing is sent until the driver confirms aloud or on
+ * screen; a message that isn't understood is asked again.
+ */
+@Composable
+private fun VoiceReplyView(c: Conversation, onSent: (Boolean) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    var step by remember(c.key) { mutableStateOf(VoiceStep.AskReply) }
+    var draft by remember(c.key) { mutableStateOf("") }
+    var heard by remember(c.key) { mutableStateOf<String?>(null) }
+    var error by remember(c.key) { mutableStateOf<Int?>(null) }
+    // Bumps when the same step must be heard again (nothing understood, or "Say again").
+    var attempt by remember(c.key) { mutableStateOf(0) }
+    val voice = remember(context) { VoiceInput(context) }
+    DisposableEffect(voice) { onDispose { voice.stop() } }
+
+    val send: () -> Unit = {
+        val text = draft.trim()
+        if (text.isNotEmpty()) onSent(CarNotificationListener.instance?.reply(c, text) == true)
+    }
+
+    // Each step first speaks its question, then listens once the prompt is over, so the recognizer
+    // never hears AARE itself.
+    LaunchedEffect(step, attempt) {
+        heard = null
+        error = null
+        val prompt = when (step) {
+            VoiceStep.AskReply -> context.getString(R.string.msg_voice_ask_reply)
+            VoiceStep.AskMessage -> context.getString(R.string.msg_voice_ask_message)
+            VoiceStep.Confirm -> context.getString(R.string.msg_voice_ask_send, draft)
+        }
+        val listen: () -> Unit = {
+            voice.start(
+                onText = { text ->
+                    heard = text
+                    when (step) {
+                        VoiceStep.AskReply -> when {
+                            isNo(text) -> onCancel()
+                            isYes(text) -> step = VoiceStep.AskMessage
+                            // Not a clean yes/no: ask it again.
+                            else -> attempt++
+                        }
+                        VoiceStep.AskMessage -> if (text.isBlank()) attempt++ else { draft = text; step = VoiceStep.Confirm }
+                        VoiceStep.Confirm -> when {
+                            isChange(text) -> step = VoiceStep.AskMessage
+                            isNo(text) -> onCancel()
+                            isYes(text) -> send()
+                            else -> attempt++
+                        }
+                    }
+                },
+                onError = { code -> error = code },
+            )
+        }
+        // Speak the question, then listen; with nothing to speak with, just listen.
+        CarNotificationListener.instance?.say(prompt) { listen() } ?: listen()
+    }
+    val problem = when (error) {
+        null -> null
+        VoiceInput.ERROR_NO_SERVICE -> stringResource(R.string.msg_voice_no_service)
+        VoiceInput.ERROR_NO_PERMISSION -> stringResource(R.string.msg_voice_permission)
+        else -> stringResource(R.string.msg_voice_failed)
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            val text = heard
+            when {
+                problem != null -> Placeholder(problem, loading = false, icon = Icons.Rounded.RecordVoiceOver)
+                step == VoiceStep.Confirm -> Placeholder(draft, loading = false, icon = Icons.AutoMirrored.Rounded.Send)
+                text != null -> Placeholder(text, loading = false, icon = Icons.Rounded.RecordVoiceOver)
+                else -> Placeholder(
+                    stringResource(if (step == VoiceStep.AskReply) R.string.msg_voice_ask_reply else R.string.msg_voice_ask_message),
+                    loading = false,
+                    icon = Icons.Rounded.RecordVoiceOver,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            when (step) {
+                VoiceStep.AskReply -> Pill(stringResource(R.string.msg_voice_reply_yes), selected = true, icon = Icons.AutoMirrored.Rounded.Reply,
+                    onClick = { step = VoiceStep.AskMessage })
+                VoiceStep.AskMessage -> Unit
+                VoiceStep.Confirm -> Pill(stringResource(R.string.msg_voice_send), selected = true, icon = Icons.AutoMirrored.Rounded.Send, onClick = send)
+            }
+            if (step != VoiceStep.AskReply) {
+                Pill(stringResource(R.string.msg_voice_again), selected = false, icon = Icons.Rounded.RecordVoiceOver, onClick = { attempt++ })
+            }
+            Pill(stringResource(R.string.common_cancel), selected = false, onClick = onCancel)
+        }
+    }
+}
+
+/** The three turns of the hands-free reply. */
+private enum class VoiceStep { AskReply, AskMessage, Confirm }
+
+/** Lower-case, without accents, for keyword matching ("Sim", "não", "alterar"...). */
+private fun plain(text: String): String =
+    java.text.Normalizer.normalize(text.lowercase(java.util.Locale.getDefault()), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+
+private fun isYes(text: String): Boolean {
+    val t = plain(text)
+    // "não" first: "não quero responder" also contains "responder".
+    if (isNo(text)) return false
+    return listOf("sim", "quero", "responder", "claro", "positivo", "confirmo", "pode enviar", "envia", "enviar", "esta bem", "ok").any { t.contains(it) }
+}
+
+private fun isNo(text: String): Boolean {
+    val t = plain(text)
+    return listOf("nao", "cancelar", "cancel", "negativo", "deixa", "depois", "agora nao").any { t.contains(it) }
+}
+
+private fun isChange(text: String): Boolean {
+    val t = plain(text)
+    return listOf("alterar", "mudar", "corrigir", "editar", "outra vez", "outra mensagem").any { t.contains(it) }
 }
 
 @Composable

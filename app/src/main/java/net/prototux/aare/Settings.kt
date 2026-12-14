@@ -2,6 +2,8 @@ package net.prototux.aare
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.content.edit
 import net.prototux.aare.car.TouchCalibration
 import net.prototux.aare.transport.wireless.CarConnection
@@ -10,6 +12,7 @@ import net.prototux.aare.launch.formatDrivingRules
 import net.prototux.aare.launch.parseDrivingRules
 import net.prototux.aare.aap.wireless.WirelessHandshake
 import net.prototux.aare.transport.wireless.HandshakeChoice
+import java.security.MessageDigest
 import java.util.UUID
 import net.prototux.aare.car.CarKeyMapCodec
 
@@ -18,6 +21,40 @@ class Settings(context: Context) {
     /** Not the Activity [Settings] may be made with, so an instance kept around does not leak it. */
     private val appContext = context.applicationContext
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /** SHA-256 of the local Waze patch key (CN=Waze Patched, O=Local, C=PT). */
+    private val patchedWazeSignature = "ce184249c57465db9f36fd889f695f23104e9d8f5bf50f68ac1eb48cc543a836"
+    @Volatile private var patchedWazeCache: Boolean? = null
+
+    /** Detect the Waze build that can hand its guidance PCM to AARE, without asking the user. */
+    private fun patchedWazeInstalled(): Boolean {
+        patchedWazeCache?.let { return it }
+        val found = runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                appContext.packageManager.getPackageInfo("com.waze", PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                appContext.packageManager.getPackageInfo("com.waze", PackageManager.GET_SIGNATURES)
+            }
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners.orEmpty()
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures.orEmpty()
+            }
+            signatures.any { sig ->
+                val hex = MessageDigest.getInstance("SHA-256").digest(sig.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+                hex.equals(patchedWazeSignature, ignoreCase = true)
+            }
+        }.getOrDefault(false)
+        patchedWazeCache = found
+        if (!loggedWazeDetection) {
+            loggedWazeDetection = true
+            DiagLog.add("navigation voice: patched Waze ${if (found) "detected" else "not detected"}")
+        }
+        return found
+    }
 
     /** Serve the developer "head unit server" like Android Auto does, through adb (for DHU/openauto/headunit-revived). */
     var headUnitServer: Boolean
@@ -79,6 +116,17 @@ class Settings(context: Context) {
     /** The enabled rule that listens for [address] (a Bluetooth MAC), if any. */
     fun carConnectionFor(address: String): CarConnection? =
         carConnections.firstOrNull { it.enabled && it.matches(address) }
+
+    /**
+     * Offer the car's Wi-Fi network to Android as a network suggestion (Android 10+). Off by
+     * default: on Android 10 the system rarely joins a suggestion that has no internet, and adding
+     * one can bring up its own notification. The specifier request already works without a dialog
+     * once the user approved that network for AARE; newer Android versions auto-join suggestions
+     * much more readily, so this stays available as an option.
+     */
+    var wifiSuggestion: Boolean
+        get() = prefs.getBoolean("wifi_suggestion", false)
+        set(v) = prefs.edit { putBoolean("wifi_suggestion", v) }
 
     /**
      * For cars associated as companion devices (CarCompanion): have Shizuku approve the car's Wi-Fi
@@ -340,6 +388,20 @@ class Settings(context: Context) {
     var guidanceTts: Boolean
         get() = prefs.getBoolean("guidance_tts", false)
         set(v) = prefs.edit { putBoolean("guidance_tts", v) }
+
+    /**
+     * Let the patched Waze hand its own recorded voice to AARE, which writes it into the car's
+     * guidance channel. This is the closest equivalent to the stock Android Auto routing: no
+     * screen/audio capture and no TTS. Turns itself on when the patched Waze is installed; an
+     * explicit choice in the preferences always wins.
+     */
+    var guidanceFromWaze: Boolean
+        get() = if (prefs.contains("guidance_from_waze")) {
+            prefs.getBoolean("guidance_from_waze", false)
+        } else {
+            patchedWazeInstalled()
+        }
+        set(v) = prefs.edit { putBoolean("guidance_from_waze", v) }
 
     /**
      * Keep FOR_MEDIA on Bluetooth while AARE runs, even if another app calls
@@ -696,6 +758,8 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("old_android_notice_dismissed", v) }
 
     companion object {
+        /** One detection line per process, not per Settings instance. */
+        @Volatile private var loggedWazeDetection = false
         const val BROWSER_DEFAULT_URL = "https://duckduckgo.com/"
         const val HOME_ACTIONS_KEY = "home_actions"
         const val RAIL_AUTO = "auto"

@@ -691,7 +691,7 @@ class WirelessBootstrap(
 
         /** First-message timeout on the first try with an adapter (see [isDongle]). */
         const val DONGLE_FIRST_MESSAGE_TIMEOUT_MS = 3_700L
-        private val DONGLE_NAMES = listOf("Intercooler", "AndroidAuto-")
+        private val DONGLE_NAMES = listOf("Intercooler", "AndroidAuto-", "smartBox", "SmartBox", "AiBox", "AIBOX", "Carlinkit", "AutoKit")
 
         /**
          * Whether a head unit's Bluetooth name marks a wireless adapter, by the adapters' usual
@@ -699,7 +699,10 @@ class WirelessBootstrap(
          * timeout on the first try only ([DONGLE_FIRST_MESSAGE_TIMEOUT_MS]): a quick redial helps an
          * adapter that missed the first connection.
          */
-        fun isDongle(bluetoothName: String?): Boolean = bluetoothName != null && DONGLE_NAMES.any { it in bluetoothName }
+        fun isDongle(bluetoothName: String?): Boolean {
+            val name = bluetoothName ?: return false
+            return DONGLE_NAMES.any { name.contains(it, ignoreCase = true) }
+        }
 
         /**
          * [Options.phoneStartDelayMs] for a redial to a head unit that waited for the phone last

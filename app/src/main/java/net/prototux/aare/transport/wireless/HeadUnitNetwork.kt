@@ -26,9 +26,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * The head unit's Wi-Fi network for one session: joined with a [WifiNetworkSpecifier] request,
- * which gives an app-private, local-only network (no internet, never the default route) that
- * lasts as long as the request is registered. Sockets must be bound to [network].
+ * The head unit's Wi-Fi network for one session. The head unit's access point is also offered to
+ * Android as a persistent [android.net.wifi.WifiNetworkSuggestion] (Android 10+), so a later start
+ * can find the phone already on it. The join itself uses a [WifiNetworkSpecifier] request right
+ * away, which gives an app-private, local-only network (no internet, never the default route) that
+ * lasts as long as the request is registered; sockets are bound to [network].
  *
  * Android 10+ shows a system "connect to device" dialog for such a request, unless this app
  * already got approval for the same SSID *and* BSSID (hence passing the BSSID when known). The
@@ -42,6 +44,8 @@ internal class HeadUnitNetwork(
     /** How long the request may take, user approval included. */
     private val timeoutMs: Long,
     private val matchBssid: Boolean = true,
+    /** Offer the access point to Android as a persistent suggestion (Android 10+), so it can auto-join it. */
+    private val suggestNetwork: Boolean = true,
     /** Called right before the network request; the handle it returns is closed (in a finally) once the request is answered. */
     private val preApprove: ((WifiCredentials) -> AutoCloseable?)? = null,
 ) {
@@ -60,6 +64,11 @@ internal class HeadUnitNetwork(
     private var callback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var pending: CompletableFuture<JoinResult>? = null
     @Volatile private var released = false
+    /** The phone lost the head unit's network after joining it (the head unit reset its access point). */
+    @Volatile private var lost = false
+
+    /** The phone is no longer on the head unit's network, so a request on it can't succeed. */
+    fun isLost(): Boolean = released || lost
 
     /** Blocks until the phone has an IPv4 address on the head unit's network, or fails. */
     fun join(credentials: WifiCredentials): JoinResult {
@@ -71,6 +80,14 @@ internal class HeadUnitNetwork(
         ssid = credentials.ssid
         findExisting(credentials)?.let { return it }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return joinLegacy(credentials)
+        // Offer the network to Android as a suggestion, so a later start (or this one, if Android
+        // picks it up) needs no request at all. Do not wait for it here: the head unit hands out its
+        // AAP port with the credentials and only listens there for a short while (a dongle restarts
+        // its server when the phone is late), so the join must happen at once.
+        if (suggestNetwork) WifiSuggestion.suggest(context, credentials, log)
+        // Leaving a suggestion behind after the option was turned off would keep pulling the phone
+        // onto the car's network; remove it the first time a session runs with the option off.
+        else WifiSuggestion.forgetLast(context, log)
 
         val specifier = try {
             specifier(credentials)
@@ -104,6 +121,7 @@ internal class HeadUnitNetwork(
 
             override fun onLost(n: Network) {
                 if (n != network) return
+                lost = true
                 log.w("wireless: lost the head unit's network \"${credentials.ssid}\"")
                 if (!result.isDone) {
                     network = null
@@ -199,6 +217,7 @@ internal class HeadUnitNetwork(
 
             override fun onLost(n: Network) {
                 if (n != network) return
+                lost = true
                 log.w("wireless: lost the head unit's network \"${c.ssid}\"")
                 if (result.isDone) onLost?.invoke() else network = null
             }
@@ -231,17 +250,24 @@ internal class HeadUnitNetwork(
     }
 
     /**
-     * If the phone already is on that SSID (a saved network, or a previous session's request still
-     * up), a specifier request could make Android tear that connection down and rebuild it; use
-     * the existing network instead. Reading SSIDs needs the location permission; without it we
-     * just make the request. When the head unit gave a BSSID the network must match it too, so a
-     * look-alike access point with the same SSID is never reused.
+     * If the phone already is on that SSID (a saved network, a suggestion Android joined by itself,
+     * or a previous session's request still up), a specifier request could make Android tear that
+     * connection down and rebuild it; use the existing network instead. Reading SSIDs needs the
+     * location permission; without it we just make the request. When the head unit gave a BSSID the
+     * network must match it too, so a look-alike access point with the same SSID is never reused.
+     *
+     * [waitMs] is longer right after adding a suggestion, to give Android time to join it; the
+     * normal lookup only waits for networks that are already up.
      */
-    private fun findExisting(c: WifiCredentials): JoinResult? {
+    private fun findExisting(c: WifiCredentials, waitMs: Long = EXISTING_LOOKUP_MS): JoinResult? {
         val ssid = c.ssid
         val wantBssid = if (matchBssid) c.bssid else null
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
         val found = CompletableFuture<Network>()
+        // An address can appear after onAvailable; only a network with an IPv4 address is usable here.
+        fun offer(n: Network, matches: Boolean) {
+            if (matches && ipv4(connectivity.getLinkProperties(n) ?: return) != null) found.complete(n)
+        }
         val listen = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -251,23 +277,32 @@ internal class HeadUnitNetwork(
             object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
                 override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) {
                     val info = caps.transportInfo as? WifiInfo ?: return
-                    if (unquote(info.ssid) == ssid && bssidMatches(info.bssid, wantBssid)) found.complete(n)
+                    offer(n, unquote(info.ssid) == ssid && bssidMatches(info.bssid, wantBssid))
+                }
+                override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
+                    // A suggestion may connect after the capabilities callback with no address yet.
+                    @Suppress("DEPRECATION") val info = wifi?.connectionInfo
+                    offer(n, unquote(info?.ssid) == ssid && bssidMatches(info?.bssid, wantBssid))
                 }
                 override fun onLost(n: Network) = onExistingLost(n, found)
             }
         } else {
             object : ConnectivityManager.NetworkCallback() {
                 @Suppress("DEPRECATION") // the only way to read the SSID on Android 10/11
-                override fun onAvailable(n: Network) {
+                private fun check(n: Network) {
                     val info = wifi?.connectionInfo
-                    if (unquote(info?.ssid) == ssid && bssidMatches(info?.bssid, wantBssid)) found.complete(n)
+                    offer(n, unquote(info?.ssid) == ssid && bssidMatches(info?.bssid, wantBssid))
                 }
+                @Suppress("DEPRECATION")
+                override fun onAvailable(n: Network) = check(n)
+                @Suppress("DEPRECATION")
+                override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) = check(n)
                 override fun onLost(n: Network) = onExistingLost(n, found)
             }
         }
         connectivity.registerNetworkCallback(listen, cb)
         // Callbacks for networks that are already up arrive right after registration.
-        val n = runCatching { found.get(EXISTING_LOOKUP_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+        val n = runCatching { found.get(waitMs, TimeUnit.MILLISECONDS) }.getOrNull()
         val lp = n?.let { connectivity.getLinkProperties(it) }
         if (n == null || lp == null || ipv4(lp) == null || released) {
             runCatching { connectivity.unregisterNetworkCallback(cb) }
@@ -282,6 +317,7 @@ internal class HeadUnitNetwork(
 
     private fun onExistingLost(n: Network, found: CompletableFuture<Network>) {
         if (n != network || !found.isDone) return
+        lost = true
         log.w("wireless: lost the head unit's network \"$ssid\"")
         onLost?.invoke()
     }

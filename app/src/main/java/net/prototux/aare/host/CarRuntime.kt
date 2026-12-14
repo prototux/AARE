@@ -141,6 +141,11 @@ class CarRuntime(
     var projection: () -> MediaProjection? = { null }
     /** Guidance from a navigation app on the phone (Google Maps, Wazeâ€¦) changed, or ended (null). */
     var onPhoneGuidance: ((PhoneGuidance?) -> Unit)? = null
+    /**
+     * The patched Waze already speaks its prompts and alerts on the car's guidance channel, so
+     * don't repeat them as banners or message cards on the car screen.
+     */
+    @Volatile var suppressWazeNotices: Boolean = false
     /** Hands the screen back to the car's own UI; null (no "Exit to car" entry) without a head unit. Set before [start]. */
     var exitToCar: (() -> Unit)? = null
     /** The "Exit to car" entry's label after the car (see ExitLabel), or null for the generic one. Main thread, then [refreshApps]. */
@@ -424,6 +429,9 @@ class CarRuntime(
     override fun alertChanged(app: CarAppConnection, alert: Alert?) {
         alertNotices.remove(app)?.let { ui.notices.remove(it) }
         if (alert == null || app.cluster) return
+        // With the PCM bridge the alert is already spoken on the car's guidance channel. Showing it
+        // again as a heads-up "message" would duplicate what the driver just heard.
+        if (suppressWazeNotices && app.info.packageName == "com.waze") return
         if (!AppQuirks.NAVIGATION_ALERTS_AS_NOTIFICATIONS.matches(app.info.packageName, app.info.versionCode)) return
         // These apps' alerts ("Accept new route?") also reach a driver who
         // isn't looking at the app (its dashboard card, another app): on its screen, its own card shows it.
@@ -637,8 +645,13 @@ class CarRuntime(
         startHome()
         scope.launch {
             CarNotificationListener.guidance.collect { g ->
-                // A navigation app hosted on the car screen shows its own guidance.
-                val shown = g?.takeUnless { p -> ui.apps.any { it.kind == CarAppKind.NAVIGATION && it.packageName == p.packageName } }
+                // A navigation app hosted on the car screen shows its own guidance. The patched
+                // Waze shows its own full-screen UI on the phone and speaks on the car's guidance
+                // channel, so its notification must not become a second banner here either.
+                val shown = g?.takeUnless { p ->
+                    (suppressWazeNotices && p.packageName == "com.waze") ||
+                        ui.apps.any { it.kind == CarAppKind.NAVIGATION && it.packageName == p.packageName }
+                }
                 ui.phoneGuidance = shown
                 onPhoneGuidance?.invoke(shown)
             }
@@ -743,11 +756,19 @@ class CarRuntime(
             entries += CarAppEntry(PHONE_SCREEN_ID, context.packageName, context.getString(R.string.phone_section_title), builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
         }
         // Ordinary phone apps the user allowed onto the car screen (parked only by default; needs root/Shizuku).
+        if (settings.standaloneAppPackages.isNotEmpty()) {
+            if (!settings.standaloneApps) {
+                DiagLog.add("standalone: ${settings.standaloneAppPackages.size} app(s) chosen but the toggle is off, so they don't show")
+            } else if (!AppLauncher.available(context)) {
+                DiagLog.add("standalone: ${settings.standaloneAppPackages.size} app(s) chosen but root/Shizuku isn't available, so they don't show")
+            }
+        }
         if (settings.standaloneApps && AppLauncher.available(context)) {
             val rules = settings.standaloneDrivingRules
             for (pkg in settings.standaloneAppPackages) {
-                if (pkg in hidden) continue
-                val info = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
+                if (pkg in hidden) { DiagLog.add("standalone: $pkg is hidden on the phone, so it doesn't show"); continue }
+                val info = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.getOrNull()
+                if (info == null) { DiagLog.add("standalone: $pkg isn't installed (any more), so it doesn't show"); continue }
                 val label = context.packageManager.getApplicationLabel(info).toString()
                 // A calendar app shows today's date on its icon, like it does on the phone's own home screen.
                 val icon = dynamicCalendarIcon(context, pkg, 128)
@@ -810,8 +831,12 @@ class CarRuntime(
             if (!settings.showWeather && DashCard.WEATHER !in ui.dashboardCards) ui.weather = null
             else if (now - lastWeather > 30 * 60_000) {
                 val where = carLocation ?: DashboardInfo.phoneLocation(context)
-                if (where != null) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.weather(where) }?.let { ui.weather = it; lastWeather = now }
+                if (where == null) {
+                    DiagLog.add("weather: no location yet (car or phone); the rail's temperature waits for one")
+                } else {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.weather(where) }
+                        ?.let { ui.weather = it; lastWeather = now }
+                        ?: DiagLog.add("weather: Open-Meteo request failed")
                 }
             }
             ui.nextEvents = if (DashCard.CALENDAR in ui.dashboardCards)
@@ -1066,6 +1091,12 @@ class CarRuntime(
         override fun closeSplit() {
             ui.secondaryAppId = null
             ui.focusedPane = CarPane.PRIMARY
+        }
+
+        override fun hideCalendarCard() {
+            // Just hide it: the session brings it back the next time the car starts, and the
+            // dashboard's other cards take the room it leaves.
+            ui.calendarHidden = true
         }
 
         override fun commitSplitRatio(raw: Float) {

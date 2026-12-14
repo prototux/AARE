@@ -120,10 +120,11 @@ object AppQuirks {
 
     /**
      * Packages whose notifications are never read as conversations (default):
-     * the system, the Play Store, downloads and Google Maps post MessagingStyle-like notifications
-     * that aren't messages.
+     * the system, the Play Store, downloads, Google Maps and Waze post MessagingStyle-like
+     * notifications that aren't messages. Waze's alerts are already spoken on the car's guidance
+     * channel, so they must not appear as message banners either.
      */
-    val NOT_CONVERSATIONS = setOf("android", "com.android.vending", "com.android.providers.downloads", "com.google.android.apps.maps")
+    val NOT_CONVERSATIONS = setOf("android", "com.android.vending", "com.android.providers.downloads", "com.google.android.apps.maps", WAZE)
 
     /**
      * Messaging apps whose voice messages sometimes come without their audio (a null or empty data

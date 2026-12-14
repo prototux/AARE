@@ -55,14 +55,20 @@ class WirelessPermissionException(val missing: List<String>) :
 class WirelessConnector(context: Context, private val log: AapLog, private val options: Options = Options()) {
 
     class Options(
-        val rfcommAttempts: Int = 3,
+        val rfcommAttempts: Int = 4,
         /** Joining the head unit's network, including the time the user takes to approve it. */
         val joinTimeoutMs: Long = 40_000,
         /** Gearhead: 10 s, 3 tries. The head unit's server may come up a bit after its Wi-Fi. */
         val tcpConnectTimeoutMs: Int = 10_000,
-        val tcpAttempts: Int = 3,
+        val tcpAttempts: Int = 6,
         /** Pin the BSSID the head unit sent: lets Android skip the approval dialog next time. */
         val matchBssid: Boolean = true,
+        /**
+         * Add the head unit's access point as a persistent [android.net.wifi.WifiNetworkSuggestion]
+         * (Android 10+), so Android can join it without the "connect to device" dialog. Needed for a
+         * start while the phone is locked and nobody can approve that dialog.
+         */
+        val suggestNetwork: Boolean = true,
         val bootstrap: WirelessBootstrap.Options = WirelessBootstrap.Options(),
         /**
          * Runs right before the Wi-Fi network request (Android 10+), e.g. to have it approved without
@@ -169,7 +175,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             }
             try {
                 val socket = openRfcomm(adapter)
-                val net = HeadUnitNetwork(context, log, options.joinTimeoutMs, options.matchBssid, options.preApproveWifi).also { network = it }
+                val net = HeadUnitNetwork(context, log, options.joinTimeoutMs, options.matchBssid, options.suggestNetwork, options.preApproveWifi).also { network = it }
                 val (ip, port) = bootstrap(socket, net)
                 val headUnitNetwork = net.network ?: throw WirelessException("lost the head unit's network")
                 val tcpSocket = connectTcp(headUnitNetwork, ip, port)
@@ -284,17 +290,26 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             var last: IOException? = null
             for (attempt in 1..options.tcpAttempts) {
                 checkNotAborted()
-                // Bound to the head unit's network: it is not the default network (no internet).
-                val socket = network.socketFactory.createSocket()
-                tcp = socket
+                // The head unit reset its access point (a dongle does that when the phone is late):
+                // retrying on a network that is gone only wastes the dongle's next window.
+                if (this@Attempt.network?.isLost() == true) {
+                    log.w("wireless: the head unit's network went away before its AAP server answered")
+                    break
+                }
+                var socket: Socket? = null
                 try {
+                    // Bound to the head unit's network: it is not the default network (no internet).
+                    socket = network.socketFactory.createSocket()
+                    tcp = socket
                     socket.connect(InetSocketAddress(address, port), options.tcpConnectTimeoutMs)
                     return socket
                 } catch (e: IOException) {
                     last = e
-                    runCatching { socket.close() }
+                    runCatching { socket?.close() }
                     log.w("wireless: TCP attempt $attempt/${options.tcpAttempts} to $ip:$port failed: ${e.message}")
-                    if (attempt < options.tcpAttempts) Thread.sleep(1_000)
+                    // The dongle's AAP server often binds its TCP port a few seconds after Wi-Fi is up.
+                    // Wait longer each time so a fresh bootstrap (new port) can be tried by the caller.
+                    if (attempt < options.tcpAttempts) Thread.sleep(1_000L * minOf(attempt, 4))
                 }
             }
             throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last)
@@ -366,9 +381,16 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         /** Some Android versions report 128-bit SDP UUIDs byte-reversed; Gearhead accepts both. */
         private val AA_UUID_REVERSED: UUID = UUID.fromString("669a0c20-0008-f4bd-e611-cb52007ae14d")
 
-        /** Whether [device]'s cached SDP services include Android Auto wireless. Needs BLUETOOTH_CONNECT. */
+        /**
+         * Whether [device] is a wireless head unit. Its cached SDP services include Android Auto
+         * wireless, or its Bluetooth name says it is an aftermarket adapter (smartBox, Carlinkit,
+         * AutoKit...). Some of those never publish the UUID over SDP, and others only do so a while
+         * after pairing, so the name is what makes the phone start for them reliably.
+         */
         @SuppressLint("MissingPermission")
-        fun isHeadUnit(device: BluetoothDevice): Boolean = hasAaUuid(device.uuids)
+        fun isHeadUnit(device: BluetoothDevice): Boolean =
+            hasAaUuid(device.uuids) ||
+                WirelessBootstrap.isDongle(runCatching { device.name }.getOrNull())
 
         /**
          * The Bluetooth stack's own link state (hidden isConnected()). False when it can't be read.

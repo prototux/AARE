@@ -205,12 +205,25 @@
     <string name="setup_toggle_wireless_title">Wireless</string>
     <string name="setup_toggle_wireless_subtitle">Connect to paired cars over Wi-Fi when they come into Bluetooth range</string>
     <string name="setup_toggle_auto_open_bt_title">Open automatically for any car</string>
-    <string name="setup_toggle_auto_open_bt_subtitle">Start automatically for any paired device that publishes wireless Android Auto. No per-car rule is needed. Turn it off only to use car rules instead.</string>
+    <string name="setup_toggle_auto_open_bt_subtitle">Start automatically for any paired device that publishes wireless Android Auto. No per-car rule is needed; a rule still acts as a fallback when the radio connects but its separate adapter stays silent. Turn it off to use car rules as the only triggers.</string>
     <string name="setup_choice_wireless_compat">Wireless compatibility</string>
     <string name="setup_choice_wireless_compat_auto">Auto</string>
     <string name="setup_choice_wireless_compat_builtin">Built-in</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Built-in head units and aftermarket wireless adapters (plugged into the car\'s USB) expect the phone to answer in different orders. Auto uses the standard order, or the adapter order for a car that last connected with it. Choose Adapter if your wireless adapter won\'t connect; Built-in goes back to the standard order for every car.</string>
+    <string name="setup_toggle_wifi_suggestion_title">Suggest the car\'s Wi-Fi network</string>
+    <string name="setup_toggle_wifi_suggestion_subtitle">Let Android join the car\'s Wi-Fi by itself. Android 10 rarely does it for a network without internet; newer versions are better at it.</string>
+    <string name="setup_hint_wifi_suggestion">Optional. The car\'s Wi-Fi works without this after the first approval. Android 10 and later only.</string>
+
+    <string name="widget_car_label">AARE car</string>
+    <string name="widget_car_description">Connect to a Bluetooth car with one tap</string>
+    <string name="widget_car_default_title">Car</string>
+    <string name="widget_car_tap">Tap to connect</string>
+    <string name="widget_car_unpaired">Device not paired</string>
+    <string name="widget_config_title">Choose the Bluetooth car</string>
+    <string name="widget_config_hint">Pick the wireless Android Auto device (usually the adapter plugged into the car\'s USB), then write the name the button should show. Tapping the button starts the connection.</string>
+    <string name="widget_config_name_label">Name on the button</string>
+    <string name="widget_config_empty">No paired Bluetooth devices. Pair the car in the phone\'s Bluetooth settings first.</string>
 
     <string name="setup_section_companion">One-tap wireless</string>
     <string name="setup_companion_hint">Associate a car you already connected to wirelessly: Android then starts AARE when that car\'s Bluetooth connects, even with the phone in a pocket. Android asks you to confirm once per car.</string>
@@ -258,7 +271,7 @@
     <string name="setup_car_last_connected">Last connected %1$s</string>
     <string name="setup_action_forget">Forget</string>
     <string name="setup_section_car_links">Car connections</string>
-    <string name="setup_car_links_hint">Optional: only needed when global auto-open is off. Pick the radio\'s Bluetooth (trigger) and the wireless Android Auto device (target, or "same device" if it is one unit). Wireless must be on.</string>
+    <string name="setup_car_links_hint">Optional. With auto-open on, a rule is a fallback: if the phone links to the radio but the adapter does not appear, AARE calls the Android Auto device in the rule. With auto-open off, rules are the only triggers. Pick the radio\'s Bluetooth (trigger) and the wireless Android Auto device (target, or "same device" if it is one unit). Wireless must be on.</string>
     <string name="setup_car_links_empty">No cars set up yet.</string>
     <string name="setup_car_links_add">Add car</string>
     <string name="setup_car_links_edit">Edit car</string>
@@ -736,11 +749,24 @@
     <string name="msg_action_mark_read">Mark as read</string>
     <string name="msg_action_reply">Reply</string>
     <string name="msg_reply_hint">Message to %1$s</string>
+    <string name="msg_voice_listening">Listening. Say your reply.</string>
+    <string name="msg_voice_confirm">I\'ll send: %1$s. Confirm below.</string>
+    <string name="msg_voice_ask_reply">Do you want to reply?</string>
+    <string name="msg_voice_ask_message">What\'s the message?</string>
+    <string name="msg_voice_ask_send">I\'ll send: %1$s. Can I send it?</string>
+    <string name="msg_voice_change">Change</string>
+    <string name="msg_voice_reply_yes">Reply</string>
+    <string name="msg_voice_send">Send</string>
+    <string name="msg_voice_again">Say again</string>
+    <string name="msg_voice_no_service">This phone has no voice recognition. Reply with the car keyboard while parked.</string>
+    <string name="msg_voice_permission">Allow AARE to use the microphone on the phone.</string>
+    <string name="msg_voice_failed">Didn\'t catch that. Try again.</string>
     <string name="msg_message_count_one">1 message</string>
     <string name="msg_message_count_many">%1$d messages</string>
 
     <string name="assistant_mic_label">Assistant</string>
     <string name="assistant_listening">Listening…</string>
+    <string name="assistant_no_answer">The assistant didn\'t answer. Try again.</string>
 
     <!-- phone: car phone screen (recents, contacts, keypad) -->
     <string name="phone_tab_recents">Recents</string>

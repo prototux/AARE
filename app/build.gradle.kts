@@ -24,8 +24,8 @@ android {
         targetSdk = 37
         // The release workflow passes the tag's version (-PversionName=1.2.3 -PversionCode=10203).
         // Local fork: a distinct name so the About page says which build is installed.
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 16030
-        versionName = providers.gradleProperty("versionName").orNull ?: "1.6.3-Ricardo"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 16072
+        versionName = providers.gradleProperty("versionName").orNull ?: "1.6.4-Ricardo"
     }
 
     signingConfigs {
@@ -70,6 +70,8 @@ android {
         // a sideloaded app: no Play Store policy checks
         disable += setOf("ProtectedPermissions", "QueryAllPackagesPermission")
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        // Shizuku user services are Binders handed to Shizuku, not android.app.Service classes.
+        disable += setOf("Instantiatable")
     }
 }
 

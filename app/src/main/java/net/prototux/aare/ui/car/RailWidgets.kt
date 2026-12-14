@@ -60,12 +60,34 @@ internal fun List<RailWidget>.withWidget(widget: RailWidget, shown: Boolean): Li
 }
 
 /**
- * The widgets actually drawn. Without a car temperature sensor the temperature widget falls back
- * to the fetched weather, so when the weather widget is chosen too it would show the same chip
- * twice: then the temperature widget gives way.
+ * The widgets actually drawn. The outside temperature and the weather share one chip (a
+ * thermometer, the degrees and the sky), so choosing both does not show it twice. Without either
+ * a car sensor or fetched weather there is nothing to show for them.
  */
-internal fun List<RailWidget>.forDisplay(carHasTemperature: Boolean): List<RailWidget> =
-    if (!carHasTemperature && RailWidget.WEATHER in this) this - RailWidget.TEMPERATURE else this
+internal fun List<RailWidget>.forDisplay(carHasTemperature: Boolean, hasWeather: Boolean): List<RailWidget> {
+    val hasOutside = carHasTemperature || hasWeather
+    if (!hasOutside) return this - RailWidget.TEMPERATURE - RailWidget.WEATHER
+    if (RailWidget.TEMPERATURE !in this && RailWidget.WEATHER !in this) return this
+    val out = ArrayList<RailWidget>(size)
+    var added = false
+    for (w in this) {
+        if (w == RailWidget.TEMPERATURE || w == RailWidget.WEATHER) {
+            if (!added) { out += RailWidget.TEMPERATURE; added = true }
+        } else out += w
+    }
+    return out
+}
+
+/**
+ * On a side rail the clock sits above the outside temperature and the weather icon, as on Android
+ * Auto's, whatever order the phone's editor saved for the rest of the widgets.
+ */
+internal fun List<RailWidget>.withWeatherUnderClock(): List<RailWidget> {
+    if (RailWidget.CLOCK !in this) return this
+    val underClock = filter { it == RailWidget.TEMPERATURE || it == RailWidget.WEATHER }
+    if (underClock.isEmpty()) return this
+    return listOf(RailWidget.CLOCK) + underClock + filter { it != RailWidget.CLOCK && it !in underClock }
+}
 
 /**
  * The car's outside temperature for the rail, in the unit the dashboard's weather uses: the car
@@ -84,8 +106,10 @@ internal fun outsideTemperatureLabel(celsius: Float, fahrenheit: Boolean): Strin
 internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: PhoneStatusInfo?, horizontal: Boolean, spacing: Dp) {
     val car by CarData.state.collectAsState()
     val carTemperature = car.environment?.value?.temperatureC
+    val shown = widgets.forDisplay(carHasTemperature = carTemperature != null, hasWeather = weather != null)
+        .let { if (horizontal) it else it.withWeatherUnderClock() }
     val content: @Composable () -> Unit = {
-        widgets.forDisplay(carHasTemperature = carTemperature != null).forEach { widget ->
+        shown.forEach { widget ->
             when (widget) {
                 RailWidget.CLOCK -> Clock()
                 RailWidget.TEMPERATURE -> OutsideTemperatureWidget(carTemperature, weather)
@@ -104,13 +128,15 @@ internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: Ph
  */
 @Composable
 internal fun OutsideTemperatureWidget(carTemperature: Float?, weather: Weather?) {
-    if (carTemperature != null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Thermostat, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-            Text(outsideTemperatureLabel(carTemperature, usesFahrenheit()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-        }
-    } else {
-        WeatherChip(weather)
+    // The car's own sensor when it reports one, else the fetched weather's temperature; either way
+    // the thermometer is there, with the sky next to it, like Android Auto's bar.
+    val label = carTemperature?.let { outsideTemperatureLabel(it, usesFahrenheit()) }
+        ?: weather?.let { "${it.temperature}${it.unit}" }
+        ?: return
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Thermostat, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        weather?.let { Icon(weatherIcon(it), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
     }
 }
 

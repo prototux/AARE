@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,7 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -57,7 +62,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /** WMO weather codes (Open-Meteo) to an icon. */
-private fun weatherIcon(w: Weather): ImageVector = when (w.code) {
+internal fun weatherIcon(w: Weather): ImageVector = when (w.code) {
     0, 1 -> if (w.day) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay
     in 51..67, in 80..82 -> Icons.Rounded.Umbrella
     in 71..77, 85, 86 -> Icons.Rounded.AcUnit
@@ -128,11 +133,24 @@ internal fun WeatherCard(weather: Weather) {
  * where it has a place. Only the rows the card's height holds are shown.
  */
 @Composable
-internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) -> Unit, modifier: Modifier) {
+internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) -> Unit, modifier: Modifier, onClose: (() -> Unit)? = null) {
     val context = LocalContext.current
     val items = remember(events) { labelAgenda(events, System.currentTimeMillis(), TimeZone.getDefault()) }
     val rowHeight = LocalCarDimens.current.touchTarget
-    BoxWithConstraints(modifier) {
+    // A swipe to the right closes the card (the gesture the driver asked for), leaving the rest of
+    // the dashboard to use its room. Taps on the navigate button still pass through: only a real
+    // horizontal drag past the touch slop counts.
+    var dragged by remember { mutableStateOf(0f) }
+    val swipeModifier = if (onClose == null) modifier else modifier.pointerInput(onClose) {
+        detectHorizontalDragGestures(
+            onDragEnd = {
+                if (dragged > 96.dp.toPx()) onClose()
+                dragged = 0f
+            },
+            onDragCancel = { dragged = 0f },
+        ) { _, dragAmount -> dragged = (dragged + dragAmount).coerceAtLeast(0f) }
+    }
+    BoxWithConstraints(swipeModifier) {
         // As many rows as the card's height holds (each the navigate button's touch target tall),
         // never a clipped one; room for one only, or one event: the single-event card.
         val rows = agendaRowsThatFit(maxHeight, rowHeight, padding = AGENDA_PADDING, spacing = AGENDA_SPACING)

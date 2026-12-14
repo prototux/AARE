@@ -186,6 +186,12 @@
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             tools:targetApi="24" />
 
+        <!-- Patched Waze hands its recorded guidance PCM to AARE, which writes it to the car's
+             Android Auto guidance channel. The binder checks the caller is com.waze. -->
+        <service
+            android:name=".audio.NavigationPcmService"
+            android:exported="true" />
+
         <!-- Shizuku user service: puts an ordinary phone app on the car screen (launch/AppLauncher). -->
         <service
             android:name=".launch.LaunchHostService"
@@ -239,6 +245,29 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
+        </receiver>
+
+        <!-- Home-screen widget: one tap starts the wireless connection to a chosen Bluetooth car
+             (usually the adapter plugged into the car's USB). Config picks the device per widget. -->
+        <activity
+            android:name=".widget.CarWidgetConfigureActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.Aare">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.CarWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/car_widget_info" />
         </receiver>
 
         <!-- "Trust" on the "New head unit" notification. -->

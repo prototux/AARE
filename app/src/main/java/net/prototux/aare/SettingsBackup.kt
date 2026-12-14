@@ -54,6 +54,8 @@ object SettingsBackup {
         "show_calendar" to Type.BOOLEAN, // before dashboard_cards, same
         "car_theme" to Type.STRING,
         "car_audio" to Type.BOOLEAN,
+        "guidance_tts" to Type.BOOLEAN,
+        "guidance_from_waze" to Type.BOOLEAN,
         "assistant_pkg" to Type.STRING,
         "assistant_stop" to Type.STRING,
         "phone_screen" to Type.BOOLEAN,

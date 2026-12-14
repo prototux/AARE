@@ -154,6 +154,8 @@ class CarUiState {
     var dashboardCards by mutableStateOf(DashCard.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
+    /** The calendar card was swiped away for this session (a swipe right closes it). */
+    var calendarHidden by mutableStateOf(false)
     /** The weather next to the clock (a setting; the weather card is one of [dashboardCards]). */
     var weatherInBar by mutableStateOf(true)
     /** The clock, phone signal and battery the bar shows: not those the car draws itself (and a setting). */
@@ -231,6 +233,8 @@ interface CarActions {
     fun openBeside(app: CarAppEntry)
     /** Closes the second pane; the current app stays, full screen. */
     fun closeSplit()
+    /** The calendar card was swiped away: hide it for this session and make room for the others. */
+    fun hideCalendarCard()
     /** The divider was released at this raw ratio (0..1 of the primary pane's share): snaps it, or
      * closes whichever pane the drag reached the edge of. */
     fun commitSplitRatio(raw: Float)

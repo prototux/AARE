@@ -265,6 +265,20 @@ class ProjectionService : Service() {
             log("wireless: ${known.carName(address) ?: address} is blocked on its Car quirks page, not connecting")
             return
         }
+        // Only connect when the car's own conditions are met. For a radio+dongle car the dongle's
+        // Wi-Fi may be in range while a different phone is on the radio, or while the radio is not
+        // the expected one: never project in that case.
+        val car = settings.carConnectionFor(address)
+        if (car != null && car.enabled && car.separateTrigger && !isBluetoothConnected(car.trigger)) {
+            log("wireless: ${car.name.ifBlank { address }} needs the car radio ${car.trigger} connected; not connecting (dongle/radio mismatch)")
+            scheduleIdleStop()
+            return
+        }
+        if (car != null && car.enabled && !car.separateTrigger && !isBluetoothConnected(car.trigger)) {
+            log("wireless: ${car.name.ifBlank { address }} radio ${car.trigger} is not connected; not connecting")
+            scheduleIdleStop()
+            return
+        }
         // Wireless projection doesn't start with head units known not to support it, going by who
         // the head unit said it was last time (vehicles.json `wireless: false`, unless the car's
         // "Car quirks" page allows it); never with one that already worked wirelessly.
@@ -314,15 +328,22 @@ class ProjectionService : Service() {
                         // separate failure from "the car isn't ready yet", but it's just as worth redialling:
                         // the car is still there and the network may have been approved a moment later.
                         val joinNotReady = bootstraps.any { it.whileJoining }
+                        // The dongle sometimes opens Wi-Fi before its AAP TCP server is listening (ECONNREFUSED).
+                        // Re-do the bootstrap so we get a fresh port and give the server time to come up.
+                        val tcpNotReady = e is WirelessException && e.message?.contains("cannot connect to the head unit's Android Auto server") == true
                         // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
                         if (carNotReady && e is WirelessException && e.quickTry && session == null) {
                             log("wireless: redialling the adapter after its quick first try")
                             continue
                         }
-                        if ((carNotReady || joinNotReady) && retryWhenNotReady && retries < WIRELESS_RETRIES && session == null) {
+                        if ((carNotReady || joinNotReady || tcpNotReady) && retryWhenNotReady && retries < WIRELESS_RETRIES && session == null) {
                             retries++
                             val wait = WIRELESS_RETRY_DELAY_MS * retries
-                            val why = if (carNotReady) "the car didn't start Android Auto yet" else "the car's Wi-Fi wasn't joined yet"
+                            val why = when {
+                                carNotReady -> "the car didn't start Android Auto yet"
+                                joinNotReady -> "the car's Wi-Fi wasn't joined yet"
+                                else -> "the car's AAP server wasn't listening yet"
+                            }
                             log("wireless: $why; trying again in ${wait / 1000} s ($retries/$WIRELESS_RETRIES)")
                             delay(wait)
                             if (session == null) continue
@@ -363,6 +384,7 @@ class ProjectionService : Service() {
         WirelessConnector(this, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.instanceId, instanceId = settings.instanceId, deviceName = phoneName,
             phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
+            suggestNetwork = settings.wifiSuggestion,
             preApproveWifi = { credentials -> approveWifi(address, credentials) }))
 
     /**
@@ -501,11 +523,15 @@ class ProjectionService : Service() {
         val connector = WirelessConnector(this, DiagAapLog)
         if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
         val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList()).firstOrNull()
-        // Global auto-open does not use car rules: any paired device that advertises the Android
-        // Auto wireless service is a valid head unit. Rules are only consulted when the global
-        // option is off, for someone who deliberately wants per-car control.
-        val car = if (settings.autoOpenAnyBluetooth) null
-            else settings.carConnections.firstOrNull { it.enabled && isBluetoothConnected(it.trigger) }
+        // Global auto-open takes any paired device that advertises the Android Auto wireless
+        // service. A car rule still acts as a fallback: a radio is connected but its separate
+        // adapter stayed silent, so dial the adapter now. With auto-open off, rules are the only
+        // triggers, as before.
+        val car = if (settings.autoOpenAnyBluetooth)
+            settings.carConnections.firstOrNull {
+                it.enabled && it.separateTrigger && isBluetoothConnected(it.trigger) && !isBluetoothConnected(it.address)
+            }
+        else settings.carConnections.firstOrNull { it.enabled && isBluetoothConnected(it.trigger) }
         val target = device?.address ?: car?.address
         if (target == null) {
             // No Android Auto head unit is connected right now. The one that connects later
@@ -1080,8 +1106,8 @@ class ProjectionService : Service() {
         private const val CERT_DOWNLOAD_NOTIFICATION_ID = 4
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
         private const val USB_RETRY_RESET_MS = 60_000L
-        /** Initial wireless attempts after a car wasn't ready yet or its Wi-Fi join failed, waiting longer each time. */
-        private const val WIRELESS_RETRIES = 2
+        /** Initial wireless attempts after a car wasn't ready yet, Wi-Fi join failed, or the dongle's AAP TCP server wasn't ready. */
+        private const val WIRELESS_RETRIES = 4
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         private const val WIRELESS_RETRY_DELAY_MS = 10_000L

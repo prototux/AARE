@@ -141,6 +141,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.prototux.aare.DiagAapLog
 import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
@@ -181,6 +182,7 @@ import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.home.HomeStore
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.HandshakeChoice
+import net.prototux.aare.transport.wireless.WifiSuggestion
 import net.prototux.aare.setup.SetupPermissions
 import net.prototux.aare.setup.ShizukuSetup
 import net.prototux.aare.setup.ShizukuSetupClient
@@ -625,6 +627,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var wireless by remember { mutableStateOf(settings.wireless) }
     var autoOpenAnyBluetooth by remember { mutableStateOf(settings.autoOpenAnyBluetooth) }
     var wirelessCompat by remember { mutableStateOf(settings.wirelessCompatibility) }
+    var wifiSuggestion by remember { mutableStateOf(settings.wifiSuggestion) }
     var checkUpdates by remember { mutableStateOf(settings.checkUpdates) }
     // What "Check now" found, shown next to it; [checking] while it asks.
     var updateStatus by remember { mutableStateOf<String?>(null) }
@@ -660,6 +663,12 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                     HandshakeChoice.ADAPTER to stringResource(R.string.setup_choice_wireless_compat_adapter),
                 ), wirelessCompat) { wirelessCompat = it; settings.wirelessCompatibility = it }
                 Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Toggle(stringResource(R.string.setup_toggle_wifi_suggestion_title), stringResource(R.string.setup_toggle_wifi_suggestion_subtitle), wifiSuggestion) {
+                    wifiSuggestion = it; settings.wifiSuggestion = it
+                    if (!it) WifiSuggestion.forgetLast(ctx, DiagAapLog)
+                }
+                Text(stringResource(R.string.setup_hint_wifi_suggestion), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
             }
             Toggle(stringResource(R.string.setup_toggle_auto_open_bt_title), stringResource(R.string.setup_toggle_auto_open_bt_subtitle), autoOpenAnyBluetooth) {

@@ -32,6 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +74,17 @@ internal fun AssistantBar(
         return
     }
     val message = template as MessageTemplate?
-    val busy = message == null || message.isLoading
+    // A hosted assistant that never sends its template (it may have no car UI after all) would
+    // leave the bar spinning forever: after a few seconds say so instead.
+    var stalled by remember(conn) { mutableStateOf(false) }
+    LaunchedEffect(conn.template, listening) {
+        stalled = false
+        if (!listening && (conn.template == null || (conn.template as? MessageTemplate)?.isLoading == true)) {
+            delay(6_000)
+            stalled = true
+        }
+    }
+    val busy = !stalled && (message == null || message.isLoading)
     // Close once the assistant is done: not listening, not working, the answer left up a while.
     LaunchedEffect(conn.template, listening) {
         if (!listening && !busy) {
@@ -104,6 +117,8 @@ internal fun AssistantBar(
                         Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     } else if (listening) {
                         Text(stringResource(R.string.assistant_listening), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (stalled) {
+                        Text(stringResource(R.string.assistant_no_answer), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 // Stop: it stops the assistant, not only the bar (see CarRuntime.stopAssistant). Big and

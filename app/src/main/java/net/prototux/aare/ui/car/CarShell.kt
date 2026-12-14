@@ -383,8 +383,9 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {
                 if (state.driverOnRight) { menu(); mic() } else { mic(); menu() }
             } }
-            // On a tight bar the weather gives up its spot first; the clock and battery stay.
-            val widgets = if (tightBar) railWidgets - RailWidget.WEATHER else railWidgets
+            // On a tight bar the phone's battery gives up its spot first; the outside temperature
+            // (with the sky) stays, under the clock as on Android Auto's rail.
+            val widgets = if (tightBar) railWidgets - RailWidget.BATTERY else railWidgets
             val status: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = true, spacing = 10.dp)
                 if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus)
@@ -404,8 +405,10 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             Modifier.fillMaxHeight().width(railSize).background(container).padding(vertical = outerPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Short on room: only the clock stays, the rest (and the network icons) give up their place.
-            val widgets = if (fit.status) railWidgets else railWidgets.filter { it == RailWidget.CLOCK }
+            // Short on room: the clock and the outside temperature (with the sky) stay, as on
+            // Android Auto's rail. The phone's battery and the network icons give up their place.
+            val widgets = if (fit.status) railWidgets
+            else railWidgets.filter { it == RailWidget.CLOCK || it == RailWidget.TEMPERATURE || it == RailWidget.WEATHER }
             RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = false, spacing = 6.dp)
             if (fit.status) {
                 Spacer(Modifier.height(4.dp))
@@ -532,7 +535,7 @@ internal fun Dashboard(
     val shown: (DashCard) -> Boolean = { card ->
         when (card) {
             DashCard.MAP, DashCard.MEDIA -> true
-            DashCard.CALENDAR -> state.nextEvents.isNotEmpty()
+            DashCard.CALENDAR -> !state.calendarHidden && state.nextEvents.isNotEmpty()
             DashCard.NOTIFICATION -> state.history.isNotEmpty()
             DashCard.WEATHER -> state.weather != null
             DashCard.HOME -> !state.home.isEmpty
@@ -619,7 +622,7 @@ private fun DashSlot(
     when (card) {
         DashCard.MAP -> NavCard(state, actions, navMap, modifier)
         DashCard.MEDIA -> MediaCard(state, actions, compact = compact, modifier = modifier)
-        DashCard.CALENDAR -> state.nextEvents.takeIf { it.isNotEmpty() }?.let { events -> Card(modifier) { CalendarAgendaCard(events, actions::navigateTo, Modifier.fillMaxSize()) } }
+        DashCard.CALENDAR -> state.nextEvents.takeIf { it.isNotEmpty() }?.let { events -> Card(modifier) { CalendarAgendaCard(events, actions::navigateTo, Modifier.fillMaxSize(), onClose = actions::hideCalendarCard) } }
         DashCard.NOTIFICATION -> state.history.firstOrNull()?.let { latest ->
             Card(modifier, onClick = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }) {
                 LatestNotification(latest, state.drivingRestricted)

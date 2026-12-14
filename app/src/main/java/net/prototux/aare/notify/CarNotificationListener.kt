@@ -177,6 +177,9 @@ class CarNotificationListener : NotificationListenerService() {
 
     fun readAloud(c: Conversation) = speak(c.spoken())
 
+    /** Speaks [text] on the phone's TTS engine, as the message reading does. [onDone] runs on the main thread when it ends. */
+    fun say(text: String, onDone: (() -> Unit)? = null) = speak(text, onDone)
+
     /** The newest guidance notification still showing, if any. */
     private fun refreshGuidance() {
         _guidance.value = runCatching { activeNotifications }.getOrNull().orEmpty()
@@ -292,23 +295,27 @@ class CarNotificationListener : NotificationListenerService() {
     private var utteranceSeq = 0
     /** [tts] finished starting: until then speak() would refuse an utterance, so they wait in [waitingSpeech]. */
     private var ttsReady = false
-    /** Text and utterance id asked for while [tts] is still starting. */
-    private val waitingSpeech = ArrayList<Pair<String, String>>()
+    /** Text, utterance id and a one-shot "finished" callback asked for while [tts] is still starting. */
+    private val waitingSpeech = ArrayList<Triple<String, String, (() -> Unit)?>>()
+    /** What to run when a queued utterance ends, by utterance id (the hands-free reply waits for it). */
+    private val speechDone = HashMap<String, () -> Unit>()
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private val utteranceListener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) = Unit
-        override fun onDone(utteranceId: String?) = utteranceDone()
+        override fun onDone(utteranceId: String?) = utteranceDone(utteranceId)
         @Suppress("DEPRECATION")
-        override fun onError(utteranceId: String?) = utteranceDone()
-        override fun onStop(utteranceId: String?, interrupted: Boolean) = utteranceDone()
+        override fun onError(utteranceId: String?) = utteranceDone(utteranceId)
+        override fun onStop(utteranceId: String?, interrupted: Boolean) = utteranceDone(utteranceId)
     }
 
-    private fun utteranceDone() {
-        synchronized(speechLock) {
+    private fun utteranceDone(utteranceId: String?) {
+        val done = synchronized(speechLock) {
             pendingUtterances = (pendingUtterances - 1).coerceAtLeast(0)
             if (pendingUtterances == 0) abandonSpeechFocus()
+            utteranceId?.let { speechDone.remove(it) }
         }
+        if (done != null) mainHandler.post(done)
     }
 
     /**
@@ -347,16 +354,17 @@ class CarNotificationListener : NotificationListenerService() {
     /**
      * Speaks with the assistant usage, so it reaches the car on the navigation-voice channel (which
      * already asks the car to duck, not pause, the music) rather than the media one, and takes
-     * transient "may duck" focus on the phone itself for the same reason.
+     * transient "may duck" focus on the phone itself for the same reason. [onDone] runs on the main
+     * thread once the utterance ends (or fails), for callers that listen right after speaking.
      */
-    private fun speak(text: String) {
+    private fun speak(text: String, onDone: (() -> Unit)? = null) {
         synchronized(speechLock) {
             requestSpeechFocus()
             pendingUtterances++
             val utteranceId = "aare-tts-${++utteranceSeq}"
             val t = tts
-            if (t != null && ttsReady) { say(t, text, utteranceId); return }
-            waitingSpeech += text to utteranceId
+            if (t != null && ttsReady) { say(t, text, utteranceId, onDone); return }
+            waitingSpeech += Triple(text, utteranceId, onDone)
             // The init callback is posted so it always runs after [tts] is assigned (TextToSpeech may
             // report a failed bind from inside its constructor) and after this lock is released.
             if (t == null) {
@@ -368,10 +376,11 @@ class CarNotificationListener : NotificationListenerService() {
     }
 
     /** Hands [text] to the engine; a refused utterance gets no listener callback, so it's done at once. */
-    private fun say(t: TextToSpeech, text: String, utteranceId: String) {
+    private fun say(t: TextToSpeech, text: String, utteranceId: String, onDone: (() -> Unit)? = null) {
+        if (onDone != null) speechDone[utteranceId] = onDone
         if (t.speak(text, TextToSpeech.QUEUE_ADD, Bundle(), utteranceId) != TextToSpeech.SUCCESS) {
             Log.w(TAG, "text-to-speech refused an utterance")
-            utteranceDone()
+            utteranceDone(utteranceId)
         }
     }
 
@@ -384,8 +393,9 @@ class CarNotificationListener : NotificationListenerService() {
                 Log.w(TAG, "no text-to-speech")
                 tts = null
                 t.shutdown()
-                repeat(waitingSpeech.size) { utteranceDone() }
+                val failed = waitingSpeech.toList()
                 waitingSpeech.clear()
+                failed.forEach { (_, id, done) -> utteranceDone(id); if (done != null) mainHandler.post(done) }
                 return
             }
             t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -393,7 +403,7 @@ class CarNotificationListener : NotificationListenerService() {
             t.language = Locale.getDefault()
             t.setOnUtteranceProgressListener(utteranceListener)
             ttsReady = true
-            waitingSpeech.forEach { (text, id) -> say(t, text, id) }
+            waitingSpeech.forEach { (text, id, done) -> say(t, text, id, done) }
             waitingSpeech.clear()
         }
     }
