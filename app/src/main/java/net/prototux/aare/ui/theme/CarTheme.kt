@@ -62,6 +62,8 @@ val LocalCarControlScale = staticCompositionLocalOf { 1f }
 
 /** The car screen's text-size setting: a font-scale multiplier on top of the car type scale. */
 enum class CarTextSize(val id: String, @StringRes val labelRes: Int, val fontScale: Float) {
+    SMALLEST("smallest", R.string.setup_choice_size_smallest, 0.7f),
+    SMALLER("smaller", R.string.setup_choice_size_smaller, 0.85f),
     DEFAULT("default", R.string.setup_choice_size_default, 1f),
     LARGER("larger", R.string.setup_choice_size_larger, 1.15f),
     LARGEST("largest", R.string.setup_choice_size_largest, 1.3f);
@@ -73,6 +75,8 @@ enum class CarTextSize(val id: String, @StringRes val labelRes: Int, val fontSca
 
 /** The car screen's control-size setting: a multiplier on [CarDimens], independent of text size. */
 enum class CarControlSize(val id: String, @StringRes val labelRes: Int, val scale: Float) {
+    SMALLEST("smallest", R.string.setup_choice_size_smallest, 0.7f),
+    SMALLER("smaller", R.string.setup_choice_size_smaller, 0.85f),
     DEFAULT("default", R.string.setup_choice_size_default, 1f),
     LARGER("larger", R.string.setup_choice_size_larger, 1.15f),
     LARGEST("largest", R.string.setup_choice_size_largest, 1.3f);
