@@ -1779,6 +1779,15 @@ encodes the car's video in software:
 - **In the settings backup**: a car-side workaround, not phone-specific or secret.
 - Costs more CPU and battery than the hardware encoder; it is a workaround for one kind of car,
   not a default.
+- **The codec config always goes before the first frame** (`video/CodecConfigGate`, one per encoder
+  instance, also for the cluster's encoder; follow-up to #553). An encoder that emits its config
+  buffer first is left alone: same calls, same order. For one that emits none (H.264 and H.265),
+  the gate supplies it from the parameter sets in front of a key frame's first slice, or else from
+  the encoder's output format (`csd-0`, `csd-1`), which also covers `videoHeadersOnce` and a first
+  frame that is not a key frame. With neither, the frame goes out as before and the log says so
+  once; later frames are still tried. **A config buffer that arrives after the gate supplied one**
+  is sent unless it is byte-identical to the supplied one (then it is skipped). VP9 and AV1 pass
+  through untouched.
 
 ## A session that ends late leaves the newer session's state
 
