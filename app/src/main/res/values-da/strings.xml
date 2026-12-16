@@ -122,6 +122,7 @@
     <string name="dash_card_map">Kort over området</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Næste kalenderbegivenhed</string>
+    <string name="dash_no_events">Ingen begivenheder</string>
     <string name="dash_card_notification">Seneste notifikation</string>
     <string name="dash_card_weather">Vejr</string>
     <string name="rail_widgets_title">Widgets på bar/proceslinje</string>

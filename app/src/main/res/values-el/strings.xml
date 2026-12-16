@@ -326,6 +326,7 @@
     <string name="dash_card_map">Χάρτης</string>
     <string name="dash_card_media">Μουσική</string>
     <string name="dash_card_calendar">Επόμενο συμβάν ημερολογίου</string>
+    <string name="dash_no_events">Δεν υπάρχουν συμβάντα</string>
     <string name="dash_card_notification">Τελευταία ειδοποίηση</string>
     <string name="dash_card_weather">Καιρός</string>
     <string name="dash_card_home">Αρχική</string>

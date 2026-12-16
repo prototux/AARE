@@ -326,6 +326,7 @@
     <string name="dash_card_map">Harita</string>
     <string name="dash_card_media">Müzik</string>
     <string name="dash_card_calendar">Sonraki takvim etkinliği</string>
+    <string name="dash_no_events">Etkinlik yok</string>
     <string name="dash_card_notification">Son bildirim</string>
     <string name="dash_card_weather">Hava durumu</string>
     <string name="dash_card_home">Ana ekran</string>

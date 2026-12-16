@@ -70,17 +70,25 @@ internal fun NextEvent.day(zone: TimeZone): CalendarDay = calendarDay(startMs, i
 /**
  * The events the calendar card shows, from the calendar's rows ([events], any order). One event
  * ([limit] 1, the card as it always was): the next timed one, an all-day one only when there is
- * none. More: an agenda in calendar order, day by day, a day's all-day events heading it, then by
- * start time. All-day events of a day already over are dropped: east of UTC, yesterday's one
- * still overlaps the query window until its UTC-midnight end. Pure, like [labelAgenda].
+ * none. With [weekAhead] (the card set to show always, which looks a week ahead), one event is
+ * the next timed one of the coming 12 hours, else the first day's that has one (its first timed
+ * one, an all-day one only when there is none), so a meeting next week doesn't hide today's
+ * all-day event. More: an agenda in calendar order, day by day, a day's all-day events heading
+ * it, then by start time. All-day events of a day already over are dropped: east of UTC,
+ * yesterday's one still overlaps the query window until its UTC-midnight end. Pure, like
+ * [labelAgenda].
  */
-fun selectAgenda(events: List<NextEvent>, limit: Int, nowMs: Long, zone: TimeZone): List<NextEvent> {
+fun selectAgenda(events: List<NextEvent>, limit: Int, nowMs: Long, zone: TimeZone, weekAhead: Boolean = false): List<NextEvent> {
     if (limit <= 0) return emptyList()
     val today = calendarDay(nowMs, zone)
     val ordered = events.filter { !it.allDay || it.day(zone) >= today }
         .sortedWith(compareBy<NextEvent>({ it.day(zone) }, { !it.allDay }, { it.startMs }))
-    return if (limit == 1) listOfNotNull(ordered.firstOrNull { !it.allDay } ?: ordered.firstOrNull())
-    else ordered.take(limit)
+    if (limit > 1) return ordered.take(limit)
+    if (!weekAhead) return listOfNotNull(ordered.firstOrNull { !it.allDay } ?: ordered.firstOrNull())
+    ordered.firstOrNull { !it.allDay && it.startMs <= nowMs + 12 * 3_600_000L }?.let { return listOf(it) }
+    val day = ordered.firstOrNull()?.day(zone) ?: return emptyList()
+    val first = ordered.filter { it.day(zone) == day }
+    return listOf(first.firstOrNull { !it.allDay } ?: first.first())
 }
 
 /**
@@ -145,13 +153,13 @@ object DashboardInfo {
     /**
      * The next [limit] events, ordered by [selectAgenda]; empty without the calendar permission or
      * [limit] <= 0. A single event still looks only 12 hours ahead, as before; asking
-     * for more widens the window to a week, so day labels like "tomorrow" have something to show.
-     * Blocking.
+     * for more, or [weekAhead] (the card set to show always), widens the window to a week, so day
+     * labels like "tomorrow" have something to show. Blocking.
      */
-    fun nextEvents(context: Context, limit: Int): List<NextEvent> {
+    fun nextEvents(context: Context, limit: Int, weekAhead: Boolean = false): List<NextEvent> {
         if (limit <= 0 || context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
         val now = System.currentTimeMillis()
-        val windowMs = if (limit <= 1) 12 * 3_600_000L else 7 * 24 * 3_600_000L
+        val windowMs = if (limit <= 1 && !weekAhead) 12 * 3_600_000L else 7 * 24 * 3_600_000L
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, now - 15 * 60_000)
             ContentUris.appendId(it, now + windowMs)
@@ -167,7 +175,7 @@ object DashboardInfo {
                 while (events.size < 500 && c.moveToNext()) {
                     events += NextEvent(c.getString(0).orEmpty().ifBlank { "Event" }, c.getLong(1), c.getInt(2) == 1, c.getString(3).orEmpty())
                 }
-                selectAgenda(events, limit, now, TimeZone.getDefault())
+                selectAgenda(events, limit, now, TimeZone.getDefault(), weekAhead)
             }
         }.getOrNull() ?: emptyList()
     }

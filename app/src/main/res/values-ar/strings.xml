@@ -120,6 +120,7 @@
     <string name="dash_card_map">الخريطة</string>
     <string name="dash_card_media">الموسيقى</string>
     <string name="dash_card_calendar">حدث التقويم التالي</string>
+    <string name="dash_no_events">لا توجد أحداث</string>
     <string name="dash_card_notification">آخر إشعار</string>
     <string name="dash_card_weather">الطقس</string>
     <string name="rail_widgets_title">عناصر الشريط/شريط المهام</string>

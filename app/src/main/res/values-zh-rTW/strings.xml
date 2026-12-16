@@ -326,6 +326,7 @@
     <string name="dash_card_map">地圖</string>
     <string name="dash_card_media">音樂</string>
     <string name="dash_card_calendar">下一個日曆活動</string>
+    <string name="dash_no_events">沒有活動</string>
     <string name="dash_card_notification">最新通知</string>
     <string name="dash_card_weather">天氣</string>
     <string name="dash_card_home">首頁</string>

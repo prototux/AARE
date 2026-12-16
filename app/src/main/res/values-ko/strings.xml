@@ -326,6 +326,7 @@
     <string name="dash_card_map">지도</string>
     <string name="dash_card_media">음악</string>
     <string name="dash_card_calendar">다음 캘린더 일정</string>
+    <string name="dash_no_events">일정 없음</string>
     <string name="dash_card_notification">최근 알림</string>
     <string name="dash_card_weather">날씨</string>
     <string name="dash_card_home">홈</string>

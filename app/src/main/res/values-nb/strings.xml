@@ -122,6 +122,7 @@
     <string name="dash_card_map">Kart</string>
     <string name="dash_card_media">Musikk</string>
     <string name="dash_card_calendar">Neste kalenderhendelse</string>
+    <string name="dash_no_events">Ingen hendelser</string>
     <string name="dash_card_notification">Siste varsel</string>
     <string name="dash_card_weather">Vær</string>
     <string name="rail_widgets_title">Moduler på stolpe/oppgavelinje</string>

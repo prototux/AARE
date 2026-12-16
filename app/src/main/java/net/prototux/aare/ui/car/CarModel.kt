@@ -146,6 +146,11 @@ class CarUiState {
     var weather by mutableStateOf<Weather?>(null)
     /** The next calendar events, earliest first (a setting decides how many), for the dashboard. */
     var nextEvents by mutableStateOf<List<NextEvent>>(emptyList())
+    /**
+     * With no [nextEvents], the first event of the coming week, for a calendar card a saved layout
+     * keeps on screen when empty (no "hide when empty"): it shows that instead of nothing.
+     */
+    var laterEvents by mutableStateOf<List<NextEvent>>(emptyList())
     /** The phone call ringing or on, if any. */
     var call by mutableStateOf<CarCall?>(null)
     /** The apps opened last, newest first (ids): the rail shows the recent ones. */

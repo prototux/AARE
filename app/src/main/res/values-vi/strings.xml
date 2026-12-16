@@ -122,6 +122,7 @@
     <string name="dash_card_map">Bản đồ</string>
     <string name="dash_card_media">Nhạc</string>
     <string name="dash_card_calendar">Sự kiện lịch tiếp theo</string>
+    <string name="dash_no_events">Không có sự kiện</string>
     <string name="dash_card_notification">Thông báo mới nhất</string>
     <string name="dash_card_weather">Thời tiết</string>
     <string name="rail_widgets_title">Tiện ích thanh công cụ/thanh tác vụ</string>
