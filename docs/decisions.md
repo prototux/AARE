@@ -1953,3 +1953,26 @@ for the knob's focus to land on, so a car driven by a knob could not use them. O
   focus or the pane cancels any touch still down.
 - Not driven in a car yet: built against the head unit's input reports, not tried on a car whose
   knob tilts.
+
+## Media: one app plays at a time; talking apps and the car's mic pause it only if chosen
+
+Three rules for what the phone plays while connected (`othersToPause` and `talkOver` in
+`media/DefaultMediaHub.kt`, `onMicStateChanged` in `car/CarSession.kt`):
+
+- **One app plays at a time, always.** When a media app (one with a media browser, the kind that can
+  be picked) starts playing, the others still playing are paused. Android's audio focus should do
+  this, but some OEMs keep apps' focus apart and some apps ignore transient losses, so two players
+  ended up mixed in the car. An app without a media browser starting doesn't count: it can't be
+  started again from AARE, so pausing the music for it for good would lose the music.
+- **An app talking pauses the music: opt-in, "Pause while an app talks", off by default.** An app
+  with a playing session but no media browser starting is "talking" (an app reading aloud, an
+  assistant answering, but also a video app or a navigation app with a session). The media apps
+  playing pause, and play again 2 s after it stops (a voice can drop its player between sentences).
+  If the talking went on for more than 5 minutes it was a video or the like, and the music stays
+  paused. A media app starting meanwhile drops the plan: the user chose what plays now. Off by
+  default because a video or navigation app with a session pauses the music too.
+- **A car app on the car's mic pauses the music: opt-in, "Pause while the car's mic listens", off
+  by default.** Not every car takes the audio for a voice session, so music played on under an
+  assistant listening. It plays on 3 s after the mic closes (an assistant's answer starts about
+  1.5 s after). Apart from "Pause while an app records", which is for the phone's own apps on the
+  phone's mic.

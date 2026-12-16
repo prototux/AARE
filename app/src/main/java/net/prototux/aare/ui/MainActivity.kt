@@ -648,6 +648,8 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var constantBitrate by remember { mutableStateOf(settings.constantBitrateVideo) }
     var resume by remember { mutableStateOf(settings.resumeMedia) }
     var pauseWhileRecording by remember { mutableStateOf(settings.pauseWhileRecording) }
+    var pauseForCarMic by remember { mutableStateOf(settings.pauseForCarMic) }
+    var pauseWhileAppTalks by remember { mutableStateOf(settings.pauseWhileAppTalks) }
     var callsOnSpeaker by remember { mutableStateOf(settings.callsOnPhoneSpeaker) }
     var resumeAfterCall by remember { mutableStateOf(settings.resumeAfterCall) }
     var callsToCar by remember { mutableStateOf(settings.callsToCar) }
@@ -681,6 +683,12 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
             Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
                 pauseWhileRecording = it; settings.pauseWhileRecording = it
+            }
+            Toggle(stringResource(R.string.setup_toggle_pause_for_car_mic_title), stringResource(R.string.setup_toggle_pause_for_car_mic_subtitle), pauseForCarMic) {
+                pauseForCarMic = it; settings.pauseForCarMic = it
+            }
+            Toggle(stringResource(R.string.setup_toggle_pause_while_app_talks_title), stringResource(R.string.setup_toggle_pause_while_app_talks_subtitle), pauseWhileAppTalks) {
+                pauseWhileAppTalks = it; settings.pauseWhileAppTalks = it
             }
             Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker) {
                 callsOnSpeaker = it; settings.callsOnPhoneSpeaker = it

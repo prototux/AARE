@@ -198,7 +198,8 @@ class CarSession(
     private val audioOuts = java.util.concurrent.ConcurrentHashMap<AudioStreamType, CarAudioOut>()
     private val micRouter = MicRouter({ mic }, { active ->
         if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active)
-        main.post { if (!closed) { carMicOpen = active; onMicStateChanged() } }
+        // Only with Settings.pauseForCarMic; read each time, so closing always clears it.
+        main.post { if (!closed) { carMicOpen = active && settings.pauseForCarMic; onMicStateChanged() } }
     })
     /** The car's mic for the phone's own apps (Settings.carMicForPhoneApps); null when off or the car has none. */
     private var phoneAppsMic: CarMicForApps? = null
@@ -510,7 +511,7 @@ class CarSession(
         }
     }
 
-    /** A car app has the car's mic (an assistant listening), main thread. */
+    /** A car app has the car's mic (an assistant listening) and Settings.pauseForCarMic is on, main thread. */
     private var carMicOpen = false
     /** A phone app records speech, as [recordings] last saw it (main thread). */
     private var phoneRecording = false
@@ -562,8 +563,8 @@ class CarSession(
     }
 
     /**
-     * A mic opened or closed: a car app on the car's mic (an assistant), or a phone app recording
-     * (when [Settings.pauseWhileRecording] is on). Not every car takes the audio for a voice
+     * A mic opened or closed: a car app on the car's mic (an assistant, when [Settings.pauseForCarMic]
+     * is on), or a phone app recording (when [Settings.pauseWhileRecording] is on). Not every car takes the audio for a voice
      * session, so the music pauses either way. The app's own pause takes a moment to reach the car
      * (its fade, then the capture's buffer), so the car's media sound fades out at once for
      * [HUSH_MS]: long enough for the pause to arrive, short enough not to cut an assistant's

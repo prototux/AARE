@@ -741,6 +741,22 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("pause_while_recording", false)
         set(v) = prefs.edit { putBoolean("pause_while_recording", v) }
 
+    /**
+     * Pause what plays while a car app has the car's mic (an assistant listening), and play it on
+     * once the mic stays closed. Off by default.
+     */
+    var pauseForCarMic: Boolean
+        get() = prefs.getBoolean("pause_for_car_mic", false)
+        set(v) = prefs.edit { putBoolean("pause_for_car_mic", v) }
+
+    /**
+     * Pause the music while an app without a media browser plays (an app reading aloud, an
+     * assistant answering), and play it again 2 s after it stops. Off by default.
+     */
+    var pauseWhileAppTalks: Boolean
+        get() = prefs.getBoolean("pause_while_app_talks", false)
+        set(v) = prefs.edit { putBoolean("pause_while_app_talks", v) }
+
     /** Show incoming messages as banners on the car screen. */
     var messageBanners: Boolean
         get() = prefs.getBoolean("message_banners", true)

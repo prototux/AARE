@@ -68,6 +68,9 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     override val playback: StateFlow<PlaybackInfo?> = _playback.asStateFlow()
 
+    // Before init: followSources reads it, and its first emission may come before init ends.
+    internal val settings = net.prototux.aare.Settings(this.context)
+
     init {
         discovery.start()
         tracker.start()
@@ -96,7 +99,8 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
                 DiagLog.add("media: ${target.packageName} was still playing under the new app, pausing it")
                 target.pause()
             }
-            val talk = talkOver(playing, wasPlaying, mediaApps, talkHeld)
+            // Opt-in (Settings.pauseWhileAppTalks): turned off, nothing is held and nothing plays again.
+            val talk = if (settings.pauseWhileAppTalks) talkOver(playing, wasPlaying, mediaApps, talkHeld) else TalkStep(emptyList(), emptySet())
             for (pauseKey in talk.pause) {
                 val target = playingNow.first { it.key == pauseKey }
                 DiagLog.add("media: an app started talking, pausing ${target.packageName} until it stops")
@@ -114,8 +118,8 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
                     resumeAfterTalk = null
                     val held = talkHeld
                     talkHeld = emptySet()
-                    // A long "talk" was a video or the like, not a voice: the music stays paused.
-                    if (android.os.SystemClock.elapsedRealtime() - talkSince > TALK_LONGEST_MS) return@launch
+                    // Turned off meanwhile, or a long "talk" (a video or the like, not a voice): the music stays paused.
+                    if (!settings.pauseWhileAppTalks || android.os.SystemClock.elapsedRealtime() - talkSince > TALK_LONGEST_MS) return@launch
                     for (pkg in held) {
                         val mine = latest.map { it.first }.filter { it.packageName == pkg }
                         if (mine.any { it.state.value.info?.playing == true }) continue
@@ -184,8 +188,6 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     @Composable
     override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
         MediaAppScreen(this, app, driving, modifier, onShowVideo)
-
-    internal val settings = net.prototux.aare.Settings(this.context)
 
     /** Bumped when a visualizer setting changes (from the phone too): read it to redraw with the new ones. */
     internal var visualSettings by mutableIntStateOf(0)
