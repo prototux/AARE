@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Warning
@@ -36,11 +37,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -127,11 +132,15 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
                 settings.forcedCaptureMethod = forced
             }
         }
+        // Screen capture is (or would be) the method, and Android still asks for it after each restart.
+        val consentTip = !othersWork && shown.any { it.method == CaptureMethod.PLAYBACK_CAPTURE } &&
+            remember(state.audioCapture) { !CaptureMethods.consentWithoutAsking(ctx) }
         Section(stringResource(R.string.audio_tried_title)) {
             for (e in shown) TriedRow(
                 e, report.connected, offerCapture = !othersWork, allowCapture = act.allowCapture,
                 onInfo = if (e.method == CaptureMethod.PLAYBACK_CAPTURE) act.captureInfo else null,
             )
+            if (consentTip) ConsentTip()
         }
         Folded(stringResource(if (report.active != null) R.string.audio_why_not_title else R.string.audio_what_needs_title)) {
             for (e in shown.filter { it.method != report.active }) WhyNotRow(e, act, offerCapture = !othersWork)
@@ -175,10 +184,57 @@ private fun PlaybackCaptureDetails(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.audio_playback_details_title)) },
-        text = { Text(stringResource(R.string.audio_playback_details), style = MaterialTheme.typography.bodyMedium) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.audio_playback_details), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.audio_playback_details_adb), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                ConsentCommand()
+            }
+        },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) } },
     )
 }
+
+/**
+ * The one adb command that lets Android give the screen-capture consent without asking (the
+ * PROJECT_MEDIA app-op), which AARE then takes back by itself after a restart. Shown while it isn't set.
+ */
+@Composable
+private fun ConsentTip() {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp))
+        .background(MaterialTheme.colorScheme.secondaryContainer).padding(12.dp), verticalAlignment = Alignment.Top) {
+        Icon(Icons.Rounded.Lightbulb, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.audio_consent_tip_title), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(stringResource(R.string.audio_consent_tip), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Spacer(Modifier.height(6.dp))
+            ConsentCommand()
+        }
+    }
+}
+
+/** [CONSENT_COMMAND], selectable, with a button that copies it. */
+@Composable
+private fun ConsentCommand() {
+    val ctx = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SelectionContainer(Modifier.weight(1f)) {
+            Text(CONSENT_COMMAND, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        TextButton(onClick = {
+            val clip = ctx.getSystemService(android.content.ClipboardManager::class.java)
+            clip?.setPrimaryClip(android.content.ClipData.newPlainText("adb", CONSENT_COMMAND))
+            Toast.makeText(ctx, R.string.audio_consent_tip_copied, Toast.LENGTH_SHORT).show()
+        }) { Text(stringResource(R.string.audio_consent_tip_copy)) }
+    }
+}
+
+private const val CONSENT_COMMAND = "adb shell appops set net.prototux.aare PROJECT_MEDIA allow"
 
 /** What you hear in the car: three plain answers, then the method in use. */
 @Composable
