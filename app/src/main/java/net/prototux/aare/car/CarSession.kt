@@ -604,6 +604,8 @@ class CarSession(
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
             notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
+                // The car took the sound itself (its own prompt after the call...): it's left to the car.
+                afterCall.cancel()
                 val playing = media.playback.value?.playing == true
                 pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
@@ -619,6 +621,8 @@ class CarSession(
             // voice: the car often hands the sound back by answering the prompt's own requests, and
             // the music would stay paused for the rest of the drive.
             state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN || state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY -> main.post {
+                // The car handed the sound back: no ask after the call (a later loss is a new pause).
+                afterCall.cancel()
                 if (pausedByCar || pausedForCall) {
                     val resume = pausedForCall || resumesAfterCarPause(notification.unsolicited, pausedForGuidance)
                     pausedByCar = false
@@ -650,12 +654,18 @@ class CarSession(
      */
     // Lazy: the listener type is Android 12+, and it is only used there.
     private val modeChanged by lazy { AudioManager.OnModeChangedListener { mode ->
+        afterCall.cancel()
         // Only what the car's loss paused: music merely playing on may have lost the car to its radio.
         if (closed || mode != AudioManager.MODE_NORMAL || audioFocus.mediaFocus || !(pausedForCall || pausedByCar)) return@OnModeChangedListener
         // The call may have begun just after the car's loss: what it paused plays on with the answer.
         pausedForCall = pausedForCall || pausedByCar
-        audioFocus.askAgainAfterCall()
+        afterCall.callEnded(vehicleOverride?.askAfterCallDelayMs ?: 0)
     } }
+
+    private val afterCall = AfterCallAsk({ r, ms -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) }) {
+        // modeChanged made it pausedForCall: anything else paused the music after the call.
+        if (!closed && !audioFocus.mediaFocus && pausedForCall) audioFocus.askAgainAfterCall()
+    }
 
     override fun onClosed(session: AapSession, reason: String, error: Throwable?) {
         closeError = error
@@ -1962,6 +1972,7 @@ class CarSession(
         settings.unregisterListener(phoneAppsMicSetting)
         phoneAppsMic?.stop(); phoneAppsMic = null
         // Throws when never added: a session that closed before it got that far, or with the setting off.
+        afterCall.cancel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(modeChanged) }
         micRouter.shutdown()
         // The captures closed with the session (above): the loop back's volume is as it was,
