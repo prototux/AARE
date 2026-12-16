@@ -1780,6 +1780,28 @@ encodes the car's video in software:
 - Costs more CPU and battery than the hardware encoder; it is a workaround for one kind of car,
   not a default.
 
+## The car always gets a codec config before the first frame
+
+The rule lives in `video/CodecConfigGate` (pure, `CodecConfigGateTest`), one per encoder instance,
+so the cluster's encoder gets it through `VideoEncoder` too. Follow-up to #553.
+
+- **An encoder that emits its config buffer first is left alone**: same calls, same order, same
+  thread.
+- **For one that emits none** (H.264 and H.265) the gate supplies it: from the parameter sets in
+  front of a key frame's first slice, or else from the encoder's output format (`csd-0`, `csd-1`),
+  which also covers `videoHeadersOnce` and a first frame that is not a key frame. The output
+  format's config is used only when it holds every parameter set with start codes; otherwise the
+  gate keeps looking at key frames.
+- **With neither**, the frame goes out as before and the log says so once; later key frames are
+  still tried. The frame itself is never changed.
+- **A config buffer that arrives after the gate supplied one** is sent unless it is byte-identical
+  to the supplied one. Every identical copy is skipped, not only the first, until the encoder
+  sends a different config; from then on all of them pass. The comparison is on bytes: the same
+  parameter sets with another start code length count as different and are sent, as before.
+- VP9 and AV1 pass through untouched.
+- The log lines go where the encoder's other lines go (`SessionAapLog`: logcat, and the in-app
+  log with the verbose protocol log on).
+
 ## A session that ends late leaves the newer session's state
 
 A car session's teardown runs a moment after the session is let go (after its goodbye to the car),
