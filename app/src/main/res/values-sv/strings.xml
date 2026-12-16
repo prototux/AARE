@@ -122,6 +122,7 @@
     <string name="dash_card_map">Karta</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Nästa kalenderhändelse</string>
+    <string name="dash_card_month">Den här månaden</string>
     <string name="dash_cards_hint_turns">Det första kortet får mest plats, det andra syns alltid och resten turas om: svep för att se dem.</string>
     <string name="dash_stack_previous">Föregående kort</string>
     <string name="dash_stack_next">Nästa kort</string>

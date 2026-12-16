@@ -341,6 +341,7 @@
     <string name="dash_card_map">Χάρτης</string>
     <string name="dash_card_media">Μουσική</string>
     <string name="dash_card_calendar">Επόμενο συμβάν ημερολογίου</string>
+    <string name="dash_card_month">Αυτός ο μήνας</string>
     <string name="dash_cards_hint_turns">Η πρώτη κάρτα παίρνει τον περισσότερο χώρο, η δεύτερη φαίνεται πάντα και οι υπόλοιπες εναλλάσσονται: σύρετε για να τις δείτε.</string>
     <string name="dash_stack_previous">Προηγούμενη κάρτα</string>
     <string name="dash_stack_next">Επόμενη κάρτα</string>

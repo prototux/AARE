@@ -598,7 +598,7 @@ internal fun Dashboard(
             DashCard.HOME.id -> !state.home.isEmpty
             DashCard.CAR.id -> obdReading
             DashCard.TRIP.id -> state.guiding()
-            DashCard.CLOCK.id, DashCard.PHONE.id -> true
+            DashCard.CLOCK.id, DashCard.PHONE.id, DashCard.MONTH.id -> true
             DashCard.SPEED.id -> car.speed != null
             DashCard.VEHICLE.id -> car.hasVehicleData()
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
@@ -783,6 +783,7 @@ private fun DashSlot(
         DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
         DashCard.QUEUE -> QueueCard(state, actions, modifier)
         DashCard.VISUALIZER -> VisualizerCard(state, actions, modifier)
+        DashCard.MONTH -> MonthCard(modifier)
     }
 }
 
