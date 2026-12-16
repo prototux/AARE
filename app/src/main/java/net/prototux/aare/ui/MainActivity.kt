@@ -1128,6 +1128,8 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
     var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
+    var appList by remember { mutableStateOf(settings.appListStyle) }
+    var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.appListLook)) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
@@ -1172,6 +1174,18 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             Spacer(Modifier.height(12.dp))
             Select(stringResource(R.string.setup_choice_bar), listOf(Settings.RAIL_AUTO to stringResource(R.string.setup_choice_bar_auto), Settings.RAIL_LEFT to stringResource(R.string.setup_choice_left), Settings.RAIL_RIGHT to stringResource(R.string.setup_choice_right), Settings.RAIL_BOTTOM to stringResource(R.string.setup_choice_bottom)), rail) {
                 rail = it; settings.railPosition = it
+            }
+            Spacer(Modifier.height(12.dp))
+            Choices(stringResource(R.string.app_list_style_title), listOf(net.prototux.aare.ui.car.AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), net.prototux.aare.ui.car.AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
+                appList = it; settings.appListStyle = it
+            }
+            Text(stringResource(R.string.app_list_style_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (appList == net.prototux.aare.ui.car.AppListStyle.LIST.id) {
+                Spacer(Modifier.height(12.dp))
+                net.prototux.aare.ui.car.AppListLookChoices(appLook, parts = true, { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) }) {
+                    appLook = it; settings.appListLook = it.id
+                }
+                Text(stringResource(R.string.app_list_look_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(12.dp))
             Choices(stringResource(R.string.setup_choice_status_items), listOf(Settings.CHROME_AUTO to stringResource(R.string.setup_choice_status_items_auto), Settings.CHROME_SHOW to stringResource(R.string.setup_choice_status_items_show), Settings.CHROME_HIDE to stringResource(R.string.setup_choice_status_items_hide)), chrome) {

@@ -2154,3 +2154,26 @@ that `isEncrypted()` (a system API, called by reflection; if it can't be called 
 dropped, and the log says so once): Android doesn't encrypt a link to a bonded LE device unless the device asks,
 so a device that copies the knob's address would otherwise get its keys through. The template
 firmware asks for encryption as the phone connects and sends nothing before. See `knob/`.
+
+## App list as a list, with looks (opt in)
+
+The app list can be a list instead of the grid (*Car screen > App list*), for cars driven with a
+knob: one app at a time is the chosen one, in a known place or with a mark that can't be missed, as
+in those cars' own menus. The grid stays the default and is drawn as before.
+
+- A look is three choices, *Position*, *Background* and *Selected app*, plus a color for the
+  background and one for the selected app (the accent color unless set). The ready-made looks are
+  combinations of them, so there is nothing a ready-made look can do that a custom one can't.
+- The looks borrow how car menus are *arranged*, not their icons, names or pictures: everything is
+  drawn in code, with the theme's and the accents' colors. None is named after a car brand.
+- One setting holds the look (`app_list_look`, "arc,glow,bar" or "arc,glow,bar,blue,red"), read part
+  by part: an id this version doesn't know falls back to the plain one's, so a newer version's
+  backup doesn't break the list.
+- Three ways to move: the list under a mark that stays (`AppWheel`), the mark over a list that stays
+  while the apps fit (`AppMenu`), and a ring that turns so that the chosen app is the one in front
+  (`AppOrbit`, nine apps on it at most, the rest waiting behind).
+- The lists aren't lazy: every app exists, so the knob goes round from the last to the first as on
+  other screens (`rotaryWrap`), and there are only a few dozen apps. On the dials only the drawing
+  follows the curve; the rows stay one under the other, or a tilt would go to the wrong one.
+- Opened by touch, the knob's first detent only takes the focus, on the first app, as on AARE's
+  other screens: focus can't be taken while the screen is in touch mode.

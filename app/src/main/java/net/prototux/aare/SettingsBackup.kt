@@ -102,6 +102,8 @@ object SettingsBackup {
         "last_nav" to Type.STRING,
         "last_media" to Type.STRING,
         "app_order" to Type.STRING,
+        "app_list_style" to Type.STRING,
+        "app_list_look" to Type.STRING,
         "hidden_apps" to Type.STRING_SET,
         "rail_apps" to Type.STRING,
         "compact_rail" to Type.BOOLEAN,
