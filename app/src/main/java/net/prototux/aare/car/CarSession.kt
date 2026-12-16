@@ -74,6 +74,8 @@ import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
+import net.prototux.aare.knob.BleKnob
+import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
@@ -450,6 +452,7 @@ class CarSession(
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
             drivingMode.start()
+            startBleKnob()
             locationSwitch.start(settings.locationOnInCar)
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
             if (settings.obdAdapter) net.prototux.aare.obdapp.ObdApp.attach(context)
@@ -1080,22 +1083,25 @@ class CarSession(
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
                 }
-                // Rotary controller: each detent moves focus to the next/previous element in layout
-                // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
-                // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
-                // A screen intercepting the knob (the video player waking hidden controls) gets it first.
-                // Only then does a turn hop through the main thread first: otherwise it goes straight to
-                // the display, so a quick turn then press keep their order.
-                for (r in report.relativeEvent.dataList) {
-                    val delta = r.delta
-                    if (runtime.screenInput == null) rotaryAsTabs(delta)
-                    else main.post {
-                        if (closed) return@post
-                        if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
-                    }
-                }
+                for (r in report.relativeEvent.dataList) rotate(r.delta)
             }
             if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
+        }
+    }
+
+    /**
+     * Rotary controller, the car's knob or a Bluetooth one: each detent moves focus to the
+     * next/previous element in layout order. Compose maps Tab to "focus next" and Shift+Tab to
+     * "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob). A screen
+     * intercepting the knob (the video player waking hidden controls) gets it first. Only then does
+     * a turn hop through the main thread first: otherwise it goes straight to the display, so a
+     * quick turn then press keep their order. Any thread.
+     */
+    private fun rotate(delta: Int) {
+        if (runtime.screenInput == null) rotaryAsTabs(delta)
+        else main.post {
+            if (closed) return@post
+            if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
         }
     }
 
@@ -1107,6 +1113,32 @@ class CarSession(
             display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
             display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
         }
+    }
+
+    /**
+     * The Bluetooth knob paired in the settings (Settings.bleKnobAddress), for head units without
+     * a knob of their own: its turns and keys go where the car's would.
+     */
+    private var bleKnob: BleKnob? = null
+    /** The session is running: a knob picked in the settings now connects at once (main thread). */
+    private var bleKnobWanted = false
+
+    private fun startBleKnob() {
+        bleKnobWanted = true
+        val address = settings.bleKnobAddress ?: return
+        bleKnob = BleKnob(context, address) { e ->
+            main.post {
+                if (closed) return@post
+                // Like the car's own knob: a turn makes tilts jump between areas, a tilt keeps turns in one.
+                when (e) {
+                    is KnobEvent.Rotate -> { net.prototux.aare.ui.car.CarFocusVisibility.rotary = true; rotate(e.steps) }
+                    is KnobEvent.Key -> {
+                        if (e.down && net.prototux.aare.ui.car.CarFocusVisibility.isTilt(e.code)) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
+                        keys.onKey(e.code, e.down, 0, false)
+                    }
+                }
+            }
+        }.also { it.start() }
     }
 
     /** HOME goes to the dashboard; held, it hands the screen back to the car. */
@@ -1124,6 +1156,12 @@ class CarSession(
         when (key) {
             "car_key_map" -> main.post { carKeyMap = settings.carKeyMap }
             "car_keys_seen" -> main.post { carKeysSeen = settings.carKeysSeen.keys }
+            // A knob picked or forgotten while projecting: connect to the new one now, not next session.
+            "ble_knob_address" -> main.post {
+                if (closed || !bleKnobWanted) return@post
+                bleKnob?.stop(); bleKnob = null
+                startBleKnob()
+            }
         }
     }
 
@@ -1886,6 +1924,7 @@ class CarSession(
         CaptureStatus.clear(owner = this)
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
+        bleKnob?.stop(); bleKnob = null
         settings.unregisterListener(carKeyPrefsListener)
         settings.unregisterListener(captureSettings)
         privilegedWatch?.close(); privilegedWatch = null
