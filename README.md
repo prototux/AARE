@@ -287,7 +287,7 @@ too, or stays touch-only with a reason in `CarScreenReachabilityCheckTest`'s all
 - [@l0rdg3x](https://github.com/l0rdg3x): head units on Google's receiver library, audio focus, pausing and resuming the music with the car, the home screen's music card, "Map always big", the desktop head unit's test options, the developer log and its privacy filter, and vehicles.json errors that say where without quoting it
 - [@akanshu-sapra](https://github.com/akanshu-sapra): the black screen on Android 8
 - [@filipeniquini](https://github.com/filipeniquini): navigation messages for protocol 1.5 head units, calls through the car on the VW Play, and the OBD2 adapter support with the Cockpit car app
-- [@jhahvhi](https://github.com/jhahvhi): the bar that vanished behind a full-screen map, the margin under the map card, the calendar card's week ahead, clock styles and custom cards on the dashboard, wireless fixes for screens that rename their Wi-Fi
+- [@jhahvhi](https://github.com/jhahvhi): the bar that vanished behind a full-screen map, the margin under the map card, the calendar card's week ahead, clock styles and custom cards on the dashboard, wireless fixes for screens that rename their Wi-Fi, the Bluetooth LE knob for touch-only screens (#460)
 - [@PCCV](https://github.com/PCCV): one frame per USB transfer, for head units that reset the link otherwise
 - [@Charlie284](https://github.com/Charlie284): the Xposed module that actually loads
 - [@nightlys](https://github.com/nightlys): touchscreen calibration, per head unit (#172)
