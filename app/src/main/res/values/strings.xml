@@ -126,6 +126,7 @@
     <string name="about_link_issues">Issues</string>
     <string name="about_link_discussions">Discussions</string>
     <string name="about_section_thanks_title">Thanks</string>
+    <string name="about_thanks_mvp">Most valuable contributors</string>
     <string name="about_thanks_security_review">Security review</string>
     <string name="about_thanks_code_and_docs">Code and docs</string>
     <string name="about_thanks_head_unit_reports">Head-unit reports</string>
