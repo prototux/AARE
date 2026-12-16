@@ -325,35 +325,6 @@ class VideoEncoder(
     }
 }
 
-/** Extract Annex-B SPS and PPS from a keyframe when the encoder emits no separate config. */
-internal fun h264ParameterSets(data: ByteArray, offset: Int, length: Int): ByteArray? {
-    val end = offset + length
-    fun startAt(i: Int): Int = when {
-        i + 3 < end && data[i] == 0.toByte() && data[i + 1] == 0.toByte() &&
-            data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte() -> 4
-        i + 2 < end && data[i] == 0.toByte() && data[i + 1] == 0.toByte() &&
-            data[i + 2] == 1.toByte() -> 3
-        else -> 0
-    }
-    val config = java.io.ByteArrayOutputStream()
-    var hasSps = false
-    var hasPps = false
-    var i = offset
-    while (i < end) {
-        val prefix = startAt(i)
-        if (prefix == 0 || i + prefix >= end) { i++; continue }
-        val type = data[i + prefix].toInt() and 0x1f
-        var next = i + prefix + 1
-        while (next < end && startAt(next) == 0) next++
-        if (type == 7 || type == 8) {
-            config.write(data, i, next - i)
-            if (type == 7) hasSps = true else hasPps = true
-        }
-        i = next
-    }
-    return if (hasSps && hasPps) config.toByteArray() else null
-}
-
 /** The lowest H.264 level whose macroblock rate (and frame size) covers the stream. */
 private fun h264LevelFor(w: Int, h: Int, fps: Int): Int {
     val frameMbs = ((w + 15) / 16) * ((h + 15) / 16)
