@@ -167,6 +167,12 @@ screen: several layouts per car, to switch between.
   in the layout editor on the car (Settings, *Personalize layout*) or on the phone (Car screen,
   Dashboard layout: Custom), which draws the car's screen to scale: resize by dragging a divider (or
   grabbing it with the knob and turning), swap, add and remove cards, *hide when empty* per card.
+- *Several cards in this place*, per slot, chosen on the phone (`DashNode.Leaf.more`): they show one
+  at a time, with a swipe and, if chosen, by themselves, like the automatic dashboard's cards taking
+  turns (the same `CardStack`). Cards with nothing to show are skipped; the slot is empty when all
+  are. The map never shares its slot: its surface would be torn down on every change. The first card
+  is saved where a slot's only card always was, so an older AARE shows that one.
+- A layout's gap and border go from 0; the theme's, the default, is a mark the slider sticks to.
 - Layouts are saved per head unit (`HeadUnitKey`: its name and screen size in dp), several per car,
   named, one of them active (`DashLayoutStore`, the `dashboard_layouts` setting, in the backup). A
   different car or a resized screen gets its own, or the automatic one.
@@ -221,7 +227,7 @@ screen: several layouts per car, to switch between.
 - *Cards without room take turns* (off by default, automatic dashboard only): the cards the screen
   has no room for share its last place, one at a time, with a swipe and, if chosen, by themselves
   every few seconds (*Change cards automatically*). The map never takes turns: its surface would be
-  torn down on every change. Saved layouts place every card themselves, so they don't need it.
+  torn down on every change. Saved layouts have their own, per slot (*Several cards in this place*).
 - Lines in the automatic card list part the big card, the small one above and those below, as on
   the usual three-place screen. Below, the first shown takes the place, the others show only in the
   place of a card with nothing to show, or take turns there with the setting on.

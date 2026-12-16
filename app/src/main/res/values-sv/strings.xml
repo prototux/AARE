@@ -131,6 +131,9 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Kort utan plats turas om</string>
     <string name="dash_take_turns_subtitle">På den sista platsen, ett i taget: svep för att se dem</string>
+    <string name="dash_layout_shared_title">Flera kort på den här platsen</string>
+    <string name="dash_layout_shared_hint">Ett i taget: svep för att se de andra</string>
+    <string name="dash_layout_shared_choose">Välj kort</string>
     <string name="dash_no_events">Inga händelser</string>
     <string name="faces_page_title">Klocka och egna kort</string>
     <string name="faces_section_own">Egna kort</string>

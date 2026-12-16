@@ -68,11 +68,18 @@ internal sealed interface DashNode {
         /** A line around the card: its colour (ARGB) and width ([borderDp], 0..[MAX_CARD_BORDER]); none without both. */
         val borderArgb: Int? = null,
         val borderDp: Int = 0,
+        /** The cards sharing the slot after [cardId], one shown at a time; set with [withCards], which keeps them valid. */
+        val more: List<String> = emptyList(),
+        /** Seconds before the cards sharing the slot change by themselves (0..[MAX_ROTATE_SECONDS]); 0: only with a swipe. */
+        val rotateSeconds: Int = 0,
     ) : DashNode {
         init {
             require(id.isNotBlank()) { "Leaf id must not be blank" }
             require(cardId.isNotBlank()) { "Leaf cardId must not be blank" }
         }
+
+        /** Every card of the slot, in order: [cardId], then those sharing its place. */
+        val cards: List<String> get() = if (more.isEmpty()) listOf(cardId) else listOf(cardId) + more
     }
 
     /** Two or more children arranged along [axis], sized proportionally by [weights] (> 0). */
@@ -704,16 +711,43 @@ internal fun removeLeaf(root: DashNode, leafId: String): DashNode {
     return normalizeTree(prune(root) ?: root)
 }
 
-/** Changes the card type displayed in [leafId], keeping its slot position, stable id, and flags. */
+/** Changes the card type displayed in [leafId] (the first, in a shared slot), keeping its slot position, stable id, and flags. */
 internal fun changeCard(root: DashNode, leafId: String, newCardId: String): DashNode {
     if (newCardId.isBlank()) return root
     if (root.findLeaf(leafId) == null) return root
     fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(cardId = newCardId) else node
+        is DashNode.Leaf -> if (node.id == leafId) node.withCards(listOf(newCardId) + node.more) else node
         is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
     }
     return rewrite(root)
 }
+
+/**
+ * The slot with [cards] in it, the first as its [DashNode.Leaf.cardId]: blanks and repeats are
+ * dropped, and with none left it stays as it is. The map never shares its slot (its surface would be
+ * torn down on every change): first, it has the slot alone; after another card, it's left out.
+ */
+internal fun DashNode.Leaf.withCards(cards: List<String>, rotateSeconds: Int = this.rotateSeconds): DashNode.Leaf {
+    val valid = cards.filter { it.isNotBlank() }.distinct()
+    val first = valid.firstOrNull() ?: return this
+    val more = if (first == DashCard.MAP.id) emptyList() else valid.drop(1).filter { it != DashCard.MAP.id }
+    return copy(cardId = first, more = more, rotateSeconds = if (more.isEmpty()) 0 else rotateSeconds.coerceIn(0, MAX_ROTATE_SECONDS))
+}
+
+/** Sets the cards sharing [leafId]'s slot and the seconds between them (see [withCards]). */
+internal fun setLeafCards(root: DashNode, leafId: String, cards: List<String>, rotateSeconds: Int): DashNode {
+    val current = root.findLeaf(leafId) ?: return root
+    val next = current.withCards(cards, rotateSeconds)
+    if (next == current) return root
+    fun rewrite(node: DashNode): DashNode = when (node) {
+        is DashNode.Leaf -> if (node.id == leafId) next else node
+        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
+    }
+    return rewrite(root)
+}
+
+/** Whether this slot shrinks to a strip, rather than closing up, when empty ([MINIMIZING_CARDS]): not one that's shared. */
+internal val DashNode.Leaf.shrinksWhenEmpty: Boolean get() = more.isEmpty() && cardId in MINIMIZING_CARDS
 
 /** Sets whether [leafId] collapses when it has nothing to show (neighbours take its space). */
 internal fun setHideWhenEmpty(root: DashNode, leafId: String, hideWhenEmpty: Boolean): DashNode {
@@ -872,6 +906,18 @@ internal const val DASH_CORNER_STEP = 2
 internal const val DASH_GAP_MAX = 32
 internal const val DASH_GAP_STEP = 2
 
+/** The longest the cards sharing a slot can wait to change by themselves, in seconds. */
+internal const val MAX_ROTATE_SECONDS = 600
+
+/**
+ * The gap or margin for a slider thumb at [dp], saved as null for the theme's ([themeDp]): near it
+ * the thumb sticks to it, elsewhere it goes by [DASH_GAP_STEP]. Less than a screen reader's step
+ * (a twentieth of the slider, 1.6 dp), so it doesn't hold that.
+ */
+internal fun snapSpacing(dp: Float, themeDp: Float = DEFAULT_GUTTER_DP): Int? =
+    if (abs(dp - themeDp) <= 1.5f) null
+    else (Math.round(dp / DASH_GAP_STEP) * DASH_GAP_STEP).coerceIn(0, DASH_GAP_MAX)
+
 /**
  * Where a layout's cards go in a [widthDp] x [heightDp] dashboard laid out with a [gutterDp] margin
  * all round: its own margin moves the cards by the difference ([inset], negative to reach further
@@ -922,7 +968,7 @@ internal fun nextUniqueLeafId(base: String, usedIds: Set<String>, preferred: Str
  *
  * With [EmptyCardPolicy.COLLAPSE] (default), all empty cards are dropped and their siblings take
  * the space. With [EmptyCardPolicy.PER_CARD], only empty cards flagged [DashNode.Leaf.hideWhenEmpty]
- * collapse, while unflagged cards keep their slot. In both modes, at least the first leaf stays if
+ * collapse, while unflagged cards keep their slot. A shared slot is empty when all its cards are. In both modes, at least the first leaf stays if
  * every card would collapse so the screen is never blank. Pass [EmptyCardPolicy.KEEP] in edit mode.
  */
 internal fun resolveEmptyCards(
@@ -934,8 +980,8 @@ internal fun resolveEmptyCards(
     fun filter(node: DashNode): DashNode? = when (node) {
         is DashNode.Leaf -> {
             val keep = when (policy) {
-                EmptyCardPolicy.COLLAPSE -> hasContent(node.cardId)
-                EmptyCardPolicy.PER_CARD -> !node.hideWhenEmpty || hasContent(node.cardId)
+                EmptyCardPolicy.COLLAPSE -> node.cards.any(hasContent)
+                EmptyCardPolicy.PER_CARD -> !node.hideWhenEmpty || node.cards.any(hasContent)
                 EmptyCardPolicy.KEEP -> true
             }
             if (keep) node else null

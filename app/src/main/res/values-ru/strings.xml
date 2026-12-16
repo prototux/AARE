@@ -131,6 +131,9 @@
     <string name="dash_rotate_seconds">%1$d с</string>
     <string name="dash_take_turns_title">Карточки без места сменяют друг друга</string>
     <string name="dash_take_turns_subtitle">На последнем месте, по одной: проведите, чтобы увидеть их</string>
+    <string name="dash_layout_shared_title">Несколько карточек на этом месте</string>
+    <string name="dash_layout_shared_hint">По одной: проведите, чтобы увидеть остальные</string>
+    <string name="dash_layout_shared_choose">Выбрать карточки</string>
     <string name="dash_no_events">Нет событий</string>
     <string name="faces_page_title">Часы и свои карточки</string>
     <string name="faces_section_own">Свои карточки</string>

@@ -350,6 +350,9 @@
     <string name="dash_rotate_seconds">%1$d 秒</string>
     <string name="dash_take_turns_title">放不下的卡片輪流顯示</string>
     <string name="dash_take_turns_subtitle">在最後一格，一次一張：滑動即可查看</string>
+    <string name="dash_layout_shared_title">這一格放多張卡片</string>
+    <string name="dash_layout_shared_hint">一次一張：滑動即可查看其他卡片</string>
+    <string name="dash_layout_shared_choose">選擇卡片</string>
     <string name="dash_no_events">沒有活動</string>
     <string name="faces_page_title">時鐘與自訂卡片</string>
     <string name="faces_section_own">自訂卡片</string>
