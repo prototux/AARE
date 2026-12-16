@@ -1134,7 +1134,10 @@ internal fun filterLauncherApps(apps: List<CarAppEntry>, query: String): List<Ca
     if (query.isBlank()) apps else apps.filter { it.label.contains(query, ignoreCase = true) }
 
 @Composable
-internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier) {
+internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier) = AppListBackdrop(state, modifier) { LauncherContent(state, actions, it) }
+
+@Composable
+private fun LauncherContent(state: CarUiState, actions: CarActions, modifier: Modifier) {
     var query by remember { mutableStateOf("") }
     var keyboardWanted by remember { mutableStateOf(false) }
     val keyboard = keyboardWanted && !state.drivingRestricted
@@ -1142,6 +1145,16 @@ internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier
     // starting mid-search hides it, but the typed filter stays so results don't jump as it closes.
     LaunchedEffect(state.drivingRestricted) { if (state.drivingRestricted) keyboardWanted = false }
     val apps = filterLauncherApps(state.launcherApps, query)
+    // The list has the whole screen, and the search a button in its corner until it's used.
+    if (state.appListStyle == AppListStyle.LIST && query.isEmpty() && !keyboard) {
+        Box(modifier) {
+            AppList(apps, state.appListLook, actions::openApp)
+            if (!state.drivingRestricted) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                RoundIcon(Icons.Rounded.Search, stringResource(R.string.launcher_search_hint), filled = false) { keyboardWanted = true }
+            }
+        }
+        return
+    }
     Column(modifier) {
         CarTextField(
             value = query,
@@ -1162,6 +1175,10 @@ internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier
                 }
             }
             CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search)
+        }
+        if (state.appListStyle == AppListStyle.LIST) {
+            AppList(apps, state.appListLook, actions::openApp, Modifier.weight(1f))
+            return@Column
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),

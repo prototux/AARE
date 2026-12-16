@@ -76,6 +76,8 @@ internal fun CarSettingsScreen(
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
     var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
+    var appList by remember { mutableStateOf(settings.appListStyle) }
+    var appLook by remember { mutableStateOf(AppListLook.parse(settings.appListLook)) }
     var rotate by remember { mutableStateOf(settings.dashboardRotateSeconds) }
     // The user's cards, listed by their names (read by the car's runtime already).
     val own by FaceStore.own.collectAsState()
@@ -113,6 +115,16 @@ internal fun CarSettingsScreen(
                 onChange = { t, l -> themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l },
                 onAccent = { accent = it; settings.carAccent = it },
             )
+        }
+        item {
+            Choice(stringResource(R.string.app_list_style_title), listOf(AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
+                appList = it; settings.appListStyle = it
+            }
+        }
+        if (appList == AppListStyle.LIST.id) item {
+            AppListLookChoices(appLook, parts = false, { title, options, selected, onSelect -> CarSelect(title, options, selected, ::styleSwatch, onSelect) }) {
+                appLook = it; settings.appListLook = it.id
+            }
         }
         item { SwitchRow(stringResource(R.string.setup_switch_dark_bar), darkBar) { darkBar = it; settings.darkBar = it } }
         item { SwitchRow(stringResource(R.string.setup_switch_hide_bar), hideBar) { hideBar = it; settings.hideBar = it } }

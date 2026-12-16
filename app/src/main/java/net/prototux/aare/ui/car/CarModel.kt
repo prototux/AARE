@@ -191,6 +191,10 @@ class CarUiState {
     var compactRail by mutableStateOf(false)
     /** The space between the rail's apps in dp (a setting; null = the standard one, [railGapDp]). */
     var railSpacing by mutableStateOf<Int?>(null)
+    /** How the app list shows the apps (a setting). */
+    var appListStyle by mutableStateOf(AppListStyle.GRID)
+    /** Its look as a list (a setting). */
+    var appListLook by mutableStateOf(AppListLook.PLAIN)
     /** The dashboard's cards, in order (a setting). */
     var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */

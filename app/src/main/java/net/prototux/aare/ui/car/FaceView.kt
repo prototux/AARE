@@ -124,7 +124,7 @@ internal fun slotHasBackground(): Boolean = LocalCardColor.current != null || Lo
 
 /** The time, ticking only as often as it shows: every second, or on the minute. */
 @Composable
-private fun rememberNow(seconds: Boolean): Long {
+internal fun rememberNow(seconds: Boolean): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(seconds) {
         val step = if (seconds) 1_000L else 60_000L
