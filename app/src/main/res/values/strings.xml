@@ -351,6 +351,8 @@
     <string name="car_split_open_beside">Open beside the current app</string>
     <string name="setup_choice_text_size">Text size</string>
     <string name="setup_choice_control_size">Control size</string>
+    <string name="setup_choice_size_smallest">Smallest</string>
+    <string name="setup_choice_size_smaller">Smaller</string>
     <string name="setup_choice_size_default">Default</string>
     <string name="setup_choice_size_larger">Larger</string>
     <string name="setup_choice_size_largest">Largest</string>
