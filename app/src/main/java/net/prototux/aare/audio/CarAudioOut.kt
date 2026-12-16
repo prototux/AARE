@@ -37,6 +37,11 @@ class CarAudioOut(
      * for a while instead of cutting (see [onCongested]). Off for USB, prompts and AARE's player.
      */
     private val holdThroughStalls: Boolean = false,
+    /**
+     * Fade the sound out now (media only): a mic opened, and the app's own pause takes a moment to
+     * reach the car. Fades back in when it turns false.
+     */
+    private val hushed: () -> Boolean = { false },
 ) {
     /** How a capture ended by itself. */
     enum class Ended {
@@ -151,6 +156,9 @@ class CarAudioOut(
         var died = false
         // Build up a lead before feeding the car (again): see PRIME_MS.
         var priming = true
+        // Gain of the hush fade (see [hushed]): 1 plays the sound as it is.
+        var gain = 1f
+        val fadeStep = 1f / (rate * FADE_MS / 1000f)
         fun queue(ts: Long) {
             queued.addLast(buf.copyOf() to ts)
             while (queued.size > queueLimit) queued.removeFirst()
@@ -171,6 +179,8 @@ class CarAudioOut(
                     got += n
                 }
                 if (got < chunk) continue
+                // Before the silence check: hushed sound counts as quiet, and closes the stream like a pause.
+                if (!guidance) gain = fade(buf, 10, chunk, channels, gain, if (hushed()) 0f else 1f, fadeStep)
                 noteAckMode()
                 val now = clock()
                 if (!isSilent(buf, 10, chunk)) lastSound = now
@@ -339,6 +349,30 @@ class CarAudioOut(
          * (3840 bytes at 48 kHz stereo, 640 for 16 kHz prompts).
          */
         fun chunkBytes(rate: Int, channels: Int): Int = (if (rate == 44_100 || rate == 48_000) 2048 else 1024) * channels * 2
+
+        /** How long the hush fade takes, either way. */
+        const val FADE_MS = 150
+
+        /**
+         * Scales the 16-bit samples in [b] by a gain moving from [gain] towards [target] by [step]
+         * per frame; returns the gain reached. Leaves them untouched at full gain.
+         */
+        fun fade(b: ByteArray, off: Int, len: Int, channels: Int, gain: Float, target: Float, step: Float): Float {
+            if (gain == 1f && target == 1f) return gain
+            var g = gain
+            var i = off
+            val end = off + len
+            while (i + 2 * channels <= end) {
+                g = if (g < target) minOf(target, g + step) else maxOf(target, g - step)
+                repeat(channels) {
+                    val v = (((b[i + 1].toInt() shl 8) or (b[i].toInt() and 0xff)) * g).toInt()
+                    b[i] = v.toByte()
+                    b[i + 1] = (v shr 8).toByte()
+                    i += 2
+                }
+            }
+            return g
+        }
 
         /** Digital silence or noise floor (captures deliver zeros when nothing plays). */
         fun isSilent(b: ByteArray, off: Int, len: Int): Boolean {
