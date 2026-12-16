@@ -17,6 +17,11 @@ link to a paired device by itself, only when the device asks, so AARE checks. A 
 Android's Bluetooth settings, or whose own pairing data was erased, is paired again with *Pair*
 under its name (or by accepting Android's pairing request, which the knob asks for).
 
+Pairing uses "Just Works", as a knob has no screen to show a code: it protects the link from
+anyone listening later, but not from someone actively in the middle at the moment you pair. Pair
+the knob somewhere quiet (at home rather than in a car park), and pair again if Android ever asks
+for it out of the blue.
+
 The knob talks to AARE, not to Android, so it doesn't type into apps on the phone.
 
 ## Protocol, version 1

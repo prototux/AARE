@@ -161,8 +161,15 @@ internal class BleKnob(context: Context, private val address: String, private va
             if (d.uuid != KnobProtocol.CCCD) return
             val ok = gattStatus == BluetoothGatt.GATT_SUCCESS
             // "Connected" in the settings only for a knob whose events go through (deliver).
-            status.value = ok && g.device.bondState == BluetoothDevice.BOND_BONDED && linkEncrypted(g.device) == true
-            DiagLog.add(if (ok) "knob: ready" else "knob: couldn't turn its notifications on (status $gattStatus)")
+            val usable = ok && g.device.bondState == BluetoothDevice.BOND_BONDED && linkEncrypted(g.device) == true
+            status.value = usable
+            // Ready, but not yet usable: the link may still get encrypted (the knob asks), and
+            // deliver() says it if its events are dropped.
+            DiagLog.add(when {
+                !ok -> "knob: couldn't turn its notifications on (status $gattStatus)"
+                usable -> "knob: ready"
+                else -> "knob: ready, but its link isn't encrypted with a paired knob yet: its events are dropped until it is"
+            })
         }
 
         // Android 13+ calls this one only; earlier versions call the deprecated one below.
