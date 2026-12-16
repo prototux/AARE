@@ -1585,6 +1585,10 @@ class CarSession(
                         DiagLog.add("car video: ${if (CarPlayerAudio.active) "not playing" else "closed"}, the capture has the media channel")
                         startAudio(ch)
                     }
+                    // Unmuted unless the capture came back: it may not (car audio off, no consent),
+                    // and the phone would stay muted with nothing in the car. After startAudio, so a
+                    // capture back at once keeps the phone muted without a moment's unmute.
+                    updatePhoneMute()
                 }
             }
         }
@@ -1604,6 +1608,7 @@ class CarSession(
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false
+                    updatePhoneMute()
                     DiagLog.add("car video: the player's sound stream stopped")
                 }
             }
