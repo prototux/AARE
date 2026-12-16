@@ -74,6 +74,8 @@ import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
+import net.prototux.aare.knob.BleKnob
+import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
@@ -87,6 +89,7 @@ import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.audio.CaptureRecovery
+import net.prototux.aare.audio.CaptureReplan
 import net.prototux.aare.audio.CaptureRestartLimiter
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CarAudioOut
@@ -230,6 +233,7 @@ class CarSession(
         }
         runtime.start()
         settings.registerListener(carKeyPrefsListener)
+        watchCaptureMeans()
         listener.onStatus(this, context.getString(R.string.notif_status_connecting_to, transport.name))
     }
 
@@ -448,6 +452,7 @@ class CarSession(
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
             drivingMode.start()
+            startBleKnob()
             locationSwitch.start(settings.locationOnInCar)
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
             if (settings.obdAdapter) net.prototux.aare.obdapp.ObdApp.attach(context)
@@ -688,9 +693,9 @@ class CarSession(
                 try {
                     startProjection(config, rightHandDrive)
                     startFocusAsk?.videoStarted(SystemClock.uptimeMillis())
-                    videoFocusAsks = 0
+                    videoWatch.onVideoStart()
                     main.removeCallbacks(videoFocusCheck)
-                    main.postDelayed(videoFocusCheck, VIDEO_FOCUS_RETRY_MS)
+                    main.postDelayed(videoFocusCheck, videoWatch.focusRetryMs)
                 } catch (e: Exception) {
                     // Never crash the app over one car: end this session and say why.
                     Log.e(TAG, "can't start the projection", e)
@@ -706,7 +711,7 @@ class CarSession(
                 if (projected) logNextKeyFrame = true
                 encoder?.setSuspended(!projected)
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
-                lastFrameMs = SystemClock.elapsedRealtime()
+                videoWatch.frameAt(SystemClock.elapsedRealtime())
                 if (projected) {
                     startFocusAsk?.stop()
                     main.removeCallbacks(startFocusCheck)
@@ -719,6 +724,13 @@ class CarSession(
 
         override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {
             DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} ${mode.name.removePrefix("VIDEO_FOCUS_")}")
+            // The car shows the projection after all: the "hasn't shown AARE" status goes. Only the car's
+            // own message counts, not the start a quirk makes without an answer (startVideoOnFocus).
+            if (mode == VideoFocusMode.VIDEO_FOCUS_PROJECTED) main.post {
+                if (closed || !notShownNotice) return@post
+                notShownNotice = false
+                listener.onStatus(this@CarSession, context.getString(R.string.notif_status_projecting_to, headUnitName))
+            }
             // Its own screen, answering us before the projection was ever shown (askProjectionSeconds):
             // ask again until it hands it over. Not when the car itself asks for its own screen.
             if (mode == VideoFocusMode.VIDEO_FOCUS_NATIVE && !asked) main.post {
@@ -877,7 +889,7 @@ class CarSession(
             }
             override fun onFrame(data: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean) {
                 frames++
-                lastFrameMs = SystemClock.elapsedRealtime()
+                videoWatch.frameAt(SystemClock.elapsedRealtime())
                 if (frames == 1 || keyFrame && (frames < 100 || logNextKeyFrame) || frames % 600 == 0) {
                     // In the verbose log: whether frames flow, and whether the car had given focus (a black screen).
                     if (keyFrame) logNextKeyFrame = false
@@ -923,9 +935,9 @@ class CarSession(
         }
         display = pd
         pd.show()
-        lastFrameMs = SystemClock.elapsedRealtime()
+        videoWatch.frameAt(SystemClock.elapsedRealtime())
         main.removeCallbacks(stallCheck)
-        main.postDelayed(stallCheck, STALL_CHECK_MS)
+        main.postDelayed(stallCheck, videoWatch.stallCheckMs)
         // A restarted stream (encoder error, new layout) while the car shows it.
         if (ch.focused) startVideoReports()
     }
@@ -933,29 +945,25 @@ class CarSession(
     /** An encoder that fails again and again ends the session rather than restart forever. */
     private val encoderRestarts = RestartLimiter(MAX_RESTARTS, RESTART_WINDOW_MS)
 
-    /** When the encoder last produced a frame (elapsedRealtime), for [stallCheck]. */
-    @Volatile private var lastFrameMs = 0L
-    private var stalled = false
+    /** When to ask the car again for the video focus, and when to redraw a quiet screen (elapsedRealtime). */
+    private val videoWatch = VideoWatch()
 
     /**
      * Keeps frames coming on a still car screen. The encoder is asked to repeat the last frame
      * (KEY_REPEAT_PREVIOUS_FRAME_AFTER), but some encoders stop producing anything once the
      * picture doesn't change, and a head unit that gets no frames shows black. While the car shows
-     * AARE's screen and nothing came out for [STALL_MS], the screen is redrawn, which gives the
-     * encoder a new buffer. Main thread; runs while there is a projection.
+     * AARE's screen and nothing came out for a second ([VideoWatch]), the screen is redrawn, which
+     * gives the encoder a new buffer. Main thread; runs while there is a projection.
      */
     private val stallCheck = object : Runnable {
         override fun run() {
             if (closed || display == null) return
-            val quiet = SystemClock.elapsedRealtime() - lastFrameMs
-            if (video?.focused == true && quiet > STALL_MS) {
-                if (!stalled) DiagLog.add("video: no frame from the encoder for $quiet ms; redrawing the car screen")
-                stalled = true
+            val action = videoWatch.onStallTick(SystemClock.elapsedRealtime(), focused = video?.focused == true)
+            if (action is VideoWatch.StallAction.Redraw) {
+                action.line?.let { DiagLog.add(it) }
                 display?.invalidate()
-            } else if (quiet <= STALL_MS) {
-                stalled = false
             }
-            main.postDelayed(this, STALL_CHECK_MS)
+            main.postDelayed(this, videoWatch.stallCheckMs)
         }
     }
 
@@ -1075,22 +1083,25 @@ class CarSession(
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
                 }
-                // Rotary controller: each detent moves focus to the next/previous element in layout
-                // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
-                // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
-                // A screen intercepting the knob (the video player waking hidden controls) gets it first.
-                // Only then does a turn hop through the main thread first: otherwise it goes straight to
-                // the display, so a quick turn then press keep their order.
-                for (r in report.relativeEvent.dataList) {
-                    val delta = r.delta
-                    if (runtime.screenInput == null) rotaryAsTabs(delta)
-                    else main.post {
-                        if (closed) return@post
-                        if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
-                    }
-                }
+                for (r in report.relativeEvent.dataList) rotate(r.delta)
             }
             if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
+        }
+    }
+
+    /**
+     * Rotary controller, the car's knob or a Bluetooth one: each detent moves focus to the
+     * next/previous element in layout order. Compose maps Tab to "focus next" and Shift+Tab to
+     * "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob). A screen
+     * intercepting the knob (the video player waking hidden controls) gets it first. Only then does
+     * a turn hop through the main thread first: otherwise it goes straight to the display, so a
+     * quick turn then press keep their order. Any thread.
+     */
+    private fun rotate(delta: Int) {
+        if (runtime.screenInput == null) rotaryAsTabs(delta)
+        else main.post {
+            if (closed) return@post
+            if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
         }
     }
 
@@ -1102,6 +1113,32 @@ class CarSession(
             display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
             display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
         }
+    }
+
+    /**
+     * The Bluetooth knob paired in the settings (Settings.bleKnobAddress), for head units without
+     * a knob of their own: its turns and keys go where the car's would.
+     */
+    private var bleKnob: BleKnob? = null
+    /** The session is running: a knob picked in the settings now connects at once (main thread). */
+    private var bleKnobWanted = false
+
+    private fun startBleKnob() {
+        bleKnobWanted = true
+        val address = settings.bleKnobAddress ?: return
+        bleKnob = BleKnob(context, address) { e ->
+            main.post {
+                if (closed) return@post
+                // Like the car's own knob: a turn makes tilts jump between areas, a tilt keeps turns in one.
+                when (e) {
+                    is KnobEvent.Rotate -> { net.prototux.aare.ui.car.CarFocusVisibility.rotary = true; rotate(e.steps) }
+                    is KnobEvent.Key -> {
+                        if (e.down && net.prototux.aare.ui.car.CarFocusVisibility.isTilt(e.code)) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
+                        keys.onKey(e.code, e.down, 0, false)
+                    }
+                }
+            }
+        }.also { it.start() }
     }
 
     /** HOME goes to the dashboard; held, it hands the screen back to the car. */
@@ -1119,6 +1156,12 @@ class CarSession(
         when (key) {
             "car_key_map" -> main.post { carKeyMap = settings.carKeyMap }
             "car_keys_seen" -> main.post { carKeysSeen = settings.carKeysSeen.keys }
+            // A knob picked or forgotten while projecting: connect to the new one now, not next session.
+            "ble_knob_address" -> main.post {
+                if (closed || !bleKnobWanted) return@post
+                bleKnob?.stop(); bleKnob = null
+                startBleKnob()
+            }
         }
     }
 
@@ -1334,6 +1377,7 @@ class CarSession(
      * with what's best now, instead of staying silent until the next connection.
      */
     fun onCaptureConsentChanged() = main.post {
+        consentSeen()
         if (closed || !settings.carAudio) return@post
         failedCapture -= CaptureMethod.PLAYBACK_CAPTURE
         // A screen capture that ended with its consent starts here, not a second time after its delay
@@ -1354,6 +1398,51 @@ class CarSession(
             startAudio(ch)
         }
         updatePhoneMute()
+    }
+
+    /** What the phone offered, and the forced method, when [replanAudio] last looked (main thread). */
+    private var replanSeen: Pair<CaptureOrder.Env, CaptureMethod?>? = null
+    private var privilegedWatch: AutoCloseable? = null
+    private val captureSettings = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Settings.CAR_AUDIO_KEY || key == Settings.CAPTURE_METHOD_KEY) main.post { replanAudio() }
+    }
+
+    /** [onCaptureConsentChanged] plans with the consent itself: [replanAudio] mustn't take it for news later, and try a failed screen capture again. */
+    private fun consentSeen() {
+        if (closed) return
+        replanSeen = replanSeen?.let { (env, forced) -> env.copy(playbackCapture = CaptureMethods.env(context, projection() != null).playbackCapture) to forced }
+    }
+
+    /**
+     * What can start a silent car's capture during the drive, besides [onCaptureConsentChanged]:
+     * Shizuku starting or allowing AARE, root granted, and the car audio settings. Events only, no timer.
+     */
+    private fun watchCaptureMeans() {
+        settings.registerListener(captureSettings)
+        privilegedWatch = Privileged.watch(context)
+        // Posted, never inline: startAudio reads the state itself, and a change it finds must not start a second capture inside it.
+        scope.launch { Privileged.state.collect { main.post { replanAudio() } } }
+    }
+
+    /** Starts the capture on a silent media channel when [CaptureReplan] says what changed allows it (main thread). */
+    private fun replanAudio() {
+        if (closed) return
+        val media = mediaChannel
+        val now = CaptureMethods.env(context, projection() != null) to settings.forcedCaptureMethod
+        val before = replanSeen ?: now
+        replanSeen = now
+        // A stream of the video player that failed is left silent, and a split method's restart starts the other channel again.
+        val nothingPlaying = media?.config != null && awaitsStart(media) && !CarPlayerAudio.wantsChannel &&
+            pendingRestarts.values.none { it.both || media in it.channels }
+        val replan = CaptureReplan.decide(closed, nothingPlaying, before.first, now.first, settings.carAudio, before.second, now.second, failedCapture)
+        failedCapture -= replan.clear
+        if (!replan.plan || media == null) return
+        DiagLog.add("car audio: ${replan.what}, starting the capture")
+        startAudio(media)
+        // A split method took the music: navigation voice goes to its own channel, as at connection.
+        if (audioMethods[media.streamType] !in CaptureOrder.POLICY) return
+        readyAudio.firstOrNull { g -> g.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE && mayCapture(g) && audioMethods[g.streamType] == null &&
+            pendingRestarts.values.none { g in it.channels } }?.let(::startAudio)
     }
 
     /**
@@ -1658,20 +1747,28 @@ class CarSession(
     // switches to the car's own screen and back: ask again a few times while it has said nothing.
     // With vehicles.json startVideoOnFocus, the stream then starts anyway, as the car may be waiting
     // for video before it answers (from filipeniquini's VW Play fix, #162).
-    private var videoFocusAsks = 0
+    /** The phone's status says the car hasn't shown AARE (the focus asks went unanswered); main thread. */
+    private var notShownNotice = false
+
     private val videoFocusCheck = object : Runnable {
         override fun run() {
             val ch = video ?: return
-            if (closed || ch.focusHeard) return
-            if (videoFocusAsks >= VIDEO_FOCUS_RETRIES) {
-                DiagLog.add(if (ch.assumeProjectedIfUnanswered()) "video focus: the car never answered, starting the video anyway"
-                    else "video focus: the car never answered")
-                return
+            if (closed) return
+            when (val action = videoWatch.onFocusTick(ch.focusHeard)) {
+                is VideoWatch.FocusAction.None -> Unit
+                is VideoWatch.FocusAction.GaveUp -> {
+                    DiagLog.add(action.line(startedAnyway = ch.assumeProjectedIfUnanswered()))
+                    // Say what helps on the phone: such a car often shows the projection only after
+                    // the driver switches to its own screen and back. Cleared by the car's answer.
+                    notShownNotice = true
+                    listener.onStatus(this@CarSession, context.getString(R.string.notif_status_car_not_showing, headUnitName))
+                }
+                is VideoWatch.FocusAction.AskFocus -> {
+                    DiagLog.add(action.line)
+                    ch.requestProjectedFocus()
+                    main.postDelayed(this, videoWatch.focusRetryMs)
+                }
             }
-            videoFocusAsks++
-            DiagLog.add("video focus: no answer from the car, asking again ($videoFocusAsks/$VIDEO_FOCUS_RETRIES)")
-            ch.requestProjectedFocus()
-            main.postDelayed(this, VIDEO_FOCUS_RETRY_MS)
         }
     }
 
@@ -1827,7 +1924,10 @@ class CarSession(
         CaptureStatus.clear(owner = this)
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
+        bleKnob?.stop(); bleKnob = null
         settings.unregisterListener(carKeyPrefsListener)
+        settings.unregisterListener(captureSettings)
+        privilegedWatch?.close(); privilegedWatch = null
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         // A capture waiting for its restart still counts as feeding it.
         val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
@@ -1915,21 +2015,16 @@ class CarSession(
 
     companion object {
         private const val TAG = "AareSession"
-        private const val VIDEO_FOCUS_RETRY_MS = 3_000L
         /** The keys that start, stop or skip media, which [onKey] ignores until there is a car screen. */
         private val MEDIA_KEYS = setOf(
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY,
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
         )
-        private const val VIDEO_FOCUS_RETRIES = 3
         const val KEYCODE_MEDIA = 65537
         const val KEYCODE_NAVIGATION = 65538
         const val KEYCODE_RADIO = 65539
         const val KEYCODE_TEL = 65540
         const val KEYCODE_TURN_CARD = 65544
-        /** A projected screen with no new frame for this long gets redrawn (see stallCheck). */
-        private const val STALL_MS = 1_000L
-        private const val STALL_CHECK_MS = 500L
         /** How often a paused resume looks again whether the phone's call or assistant answer ended. */
         private const val CALL_CHECK_MS = 1_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */

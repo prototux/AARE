@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.carClickable
 
@@ -92,8 +93,9 @@ internal fun ActionView(
         return
     }
     if (action.type == Action.TYPE_PAN && pan == null) return // no map here: nothing to pan
-    // On a touchscreen a drag pans the map: the button only stays to leave pan mode.
-    if (action.type == Action.TYPE_PAN && host.touchscreen && pan?.active != true) return
+    // On a touchscreen a drag pans the map: the button only stays to leave pan mode. Not on a car with a
+    // knob (shown from its first turn): many cars don't take touches while moving, and a knob driver needs it.
+    if (action.type == Action.TYPE_PAN && host.touchscreen && !CarFocusVisibility.rotary && pan?.active != true) return
     if (!action.isDrawn()) return
 
     var vector: ImageVector? = null
