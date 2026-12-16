@@ -172,7 +172,7 @@ screen: several layouts per car, to switch between.
   turns (the same `CardStack`). Cards with nothing to show are skipped; the slot is empty when all
   are. The map never shares its slot: its surface would be torn down on every change. The first card
   is saved where a slot's only card always was, so an older AARE shows that one.
-- A layout's gap and border go from 0; the theme's, the default, is a mark the slider sticks to.
+- A layout's gap, border and corners go from 0; the theme's, the default, is a mark the slider sticks to.
 - Layouts are saved per head unit (`HeadUnitKey`: its name and screen size in dp), several per car,
   named, one of them active (`DashLayoutStore`, the `dashboard_layouts` setting, in the backup). A
   different car or a resized screen gets its own, or the automatic one.

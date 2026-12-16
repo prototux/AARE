@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.ui.theme.CarThemes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,16 +74,28 @@ class DashSharedSlotTest {
 
     @Test
     fun theSpacingSliderReachesZeroAndSticksToTheTheme() {
-        assertEquals(0, snapSpacing(0f))
-        assertEquals(2, snapSpacing(1.6f))
-        assertEquals(10, snapSpacing(10.4f))
-        for (near in listOf(10.6f, 12f, 13.4f)) assertNull(snapSpacing(near))
-        assertEquals(14, snapSpacing(13.6f))
-        assertEquals(DASH_GAP_MAX, snapSpacing(DASH_GAP_MAX.toFloat()))
+        assertEquals(0, snapToTheme(0f))
+        assertEquals(2, snapToTheme(1.6f))
+        assertEquals(10, snapToTheme(10.4f))
+        for (near in listOf(10.6f, 12f, 13.4f)) assertNull(snapToTheme(near))
+        assertEquals(14, snapToTheme(13.6f))
+        assertEquals(DASH_GAP_MAX, snapToTheme(DASH_GAP_MAX.toFloat()))
         // A screen reader moves it by a twentieth at a time: it has to get from one end to the other.
         val step = DASH_GAP_MAX / 20f
         var at = 0f
-        repeat(20) { at = snapSpacing(at + step)?.toFloat() ?: DEFAULT_GUTTER_DP }
-        assertEquals(DASH_GAP_MAX, snapSpacing(at))
+        repeat(20) { at = snapToTheme(at + step)?.toFloat() ?: DEFAULT_GUTTER_DP }
+        assertEquals(DASH_GAP_MAX, snapToTheme(at))
+    }
+
+    @Test
+    fun theCornerSliderSticksToEachThemesOwn() {
+        for (theme in CarThemes.all.map { it.dimens.cardRadius.value }) {
+            assertEquals(0, snapToTheme(0f, theme, DASH_CORNER_MAX))
+            assertNull(snapToTheme(theme, theme, DASH_CORNER_MAX))
+            assertEquals(DASH_CORNER_MAX, snapToTheme(DASH_CORNER_MAX.toFloat(), theme, DASH_CORNER_MAX))
+            var at = 0f
+            repeat(20) { at = snapToTheme(at + DASH_CORNER_MAX / 20f, theme, DASH_CORNER_MAX)?.toFloat() ?: theme }
+            assertEquals(DASH_CORNER_MAX, snapToTheme(at, theme, DASH_CORNER_MAX))
+        }
     }
 }

@@ -910,13 +910,13 @@ internal const val DASH_GAP_STEP = 2
 internal const val MAX_ROTATE_SECONDS = 600
 
 /**
- * The gap or margin for a slider thumb at [dp], saved as null for the theme's ([themeDp]): near it
- * the thumb sticks to it, elsewhere it goes by [DASH_GAP_STEP]. Less than a screen reader's step
- * (a twentieth of the slider, 1.6 dp), so it doesn't hold that.
+ * The gap, margin or corners for a slider thumb at [dp] of [max], saved as null for the theme's
+ * ([themeDp]): near it the thumb sticks to it, elsewhere it goes by [DASH_GAP_STEP]. Less than a
+ * screen reader's step (a twentieth of the slider, 1.6 dp or more), so it doesn't hold that.
  */
-internal fun snapSpacing(dp: Float, themeDp: Float = DEFAULT_GUTTER_DP): Int? =
+internal fun snapToTheme(dp: Float, themeDp: Float = DEFAULT_GUTTER_DP, max: Int = DASH_GAP_MAX): Int? =
     if (abs(dp - themeDp) <= 1.5f) null
-    else (Math.round(dp / DASH_GAP_STEP) * DASH_GAP_STEP).coerceIn(0, DASH_GAP_MAX)
+    else (Math.round(dp / DASH_GAP_STEP) * DASH_GAP_STEP).coerceIn(0, max)
 
 /**
  * Where a layout's cards go in a [widthDp] x [heightDp] dashboard laid out with a [gutterDp] margin
