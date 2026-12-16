@@ -58,6 +58,7 @@ import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.host.templates.LocalCompactMap
 import net.prototux.aare.host.templates.RenderTemplate
 import net.prototux.aare.host.templates.TemplateHost
+import net.prototux.aare.ui.car.LocalCardOutline
 import net.prototux.aare.ui.car.carClickable
 
 /**
@@ -95,7 +96,10 @@ fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier
                 if (usesMap(template)) OverMap(render) else render()
             }
         }
-        if (compact && onOpen != null) Box(Modifier.fillMaxSize().carClickable(RectangleShape, onClick = onOpen))
+        if (compact && onOpen != null) {
+            val card = LocalCardOutline.current
+            Box(Modifier.fillMaxSize().carClickable(card ?: RectangleShape, card = card != null, onClick = onOpen))
+        }
         conn.alert?.let { OverMap { AlertCard(it, conn, host, Modifier.align(Alignment.TopCenter)) } }
     }
 }
@@ -257,7 +261,7 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
 @Composable
 fun CarAppLauncherCard(info: CarAppInfo, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     Column(
-        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).carClickable(RectangleShape, onClick = onOpen).padding(24.dp),
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).carClickable(LocalCardOutline.current ?: RectangleShape, card = LocalCardOutline.current != null, onClick = onOpen).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
