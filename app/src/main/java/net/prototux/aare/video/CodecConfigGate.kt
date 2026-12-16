@@ -11,7 +11,7 @@ package net.prototux.aare.video
  * Pure: the caller does the sending and the logging.
  */
 internal class CodecConfigGate(private val kind: VideoCodecKind) {
-    enum class Source { FIRST_FRAME, ENCODER_FORMAT, NONE }
+    enum class Source { KEY_FRAME, ENCODER_FORMAT, NONE }
 
     /** What to send before the frame, and where it came from. [config] is null only for [Source.NONE]. */
     class Supplied(val source: Source, val config: ByteArray?)
@@ -23,15 +23,24 @@ internal class CodecConfigGate(private val kind: VideoCodecKind) {
     private var formatConfig: ByteArray? = null
     private var missReported = false
 
-    /** The encoder's output format: csd-0, and csd-1 where the codec splits its config in two. */
+    /**
+     * The encoder's output format: csd-0, and csd-1 where the codec splits its config in two. Kept
+     * only when it holds every parameter set in Annex-B form: half a config, or one in another
+     * layout, would end the search and leave the car with something it cannot decode, where the
+     * next key frame may still carry a good one.
+     */
     fun onOutputFormat(csd0: ByteArray?, csd1: ByteArray?) {
-        formatConfig = csd0?.takeIf { it.isNotEmpty() }?.let { it + (csd1 ?: ByteArray(0)) }
+        val config = (csd0 ?: ByteArray(0)) + (csd1 ?: ByteArray(0))
+        formatConfig = config.takeIf { parameterSets(kind, it, 0, it.size) != null }
     }
 
     /**
      * A config buffer from the encoder: whether to send it. Always, except when it repeats byte for
      * byte the config the gate already supplied (an encoder that sends its config after its first
      * frame): the car's decoder has it, and a second copy mid-stream only risks a decoder reset.
+     * Every such copy is skipped, not only the first, until the encoder sends a different config;
+     * from then on the encoder's configs are the stream's and all of them pass. The same parameter
+     * sets in other bytes (another start code length) count as different and pass.
      */
     fun onFlaggedConfig(config: ByteArray): Boolean {
         configSent = true
@@ -55,12 +64,13 @@ internal class CodecConfigGate(private val kind: VideoCodecKind) {
             return Supplied(Source.NONE, null)
         }
         configSent = true
-        supplied = config
-        return Supplied(if (inBand != null) Source.FIRST_FRAME else Source.ENCODER_FORMAT, config)
+        // A copy: the caller's sink gets the array itself and may not leave it as it is.
+        supplied = config.copyOf()
+        return Supplied(if (inBand != null) Source.KEY_FRAME else Source.ENCODER_FORMAT, config)
     }
 }
 
-/** Extract Annex-B SPS and PPS from a keyframe when the encoder emits no separate config. */
+/** The H.264 case of [parameterSets] under its first name: kept for H264HeadersTest, no other caller. */
 internal fun h264ParameterSets(data: ByteArray, offset: Int, length: Int): ByteArray? =
     parameterSets(VideoCodecKind.H264, data, offset, length)
 

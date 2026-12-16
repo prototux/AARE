@@ -266,7 +266,7 @@ class VideoEncoder(
         /** The encoder gave no config of its own before this frame: the one the gate found goes first. */
         private fun sendSupplied(supplied: CodecConfigGate.Supplied) {
             net.prototux.aare.SessionAapLog.i(when (supplied.source) {
-                CodecConfigGate.Source.FIRST_FRAME -> "video codec config taken from the first frame"
+                CodecConfigGate.Source.KEY_FRAME -> "video codec config taken from a key frame"
                 CodecConfigGate.Source.ENCODER_FORMAT -> "video codec config taken from the encoder format"
                 CodecConfigGate.Source.NONE -> "video: no codec config from the encoder or the first frame"
             })
@@ -275,7 +275,8 @@ class VideoEncoder(
 
         private fun csd(format: MediaFormat, key: String): ByteArray? = runCatching {
             // A duplicate: the format's own buffer keeps its position for whoever reads it next.
-            format.getByteBuffer(key)?.duplicate()?.let { b -> ByteArray(b.remaining()).also { b.get(it) } }
+            // Rewound: a buffer someone already read from would otherwise look empty.
+            format.getByteBuffer(key)?.duplicate()?.let { b -> b.rewind(); ByteArray(b.remaining()).also { b.get(it) } }
         }.getOrNull()
     }
 

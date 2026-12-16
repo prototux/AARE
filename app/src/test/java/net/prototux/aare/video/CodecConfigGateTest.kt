@@ -17,6 +17,10 @@ class CodecConfigGateTest {
     private val delta = bytes(0, 0, 0, 1, 0x41, 16)
     private val csd0 = bytes(0, 0, 0, 1, 0x67, 21)
     private val csd1 = bytes(0, 0, 0, 1, 0x68, 22)
+    private val vps = bytes(0, 0, 0, 1, 0x40, 1, 31)
+    private val sps265 = bytes(0, 0, 0, 1, 0x42, 1, 32)
+    private val pps265 = bytes(0, 0, 1, 0x44, 1, 33)
+    private val idr265 = bytes(0, 0, 1, 0x26, 1, 34)
 
     private fun CodecConfigGate.frame(data: ByteArray, keyFrame: Boolean = true) = beforeFrame(data, 0, data.size, keyFrame)
 
@@ -43,7 +47,7 @@ class CodecConfigGateTest {
     fun keyFrameWithParameterSetsSuppliesThemOnce() {
         val gate = CodecConfigGate(VideoCodecKind.H264)
         val supplied = gate.frame(sps + pps + idr)!!
-        assertEquals(Source.FIRST_FRAME, supplied.source)
+        assertEquals(Source.KEY_FRAME, supplied.source)
         assertArrayEquals(sps + pps, supplied.config)
         assertNull(gate.frame(sps + pps + idr))
     }
@@ -69,14 +73,10 @@ class CodecConfigGateTest {
     @Test
     fun h265NeedsVpsSpsAndPps() {
         val aud = bytes(0, 0, 0, 1, 0x46, 1, 0x50)
-        val vps = bytes(0, 0, 0, 1, 0x40, 1, 31)
-        val sps265 = bytes(0, 0, 0, 1, 0x42, 1, 32)
-        val pps265 = bytes(0, 0, 1, 0x44, 1, 33)
         val sei = bytes(0, 0, 1, 0x4e, 1, 5)
-        val idr265 = bytes(0, 0, 1, 0x26, 1, 34)
         val gate = CodecConfigGate(VideoCodecKind.H265)
         val supplied = gate.frame(aud + vps + sps265 + pps265 + sei + idr265)!!
-        assertEquals(Source.FIRST_FRAME, supplied.source)
+        assertEquals(Source.KEY_FRAME, supplied.source)
         assertArrayEquals(vps + sps265 + pps265, supplied.config)
         val noVps = sps265 + pps265 + idr265
         assertNull(parameterSets(VideoCodecKind.H265, noVps, 0, noVps.size))
@@ -106,19 +106,66 @@ class CodecConfigGateTest {
     }
 
     @Test
-    fun encoderFormatWithOnlyCsd0IsEnough() {
+    fun h265IncompleteKeyFrameUsesTheEncoderFormat() {
         val gate = CodecConfigGate(VideoCodecKind.H265)
-        gate.onOutputFormat(csd0, null)
-        assertArrayEquals(csd0, gate.frame(delta, keyFrame = false)!!.config)
+        gate.onOutputFormat(vps + sps265 + pps265, null)
+        val supplied = gate.frame(sps265 + pps265 + idr265)!!
+        assertEquals(Source.ENCODER_FORMAT, supplied.source)
+        assertArrayEquals(vps + sps265 + pps265, supplied.config)
+    }
+
+    @Test
+    fun encoderFormatWithEverythingInCsd0IsEnough() {
+        val gate = CodecConfigGate(VideoCodecKind.H265)
+        gate.onOutputFormat(vps + sps265 + pps265, null)
+        assertArrayEquals(vps + sps265 + pps265, gate.frame(idr265, keyFrame = false)!!.config)
     }
 
     @Test
     fun emptyOrMissingCsd0IsNoConfig() {
+        for (csd in listOf(ByteArray(0), null)) {
+            val gate = CodecConfigGate(VideoCodecKind.H264)
+            gate.onOutputFormat(csd, csd1)
+            assertEquals(Source.NONE, gate.frame(idr)!!.source)
+        }
+    }
+
+    @Test
+    fun incompleteEncoderFormatIsNotSentAndKeyFramesAreStillTried() {
         val gate = CodecConfigGate(VideoCodecKind.H264)
-        gate.onOutputFormat(ByteArray(0), csd1)
+        // An SPS without its PPS.
+        gate.onOutputFormat(csd0, null)
+        assertEquals(Source.NONE, gate.frame(delta, keyFrame = false)!!.source)
+        val supplied = gate.frame(sps + pps + idr)!!
+        assertEquals(Source.KEY_FRAME, supplied.source)
+        assertArrayEquals(sps + pps, supplied.config)
+    }
+
+    @Test
+    fun encoderFormatWithoutStartCodesIsNotSent() {
+        val gate = CodecConfigGate(VideoCodecKind.H264)
+        // Length-prefixed parameter sets: not what the car's decoder reads.
+        gate.onOutputFormat(bytes(1, 0x64, 0, 0x1f, 0xff, 0xe1, 0, 2, 0x67, 21), bytes(1, 0, 2, 0x68, 22))
         assertEquals(Source.NONE, gate.frame(idr)!!.source)
-        gate.onOutputFormat(null, csd1)
-        assertNull(gate.frame(idr))
+    }
+
+    @Test
+    fun aNewOutputFormatReplacesTheStoredOne() {
+        val gate = CodecConfigGate(VideoCodecKind.H264)
+        gate.onOutputFormat(csd0, csd1)
+        gate.onOutputFormat(null, null)
+        assertEquals(Source.NONE, gate.frame(idr)!!.source)
+    }
+
+    @Test
+    fun offsetAndLengthReachTheScanThroughTheGate() {
+        val gate = CodecConfigGate(VideoCodecKind.H264)
+        gate.onOutputFormat(csd0, csd1)
+        // The PPS sits in the headroom, not in the frame: the frame alone has no full config.
+        val data = pps + sps + idr
+        val supplied = gate.beforeFrame(data, pps.size, sps.size + idr.size, true)!!
+        assertEquals(Source.ENCODER_FORMAT, supplied.source)
+        assertArrayEquals(csd0 + csd1, supplied.config)
     }
 
     @Test
@@ -136,7 +183,7 @@ class CodecConfigGateTest {
         val gate = CodecConfigGate(VideoCodecKind.H264)
         assertEquals(Source.NONE, gate.frame(delta, keyFrame = false)!!.source)
         val supplied = gate.frame(sps + pps + idr)!!
-        assertEquals(Source.FIRST_FRAME, supplied.source)
+        assertEquals(Source.KEY_FRAME, supplied.source)
         assertArrayEquals(sps + pps, supplied.config)
         assertNull(gate.frame(sps + pps + idr))
     }
@@ -145,8 +192,40 @@ class CodecConfigGateTest {
     fun lateFlaggedConfigIdenticalToTheSuppliedOneIsSkipped() {
         val gate = CodecConfigGate(VideoCodecKind.H264)
         gate.frame(sps + pps + idr)
+        // Every identical copy, for as long as the encoder sends nothing else.
         assertFalse(gate.onFlaggedConfig(sps + pps))
         assertFalse(gate.onFlaggedConfig(sps + pps))
+        assertNull(gate.frame(sps + pps + idr))
+    }
+
+    @Test
+    fun lateFlaggedConfigIdenticalToTheEncoderFormatOneIsSkipped() {
+        val gate = CodecConfigGate(VideoCodecKind.H264)
+        gate.onOutputFormat(csd0, csd1)
+        assertEquals(Source.ENCODER_FORMAT, gate.frame(idr)!!.source)
+        assertFalse(gate.onFlaggedConfig(csd0 + csd1))
+        assertTrue(gate.onFlaggedConfig(sps + pps))
+    }
+
+    @Test
+    fun lateFlaggedConfigIsStillRecognisedWhenTheSinkChangedTheArray() {
+        val gate = CodecConfigGate(VideoCodecKind.H264)
+        gate.frame(sps + pps + idr)!!.config!!.fill(0)
+        assertFalse(gate.onFlaggedConfig(sps + pps))
+    }
+
+    @Test
+    fun sameParameterSetsWithOtherStartCodesCountAsDifferent() {
+        val gate = CodecConfigGate(VideoCodecKind.H264)
+        gate.frame(sps + pps + idr)
+        assertTrue(gate.onFlaggedConfig(bytes(0, 0, 1, 0x67, 11, 12) + pps))
+    }
+
+    @Test
+    fun flaggedConfigAfterAMissPassesAndEndsTheSearch() {
+        val gate = CodecConfigGate(VideoCodecKind.H264)
+        assertEquals(Source.NONE, gate.frame(idr)!!.source)
+        assertTrue(gate.onFlaggedConfig(sps + pps))
         assertNull(gate.frame(sps + pps + idr))
     }
 
