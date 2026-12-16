@@ -92,7 +92,7 @@ object CaptureMethods {
      * app-op (`adb shell appops set net.prototux.aare PROJECT_MEDIA allow`). Nothing asks for it; without
      * it nothing changes.
      */
-    fun consentWithoutAsking(context: Context): Boolean = runCatching {
+    fun consentWithoutAsking(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
         val ops = context.getSystemService(android.app.AppOpsManager::class.java)
         ops.unsafeCheckOpNoThrow("android:project_media", android.os.Process.myUid(), context.packageName) == android.app.AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)

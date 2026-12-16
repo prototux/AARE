@@ -163,9 +163,9 @@ internal fun MapScaffold(
     LaunchedEffect(panOffered) { DiagLog.add("car apps: ${host.appLabel} map: panning ${if (panOffered) "offered" else "not offered"}") }
     // the gesture detector outlives recompositions: read the current template through this
     val onMapDrag by rememberUpdatedState { if (panOffered) setPan(true) }
-    // Like Android Auto, drags and flings move the map only where the app offers panning.
+    // As in the official app, drags and flings move the map only where the app offers panning.
     val canPan by rememberUpdatedState(panOffered || panMode)
-    // A knob in pan mode, as in Android Auto: tilts move the map, turns zoom, a press leaves pan mode.
+    // A knob in pan mode, as in the official app: tilts move the map, turns zoom, a press leaves pan mode.
     val exitPan by rememberUpdatedState { setPan(false) }
     val knobScope = rememberCoroutineScope()
     val density = LocalDensity.current.density
@@ -330,7 +330,7 @@ private fun Modifier.mapGestures(host: TemplateHost, canPan: () -> Boolean, onDr
 }
 
 /**
- * The knob on a map in pan mode, like Android Auto: a tilt moves the map that way (speeding up
+ * The knob on a map in pan mode, as in the official app: a tilt moves the map that way (speeding up
  * while held), a turn zooms around the map's centre (clockwise in), and a press leaves pan mode.
  */
 private class MapKnob(

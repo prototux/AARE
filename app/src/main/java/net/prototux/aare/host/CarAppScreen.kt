@@ -99,7 +99,7 @@ fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier
             else -> {
                 // Knob: a press in the app usually brings a new template, and the item that had the
                 // focus goes with the old one, so the focus would fall to the rail. Instead it goes to
-                // the new template's first item, as in Android Auto: also through a template with
+                // the new template's first item, as in the official app: also through a template with
                 // nothing to focus (a search's "loading" before its results), until the knob is used
                 // or REFOCUS_WINDOW_MS has passed. A refresh while the template keeps its focus (a
                 // navigation app's, every second) moves nothing.
@@ -218,7 +218,7 @@ private fun AlertCard(alert: Alert, conn: CarAppConnection, host: TemplateHost, 
 }
 
 /**
- * A navigation app's instrument-cluster session: only its map surface, as Android Auto shows it
+ * A navigation app's instrument-cluster session: only its map surface, as the official app shows it
  * on the cluster (the app draws the map and its own turn hints on it).
  */
 @Composable
