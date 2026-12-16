@@ -350,6 +350,9 @@
     <string name="dash_rotate_seconds">%1$d초</string>
     <string name="dash_take_turns_title">자리가 없는 카드는 번갈아 표시</string>
     <string name="dash_take_turns_subtitle">마지막 자리에 한 번에 하나씩: 스와이프해서 보세요</string>
+    <string name="dash_layout_shared_title">이 자리에 여러 카드</string>
+    <string name="dash_layout_shared_hint">한 번에 하나씩: 스와이프해서 나머지를 보세요</string>
+    <string name="dash_layout_shared_choose">카드 선택</string>
     <string name="dash_no_events">일정 없음</string>
     <string name="faces_page_title">시계 및 사용자 지정 카드</string>
     <string name="faces_section_own">사용자 지정 카드</string>

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +52,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Remove
@@ -58,6 +61,7 @@ import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.TableRows
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -95,10 +99,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.CornerRadius
@@ -109,12 +115,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -143,7 +152,6 @@ import net.prototux.aare.ui.car.DASH_CORNER_MAX
 import net.prototux.aare.ui.car.DASH_CORNER_ROUND
 import net.prototux.aare.ui.car.DASH_CORNER_STEP
 import net.prototux.aare.ui.car.DASH_GAP_MAX
-import net.prototux.aare.ui.car.DASH_GAP_STEP
 import net.prototux.aare.ui.car.DEFAULT_CARD_BORDER
 import net.prototux.aare.ui.car.DEFAULT_GUTTER_DP
 import net.prototux.aare.ui.car.DEFAULT_MIN_SIZES
@@ -162,7 +170,6 @@ import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.HeadUnitLayouts
 import net.prototux.aare.ui.car.MAX_CARD_BORDER
 import net.prototux.aare.ui.car.MAX_CARD_PAD
-import net.prototux.aare.ui.car.MINIMIZING_CARDS
 import net.prototux.aare.ui.car.NamedDashLayout
 import net.prototux.aare.ui.car.SplitAxis
 import net.prototux.aare.ui.car.addCard
@@ -196,7 +203,11 @@ import net.prototux.aare.ui.car.removeLeaf
 import net.prototux.aare.ui.car.resolveCardCorner
 import net.prototux.aare.ui.car.resolveCardImage
 import net.prototux.aare.ui.car.resolveCardTint
+import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.setHideWhenEmpty
+import net.prototux.aare.ui.car.setLeafCards
+import net.prototux.aare.ui.car.shrinksWhenEmpty
+import net.prototux.aare.ui.car.snapToTheme
 import net.prototux.aare.ui.car.setLeafArtOpacity
 import net.prototux.aare.ui.car.setLeafBarColors
 import net.prototux.aare.ui.car.setLeafBorder
@@ -211,6 +222,8 @@ import net.prototux.aare.ui.car.validCardImageId
 import net.prototux.aare.ui.car.withOpacity
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import net.prototux.aare.ui.theme.CarDimens
+import net.prototux.aare.ui.theme.CarThemes
 
 // ---------------------------------------------------------------- pure helpers (unit-tested)
 
@@ -552,21 +565,23 @@ private fun PhoneEditor(settings: Settings) {
     }
 
     editorTarget?.let { target ->
-        PhoneLayoutEditorDialog(
-            store = store,
-            key = target.key,
-            initialLayoutId = target.layoutId,
-            cardOrder = settings.dashboardCards,
-            mapBig = settings.dashboardMapBig,
-            formatName = formatName,
-            onStoreChange = { persist(it) },
-            onRequestRename = { id, name -> renameTarget = RenameTarget(target.key, id, name) },
-            onDismiss = {
-                editorTarget = null
-                // Prune only once the editor closes, so undo inside the editor can still restore removed pictures.
-                pruneUnusedImages()
-            },
-        )
+        CompositionLocalProvider(LocalThemeCorner provides CarThemes.byId(settings.carThemeId).dimens.cardRadius.value) {
+            PhoneLayoutEditorDialog(
+                store = store,
+                key = target.key,
+                initialLayoutId = target.layoutId,
+                cardOrder = settings.dashboardCards,
+                mapBig = settings.dashboardMapBig,
+                formatName = formatName,
+                onStoreChange = { persist(it) },
+                onRequestRename = { id, name -> renameTarget = RenameTarget(target.key, id, name) },
+                onDismiss = {
+                    editorTarget = null
+                    // Prune only once the editor closes, so undo inside the editor can still restore removed pictures.
+                    pruneUnusedImages()
+                },
+            )
+        }
     }
 
     renameTarget?.let { rt ->
@@ -696,7 +711,7 @@ private fun layoutSummary(layout: NamedDashLayout): String {
     return formatLayoutSummary(
         cornerDp = layout.cornerDp,
         hideRail = layout.hideRail,
-        cardCount = layout.root.leaves().size,
+        cardCount = layout.root.leaves().sumOf { it.cards.size },
         cornerLabel = { dp ->
             when {
                 dp == 0 -> ctx.getString(R.string.dash_layout_corners_square)
@@ -807,6 +822,9 @@ internal fun PhoneLayoutEditorContent(
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var cardPickerMode by remember { mutableStateOf<CardPickerMode?>(null) }
     var cardStyleOpen by remember { mutableStateOf(false) }
+    // The dialog for the cards sharing the selected slot, and the slot whose switch is on with no second card yet.
+    var slotCardsOpen by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf<String?>(null) }
     var pendingImageTarget by remember { mutableStateOf<ImagePickTarget?>(null) }
     var importingImage by remember { mutableStateOf(false) }
     // A card dragged up from the tray: which, and where the finger is (px, in the dialog's root).
@@ -1038,7 +1056,7 @@ internal fun PhoneLayoutEditorContent(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(dashCardIcon(selectedLeaf.cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(cardLabel(selectedLeaf.cardId), style = MaterialTheme.typography.titleSmall)
+                            Text(slotLabel(selectedLeaf), style = MaterialTheme.typography.titleSmall)
                         }
                         val actionPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         FlowRow(
@@ -1087,7 +1105,7 @@ internal fun PhoneLayoutEditorContent(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                stringResource(if (selectedLeaf.cardId in MINIMIZING_CARDS) R.string.dash_layout_shrink_empty else R.string.dash_layout_hide_empty),
+                                stringResource(if (selectedLeaf.shrinksWhenEmpty) R.string.dash_layout_shrink_empty else R.string.dash_layout_hide_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f),
                             )
@@ -1098,6 +1116,17 @@ internal fun PhoneLayoutEditorContent(
                                 },
                             )
                         }
+                        // Several cards in this slot, one at a time. Not the map's: it never shares its slot (see withCards).
+                        if (selectedLeaf.cardId != DashCard.MAP.id) SharedSlotRow(
+                            on = sharing == selectedLeaf.id || selectedLeaf.more.isNotEmpty(),
+                            onToggle = { on ->
+                                if (on) { sharing = selectedLeaf.id; slotCardsOpen = true } else {
+                                    sharing = null
+                                    applyTree(setLeafCards(tree, selectedLeaf.id, listOf(selectedLeaf.cardId), 0), selectLeaf = selectedLeaf.id)
+                                }
+                            },
+                            onChoose = { slotCardsOpen = true },
+                        )
                         // Background colour, opacity, corners and visualizer art live in the Card style panel.
                         Row(
                             Modifier
@@ -1354,6 +1383,16 @@ internal fun PhoneLayoutEditorContent(
         )
     }
 
+    val sharedLeaf = if (slotCardsOpen) validSelectedId?.let { tree.findLeaf(it) } else null
+    if (sharedLeaf != null) {
+        SlotCardsDialog(
+            leaf = sharedLeaf,
+            onChange = { cards, seconds -> applyTree(setLeafCards(tree, sharedLeaf.id, cards, seconds), selectLeaf = sharedLeaf.id) },
+            // Closed with one card chosen: the slot isn't shared after all, so its switch goes back off.
+            onDismiss = { slotCardsOpen = false; sharing = null },
+        )
+    }
+
     val styleLeaf = if (cardStyleOpen) validSelectedId?.let { tree.findLeaf(it) } else null
     LaunchedEffect(cardStyleOpen, styleLeaf) {
         if (cardStyleOpen && styleLeaf == null) cardStyleOpen = false
@@ -1556,7 +1595,7 @@ private fun PhoneLayoutCanvas(
                         .clickable { onTapLatest(leaf.id) },
                 ) {
                 Surface(
-                    shape = phoneCardShape(corner, scale),
+                    shape = phoneCardShape(corner, LocalThemeCorner.current, scale),
                     color = containerColor,
                     border = border,
                     modifier = Modifier
@@ -1581,14 +1620,15 @@ private fun PhoneLayoutCanvas(
                         ) {
                             Icon(
                                 dashCardIcon(leaf.cardId),
-                                contentDescription = cardLabel(leaf.cardId),
+                                contentDescription = slotLabel(leaf),
                                 tint = ownText ?: if (isSelected || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(if (tileH < 44.dp) 16.dp else 22.dp),
                             )
                             if (showLabel) {
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    cardLabel(leaf.cardId),
+                                    // A shared slot: its first card and how many more, as a tile is narrow.
+                                    if (leaf.more.isEmpty()) cardLabel(leaf.cardId) else "${cardLabel(leaf.cardId)} +${leaf.more.size}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ownText ?: Color.Unspecified,
                                     textAlign = TextAlign.Center,
@@ -1600,7 +1640,7 @@ private fun PhoneLayoutCanvas(
                         if (leaf.hideWhenEmpty) {
                             Icon(
                                 Icons.Rounded.VisibilityOff,
-                                contentDescription = stringResource(if (leaf.cardId in MINIMIZING_CARDS) R.string.dash_layout_shrinks_empty else R.string.dash_layout_hides_empty),
+                                contentDescription = stringResource(if (leaf.shrinksWhenEmpty) R.string.dash_layout_shrinks_empty else R.string.dash_layout_hides_empty),
                                 tint = ownText ?: MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -1952,6 +1992,92 @@ private fun CardPickerDialog(
     )
 }
 
+/** The switch for several cards in the selected slot and, while it's on, the button to choose them. */
+@Composable
+private fun SharedSlotRow(on: Boolean, onToggle: (Boolean) -> Unit, onChoose: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).toggleable(value = on, role = Role.Switch, onValueChange = onToggle).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.ViewCarousel, null,
+                tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.dash_layout_shared_title), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.dash_layout_shared_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(10.dp))
+            Switch(checked = on, onCheckedChange = null)
+        }
+        if (on) FilledTonalButton(onClick = onChoose, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+            Text(stringResource(R.string.dash_layout_shared_choose))
+        }
+    }
+}
+
+/**
+ * The cards sharing a slot: those in it first, in the order they take turns, then the others; and
+ * how often they change by themselves. Every change is saved at once, like the editor's others.
+ */
+@Composable
+private fun SlotCardsDialog(leaf: DashNode.Leaf, onChange: (List<String>, Int) -> Unit, onDismiss: () -> Unit) {
+    val chosen = leaf.cards
+    val all = DashCard.entries.map { it.id } + LocalOwnCards.current.keys
+    fun moved(from: Int, to: Int) = chosen.toMutableList().apply { add(to, removeAt(from)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dash_layout_shared_title)) },
+        text = {
+            val scroll = rememberScrollState()
+            Column(Modifier.fillMaxWidth().scrollbar(scroll).verticalScroll(scroll).padding(end = 8.dp)) {
+                if (chosen.size > 1) {
+                    Text(stringResource(R.string.dash_rotate_title), style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rotateOptions(leaf.rotateSeconds).forEach { (value, label) ->
+                            FilterChip(selected = value.toInt() == leaf.rotateSeconds, onClick = { onChange(chosen, value.toInt()) }, label = { Text(label) })
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                }
+                // The map never shares its slot.
+                (chosen + all.filter { it !in chosen && it != DashCard.MAP.id }).forEach { id ->
+                    val i = chosen.indexOf(id)
+                    // The last one stays: a slot has to have a card.
+                    val canToggle = i < 0 || chosen.size > 1
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                                .toggleable(value = i >= 0, enabled = canToggle, role = Role.Checkbox) { on -> onChange(if (on) chosen + id else chosen - id, leaf.rotateSeconds) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = i >= 0, onCheckedChange = null, enabled = canToggle)
+                            Spacer(Modifier.width(10.dp))
+                            Text(cardLabel(id), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (i >= 0 && chosen.size > 1) {
+                            IconButton(onClick = { onChange(moved(i, i - 1), leaf.rotateSeconds) }, enabled = i > 0) {
+                                Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.common_up))
+                            }
+                            IconButton(onClick = { onChange(moved(i, i + 1), leaf.rotateSeconds) }, enabled = i < chosen.lastIndex) {
+                                Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.common_down))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dash_layout_done)) } },
+    )
+}
+
+/** Half the width of a Material slider's thumb. */
+private val SLIDER_THUMB_HALF = 2.dp
+
+/** A slot's card, or all those sharing it. */
+@Composable
+private fun slotLabel(leaf: DashNode.Leaf): String = leaf.cards.map { cardLabel(it) }.joinToString(" · ")
+
 @Composable
 private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.MAP.id -> stringResource(R.string.dash_card_map)
@@ -1972,59 +2098,55 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     else -> LocalOwnCards.current[cardId] ?: cardId
 }
 
-/**
- * A layout's corners: the theme's at the far left, then 0 to [DASH_CORNER_MAX] dp in steps of
- * [DASH_CORNER_STEP]. Saved when the thumb is let go.
- */
+/** A layout's corners, 0 to [DASH_CORNER_MAX] dp, the theme's marked ([ThemedSlider]). */
 @Composable
-private fun LayoutCornerSlider(cornerDp: Int?, onChange: (Int?) -> Unit) {
-    val steps = DASH_CORNER_MAX / DASH_CORNER_STEP + 1 // positions after the theme's
-    fun toPos(dp: Int?) = if (dp == null) 0f else (dp / DASH_CORNER_STEP + 1).toFloat()
-    fun toDp(pos: Float): Int? = Math.round(pos).let { p -> if (p <= 0) null else (p - 1) * DASH_CORNER_STEP }
-    var pos by remember(cornerDp) { mutableFloatStateOf(toPos(cornerDp)) }
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.dash_layout_corners_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text(cornerLabel(toDp(pos), R.string.dash_layout_corners_theme), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        }
-        Slider(
-            value = pos,
-            onValueChange = { pos = it },
-            onValueChangeFinished = { val dp = toDp(pos); if (dp != cornerDp) onChange(dp) },
-            valueRange = 0f..steps.toFloat(),
-            steps = steps - 1,
-        )
-        Text(stringResource(R.string.dash_layout_corners_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+private fun LayoutCornerSlider(cornerDp: Int?, onChange: (Int?) -> Unit) = ThemedSlider(
+    R.string.dash_layout_corners_title, R.string.dash_layout_corners_hint, cornerDp, LocalThemeCorner.current, DASH_CORNER_MAX,
+    label = { cornerLabel(it, R.string.dash_layout_corners_theme) }, onChange,
+)
+
+/** A layout's gap between cards or its outer margin, 0 to [DASH_GAP_MAX] dp, the theme's marked ([ThemedSlider]). */
+@Composable
+private fun SpacingSlider(title: Int, hint: Int, dp: Int?, onChange: (Int?) -> Unit) = ThemedSlider(
+    title, hint, dp, DEFAULT_GUTTER_DP, DASH_GAP_MAX, label = { stringResource(R.string.dash_layout_spacing_value, it) }, onChange,
+)
 
 /**
- * A layout's gap between cards or its outer margin: the theme's at the far left, then 0 to
- * [DASH_GAP_MAX] dp in steps of [DASH_GAP_STEP]. Saved when the thumb is let go.
+ * A size of a layout's from 0 to [max] dp ([dp]; null: the theme's, [themeDp]). The theme's own, the
+ * default, has a mark on the slider, where the thumb sticks ([snapToTheme]). Saved when it's let go.
  */
 @Composable
-private fun SpacingSlider(title: Int, hint: Int, dp: Int?, onChange: (Int?) -> Unit) {
-    val steps = DASH_GAP_MAX / DASH_GAP_STEP + 1 // positions after the theme's
-    fun toPos(v: Int?) = if (v == null) 0f else (v / DASH_GAP_STEP + 1).toFloat()
-    fun toDp(pos: Float): Int? = Math.round(pos).let { p -> if (p <= 0) null else (p - 1) * DASH_GAP_STEP }
-    var pos by remember(dp) { mutableFloatStateOf(toPos(dp)) }
-    val shown = toDp(pos)
+private fun ThemedSlider(title: Int, hint: Int, dp: Int?, themeDp: Float, max: Int, label: @Composable (Int) -> String, onChange: (Int?) -> Unit) {
+    var pos by remember(dp, themeDp) { mutableFloatStateOf(dp?.toFloat() ?: themeDp) }
+    val shown = snapToTheme(pos, themeDp, max)
+    val haptics = LocalHapticFeedback.current
+    val mark = MaterialTheme.colorScheme.primary
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text(
-                shown?.let { stringResource(R.string.dash_layout_spacing_value, it) }
-                    ?: stringResource(R.string.dash_layout_spacing_theme, DEFAULT_GUTTER_DP.toInt()),
+                shown?.let { label(it) } ?: stringResource(R.string.dash_layout_spacing_theme, themeDp.roundToInt()),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
         Slider(
             value = pos,
-            onValueChange = { pos = it },
-            onValueChangeFinished = { val v = toDp(pos); if (v != dp) onChange(v) },
-            valueRange = 0f..steps.toFloat(),
-            steps = steps - 1,
+            onValueChange = { raw ->
+                val v = snapToTheme(raw, themeDp, max)
+                if (v == null && pos != themeDp) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                pos = v?.toFloat() ?: themeDp
+            },
+            onValueChangeFinished = { val v = snapToTheme(pos, themeDp, max); if (v != dp) onChange(v) },
+            valueRange = 0f..max.toFloat(),
+            modifier = Modifier.drawBehind {
+                // The theme's: a tick under the track, which starts and ends half a thumb in.
+                val inset = SLIDER_THUMB_HALF.toPx()
+                val along = inset + (size.width - 2 * inset) * themeDp / max
+                val x = if (rtl) size.width - along else along
+                drawLine(mark, Offset(x, size.height - 6.dp.toPx()), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+            },
         )
         Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -2040,9 +2162,10 @@ private fun CardCornerOptions(cornerDp: Int?, layoutCornerDp: Int?, onChange: (I
     fun toPos(dp: Int) = if (dp >= DASH_CORNER_ROUND) roundPos.toFloat() else (dp / DASH_CORNER_STEP).toFloat()
     fun toDp(pos: Float): Int = Math.round(pos).let { p -> if (p >= roundPos) DASH_CORNER_ROUND else p * DASH_CORNER_STEP }
     var pos by remember(cornerDp) { mutableFloatStateOf(toPos(cornerDp ?: 0)) }
+    val start = layoutCornerDp ?: LocalThemeCorner.current.roundToInt()
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .clickable { onChange(if (cornerDp == null) layoutCornerDp ?: PHONE_CORNER_START else null) }
+            .clickable { onChange(if (cornerDp == null) start else null) }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2054,7 +2177,7 @@ private fun CardCornerOptions(cornerDp: Int?, layoutCornerDp: Int?, onChange: (I
             Text(cornerLabel(toDp(pos), R.string.dash_layout_corners_layout), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
         }
-        Switch(checked = cornerDp != null, onCheckedChange = { on -> onChange(if (on) layoutCornerDp ?: PHONE_CORNER_START else null) })
+        Switch(checked = cornerDp != null, onCheckedChange = { on -> onChange(if (on) start else null) })
     }
     if (cornerDp != null) {
         Slider(
@@ -2093,7 +2216,7 @@ private fun CardStyleDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(dashCardIcon(leaf.cardId), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.dash_layout_card_style_title, cardLabel(leaf.cardId)))
+                Text(stringResource(R.string.dash_layout_card_style_title, slotLabel(leaf)))
             }
         },
         text = {
@@ -2103,7 +2226,7 @@ private fun CardStyleDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // First: with the art on, the background under it matters less.
-                if (cardTakesArt(leaf.cardId)) {
+                if (leaf.cards.any(::cardTakesArt)) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -2143,7 +2266,7 @@ private fun CardStyleDialog(
                 CardPadSlider(leaf.padDp, onPadChange)
                 HorizontalDivider()
                 CardBorderPicker(leaf.borderArgb, leaf.borderDp, onBorderChange)
-                if (leaf.cardId == DashCard.VISUALIZER.id) {
+                if (DashCard.VISUALIZER.id in leaf.cards) {
                     HorizontalDivider()
                     VisualizerChannelPicker(leaf.channel, onChannelChange)
                     VisualizerBarColorsPicker(leaf.barColors, onBarColorsChange)
@@ -2656,14 +2779,11 @@ private fun CustomColorDialog(
 /** Starting colour when opening Custom… from Theme / Layout's (saturated enough for Hue to show right away). */
 private const val DEFAULT_CUSTOM_COLOR = 0xFF1F3A5F.toInt()
 
-/** Where a card's own corners start when the layout has none set: about the themes' own. */
-private const val PHONE_CORNER_START = 24
+/** The corners of the car's theme, in dp: a layout's unless set, and where a card's own start. */
+private val LocalThemeCorner = staticCompositionLocalOf { CarDimens().cardRadius.value }
 
-/**
- * A card's shape on the phone's canvas, drawn [scale] times the car's size. The car's theme isn't
- * known here, so its corners (null) are drawn as [PHONE_CORNER_START], about every theme's.
- */
-private fun phoneCardShape(cornerDp: Int?, scale: Float) = when {
+/** A card's shape on the phone's canvas, drawn [scale] times the car's size; null: the theme's corners ([themeDp]). */
+private fun phoneCardShape(cornerDp: Int?, themeDp: Float, scale: Float) = when {
     cornerDp != null && cornerDp >= DASH_CORNER_ROUND -> RoundedCornerShape(50)
-    else -> RoundedCornerShape(((cornerDp ?: PHONE_CORNER_START) * scale).dp)
+    else -> RoundedCornerShape(((cornerDp?.toFloat() ?: themeDp) * scale).dp)
 }
