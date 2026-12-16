@@ -80,6 +80,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
@@ -183,6 +184,8 @@ import net.prototux.aare.setup.ShizukuSetupClient
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.HandshakeChoice
 import net.prototux.aare.ui.car.DashCard
+import net.prototux.aare.ui.car.DashItem
+import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.DashboardCardsEditor
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.RailWidgetsEditor
@@ -213,6 +216,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         applyDebugExtras(intent)
         setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { Home() } } }
+        if (savedInstanceState == null)
+            net.prototux.aare.audio.CaptureConsentActivity.takeBackIfSilent(this, ProjectionService.state.value.audioCapture, "AARE opened")
     }
 
     // singleTask: when AARE is already open, ./headunit.sh's intent arrives here.
@@ -236,6 +241,7 @@ class MainActivity : ComponentActivity() {
 /** The settings pages, Android Auto style: one per topic, opened from the home page. */
 private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: ImageVector, val parent: Page? = null) {
     CAR_SCREEN(R.string.setup_page_car_screen_title, R.string.setup_page_car_screen_subtitle, Icons.Rounded.Dashboard),
+    FACES(R.string.faces_page_title, R.string.faces_page_title, Icons.Rounded.Schedule, parent = CAR_SCREEN),
     APPS(R.string.setup_page_apps_title, R.string.setup_page_apps_subtitle, Icons.Rounded.Apps),
     ASSISTANT(R.string.assistant_settings_title, R.string.assistant_page_subtitle, Icons.Rounded.Mic),
     MESSAGES(R.string.msg_settings_title, R.string.msg_page_subtitle, Icons.Rounded.Forum),
@@ -305,9 +311,11 @@ private fun Home() {
                 ) {
                     when (p) {
                         Page.CAR_SCREEN -> {
-                            item { CarScreenSettings(settings, refresh) }
+                            item { CarScreenSettings(settings, refresh) { page = Page.FACES } }
                             item { TouchCalibrationCard() }
+                            item { BleKnobCard(settings) }
                         }
+                        Page.FACES -> item { FacesSettings(settings) }
                         Page.APPS -> item { AppsCard(settings) }
                         Page.ASSISTANT -> item { AssistantCard(settings) }
                         Page.MESSAGES -> item { MessageSettings(settings, refresh) }
@@ -1101,7 +1109,7 @@ internal fun Toggle(title: String, subtitle: String, checked: Boolean, onChange:
 }
 
 @Composable
-private fun CarScreenSettings(settings: Settings, refresh: Int) {
+private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () -> Unit) {
     val ctx = LocalContext.current
     var theme by remember { mutableStateOf(settings.carTheme) }
     var nightSource by remember { mutableStateOf(settings.nightSource) }
@@ -1119,6 +1127,11 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
     var controlSize by remember { mutableStateOf(settings.carControlSize) }
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
+    var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
+    var rotate by remember { mutableIntStateOf(settings.dashboardRotateSeconds) }
+    LaunchedEffect(Unit) { net.prototux.aare.faces.FaceStore.load(ctx) }
+    val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
+    val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
     var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
@@ -1210,16 +1223,31 @@ private fun CarScreenSettings(settings: Settings, refresh: Int) {
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {
-                DashboardCardsEditor(cards, 48.dp) { cards = it; settings.dashboardCards = it.map(DashCard::id) }
+                DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
                 Spacer(Modifier.height(8.dp))
                 Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
                     mapBig = it; settings.dashboardMapBig = it
+                }
+                Spacer(Modifier.height(8.dp))
+                Toggle(stringResource(R.string.dash_take_turns_title), stringResource(R.string.dash_take_turns_subtitle), takeTurns) {
+                    takeTurns = it; settings.dashboardTakeTurns = it
+                }
+                if (takeTurns) {
+                    Spacer(Modifier.height(8.dp))
+                    Select(stringResource(R.string.dash_rotate_title), rotateOptions(rotate), rotate.toString()) { rotate = it.toInt(); settings.dashboardRotateSeconds = rotate }
                 }
             }
             Spacer(Modifier.height(16.dp))
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.dash_settings_card_options_title), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth().clickable(onClick = openFaces).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.faces_page_title), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.faces_page_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.height(8.dp))
             Choices(stringResource(R.string.setup_choice_map_inset), listOf("0" to stringResource(R.string.setup_map_inset_none), "24" to stringResource(R.string.setup_map_inset_small),
                 "40" to stringResource(R.string.setup_map_inset_medium), "56" to stringResource(R.string.setup_map_inset_large)), mapInset.toString()) {
@@ -2416,6 +2444,107 @@ private fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
 }
 
 private const val CAR_BUTTON_DEFAULT = "default"
+
+/**
+ * The Bluetooth LE knob (knob.BleKnob), for head units without one: find it, pick it (which
+ * pairs with it, as AARE only connects to a paired knob), forget it. AARE connects to the one
+ * picked while it projects.
+ */
+@Composable
+private fun BleKnobCard(settings: Settings) {
+    val ctx = LocalContext.current
+    var address by remember { mutableStateOf(settings.bleKnobAddress) }
+    var name by remember { mutableStateOf(settings.bleKnobName) }
+    val connected by net.prototux.aare.knob.BleKnob.connected.collectAsState()
+    var bonded by remember(address) { mutableStateOf(address?.let { net.prototux.aare.knob.BleKnob.bonded(ctx, it) } ?: false) }
+    var pairing by remember { mutableStateOf<net.prototux.aare.knob.BleKnobPairing?>(null) }
+    var pairFailed by remember { mutableStateOf(false) }
+    var scanner by remember { mutableStateOf<net.prototux.aare.knob.BleKnobScanner?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val found = remember { androidx.compose.runtime.mutableStateListOf<Pair<String, String?>>() }
+    fun scan() {
+        found.clear(); failed = false; scanning = true
+        scanner = net.prototux.aare.knob.BleKnobScanner(ctx,
+            onFound = { a, n -> found += a to n },
+            onDone = { started -> scanning = false; if (!started) failed = true },
+        ).also { it.start() }
+    }
+    // Saved once it's paired: AARE takes no events from an unpaired knob.
+    fun pair(a: String, n: String?) {
+        pairFailed = false
+        pairing = net.prototux.aare.knob.BleKnobPairing(ctx, a) { ok ->
+            pairing = null
+            if (ok) {
+                settings.bleKnobAddress = a; settings.bleKnobName = n; address = a; name = n; bonded = true
+            } else {
+                pairFailed = true
+            }
+        }.also { it.start() }
+    }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) scan() else failed = true
+    }
+    DisposableEffect(Unit) { onDispose { scanner?.stop(); pairing?.cancel() } }
+    // Paired some other way meanwhile (the knob asked, Android's own dialog): told by its connection.
+    LaunchedEffect(connected, address) {
+        address?.let { bonded = net.prototux.aare.knob.BleKnob.bonded(ctx, it) }
+        if (bonded) pairFailed = false
+    }
+    Section(stringResource(R.string.ble_knob_title)) {
+        Text(stringResource(R.string.ble_knob_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        address?.let { a ->
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.ble_knob_picked, name ?: a, a), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(when {
+                    !bonded -> R.string.ble_knob_not_bonded
+                    connected -> R.string.ble_knob_connected
+                    else -> R.string.ble_knob_not_connected
+                }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ble_knob_buttons_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            Row {
+                // Paired again by its address: while AARE is connected to it, it doesn't advertise,
+                // so Find knob wouldn't list it.
+                if (!bonded) {
+                    TextButton(enabled = pairing == null, onClick = { pair(a, name) }) { Text(stringResource(R.string.ble_knob_pair)) }
+                }
+                TextButton(onClick = {
+                    settings.bleKnobAddress = null; settings.bleKnobName = null; address = null; name = null
+                }) { Text(stringResource(R.string.ble_knob_forget)) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(enabled = !scanning && pairing == null, onClick = {
+            pairFailed = false
+            if (net.prototux.aare.knob.BleKnobScanner.permitted(ctx)) scan()
+            else permissions.launch(net.prototux.aare.knob.BleKnobScanner.permissions())
+        }) {
+            Text(stringResource(when {
+                pairing != null -> R.string.ble_knob_pairing
+                scanning -> R.string.ble_knob_scanning
+                else -> R.string.ble_knob_scan
+            }))
+        }
+        found.forEach { (a, n) ->
+            Row(Modifier.fillMaxWidth().clickable {
+                scanner?.stop()
+                found.clear()
+                pair(a, n)
+            }.padding(vertical = 10.dp)) {
+                Text("${n ?: a}  ·  $a", style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        if (pairFailed) {
+            Text(stringResource(R.string.ble_knob_pair_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        if (failed) {
+            Text(stringResource(R.string.ble_knob_scan_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        } else if (!scanning && scanner != null && found.isEmpty() && address == null && pairing == null && !pairFailed) {
+            Text(stringResource(R.string.ble_knob_none_found), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 
 /** Lets the user remap a key the car has sent (CarSession.onKey) to one of AARE's own actions. */
 @Composable
