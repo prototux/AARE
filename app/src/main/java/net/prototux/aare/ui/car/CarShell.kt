@@ -703,6 +703,9 @@ internal fun Dashboard(
                                 seconds = state.dashRotateSeconds, modifier = Modifier.fillMaxSize(),
                             ) { id, m -> DashSlot(id, primaryMap = false, state, actions, navMap, m, compact = compact) }
                             else if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            // A calendar kept on screen with nothing today: the coming week's first event, else "No events".
+                            else if (leaf.cardId == DashCard.CALENDAR.id && state.laterEvents.isNotEmpty())
+                                Card(Modifier.fillMaxSize()) { CalendarAgendaCard(state.laterEvents, actions::navigateTo, Modifier.fillMaxSize()) }
                             else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
                         }
                         if (editor != null) EditorVeil(editor, leaf, i, card, geometry)
@@ -805,6 +808,7 @@ private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
         DashCard.TRIP.id -> R.string.dash_trip_none
         DashCard.QUEUE.id -> R.string.dash_queue_empty
         DashCard.CAR.id -> R.string.dash_car_none
+        DashCard.CALENDAR.id -> R.string.dash_no_events
         else -> R.string.common_nothing_to_show
     }
     Column(Modifier.fillMaxSize().padding(cardPadding(12.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -877,7 +881,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                 .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
                 .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
                 .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
-                .carClickable(shape, onClick = onClick)
+                .carClickable(shape, card = true, onClick = onClick)
                 .drawWithContent {
                     drawContent()
                     // Its own line, over the content and under the focus ring (half the stroke is clipped off).
@@ -890,7 +894,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                     }
                 },
         ) {
-            CompositionLocalProvider(LocalCardShape provides null, LocalCardColor provides null, LocalCardImage provides null, LocalCardBorder provides null) {
+            CompositionLocalProvider(LocalCardShape provides null, LocalCardOutline provides shape, LocalCardColor provides null, LocalCardImage provides null, LocalCardBorder provides null) {
                 // One branch either way, so dragging the opacity doesn't re-create the card's content.
                 val scheme = MaterialTheme.colorScheme
                 val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }

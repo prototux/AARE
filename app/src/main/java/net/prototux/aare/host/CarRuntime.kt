@@ -797,6 +797,10 @@ class CarRuntime(
             }
             ui.nextEvents = if (calendarWanted())
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) } else emptyList()
+            // Nothing in the next 12 hours: a week ahead, for a card kept on screen when empty. An
+            // agenda (more than one event) already looks a week ahead.
+            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1 || !ui.dashboardUses(DashCard.CALENDAR)) emptyList()
+                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, 1, weekAhead = true) }
             // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
             val uses = { weatherWanted() to calendarWanted() }
             val before = uses()
