@@ -204,8 +204,11 @@
     <string name="setup_section_connection_log">Forbindelseslog</string>
     <string name="setup_section_car_buttons">Bilens knapper</string>
     <string name="setup_car_buttons_hint">Knapper, som AARE har set fra denne bil. Vælg, hvad hver enkelt gør; en knap, der står på “Standard”, beholder sin normale funktion.</string>
+    <string name="setup_car_buttons_hold_hint">En knap kan gøre noget andet, når den holdes nede. Så virker et kort tryk først, når du slipper.</string>
     <string name="setup_car_buttons_empty">Ingen knapper set endnu. Opret forbindelse til en bil, og tryk på en.</string>
     <string name="setup_car_button_default">Standard</string>
+    <string name="setup_car_button_press">Tryk</string>
+    <string name="setup_car_button_hold">Hold nede</string>
     <string name="setup_car_action_home">Hjem</string>
     <string name="setup_car_action_back">Tilbage</string>
     <string name="setup_car_action_assistant">Stemmeassistent</string>
@@ -215,6 +218,8 @@
     <string name="setup_car_action_open_navigation">Åbn navigationsapp</string>
     <string name="setup_car_action_open_media">Åbn medieapp</string>
     <string name="setup_car_action_open_phone">Åbn telefonapp</string>
+    <string name="setup_car_action_next_layout">Næste dashboardlayout</string>
+    <string name="setup_car_action_layout_picker">Vælg dashboardets layout</string>
     <string name="setup_car_action_nothing">Intet</string>
     <string name="setup_car_key_up">Op</string>
     <string name="setup_car_key_down">Ned</string>

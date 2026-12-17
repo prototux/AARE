@@ -328,6 +328,15 @@ most of the keys it can replace.
   string set of "code\tvalue" entries, decoded defensively (a malformed entry is dropped, not a
   crash) since it's as easy for a future version to add a new field here as for a hand-edited
   preferences file to break one.
+- A button can have a second action for holding it (`carKeyHoldMap`, `KeyHolds`), as few cars have
+  buttons to spare. Opt in, button by button: only one that has it waits for its release before a
+  short press acts, so the others feel as before. At "Default" a hold does what it always did
+  (Home's leaves AARE).
+- Such a button is timed by AARE even where it otherwise isn't (Home and the arrows, see
+  `KeyInjector`): the user asked for it, and a Bluetooth knob or some cars never flag a long press.
+- It wins on every screen, over what holding the knob does on the item under it (an app on the rail
+  opens beside the current one): the same gesture doing different things would be worse while
+  driving. A finger held on the item still does it.
 
 ## Duck the music under AARE's own speech, don't pause it
 

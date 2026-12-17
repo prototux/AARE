@@ -105,6 +105,11 @@ internal fun CarUiState.openLayoutPicker(actions: CarActions) {
     layoutPickerOpen = true
 }
 
+/** "Choose the dashboard layout" (a wheel key, or one held): the picker, from any screen; again, it closes. */
+internal fun CarUiState.toggleLayoutPicker(actions: CarActions) {
+    if (layoutPickerOpen) layoutPickerOpen = false else openLayoutPicker(actions)
+}
+
 /** The picker over the dashboard while [CarUiState.layoutPickerOpen]; a tap outside or Back closes it. */
 @Composable
 internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {

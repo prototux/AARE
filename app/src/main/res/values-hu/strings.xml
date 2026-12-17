@@ -204,8 +204,11 @@
     <string name="setup_section_connection_log">Kapcsolati napló</string>
     <string name="setup_section_car_buttons">Autó gombjai</string>
     <string name="setup_car_buttons_hint">Az AARE által ebből az autóból észlelt gombok. Válassza ki, mit csináljon mindegyik; az „Alapértelmezett” beállításon hagyott gomb a szokásos módon működik.</string>
+    <string name="setup_car_buttons_hold_hint">Nyomva tartva egy gomb mást is csinálhat. Ekkor a rövid megnyomás az elengedéskor lép életbe.</string>
     <string name="setup_car_buttons_empty">Még nincs észlelt gomb. Csatlakozzon egy autóhoz, és nyomjon meg egyet.</string>
     <string name="setup_car_button_default">Alapértelmezett</string>
+    <string name="setup_car_button_press">Megnyomás</string>
+    <string name="setup_car_button_hold">Nyomva tartás</string>
     <string name="setup_car_action_home">Kezdőlap</string>
     <string name="setup_car_action_back">Vissza</string>
     <string name="setup_car_action_assistant">Hangalapú asszisztens</string>
@@ -215,6 +218,8 @@
     <string name="setup_car_action_open_navigation">Navigációs alkalmazás megnyitása</string>
     <string name="setup_car_action_open_media">Médiaalkalmazás megnyitása</string>
     <string name="setup_car_action_open_phone">Telefonalkalmazás megnyitása</string>
+    <string name="setup_car_action_next_layout">Következő műszerfal-elrendezés</string>
+    <string name="setup_car_action_layout_picker">Műszerfal-elrendezés kiválasztása</string>
     <string name="setup_car_action_nothing">Semmi</string>
     <string name="setup_car_key_up">Fel</string>
     <string name="setup_car_key_down">Le</string>

@@ -204,8 +204,11 @@
     <string name="setup_section_connection_log">Journal de connexion</string>
     <string name="setup_section_car_buttons">Boutons de la voiture</string>
     <string name="setup_car_buttons_hint">Touches qu\'AARE a reçues de cette voiture. Choisissez l\'action de chacune ; une touche laissée sur « Par défaut » garde son comportement normal.</string>
+    <string name="setup_car_buttons_hold_hint">Un appui long peut faire autre chose. L\'appui court agit alors quand vous relâchez la touche.</string>
     <string name="setup_car_buttons_empty">Aucun bouton reçu pour l\'instant. Connectez-vous à une voiture et appuyez sur l\'un d\'eux.</string>
     <string name="setup_car_button_default">Par défaut</string>
+    <string name="setup_car_button_press">Appui</string>
+    <string name="setup_car_button_hold">Appui long</string>
     <string name="setup_car_action_home">Accueil</string>
     <string name="setup_car_action_back">Retour</string>
     <string name="setup_car_action_assistant">Assistant vocal</string>
@@ -215,6 +218,8 @@
     <string name="setup_car_action_open_navigation">Ouvrir l\'application de navigation</string>
     <string name="setup_car_action_open_media">Ouvrir l\'application multimédia</string>
     <string name="setup_car_action_open_phone">Ouvrir l\'application Téléphone</string>
+    <string name="setup_car_action_next_layout">Disposition suivante du tableau de bord</string>
+    <string name="setup_car_action_layout_picker">Choisir la disposition du tableau de bord</string>
     <string name="setup_car_action_nothing">Rien</string>
     <string name="setup_car_key_up">Haut</string>
     <string name="setup_car_key_down">Bas</string>

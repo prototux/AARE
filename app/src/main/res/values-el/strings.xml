@@ -427,8 +427,11 @@
     <string name="setup_section_connection_log">Αρχείο σύνδεσης</string>
     <string name="setup_section_car_buttons">Κουμπιά αυτοκινήτου</string>
     <string name="setup_car_buttons_hint">Πλήκτρα που έχει δει το AARE από αυτό το αυτοκίνητο. Επιλέξτε τι κάνει το καθένα· ένα πλήκτρο στο «Προεπιλογή» διατηρεί την κανονική του συμπεριφορά.</string>
+    <string name="setup_car_buttons_hold_hint">Το παρατεταμένο πάτημα ενός πλήκτρου μπορεί να κάνει κάτι άλλο. Τότε το σύντομο πάτημα ενεργεί μόλις το αφήσετε.</string>
     <string name="setup_car_buttons_empty">Δεν έχουν εντοπιστεί κουμπιά ακόμη. Συνδεθείτε σε αυτοκίνητο και πατήστε ένα.</string>
     <string name="setup_car_button_default">Προεπιλογή</string>
+    <string name="setup_car_button_press">Πάτημα</string>
+    <string name="setup_car_button_hold">Παρατεταμένο πάτημα</string>
     <string name="setup_car_action_home">Αρχική</string>
     <string name="setup_car_action_back">Πίσω</string>
     <string name="setup_car_action_assistant">Φωνητικός βοηθός</string>
@@ -438,6 +441,8 @@
     <string name="setup_car_action_open_navigation">Άνοιγμα εφαρμογής πλοήγησης</string>
     <string name="setup_car_action_open_media">Άνοιγμα εφαρμογής πολυμέσων</string>
     <string name="setup_car_action_open_phone">Άνοιγμα εφαρμογής τηλεφώνου</string>
+    <string name="setup_car_action_next_layout">Επόμενη διάταξη του πίνακα ελέγχου</string>
+    <string name="setup_car_action_layout_picker">Επιλογή διάταξης του πίνακα ελέγχου</string>
     <string name="setup_car_action_nothing">Τίποτα</string>
     <string name="setup_car_key_up">Επάνω</string>
     <string name="setup_car_key_down">Κάτω</string>

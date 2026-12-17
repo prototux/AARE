@@ -21,6 +21,10 @@ enum class CarKeyAction(val id: String, @StringRes val labelRes: Int) {
     OPEN_PHONE("open_phone", R.string.setup_car_action_open_phone),
     /** The dashboard's next saved layout (Automatic among them), see the dashboard's layout switch. */
     NEXT_LAYOUT("next_layout", R.string.setup_car_action_next_layout),
+    /** The dashboard with its layout picker open; again, the picker closes. */
+    LAYOUT_PICKER("layout_picker", R.string.setup_car_action_layout_picker),
+    /** The car's own screen, as HOME held does by default. */
+    EXIT_TO_CAR("exit_to_car", R.string.dash_menu_exit_to_car),
     NOTHING("nothing", R.string.setup_car_action_nothing),
     ;
 
@@ -29,11 +33,11 @@ enum class CarKeyAction(val id: String, @StringRes val labelRes: Int) {
     }
 }
 
-/** The action a remapped key dispatches to, or null to keep the key's normal behaviour. */
+/** The action a remapped key (or, with the holds' map, a held one) dispatches to, or null to keep the key's normal behaviour. */
 fun resolveCarKeyAction(map: Map<Int, String>, code: Int): CarKeyAction? = map[code]?.let(CarKeyAction::byId)
 
 /**
- * The encoding behind `Settings.carKeyMap` and `Settings.carKeysSeen` (both a code to a string:
+ * The encoding behind `Settings.carKeyMap`, `carKeyHoldMap` and `carKeysSeen` (a code to a string:
  * an action id, or a readable key name): one `SharedPreferences` string set entry per key, as
  * "code\tvalue". Pure, so it's tested without a `SharedPreferences` of its own.
  */

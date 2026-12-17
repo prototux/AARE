@@ -204,8 +204,11 @@
     <string name="setup_section_connection_log">Protokol připojení</string>
     <string name="setup_section_car_buttons">Tlačítka v autě</string>
     <string name="setup_car_buttons_hint">Tlačítka, která AARE z tohoto auta zaznamenal. Vyberte, co má každé dělat; tlačítko ponechané na „Výchozí“ se chová jako obvykle.</string>
+    <string name="setup_car_buttons_hold_hint">Podržení tlačítka může dělat něco jiného. Krátké stisknutí se pak provede až po uvolnění.</string>
     <string name="setup_car_buttons_empty">Zatím nebylo zaznamenáno žádné tlačítko. Připojte se k autu a nějaké stiskněte.</string>
     <string name="setup_car_button_default">Výchozí</string>
+    <string name="setup_car_button_press">Stisknutí</string>
+    <string name="setup_car_button_hold">Podržení</string>
     <string name="setup_car_action_home">Domů</string>
     <string name="setup_car_action_back">Zpět</string>
     <string name="setup_car_action_assistant">Hlasový asistent</string>
@@ -215,6 +218,8 @@
     <string name="setup_car_action_open_navigation">Otevřít navigační aplikaci</string>
     <string name="setup_car_action_open_media">Otevřít mediální aplikaci</string>
     <string name="setup_car_action_open_phone">Otevřít aplikaci Telefon</string>
+    <string name="setup_car_action_next_layout">Další rozložení nástěnky</string>
+    <string name="setup_car_action_layout_picker">Vybrat rozložení nástěnky</string>
     <string name="setup_car_action_nothing">Nic</string>
     <string name="setup_car_key_up">Nahoru</string>
     <string name="setup_car_key_down">Dolů</string>

@@ -204,8 +204,11 @@
     <string name="setup_section_connection_log">Nhật ký kết nối</string>
     <string name="setup_section_car_buttons">Nút trên xe</string>
     <string name="setup_car_buttons_hint">Các phím AARE đã nhận từ xe này. Chọn chức năng cho từng phím; phím để ở “Mặc định” giữ hoạt động bình thường.</string>
+    <string name="setup_car_buttons_hold_hint">Nhấn giữ một phím có thể làm việc khác. Khi đó, nhấn ngắn có tác dụng lúc bạn thả phím.</string>
     <string name="setup_car_buttons_empty">Chưa nhận được nút nào. Hãy kết nối với xe và nhấn một nút.</string>
     <string name="setup_car_button_default">Mặc định</string>
+    <string name="setup_car_button_press">Nhấn</string>
+    <string name="setup_car_button_hold">Nhấn giữ</string>
     <string name="setup_car_action_home">Trang chủ</string>
     <string name="setup_car_action_back">Quay lại</string>
     <string name="setup_car_action_assistant">Trợ lý giọng nói</string>
@@ -215,6 +218,8 @@
     <string name="setup_car_action_open_navigation">Mở ứng dụng dẫn đường</string>
     <string name="setup_car_action_open_media">Mở ứng dụng đa phương tiện</string>
     <string name="setup_car_action_open_phone">Mở ứng dụng Điện thoại</string>
+    <string name="setup_car_action_next_layout">Bố cục bảng điều khiển tiếp theo</string>
+    <string name="setup_car_action_layout_picker">Chọn bố cục bảng điều khiển</string>
     <string name="setup_car_action_nothing">Không làm gì</string>
     <string name="setup_car_key_up">Lên</string>
     <string name="setup_car_key_down">Xuống</string>

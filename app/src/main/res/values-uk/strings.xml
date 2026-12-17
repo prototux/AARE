@@ -204,8 +204,11 @@
     <string name="setup_section_connection_log">Журнал з\'єднань</string>
     <string name="setup_section_car_buttons">Кнопки автомобіля</string>
     <string name="setup_car_buttons_hint">Кнопки, які AARE отримував від цього автомобіля. Виберіть, що робить кожна; кнопка, залишена на «За замовчуванням», працює як зазвичай.</string>
+    <string name="setup_car_buttons_hold_hint">Утримання кнопки може робити щось інше. Тоді коротке натискання спрацьовує під час відпускання.</string>
     <string name="setup_car_buttons_empty">Кнопок ще не виявлено. Під\'єднайтеся до автомобіля й натисніть будь-яку.</string>
     <string name="setup_car_button_default">За замовчуванням</string>
+    <string name="setup_car_button_press">Натискання</string>
+    <string name="setup_car_button_hold">Утримання</string>
     <string name="setup_car_action_home">Головний екран</string>
     <string name="setup_car_action_back">Назад</string>
     <string name="setup_car_action_assistant">Голосовий асистент</string>
@@ -215,6 +218,8 @@
     <string name="setup_car_action_open_navigation">Відкрити навігатор</string>
     <string name="setup_car_action_open_media">Відкрити медіазастосунок</string>
     <string name="setup_car_action_open_phone">Відкрити застосунок «Телефон»</string>
+    <string name="setup_car_action_next_layout">Наступний макет панелі приладів</string>
+    <string name="setup_car_action_layout_picker">Вибрати макет панелі приладів</string>
     <string name="setup_car_action_nothing">Нічого</string>
     <string name="setup_car_key_up">Вгору</string>
     <string name="setup_car_key_down">Вниз</string>

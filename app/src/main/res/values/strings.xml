@@ -583,8 +583,11 @@
     <string name="setup_section_connection_log">Connection log</string>
     <string name="setup_section_car_buttons">Car buttons</string>
     <string name="setup_car_buttons_hint">Keys AARE has seen from this car. Choose what each one does; a key left at \"Default\" keeps its normal behaviour.</string>
+    <string name="setup_car_buttons_hold_hint">Holding a button can do something else. Once it does, a short press acts when you let go.</string>
     <string name="setup_car_buttons_empty">No buttons seen yet. Connect to a car and press one.</string>
     <string name="setup_car_button_default">Default</string>
+    <string name="setup_car_button_press">Press</string>
+    <string name="setup_car_button_hold">Hold</string>
     <string name="setup_car_action_home">Home</string>
     <string name="setup_car_action_back">Back</string>
     <string name="setup_car_action_assistant">Voice assistant</string>
@@ -595,6 +598,7 @@
     <string name="setup_car_action_open_media">Open media app</string>
     <string name="setup_car_action_open_phone">Open phone app</string>
     <string name="setup_car_action_next_layout">Next dashboard layout</string>
+    <string name="setup_car_action_layout_picker">Choose the dashboard layout</string>
     <string name="setup_car_action_nothing">Nothing</string>
     <string name="setup_car_key_up">Up</string>
     <string name="setup_car_key_down">Down</string>
