@@ -28,8 +28,13 @@ enum class VideoFit(val id: String) {
  * as a percentage of the fitted picture, 0 for just enough to fill the frame; [onFillPct] hears
  * what that is for the current frame and picture.
  */
-class VideoFrame(context: Context) : FrameLayout(context) {
-    val surface = SurfaceView(context)
+class VideoFrame(context: Context, overlay: Boolean = false) : FrameLayout(context) {
+    /**
+     * With [overlay], the picture goes above other surfaces (a hosted map's), still under the car
+     * screen's own drawing: without it, which of two surfaces is on top is up to the system, and a
+     * map under the floating window covered it.
+     */
+    val surface = SurfaceView(context).apply { if (overlay) setZOrderMediaOverlay(true) }
     var ratio = 16f / 9f
         set(v) { if (v > 0f && v != field) { field = v; requestLayout() } }
     var fit = VideoFit.FIT
