@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
@@ -1000,7 +1001,11 @@ private fun AppChip(app: CarAppEntry, onClick: () -> Unit) {
 @Composable
 fun AppIcon(app: CarAppEntry, sizeDp: Int) {
     Box(contentAlignment = Alignment.BottomEnd) {
-        if (app.icon != null) {
+        if (app.id == LIST_BACK) {
+            Box(Modifier.size(sizeDp.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, app.label, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size((sizeDp * 0.56f).dp))
+            }
+        } else if (app.icon != null) {
             Image(app.icon.asImageBitmap(), app.label, Modifier.size(sizeDp.dp).clip(LocalCarTheme.current.appIcon), colorFilter = appIconFilter())
         } else {
             Box(Modifier.size(sizeDp.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
@@ -1148,7 +1153,7 @@ private fun LauncherContent(state: CarUiState, actions: CarActions, modifier: Mo
     // The list has the whole screen, and the search a button in its corner until it's used.
     if (state.appListStyle == AppListStyle.LIST && query.isEmpty() && !keyboard) {
         Box(modifier) {
-            AppList(apps, state.appListLook, actions::openApp)
+            AppList(apps, state.appListLook, actions::openApp, onBack = actions::goHome)
             if (!state.drivingRestricted) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
                 RoundIcon(Icons.Rounded.Search, stringResource(R.string.launcher_search_hint), filled = false) { keyboardWanted = true }
             }

@@ -179,7 +179,7 @@ private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = true
         Modifier.fillMaxSize().carBackdrop().background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerLowest, scheme.background))),
     ) {
         if (state.appListStyle == AppListStyle.LIST) {
-            AppListBackdrop(state, Modifier.fillMaxSize()) { AppList(state.launcherApps, state.appListLook, actions::openApp, it) }
+            AppListBackdrop(state, Modifier.fillMaxSize()) { AppList(state.launcherApps, state.appListLook, actions::openApp, it, onBack = actions::goHome) }
             return@BoxWithConstraints
         }
         val columns = maxOf(3, (maxWidth / 150.dp).toInt())

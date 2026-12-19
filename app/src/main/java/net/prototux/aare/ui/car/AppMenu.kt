@@ -77,9 +77,30 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import net.prototux.aare.R
 
-/** The app list in its [look]: one that moves past its middle ([AppWheel]) one the mark moves over ([AppMenu]), or a ring that turns ([AppOrbit]). */
+/**
+ * The app list in its [look]: one that moves past its middle ([AppWheel]) one the mark moves over ([AppMenu]), or a ring that turns ([AppOrbit]).
+ * For a knob that only turns, which has no other way out of a list that goes round, it ends in an entry for [onBack]
+ * (null: the turns go on past the list's ends instead). One turn back from the first app, it's also the nearest.
+ */
 @Composable
-internal fun AppList(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAppEntry) -> Unit, modifier: Modifier = Modifier) = when {
+internal fun AppList(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAppEntry) -> Unit, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
+    // Once there it stays until the list closes: the knob's first tilt doesn't take it away under the driver.
+    var withBack by remember { mutableStateOf(false) }
+    val wanted = onBack != null && listNeedsBack(CarFocusVisibility.rotary, CarFocusVisibility.tilt)
+    LaunchedEffect(wanted) { if (wanted) withBack = true }
+    val label = stringResource(R.string.common_back)
+    val entries = if (onBack != null && apps.isNotEmpty() && (wanted || withBack)) apps + remember(label) { CarAppEntry(LIST_BACK, "", label, null, CarAppKind.EXIT) } else apps
+    AppListIn(entries, look, { if (it.id == LIST_BACK) onBack?.invoke() else onOpen(it) }, modifier)
+}
+
+/** The [CarAppEntry.id] of the list's own way out, which isn't an app. */
+internal const val LIST_BACK = "aare:list_back"
+
+/** Whether the app list needs its own way out: for a knob not known to tilt. A touch or a D-pad finds the bar by itself. */
+internal fun listNeedsBack(rotary: Boolean, tilt: Boolean): Boolean = rotary && !tilt
+
+@Composable
+private fun AppListIn(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAppEntry) -> Unit, modifier: Modifier) = when {
     apps.isEmpty() -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(stringResource(R.string.common_no_items), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -99,9 +120,9 @@ internal fun AppList(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarApp
  * The knob's focus in an app list, an area of its own ([rotaryArea]): turns go round the apps. Left to
  * itself the focus enters at the first app in view, somewhere in the list. Going round from the last app
  * it enters at the first; coming back from the bar or the search, at the [current] one. (Walking back
- * into the list takes its last app, as usual.)
+ * into the list takes its last app, as usual.) With its own way out it goes round for any knob.
  */
-internal fun Modifier.appListFocus(requesters: List<FocusRequester>, current: () -> Int): Modifier = rotaryArea()
+internal fun Modifier.appListFocus(apps: List<CarAppEntry>, requesters: List<FocusRequester>, current: () -> Int): Modifier = rotaryArea(loops = apps.lastOrNull()?.id == LIST_BACK)
     .focusProperties {
         onEnter = {
             if (requestedFocusDirection != FocusDirection.Previous) {
@@ -141,7 +162,7 @@ private fun AppMenu(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAppE
         val scroll = rememberScrollState()
         LaunchedEffect(ids) { scroll.scrollTo(0) }
         FocusFirstApp(requesters) { focused }
-        val list = Modifier.onFocusChanged { focused = it.hasFocus }.appListFocus(requesters) { selected }
+        val list = Modifier.onFocusChanged { focused = it.hasFocus }.appListFocus(apps, requesters) { selected }
         val item = { i: Int ->
             Modifier.focusRequester(requesters[i]).onFocusChanged { if (it.isFocused) selected = i }
                 .carClickable(RoundedCornerShape(0.dp)) { selected = i; onOpen(apps[i]) }

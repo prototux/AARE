@@ -100,7 +100,7 @@ internal fun AppOrbit(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAp
         })
         OwnMark {
             Layout(
-                modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.hasFocus }.appListFocus(requesters) { selected }
+                modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.hasFocus }.appListFocus(apps, requesters) { selected }
                     .draggable(drag, Orientation.Horizontal, onDragStopped = {
                         selected = turn.value.roundToInt().mod(n)
                         settle++

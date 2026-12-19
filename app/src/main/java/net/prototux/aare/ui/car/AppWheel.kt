@@ -242,7 +242,7 @@ internal fun AppWheel(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAp
             Box(Modifier.fillMaxHeight().fillMaxWidth(0.44f).align(Alignment.CenterEnd), contentAlignment = Alignment.Center) { BigIcon(apps[chosen], big) }
         }
 
-        val line = Modifier.onFocusChanged { focused = it.hasFocus }.appListFocus(requesters) { (scroll.value / slotPx).roundToInt() }
+        val line = Modifier.onFocusChanged { focused = it.hasFocus }.appListFocus(apps, requesters) { (scroll.value / slotPx).roundToInt() }
         val fling = rememberSnapFlingBehavior(snap)
         val ends = ((room - slot) / 2).coerceAtLeast(0.dp)
         val away = { i: Int -> i - scroll.value / slotPx }

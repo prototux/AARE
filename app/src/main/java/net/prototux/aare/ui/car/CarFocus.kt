@@ -307,21 +307,23 @@ internal fun cardShouldGlow(
  * A [floating] area lies over the others (the call strip, a banner): it isn't beside anything, so
  * a tilt reaches it, and leaves it, by the areas' centres instead of their edges. An [upFirst] area
  * (a banner, up for a few seconds) is where a tilt up goes from anywhere.
+ *
+ * An area that [loops] does so for a knob that can't tilt as well: it has a way out among its own items.
  */
-fun Modifier.rotaryArea(tiltWithin: Boolean = false, floating: Boolean = false, upFirst: Boolean = false): Modifier = composed {
+fun Modifier.rotaryArea(tiltWithin: Boolean = false, floating: Boolean = false, upFirst: Boolean = false, loops: Boolean = false): Modifier = composed {
     // Entering through a FocusRequester lands on the area's first item (as a screen's starting
     // focus does); the node's own requestFocus doesn't, a group isn't focusable itself.
     val entry = remember { FocusRequester() }
-    focusRequester(entry) then RotaryAreaElement(entry, tiltWithin, floating, upFirst)
+    focusRequester(entry) then RotaryAreaElement(entry, tiltWithin, floating, upFirst, loops)
 }
 
-private data class RotaryAreaElement(val entry: FocusRequester, val tiltWithin: Boolean, val floating: Boolean, val upFirst: Boolean) : ModifierNodeElement<RotaryAreaNode>() {
-    override fun create() = RotaryAreaNode(entry, tiltWithin, floating, upFirst)
-    override fun update(node: RotaryAreaNode) { node.entry = entry; node.tiltWithin = tiltWithin; node.floating = floating; node.upFirst = upFirst }
+private data class RotaryAreaElement(val entry: FocusRequester, val tiltWithin: Boolean, val floating: Boolean, val upFirst: Boolean, val loops: Boolean) : ModifierNodeElement<RotaryAreaNode>() {
+    override fun create() = RotaryAreaNode(entry, tiltWithin, floating, upFirst, loops)
+    override fun update(node: RotaryAreaNode) { node.entry = entry; node.tiltWithin = tiltWithin; node.floating = floating; node.upFirst = upFirst; node.loops = loops }
 }
 
 /** A focus group whose focus state reads synchronously, unlike onFocusChanged's (dispatched later). */
-internal class RotaryAreaNode(var entry: FocusRequester, var tiltWithin: Boolean, var floating: Boolean, var upFirst: Boolean) :
+internal class RotaryAreaNode(var entry: FocusRequester, var tiltWithin: Boolean, var floating: Boolean, var upFirst: Boolean, var loops: Boolean) :
     DelegatingNode(), GlobalPositionAwareModifierNode, TraversableNode {
     val target = delegate(FocusTargetModifierNode(Focusability.Never))
     val hasFocus: Boolean get() = isAttached && target.focusState.hasFocus
@@ -407,6 +409,7 @@ private const val EDGE_SLACK = 24f
  *
  * Only once the car has sent both a turn and a tilt ([turnsStayInArea]): a knob that can't tilt
  * would otherwise never leave its first area (the rail, a ringing call's Answer, a keyboard).
+ * Or in an area with its own way out ([rotaryArea]'s loops), for any knob.
  */
 fun Modifier.rotaryWrap(): Modifier = composed {
     val focus = LocalFocusManager.current
@@ -421,8 +424,8 @@ fun Modifier.rotaryWrap(): Modifier = composed {
         }
         if (tilt != null) return@onPreviewKeyEvent tiltToArea(e.type, tilt)
         if (e.key != Key.Tab) return@onPreviewKeyEvent false
-        if (!turnsStayInArea(CarFocusVisibility.rotary, CarFocusVisibility.tilt)) return@onPreviewKeyEvent false
         val area = RotaryAreas.focused() ?: return@onPreviewKeyEvent false
+        if (!turnsStayInArea(CarFocusVisibility.rotary, CarFocusVisibility.tilt, area.loops)) return@onPreviewKeyEvent false
         if (e.type == KeyEventType.KeyDown) {
             val dir = if (e.isShiftPressed) FocusDirection.Previous else FocusDirection.Next
             RotaryAreas.wrapping = true
@@ -458,9 +461,10 @@ fun Modifier.rotaryWrap(): Modifier = composed {
 
 /**
  * Whether a knob turn stays inside its area ([rotaryWrap]): only on a car with a knob that has
- * also tilted. A turn-and-press knob, or a D-pad alone, walks the whole screen as on main.
+ * also tilted, or in an area that [loops] for any knob. Elsewhere a turn-and-press knob, or a D-pad
+ * alone, walks the whole screen as on main.
  */
-internal fun turnsStayInArea(rotary: Boolean, tilt: Boolean): Boolean = rotary && tilt
+internal fun turnsStayInArea(rotary: Boolean, tilt: Boolean, loops: Boolean = false): Boolean = rotary && (tilt || loops)
 
 /** How many items a backward wrap walks at most: past that, a long list stops short of its end. */
 private const val MAX_WRAP_STEPS = 200

@@ -2172,6 +2172,9 @@ in those cars' own menus. The grid stays the default and is drawn as before.
 - Three ways to move: the list under a mark that stays (`AppWheel`), the mark over a list that stays
   while the apps fit (`AppMenu`), and a ring that turns so that the chosen app is the one in front
   (`AppOrbit`, nine apps on it at most, the rest waiting behind).
+- The lists go round for every knob. Elsewhere a knob that only turns walks on past an area's end, as
+  it has no other way out; here the list then ends in a *Back* entry, one turn back from the first
+  app, which goes to the dashboard. A knob known to tilt, touch and a D-pad don't get it.
 - The lists aren't lazy: every app exists, so the knob goes round from the last to the first as on
   other screens (`rotaryWrap`), and there are only a few dozen apps. On the dials only the drawing
   follows the curve; the rows stay one under the other, or a tilt would go to the wrong one.
