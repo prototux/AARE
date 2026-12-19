@@ -57,6 +57,26 @@ class KnownHeadUnitsCalibrationTest {
         assertNull(known.quirks(car).askProjectionSeconds)
     }
 
+    @Test fun thatAKnobTiltsIsKeptPerHeadUnitAndForgottenWithTheCar() {
+        val car = "00:14:09:A6:C1:A7"
+        assertEquals(false, known.tilts(car))
+        known.markTilts(car, "Mazda")
+        assertEquals(true, known.tilts(car.lowercase()))
+        assertEquals(false, known.tilts("AA:BB:CC:DD:EE:FF"))
+        known.forgetCar("Mazda")
+        assertEquals(false, known.tilts(car))
+    }
+
+    @Test fun anotherBluetoothKnobIsntKnownToTilt() {
+        val settings = Settings(context)
+        settings.bleKnobAddress = "AA:BB:CC:DD:EE:01"
+        settings.bleKnobTilts = true
+        settings.bleKnobAddress = "AA:BB:CC:DD:EE:01" // paired again
+        assertEquals(true, settings.bleKnobTilts)
+        settings.bleKnobAddress = "AA:BB:CC:DD:EE:02"
+        assertEquals(false, settings.bleKnobTilts)
+    }
+
     /** SharedPreferences in memory: unit tests only see the platform's stubs. */
     private class MemoryPrefs : SharedPreferences {
         val map = mutableMapOf<String, Any?>()

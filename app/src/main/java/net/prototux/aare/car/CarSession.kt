@@ -330,6 +330,8 @@ class CarSession(
         calibrationCarName = response.displayName.ifBlank { headUnitName }
         touchCalibration = runCatching { KnownHeadUnits(context).calibration(calibrationKey) }
             .onFailure { Log.w(TAG, "can't read the touch calibration", it) }.getOrNull()
+        val tilts = runCatching { KnownHeadUnits(context).tilts(calibrationKey) }.getOrDefault(false)
+        if (tilts) main.post { if (!closed) { carTilts = true; net.prototux.aare.ui.car.CarFocusVisibility.tilt = true } }
         CarData.discovered(response, owner = this, forceElectric = vehicleOverride?.forceElectric == true)
         val rhd = response.driverPosition == DriverPosition.DRIVER_POSITION_RIGHT
         val quirks = vehicleOverride
@@ -1069,9 +1071,7 @@ class CarSession(
                 display?.dispatchTouch(ev)
             }
             if (report.hasKeyEvent()) {
-                // A tilt: with a knob turn too, a turn stays inside its area (CarFocus.rotaryWrap).
-                if (report.keyEvent.keysList.any { it.down && net.prototux.aare.ui.car.CarFocusVisibility.isTilt(it.keycode) })
-                    main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true }
+                for (k in report.keyEvent.keysList) if (k.down) main.post { if (!closed) noteTilt(k.keycode, fromBleKnob = false) }
                 for (k in report.keyEvent.keysList) {
                     Log.d(TAG, "input key: code=${k.keycode} down=${k.down} meta=${k.metastate} long=${k.longpress}")
                     main.post { if (!closed) keys.onKey(k.keycode, k.down, k.metastate, k.longpress) }
@@ -1088,6 +1088,27 @@ class CarSession(
             if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
         }
     }
+
+    /**
+     * A key that is a tilt, from the car or the Bluetooth knob: with a knob turn too, a turn stays inside
+     * its area (CarFocus.rotaryWrap). Kept for that head unit or knob, so its next sessions know it without
+     * waiting for a tilt. Not a button the user gave another action: it doesn't move the focus. Main thread.
+     */
+    private fun noteTilt(code: Int, fromBleKnob: Boolean) {
+        if (!net.prototux.aare.ui.car.CarFocusVisibility.isTilt(code) || resolveCarKeyAction(carKeyMap, code) != null) return
+        net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
+        if (fromBleKnob) {
+            if (!bleKnobTilts) { bleKnobTilts = true; settings.bleKnobTilts = true }
+        } else if (!carTilts) {
+            carTilts = true
+            runCatching { KnownHeadUnits(context).markTilts(calibrationKey, calibrationCarName) }
+                .onFailure { Log.w(TAG, "can't remember that the knob tilts", it) }
+        }
+    }
+
+    /** The car's own controls, and the Bluetooth knob, are known to tilt, now or from an earlier session (main thread). */
+    private var carTilts = false
+    private var bleKnobTilts = false
 
     /**
      * Rotary controller, the car's knob or a Bluetooth one: each detent moves focus to the
@@ -1126,14 +1147,17 @@ class CarSession(
     private fun startBleKnob() {
         bleKnobWanted = true
         val address = settings.bleKnobAddress ?: return
+        bleKnobTilts = settings.bleKnobTilts
         bleKnob = BleKnob(context, address) { e ->
             main.post {
                 if (closed) return@post
                 // Like the car's own knob: a turn makes tilts jump between areas, a tilt keeps turns in one.
+                // One known to tilt counts as such from its first event: not before, it may not be there at all.
+                if (bleKnobTilts) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
                 when (e) {
                     is KnobEvent.Rotate -> { net.prototux.aare.ui.car.CarFocusVisibility.rotary = true; rotate(e.steps) }
                     is KnobEvent.Key -> {
-                        if (e.down && net.prototux.aare.ui.car.CarFocusVisibility.isTilt(e.code)) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
+                        if (e.down) noteTilt(e.code, fromBleKnob = true)
                         keys.onKey(e.code, e.down, 0, false)
                     }
                 }
