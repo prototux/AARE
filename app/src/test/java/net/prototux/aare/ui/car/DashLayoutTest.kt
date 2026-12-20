@@ -613,6 +613,50 @@ class DashLayoutTest {
     }
 
     @Test
+    fun movingALayoutReordersTheListAndTheCarsCycleAndStopsAtTheEnds() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        var store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", leaf), activate = false)
+            .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
+            .saveLayout(car, NamedDashLayout("c", "C", leaf), activate = false)
+        store = store.moveLayout(car, "c", -1)
+        assertEquals(listOf("a", "c", "b"), store.forHeadUnit(car).layouts.map { it.id })
+        // The car's "Next layout" follows the new order.
+        assertEquals("b", store.layoutAfter(car, "c"))
+        // Already first: unchanged. Unknown layout: unchanged.
+        assertSame(store, store.moveLayout(car, "a", -1))
+        assertSame(store, store.moveLayout(car, "zz", 1))
+        store = store.moveLayout(car, "a", 5)
+        assertEquals(listOf("c", "b", "a"), store.forHeadUnit(car).layouts.map { it.id })
+        // The order is saved.
+        assertEquals(listOf("c", "b", "a"), DashLayoutStore.fromJson(store.toJson()).forHeadUnit(car).layouts.map { it.id })
+    }
+
+    @Test
+    fun copyingALayoutToAnotherCarKeepsItsLookButNotItsStar() {
+        val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
+        val dhu = HeadUnitKey("DHU", 1280, 720)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val original = NamedDashLayout("a", "A", leaf, favorite = true, cornerDp = 12, hideRail = true)
+        val store = DashLayoutStore()
+            .saveLayout(mazda, original)
+            .saveLayout(dhu, NamedDashLayout(nextLayoutId(emptyList()), "Mine", leaf), activate = false)
+        val (next, id) = store.copyLayout(original, dhu, "A copy")!!
+        val copy = next.forHeadUnit(dhu).layouts.single { it.id == id }
+        assertEquals("A copy", copy.name)
+        assertFalse(copy.favorite)
+        assertEquals(12, copy.cornerDp)
+        assertTrue(copy.hideRail)
+        // A new id there, made active there; the original car is untouched.
+        assertEquals(2, next.forHeadUnit(dhu).layouts.map { it.id }.distinct().size)
+        assertEquals(id, next.forHeadUnit(dhu).activeLayoutId)
+        assertEquals(store.forHeadUnit(mazda), next.forHeadUnit(mazda))
+        // A car that can't hold layouts: nothing copied.
+        assertNull(store.copyLayout(original, HeadUnitKey("", 0, 0), "x"))
+    }
+
+    @Test
     fun rememberedHeadUnitWithNoLayoutsYetPersistsScreenSizeAcrossJsonRoundTrip() {
         val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
         val store = DashLayoutStore().rememberHeadUnit(mazda)

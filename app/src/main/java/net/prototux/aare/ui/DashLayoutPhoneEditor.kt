@@ -462,6 +462,9 @@ private data class EditorTarget(
     val layoutId: String?,
 )
 
+/** A layout waiting for the user to pick the car its copy goes to. */
+private data class CopyTarget(val from: HeadUnitKey, val layout: NamedDashLayout)
+
 private data class RenameTarget(
     val key: HeadUnitKey,
     val layoutId: String,
@@ -492,6 +495,7 @@ private fun PhoneEditor(settings: Settings) {
     var renameTarget by remember { mutableStateOf<RenameTarget?>(null) }
     // Asked before deleting: a layout (its id), or a car's whole screen size (id null).
     var removeTarget by remember { mutableStateOf<RemoveTarget?>(null) }
+    var copyTarget by remember { mutableStateOf<CopyTarget?>(null) }
 
     // Stay in sync when the car connects (remembering a new HU / size) or edits a layout on-screen.
     val latestStore by rememberUpdatedState(store)
@@ -524,6 +528,14 @@ private fun PhoneEditor(settings: Settings) {
     }
 
     val formatName: (Int) -> String = { n -> ctx.getString(R.string.dash_layout_name, n) }
+
+    /** Everything but the star (its cards, corners, gap, border and rail) goes to [to]. Opens on the copy. */
+    fun copyLayoutTo(layout: NamedDashLayout, to: HeadUnitKey) {
+        val name = copyLayoutName(layout.name, store.forHeadUnit(to).layouts.map { it.name }) { ctx.getString(R.string.dash_layout_copy_name, it) }
+        val (next, id) = store.copyLayout(layout, to, name) ?: return
+        persist(next)
+        editorTarget = EditorTarget(to, id)
+    }
 
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.dash_layout_personalize), style = MaterialTheme.typography.titleMedium)
@@ -567,15 +579,12 @@ private fun PhoneEditor(settings: Settings) {
                     },
                     onAddStarter = { layout -> persist(store.saveLayout(key, layout, activate = true)) },
                     onCopy = { layout ->
-                        // Everything but the star: its cards, corners, gap, border and rail. Opens on the copy.
-                        val entry = store.forHeadUnit(key)
-                        val id = nextLayoutId(entry.layouts.map { it.id })
-                        val name = copyLayoutName(layout.name, entry.layouts.map { it.name }) { ctx.getString(R.string.dash_layout_copy_name, it) }
-                        persist(store.saveLayout(key, layout.copy(id = id, name = name, favorite = false), activate = true))
-                        editorTarget = EditorTarget(key, id)
+                        // With more than one car remembered, ask which one it goes to.
+                        if (headUnits.size > 1) copyTarget = CopyTarget(key, layout) else copyLayoutTo(layout, key)
                     },
                     onRename = { layout -> renameTarget = RenameTarget(key, layout.id, layout.name) },
                     onDelete = { layout -> removeTarget = RemoveTarget(key, layout.id, layout.name) },
+                    onMove = { layout, by -> persist(store.moveLayout(key, layout.id, by)) },
                     onStar = { layout -> persist(store.setFavorite(key, layout.id, !layout.favorite)) },
                     onRemoveHeadUnit = { removeTarget = RemoveTarget(key, null, key.headUnitName) },
                 )
@@ -637,6 +646,15 @@ private fun PhoneEditor(settings: Settings) {
             onDismiss = { renameTarget = null },
         )
     }
+
+    copyTarget?.let { ct ->
+        CopyLayoutDialog(
+            headUnits = store.knownHeadUnits(),
+            initial = ct.from,
+            onConfirm = { to -> copyTarget = null; copyLayoutTo(ct.layout, to) },
+            onDismiss = { copyTarget = null },
+        )
+    }
 }
 
 @Composable
@@ -652,6 +670,8 @@ private fun HeadUnitLayoutBlock(
     onDelete: (NamedDashLayout) -> Unit,
     onStar: (NamedDashLayout) -> Unit,
     onRemoveHeadUnit: () -> Unit,
+    /** Moves a layout up (-1) or down (+1) in the list, which is the car's order too. */
+    onMove: (NamedDashLayout, Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -703,7 +723,7 @@ private fun HeadUnitLayoutBlock(
         }
 
         // Saved named layouts: radio selects; tapping the row opens the editor; ☆ stars; ⋮ holds Rename / Delete.
-        entry.layouts.forEach { layout ->
+        entry.layouts.forEachIndexed { index, layout ->
             var menuOpen by remember(layout.id) { mutableStateOf(false) }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onEdit(layout.id) }.padding(vertical = 4.dp),
@@ -741,6 +761,16 @@ private fun HeadUnitLayoutBlock(
                         Icon(Icons.Rounded.MoreVert, stringResource(R.string.dash_layout_more_actions))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (index > 0) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dash_layout_move_up)) },
+                            leadingIcon = { Icon(Icons.Rounded.ArrowUpward, null) },
+                            onClick = { menuOpen = false; onMove(layout, -1) },
+                        )
+                        if (index < entry.layouts.lastIndex) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dash_layout_move_down)) },
+                            leadingIcon = { Icon(Icons.Rounded.ArrowDownward, null) },
+                            onClick = { menuOpen = false; onMove(layout, 1) },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dash_layout_rename)) },
                             leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
@@ -1985,6 +2015,47 @@ private fun DropSideDialog(
 }
 
 // ---------------------------------------------------------------- dialogs & card metadata
+
+/** Which remembered car a layout's copy goes to; [initial] (the layout's own) is picked first. */
+@Composable
+private fun CopyLayoutDialog(
+    headUnits: List<HeadUnitKey>,
+    initial: HeadUnitKey,
+    onConfirm: (HeadUnitKey) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var picked by remember(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dash_layout_copy_to)) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                headUnits.forEach { hu ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picked = hu }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = picked == hu, onClick = { picked = hu })
+                        Column(Modifier.weight(1f)) {
+                            Text(hu.headUnitName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                stringResource(R.string.dash_layout_hu_size, hu.widthDp, hu.heightDp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(picked) }) { Text(stringResource(R.string.dash_layout_copy)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
 
 @Composable
 private fun RenameLayoutDialog(

@@ -273,6 +273,31 @@ internal data class DashLayoutStore(
     }
 
     /**
+     * Moves [layoutId] [by] places in [key]'s list (negative: up), stopping at either end. The list's
+     * order is the car's too: its layout switch and "Next layout" go through it ([layoutAfter]).
+     */
+    fun moveLayout(key: HeadUnitKey, layoutId: String, by: Int): DashLayoutStore {
+        val current = entries[key] ?: return this
+        val from = current.layouts.indexOfFirst { it.id == layoutId }
+        if (from < 0) return this
+        val to = (from + by).coerceIn(0, current.layouts.lastIndex)
+        if (to == from) return this
+        val layouts = current.layouts.toMutableList().apply { add(to, removeAt(from)) }
+        return copy(entries = entries + (key to current.copy(layouts = layouts)))
+    }
+
+    /**
+     * Copies [layout] to head unit [to] (its own or another remembered one) as a new, unstarred layout
+     * named [name], made active there. Returns the store and the copy's id, or null when [to] can't
+     * hold layouts (see [saveLayout]).
+     */
+    fun copyLayout(layout: NamedDashLayout, to: HeadUnitKey, name: String): Pair<DashLayoutStore, String>? {
+        val id = nextLayoutId(forHeadUnit(to).layouts.map { it.id })
+        val next = saveLayout(to, layout.copy(id = id, name = name, favorite = false), activate = true)
+        return if (next === this) null else next to id
+    }
+
+    /**
      * Picks the active layout for [key]. Pass `null` to switch back to AARE's automatic layout.
      * Passing an unknown [layoutId] leaves the store unchanged.
      */

@@ -571,6 +571,9 @@
     <string name="dash_layout_rename">Rename</string>
     <string name="dash_layout_copy">Copy</string>
     <string name="dash_layout_copy_name">%1$s copy</string>
+    <string name="dash_layout_copy_to">Copy to which car?</string>
+    <string name="dash_layout_move_up">Move up</string>
+    <string name="dash_layout_move_down">Move down</string>
     <string name="dash_layout_rename_title">Rename layout</string>
     <string name="dash_layout_rename_hint">Layout name</string>
     <string name="dash_layout_canvas_hint">Tap a card to select it. Long-press a card and drag it onto another to swap them. Drag the lines between cards to resize.</string>
