@@ -159,6 +159,9 @@
     <string name="rail_widget_temperature">درجة الحرارة الخارجية</string>
     <string name="rail_widget_battery">بطارية الهاتف</string>
     <string name="rail_widget_weather">الطقس</string>
+    <string name="rail_buttons_title">أزرار الزاوية</string>
+    <string name="rail_buttons_hint">في طرف الشريط (أو شريط المهام) الأقرب إلى السائق، وأولها في الزاوية. يبقى زر التطبيقات/الرئيسية دائمًا. يظهر زر التخطيط بعد حفظ تخطيط للوحة المعلومات.</string>
+    <string name="rail_button_layouts">تخطيط لوحة المعلومات</string>
     <string name="setup_choice_wallpaper">الخلفية</string>
     <string name="setup_wallpaper_none">بلا</string>
     <string name="setup_wallpaper_photo">صورة</string>

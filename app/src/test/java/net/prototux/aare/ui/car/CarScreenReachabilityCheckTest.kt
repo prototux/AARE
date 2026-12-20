@@ -85,6 +85,11 @@ class CarScreenReachabilityCheckTest {
             "Not a control: swallows taps behind the confirmation card so they don't reach the home screen.",
         ),
         Allowed(
+            "src/main/java/net/prototux/aare/ui/car/RailButtons.kt",
+            "Checkbox(checked = shown, onCheckedChange = null, enabled = !fixed)",
+            "Decorative: the row around it is carClickable (Apps/Home can't be left out, so its row isn't).",
+        ),
+        Allowed(
             "src/main/java/net/prototux/aare/ui/car/RailWidgets.kt",
             "Checkbox(checked = shown, onCheckedChange = null)",
             "Decorative: the row around it is carClickable.",

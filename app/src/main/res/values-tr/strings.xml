@@ -381,6 +381,9 @@
     <string name="rail_widget_temperature">Dış sıcaklık</string>
     <string name="rail_widget_battery">Telefon pili</string>
     <string name="rail_widget_weather">Hava durumu</string>
+    <string name="rail_buttons_title">Köşe düğmeleri</string>
+    <string name="rail_buttons_hint">Kenar çubuğunun (veya görev çubuğunun) sürücü tarafındaki ucunda, ilki köşede. Uygulamalar/Ana ekran her zaman kalır. Düzen düğmesi, bir pano düzeni kaydettiğinizde görünür.</string>
+    <string name="rail_button_layouts">Pano düzeni</string>
     <string name="setup_choice_wallpaper">Duvar kağıdı</string>
     <string name="setup_wallpaper_none">Yok</string>
     <string name="setup_wallpaper_photo">Fotoğraf</string>

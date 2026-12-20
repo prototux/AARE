@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Temperatura esterna</string>
     <string name="rail_widget_battery">Batteria del telefono</string>
     <string name="rail_widget_weather">Meteo</string>
+    <string name="rail_buttons_title">Pulsanti nell\'angolo</string>
+    <string name="rail_buttons_hint">All\'estremità della barra (o della barra delle applicazioni) verso il conducente, il primo nell\'angolo. App/Home resta sempre. Il pulsante del layout compare quando hai salvato un layout della dashboard.</string>
+    <string name="rail_button_layouts">Layout della dashboard</string>
     <string name="setup_choice_wallpaper">Sfondo</string>
     <string name="setup_wallpaper_none">Nessuno</string>
     <string name="setup_wallpaper_photo">Foto</string>

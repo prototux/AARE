@@ -159,6 +159,9 @@
     <string name="rail_widget_temperature">车外温度</string>
     <string name="rail_widget_battery">手机电量</string>
     <string name="rail_widget_weather">天气</string>
+    <string name="rail_buttons_title">角落按钮</string>
+    <string name="rail_buttons_hint">位于状态栏（或任务栏）靠近驾驶员的一端，第一个在角落。“应用/主页”始终保留。保存仪表盘布局后会显示布局按钮。</string>
+    <string name="rail_button_layouts">仪表盘布局</string>
     <string name="setup_choice_wallpaper">壁纸</string>
     <string name="setup_wallpaper_none">无</string>
     <string name="setup_wallpaper_photo">照片</string>

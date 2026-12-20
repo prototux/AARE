@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Mic
@@ -332,7 +333,8 @@ internal fun Modifier.onTouched(onTouch: () -> Unit): Modifier = pointerInput(Un
 
 /**
  * The rail, laid out like Android Auto's taskbar: the voice button at the driver's end with the
- * menu button (the app grid on the home screen, home anywhere else) next to it, the apps in the
+ * menu button (the app grid on the home screen, home anywhere else) next to it, or the buttons
+ * chosen for that end ([RailEndButton]), the apps in the
  * middle (navigation, media, phone, settings), the clock and the phone's status at the far end.
  */
 @Composable
@@ -421,6 +423,14 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
         else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), false, touch, iconSize, onLongClick = pick) { actions.goHome() }
     }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
+    val layouts: @Composable () -> Unit = {
+        RailButton(Icons.Rounded.Dashboard, stringResource(R.string.rail_button_layouts), false, touch, iconSize) { state.openLayoutPicker(actions) }
+    }
+    // The driver's end, the corner first.
+    val ends = state.railButtons.forDisplay(canPickLayout = state.canPickDashLayout(), stopNeeded = state.voiceButtonIsStop)
+    val endButton: @Composable (RailEndButton) -> Unit = {
+        when (it) { RailEndButton.MIC -> mic(); RailEndButton.APPS -> menu(); RailEndButton.LAYOUTS -> layouts() }
+    }
     val bell = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
     val container = MaterialTheme.colorScheme.surfaceContainerLowest
     // One poll of the phone's status for the whole rail: its battery widget and network icons share it.
@@ -435,7 +445,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {
-                if (state.driverOnRight) { menu(); mic() } else { mic(); menu() }
+                (if (state.driverOnRight) ends.asReversed() else ends).forEach { endButton(it) }
             } }
             // On a tight bar the weather gives up its spot first; the clock and battery stay.
             val widgets = if (tightBar) railWidgets - RailWidget.WEATHER else railWidgets
@@ -453,7 +463,8 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             if (state.driverOnRight) driverEnd() else status()
         }
     } else {
-        val fit = sideRailFit(area.height - 32.dp)
+        // Made for two buttons at the end: each one more takes its room from the rest, one fewer leaves it.
+        val fit = sideRailFit(area.height - 32.dp - (touch + 8.dp) * (ends.size - 2))
         Column(
             Modifier.fillMaxHeight().width(railSize).background(container).padding(vertical = outerPadding).rotaryArea(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -467,7 +478,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             }
             NotificationBell(state) { bell() }
             // The apps are the only weighted child, so they are measured last and are the part that
-            // gives up space: menu and mic (the only way home on touch-only units) keep their size.
+            // gives up space: the end's buttons (Apps, the only way home on touch-only units) keep their size.
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
@@ -475,9 +486,10 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { apps(fit.recentSlots, fit.settings, fit.phone) }
             }
-            menu()
-            Spacer(Modifier.height(8.dp))
-            mic()
+            ends.asReversed().forEachIndexed { i, button ->
+                if (i > 0) Spacer(Modifier.height(8.dp))
+                endButton(button)
+            }
         }
     }
 }

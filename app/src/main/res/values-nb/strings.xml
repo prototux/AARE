@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Utetemperatur</string>
     <string name="rail_widget_battery">Telefonens batteri</string>
     <string name="rail_widget_weather">Vær</string>
+    <string name="rail_buttons_title">Hjørneknapper</string>
+    <string name="rail_buttons_hint">I førerens ende av stolpen (eller oppgavelinjen), den første i hjørnet. Apper/Hjem blir alltid værende. Oppsettknappen vises når du har lagret et dashbordoppsett.</string>
+    <string name="rail_button_layouts">Dashbordoppsett</string>
     <string name="setup_choice_wallpaper">Bakgrunnsbilde</string>
     <string name="setup_wallpaper_none">Ingen</string>
     <string name="setup_wallpaper_photo">Foto</string>

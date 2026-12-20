@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Temperatura exterior</string>
     <string name="rail_widget_battery">Bateria do telefone</string>
     <string name="rail_widget_weather">Meteorologia</string>
+    <string name="rail_buttons_title">Botões do canto</string>
+    <string name="rail_buttons_hint">Na ponta da barra (ou da barra de tarefas) do lado do condutor, o primeiro no canto. Aplicações/Início fica sempre. O botão do esquema aparece depois de guardar um esquema do painel.</string>
+    <string name="rail_button_layouts">Esquema do painel</string>
     <string name="setup_choice_wallpaper">Fundo de ecrã</string>
     <string name="setup_wallpaper_none">Nenhum</string>
     <string name="setup_wallpaper_photo">Fotografia</string>

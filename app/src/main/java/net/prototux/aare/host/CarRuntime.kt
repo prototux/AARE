@@ -103,6 +103,7 @@ import net.prototux.aare.ui.car.HomeTileUi
 import net.prototux.aare.ui.car.HomeUi
 import net.prototux.aare.ui.car.NotificationsScreen
 import net.prototux.aare.ui.car.NowPlaying
+import net.prototux.aare.ui.car.RailEndButton
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.orderKey
 import net.prototux.aare.ui.car.CarDataScreen
@@ -486,6 +487,7 @@ class CarRuntime(
         ui.weatherInBar = settings.showWeather
         ui.chrome = CarChrome.shown(settings.carChrome, headUnitChrome)
         ui.railWidgets = RailWidget.parse(settings.railWidgets)
+        ui.railButtons = RailEndButton.parse(settings.railButtons)
         ui.railApps = settings.railApps
         ui.compactRail = settings.compactRail
         ui.railSpacing = settings.railSpacing
@@ -553,6 +555,7 @@ class CarRuntime(
             "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
+            "rail_buttons" -> main.post { applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order", "standalone_driving_rules",
             "standalone_apps", "standalone_app_pkgs", "browser", "car_data_app", "videos" -> main.post { refreshApps() }

@@ -380,6 +380,9 @@
     <string name="rail_widget_temperature">外気温</string>
     <string name="rail_widget_battery">スマートフォンのバッテリー</string>
     <string name="rail_widget_weather">天気</string>
+    <string name="rail_buttons_title">隅のボタン</string>
+    <string name="rail_buttons_hint">レール（またはタスクバー）の運転席側の端に並び、最初のボタンが隅に来ます。アプリ/ホームは常に表示されます。レイアウトのボタンは、ダッシュボードのレイアウトを保存すると表示されます。</string>
+    <string name="rail_button_layouts">ダッシュボードのレイアウト</string>
     <string name="setup_choice_wallpaper">壁紙</string>
     <string name="setup_wallpaper_none">なし</string>
     <string name="setup_wallpaper_photo">写真</string>

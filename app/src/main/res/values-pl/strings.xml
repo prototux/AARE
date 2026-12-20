@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Temperatura zewnętrzna</string>
     <string name="rail_widget_battery">Bateria telefonu</string>
     <string name="rail_widget_weather">Pogoda</string>
+    <string name="rail_buttons_title">Przyciski w rogu</string>
+    <string name="rail_buttons_hint">Na końcu listwy (lub paska zadań) od strony kierowcy, pierwszy w rogu. Aplikacje/Ekran główny zostaje zawsze. Przycisk układu pojawia się po zapisaniu układu panelu.</string>
+    <string name="rail_button_layouts">Układ panelu</string>
     <string name="setup_choice_wallpaper">Tapeta</string>
     <string name="setup_wallpaper_none">Brak</string>
     <string name="setup_wallpaper_photo">Zdjęcie</string>

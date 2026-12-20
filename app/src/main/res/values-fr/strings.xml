@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Température extérieure</string>
     <string name="rail_widget_battery">Batterie du téléphone</string>
     <string name="rail_widget_weather">Météo</string>
+    <string name="rail_buttons_title">Boutons du coin</string>
+    <string name="rail_buttons_hint">À l\'extrémité de la barre (ou de la barre des tâches) côté conducteur, le premier dans le coin. Applications/Accueil reste toujours. Le bouton de disposition apparaît dès que vous avez enregistré une disposition du tableau de bord.</string>
+    <string name="rail_button_layouts">Disposition du tableau de bord</string>
     <string name="setup_choice_wallpaper">Fond d\'écran</string>
     <string name="setup_wallpaper_none">Aucun</string>
     <string name="setup_wallpaper_photo">Photo</string>
