@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Megnyomás</string>
     <string name="setup_car_button_hold">Nyomva tartás</string>
     <string name="setup_car_action_home">Kezdőlap</string>
+    <string name="setup_car_action_home_apps">Kezdőlap / Alkalmazások</string>
     <string name="setup_car_action_back">Vissza</string>
     <string name="setup_car_action_assistant">Hangalapú asszisztens</string>
     <string name="setup_car_action_play_pause">Lejátszás/szünet</string>

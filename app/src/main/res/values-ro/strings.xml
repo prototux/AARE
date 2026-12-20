@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Apăsare</string>
     <string name="setup_car_button_hold">Apăsare lungă</string>
     <string name="setup_car_action_home">Acasă</string>
+    <string name="setup_car_action_home_apps">Acasă / Aplicații</string>
     <string name="setup_car_action_back">Înapoi</string>
     <string name="setup_car_action_assistant">Asistent vocal</string>
     <string name="setup_car_action_play_pause">Redă/pauză</string>

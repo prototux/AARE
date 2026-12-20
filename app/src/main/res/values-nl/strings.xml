@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Indrukken</string>
     <string name="setup_car_button_hold">Ingedrukt houden</string>
     <string name="setup_car_action_home">Start</string>
+    <string name="setup_car_action_home_apps">Start / Apps</string>
     <string name="setup_car_action_back">Terug</string>
     <string name="setup_car_action_assistant">Spraakassistent</string>
     <string name="setup_car_action_play_pause">Afspelen/pauzeren</string>

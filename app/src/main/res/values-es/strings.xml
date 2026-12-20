@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Pulsar</string>
     <string name="setup_car_button_hold">Mantener pulsado</string>
     <string name="setup_car_action_home">Inicio</string>
+    <string name="setup_car_action_home_apps">Inicio / Apps</string>
     <string name="setup_car_action_back">Atrás</string>
     <string name="setup_car_action_assistant">Asistente de voz</string>
     <string name="setup_car_action_play_pause">Reproducir/pausar</string>

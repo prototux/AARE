@@ -80,6 +80,7 @@ import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
+import net.prototux.aare.ui.car.homeOrApps
 import net.prototux.aare.ui.car.homePressed
 import net.prototux.aare.ui.car.toggleLayoutPicker
 import net.prototux.aare.ui.car.switchToNextDashLayout
@@ -1260,6 +1261,7 @@ class CarSession(
     private fun performCarKeyAction(action: CarKeyAction) {
         when (action) {
             CarKeyAction.HOME -> runtime.actions.goHome()
+            CarKeyAction.HOME_APPS -> runtime.ui.homeOrApps(runtime.actions)
             CarKeyAction.BACK -> back()
             CarKeyAction.ASSISTANT -> runtime.assistant()
             CarKeyAction.PLAY_PAUSE -> media.playPause()

@@ -11,6 +11,8 @@ import net.prototux.aare.R
  */
 enum class CarKeyAction(val id: String, @StringRes val labelRes: Int) {
     HOME("home", R.string.setup_car_action_home),
+    /** The dashboard, and from there the app list and back: Home without the layout picker. */
+    HOME_APPS("home_apps", R.string.setup_car_action_home_apps),
     BACK("back", R.string.setup_car_action_back),
     ASSISTANT("assistant", R.string.setup_car_action_assistant),
     PLAY_PAUSE("play_pause", R.string.setup_car_action_play_pause),

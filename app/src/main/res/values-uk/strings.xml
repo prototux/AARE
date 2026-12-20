@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Натискання</string>
     <string name="setup_car_button_hold">Утримання</string>
     <string name="setup_car_action_home">Головний екран</string>
+    <string name="setup_car_action_home_apps">Головний екран / Застосунки</string>
     <string name="setup_car_action_back">Назад</string>
     <string name="setup_car_action_assistant">Голосовий асистент</string>
     <string name="setup_car_action_play_pause">Відтворити/пауза</string>

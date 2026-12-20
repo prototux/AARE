@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Tryk</string>
     <string name="setup_car_button_hold">Hold nede</string>
     <string name="setup_car_action_home">Hjem</string>
+    <string name="setup_car_action_home_apps">Hjem / Apps</string>
     <string name="setup_car_action_back">Tilbage</string>
     <string name="setup_car_action_assistant">Stemmeassistent</string>
     <string name="setup_car_action_play_pause">Afspil/pause</string>

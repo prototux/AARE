@@ -433,6 +433,7 @@
     <string name="setup_car_button_press">누르기</string>
     <string name="setup_car_button_hold">길게 누르기</string>
     <string name="setup_car_action_home">홈</string>
+    <string name="setup_car_action_home_apps">홈 / 앱</string>
     <string name="setup_car_action_back">뒤로</string>
     <string name="setup_car_action_assistant">음성 어시스턴트</string>
     <string name="setup_car_action_play_pause">재생/일시정지</string>

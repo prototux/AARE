@@ -53,7 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 /**
  * The dashboard's quick layout switch: once a car has a saved layout, Home pressed on the dashboard
  * (the car's key, or a long press on the rail's Apps/Home button or the Dock's) opens a small
- * picker, Automatic and the layouts starred in the editor (all of them while none is), and picking
+ * picker, the layouts starred in the editor (Automatic and all of them while none is), and picking
  * one shows it at once, without the editor. Home from an app still goes straight to the dashboard.
  * The wheel's "Next layout" key (`CarKeyAction.NEXT_LAYOUT`) cycles the same choices.
  */
@@ -68,17 +68,30 @@ internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
     return saved.filter { it.favorite }.ifEmpty { saved }
 }
 
+/**
+ * What the picker and "Next layout" go through, in order: the starred layouts, or Automatic (null)
+ * and all of them while none is starred. The one shown now stays in it, starred or not, so it's
+ * marked and switching starts from it.
+ */
+internal fun CarUiState.dashLayoutChoices(): List<String?> {
+    val active = activeDashLayoutId()
+    val saved = pickableDashLayouts()
+    val ids = saved.map { it.id }
+    return (if (active == null || saved.none { it.favorite }) listOf(null) else emptyList<String?>()) +
+        ids + listOfNotNull(active?.takeIf { it !in ids })
+}
+
 /** The layout the dashboard shows now: a saved one's id, or null for Automatic. */
 internal fun CarUiState.activeDashLayoutId(): String? =
     if (!dashboardCustom) null else headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayoutId }
 
 /**
- * "Next layout" (a wheel key): the dashboard's next layout, cycling Automatic and the saved ones.
+ * "Next layout" (a wheel key): the dashboard's next layout, cycling [dashLayoutChoices].
  * Nothing without a saved layout, or in the Classic look, whose home is the app grid.
  */
 internal fun CarUiState.switchToNextDashLayout(actions: CarActions) {
     if (headUnitKey == null || layout == CarLayout.CLASSIC) return
-    val choices = listOf<String?>(null) + pickableDashLayouts().map { it.id }
+    val choices = dashLayoutChoices()
     if (choices.size < 2) return
     val i = choices.indexOf(activeDashLayoutId()).coerceAtLeast(0)
     actions.switchDashLayout(choices[(i + 1) % choices.size])
@@ -106,6 +119,19 @@ internal fun CarUiState.homePressed(
         }
         canPickDashLayout() -> layoutPickerOpen = !layoutPickerOpen
         else -> actions.goHome()
+    }
+}
+
+/**
+ * "Home / Apps" (a wheel key): from elsewhere, the dashboard; on it, the app list. For cars whose
+ * layout picker has a button of its own. Over the dashboard, it closes the picker first; the layout
+ * editor and Classic, whose home is the app list, stay as they are.
+ */
+internal fun CarUiState.homeOrApps(actions: CarActions) {
+    when {
+        screen != CarScreen.Dashboard -> actions.goHome()
+        layoutPickerOpen -> layoutPickerOpen = false
+        !editingLayout && layout != CarLayout.CLASSIC -> actions.openLauncher()
     }
 }
 
@@ -138,10 +164,12 @@ internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {
         defaultDashLayout(w, h, cardOrder = state.dashboardCards.map { it.id }, mapBig = state.dashboardMapBig)
     }
     class Choice(val id: String?, val name: String, val root: DashNode, val starred: Boolean, val cornerDp: Int? = null)
-    val choices = listOf(Choice(null, stringResource(R.string.dash_layout_automatic), automatic, false)) +
-        // The layout shown now stays on the list even when it isn't starred, so it's marked.
-        (state.pickableDashLayouts() + state.savedDashLayouts().filter { it.id == active })
-            .distinctBy { it.id }.map { Choice(it.id, it.name, it.root, it.favorite, it.cornerDp) }
+    val saved = state.savedDashLayouts().associateBy { it.id }
+    val automaticName = stringResource(R.string.dash_layout_automatic)
+    val choices = state.dashLayoutChoices().mapNotNull { id ->
+        if (id == null) Choice(null, automaticName, automatic, false)
+        else saved[id]?.let { Choice(it.id, it.name, it.root, it.favorite, it.cornerDp) }
+    }
     fun pick(id: String?) {
         state.layoutPickerOpen = false
         if (id != active) actions.switchDashLayout(id)

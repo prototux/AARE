@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Premir</string>
     <string name="setup_car_button_hold">Manter premido</string>
     <string name="setup_car_action_home">Início</string>
+    <string name="setup_car_action_home_apps">Início / Aplicações</string>
     <string name="setup_car_action_back">Voltar</string>
     <string name="setup_car_action_assistant">Assistente de voz</string>
     <string name="setup_car_action_play_pause">Reproduzir/pausar</string>

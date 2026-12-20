@@ -589,6 +589,7 @@
     <string name="setup_car_button_press">Press</string>
     <string name="setup_car_button_hold">Hold</string>
     <string name="setup_car_action_home">Home</string>
+    <string name="setup_car_action_home_apps">Home / Apps</string>
     <string name="setup_car_action_back">Back</string>
     <string name="setup_car_action_assistant">Voice assistant</string>
     <string name="setup_car_action_play_pause">Play/pause</string>

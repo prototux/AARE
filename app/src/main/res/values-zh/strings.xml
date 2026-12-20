@@ -208,6 +208,7 @@
     <string name="setup_car_button_press">按下</string>
     <string name="setup_car_button_hold">长按</string>
     <string name="setup_car_action_home">主页</string>
+    <string name="setup_car_action_home_apps">主页 / 应用</string>
     <string name="setup_car_action_back">返回</string>
     <string name="setup_car_action_assistant">语音助手</string>
     <string name="setup_car_action_play_pause">播放/暂停</string>

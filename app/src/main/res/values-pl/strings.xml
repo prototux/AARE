@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Naciśnięcie</string>
     <string name="setup_car_button_hold">Przytrzymanie</string>
     <string name="setup_car_action_home">Ekran główny</string>
+    <string name="setup_car_action_home_apps">Ekran główny / Aplikacje</string>
     <string name="setup_car_action_back">Wstecz</string>
     <string name="setup_car_action_assistant">Asystent głosowy</string>
     <string name="setup_car_action_play_pause">Odtwórz/wstrzymaj</string>

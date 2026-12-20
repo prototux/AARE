@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Stisknutí</string>
     <string name="setup_car_button_hold">Podržení</string>
     <string name="setup_car_action_home">Domů</string>
+    <string name="setup_car_action_home_apps">Domů / Aplikace</string>
     <string name="setup_car_action_back">Zpět</string>
     <string name="setup_car_action_assistant">Hlasový asistent</string>
     <string name="setup_car_action_play_pause">Přehrát/pauza</string>

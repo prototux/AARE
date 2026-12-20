@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Nhấn</string>
     <string name="setup_car_button_hold">Nhấn giữ</string>
     <string name="setup_car_action_home">Trang chủ</string>
+    <string name="setup_car_action_home_apps">Trang chủ / Ứng dụng</string>
     <string name="setup_car_action_back">Quay lại</string>
     <string name="setup_car_action_assistant">Trợ lý giọng nói</string>
     <string name="setup_car_action_play_pause">Phát/tạm dừng</string>

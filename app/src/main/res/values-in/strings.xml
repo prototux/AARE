@@ -420,6 +420,7 @@
     <string name="setup_car_button_press">Tekan</string>
     <string name="setup_car_button_hold">Tahan</string>
     <string name="setup_car_action_home">Beranda</string>
+    <string name="setup_car_action_home_apps">Beranda / Aplikasi</string>
     <string name="setup_car_action_back">Kembali</string>
     <string name="setup_car_action_assistant">Asisten suara</string>
     <string name="setup_car_action_play_pause">Putar/jeda</string>

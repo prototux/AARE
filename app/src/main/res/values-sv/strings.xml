@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Tryck</string>
     <string name="setup_car_button_hold">Håll ned</string>
     <string name="setup_car_action_home">Hem</string>
+    <string name="setup_car_action_home_apps">Hem / Appar</string>
     <string name="setup_car_action_back">Tillbaka</string>
     <string name="setup_car_action_assistant">Röstassistent</string>
     <string name="setup_car_action_play_pause">Spela/pausa</string>

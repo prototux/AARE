@@ -208,6 +208,7 @@
     <string name="setup_car_button_press">ضغطة</string>
     <string name="setup_car_button_hold">ضغط مطوّل</string>
     <string name="setup_car_action_home">الرئيسية</string>
+    <string name="setup_car_action_home_apps">الرئيسية / التطبيقات</string>
     <string name="setup_car_action_back">رجوع</string>
     <string name="setup_car_action_assistant">المساعد الصوتي</string>
     <string name="setup_car_action_play_pause">تشغيل/إيقاف مؤقت</string>

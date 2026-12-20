@@ -223,6 +223,7 @@
     <string name="setup_car_button_press">Drücken</string>
     <string name="setup_car_button_hold">Halten</string>
     <string name="setup_car_action_home">Start</string>
+    <string name="setup_car_action_home_apps">Start / Apps</string>
     <string name="setup_car_action_back">Zurück</string>
     <string name="setup_car_action_assistant">Sprachassistent</string>
     <string name="setup_car_action_play_pause">Wiedergabe/Pause</string>

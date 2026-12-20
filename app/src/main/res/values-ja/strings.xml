@@ -432,6 +432,7 @@
     <string name="setup_car_button_press">押す</string>
     <string name="setup_car_button_hold">長押し</string>
     <string name="setup_car_action_home">ホーム</string>
+    <string name="setup_car_action_home_apps">ホーム / アプリ</string>
     <string name="setup_car_action_back">戻る</string>
     <string name="setup_car_action_assistant">音声アシスタント</string>
     <string name="setup_car_action_play_pause">再生/一時停止</string>

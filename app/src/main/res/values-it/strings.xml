@@ -210,6 +210,7 @@
     <string name="setup_car_button_press">Pressione</string>
     <string name="setup_car_button_hold">Pressione prolungata</string>
     <string name="setup_car_action_home">Home</string>
+    <string name="setup_car_action_home_apps">Home / App</string>
     <string name="setup_car_action_back">Indietro</string>
     <string name="setup_car_action_assistant">Assistente vocale</string>
     <string name="setup_car_action_play_pause">Play/pausa</string>

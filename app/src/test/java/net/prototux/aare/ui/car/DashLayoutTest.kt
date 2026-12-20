@@ -597,9 +597,17 @@ class DashLayoutTest {
             .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
         state.dashLayouts = store
         assertEquals(listOf("a", "b"), state.pickableDashLayouts().map { it.id })
+        assertEquals(listOf(null, "a", "b"), state.dashLayoutChoices())
         store = store.setFavorite(car, "b", true)
         state.dashLayouts = store
         assertEquals(listOf("b"), state.pickableDashLayouts().map { it.id })
+        // Automatic only while it's the one shown; the one shown stays, starred or not.
+        assertEquals(listOf(null, "b"), state.dashLayoutChoices())
+        state.dashboardCustom = true
+        state.dashLayouts = store.selectLayout(car, "b")
+        assertEquals(listOf<String?>("b"), state.dashLayoutChoices())
+        state.dashLayouts = store.selectLayout(car, "a")
+        assertEquals(listOf<String?>("b", "a"), state.dashLayoutChoices())
         // The star is saved with the layouts.
         assertTrue(DashLayoutStore.fromJson(store.toJson()).forHeadUnit(car).layouts.single { it.id == "b" }.favorite)
     }
@@ -1071,6 +1079,19 @@ class DashLayoutTest {
         normal.homePressed(actions, touchscreen = true, rotary = true)
         assertEquals(2, launcherCalls)
         assertTrue(normal.layoutPickerOpen)
+
+        // "Home / Apps": the open picker closes first, then the app list, and from there the dashboard.
+        normal.homeOrApps(actions)
+        assertFalse(normal.layoutPickerOpen)
+        assertEquals(2, launcherCalls)
+        normal.homeOrApps(actions)
+        assertEquals(3, launcherCalls)
+        fromLauncher.homeOrApps(actions)
+        assertEquals(2, homeCalls)
+        // Not while the layout is being edited.
+        normal.editingLayout = true
+        normal.homeOrApps(actions)
+        assertEquals(3, launcherCalls)
     }
 
     @Test
