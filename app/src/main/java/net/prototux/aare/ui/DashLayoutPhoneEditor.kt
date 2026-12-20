@@ -531,7 +531,10 @@ private fun PhoneEditor(settings: Settings) {
 
     /** Everything but the star (its cards, corners, gap, border and rail) goes to [to]. Opens on the copy. */
     fun copyLayoutTo(layout: NamedDashLayout, to: HeadUnitKey) {
-        val name = copyLayoutName(layout.name, store.forHeadUnit(to).layouts.map { it.name }) { ctx.getString(R.string.dash_layout_copy_name, it) }
+        // On another car it keeps its name while that car has none by that name.
+        val taken = store.forHeadUnit(to).layouts.map { it.name }
+        val name = if (layout.name !in taken) layout.name
+            else copyLayoutName(layout.name, taken) { ctx.getString(R.string.dash_layout_copy_name, it) }
         val (next, id) = store.copyLayout(layout, to, name) ?: return
         persist(next)
         editorTarget = EditorTarget(to, id)
@@ -722,7 +725,7 @@ private fun HeadUnitLayoutBlock(
             }
         }
 
-        // Saved named layouts: radio selects; tapping the row opens the editor; ☆ stars; ⋮ holds Rename / Delete.
+        // Saved named layouts: radio selects; tapping the row opens the editor; ☆ stars; ⋮ holds Move up / Move down / Rename / Delete.
         entry.layouts.forEachIndexed { index, layout ->
             var menuOpen by remember(layout.id) { mutableStateOf(false) }
             Row(
