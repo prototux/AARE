@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">Nell’ultimo posto, una alla volta: scorri per vederle</string>
     <string name="dash_layout_shared_title">Più schede in questo posto</string>
     <string name="dash_layout_shared_hint">Una alla volta: scorri per vedere le altre</string>
+    <string name="dash_layout_shared_empty">Una scheda senza nulla da mostrare lascia il posto alla successiva.</string>
     <string name="dash_layout_shared_choose">Scegli le schede</string>
     <string name="dash_no_events">Nessun evento</string>
     <string name="faces_page_title">Orologio e schede personalizzate</string>

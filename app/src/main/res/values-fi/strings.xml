@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">Viimeisellä paikalla yksi kerrallaan: pyyhkäise nähdäksesi ne</string>
     <string name="dash_layout_shared_title">Useita kortteja tällä paikalla</string>
     <string name="dash_layout_shared_hint">Yksi kerrallaan: pyyhkäise nähdäksesi muut</string>
+    <string name="dash_layout_shared_empty">Kortti, jolla ei ole näytettävää, antaa paikkansa seuraavalle.</string>
     <string name="dash_layout_shared_choose">Valitse kortit</string>
     <string name="dash_no_events">Ei tapahtumia</string>
     <string name="faces_page_title">Kello ja omat kortit</string>

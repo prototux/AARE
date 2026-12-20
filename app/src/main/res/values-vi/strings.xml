@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">Ở vị trí cuối, lần lượt từng thẻ: vuốt để xem</string>
     <string name="dash_layout_shared_title">Nhiều thẻ ở vị trí này</string>
     <string name="dash_layout_shared_hint">Lần lượt từng thẻ: vuốt để xem các thẻ khác</string>
+    <string name="dash_layout_shared_empty">Thẻ không có gì để hiển thị sẽ nhường chỗ cho thẻ tiếp theo.</string>
     <string name="dash_layout_shared_choose">Chọn thẻ</string>
     <string name="dash_no_events">Không có sự kiện</string>
     <string name="faces_page_title">Đồng hồ và thẻ tùy chỉnh</string>

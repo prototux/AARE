@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">No último lugar, um de cada vez: deslize para os ver</string>
     <string name="dash_layout_shared_title">Vários cartões neste lugar</string>
     <string name="dash_layout_shared_hint">Um de cada vez: deslize para ver os outros</string>
+    <string name="dash_layout_shared_empty">Um cartão sem nada para mostrar cede o lugar ao seguinte.</string>
     <string name="dash_layout_shared_choose">Escolher cartões</string>
     <string name="dash_no_events">Sem eventos</string>
     <string name="faces_page_title">Relógio e cartões personalizados</string>

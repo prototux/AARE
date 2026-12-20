@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">På den sidste plads, ét ad gangen: stryg for at se dem</string>
     <string name="dash_layout_shared_title">Flere kort på denne plads</string>
     <string name="dash_layout_shared_hint">Ét ad gangen: stryg for at se de andre</string>
+    <string name="dash_layout_shared_empty">Et kort uden noget at vise giver sin plads til det næste.</string>
     <string name="dash_layout_shared_choose">Vælg kort</string>
     <string name="dash_no_events">Ingen begivenheder</string>
     <string name="faces_page_title">Ur og egne kort</string>

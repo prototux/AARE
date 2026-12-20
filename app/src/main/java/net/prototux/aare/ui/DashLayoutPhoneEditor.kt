@@ -2038,6 +2038,9 @@ private fun SlotCardsDialog(leaf: DashNode.Leaf, onChange: (List<String>, Int) -
                             FilterChip(selected = value.toInt() == leaf.rotateSeconds, onClick = { onChange(chosen, value.toInt()) }, label = { Text(label) })
                         }
                     }
+                    // Else a slot with, say, a calendar without events and an empty queue seems not to change.
+                    Text(stringResource(R.string.dash_layout_shared_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp))
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 }
                 // The map never shares its slot.

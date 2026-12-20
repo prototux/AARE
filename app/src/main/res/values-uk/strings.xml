@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">На останньому місці, по одній: проведіть, щоб побачити їх</string>
     <string name="dash_layout_shared_title">Кілька карток на цьому місці</string>
     <string name="dash_layout_shared_hint">По одній: проведіть, щоб побачити інші</string>
+    <string name="dash_layout_shared_empty">Картка, якій нічого показати, поступається місцем наступній.</string>
     <string name="dash_layout_shared_choose">Вибрати картки</string>
     <string name="dash_no_events">Немає подій</string>
     <string name="faces_page_title">Годинник і власні картки</string>

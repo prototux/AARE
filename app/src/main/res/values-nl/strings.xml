@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">Op de laatste plek, één tegelijk: veeg om ze te zien</string>
     <string name="dash_layout_shared_title">Meerdere kaarten op deze plek</string>
     <string name="dash_layout_shared_hint">Eén tegelijk: veeg om de andere te zien</string>
+    <string name="dash_layout_shared_empty">Een kaart zonder iets te tonen laat zijn plek aan de volgende.</string>
     <string name="dash_layout_shared_choose">Kaarten kiezen</string>
     <string name="dash_no_events">Geen afspraken</string>
     <string name="faces_page_title">Klok en eigen kaarten</string>

@@ -352,6 +352,7 @@
     <string name="dash_take_turns_subtitle">Son yerde, birer birer: görmek için kaydırın</string>
     <string name="dash_layout_shared_title">Bu yerde birden fazla kart</string>
     <string name="dash_layout_shared_hint">Birer birer: diğerlerini görmek için kaydırın</string>
+    <string name="dash_layout_shared_empty">Gösterecek bir şeyi olmayan kart yerini bir sonrakine bırakır.</string>
     <string name="dash_layout_shared_choose">Kartları seç</string>
     <string name="dash_no_events">Etkinlik yok</string>
     <string name="faces_page_title">Saat ve özel kartlar</string>

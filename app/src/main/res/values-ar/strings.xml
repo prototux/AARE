@@ -131,6 +131,7 @@
     <string name="dash_take_turns_subtitle">في المكان الأخير، واحدة تلو الأخرى: اسحب لرؤيتها</string>
     <string name="dash_layout_shared_title">عدة بطاقات في هذا المكان</string>
     <string name="dash_layout_shared_hint">واحدة تلو الأخرى: اسحب لرؤية البقية</string>
+    <string name="dash_layout_shared_empty">البطاقة التي ليس لديها ما تعرضه تترك مكانها للتالية.</string>
     <string name="dash_layout_shared_choose">اختيار البطاقات</string>
     <string name="dash_no_events">لا توجد أحداث</string>
     <string name="faces_page_title">الساعة والبطاقات المخصصة</string>

@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">À la dernière place, une à la fois : balayez pour les voir</string>
     <string name="dash_layout_shared_title">Plusieurs cartes à cette place</string>
     <string name="dash_layout_shared_hint">Une à la fois : balayez pour voir les autres</string>
+    <string name="dash_layout_shared_empty">Une carte sans rien à montrer laisse sa place à la suivante.</string>
     <string name="dash_layout_shared_choose">Choisir les cartes</string>
     <string name="dash_no_events">Aucun événement</string>
     <string name="faces_page_title">Horloge et cartes personnalisées</string>

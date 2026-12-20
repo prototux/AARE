@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">Na ostatnim miejscu, po jednej: przesuń, aby je zobaczyć</string>
     <string name="dash_layout_shared_title">Kilka kart w tym miejscu</string>
     <string name="dash_layout_shared_hint">Po jednej: przesuń, aby zobaczyć pozostałe</string>
+    <string name="dash_layout_shared_empty">Karta, która nie ma nic do pokazania, ustępuje miejsca następnej.</string>
     <string name="dash_layout_shared_choose">Wybierz karty</string>
     <string name="dash_no_events">Brak wydarzeń</string>
     <string name="faces_page_title">Zegar i własne karty</string>

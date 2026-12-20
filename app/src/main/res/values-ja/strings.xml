@@ -351,6 +351,7 @@
     <string name="dash_take_turns_subtitle">最後の枠に1枚ずつ：スワイプで切り替えます</string>
     <string name="dash_layout_shared_title">この枠に複数のカード</string>
     <string name="dash_layout_shared_hint">1枚ずつ表示：スワイプで切り替えます</string>
+    <string name="dash_layout_shared_empty">表示するものがないカードは、次のカードに場所を譲ります。</string>
     <string name="dash_layout_shared_choose">カードを選ぶ</string>
     <string name="dash_no_events">予定なし</string>
     <string name="faces_page_title">時計とカスタムカード</string>

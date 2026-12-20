@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">På den siste plassen, ett om gangen: sveip for å se dem</string>
     <string name="dash_layout_shared_title">Flere kort på denne plassen</string>
     <string name="dash_layout_shared_hint">Ett om gangen: sveip for å se de andre</string>
+    <string name="dash_layout_shared_empty">Et kort uten noe å vise gir plassen sin til det neste.</string>
     <string name="dash_layout_shared_choose">Velg kort</string>
     <string name="dash_no_events">Ingen hendelser</string>
     <string name="faces_page_title">Klokke og egne kort</string>

@@ -133,6 +133,7 @@
     <string name="dash_take_turns_subtitle">Na posledním místě, jedna po druhé: přejetím je uvidíte</string>
     <string name="dash_layout_shared_title">Více karet na tomto místě</string>
     <string name="dash_layout_shared_hint">Jedna po druhé: přejetím uvidíte ostatní</string>
+    <string name="dash_layout_shared_empty">Karta, která nemá co ukázat, uvolní místo další.</string>
     <string name="dash_layout_shared_choose">Vybrat karty</string>
     <string name="dash_no_events">Žádné události</string>
     <string name="faces_page_title">Hodiny a vlastní karty</string>

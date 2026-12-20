@@ -143,6 +143,7 @@
     <string name="dash_take_turns_subtitle">Am letzten Platz, eine nach der anderen: wischen, um sie zu sehen</string>
     <string name="dash_layout_shared_title">Mehrere Karten an diesem Platz</string>
     <string name="dash_layout_shared_hint">Eine nach der anderen: wischen, um die anderen zu sehen</string>
+    <string name="dash_layout_shared_empty">Eine Karte ohne Inhalt überlässt ihren Platz der nächsten.</string>
     <string name="dash_layout_shared_choose">Karten auswählen</string>
     <string name="dash_no_events">Keine Termine</string>
     <string name="faces_page_title">Uhr und eigene Karten</string>
