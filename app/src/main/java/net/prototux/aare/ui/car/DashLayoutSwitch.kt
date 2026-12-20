@@ -18,18 +18,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
@@ -137,11 +148,27 @@ internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {
     }
     val list = rememberLazyListState()
     val focus = remember { FocusRequester() }
+    val anyTile = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    fun take(): Boolean = listOf(focus, anyTile).any { runCatching { it.requestFocus(FocusDirection.Enter) }.getOrDefault(false) }
     // The knob starts on the layout shown now. Its tile is composed only once the list has scrolled
-    // to it, so focus is asked for after the next frames, not straight after the scroll.
-    LaunchedEffect(Unit) {
+    // to it, so focus is asked for after the next frames, not straight after the scroll. Asked again
+    // when the first detent ends touch mode, where focus can't be taken (see ContentArea): that
+    // detent alone puts it on the first tile in view.
+    val inputMode = LocalInputModeManager.current.inputMode
+    LaunchedEffect(inputMode) {
         list.scrollToItem(choices.indexOfFirst { it.id == active }.coerceAtLeast(0))
         repeat(3) { withFrameNanos { }; if (runCatching { focus.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) return@LaunchedEffect }
+    }
+    // Whatever took the focus, the knob works the picker and not the cards behind it: a move or a press
+    // with the focus elsewhere only brings it here. Not from a ringing call, over the picker.
+    DisposableEffect(Unit) {
+        val handler: (KeyEvent) -> Boolean? = { e ->
+            if (focused || state.call?.ringing == true || !isPickerKey(e.key)) null
+            else if (e.type == KeyEventType.KeyDown) true.takeIf { take() } else true
+        }
+        CarKnobCapture.handler = handler
+        onDispose { if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null }
     }
     Box(
         Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)).pointerInput(Unit) {
@@ -162,7 +189,7 @@ internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {
             val thumb = minOf(tall, maxWidth * 0.6f).coerceAtLeast(160.dp)
             // The knob stays in the picker: turning past the first or last layout goes nowhere. A focus
             // asked for from outside (a ringing call) still gets through.
-            LazyRow(Modifier.focusProperties { onExit = { if (requestedFocusDirection != FocusDirection.Enter) cancelFocusChange() } }.focusGroup(),
+            LazyRow(Modifier.onFocusChanged { focused = it.hasFocus }.focusRequester(anyTile).focusProperties { onExit = { if (requestedFocusDirection != FocusDirection.Enter) cancelFocusChange() } }.focusGroup(),
                 state = list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(choices) { i, c ->
                     DashLayoutTile(c.name, c.root, w, h, current = c.id == active, starred = c.starred,
@@ -171,6 +198,12 @@ internal fun BoxScope.DashLayoutPicker(state: CarUiState, actions: CarActions) {
             }
         }
     }
+}
+
+/** The knob's turns, tilts and press, which work the picker while it's open. */
+private fun isPickerKey(key: Key): Boolean = when (key) {
+    Key.Tab, Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown, Key.DirectionCenter, Key.Enter -> true
+    else -> false
 }
 
 /** Room under a preview for its name, and the tile's padding. */
