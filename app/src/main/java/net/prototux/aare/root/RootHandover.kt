@@ -80,7 +80,9 @@ object RootHandover {
         val got = CountDownLatch(1)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {
-                if (!matches(token, intent?.getStringExtra(EXTRA_TOKEN))) {
+                // Any app can send this broadcast, with extras AARE can't read: reading those throws.
+                val sent = runCatching { intent?.getStringExtra(EXTRA_TOKEN) }.getOrNull()
+                if (!matches(token, sent)) {
                     Log.w(TAG, "dropped a $action broadcast without this start's token")
                     return
                 }
