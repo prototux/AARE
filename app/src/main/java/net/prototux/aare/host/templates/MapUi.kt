@@ -498,7 +498,7 @@ internal fun PlaceListNavigationTemplateView(t: PlaceListNavigationTemplate) {
         MapContentCard {
             @Suppress("DEPRECATION")
             MapListCard(
-                header = headerSpec(t.header, t.title, t.headerAction),
+                header = headerSpec(headerOrNull { t.header }, t.title, t.headerAction),
                 list = t.itemList,
                 loading = t.isLoading,
                 limitType = ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST,
@@ -515,7 +515,7 @@ internal fun RoutePreviewNavigationTemplateView(t: RoutePreviewNavigationTemplat
         MapContentCard {
             @Suppress("DEPRECATION")
             MapListCard(
-                header = headerSpec(t.header, t.title, t.headerAction),
+                header = headerSpec(headerOrNull { t.header }, t.title, t.headerAction),
                 list = t.itemList,
                 loading = t.isLoading,
                 limitType = ConstraintManager.CONTENT_LIMIT_TYPE_ROUTE_LIST,
@@ -536,12 +536,12 @@ internal fun MapTemplateView(t: MapTemplate) {
         MapContentCard {
             if (pane != null) {
                 Column(Modifier.fillMaxSize()) {
-                    val header = headerSpec(t.header)
+                    val header = headerSpec(headerOrNull { t.header })
                     if (!header.isEmpty) HeaderBar(header)
                     PaneContent(pane, Modifier.weight(1f))
                 }
             } else {
-                MapListCard(headerSpec(t.header), t.itemList, loading = false, limitType = ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+                MapListCard(headerSpec(headerOrNull { t.header }), t.itemList, loading = false, limitType = ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
             }
         }
     }
