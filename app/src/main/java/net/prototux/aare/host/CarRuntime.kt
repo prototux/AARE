@@ -917,7 +917,7 @@ class CarRuntime(
                 DiagLog.add(line)
                 return@launch
             }
-            if (media.playback.value?.playing != true) media.playPause()
+            if (media.playback.value?.playWanted != true) media.playPause()
         }
     }
 
