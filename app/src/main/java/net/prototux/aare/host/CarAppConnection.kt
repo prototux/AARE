@@ -444,15 +444,21 @@ class CarAppConnection(
             val wrapper = w as? TemplateWrapper ?: return@call
             if (seq < appliedSeq) return@call
             appliedSeq = seq
+            val (next, nextId) = contentOf(wrapper) ?: run {
+                Log.w(TAG, "${info.packageName}: a template without its content")
+                // The screen shown stays; with none yet it would wait for one for ever.
+                if (template == null) fail(context.getString(R.string.carapp_error_start, info.label), "getTemplate: a template without its content")
+                return@call
+            }
             val stack = runCatching { wrapper.templateInfosForScreenStack }.getOrNull().orEmpty()
             val refresh = templateId != null && isRefresh(screenStack, stack) &&
-                (!mapHeaderStartsScreen || keepsMapHeader(template, wrapper.template))
+                (!mapHeaderStartsScreen || keepsMapHeader(template, next))
             screenStack = stack
-            template = wrapper.template
+            template = next
             // A refresh of the same screen (search results while typing, a navigation update, a
             // toggled row) keeps the on-screen state: what's typed, pan mode, the scroll position.
             // For a few apps a MapTemplate with a new header title starts afresh too.
-            if (!refresh) templateId = wrapper.id
+            if (!refresh) templateId = nextId
         }) { m.getTemplate(it) }
     }
 
@@ -593,7 +599,17 @@ class CarAppConnection(
             override fun onSuccess(response: Bundleable?) {
                 answered?.countDown()
                 val value = runCatching { response?.get() }.getOrElse { e -> main.post { onFailure(name, e.toString(), replies.isCurrent(session)) }; return }
-                main.post { if (replies.isCurrent(session)) onSuccess?.invoke(value) }
+                main.post {
+                    if (!replies.isCurrent(session)) return@post
+                    // The answer is the app's data: one with a required field missing throws when it's
+                    // read. That is this app's failure, not a reason for AARE to go down with it.
+                    try {
+                        onSuccess?.invoke(value)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "${info.packageName}.$name: unusable answer", e)
+                        onFailure(name, e.toString())
+                    }
+                }
             }
 
             override fun onFailure(response: Bundleable) {

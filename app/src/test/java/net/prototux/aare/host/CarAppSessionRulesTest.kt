@@ -1,5 +1,7 @@
 package net.prototux.aare.host
 
+import androidx.car.app.model.Template
+import androidx.car.app.model.TemplateWrapper
 import net.prototux.aare.host.CarAppConnection.Status
 import net.prototux.aare.host.SurfaceCall.DESTROY_OLD
 import net.prototux.aare.host.SurfaceCall.HOLD_UNTIL_SHOWN
@@ -15,6 +17,7 @@ import net.prototux.aare.host.VisibilityCall.STOP
 import net.prototux.aare.host.VisibilityCall.SURFACE_GONE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -198,5 +201,17 @@ class CarAppSessionRulesTest {
         assertEquals(AfterDeath.StayStopped(2), afterDeath(Status.READY, false, 2, 2_000))
         assertEquals(AfterDeath.StayStopped(3), afterDeath(Status.READY, false, 3, 2_000))
         assertEquals(AfterDeath.StayStopped(0), afterDeath(Status.READY, false, 3, 60_000))
+    }
+
+    @Test
+    fun anAnswerWithoutItsTemplateOrIdIsNoAnswer() {
+        val template = object : Template {}
+        assertEquals(template to "7", contentOf(TemplateWrapper.wrap(template, "7")))
+        // What the app's own process can send: the fields as its (buggy or hostile) code left them.
+        fun without(field: String) = TemplateWrapper.wrap(template, "7").also { w ->
+            TemplateWrapper::class.java.getDeclaredField(field).apply { isAccessible = true }.set(w, null)
+        }
+        assertNull(contentOf(without("mTemplate")))
+        assertNull(contentOf(without("mId")))
     }
 }
