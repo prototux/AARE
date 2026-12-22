@@ -431,7 +431,7 @@ private fun CertificateExpiryBanner() {
 }
 
 /**
- * Once per launch on Android 6 and 7 (minSdk 23; Android 8 is otherwise the baseline): what falls
+ * Once per launch on Android 7 (minSdk 24; Android 8 is otherwise the baseline): what falls
  * back to an older, more limited method there. "Don't show again" persists in [Settings]; OK
  * alone shows it again next launch.
  */
@@ -1797,7 +1797,7 @@ private fun launchableApps(ctx: android.content.Context): List<LaunchableApp> {
         .mapNotNull { pkg ->
             val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
             val icon = runCatching { pm.getApplicationIcon(info).toBitmap(96, 96) }.getOrNull()
-            LaunchableApp(pkg, pm.getApplicationLabel(info).toString(), icon, isNavigationApp(pkg, info.category))
+            LaunchableApp(pkg, pm.getApplicationLabel(info).toString(), icon, isNavigationApp(info))
         }.sortedBy { it.label.lowercase() }
 }
 

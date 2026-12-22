@@ -49,7 +49,7 @@
     <string name="setup_check_audio_subtitle">Lad telefonens lyd nå bilen</string>
     <string name="setup_action_set_up">Konfigurer</string>
     <string name="setup_old_android_title">Kører på en ældre Android</string>
-    <string name="setup_old_android_message">AARE kører også på Android 6 og 7, men Android 8 er den bedre understøttede basislinje. På Android 6 og 7 kan forbindelsesnotifikationer ikke placeres i deres egen kanal, så de kan ikke slås fra separat fra AAREs andre notifikationer i systemindstillingerne. Alt andet fungerer på samme måde, eller falder automatisk tilbage til en ældre metode.</string>
+    <string name="setup_old_android_message">AARE kører også på Android 7, men Android 8 er den bedre understøttede basislinje. På Android 7 kan forbindelsesnotifikationer ikke placeres i deres egen kanal, så de kan ikke slås fra separat fra AAREs andre notifikationer i systemindstillingerne. Alt andet fungerer på samme måde, eller falder automatisk tilbage til en ældre metode.</string>
     <string name="setup_old_android_dont_show_again">Vis ikke igen</string>
     <string name="setup_section_connecting">Forbinder</string>
     <string name="setup_toggle_wireless_title">Trådløst</string>

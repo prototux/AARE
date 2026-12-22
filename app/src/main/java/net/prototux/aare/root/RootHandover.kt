@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.privileged.endedWithin
 
 /**
  * How a root helper of AARE's own (`su` + `app_process`, the scrcpy way) hands its binder to the
@@ -116,7 +117,7 @@ object RootHandover {
             val handed = if (sent && awaitWhileAlive(got, p, timeoutS)) binder.get() else null
             if (handed == null) {
                 // Ended by itself (su said no, or the helper failed), or still running (no answer in time).
-                val exit = runCatching { if (p.waitFor(END_WAIT_MS, TimeUnit.MILLISECONDS)) p.exitValue() else null }.getOrNull()
+                val exit = runCatching { if (p.endedWithin(END_WAIT_MS)) p.exitValue() else null }.getOrNull()
                 runCatching { p.outputStream.close() }
                 p.destroy()
                 // Ended: its output ends with it, so let the reader catch up before reading why.
@@ -171,7 +172,7 @@ object RootHandover {
         while (System.nanoTime() < deadline) {
             if (got.await(100, TimeUnit.MILLISECONDS)) return true
             // One more look: the broadcast may have come just as it ended.
-            if (!p.isAlive) return got.await(100, TimeUnit.MILLISECONDS)
+            if (p.endedWithin(0)) return got.await(100, TimeUnit.MILLISECONDS)
         }
         return false
     }

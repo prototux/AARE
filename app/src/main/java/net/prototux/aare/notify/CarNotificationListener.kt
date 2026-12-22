@@ -378,7 +378,10 @@ class CarNotificationListener : NotificationListenerService() {
     private fun abandonSpeechFocus() {
         synchronized(speechLock) {
             val am = getSystemService(AudioManager::class.java)
-            speechFocus?.let { request -> speechFocus = null; runCatching { am?.abandonAudioFocusRequest(request) } }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) speechFocus?.let { request ->
+                speechFocus = null
+                runCatching { am?.abandonAudioFocusRequest(request) }
+            }
             speechFocusListener?.let { listener ->
                 speechFocusListener = null
                 @Suppress("DEPRECATION") runCatching { am?.abandonAudioFocus(listener) }
