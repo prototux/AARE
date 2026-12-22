@@ -79,15 +79,14 @@ internal fun isEmptyAudioMessage(mimeType: String?, dataUri: String?): Boolean =
  */
 class CarNotificationListener : NotificationListenerService() {
     private var tts: TextToSpeech? = null
-    /** The newest message seen per notification key (bounded), so re-posts aren't shown again. */
-    private val forwarded = object : LinkedHashMap<String, Conversation.Line>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Conversation.Line>?) = size > 256
-    }
+    /** So that re-posts aren't shown again. */
+    private val seen = SeenMessages()
     /** The dialer notification that named [caller]: only its removal clears the name. */
     private var callerKey: String? = null
 
     override fun onListenerConnected() {
         instance = this
+        if (sink != null) markShadeSeen()
         _changes.update { it + 1 }
         refreshGuidance()
     }
@@ -139,14 +138,8 @@ class CarNotificationListener : NotificationListenerService() {
         val sink = sink ?: return
         val c = parse(sbn) ?: return
         val last = c.messages.last()
-        // Apps re-post the whole conversation on every change: after the user's own reply, when
-        // marked read, or just refreshed. Only a last message other than the one already seen is
-        // news (not "newer": senders' clocks differ), and never one the user wrote (an auto-reply
-        // would otherwise show as from the contact).
-        val prev = forwarded[sbn.key]
-        if (prev != null && last.timeMs == prev.timeMs && last.text == prev.text && last.sender == prev.sender) return
-        forwarded[sbn.key] = last
-        if (last.fromUser) return
+        // Never one the user wrote either: an auto-reply would otherwise show as from the contact.
+        if (!seen.isNews(sbn.key, last) || last.fromUser) return
         val actions = buildList<Pair<String, () -> Unit>> {
             add(getString(R.string.msg_action_read_aloud) to { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
             if (c.markRead != null) add(getString(R.string.msg_action_mark_read) to { markRead(sbn.key, c.markRead) })
@@ -170,11 +163,21 @@ class CarNotificationListener : NotificationListenerService() {
         (flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
     }.getOrDefault(false)
 
+    /**
+     * The messages in the shade when a car connects are from before the drive: an app that posts
+     * its notification again unchanged must not have them announced, or answered, as new ones.
+     */
+    private fun markShadeSeen() {
+        runCatching { activeNotifications }.getOrNull().orEmpty().forEach { sbn ->
+            parse(sbn, withIcon = false)?.let { seen.isNews(sbn.key, it.messages.last()) }
+        }
+    }
+
     /** The conversations currently in the notification shade, newest first; all apps if [packageName] is null. */
     fun conversations(packageName: String? = null): List<Conversation> =
         runCatching { activeNotifications }.getOrNull().orEmpty()
             .filter { packageName == null || it.packageName == packageName }
-            .mapNotNull(::parse)
+            .mapNotNull { parse(it) }
             .sortedByDescending { it.timeMs }
 
     fun readAloud(c: Conversation) = speak(c.spoken())
@@ -232,11 +235,12 @@ class CarNotificationListener : NotificationListenerService() {
         return runCatching { action.actionIntent?.send(this, 0, intent) }.isSuccess
     }
 
-    private fun parse(sbn: StatusBarNotification): Conversation? {
+    /** [withIcon] false: only what the conversation says, without loading its picture. */
+    private fun parse(sbn: StatusBarNotification, withIcon: Boolean = true): Conversation? {
         val n = sbn.notification
         if (sbn.packageName == packageName || sbn.packageName in AppQuirks.NOT_CONVERSATIONS) return null
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
-        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) ?: return parseCarExtender(sbn)
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) ?: return parseCarExtender(sbn, withIcon)
         val dropEmptyAudio = sbn.packageName in AppQuirks.DROP_EMPTY_AUDIO_MESSAGES
         val lines = style.messages.mapNotNull { m ->
             // A voice message posted before its audio is attached: skip just that message (the
@@ -258,7 +262,7 @@ class CarNotificationListener : NotificationListenerService() {
             packageName = sbn.packageName,
             title = title,
             messages = lines,
-            icon = (n.getLargeIcon() ?: n.smallIcon)?.let { loadIcon(it, sbn.packageName) },
+            icon = if (withIcon) (n.getLargeIcon() ?: n.smallIcon)?.let { loadIcon(it, sbn.packageName) } else null,
             timeMs = lines.last().timeMs.takeIf { it > 0 } ?: sbn.postTime,
             markRead = actionWith(n, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)?.actionIntent,
             reply = actionWith(n, NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
@@ -273,7 +277,7 @@ class CarNotificationListener : NotificationListenerService() {
      * one participant, at the conversation's latest time.
      */
     @Suppress("DEPRECATION")
-    private fun parseCarExtender(sbn: StatusBarNotification): Conversation? {
+    private fun parseCarExtender(sbn: StatusBarNotification, withIcon: Boolean): Conversation? {
         val n = sbn.notification
         val car = NotificationCompat.CarExtender(n)
         val uc = car.unreadConversation ?: return null
@@ -293,7 +297,7 @@ class CarNotificationListener : NotificationListenerService() {
             packageName = sbn.packageName,
             title = title,
             messages = lines,
-            icon = n.getLargeIcon()?.let { loadIcon(it, sbn.packageName) } ?: car.largeIcon ?: n.smallIcon?.let { loadIcon(it, sbn.packageName) },
+            icon = if (withIcon) n.getLargeIcon()?.let { loadIcon(it, sbn.packageName) } ?: car.largeIcon ?: n.smallIcon?.let { loadIcon(it, sbn.packageName) } else null,
             timeMs = uc.latestTimestamp,
             markRead = uc.readPendingIntent,
             reply = reply,
@@ -464,6 +468,11 @@ class CarNotificationListener : NotificationListenerService() {
 
         /** Set by the car session while connected; called on the main thread. */
         @Volatile var sink: ((Message) -> Unit)? = null
+            set(value) {
+                field = value
+                // Posted, so it runs before any notification that comes in from now on.
+                if (value != null) instance?.run { mainHandler.post { markShadeSeen() } }
+            }
 
         /** Set by the car session: a conversation (by notification key) was read or went away; main thread. */
         @Volatile var removed: ((String) -> Unit)? = null
