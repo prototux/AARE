@@ -49,7 +49,7 @@
     <string name="setup_check_audio_subtitle">Lar telefonens lyd nå bilen</string>
     <string name="setup_action_set_up">Sett opp</string>
     <string name="setup_old_android_title">Kjører på en eldre Android</string>
-    <string name="setup_old_android_message">AARE kjører også på Android 6 og 7, men Android 8 er den bedre støttede basen. På Android 6 og 7 kan ikke tilkoblingsvarsler plasseres i sin egen kanal, så de kan ikke dempes separat fra AAREs andre varsler i systeminnstillingene. Alt annet fungerer på samme måte, eller faller automatisk tilbake til en eldre metode.</string>
+    <string name="setup_old_android_message">AARE kjører også på Android 7, men Android 8 er den bedre støttede basen. På Android 7 kan ikke tilkoblingsvarsler plasseres i sin egen kanal, så de kan ikke dempes separat fra AAREs andre varsler i systeminnstillingene. Alt annet fungerer på samme måte, eller faller automatisk tilbake til en eldre metode.</string>
     <string name="setup_old_android_dont_show_again">Vis ikke igjen</string>
     <string name="setup_section_connecting">Kobler til</string>
     <string name="setup_toggle_wireless_title">Trådløst</string>

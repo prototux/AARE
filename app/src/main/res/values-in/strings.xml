@@ -200,7 +200,7 @@
     <string name="setup_check_audio_subtitle">Biarkan suara ponsel sampai ke mobil</string>
     <string name="setup_action_set_up">Siapkan</string>
     <string name="setup_old_android_title">Berjalan di Android lama</string>
-    <string name="setup_old_android_message">AARE juga berjalan di Android 6 dan 7, tetapi Android 8 adalah dasar yang lebih didukung. Di Android 6 dan 7, notifikasi koneksi tidak dapat ditempatkan di salurannya sendiri, sehingga tidak dapat dibisukan terpisah dari pemberitahuan AARE lainnya di pengaturan sistem. Hal lainnya bekerja sama, atau otomatis beralih ke metode lama.</string>
+    <string name="setup_old_android_message">AARE juga berjalan di Android 7, tetapi Android 8 adalah dasar yang lebih didukung. Di Android 7, notifikasi koneksi tidak dapat ditempatkan di salurannya sendiri, sehingga tidak dapat dibisukan terpisah dari pemberitahuan AARE lainnya di pengaturan sistem. Hal lainnya bekerja sama, atau otomatis beralih ke metode lama.</string>
     <string name="setup_old_android_dont_show_again">Jangan tampilkan lagi</string>
     <string name="shizuku_setup_title">Berikan izin AARE dengan Shizuku</string>
     <string name="shizuku_setup_subtitle">Satu ketukan memberikan yang masih kurang, tanpa dialog tiap izin: mikrofon, lokasi, kontak, log panggilan, kalender, panggilan telepon, perangkat terdekat (Bluetooth, Wi-Fi), jaringan lokal, notifikasi, dan akses notifikasi</string>

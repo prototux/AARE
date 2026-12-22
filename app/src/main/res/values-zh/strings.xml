@@ -47,7 +47,7 @@
     <string name="setup_check_audio_subtitle">让手机的声音传到车机</string>
     <string name="setup_action_set_up">设置</string>
     <string name="setup_old_android_title">运行在较旧版本的 Android 上</string>
-    <string name="setup_old_android_message">AARE 在 Android 6 和 7 上也能运行，但 Android 8 是支持更完善的基准版本。在 Android 6 和 7 上，连接通知无法放入专属通道，因此无法在系统设置中与 AARE 的其他通知分开静音。其余功能均照常工作，或自动回退到较旧的方式。</string>
+    <string name="setup_old_android_message">AARE 在 Android 7 上也能运行，但 Android 8 是支持更完善的基准版本。在 Android 7 上，连接通知无法放入专属通道，因此无法在系统设置中与 AARE 的其他通知分开静音。其余功能均照常工作，或自动回退到较旧的方式。</string>
     <string name="setup_old_android_dont_show_again">不再显示</string>
     <string name="setup_section_connecting">连接</string>
     <string name="setup_toggle_wireless_title">无线连接</string>

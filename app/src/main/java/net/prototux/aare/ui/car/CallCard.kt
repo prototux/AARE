@@ -88,7 +88,7 @@ private fun Ringing(call: CarCall, actions: CarActions, modifier: Modifier) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_decline), LocalCarColors.current.decline) { actions.endCall() }
-            RoundButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), LocalCarColors.current.accept, Modifier.focusRequester(answer)) { actions.answerCall() }
+            if (Calls.canAnswer) RoundButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), LocalCarColors.current.accept, Modifier.focusRequester(answer)) { actions.answerCall() }
         }
     }
 }

@@ -4,6 +4,7 @@ import android.app.Presentation
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -179,6 +180,9 @@ class ProjectionDisplay(
             super.onCreate(savedInstanceState)
             registry.currentState = Lifecycle.State.CREATED
             window?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+            // Android 7's Presentation leaves its window an application one, which only an activity
+            // may show; from Android 8 on it picks a presentation type by itself.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) window?.setType(TYPE_PRIVATE_PRESENTATION)
             val view = ComposeView(context).apply { setContent(content) }
             val decor: View = window!!.decorView
             decor.setViewTreeLifecycleOwner(this)
@@ -205,3 +209,6 @@ class ProjectionDisplay(
         }
     }
 }
+
+/** WindowManager.LayoutParams.TYPE_PRIVATE_PRESENTATION (hidden): any app may use it on a private display of its own, like ours. */
+private const val TYPE_PRIVATE_PRESENTATION = 2030

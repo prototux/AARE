@@ -49,7 +49,7 @@
     <string name="setup_check_audio_subtitle">Lässt den Ton des Telefons ins Auto gelangen</string>
     <string name="setup_action_set_up">Einrichten</string>
     <string name="setup_old_android_title">Läuft auf einem älteren Android</string>
-    <string name="setup_old_android_message">AARE läuft auch auf Android 6 und 7, aber Android 8 ist die besser unterstützte Basis. Auf Android 6 und 7 können Verbindungsbenachrichtigungen nicht in einem eigenen Kanal untergebracht werden, sodass sie in den Systemeinstellungen nicht getrennt von den anderen Benachrichtigungen von AARE stummgeschaltet werden können. Alles andere funktioniert genauso oder greift automatisch auf eine ältere Methode zurück.</string>
+    <string name="setup_old_android_message">AARE läuft auch auf Android 7, aber Android 8 ist die besser unterstützte Basis. Auf Android 7 können Verbindungsbenachrichtigungen nicht in einem eigenen Kanal untergebracht werden, sodass sie in den Systemeinstellungen nicht getrennt von den anderen Benachrichtigungen von AARE stummgeschaltet werden können. Alles andere funktioniert genauso oder greift automatisch auf eine ältere Methode zurück.</string>
     <string name="setup_old_android_dont_show_again">Nicht erneut anzeigen</string>
     <string name="setup_section_connecting">Verbinden</string>
     <string name="setup_toggle_wireless_title">Kabellos</string>

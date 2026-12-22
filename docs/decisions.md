@@ -900,7 +900,23 @@ setPin when AARE's own setPin was refused. The helper can do nothing else.
 - On Android 10 and 11 the option does nothing (AARE uses Shizuku only on 12+), and the log says
   that is why.
 
-## Android 6 and 7 supported (minSdk 23)
+## Android 7 is the oldest supported (minSdk 24)
+
+Maintainer's decision (2026-12-22), replacing the one below: `minSdk` goes from 23 to 24. No car
+session could start on Android 6 (the session itself, the protocol library and the Wi-Fi join all use
+classes Android has from version 7 on), nobody had reported it, and Shizuku and newer Compose
+releases need Android 7 anyway. Phones on Android 6 keep the version they have.
+
+- What crashed or did nothing on Android 7 is fixed: the certificate download, the app list, the
+  root check, dictation, the setup's permission list, and the car picture itself (#433). Answering a
+  call from the car needs Android 8, so the button isn't shown below that.
+- Shizuku's `overrideLibrary` and its provider's switch are gone: its own minimum is 24 too.
+- CI runs lint's `NewApi` check on every pull request (`-Paare.apiCheck`), and only that one: it
+  finds calls the oldest Android doesn't have, which no unit test or newer phone shows. Missing
+  translations don't fail it. It doesn't cover the `aap` module (plain JVM, no Android lint).
+- Nobody has run this on an Android 7 phone yet.
+
+## Android 6 and 7 supported (minSdk 23): superseded, see above
 
 Maintainer's decision: lower `minSdk` from 26 (Android 8) to 23 (Android 6), so AARE installs on
 older phones too. Android 8 stays the better-supported baseline; a one-time notice on the home

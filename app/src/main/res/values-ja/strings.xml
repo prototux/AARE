@@ -212,7 +212,7 @@
     <string name="setup_check_audio_subtitle">スマートフォンの音を車に届けます</string>
     <string name="setup_action_set_up">設定</string>
     <string name="setup_old_android_title">古いAndroidで実行中</string>
-    <string name="setup_old_android_message">AAREはAndroid 6と7でも動作しますが、Android 8以降のほうが十分にサポートされています。Android 6と7では、接続の通知を専用のチャンネルにできないため、システム設定でAAREのほかの通知と別にミュートできません。そのほかは同じように動作するか、自動的に古い方式に切り替わります。</string>
+    <string name="setup_old_android_message">AAREはAndroid 7でも動作しますが、Android 8以降のほうが十分にサポートされています。Android 7では、接続の通知を専用のチャンネルにできないため、システム設定でAAREのほかの通知と別にミュートできません。そのほかは同じように動作するか、自動的に古い方式に切り替わります。</string>
     <string name="setup_old_android_dont_show_again">今後表示しない</string>
     <string name="shizuku_setup_title">ShizukuでAAREの権限を付与</string>
     <string name="shizuku_setup_subtitle">不足している権限を、個別のダイアログなしで1回のタップで付与します。マイク、位置情報、連絡先、通話履歴、カレンダー、電話、付近のデバイス（Bluetooth、Wi-Fi）、ローカルネットワーク、通知、通知へのアクセスが対象です</string>

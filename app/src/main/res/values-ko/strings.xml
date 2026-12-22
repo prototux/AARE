@@ -212,7 +212,7 @@
     <string name="setup_check_audio_subtitle">휴대전화의 소리를 차량으로 전달해요</string>
     <string name="setup_action_set_up">설정</string>
     <string name="setup_old_android_title">이전 버전의 Android에서 실행 중</string>
-    <string name="setup_old_android_message">AARE는 Android 6과 7에서도 실행되지만 Android 8이 더 잘 지원되는 기준 버전이에요. Android 6과 7에서는 연결 알림을 별도의 채널에 둘 수 없어서 시스템 설정에서 AARE의 다른 알림과 따로 끌 수 없어요. 나머지는 모두 똑같이 동작하거나 자동으로 이전 방식으로 대체돼요.</string>
+    <string name="setup_old_android_message">AARE는 Android 7에서도 실행되지만 Android 8이 더 잘 지원되는 기준 버전이에요. Android 7에서는 연결 알림을 별도의 채널에 둘 수 없어서 시스템 설정에서 AARE의 다른 알림과 따로 끌 수 없어요. 나머지는 모두 똑같이 동작하거나 자동으로 이전 방식으로 대체돼요.</string>
     <string name="setup_old_android_dont_show_again">다시 표시 안 함</string>
     <string name="shizuku_setup_title">Shizuku로 AARE 권한 부여</string>
     <string name="shizuku_setup_subtitle">한 번 탭하면 아직 없는 권한을 각 권한의 대화상자 없이 부여해요: 마이크, 위치, 연락처, 통화 기록, 캘린더, 전화 통화, 근처 기기(Bluetooth, Wi-Fi), 로컬 네트워크, 알림, 알림 접근</string>

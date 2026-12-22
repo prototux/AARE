@@ -1194,6 +1194,8 @@ class ProjectionService : Service() {
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
+                // Only Android 8 and newer keep a service from starting in the background.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) { Log.w(TAG, "can't start", e); return }
                 Log.w(TAG, "can't start from background, asking the user", e)
                 DiagLog.add("wireless: Android didn't let AARE start in the background; tap the notification to connect")
                 ensureChannel(context)

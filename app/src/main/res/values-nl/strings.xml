@@ -49,7 +49,7 @@
     <string name="setup_check_audio_subtitle">Laat het geluid van de telefoon naar de auto gaan</string>
     <string name="setup_action_set_up">Instellen</string>
     <string name="setup_old_android_title">Draait op een oudere Android</string>
-    <string name="setup_old_android_message">AARE draait ook op Android 6 en 7, maar Android 8 is de beter ondersteunde basis. Op Android 6 en 7 kunnen verbindingsmeldingen niet in hun eigen kanaal worden geplaatst, dus ze kunnen niet los van AAREs andere meldingen worden gedempt in de systeeminstellingen. Al het andere werkt op dezelfde manier, of valt automatisch terug op een oudere methode.</string>
+    <string name="setup_old_android_message">AARE draait ook op Android 7, maar Android 8 is de beter ondersteunde basis. Op Android 7 kunnen verbindingsmeldingen niet in hun eigen kanaal worden geplaatst, dus ze kunnen niet los van AAREs andere meldingen worden gedempt in de systeeminstellingen. Al het andere werkt op dezelfde manier, of valt automatisch terug op een oudere methode.</string>
     <string name="setup_old_android_dont_show_again">Niet meer weergeven</string>
     <string name="setup_section_connecting">Verbinden</string>
     <string name="setup_toggle_wireless_title">Draadloos</string>
