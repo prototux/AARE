@@ -90,8 +90,9 @@ headers.
 - Passwords, tokens and every header value are in their own private file, so nothing that copies
   the main settings file (a settings export) carries them. The app has backups off.
 - The connection log never shows the password or header values: errors are scrubbed of every
-  known secret, URLs lose their user info, secret-looking query values and webhook ids, and the
-  MQTT broker is shown as `mqtt(s)://host:port` only.
+  known secret, a URL is shown as its server only (many services put the credential in the path),
+  except for Home Assistant's entity and service addresses, and the MQTT broker is shown as
+  `mqtt(s)://host:port` only.
 - MQTT over TLS uses the phone's trusted certificates and checks the certificate is for the host
   (an SSL socket alone doesn't). There is no "accept any certificate" option; for a self-signed
   broker, install its CA on the phone.
