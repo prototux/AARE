@@ -373,7 +373,8 @@ class CarRuntime(
         val actions = alert.actions.take(2).map { action ->
             (action.title?.toString() ?: context.getString(R.string.common_ok)) to { app.alertAction(alert, action) }
         }
-        val n = CarNotice("n${++noticeSeq}", alert.title.toString(), alert.subtitle?.toString().orEmpty(), app.info.icon, actions)
+        val n = CarNotice("n${++noticeSeq}", alert.title.toString(), alert.subtitle?.toString().orEmpty(), app.info.icon, actions,
+            actionIcons = alert.actions.take(2).map { a -> if (a.title != null) null else a.icon?.let { icons.load(it, 96, app.info.packageName) } })
         ui.notices.add(n)
         alertNotices[app] = n
         main.postDelayed({

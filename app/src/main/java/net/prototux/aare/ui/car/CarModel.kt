@@ -2,6 +2,7 @@ package net.prototux.aare.ui.car
 
 import net.prototux.aare.Settings
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -77,6 +78,8 @@ class CarNotice(
     val open: (() -> Unit)? = null,
     /** The phone notification it came from, so it goes away once read. */
     val source: String? = null,
+    /** The icons of [actions], by position, for those without a title (a car app's alert). */
+    val actionIcons: List<ImageBitmap?> = emptyList(),
 )
 
 /** Head-unit geometry: the drawable area inside the video margins, and the rail side. */
