@@ -287,7 +287,9 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
             val small = maxHeight < 150.dp
             if (call != null) {
                 val focus = remember { FocusRequester() }
-                LaunchedEffect(call.ringing, editing) { if (!editing) runCatching { focus.requestFocus() } }
+                LaunchedEffect(call.ringing, editing) {
+                    if (!editing && (call.ringing || state.takeHangUpFocus(call))) runCatching { focus.requestFocus() }
+                }
                 val elapsed by produceState(0L, call.sinceMs, call.ringing) {
                     while (!call.ringing) { value = (System.currentTimeMillis() - call.sinceMs) / 1000; delay(1_000) }
                 }

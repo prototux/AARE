@@ -106,7 +106,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
     var barSize by remember { mutableStateOf(IntSize.Zero) }
     // Knob / D-pad: once the call is picked up, focus moves from Answer (gone) to Hang up.
     val hangUp = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { hangUp.requestFocus() } }
+    LaunchedEffect(Unit) { if (state.takeHangUpFocus(call)) runCatching { hangUp.requestFocus() } }
     // The strip hangs from the top centre; the user can drag it anywhere, and it stays put across
     // calls. Clamped so it can never be dragged off the screen. The wrapper fills the screen to
     // measure it; the [modifier] (its alignment in the parent) applies to that wrapper.
