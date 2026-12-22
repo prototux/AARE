@@ -1,5 +1,7 @@
 package net.prototux.aare.host
 
+import androidx.car.app.model.Template
+import androidx.car.app.model.TemplateWrapper
 import net.prototux.aare.host.CarAppConnection.Status
 
 /*
@@ -136,3 +138,10 @@ internal fun afterDeath(status: Status, visible: Boolean, retries: Int, upMs: Lo
     val next = used + 1
     return if (used < MAX_RECONNECTS) AfterDeath.Reconnect(next, 1_000L * next) else AfterDeath.GiveUp(next)
 }
+
+/**
+ * The template an app answered with and its id, or null when it left one of them out: the library
+ * passes such an answer on, and throws only when they are read.
+ */
+internal fun contentOf(wrapper: TemplateWrapper): Pair<Template, String>? =
+    try { wrapper.template to wrapper.id } catch (_: NullPointerException) { null }

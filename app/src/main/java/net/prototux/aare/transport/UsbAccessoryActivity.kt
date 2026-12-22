@@ -26,7 +26,10 @@ class UsbAccessoryActivity : Activity() {
     }
 
     private fun forward(intent: Intent?) {
-        val accessory = intent?.let { IntentCompat.getParcelableExtra(it, UsbManager.EXTRA_ACCESSORY, android.hardware.usb.UsbAccessory::class.java) } ?: return
+        // Any app can start this activity, with an extra of a class AARE doesn't have: reading it throws.
+        val accessory = runCatching {
+            intent?.let { IntentCompat.getParcelableExtra(it, UsbManager.EXTRA_ACCESSORY, android.hardware.usb.UsbAccessory::class.java) }
+        }.getOrNull() ?: return
         ProjectionService.startUsb(this, accessory)
     }
 }
