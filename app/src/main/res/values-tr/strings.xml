@@ -212,7 +212,7 @@
     <string name="setup_check_audio_subtitle">Telefonun sesinin araca ulaşmasını sağlayın</string>
     <string name="setup_action_set_up">Kur</string>
     <string name="setup_old_android_title">Eski bir Android sürümünde çalışıyor</string>
-    <string name="setup_old_android_message">AARE, Android 6 ve 7\'de de çalışır, ancak daha iyi desteklenen temel sürüm Android 8\'dir. Android 6 ve 7\'de bağlantı bildirimleri kendi kanallarına konamaz; bu nedenle sistem ayarlarında AARE\'nin diğer bildirimlerinden ayrı olarak sessize alınamaz. Diğer her şey aynı şekilde çalışır veya otomatik olarak daha eski bir yönteme geçer.</string>
+    <string name="setup_old_android_message">AARE, Android 7\'de de çalışır, ancak daha iyi desteklenen temel sürüm Android 8\'dir. Android 7\'de bağlantı bildirimleri kendi kanallarına konamaz; bu nedenle sistem ayarlarında AARE\'nin diğer bildirimlerinden ayrı olarak sessize alınamaz. Diğer her şey aynı şekilde çalışır veya otomatik olarak daha eski bir yönteme geçer.</string>
     <string name="setup_old_android_dont_show_again">Tekrar gösterme</string>
     <string name="shizuku_setup_title">AARE\'nin izinlerini Shizuku ile verin</string>
     <string name="shizuku_setup_subtitle">Tek dokunuşla, her iznin kendi iletişim kutusu olmadan eksik olanlar verilir: mikrofon, konum, kişiler, arama kaydı, takvim, telefon aramaları, yakındaki cihazlar (Bluetooth, Wi-Fi), yerel ağ, bildirimler ve bildirim erişimi</string>

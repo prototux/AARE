@@ -49,7 +49,7 @@
     <string name="setup_check_audio_subtitle">Разрешить звуку телефона достигать автомобиля</string>
     <string name="setup_action_set_up">Настроить</string>
     <string name="setup_old_android_title">Работает на более старой версии Android</string>
-    <string name="setup_old_android_message">AARE также работает на Android 6 и 7, но Android 8 — это лучше поддерживаемая база. На Android 6 и 7 уведомления о соединении не могут быть помещены в собственный канал, поэтому их нельзя отключить отдельно от других уведомлений AARE в настройках системы. Всё остальное работает так же или автоматически переключается на более старый метод.</string>
+    <string name="setup_old_android_message">AARE также работает на Android 7, но Android 8 — это лучше поддерживаемая база. На Android 7 уведомления о соединении не могут быть помещены в собственный канал, поэтому их нельзя отключить отдельно от других уведомлений AARE в настройках системы. Всё остальное работает так же или автоматически переключается на более старый метод.</string>
     <string name="setup_old_android_dont_show_again">Не показывать снова</string>
     <string name="setup_section_connecting">Подключение</string>
     <string name="setup_toggle_wireless_title">По беспроводной сети</string>

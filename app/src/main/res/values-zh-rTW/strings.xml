@@ -212,7 +212,7 @@
     <string name="setup_check_audio_subtitle">讓手機的聲音傳到車上</string>
     <string name="setup_action_set_up">設定</string>
     <string name="setup_old_android_title">正在較舊的 Android 上執行</string>
-    <string name="setup_old_android_message">AARE 也能在 Android 6 與 7 上執行，但 Android 8 是支援度較佳的基準。在 Android 6 與 7 上，連線通知無法放入專屬頻道，因此無法在系統設定中與 AARE 的其他通知分開靜音。其餘功能皆相同，或會自動改用較舊的方法。</string>
+    <string name="setup_old_android_message">AARE 也能在 Android 7 上執行，但 Android 8 是支援度較佳的基準。在 Android 7 上，連線通知無法放入專屬頻道，因此無法在系統設定中與 AARE 的其他通知分開靜音。其餘功能皆相同，或會自動改用較舊的方法。</string>
     <string name="setup_old_android_dont_show_again">不再顯示</string>
     <string name="shizuku_setup_title">使用 Shizuku 授予 AARE 的權限</string>
     <string name="shizuku_setup_subtitle">點一下即可授予尚未取得的權限，不需逐一跳出各權限的對話框：麥克風、位置、聯絡人、通話記錄、日曆、電話、鄰近裝置（藍牙、Wi-Fi）、區域網路、通知與通知存取權</string>

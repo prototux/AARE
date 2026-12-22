@@ -234,6 +234,20 @@ class CarUiState {
     var screenHeightDp by mutableStateOf(0)
     /** Phone cards on screen now: while there is one, it shows the call instead of the floating strip. */
     var phoneCardsShown by mutableIntStateOf(0)
+    /** The call ([CarCall.sinceMs]) whose Hang up already had the knob's focus. */
+    private var hangUpFocusedFor = 0L
+
+    /**
+     * Whether Hang up takes the knob's focus, asked by whatever shows [call] when it appears: once
+     * for each call, when it is picked up or placed. The strip and the phone card take over from
+     * each other as the dashboard comes and goes, and must not pull the focus out of the app the
+     * driver just opened: the next press would end the call.
+     */
+    fun takeHangUpFocus(call: CarCall): Boolean {
+        if (call.ringing || call.sinceMs == hangUpFocusedFor) return false
+        hangUpFocusedFor = call.sinceMs
+        return true
+    }
     /** The dashboard shows the layout editor. */
     var editingLayout by mutableStateOf(false)
 

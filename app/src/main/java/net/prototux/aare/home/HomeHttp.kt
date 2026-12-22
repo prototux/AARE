@@ -131,9 +131,10 @@ object HomeHttp {
     /**
      * Sends the request with [server]'s defaults (see [headersFor]) and [own] headers, and reads the
      * (capped) reply. Blocking. Throws on a network error, a refused redirect, refused plain http
-     * ([PlainHttpRefused]) or a too-big reply.
+     * ([PlainHttpRefused]) or a too-big reply. Without [needBody] only the status counts: once the
+     * server has answered, no trouble with the reply's body makes the request a failed one.
      */
-    fun request(method: String, url: URL, own: List<Header>, body: String, server: HttpServer): Response {
+    fun request(method: String, url: URL, own: List<Header>, body: String, server: HttpServer, needBody: Boolean = true): Response {
         var current = url
         var m = method
         var b = body
@@ -143,9 +144,9 @@ object HomeHttp {
             val bytes = if (b.isNotEmpty() && m != "GET") b.encodeToByteArray() else ByteArray(0)
             val sent = if (bytes.isNotEmpty() && headers.none { it.name.equals("Content-Type", true) }) headers + Header("Content-Type", contentType(b)) else headers
             val reply = if (current.protocol.equals("http", true)) {
-                PlainHttp.exchange(homeAddress(server, current), current, m, sent, bytes, TIMEOUT_MS, MAX_BODY)
+                PlainHttp.exchange(homeAddress(server, current), current, m, sent, bytes, TIMEOUT_MS, MAX_BODY, needBody)
             } else {
-                secure(current, m, sent, bytes)
+                secure(current, m, sent, bytes, needBody)
             }
             if (reply.code in 300..399 && reply.code != 304) {
                 val location = reply.location ?: return Response(reply.code, "")
@@ -162,7 +163,7 @@ object HomeHttp {
     }
 
     /** One https exchange over HttpURLConnection, redirects not followed (their body isn't read). */
-    private fun secure(url: URL, method: String, headers: List<Header>, body: ByteArray): PlainHttp.Reply {
+    private fun secure(url: URL, method: String, headers: List<Header>, body: ByteArray, needBody: Boolean): PlainHttp.Reply {
         val c = url.openConnection() as HttpURLConnection
         try {
             c.instanceFollowRedirects = false
@@ -178,8 +179,13 @@ object HomeHttp {
             }
             val code = c.responseCode
             if (code in 300..399 && code != 304) return PlainHttp.Reply(code, c.getHeaderField("Location"), "")
-            val stream = if (code >= 400) c.errorStream else c.inputStream
-            return PlainHttp.Reply(code, null, stream?.use { readCapped(it, MAX_BODY) }.orEmpty())
+            val text = try {
+                (if (code >= 400) c.errorStream else c.inputStream)?.use { readCapped(it, MAX_BODY) }.orEmpty()
+            } catch (e: IOException) {
+                if (needBody) throw e
+                ""
+            }
+            return PlainHttp.Reply(code, null, text)
         } finally {
             c.disconnect()
         }

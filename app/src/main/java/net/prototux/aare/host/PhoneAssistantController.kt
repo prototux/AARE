@@ -33,7 +33,7 @@ data class PhoneAssistantShown(val packageName: String, val label: String, val s
  *   CarMicForApps), when Shizuku or root allows it;
  * - the car screen shows a bar with its state and a stop ([PhoneAssistantShown], through [onShown]).
  * [PhoneAssistantSession] says when it is over, from the phone's recordings (Android 7+) and the
- * assistant's voice (Android 8+); with neither (Android 6) only its time limits and Stop end it.
+ * assistant's voice (Android 8+); with neither only its time limits and Stop end it.
  *
  * Main thread only.
  */

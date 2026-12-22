@@ -209,6 +209,7 @@ class ShellAudioService : IShellAudio.Stub {
      * the record buffer, so a pump that wakes late loses a burst: heard as crackle in the car,
      * with no gap on the car's side. Hence audio priority, and a log line whenever sound got lost.
      */
+    @SuppressLint("NewApi") // frameSizeInBytes is Android 10; the capture only starts from Android 12 on
     private fun pump(r: AudioRecord, write: ParcelFileDescriptor, chunk: Int, open: () -> Boolean) {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
             .onFailure { Log.w(TAG, "no audio priority for the capture", it) }

@@ -47,7 +47,7 @@
     <string name="setup_check_audio_subtitle">السماح لصوت الهاتف بالوصول إلى السيارة</string>
     <string name="setup_action_set_up">إعداد</string>
     <string name="setup_old_android_title">التشغيل على إصدار أقدم من Android</string>
-    <string name="setup_old_android_message">يعمل AARE أيضًا على Android 6 و7، لكن Android 8 هو الأساس الأفضل دعمًا. على Android 6 و7، لا يمكن وضع إشعارات الاتصال في قناة خاصة بها، ولذلك لا يمكن كتمها بشكل منفصل عن إشعارات AARE الأخرى في إعدادات النظام. كل شيء آخر يعمل بنفس الطريقة، أو يعود تلقائيًا إلى طريقة أقدم.</string>
+    <string name="setup_old_android_message">يعمل AARE أيضًا على Android 7، لكن Android 8 هو الأساس الأفضل دعمًا. على Android 7، لا يمكن وضع إشعارات الاتصال في قناة خاصة بها، ولذلك لا يمكن كتمها بشكل منفصل عن إشعارات AARE الأخرى في إعدادات النظام. كل شيء آخر يعمل بنفس الطريقة، أو يعود تلقائيًا إلى طريقة أقدم.</string>
     <string name="setup_old_android_dont_show_again">عدم الإظهار مرة أخرى</string>
     <string name="setup_section_connecting">الاتصال</string>
     <string name="setup_toggle_wireless_title">الاتصال اللاسلكي</string>

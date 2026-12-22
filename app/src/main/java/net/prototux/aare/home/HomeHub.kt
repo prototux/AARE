@@ -205,7 +205,7 @@ object HomeHub {
             } catch (e: Exception) {
                 failures++
                 _values.update { it + (t.id to TileValue(it[t.id]?.text, failed = true)) }
-                if (failures == 1) DiagLog.add("Home: tile \"${t.name}\" (${Redact.url(src.url)}) failed: ${describe(e, c)}")
+                if (failures == 1) DiagLog.add("Home: tile \"${t.name}\" (${Redact.logUrl(src.url)}) failed: ${describe(e, c)}")
             }
             delay(max(src.intervalS, HomeConfig.MIN_POLL_S) * 1_000L)
         }
@@ -241,7 +241,9 @@ object HomeHub {
         when (s) {
             is Send.Http -> {
                 val url = HomeHttp.resolve(c.http.baseUrl, s.url) ?: throw IOException("invalid URL")
-                val r = HomeHttp.request(s.method, url, s.headers, s.body, c.http)
+                // The server has done it once it answers with a success: calling that a failure would
+                // have the driver press again, and a gate toggle twice.
+                val r = HomeHttp.request(s.method, url, s.headers, s.body, c.http, needBody = false)
                 if (!r.ok) throw HomeHttp.HttpStatusException(r.code)
             }
             is Send.Mqtt -> {
@@ -329,12 +331,14 @@ object HomeHub {
             add(c.mqtt.password)
             (c.http.headers + c.actions.flatMap { (it.send as? Send.Http)?.headers.orEmpty() } +
                 c.tiles.flatMap { (it.source as? Source.Http)?.headers.orEmpty() }).forEach { add(it.value) }
+            (c.actions.mapNotNull { (it.send as? Send.Http)?.url } + c.tiles.mapNotNull { (it.source as? Source.Http)?.url })
+                .mapNotNullTo(this, Redact::secretPath)
         }
         return Redact.webhooks(Redact.text("${e.javaClass.simpleName}: ${e.message.orEmpty()}", secrets))
     }
 
     private fun describeSend(s: Send): String = when (s) {
-        is Send.Http -> "${s.method} ${Redact.url(s.url)}"
+        is Send.Http -> "${s.method} ${Redact.logUrl(s.url)}"
         is Send.Mqtt -> "MQTT ${s.topic}"
     }
 

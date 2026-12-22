@@ -85,8 +85,8 @@ The long guides are on the [wiki](https://github.com/prototux/AARE/wiki/Home):
 
 ### What you need
 
-- A phone with **Android 6** or newer; some features need Android 8 or newer, and AARE shows a
-  one-time notice of what's limited when it's running on Android 6 or 7.
+- A phone with **Android 7** or newer; some features need Android 8 or newer, and AARE shows a
+  one-time notice of what's limited when it's running on Android 7.
 
   | Feature | Needs |
   |---|---|

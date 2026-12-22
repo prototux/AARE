@@ -287,7 +287,9 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
             val small = maxHeight < 150.dp
             if (call != null) {
                 val focus = remember { FocusRequester() }
-                LaunchedEffect(call.ringing, editing) { if (!editing) runCatching { focus.requestFocus() } }
+                LaunchedEffect(call.ringing, editing) {
+                    if (!editing && (call.ringing || state.takeHangUpFocus(call))) runCatching { focus.requestFocus() }
+                }
                 val elapsed by produceState(0L, call.sinceMs, call.ringing) {
                     while (!call.ringing) { value = (System.currentTimeMillis() - call.sinceMs) / 1000; delay(1_000) }
                 }
@@ -303,7 +305,7 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (Calls.canEnd) CallButton(Icons.Rounded.CallEnd, stringResource(if (call.ringing) R.string.phone_action_decline else R.string.phone_action_hang_up),
                             colors.decline, if (call.ringing) Modifier else Modifier.focusRequester(focus)) { actions.endCall() }
-                        if (call.ringing) CallButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), colors.accept, Modifier.focusRequester(focus)) { actions.answerCall() }
+                        if (call.ringing && Calls.canAnswer) CallButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), colors.accept, Modifier.focusRequester(focus)) { actions.answerCall() }
                     }
                 }
                 if (maxWidth > maxHeight * 1.4f) {

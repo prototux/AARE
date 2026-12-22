@@ -49,7 +49,7 @@
     <string name="setup_check_audio_subtitle">Låter telefonens ljud nå bilen</string>
     <string name="setup_action_set_up">Konfigurera</string>
     <string name="setup_old_android_title">Körs på en äldre Android</string>
-    <string name="setup_old_android_message">AARE körs även på Android 6 och 7, men Android 8 är den bättre stödda basen. På Android 6 och 7 kan anslutningsaviseringar inte placeras i sin egen kanal, så de kan inte tystas separat från AAREs andra aviseringar i systeminställningarna. Allt annat fungerar på samma sätt, eller faller automatiskt tillbaka till en äldre metod.</string>
+    <string name="setup_old_android_message">AARE körs även på Android 7, men Android 8 är den bättre stödda basen. På Android 7 kan anslutningsaviseringar inte placeras i sin egen kanal, så de kan inte tystas separat från AAREs andra aviseringar i systeminställningarna. Allt annat fungerar på samma sätt, eller faller automatiskt tillbaka till en äldre metod.</string>
     <string name="setup_old_android_dont_show_again">Visa inte igen</string>
     <string name="setup_section_connecting">Ansluter</string>
     <string name="setup_toggle_wireless_title">Trådlöst</string>

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -44,6 +45,8 @@ internal class VoiceDictation(
     private var recognizer: SpeechRecognizer? = null
     private var startedAt = 0L
     private var focus: AudioFocusRequest? = null
+    /** The same, below Android 8, which has no [AudioFocusRequest]. */
+    private var focusListener: AudioManager.OnAudioFocusChangeListener? = null
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable {
         if (recognizer == null) return@Runnable
@@ -117,8 +120,15 @@ internal class VoiceDictation(
     }
 
     private fun requestFocus() {
-        if (focus != null) return
+        if (focus != null || focusListener != null) return
         val am = context.getSystemService(AudioManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            val listener = AudioManager.OnAudioFocusChangeListener { }
+            @Suppress("DEPRECATION")
+            if (am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+                focusListener = listener
+            return
+        }
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -127,6 +137,11 @@ internal class VoiceDictation(
     }
 
     private fun abandonFocus() {
+        focusListener?.let { listener ->
+            focusListener = null
+            @Suppress("DEPRECATION") runCatching { context.getSystemService(AudioManager::class.java)?.abandonAudioFocus(listener) }
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val request = focus ?: return
         focus = null
         runCatching { context.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(request) }
