@@ -553,7 +553,7 @@ class CarSession(
             return@Runnable
         }
         // Already playing (the driver pressed play), or the car's focus loss paused it and its focus answer brings it back.
-        if (!pausedByCar && media.playback.value?.playing != true) media.playPause()
+        if (!pausedByCar && media.playback.value?.playWanted != true) media.playPause()
     }
 
     /**
@@ -572,7 +572,7 @@ class CarSession(
             if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
                 runtime.voiceStarted()
                 main.removeCallbacks(resumeAfterRecording)
-                if (!pausedForRecording && media.playback.value?.playing == true) {
+                if (!pausedForRecording && media.playback.value?.playWanted == true) {
                     pausedForRecording = true
                     speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
                 }
@@ -599,13 +599,13 @@ class CarSession(
             // pauses the car causes.
             notification.unsolicited && state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY &&
                 quirks?.pauseOnGuidanceOnly != false -> main.post {
-                if (media.playback.value?.playing == true) { pausedByCar = true; pausedForGuidance = true }
+                if (media.playback.value?.playWanted == true) { pausedByCar = true; pausedForGuidance = true }
                 media.pause()
             }
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
             notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
-                val playing = media.playback.value?.playing == true
+                val playing = media.playback.value?.playWanted == true
                 pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
@@ -626,7 +626,7 @@ class CarSession(
                     pausedForCall = false
                     pausedForGuidance = false
                     // Still recording (voice typing): the recording ending plays it instead.
-                    if (resume && !pausedForRecording && media.playback.value?.playing != true) media.playPause()
+                    if (resume && !pausedForRecording && media.playback.value?.playWanted != true) media.playPause()
                 }
             }
         }
@@ -1203,7 +1203,7 @@ class CarSession(
             // would take the microphone from the call. No call: the assistant, as before.
             KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST -> if (!down && !callKey()) runtime.assistant()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) media.playPause()
-            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && runtime.ui.nowPlaying?.playing != true) media.playPause()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && media.playback.value?.playWanted != true) media.playPause()
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) { pausedForRecording = false; media.pause() }
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) media.next()
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) media.previous()
