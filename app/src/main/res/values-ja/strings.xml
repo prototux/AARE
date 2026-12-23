@@ -340,6 +340,7 @@
     <string name="dash_card_map">地図</string>
     <string name="dash_card_media">音楽</string>
     <string name="dash_card_calendar">次の予定</string>
+    <string name="dash_card_month">今月</string>
     <string name="dash_cards_hint_turns">最初のカードが最も広く、2番目は常に表示され、残りは順番に表示されます：スワイプで切り替えます。</string>
     <string name="dash_stack_previous">前のカード</string>
     <string name="dash_stack_next">次のカード</string>

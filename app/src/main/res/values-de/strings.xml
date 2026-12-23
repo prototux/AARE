@@ -132,6 +132,7 @@
     <string name="dash_card_map">Landkarte</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Nächster Kalendertermin</string>
+    <string name="dash_card_month">Dieser Monat</string>
     <string name="dash_cards_hint_turns">Die erste Karte bekommt den meisten Platz, die zweite ist immer zu sehen und die übrigen wechseln sich ab: zum Ansehen wischen.</string>
     <string name="dash_stack_previous">Vorherige Karte</string>
     <string name="dash_stack_next">Nächste Karte</string>

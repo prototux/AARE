@@ -120,6 +120,7 @@
     <string name="dash_card_map">地图</string>
     <string name="dash_card_media">音乐</string>
     <string name="dash_card_calendar">下一个日历活动</string>
+    <string name="dash_card_month">本月</string>
     <string name="dash_cards_hint_turns">第一张卡片占用最多空间，第二张始终显示，其余的轮流显示：滑动即可查看。</string>
     <string name="dash_stack_previous">上一张卡片</string>
     <string name="dash_stack_next">下一张卡片</string>

@@ -122,6 +122,7 @@
     <string name="dash_card_map">Térkép</string>
     <string name="dash_card_media">Zene</string>
     <string name="dash_card_calendar">Következő naptáresemény</string>
+    <string name="dash_card_month">Ez a hónap</string>
     <string name="dash_cards_hint_turns">Az első kártya kapja a legtöbb helyet, a második mindig látszik, a többi váltakozik: húzással láthatók.</string>
     <string name="dash_stack_previous">Előző kártya</string>
     <string name="dash_stack_next">Következő kártya</string>

@@ -341,6 +341,7 @@
     <string name="dash_card_map">地圖</string>
     <string name="dash_card_media">音樂</string>
     <string name="dash_card_calendar">下一個日曆活動</string>
+    <string name="dash_card_month">本月</string>
     <string name="dash_cards_hint_turns">第一張卡片空間最大，第二張一直顯示，其餘輪流顯示：滑動即可查看。</string>
     <string name="dash_stack_previous">上一張卡片</string>
     <string name="dash_stack_next">下一張卡片</string>

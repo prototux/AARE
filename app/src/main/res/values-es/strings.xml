@@ -122,6 +122,7 @@
     <string name="dash_card_map">Mapa</string>
     <string name="dash_card_media">Música</string>
     <string name="dash_card_calendar">Próximo evento del calendario</string>
+    <string name="dash_card_month">Este mes</string>
     <string name="dash_cards_hint_turns">La primera tarjeta tiene más espacio, la segunda se ve siempre y las demás se van turnando: desliza para verlas.</string>
     <string name="dash_stack_previous">Tarjeta anterior</string>
     <string name="dash_stack_next">Tarjeta siguiente</string>
