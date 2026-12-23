@@ -266,8 +266,7 @@ class CarNotificationListener : NotificationListenerService() {
             timeMs = lines.last().timeMs.takeIf { it > 0 } ?: sbn.postTime,
             markRead = actionWith(n, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)?.actionIntent,
             reply = actionWith(n, NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-                ?: (0 until NotificationCompat.getActionCount(n)).asSequence().mapNotNull { NotificationCompat.getAction(n, it) }
-                    .firstOrNull { !it.remoteInputs.isNullOrEmpty() },
+                ?: actionsOf(n).firstOrNull { !it.remoteInputs.isNullOrEmpty() },
         )
     }
 
@@ -304,13 +303,16 @@ class CarNotificationListener : NotificationListenerService() {
         )
     }
 
-    private fun actionWith(n: Notification, semantic: Int): NotificationCompat.Action? {
-        val count = NotificationCompat.getActionCount(n)
-        for (i in 0 until count) {
-            val a = NotificationCompat.getAction(n, i) ?: continue
-            if (a.semanticAction == semantic) return a
-        }
-        return null
+    private fun actionWith(n: Notification, semantic: Int): NotificationCompat.Action? =
+        actionsOf(n).firstOrNull { it.semanticAction == semantic }
+
+    /**
+     * The notification's buttons, then the invisible ones: actions an app publishes for cars only,
+     * without a button on the phone. Those come from extras any app can fill in: skipped if unreadable.
+     */
+    private fun actionsOf(n: Notification): Sequence<NotificationCompat.Action> = sequence {
+        for (i in 0 until NotificationCompat.getActionCount(n)) NotificationCompat.getAction(n, i)?.let { yield(it) }
+        yieldAll(runCatching { NotificationCompat.getInvisibleActions(n) }.getOrDefault(emptyList()))
     }
 
     /** Icons are loaded with our identity, so a URI icon must pass the same owner check as media art. */
