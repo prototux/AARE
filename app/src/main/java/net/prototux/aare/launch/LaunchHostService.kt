@@ -53,6 +53,8 @@ class LaunchHostService : ILaunchHost.Stub {
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
+    /** The app [start] opened on the display. Null for an assistant, which closes when it is done. */
+    @Volatile private var launched: String? = null
     private var screenOffReceiver: BroadcastReceiver? = null
     private var receiverContext: Context? = null
 
@@ -94,6 +96,7 @@ class LaunchHostService : ILaunchHost.Stub {
             stop()
             return LaunchCode.NOT_STARTED
         }
+        launched = packageName
         return displayId
     }
 
@@ -119,6 +122,31 @@ class LaunchHostService : ILaunchHost.Stub {
         runCatching { vd.surface = surface }
         this.width = width
         this.height = height
+        relaunchIfGone()
+    }
+
+    /**
+     * The app is no longer on its display (its own Back closed it, or it was opened on the phone,
+     * which moves it there): a screen that shows the display again would stay black, so it is
+     * opened again there.
+     */
+    private fun relaunchIfGone() {
+        val pkg = launched ?: return
+        val id = displayId.takeIf { it >= 0 } ?: return
+        if (tasksOn(id)?.isEmpty() != true) return
+        val ctx = callerContext() ?: return
+        Log.i(TAG, "$pkg had left display $id: opened again (${launch(ctx, pkg, id)})")
+    }
+
+    /** The root tasks with an app on display [id]; null when the system doesn't say. */
+    private fun tasksOn(id: Int): List<Any>? = runCatching {
+        rootTasks().filter { it.javaClass.getField("displayId").getInt(it) == id && it.javaClass.getField("topActivity").get(it) != null }
+    }.onFailure { Log.w(TAG, "tasks on display $id: ${(it.cause ?: it).message}") }.getOrNull()
+
+    /** Every root task, from top to bottom, across displays (ActivityTaskManager.RootTaskInfo). */
+    private fun rootTasks(): List<Any> {
+        val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+        return (atm.javaClass.getMethod("getAllRootTaskInfos").invoke(atm) as List<*>).filterNotNull()
     }
 
     override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
@@ -186,9 +214,7 @@ class LaunchHostService : ILaunchHost.Stub {
      */
     private fun focusPhone(id: Int) = runCatching {
         val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
-        // Root tasks from top to bottom, across displays.
-        val tasks = atm.javaClass.getMethod("getAllRootTaskInfos").invoke(atm) as List<*>
-        val next = nextFocus(tasks.mapNotNull { t -> t?.let { it.javaClass.getField("displayId").getInt(it) } }, id)
+        val next = nextFocus(rootTasks().map { it.javaClass.getField("displayId").getInt(it) }, id)
         // The task manager's call where it has one, else the window manager's (gone in Android 17).
         runCatching { atm.javaClass.getMethod("focusTopTask", Int::class.javaPrimitiveType).invoke(atm, next) }.getOrElse { first ->
             Log.i(TAG, "focusTopTask: ${(first.cause ?: first).message}")
@@ -215,6 +241,7 @@ class LaunchHostService : ILaunchHost.Stub {
         display?.let { focusPhone(displayId); runCatching { it.release() } }
         display = null
         displayId = -1
+        launched = null
     }
 
     override fun destroy() {
