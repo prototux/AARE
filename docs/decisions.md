@@ -978,7 +978,7 @@ attempted.
 ## Background location, opt-in (#329)
 
 A navigation app hosted by AARE keeps the position with the phone locked only if AARE's
-foreground service has the location type. Since Android 14 a service started from the background
+foreground service has the location type. It takes that type from Android 10 on. Since Android 14 a service started from the background
 (AARE started by the car's USB or Bluetooth) only gets it when the app may use location all the
 time, so AARE declares `ACCESS_BACKGROUND_LOCATION`. Declaring it grants nothing: the user turns it
 on from *Location > Navigation with the phone locked*, which opens AARE's app settings (Android 11
