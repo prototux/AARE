@@ -20,6 +20,7 @@ import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -56,10 +57,10 @@ class ProjectionDisplay(
 
     init {
         val dm = context.getSystemService(DisplayManager::class.java)
-        display = dm.createVirtualDisplay(
+        display = checkNotNull(dm.createVirtualDisplay(
             "AARE car", width, height, densityDpi, surface,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY,
-        )
+        ))
     }
 
     /** Must be called on the main thread. */
@@ -189,6 +190,7 @@ class ProjectionDisplay(
             decor.setViewTreeSavedStateRegistryOwner(this)
             decor.setViewTreeViewModelStoreOwner(this)
             decor.setViewTreeOnBackPressedDispatcherOwner(this)
+            view.setParentCompositionContext(decor.createLifecycleAwareWindowRecomposer(CarFrameClock(decor), lifecycle))
             setContentView(view)
         }
 

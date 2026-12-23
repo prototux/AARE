@@ -112,6 +112,8 @@ class VideoEncoder(
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            // More can come where the phone's screen refreshes faster (a hosted app's map, a finger dragging), and would take the others' bits.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && MediaFormat.KEY_MAX_FPS_TO_ENCODER !in dropped) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, CAR_FPS.toFloat())
             // Long GOP: the transport is reliable, and we ask for key frames when they're needed.
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             kind.profile?.let { int(MediaFormat.KEY_PROFILE, it) }
@@ -145,7 +147,7 @@ class VideoEncoder(
                 listOf(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES),
                 listOf(MediaFormat.KEY_LATENCY, MediaFormat.KEY_PRIORITY, MediaFormat.KEY_MAX_B_FRAMES),
                 listOf(MediaFormat.KEY_PROFILE, MediaFormat.KEY_LEVEL, MediaFormat.KEY_BITRATE_MODE),
-                listOf(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER),
+                listOf(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, MediaFormat.KEY_MAX_FPS_TO_ENCODER),
             )
             var configured = false
             var lastError: Exception? = null
