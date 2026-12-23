@@ -196,6 +196,8 @@ import net.prototux.aare.ui.car.styleSwatch
 import net.prototux.aare.ui.car.withKey
 import net.prototux.aare.ui.theme.CarTextSize
 import net.prototux.aare.ui.theme.PhoneTheme
+import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.onePane
 import rikka.shizuku.Shizuku
 
 /** The phone side: what's connected, what's set up, and the settings. */
@@ -1111,6 +1113,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var themeId by remember { mutableStateOf(settings.carThemeId) }
     var layoutId by remember { mutableStateOf(settings.carLayoutId) }
     var accent by remember { mutableStateOf(settings.carAccent) }
+    var onePane by remember { mutableStateOf(settings.onePane) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var chrome by remember { mutableStateOf(settings.carChrome) }
     var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
@@ -1153,7 +1156,11 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             StyleChoices(
                 themeId, layoutId, accent,
                 choice = { title, options, selected, onSelect -> Choices(title, options, selected, onSelect) },
-                onChange = { t, l -> themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l },
+                onChange = { t, l ->
+                    themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l
+                    // A style may start with cards of its own.
+                    cards = DashCard.parse(settings.dashboardCards)
+                },
                 onAccent = { accent = it; settings.carAccent = it },
                 select = { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) },
             )
@@ -1178,6 +1185,10 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
                 chrome = it; settings.carChrome = it
             }
             Text(stringResource(R.string.setup_hint_status_items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val ownPane = CarThemes.byId(themeId).onePane
+            Toggle(stringResource(R.string.setup_switch_one_pane), stringResource(R.string.setup_toggle_one_pane_subtitle), onePane ?: ownPane) { on ->
+                onePane = on.takeIf { it != ownPane }; settings.onePane = onePane
+            }
             Toggle(stringResource(R.string.setup_toggle_dark_bar_title), stringResource(R.string.setup_toggle_dark_bar_subtitle), darkBar) { darkBar = it; settings.darkBar = it }
             Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }
             Toggle(stringResource(R.string.setup_toggle_split_screen_title), stringResource(R.string.setup_toggle_split_screen_subtitle), splitScreen) {
@@ -1218,7 +1229,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {
-                DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
+                DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns, scrolls = net.prototux.aare.ui.car.CarLayout.byId(settings.carLayoutId).floats) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
                 Spacer(Modifier.height(8.dp))
                 Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
                     mapBig = it; settings.dashboardMapBig = it

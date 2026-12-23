@@ -15,6 +15,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,13 +27,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
 
 /**
  * The dashboard's cards, for the car's and the phone's settings: each can be shown or hidden, and
  * the shown ones moved up or down (the first gets the most room). [own]: the user's own cards, by
  * card id with their names, listed like the others. With [mapBig] the map is the big card, on the
  * left, wherever it is in the order, so it is listed first and doesn't move: the others move below
- * it. Lines part the big card, the small one above and those below, which take turns in the last
+ * it. With [scrolls] none is big. Else lines part the big card, the small one above and those below, which take turns in the last
  * place with [takeTurns]: as on the usual screen, three places. [rowHeight] is the touch target: the car's is bigger than the
  * phone's.
  */
@@ -44,6 +46,8 @@ internal fun DashboardCardsEditor(
     own: Map<String, String> = emptyMap(),
     mapBig: Boolean = false,
     takeTurns: Boolean = false,
+    /** Over the map, where all of them are, one after the other. */
+    scrolls: Boolean = false,
     onChange: (List<DashItem>) -> Unit,
 ) {
     val all: List<DashItem> = available + own.keys.mapNotNull(FaceCard::of)
@@ -51,7 +55,7 @@ internal fun DashboardCardsEditor(
     val listed = order.filter { it in all }
     Column {
         Text(stringResource(R.string.dash_cards_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(if (takeTurns) R.string.dash_cards_hint_turns else R.string.dash_cards_hint),
+        Text(stringResource(if (scrolls) R.string.dash_cards_hint_scrolls else if (takeTurns) R.string.dash_cards_hint_turns else R.string.dash_cards_hint),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val pinned = mapBig && DashCard.MAP in listed
         // The cards the arrows move: all the shown ones, or with the map pinned, the others.
@@ -62,7 +66,7 @@ internal fun DashboardCardsEditor(
             val k = shownRows.indexOf(card)
             val shown = k >= 0
             val i = movable.indexOf(card)
-            if (k == 1 || k == 2) HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            if (!scrolls && (k == 1 || k == 2)) HorizontalDivider(Modifier.padding(vertical = 10.dp))
             // The last shown card can't be hidden: an empty dashboard is no use.
             val canToggle = !(shown && listed.size == 1)
             Row(Modifier.fillMaxWidth().heightIn(min = rowHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -80,10 +84,10 @@ internal fun DashboardCardsEditor(
                 }
                 if (shown && i >= 0) {
                     IconButton(onClick = { onChange(order.movedAmong(movable, i, -1)) }, enabled = i > 0, modifier = Modifier.size(rowHeight)) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.common_up))
+                        ButtonIcon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.common_up), tint = LocalContentColor.current)
                     }
                     IconButton(onClick = { onChange(order.movedAmong(movable, i, 1)) }, enabled = i < movable.lastIndex, modifier = Modifier.size(rowHeight)) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.common_down))
+                        ButtonIcon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.common_down), tint = LocalContentColor.current)
                     }
                 }
             }
@@ -100,7 +104,7 @@ internal fun rotateOptions(current: Int): List<Pair<String, String>> = (ROTATE_S
     it.toString() to if (it == 0) stringResource(R.string.dash_rotate_never) else stringResource(R.string.dash_rotate_seconds, it)
 }
 
-private val DashCard.label: Int
+internal val DashCard.label: Int
     get() = when (this) {
         DashCard.MAP -> R.string.dash_card_map
         DashCard.MEDIA -> R.string.dash_card_media

@@ -49,6 +49,7 @@ object SettingsBackup {
         "style_layout" to Type.STRING,
         "car_style" to Type.STRING, // before style_theme/style_layout, same
         "style_accent" to Type.STRING,
+        "style_one_pane" to Type.BOOLEAN,
         "show_weather" to Type.BOOLEAN,
         "wallpaper" to Type.STRING,
         "dark_bar" to Type.BOOLEAN,
@@ -57,6 +58,8 @@ object SettingsBackup {
         "bar_button_x" to Type.FLOAT,
         "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
+        "dashboard_minimized" to Type.STRING,
+        "minimize_button" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_take_turns" to Type.BOOLEAN,

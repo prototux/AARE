@@ -50,6 +50,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import net.prototux.aare.ui.car.carClickable
 import androidx.annotation.OptIn as AndroidXOptIn
+import net.prototux.aare.ui.theme.buttonColors
+import net.prototux.aare.ui.theme.buttonStyle
 
 /**
  * SectionedItemTemplate (experimental in the library): best effort. Sections' items live in the
@@ -148,12 +150,13 @@ private fun ChipSectionView(chips: List<Chip>) {
     ) {
         chips.forEach { chip ->
             val style = chip.style
+            val (own, ownInk) = buttonColors(chip.isSelected, if (chip.isSelected) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+                if (chip.isSelected) scheme.onSecondaryContainer else scheme.onSurface)
             val bg = when {
                 style?.backgroundColor.isSet() -> carColor(style?.backgroundColor, scheme.surfaceContainerHigh)
-                chip.isSelected -> scheme.secondaryContainer
-                else -> scheme.surfaceContainerHigh
+                else -> own
             }
-            val fg = carColor(style?.contentColor, if (chip.isSelected) scheme.onSecondaryContainer else scheme.onSurface)
+            val fg = carColor(style?.contentColor, ownInk)
             val outline = carColor(style?.outlineColor, Color.Transparent)
             val delegate = chip.onClickDelegate
             Row(
@@ -164,13 +167,13 @@ private fun ChipSectionView(chips: List<Chip>) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 chip.startIcon?.let {
-                    CarIconView(it, 28.dp, monochromeTint = fg)
+                    CarIconView(it, 28.dp, monochromeTint = fg, on = bg)
                     Spacer(Modifier.width(8.dp))
                 }
-                CarTextView(chip.title, style = MaterialTheme.typography.labelLarge, color = fg)
+                CarTextView(chip.title, style = buttonStyle(MaterialTheme.typography.labelLarge), color = fg, button = true)
                 chip.endIcon?.let {
                     Spacer(Modifier.width(8.dp))
-                    CarIconView(it, 28.dp, monochromeTint = fg)
+                    CarIconView(it, 28.dp, monochromeTint = fg, on = bg)
                 }
             }
         }

@@ -69,6 +69,7 @@ import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.launch.LaunchedApp
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.launch.isStandaloneNavigation
@@ -95,6 +96,7 @@ import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.headUnitKey
 import net.prototux.aare.ui.car.LocalMediaCardBackdrop
 import net.prototux.aare.ui.car.CarUiState
+import net.prototux.aare.ui.car.MinimizeButton
 import net.prototux.aare.ui.car.barHideable
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.HomeButton
@@ -109,6 +111,7 @@ import net.prototux.aare.ui.car.CarDataScreen
 import net.prototux.aare.ui.car.MediaVideoScreen
 import net.prototux.aare.ui.car.PhoneScreen
 import net.prototux.aare.ui.car.StandaloneAppScreen
+import net.prototux.aare.ui.car.StandaloneMapCard
 import net.prototux.aare.ui.car.backClosesPane
 import net.prototux.aare.ui.car.canOpenBeside
 import net.prototux.aare.ui.car.leftAlone
@@ -122,6 +125,7 @@ import net.prototux.aare.ui.theme.CarThemes
 import net.prototux.aare.ui.theme.LocalCarControlScale
 import net.prototux.aare.ui.theme.forPhone
 import net.prototux.aare.ui.theme.withAccent
+import net.prototux.aare.ui.theme.withOnePane
 
 /**
  * Everything on the car screen that doesn't depend on how it reaches the car: the app list,
@@ -464,7 +468,7 @@ class CarRuntime(
         // The Cockpit's track pages (timed runs, lap timer, dyno) are parked only too.
         net.prototux.aare.obdapp.ObdApp.trackAllowed = !ui.drivingRestricted
         if (changed) onDrivingRestricted?.invoke()
-        ui.theme = CarThemes.byId(settings.carThemeId).forPhone(context).withAccent(settings.carAccent, context)
+        ui.theme = CarThemes.byId(settings.carThemeId).forPhone(context).withAccent(settings.carAccent, context).withOnePane(settings.onePane)
         ui.layout = CarLayout.byId(settings.carLayoutId)
         ui.textScale = CarTextSize.byId(settings.carTextSize).fontScale
         ui.controlScale = CarControlSize.byId(settings.carControlSize).scale
@@ -474,6 +478,8 @@ class CarRuntime(
         // Shown again for good (setting off, or driving): the next time it hides, it starts hidden.
         if (!ui.barHideable) ui.barRevealed = false
         ui.dashboardCards = DashCard.parse(settings.dashboardCards)
+        ui.minimizedCards = settings.minimizedCards
+        ui.minimizeButton = MinimizeButton.byId(settings.minimizeButton)
         ui.dashboardMapBig = settings.dashboardMapBig
         ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboardLayouts)
         ui.dashboardCustom = settings.dashboardCustom
@@ -482,7 +488,7 @@ class CarRuntime(
         applyClockFace(settings.clockFace)
         // Driving without Passenger mode: no layout editing.
         // The classic style has no dashboard to edit.
-        if (ui.drivingRestricted || ui.layout == CarLayout.CLASSIC) ui.editingLayout = false
+        if (ui.drivingRestricted || ui.layout == CarLayout.CLASSIC || ui.layout.floats) ui.editingLayout = false
         ui.weatherInBar = settings.showWeather
         ui.chrome = CarChrome.shown(settings.carChrome, headUnitChrome)
         ui.railWidgets = RailWidget.parse(settings.railWidgets)
@@ -509,7 +515,7 @@ class CarRuntime(
         ui.splitScreenSetting = settings.splitScreen
         // Turned off (or switched to a layout split doesn't support): close an active split rather
         // than leave a pane the setting no longer allows opening another one into.
-        if (!ui.splitScreenSetting || ui.layout != CarLayout.TASKBAR) ui.secondaryAppId = null
+        if (!ui.splitScreenSetting || (ui.layout != CarLayout.TASKBAR && !ui.layout.floats)) ui.secondaryAppId = null
     }
 
     private var clockFaceId: String? = null
@@ -550,7 +556,7 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
+            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "style_one_pane", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_minimized", "minimize_button", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
@@ -608,6 +614,14 @@ class CarRuntime(
             snapshotFlow { if (ui.drivingRestricted) parkedOnlyPackages() else emptySet() }
                 .collect { playbackGuard.keepPaused(it) }
         }
+        // Not in the phone's preview: the car session, if any, has the app on its own display.
+        ui.launchedMapOnDashboard = primary
+        // A launched navigation app that is no longer the car's, nor on screen, gives up its display.
+        scope.launch {
+            snapshotFlow { ui.launchedNavigation }.collect { keep ->
+                (launchedNavigation.keys - keep).forEach { launchedNavigation.remove(it)?.release() }
+            }
+        }
         scope.launch { watchDashboardInfo() }
         // The user's cards: read once, then followed as they're imported or deleted on the phone.
         scope.launch {
@@ -655,6 +669,8 @@ class CarRuntime(
         finished.clear()
         clusterConnections.values.forEach { it.release() }
         clusterConnections.clear()
+        launchedNavigation.values.forEach { it.release() }
+        launchedNavigation.clear()
         if (ownsMedia) media.release()
     }
 
@@ -782,6 +798,9 @@ class CarRuntime(
         }
     }
 
+    /** How many events to read: the setting's, and enough for a detailed calendar card's agenda. */
+    private fun agendaCount() = if (ui.theme.richCards || ui.layout.floats) maxOf(settings.calendarAgendaCount, 4) else settings.calendarAgendaCount
+
     /** The weather (every 30 minutes) and the next calendar event (every 5), for the rail and the dashboard. */
     private suspend fun watchDashboardInfo() {
         var lastWeather = 0L
@@ -796,15 +815,16 @@ class CarRuntime(
                 }
             }
             ui.nextEvents = if (calendarWanted())
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) } else emptyList()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, agendaCount()) } else emptyList()
             // Nothing in the next 12 hours: a week ahead, for a card kept on screen when empty. An
             // agenda (more than one event) already looks a week ahead.
-            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1 || !ui.dashboardUses(DashCard.CALENDAR)) emptyList()
+            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || agendaCount() > 1 || !ui.dashboardUses(DashCard.CALENDAR)) emptyList()
                 else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, 1, weekAhead = true) }
-            // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
-            val uses = { weatherWanted() to calendarWanted() }
+            // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar, and
+            // while there is no weather yet: right after connecting the phone may not know where it is.
+            val uses = { listOf(weatherWanted(), calendarWanted(), agendaCount()) }
             val before = uses()
-            kotlinx.coroutines.withTimeoutOrNull(5 * 60_000L) {
+            kotlinx.coroutines.withTimeoutOrNull(if (weatherWanted() && ui.weather == null) 30_000L else 5 * 60_000L) {
                 androidx.compose.runtime.snapshotFlow(uses).first { it != before }
             }
         }
@@ -876,6 +896,17 @@ class CarRuntime(
      * app's display once it's up (see StandaloneAppScreen). Main thread.
      */
     val standaloneViews = mutableStateMapOf<String, String>()
+
+    /**
+     * The launched navigation apps running, by package, whether or not their map is on screen: the
+     * dashboard's card and the full screen show the same one. Main thread.
+     */
+    private val launchedNavigation = HashMap<String, LaunchedApp>()
+
+    /** [packageName]'s running app, made by the first screen to show it. See [CarUiState.launchedNavigation] for how long it lasts. */
+    private fun launchedNavigation(packageName: String): LaunchedApp = launchedNavigation.getOrPut(packageName) {
+        LaunchedApp.open(context, AppLauncher.appKey(packageName), packageName, ::noticeDestinationNotOpened)
+    }
 
     /** Opens the launched phone app [entry] full screen and has it open [uri] there. */
     private fun viewStandalone(entry: CarAppEntry, uri: String) {
@@ -1095,6 +1126,10 @@ class CarRuntime(
         override fun moveBarButton(x: Float, y: Float) {
             settings.barButtonPosition = x to y
             ui.barButtonPosition = settings.barButtonPosition
+        }
+        override fun setCardMinimized(id: String, minimized: Boolean) {
+            settings.minimizedCards = if (minimized) settings.minimizedCards + id else settings.minimizedCards - id
+            ui.minimizedCards = settings.minimizedCards
         }
         override fun switchDashLayout(layoutId: String?) {
             val key = ui.headUnitKey ?: return
@@ -1396,7 +1431,8 @@ class CarRuntime(
                                     ui.drivingRestricted, navigation = app.isNavigation)
                                 // Parked only also means its sound stops: see playbackGuard.
                                 StandaloneAppScreen(this, shown != StandaloneDisplay.SHOWN, app.packageName, mod,
-                                    audioOnly = shown == StandaloneDisplay.AUDIO_ONLY)
+                                    audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
+                                    kept = if (app.isNavigation) launchedNavigation(app.packageName) else null)
                             }
                             CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
                             CarAppKind.CAR_DATA -> CarDataScreen(mod)
@@ -1404,8 +1440,8 @@ class CarRuntime(
                             CarAppKind.HOME -> HomeScreen(ui.home, actions, mod)
                             CarAppKind.OBD -> net.prototux.aare.ui.car.obd.ObdAppScreen(mod, ui.drivingRestricted, location = { carLocation })
                             CarAppKind.PHONE -> PhoneScreen(this, mod)
-                            CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
-                                layoutEditorShown = ui.layout != CarLayout.CLASSIC) {
+                            CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC && !ui.layout.floats,
+                                layoutEditorShown = ui.layout != CarLayout.CLASSIC && !ui.layout.floats) {
                                 // Personalizing means using the layouts: switch the dashboard to them.
                                 if (!settings.dashboardCustom) settings.dashboardCustom = true
                                 ui.dashboardCustom = true
@@ -1418,7 +1454,9 @@ class CarRuntime(
                     },
                     navMap = { app, mod ->
                         val info = carApps[app.id]
-                        if (info != null && !AppQuirks.dashboardNavigationSupported(info.packageName, info.versionCode)) {
+                        if (app.kind == CarAppKind.STANDALONE) {
+                            StandaloneMapCard(this, launchedNavigation(app.packageName), app.packageName, mod) { actions.openApp(app) }
+                        } else if (info != null && !AppQuirks.dashboardNavigationSupported(info.packageName, info.versionCode)) {
                             CarAppLauncherCard(info, mod) { actions.openApp(app) }
                         } else {
                             shownConnection(app.id)?.let { CarAppScreen(it, this, mod, compact = true, onOpen = { actions.openApp(app) }) }

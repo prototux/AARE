@@ -67,10 +67,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 import kotlinx.coroutines.delay
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.buttonColors
 
 /**
  * Full-screen UI of one media app: a top bar (back, title or tabs, search, now playing) over the
@@ -238,16 +240,17 @@ internal fun AppBadge(app: MediaApp, sizeDp: Int) {
 @Composable
 private fun NowPlayingChip(source: SourceState, onClick: () -> Unit) {
     val info = source.info ?: return
+    val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     Row(
-        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.secondaryContainer)
+        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(bg)
             .carClickable(MaterialTheme.shapes.extraLarge, onClick = onClick).padding(start = 8.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.size(48.dp), CircleShape)
         Spacer(Modifier.width(12.dp))
-        Icon(
+        ButtonIcon(
             if (info.playing) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow, stringResource(R.string.media_now_playing_label),
-            tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(32.dp),
+            tint = fg, modifier = Modifier.size(32.dp),
         )
     }
 }

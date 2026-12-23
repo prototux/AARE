@@ -1006,10 +1006,31 @@ its driving rule is "navigation", which only navigation apps are offered (above)
 the rail's navigation slot, receives "navigate to" as an `ACTION_VIEW` of the same `geo:` URI hosted
 apps get (through the launcher's `view`, which only accepts `geo:`, as the helper starts activities
 with shell or root rights), and stays on screen while driving, like the phone screen's navigation
-apps. The dashboard's map card doesn't show its map: the launcher has one display per app, owned
-by the full-screen view, and moving it between the card and full screen would restart the app and
-its route at each switch. The card offers to open it, and shows its directions once it posts them.
+apps. The launcher has one display per app, so the app is the runtime's (`CarRuntime.launchedNavigation`,
+a `LaunchedApp`), not a screen's: the dashboard's map card, the full screen and a split pane each
+bring a surface, and the display is resized onto the latest one. The app isn't started again, so its
+route goes on, also while another app is on screen. It ends when another app becomes the car's
+navigation app (`CarUiState.launchedNavigation`), or with the session. Two surfaces overlap while the
+car fades between screens: they are numbered, and the outgoing one's events are dropped
+(`LaunchModel.isLatest`). An app that left its display (Back closed it, or it was opened on the
+phone) is opened again when a screen next shows it (`LaunchHostService.relaunchIfGone`).
+
+The card is the app itself, so its touches go to it, unlike a hosted app's card, where a tap opens
+the app: a phone app has its report and search buttons on its map, and the bar's icon opens it full
+screen. A card too small for a phone app (`launchedMapFits`) and the phone's preview of the car
+screen (which would take the display from the car session) keep the offer to open it, or its
+directions once it posts them.
+
+A phone app keeps its buttons off the phone's edges by the system bars and the cutout, and the
+launcher's display has none: Waze's buttons, next turn and arrival time touched the edges, or were cut
+by the card's round corners. So the helper gives the app's task margins of its own, as bars and a
+cutout of 16 dp that nothing draws (`EdgeMargins`): the map still fills the picture. Padding the
+picture instead would only move the edge the buttons touch. Navigation apps only: a video would
+get smaller. For the same reason the "not an Android Auto app, parked use" line isn't drawn over them,
+and it isn't true of an app shown while driving.
+
 No Home/Work shortcuts: AARE has none for hosted navigation apps either.
+
 ## Settings export and import
 
 Exports and imports go through an allow-list (`SettingsBackup.ALLOWED`): each setting that may move
@@ -2170,3 +2191,108 @@ that `isEncrypted()` (a system API, called by reflection; if it can't be called 
 dropped, and the log says so once): Android doesn't encrypt a link to a bonded LE device unless the device asks,
 so a device that copies the knob's address would otherwise get its keys through. The template
 firmware asks for encryption as the phone connects and sends nothing before. See `knob/`.
+
+## Cards over the map: the floating layouts
+
+"Over map: side" and "Over map: bottom" (`CarLayout.FLOATING`, `FLOATING_ROW`, drawn by `FloatingShell`)
+put the map across the whole screen with the bar and the dashboard's cards on it as frosted glass, as
+the redesigned Android Auto does. They are layouts, so every theme has them; the Clear frost,
+Clear gradient and Color flow styles start with the side one. The layout editor is off: `floatingPlan` places the cards,
+and a tall screen gets the row in place of the column. All the chosen cards are there: more than fit
+scroll, the column up and down, the row sideways, and the room ends within a card, which shows that
+there are more.
+
+- **The blur is real for what Compose draws**, a launched app's TextureView included: the map is drawn
+  into a layer, and a quarter-size picture of that is blurred once for all the panes, which each draw
+  their part of it enlarged (`Glass`). Each pane blurring the map at full size, as it first was, took
+  half as much GPU time again per frame for the same look. From Android 12L on, a pane sees the layer
+  change within the frame. Asking for a redraw as well made every map frame two, and took twice the
+  CPU; it is kept for Android 12 and older. Before Android 12 there is no blur.
+- **A hosted app's map is a SurfaceView**, which can't be read back: its cards are tinted glass without
+  the blur, and its template is padded so that its panels stay beside them.
+- **A launched app's screen ends where the cards and the bar begin**; the map in its margin,
+  mirrored, drawn out and out of focus, goes on under them. A mirror image of the whole screen
+  showed Waze's buttons in the gaps, as if some were hidden under the cards. Letting it run on under
+  them with wider margins (`EdgeMargins`) was tried with Waze: its buttons moved, but its search box
+  stayed under the bar and, on a route, the car itself under a card. Its buttons also ran out of
+  room beside the column and lay on top of each other. Across the whole screen, half of its margin
+  at the bottom stays in sight, so that they don't touch the glass.
+- **Text on glass has to be readable over any map**: it is checked at 4.5:1 over white, black, grays and
+  the pure colors (`GlassThemeTest`).
+- **The clear themes' glass is clear** (`ClearGlass`): a tint that keeps text readable over a white map hides
+  most of it. A shader dims and colors the blurred map instead, along a curve that keeps roads apart from
+  the ground, two to three times more visible than under the tint. It needs Android 13 and a picture to
+  read back; anywhere else, over a hosted app's map too, the plain tint (`GlassLook.tint`) is there.
+- **How much they blur is a matter of looks**: measured on a Pixel 9 Pro XL with Waze moving at 60 frames a
+  second, a blur of 16, 8, 4, 1 and 0 dp all took 8 to 9 ms for 95 of 100 frames, of 16.7 ms there
+  are, and 3 to 4 ms of the GPU. What is behind the cards is the drawn out margin of the map, so from 4 dp down
+  its roads are sharp lines that strike the text through. It is 8 dp (`CLEAR_BLUR`).
+- **Their cards and the bar are one pane** (`CarThemeSpec.onePane`): no corners, and nothing between them. Tight
+  corners with 3 dp between the cards came first, and looked like pieces for no reason. The pane stays
+  while the cards scroll over it, so they have no edge to go under, and fade out where they go on
+  (`fadesOut`). It is a setting ("Widgets and bar in one piece", `withOnePane`) for every theme, on every layout:
+  on by default in the clear ones, off in the others. Off, the clear ones get round corners and gaps wide
+  enough to look meant. The setting is kept only while it differs from the theme's own choice, so
+  that trying it on one theme doesn't change the next.
+- **Clear gradient** is Clear frost with light in the pane, of the base's color from its upper corner, and behind
+  the weather and the music some of the sky's and of the cover's (`CardGradient`). A card's own light ends within
+  it: a color up to its edges would bring the edges back. Any color is taken dark enough for the text first.
+- **Color flow** is dark glass with strong colors that rise, meet, mix and sink in it like the wax of a lava lamp
+  (`ColorFlow`, a shader; before Android 13 a still gradient of them). It has its own mix of red, violet and
+  blue, and one for each accent. One place on the screen always shows the same part, so the cards, the bar and
+  the pages behind them go on in each other. Each color is dark enough for the text on it (`GlassThemeTest`).
+  - They move only while the car is parked, or with Passenger mode on, as everything else that moves by
+    itself, and not with the phone's animations turned off. A blob takes 40 to 70 seconds from the bottom to the top.
+  - The shader costs a lot per pixel, and glass is drawn anew with each frame of the map: at full size it took
+    8 to 9 ms of the GPU per frame, and 4 of 100 frames were late. Painted at a quarter of the size, and only
+    when it has moved (`FlowPainter`), the GPU takes 2 to 3 ms, moving or not, and 0.1 of 100 are late at most
+    (Pixel 9 Pro XL, release build, Waze moving, the phone's screen on at 120 Hz).
+  - **Its buttons are its own** (`ButtonLook`): solid white with deep indigo letters
+    (an accent has the deep tone of its mix), or bare, white on the colors. Solid is what stands by itself or is
+    chosen: play, the microphone, the app grid, the app that is open, a page's one action, the picked one of several;
+    skipping, closing, folding and the choices not made are bare, so that a screen has few white shapes. Under an icon
+    it is a disc, under words a shape with 18 dp corners, though the cards have none. While it listens the microphone
+    is the other way round. Answering, hanging up and stopping stay green and red, and so does a color an app gave its
+    button; the keys of a keyboard stay dark, as forty white ones would dazzle at night.
+  - Their letters are small capitals of Roboto Mono (regular weight only, 72 kB, all its scripts; others fall back to
+    the phone's font), and their icons are thin: Material Symbols of weight 300, by the name of the icon they stand in for
+    (`thin`). An app's white icon, or one it tints too light for white, is drawn in the button's ink (`CarIconView`'s `on`).
+  - The bar's soft upper edge keeps off the cards (`pane`'s `covered`): it lay over their last 28 dp, which showed as a
+    shadow on a white button.
+- **The one pane has no edge to the map** (`Melts`): it sets in over 28 dp of it, from nothing to all of the glass.
+  A straight edge with a shadow, as it was, looked like a window laid over the map. The fade is slow at its ends, or
+  a line shows where it begins. It is all glass where a launched app's picture ends, or a page of AARE's: at three
+  quarters, the roads were seen to stop there. The cards' pane goes on under the bar, which makes the corner
+  between the two round.
+- **Fine text and the video's bits**: the encoder has 8 Mb/s, and small light text on colored glass over a moving map is
+  the first to suffer when they run short. Two things took them from it, seen as blurry widgets beside a sharp app grid.
+  - A virtual display refreshes like the phone's own screen. With that on at 120 Hz, AARE drew and sent the car 110
+    to 124 frames a second, and so half of the bits with each. With the phone's screen off, which it was in earlier
+    measurements, it had been 60 all along. Now the car screen's UI has its own clock (`CarFrameClock`) that
+    skips every other beat of a fast screen, and moves in the frames in which an app's map is drawn anyway; that
+    app's display is asked for 60 (`createAppDisplay`, Android 14 and later); and the encoder drops what is more.
+  - Asking for 60 for the car's own display too lost frames: the system takes those of a slower display only on
+    every other beat of its own, and with a UI drawn on the ones between, 47 to 51 of 60 arrived.
+  - Grain on the glass, there to make it look frosted, is new in every frame that moves for the encoder: beside the
+    text the noise was 4.4 with it and 1.2 without, of 1.0 in a video with bits to spare. It is gone. More frequent key
+    frames made no difference.
+- **What moves, moves the same way** (`Motion.kt`): what changes its size or place glides on a spring without a bounce,
+  what is replaced fades out before the new one fades in, and a pressed control gives a little. App icons and
+  covers are shrunk by halves before they are drawn small (`sharp`), as Compose has no mipmaps for them.
+- **The accent is the base of these themes**, the color of the glass itself: blue, purple or white
+  (`CarThemeSpec.bases`), as a new accent on blue glass would leave it blue. White is no color: milky glass
+  with dark text by day, gray at night, when a white screen would dazzle. Another accent changes the
+  accent alone, as on any theme.
+- **Every card can be minimized** (`MinimizedCards`), by a button or a swipe, also while driving: it is one
+  touch, and leaves less on the screen. The swipe is the way the cards don't scroll: in a column towards the
+  screen's edge, in the row down, and back to open it again. In a column a minimized card is a strip and the
+  others get its height; with all of them minimized the column gets narrow and the map wider. In the
+  row it's the other way round. The state is kept (`Settings.minimizedCards`). The button is a setting: an
+  arrow in the corner, the card's name with an arrow, or a handle.
+- **The weather is asked for again after half a minute** as long as there is none: right after connecting
+  the phone may not say where it is, and the next look was five minutes later.
+
+The weather, calendar and music cards there, and everywhere in a theme with `richCards`, are the
+detailed ones (`RichCards`). Such a style starts with the weather among its cards
+(`DashCard.defaultFor`) until the user chooses. The forecast comes with the current weather, in the one
+request to Open-Meteo there was already, for the same rounded place.

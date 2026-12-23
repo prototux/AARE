@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,12 +62,15 @@ import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.LocalInSplitPane
+import net.prototux.aare.ui.car.LocalMapRoom
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.host.templates.LocalCompactMap
 import net.prototux.aare.host.templates.RenderTemplate
 import net.prototux.aare.host.templates.TemplateHost
 import net.prototux.aare.ui.car.LocalCardOutline
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.buttonColors
 
 /**
  * One hosted car app on the car screen: its current template, its alerts, and loading/error
@@ -118,7 +122,9 @@ fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier
                     }
                 }
                 // A focus group: hasFocus is any item's, and the entry lands on the first one.
-                Box(Modifier.fillMaxSize().focusRequester(entry).onFocusChanged {
+                // On a map under floating cards: its next turn, and what it takes for its visible area, beside them.
+                val room = LocalMapRoom.current?.takeIf { compact }
+                Box(Modifier.fillMaxSize().let { if (room == null) it else it.padding(end = room.right, bottom = room.bottom) }.focusRequester(entry).onFocusChanged {
                     focus.held = it.hasFocus
                     if (it.hasFocus) focus.wantedAt = 0L
                 }.focusGroup()) {
@@ -168,9 +174,9 @@ private fun AppMessage(conn: CarAppConnection, message: String?, retry: (() -> U
             Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 560.dp))
             if (retry != null) {
                 Spacer(Modifier.height(20.dp))
-                Text(
-                    stringResource(R.string.common_try_again), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.primary)
+                ButtonText(
+                    stringResource(R.string.common_try_again), MaterialTheme.typography.labelLarge, MaterialTheme.colorScheme.onPrimary,
+                    Modifier.clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.primary)
                         .carClickable(MaterialTheme.shapes.extraLarge, onClick = retry).padding(horizontal = 32.dp, vertical = 18.dp),
                 )
             }
@@ -202,10 +208,11 @@ private fun AlertCard(alert: Alert, conn: CarAppConnection, host: TemplateHost, 
         if (alert.actions.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                alert.actions.forEach { action ->
-                    Text(
-                        action.title?.toString() ?: stringResource(R.string.common_ok), style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer)
+                alert.actions.forEachIndexed { i, action ->
+                    val (bg, fg) = buttonColors(solid = i == 0, MaterialTheme.colorScheme.secondaryContainer, LocalContentColor.current)
+                    ButtonText(
+                        action.title?.toString() ?: stringResource(R.string.common_ok), MaterialTheme.typography.labelLarge, fg,
+                        Modifier.clip(MaterialTheme.shapes.large).background(bg)
                             .carClickable(MaterialTheme.shapes.large) {
                                 runCatching { action.onClickDelegate?.sendClick(host.done) }
                                 conn.dismissAlert()

@@ -59,7 +59,11 @@ import net.prototux.aare.media.CarKeyboard
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.buttonColors
+import net.prototux.aare.ui.theme.buttonShape
 
 /** The Live TV page's lists. Favourites first: with thousands of channels, they're the ones that matter. */
 enum class LiveTab { FAVORITES, RECENT, SEARCH, ALL }
@@ -272,17 +276,18 @@ internal val LocalLiveClient = androidx.compose.runtime.staticCompositionLocalOf
 
 @Composable
 private fun TabChip(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(percent = 50)
+    val shape = buttonShape(RoundedCornerShape(percent = 50))
     val scheme = MaterialTheme.colorScheme
+    val (bg, fg) = buttonColors(selected, if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh, if (selected) scheme.onPrimaryContainer else scheme.onSurface)
     Row(
         Modifier.height(LocalCarDimens.current.touchTarget).clip(shape)
-            .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .background(bg)
             .carClickable(shape, onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(24.dp), tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
+        ButtonIcon(icon, null, if (selected) fg else scheme.onSurfaceVariant, Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall, color = if (selected) scheme.onPrimaryContainer else scheme.onSurface)
+        ButtonText(label, MaterialTheme.typography.titleSmall, fg)
     }
 }
 

@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Weather
 import net.prototux.aare.car.usesFahrenheit
 import kotlin.math.roundToInt
+import net.prototux.aare.ui.theme.ButtonIcon
 
 /** A status item the rail or taskbar can show, chosen and ordered on the phone. */
 enum class RailWidget(
@@ -150,10 +152,10 @@ internal fun RailWidgetsEditor(order: List<RailWidget>, rowHeight: Dp, onChange:
                 }
                 if (shown) {
                     IconButton(onClick = { onChange(order.movedBy(i, -1)) }, enabled = i > 0, modifier = Modifier.size(rowHeight)) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.common_up))
+                        ButtonIcon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.common_up), tint = LocalContentColor.current)
                     }
                     IconButton(onClick = { onChange(order.movedBy(i, 1)) }, enabled = i < order.lastIndex, modifier = Modifier.size(rowHeight)) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.common_down))
+                        ButtonIcon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.common_down), tint = LocalContentColor.current)
                     }
                 }
             }

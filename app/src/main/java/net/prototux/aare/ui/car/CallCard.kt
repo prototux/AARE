@@ -50,6 +50,7 @@ import kotlin.math.roundToInt
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
 
@@ -149,6 +150,6 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
 private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color,
                         modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = LocalCarDimens.current.touchTarget, onClick: () -> Unit) {
     Box(modifier.size(size).clip(CircleShape).background(color).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, label, tint = LocalCarColors.current.onCall)
+        ButtonIcon(icon, label, tint = LocalCarColors.current.onCall)
     }
 }

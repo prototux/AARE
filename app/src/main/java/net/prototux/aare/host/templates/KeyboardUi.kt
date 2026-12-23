@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,8 +47,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.car.rotaryArea
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.buttonColors
+import net.prototux.aare.ui.theme.buttonShape
+import net.prototux.aare.ui.theme.buttonStyle
 
 /** Layout of the on-screen keyboard, from InputSignInMethod.KEYBOARD_* or search. */
 internal enum class KeyboardMode { Text, Email, Number, Phone }
@@ -125,13 +132,13 @@ internal fun CarKeyboard(mode: KeyboardMode, sink: KeyboardSink, submitIcon: Ima
                                 sink.type(label)
                                 shift = false
                             }) {
-                                Text(label, style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Clip)
+                                Text(label, style = buttonStyle(MaterialTheme.typography.headlineSmall), color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Clip)
                             }
                         }
                         is Key.Fn -> {
                             val (bg, fg) = when {
                                 key.kind == FnKind.Submit -> scheme.primary to scheme.onPrimary
-                                key.kind == FnKind.Shift && shift -> scheme.primaryContainer to scheme.onPrimaryContainer
+                                key.kind == FnKind.Shift && shift -> buttonColors(solid = true, scheme.primaryContainer, scheme.onPrimaryContainer)
                                 else -> scheme.surfaceContainerHigh to scheme.onSurface
                             }
                             KeyCap(m, bg, onClick = {
@@ -146,9 +153,9 @@ internal fun CarKeyboard(mode: KeyboardMode, sink: KeyboardSink, submitIcon: Ima
                                 }
                             }) {
                                 when (key.kind) {
-                                    FnKind.Symbols -> Text(stringResource(R.string.kbd_symbols_label), style = MaterialTheme.typography.labelLarge, color = fg)
-                                    FnKind.Letters -> Text(stringResource(R.string.kbd_letters_label), style = MaterialTheme.typography.labelLarge, color = fg)
-                                    else -> Icon(fnIcon(key.kind, submitIcon), null, tint = fg, modifier = Modifier.size(30.dp))
+                                    FnKind.Symbols -> ButtonText(stringResource(R.string.kbd_symbols_label), MaterialTheme.typography.labelLarge, fg)
+                                    FnKind.Letters -> ButtonText(stringResource(R.string.kbd_letters_label), MaterialTheme.typography.labelLarge, fg)
+                                    else -> ButtonIcon(fnIcon(key.kind, submitIcon), null, tint = fg, modifier = Modifier.size(30.dp))
                                 }
                             }
                         }
@@ -212,14 +219,15 @@ internal fun CarTextField(
         editing -> scheme.primary
         else -> Color.Transparent
     }
+    val shape = buttonShape(LocalCarTheme.current.controlShape)
     Row(
-        modifier.height(d.touchTarget - 4.dp).clip(RoundedCornerShape(percent = 50)).background(border)
-            .padding(2.dp).clip(RoundedCornerShape(percent = 50)).background(scheme.surfaceContainerHigh)
-            .carClickable(RoundedCornerShape(percent = 50), onClick = onFocus).padding(start = 22.dp, end = 8.dp),
+        // Drawn over the fill: under it, a see-through one of the glass themes let all of it shine through.
+        modifier.height(d.touchTarget - 4.dp).padding(2.dp).clip(shape).background(scheme.surfaceContainerHigh).border(2.dp, border, shape)
+            .carClickable(shape, onClick = onFocus).padding(start = 22.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+            ButtonIcon(leadingIcon, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
             Spacer(Modifier.width(14.dp))
         }
         val shown = if (password) "•".repeat(value.length) else value
@@ -248,7 +256,7 @@ internal fun CarTextField(
                     .carClickable(CircleShape, onClick = onClear),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.common_clear), tint = scheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
+                ButtonIcon(Icons.Rounded.Close, stringResource(R.string.common_clear), tint = scheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
             }
         }
     }

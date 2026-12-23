@@ -71,12 +71,12 @@ class CarScreenReachabilityCheckTest {
         ),
         Allowed(
             "src/main/java/net/prototux/aare/ui/car/CarFocus.kt",
-            "carFocusHighlight(shape, card).clickable(enabled = enabled, onClick = onClick)",
+            "carFocusHighlight(shape, card).clickable(enabled = enabled, interactionSource = presses, onClick = onClick)",
             "carClickable's own implementation: the one .clickable car-screen code should route through.",
         ),
         Allowed(
             "src/main/java/net/prototux/aare/ui/car/CarFocus.kt",
-            ".combinedClickable(enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)",
+            ".combinedClickable(enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, interactionSource = presses, onClick = onClick)",
             "carClickable's own long-press variant (the rail's 'open beside').",
         ),
         Allowed(

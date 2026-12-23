@@ -43,8 +43,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonLook
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.buttonColors
 
 /** Artwork for a browse item, loaded off the main thread; null until (or unless) it loads. */
 @Composable
@@ -95,25 +99,29 @@ internal fun CircleButton(
             .carClickable(CircleShape, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = fg, modifier = Modifier.size(size * 0.47f))
+        ButtonIcon(icon, label, tint = fg, modifier = Modifier.size(size * 0.47f))
     }
 }
 
-/** A pill with an optional icon: tabs, "Retry", error actions. */
+/** A pill with an optional icon: tabs, "Retry", error actions. [single]: the page's one action, not one of several (see [ButtonLook]). */
 @Composable
-internal fun Pill(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
-    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+internal fun Pill(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, single: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val (bg, fg) = buttonColors(
+        solid = selected || single,
+        fill = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        ink = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+    )
     Row(
         Modifier.height(56.dp).clip(MaterialTheme.shapes.large).background(bg)
             .carClickable(MaterialTheme.shapes.large, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = fg, modifier = Modifier.size(28.dp))
+            ButtonIcon(icon, null, tint = fg, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(10.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ButtonText(text, MaterialTheme.typography.labelLarge, fg)
     }
 }
 

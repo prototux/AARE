@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.carAdjustable
@@ -420,7 +422,7 @@ private fun ActionButton(hub: DefaultMediaHub, action: CustomAction) {
         if (icon != null) {
             Icon(icon.asImageBitmap(), action.label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(d.iconSize))
         } else {
-            Text(action.label.take(6), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            ButtonText(action.label.take(6), MaterialTheme.typography.labelMedium, LocalContentColor.current)
         }
     }
 }

@@ -330,6 +330,9 @@ GPL-3.0-or-later (see [LICENSE](LICENSE)). The protobuf definitions come from aa
 (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
 The Retro theme's clock uses the DSEG7 Classic font by keshikan (SIL Open Font License 1.1, see
 [app/src/main/assets/licenses/DSEG-LICENSE.txt](app/src/main/assets/licenses/DSEG-LICENSE.txt)).
+The Color flow theme's buttons are lettered in Roboto Mono by the Roboto Mono Project Authors (SIL Open Font License 1.1, see
+[app/src/main/assets/licenses/ROBOTO-MONO-LICENSE.txt](app/src/main/assets/licenses/ROBOTO-MONO-LICENSE.txt)),
+and their thin icons are Google's Material Symbols (Apache License 2.0).
 
 Not affiliated with or endorsed by Google or Apple. Android Auto is a trademark of Google LLC;
 CarPlay is a trademark of Apple Inc.

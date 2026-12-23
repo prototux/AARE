@@ -78,7 +78,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.buttonColors
+import net.prototux.aare.ui.theme.buttonShape
 
 /** What the layout editor is in the middle of, besides showing the cards. */
 internal sealed interface EditMode {
@@ -629,19 +634,20 @@ private fun CardPicker(editor: DashEditor, onPick: (String) -> Unit, onCancel: (
 
 @Composable
 private fun ToolbarButton(label: String, icon: ImageVector?, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = buttonShape(RoundedCornerShape(28.dp))
+    val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     Row(
         modifier
             .heightIn(min = 56.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .background(bg)
             .carClickable(shape, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
+        if (icon != null) ButtonIcon(icon, null, tint = fg)
+        ButtonText(label, MaterialTheme.typography.titleSmall, fg)
     }
 }
 
@@ -656,8 +662,14 @@ internal fun cornerLabel(cornerDp: Int?, unset: Int): String = when {
 
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
-    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
+    val scheme = MaterialTheme.colorScheme
+    val own = LocalCarTheme.current.buttons
+    val (bg, fg) = when {
+        // White already: the other way round when selected.
+        own != null -> if (selected) own.ink to own.fill else own.fill to own.ink
+        selected -> scheme.primary to scheme.onPrimary
+        else -> scheme.secondaryContainer to scheme.onSecondaryContainer
+    }
     Box(
         modifier
             .size(56.dp)
@@ -665,7 +677,7 @@ private fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = M
             .background(bg)
             .carClickable(CircleShape, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = fg) }
+    ) { ButtonIcon(icon, label, tint = fg) }
 }
 
 /** The user's own cards' names by card id (`face:…`), where cards are listed or named ([cardName]). */

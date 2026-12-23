@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,7 +47,10 @@ import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.NowPlayingVisuals
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.media.Pill
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.onePane
 
 /**
  * The car's own settings app: what drivers change from the car, like Android Auto's. The rest
@@ -67,6 +71,7 @@ internal fun CarSettingsScreen(
     var themeId by remember { mutableStateOf(settings.carThemeId) }
     var layoutId by remember { mutableStateOf(settings.carLayoutId) }
     var accent by remember { mutableStateOf(settings.carAccent) }
+    var onePane by remember { mutableStateOf(settings.onePane) }
     var banners by remember { mutableStateOf(settings.messageBanners) }
     var aloud by remember { mutableStateOf(settings.readMessagesAloud) }
     var audio by remember { mutableStateOf(settings.carAudio) }
@@ -75,6 +80,7 @@ internal fun CarSettingsScreen(
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
+    var minimizeButton by remember { mutableStateOf(settings.minimizeButton) }
     var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
     var rotate by remember { mutableStateOf(settings.dashboardRotateSeconds) }
     // The user's cards, listed by their names (read by the car's runtime already).
@@ -110,9 +116,17 @@ internal fun CarSettingsScreen(
                 themeId, layoutId, accent,
                 choice = { title, options, selected, onSelect -> Choice(title, options, selected, onSelect) },
                 select = { title, options, selected, onSelect -> CarSelect(title, options, selected, ::styleSwatch, onSelect) },
-                onChange = { t, l -> themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l },
+                onChange = { t, l ->
+                    themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l
+                    // A style may start with cards of its own.
+                    cards = DashCard.parse(settings.dashboardCards)
+                },
                 onAccent = { accent = it; settings.carAccent = it },
             )
+        }
+        item {
+            val own = CarThemes.byId(themeId).onePane
+            SwitchRow(stringResource(R.string.setup_switch_one_pane), onePane ?: own) { on -> onePane = on.takeIf { it != own }; settings.onePane = onePane }
         }
         item { SwitchRow(stringResource(R.string.setup_switch_dark_bar), darkBar) { darkBar = it; settings.darkBar = it } }
         item { SwitchRow(stringResource(R.string.setup_switch_hide_bar), hideBar) { hideBar = it; settings.hideBar = it } }
@@ -121,8 +135,13 @@ internal fun CarSettingsScreen(
         }
         item {
             DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget, available = DashCard.entries.filter { it != DashCard.CAR || settings.obdAdapter }, own = ownCards,
-                mapBig = mapBig, takeTurns = takeTurns) {
+                mapBig = mapBig, takeTurns = takeTurns, scrolls = CarLayout.byId(layoutId).floats) {
                 cards = it; settings.dashboardCards = it.map(DashItem::id)
+            }
+        }
+        if (CarLayout.byId(layoutId).floats) item {
+            Choice(stringResource(R.string.minimize_button_choice), MinimizeButton.entries.map { it.id to stringResource(it.label) }, minimizeButton) {
+                minimizeButton = it; settings.minimizeButton = it
             }
         }
         item { SwitchRow(stringResource(R.string.dash_map_big_title), mapBig) { mapBig = it; settings.dashboardMapBig = it } }
@@ -246,7 +265,7 @@ private fun EntryRow(title: String, subtitle: String, onClick: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+        ButtonIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = LocalContentColor.current)
     }
 }
 
@@ -279,14 +298,14 @@ private fun CarSelect(title: String, options: List<Pair<String, String>>, select
                 Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary)
             }
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            ButtonIcon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = LocalContentColor.current)
         }
         if (open) options.forEach { (value, label) ->
             Row(Modifier.fillMaxWidth().heightIn(min = rowHeight).carClickable(MaterialTheme.shapes.medium) { onSelect(value); open = false }
                 .padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 swatch(value).takeIf { it.isNotEmpty() }?.let { Swatch(it, 32.dp); Spacer(Modifier.width(16.dp)) }
                 Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                if (value == selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                if (value == selected) ButtonIcon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
             }
         }
     }

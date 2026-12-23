@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonText
 /**
  * Search entry. The car screen is a virtual display where the phone's IME does not appear, so
  * we draw our own keyboard; like Android Auto, it is locked while driving.
@@ -100,10 +102,10 @@ private fun Key(
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(icon, label, tint = fg, modifier = Modifier.size(30.dp))
+            if (icon != null) ButtonIcon(icon, label, tint = fg, modifier = Modifier.size(30.dp))
             if (label != null) {
                 if (icon != null) Box(Modifier.size(8.dp))
-                Text(label, style = MaterialTheme.typography.titleMedium, color = fg)
+                ButtonText(label, MaterialTheme.typography.titleMedium, fg)
             }
         }
     }

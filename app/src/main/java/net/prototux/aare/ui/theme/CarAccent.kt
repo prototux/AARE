@@ -61,7 +61,13 @@ object CarAccents {
         light = AccentTones(Color(0xFF3A3A3A), Color.White, Color(0xFFE0E0E0), Color(0xFF111111)),
     )
 
-    val all: List<CarAccent> = listOf(AMBER, RED, GREEN, CYAN, BLUE, WHITE)
+    val PURPLE = CarAccent(
+        "purple", R.string.accent_purple,
+        dark = AccentTones(Color(0xFFCDB4FF), Color(0xFF25094F), Color(0xFF43247A), Color(0xFFEBDFFF)),
+        light = AccentTones(Color(0xFF6B34C4), Color.White, Color(0xFFEBDFFF), Color(0xFF25094F)),
+    )
+
+    val all: List<CarAccent> = listOf(AMBER, RED, GREEN, CYAN, BLUE, PURPLE, WHITE)
 
     fun byId(id: String?): CarAccent? = all.firstOrNull { it.id == id }
 }
@@ -69,11 +75,13 @@ object CarAccents {
 /**
  * This theme with [accent] (null: the theme's own). A single-colour theme is recoloured as a whole
  * ([tinted]); any other keeps its surfaces and text and swaps its accent, in the tones that suit
- * each scheme's background (some themes stay dark in the day).
+ * each scheme's background (some themes stay dark in the day), unless it has a whole set of its own
+ * for that accent ([CarThemeSpec.bases]).
  */
 fun CarThemeSpec.withAccent(accent: CarAccent?): CarThemeSpec {
     singleColor?.let { own -> return tinted(accent ?: CarAccents.byId(own) ?: CarAccents.AMBER) }
     if (accent == null) return this
+    bases[accent.id]?.let { return it }
     fun ColorScheme.accented(): ColorScheme {
         // By the text, not the background: a glass theme's background is transparent.
         val t = if (onSurface.luminance() > 0.5f) accent.dark else accent.light

@@ -51,6 +51,7 @@ import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.carClickable
 import net.prototux.aare.ui.car.barTucked
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
@@ -181,10 +182,10 @@ private fun AssistantStopButton(bigStop: Boolean, onStop: () -> Unit) {
     Box(Modifier.size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onStop), contentAlignment = Alignment.Center) {
         if (bigStop) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onError)
+                ButtonIcon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), MaterialTheme.colorScheme.onError, Modifier.size(36.dp))
             }
         } else {
-            Icon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            ButtonIcon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

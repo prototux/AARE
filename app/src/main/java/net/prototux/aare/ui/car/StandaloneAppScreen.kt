@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,9 +43,11 @@ import net.prototux.aare.launch.LaunchHelper
 import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.launch.LaunchSession
+import net.prototux.aare.launch.LaunchedApp
 import net.prototux.aare.launch.Picture
 import net.prototux.aare.media.Placeholder
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
 
 /**
  * Hosts an ordinary phone app on the car screen (NewPipe, an emulator, a browser app…). A
@@ -80,21 +83,24 @@ internal fun StandaloneAppScreen(
      * another's. Must follow from [packageName] alone, which the session below is remembered by.
      */
     helperKey: String = AppLauncher.appKey(packageName),
+    /**
+     * The running app this is a screen of, kept by [runtime] (a navigation app): it goes on when
+     * this screen closes, and the next one gets its display as it is. Null: this screen's own app,
+     * which ends with it.
+     */
+    kept: LaunchedApp? = null,
 ) {
     val context = LocalContext.current
-    val model = remember(packageName) { LaunchModel() }
-    // The helper died under the app: its display is gone, so the screen says so rather than show a
-    // frozen picture. A new surface (parking again, reopening) connects a new helper.
     val latestRuntime by rememberUpdatedState(runtime)
-    val session = remember(packageName) {
-        LaunchSession.open(context, helperKey, packageName, model::send,
-            onHelperDied = { model.send(LaunchEvent.HelperDied) },
-            onDestinationLost = { latestRuntime.noticeDestinationNotOpened() })
+    val app = remember(packageName, kept) {
+        kept ?: LaunchedApp.open(context, helperKey, packageName) { latestRuntime.noticeDestinationNotOpened() }
     }
+    val model = app.model
+    val session = app.session
     val started = model.started
 
     val backOverride by rememberUpdatedState(onBack)
-    DisposableEffect(packageName) {
+    DisposableEffect(app) {
         // Hardware / head-unit Back goes to the launched app, unless the caller takes it.
         val back: () -> Boolean = {
             backOverride?.invoke() ?: run {
@@ -109,7 +115,7 @@ internal fun StandaloneAppScreen(
             runtime.unregisterScreenBack(appId, back)
             // A place that never made it (no launcher) mustn't come back on the next, unrelated open.
             runtime.standaloneViews.remove(packageName)
-            if (LaunchEffect.Release in model.send(LaunchEvent.Disposed)) session.release()
+            if (kept == null) app.release()
         }
     }
 
@@ -126,41 +132,101 @@ internal fun StandaloneAppScreen(
         }
     }
 
-    // An app allowed while driving (a navigation app) stays on its display: its keyboard goes back
-    // to the phone once driving starts, and to the car screen when parked again.
-    val restricted = runtime.ui.drivingRestricted
-    LaunchedEffect(started, restricted) {
-        for (effect in model.send(LaunchEvent.DrivingRestricted(restricted))) if (effect is LaunchEffect.KeyboardInCar) {
-            session.keyboardInCar(effect.inCar)
-        }
-    }
+    KeyboardPlace(runtime, app)
 
     Box(modifier.background(Color.Black)) {
         if (!driving) {
-            // On a car with a knob and no touch, a cursor stands in for the finger.
-            CursorPane(Modifier.fillMaxSize()) {
-                LaunchedAppSurface(model, session, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
-                    start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
-                    resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
-            }
-            // A quiet reminder that this isn't an Android Auto app.
-            Text(
+            LaunchedAppPane(runtime, app, packageName, resumeAfterDrive = resumeAfterDrive || kept != null, audioOnly = audioOnly, edgeMargin = kept != null)
+            // A quiet reminder that this isn't an Android Auto app. Not over a navigation app, which
+            // is used on the road, and has its next turn and its buttons there.
+            if (kept == null) Text(
                 stringResource(R.string.standalone_not_native),
                 style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 3.dp),
             )
-            when (model.phase) {
-                LaunchPhase.DIED -> NotRunning(R.string.carapp_error_stopped, packageName)
-                LaunchPhase.FAILED -> NotRunning(failureText(model.failure), packageName)
-                LaunchPhase.STARTING -> Placeholder(stringResource(R.string.standalone_starting), loading = true)
-                LaunchPhase.STARTED -> Unit
-            }
+            LaunchStatus(model, packageName)
         } else {
             if (audioOnly) Placeholder(stringResource(R.string.standalone_audio_only_driving), loading = false, icon = Icons.Rounded.Headphones)
             else Placeholder(stringResource(R.string.standalone_paused_driving), loading = false, icon = Icons.Rounded.PauseCircle)
         }
+    }
+}
+
+/**
+ * The dashboard's map card of a launched navigation app: [app], the same running app its full
+ * screen shows, laid out at the card's size. Its touches go to the app, as they do full screen, so
+ * a report or a search needs no other screen; the bar's icon opens it full screen. [onOpen] does
+ * too, from a card whose app isn't running, which starts it again.
+ */
+@Composable
+internal fun StandaloneMapCard(runtime: CarRuntime, app: LaunchedApp, packageName: String, modifier: Modifier, onOpen: () -> Unit) {
+    KeyboardPlace(runtime, app)
+    Box(modifier.background(Color.Black)) {
+        LaunchedAppPane(runtime, app, packageName, resumeAfterDrive = true, edgeMargin = true)
+        LaunchStatus(app.model, packageName)
+        if (app.model.phase == LaunchPhase.DIED || app.model.phase == LaunchPhase.FAILED) {
+            Box(Modifier.fillMaxSize().carClickable(LocalCardOutline.current ?: RectangleShape, card = LocalCardOutline.current != null, onClick = onOpen))
+        }
+    }
+}
+
+/**
+ * An app allowed while driving (a navigation app) stays on its display: its keyboard goes back
+ * to the phone once driving starts, and to the car screen when parked again.
+ */
+@Composable
+private fun KeyboardPlace(runtime: CarRuntime, app: LaunchedApp) {
+    val started = app.model.started
+    val restricted = runtime.ui.drivingRestricted
+    LaunchedEffect(app, started, restricted) {
+        for (effect in app.model.send(LaunchEvent.DrivingRestricted(restricted))) if (effect is LaunchEffect.KeyboardInCar) {
+            app.session.keyboardInCar(effect.inCar)
+        }
+    }
+}
+
+/**
+ * Between a navigation app's controls and the edges of its picture. A phone app counts on the
+ * phone's bars and rounded corners to keep them off the edge: with none, Waze's buttons touch it.
+ */
+internal val EDGE_MARGIN = 16.dp
+
+/**
+ * [app]'s picture, filling its parent, with its controls [EDGE_MARGIN] from the edges if
+ * [edgeMargin]. On a car with a knob and no touch, a cursor stands in for the finger.
+ */
+@Composable
+private fun LaunchedAppPane(
+    runtime: CarRuntime,
+    app: LaunchedApp,
+    packageName: String,
+    resumeAfterDrive: Boolean,
+    audioOnly: Boolean = false,
+    edgeMargin: Boolean = false,
+) {
+    // At the display's own density, which the app is laid out in.
+    val margin = if (edgeMargin) (EDGE_MARGIN.value * runtime.densityDpi / 160).roundToInt() else 0
+    CursorPane(Modifier.fillMaxSize()) {
+        LaunchedAppSurface(app.model, app.session, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
+            start = { helper, surface, w, h ->
+                helper.keyboardInCar(!runtime.ui.drivingRestricted)
+                helper.edgeMargin(margin)
+                helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake)
+            },
+            resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
+    }
+}
+
+/** What a launched app's screen says over its picture: that it is starting, or why it isn't there. */
+@Composable
+private fun LaunchStatus(model: LaunchModel, packageName: String) {
+    when (model.phase) {
+        LaunchPhase.DIED -> NotRunning(R.string.carapp_error_stopped, packageName)
+        LaunchPhase.FAILED -> NotRunning(failureText(model.failure), packageName)
+        LaunchPhase.STARTING -> Placeholder(stringResource(R.string.standalone_starting), loading = true)
+        LaunchPhase.STARTED -> Unit
     }
 }
 
@@ -208,7 +274,7 @@ internal fun LaunchedAppSurface(
     val number = remember(model) { AtomicInteger() }
     DisposableEffect(model) {
         number.set(model.show())
-        onDispose { model.send(LaunchEvent.SurfaceGone) }
+        onDispose { model.hide(number.get()) }
     }
     val latestStart by rememberUpdatedState(start)
     val latestOnStarted by rememberUpdatedState(onStarted)
@@ -220,7 +286,9 @@ internal fun LaunchedAppSurface(
             TextureView(ctx).apply {
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
+                    // None from a view on its way out: the app's display is the next one's by then.
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        if (!model.isLatest(number.get())) return
                         session.surfaceAvailable(
                             LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly),
                             Picture(Surface(st), w, h), latestDpi,
@@ -229,6 +297,7 @@ internal fun LaunchedAppSurface(
                         )
                     }
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                        if (!model.isLatest(number.get())) return
                         session.surfaceResized(Picture(Surface(st), w, h), latestDpi)
                     }
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {

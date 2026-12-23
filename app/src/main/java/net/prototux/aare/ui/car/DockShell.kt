@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import net.prototux.aare.ui.theme.buttonColors
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarTheme
@@ -114,22 +116,25 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     val voice: @Composable () -> Unit = {
         val scheme = MaterialTheme.colorScheme
         val stop = state.voiceButtonIsStop
-        Box(Modifier.size(52.dp).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> scheme.secondaryContainer })
+        val (idle, onIdle) = buttonColors(solid = true, scheme.secondaryContainer, scheme.onSecondaryContainer)
+        // Where it is white already, the other way round while it listens.
+        val (on, onOn) = LocalCarTheme.current.buttons?.let { it.ink to it.fill } ?: (scheme.primary to scheme.onPrimary)
+        Box(Modifier.size(52.dp).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> on; else -> idle })
             .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
-            if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
-            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer)
+            if (stop) ButtonIcon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
+            else ButtonIcon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) onOn else onIdle)
         }
     }
     // The home button: the app grid, or the dashboard when already on it.
     val homeButton: @Composable () -> Unit = {
         val home = state.screen == CarScreen.Launcher
-        Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
+        val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(bg)
             // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
             .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null) {
                 if (home) actions.goHome() else actions.openLauncher()
             }, contentAlignment = Alignment.Center) {
-            Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            ButtonIcon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home), tint = fg)
         }
     }
     if (horizontal) {

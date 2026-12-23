@@ -43,7 +43,10 @@ import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.buttonColors
 
 /** The notification centre: the latest messages, newest first, with their actions. */
 @Composable
@@ -71,7 +74,7 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.notif_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 if (undo) UndoButton(restore)
-                else Pill(stringResource(R.string.notif_clear_all), selected = false, onClick = { ui.clearHistory(); undo = true })
+                else Pill(stringResource(R.string.notif_clear_all), selected = false, single = true, onClick = { ui.clearHistory(); undo = true })
             }
         }
         items(ui.history, key = { it.key }) { n ->
@@ -109,12 +112,13 @@ private const val UNDO_MS = 5_000L
 @Composable
 private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.large
+    val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
     Row(
-        modifier.height(LocalCarDimens.current.touchTarget).clip(shape).background(MaterialTheme.colorScheme.primaryContainer)
+        modifier.height(LocalCarDimens.current.touchTarget).clip(shape).background(bg)
             .carClickable(shape, onClick = onClick).padding(horizontal = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.notif_undo), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        ButtonText(stringResource(R.string.notif_undo), MaterialTheme.typography.titleMedium, fg)
     }
 }
 
@@ -126,7 +130,7 @@ internal fun NotificationBell(ui: CarUiState, onClick: () -> Unit) {
         BadgedBox(badge = {
             if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
         }) {
-            Icon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+            ButtonIcon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
         }
     }
 }

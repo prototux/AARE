@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.compositionLocalOf
@@ -113,12 +114,14 @@ fun Modifier.carClickable(
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     card: Boolean = false,
+    /** Told of the presses, for what moves with them ([springs]). */
+    presses: MutableInteractionSource? = null,
     onClick: (() -> Unit)?,
 ): Modifier = when {
     onClick == null -> this
     onLongClick != null -> carFocusHighlight(shape, card)
-        .combinedClickable(enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
-    else -> carFocusHighlight(shape, card).clickable(enabled = enabled, onClick = onClick)
+        .combinedClickable(enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, interactionSource = presses, onClick = onClick)
+    else -> carFocusHighlight(shape, card).clickable(enabled = enabled, interactionSource = presses, onClick = onClick)
 }
 
 /**

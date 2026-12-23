@@ -11,6 +11,9 @@ import net.prototux.aare.aap.wireless.WirelessHandshake
 import net.prototux.aare.transport.wireless.HandshakeChoice
 import java.util.UUID
 import net.prototux.aare.car.CarKeyMapCodec
+import net.prototux.aare.ui.car.CarLayout
+import net.prototux.aare.ui.car.DashCard
+import net.prototux.aare.ui.car.MinimizeButton
 
 /** User settings, in one SharedPreferences file. */
 class Settings(context: Context) {
@@ -245,6 +248,11 @@ class Settings(context: Context) {
         get() = prefs.getString("style_accent", null) ?: "theme"
         set(v) = prefs.edit { putString("style_accent", v) }
 
+    /** The cards and the bar on one pane, or each on its own (`withOnePane`); null: as the theme has it. */
+    var onePane: Boolean?
+        get() = if (prefs.contains("style_one_pane")) prefs.getBoolean("style_one_pane", false) else null
+        set(v) = prefs.edit { if (v == null) remove("style_one_pane") else putBoolean("style_one_pane", v) }
+
     /**
      * Passenger mode: ignore the car's "driving" signal, so a passenger can type a destination or
      * browse long lists while moving. The driver must not use the screen then.
@@ -324,15 +332,28 @@ class Settings(context: Context) {
 
     /**
      * The dashboard's cards in order, ids from `DashCard`. Before it was configurable, two switches
-     * set it: "music first" and "next calendar event" (the latest notification came last).
+     * set it: "music first" and "next calendar event" (the latest notification came last). Until the
+     * user chooses, a style may start with its own ([DashCard.defaultFor]).
      */
     var dashboardCards: List<String>
         get() = prefs.getString("dashboard_cards", null)?.split(',')?.filter { it.isNotBlank() } ?: buildList {
+            val style = DashCard.defaultFor(carThemeId, CarLayout.byId(carLayoutId))
+            if (style != DashCard.DEFAULT) { addAll(style.map { it.id }); return@buildList }
             if (prefs.getBoolean("dashboard_media_first", false)) addAll(listOf("media", "map")) else addAll(listOf("map", "media"))
             if (prefs.getBoolean("show_calendar", true)) add("calendar")
             add("notification")
         }
         set(v) = prefs.edit { putString("dashboard_cards", v.joinToString(",")) }
+
+    /** The cards over the map that are minimized, ids from `DashCard`. */
+    var minimizedCards: Set<String>
+        get() = prefs.getString("dashboard_minimized", null)?.split(',')?.filterTo(LinkedHashSet()) { it.isNotBlank() }.orEmpty()
+        set(v) = prefs.edit { putString("dashboard_minimized", v.joinToString(",")) }
+
+    /** How those cards show that they can be minimized, an id from `MinimizeButton`. */
+    var minimizeButton: String
+        get() = MinimizeButton.byId(prefs.getString("minimize_button", null)).id
+        set(v) = prefs.edit { putString("minimize_button", v) }
 
     /** The map keeps the big space on the dashboard wherever it is in the order. */
     var dashboardMapBig: Boolean

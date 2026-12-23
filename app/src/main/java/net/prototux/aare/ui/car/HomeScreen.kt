@@ -43,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.home.HomeConfig
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.buttonColors
 
 /*
  * Smart-home buttons and values on the car screen. Every button is one tap (two with its
@@ -148,15 +150,15 @@ private fun HomeActionButton(b: HomeButton, asking: HomeButton?, modifier: Modif
         if (asking != null) asked = asking.id == b.id
         else if (asked) { asked = false; runCatching { focus.requestFocus() } }
     }
+    val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
     Box(
         modifier.focusRequester(focus).focusProperties { canFocus = asking == null }.heightIn(min = LocalCarDimens.current.touchTarget).clip(shape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(bg)
             .carClickable(shape, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (b.running) CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, strokeWidth = 3.dp)
-        else Text(b.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        if (b.running) CircularProgressIndicator(Modifier.size(28.dp), color = fg, strokeWidth = 3.dp)
+        else ButtonText(b.label, MaterialTheme.typography.titleMedium, fg, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 
@@ -191,11 +193,12 @@ private fun ConfirmOverlay(confirming: androidx.compose.runtime.MutableState<Hom
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val target = LocalCarDimens.current.touchTarget
                 val shape = MaterialTheme.shapes.large
+                val (bg, fg) = buttonColors(solid = false, MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface)
                 Box(
-                    Modifier.focusRequester(cancel).heightIn(min = target).width(target * 2).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+                    Modifier.focusRequester(cancel).heightIn(min = target).width(target * 2).clip(shape).background(bg)
                         .carClickable(shape) { confirming.value = null },
                     contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.common_cancel), style = MaterialTheme.typography.titleMedium) }
+                ) { ButtonText(stringResource(R.string.common_cancel), MaterialTheme.typography.titleMedium, fg) }
                 Box(
                     Modifier.heightIn(min = target).width(target * 2).clip(shape).background(MaterialTheme.colorScheme.primary)
                         .carClickable(shape) {
@@ -204,7 +207,7 @@ private fun ConfirmOverlay(confirming: androidx.compose.runtime.MutableState<Hom
                             confirming.value = null
                         },
                     contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.home_confirm_run), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary) }
+                ) { ButtonText(stringResource(R.string.home_confirm_run), MaterialTheme.typography.titleMedium, MaterialTheme.colorScheme.onPrimary) }
             }
         }
     }

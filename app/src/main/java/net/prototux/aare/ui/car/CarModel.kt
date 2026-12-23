@@ -113,6 +113,15 @@ class CarUiState {
     var mediaQueue by mutableStateOf<List<QueueTrack>>(emptyList())
     /** The navigation app whose map is shown on the dashboard. */
     var activeNavAppId by mutableStateOf<String?>(null)
+    /** The dashboard may show a launched phone app's own map (the car's screen, not the phone's preview of it). */
+    var launchedMapOnDashboard by mutableStateOf(false)
+    /**
+     * The launched navigation apps to keep running, by package: the car's navigation app, whatever
+     * is on screen, and one on screen that isn't it.
+     */
+    val launchedNavigation: Set<String>
+        get() = setOf(activeNavAppId, (screen as? CarScreen.App)?.appId, secondaryAppId)
+            .mapNotNull { app(it) }.filter { it.kind == CarAppKind.STANDALONE && it.isNavigation }.mapTo(HashSet()) { it.packageName }
     /** The media app the dashboard's media card controls. */
     var activeMediaAppId by mutableStateOf<String?>(null)
     val notices = mutableStateListOf<CarNotice>()
@@ -193,6 +202,9 @@ class CarUiState {
     var railSpacing by mutableStateOf<Int?>(null)
     /** The dashboard's cards, in order (a setting). */
     var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
+    /** The cards over the map that are minimized, by id, and the button they have for it. */
+    var minimizedCards by mutableStateOf<Set<String>>(emptySet())
+    var minimizeButton by mutableStateOf(MinimizeButton.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
     /** The layouts made in the layout editor, per head unit (a setting). */
@@ -207,8 +219,8 @@ class CarUiState {
     fun dashboardUses(card: DashItem): Boolean = card.id in dashboardCardIds()
 
     /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
-    fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
-        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { add(it.cardId) } }
+    fun dashboardCardIds(): Set<String> = (if (layout.floats) floatingCards(dashboardCards) else dashboardCards).mapTo(HashSet()) { it.id }.apply {
+        if (dashboardCustom && !layout.floats) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { add(it.cardId) } }
     }
 
     /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
@@ -336,6 +348,8 @@ interface CarActions {
     fun moveBarButton(x: Float, y: Float) {}
     /** Shows saved layout [layoutId] on the dashboard, or the automatic one for null. */
     fun switchDashLayout(layoutId: String?) {}
+    /** Folds card [id] over the map to its small form, or back. */
+    fun setCardMinimized(id: String, minimized: Boolean) {}
     /** Play this track of [CarUiState.mediaQueue]. */
     fun mediaSkipTo(track: QueueTrack) {}
     /** Opens [app] (the music player) with the full-screen visualizer over it, where that's allowed; else just the player. */

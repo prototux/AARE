@@ -8,6 +8,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.shape.CircleShape
@@ -122,6 +123,12 @@ data class CarThemeSpec(
     val shapes: Shapes,
     /** App icons: round on Android, rounded squares on iOS. */
     val appIcon: Shape = CircleShape,
+    /** The play, microphone and other single buttons, and the search box. */
+    val controlShape: Shape = CircleShape,
+    /** The play and microphone buttons without a colored fill: their icon alone, on a faint one. */
+    val quietControls: Boolean = false,
+    /** Its own buttons (colors, letters, icons); null: in the scheme's colors, like the rest. */
+    val buttons: ButtonLook? = null,
     val dimens: CarDimens = CarDimens(),
     /**
      * The colours are the phone's own (Material You, Android 12 and later), set by [forPhone]; [day]
@@ -133,7 +140,7 @@ data class CarThemeSpec(
      * (`CarAccents`), or the one the settings pick. [day] and [night] are then rebuilt by `tinted`.
      */
     val singleColor: String? = null,
-    /** An outline around the dashboard cards, in the outline colour (0: none). */
+    /** An outline around the dashboard cards, in the outline colour, and a light edge on glass ones (0: neither). */
     val cardBorder: Dp = 0.dp,
     /** A phosphor-like halo around text, in the accent colour (single-colour themes). */
     val glow: Boolean = false,
@@ -147,13 +154,42 @@ data class CarThemeSpec(
      */
     val dayBackdrop: List<Color> = emptyList(),
     val nightBackdrop: List<Color> = emptyList(),
+    /** The glass of the cards over a live map; null: made from the theme's card color. */
+    val nightGlass: GlassLook? = null,
+    val dayGlass: GlassLook? = null,
+    /** The whole theme anew for some accents, by their id, where a new accent alone wouldn't suit it (`withAccent`). */
+    val bases: Map<String, CarThemeSpec> = emptyMap(),
+    /** The weather, calendar and music cards in their detailed form (RichCards.kt), on any layout. */
+    val richCards: Boolean = false,
 )
+
+/**
+ * No corners and nothing between the cards: they and the bar lie on one pane, not each on its own. Cards
+ * that almost touch, or have a line between them, look like pieces for no reason.
+ */
+val CarThemeSpec.onePane: Boolean get() = dimens.gutter == 0.dp
+
+/**
+ * This theme with its cards and the bar [on] one pane, or each on its own; null: as the theme has it.
+ * One made with a single pane has no sizes for the other: small corners and gaps, but such as show.
+ */
+fun CarThemeSpec.withOnePane(on: Boolean?): CarThemeSpec = when {
+    on == null || on == onePane -> this
+    on -> copy(dimens = dimens.copy(cardRadius = 0.dp, gutter = 0.dp), cardBorder = 0.dp)
+    else -> copy(dimens = dimens.copy(cardRadius = 12.dp, gutter = 8.dp))
+}
+
+/** The theme's glass in the colors now applied. */
+@Composable
+@ReadOnlyComposable
+internal fun glassLook(): GlassLook? = LocalCarTheme.current.let { if (MaterialTheme.colorScheme == it.night) it.nightGlass else it.dayGlass }
 
 /** The theme's backdrop gradient behind a whole screen, in the colors now applied; none when it has none. */
 @Composable
 fun Modifier.carBackdrop(): Modifier {
     val theme = LocalCarTheme.current
     val stops = if (MaterialTheme.colorScheme == theme.night) theme.nightBackdrop else theme.dayBackdrop
+    glassLook()?.flow?.let { return flowBackdrop(it, stops) }
     return if (stops.size < 2) this else background(Brush.linearGradient(stops))
 }
 

@@ -1,6 +1,8 @@
 package net.prototux.aare.ui.car.obd
 
+import androidx.compose.material3.LocalTextStyle
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 import androidx.compose.foundation.Canvas
@@ -44,6 +46,7 @@ import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.SegmentFont
 import kotlin.math.cos
 import kotlin.math.sin
+import net.prototux.aare.ui.theme.buttonColors
 
 /** Red for the red zone, alerts and the shift light: the car theme's own red. */
 internal val ObdRed: Color @Composable get() = LocalCarColors.current.red
@@ -192,14 +195,14 @@ internal fun TileGrid(items: List<@Composable (Modifier) -> Unit>, columns: Int,
 @Composable
 internal fun Chip(text: String, selected: Boolean = false, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val touch = LocalCarDimens.current.touchTarget
+    val (bg, fg) = obdButton(selected)
     Box(
         modifier.heightIn(min = touch).widthIn(min = touch)
-            .themed(MaterialTheme.shapes.large, if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .themed(MaterialTheme.shapes.large, bg)
             .carClickable(MaterialTheme.shapes.large, onLongClick = onLongClick, onClick = onClick).padding(horizontal = sdp(14f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = ssp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+        ButtonText(text, LocalTextStyle.current.copy(fontSize = ssp(20f)), fg, textAlign = TextAlign.Center)
     }
 }
 
@@ -217,17 +220,24 @@ internal fun Stepper(title: String, value: Int, unit: String, step: Int, range: 
     }
 }
 
+/** The colors of a button here, and of the [chosen] one. */
+@Composable
+private fun obdButton(chosen: Boolean, solid: Boolean = chosen): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    return buttonColors(solid, if (chosen) scheme.primaryContainer else scheme.surfaceContainerHigh, if (chosen) scheme.onPrimaryContainer else scheme.onSurface)
+}
+
 /** A wide button. */
 @Composable
 internal fun ObdButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
+    val (bg, fg) = obdButton(primary, solid = true)
     Box(
         modifier.heightIn(min = LocalCarDimens.current.touchTarget)
-            .themed(MaterialTheme.shapes.large, if (primary) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .themed(MaterialTheme.shapes.large, bg)
             .carClickable(MaterialTheme.shapes.large, onClick = onClick).padding(horizontal = sdp(22f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = ssp(20f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (primary) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+        ButtonText(text, LocalTextStyle.current.copy(fontSize = ssp(20f)), fg)
     }
 }
 

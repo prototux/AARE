@@ -37,6 +37,7 @@ import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchSession
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.ui.car.LaunchedAppSurface
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
@@ -91,7 +92,7 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
                 Modifier.align(Alignment.TopEnd).size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.common_close), tint = Color.White)
+                ButtonIcon(Icons.Rounded.Close, stringResource(R.string.common_close), tint = Color.White)
             }
         }
     }

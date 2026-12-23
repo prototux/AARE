@@ -1,11 +1,9 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -66,6 +64,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -97,6 +97,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
@@ -110,6 +111,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
@@ -119,12 +122,18 @@ import net.prototux.aare.host.templates.KeyboardMode
 import net.prototux.aare.host.templates.KeyboardSink
 import kotlin.math.roundToInt
 import net.prototux.aare.notify.PhoneGuidance
+import net.prototux.aare.ui.theme.buttonColors
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.CarTheme
+import net.prototux.aare.ui.theme.CarDimens
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.LocalFlowTime
 import net.prototux.aare.ui.theme.SegmentFont
 import net.prototux.aare.ui.theme.appIconFilter
+import net.prototux.aare.ui.theme.glassLook
+import net.prototux.aare.ui.theme.onePane
+import net.prototux.aare.ui.theme.rememberFlowTime
 
 /**
  * Root of the car screen: a rail on the driver's side and the content area.
@@ -142,10 +151,25 @@ fun CarShell(
     overlay: @Composable (Modifier) -> Unit = {},
     /** Insets the UI into the head unit's visible area (the codec frame minus its margins). */
     modifier: Modifier = Modifier,
+) = CompositionLocalProvider(LocalFlowTime provides rememberFlowTime(moving = !state.drivingRestricted)) {
+    // Nothing moves by itself while driving, a theme's colors neither.
+    LayoutShell(state, actions, appContent, navMap, overlay, modifier)
+}
+
+/** The shell of the layout chosen. */
+@Composable
+private fun LayoutShell(
+    state: CarUiState,
+    actions: CarActions,
+    appContent: @Composable (CarAppEntry, Modifier) -> Unit,
+    navMap: @Composable (CarAppEntry, Modifier) -> Unit,
+    overlay: @Composable (Modifier) -> Unit,
+    modifier: Modifier,
 ) {
     when (state.layout) {
         CarLayout.DOCK -> { DockShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
         CarLayout.CLASSIC -> { ClassicShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
+        CarLayout.FLOATING, CarLayout.FLOATING_ROW -> { FloatingShell(state, actions, appContent, navMap, overlay, modifier); return }
         CarLayout.TASKBAR -> Unit
     }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
@@ -194,6 +218,10 @@ internal fun ContentArea(
     navMap: @Composable (CarAppEntry, Modifier) -> Unit,
     modifier: Modifier,
     launcherHome: Boolean = false,
+    /** What the app grid keeps free at the bottom, for a bar that floats over it. */
+    pageBottom: Dp = 0.dp,
+    /** The home screen, in place of the dashboard. */
+    home: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val gutter = LocalCarDimens.current.gutter
     // Give rotary / D-pad head units a starting point: focus lands on the first focusable of each
@@ -221,23 +249,24 @@ internal fun ContentArea(
     }
     AnimatedContent(
         targetState = state.screen,
-        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+        transitionSpec = { screenChange(page = state.isPage(targetState), leavesPage = state.isPage(initialState)) },
         modifier = modifier.fillMaxHeight().onFocusChanged { contentFocused = it.hasFocus }
             .focusRequester(focusEntry).rotaryArea(),
         label = "screen",
     ) { screen ->
         when (screen) {
-            CarScreen.Dashboard -> if (launcherHome) Launcher(state, actions, Modifier.fillMaxSize()) else Box(Modifier.fillMaxSize()) {
+            CarScreen.Dashboard -> if (home != null) home(Modifier.fillMaxSize()) else if (launcherHome) Launcher(state, actions, Modifier.fillMaxSize()) else Box(Modifier.fillMaxSize()) {
                 Wallpaper(state, Modifier.fillMaxSize())
                 Dashboard(state, actions, navMap, Modifier.fillMaxSize(), gutter)
             }
-            CarScreen.Launcher -> Launcher(state, actions, Modifier.fillMaxSize())
+            CarScreen.Launcher -> Launcher(state, actions, Modifier.fillMaxSize().padding(bottom = pageBottom))
             is CarScreen.App -> {
                 val app = state.app(screen.appId)
                 val secondary = app?.let { state.app(state.secondaryAppId) }
                 when {
                     app != null && secondary != null -> SplitPane(app, secondary, state, actions, appContent, Modifier.fillMaxSize())
                     app != null -> appContent(app, Modifier.fillMaxSize())
+                    home != null -> home(Modifier.fillMaxSize())
                     launcherHome -> Launcher(state, actions, Modifier.fillMaxSize())
                     else -> Dashboard(state, actions, navMap, Modifier.fillMaxSize(), gutter)
                 }
@@ -245,6 +274,15 @@ internal fun ContentArea(
         }
     }
 }
+
+/** [screen] is a page AARE draws all by itself: the app grid, the settings; not a map or another app's screen. */
+internal fun CarUiState.isPage(screen: CarScreen): Boolean = when (screen) {
+    CarScreen.Launcher -> true
+    CarScreen.Dashboard -> false
+    is CarScreen.App -> secondaryAppId == null && app(screen.appId)?.kind in OWN_PAGES
+}
+
+private val OWN_PAGES = setOf(CarAppKind.SETTINGS, CarAppKind.PHONE, CarAppKind.NOTIFICATIONS, CarAppKind.MESSAGING, CarAppKind.HOME, CarAppKind.CAR_DATA)
 
 // ---------------------------------------------------------------- split screen
 
@@ -336,7 +374,7 @@ internal fun Modifier.onTouched(onTouch: () -> Unit): Modifier = pointerInput(Un
  * middle (navigation, media, phone, settings), the clock and the phone's status at the far end.
  */
 @Composable
-private fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
+internal fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
     // The "dark bar" setting: night colors for the rail even when the rest is in day colors.
     if (state.darkBar && !state.night) {
         // carBackdrop: a glass theme's rail is transparent, over its night backdrop here, not the day one.
@@ -345,6 +383,9 @@ private fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, ar
         RailContent(state, actions, horizontal, area)
     }
 }
+
+/** How wide the rail is, or how high along the bottom. */
+internal fun railSize(d: CarDimens, compact: Boolean): Dp = if (compact) minOf(d.railWidth, d.touchTarget + 4.dp) else d.railWidth
 
 /** What a side rail has room for besides the clock, bell, menu and mic, from [sideRailFit]. */
 internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val settings: Boolean, val phone: Boolean = true)
@@ -397,7 +438,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val touch = d.touchTarget
     val iconSize = d.iconSize * scale
     val logoSize = 48.dp * scale
-    val railSize = if (compact) minOf(d.railWidth, d.touchTarget + 4.dp) else d.railWidth
+    val railSize = railSize(d, compact)
     val outerPadding = if (compact) 10.dp else 16.dp
     val appSpacing = if (compact) 6.dp else 8.dp
     val appGap = (state.railSpacing ?: railGapDp(compact, horizontal)).dp
@@ -417,12 +458,19 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val menu: @Composable () -> Unit = {
         // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
         val pick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null
-        if (state.screen == CarScreen.Dashboard) RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), false, touch, iconSize, onLongClick = pick) { actions.openLauncher() }
-        else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), false, touch, iconSize, onLongClick = pick) { actions.goHome() }
+        val solid = LocalCarTheme.current.buttons != null
+        if (state.screen == CarScreen.Dashboard) RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), solid, touch, iconSize, onLongClick = pick) { actions.openLauncher() }
+        else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), solid, touch, iconSize, onLongClick = pick) { actions.goHome() }
     }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
     val bell = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
-    val container = MaterialTheme.colorScheme.surfaceContainerLowest
+    // Floating, it is on a pane of glass already.
+    val container = when {
+        LocalGlass.current != null -> Color.Transparent
+        // One piece with the cards beside it.
+        LocalCarTheme.current.onePane -> MaterialTheme.colorScheme.surfaceContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
+    }
     // One poll of the phone's status for the whole rail: its battery widget and network icons share it.
     val phoneStatus = rememberPhoneStatus()
     // What the head unit draws itself (its clock, signal or battery) is left out of the rail.
@@ -514,6 +562,17 @@ private fun SegmentClock(time: String) {
     }
 }
 
+/** The bar's buttons: a theme with its own has them round. */
+@Composable
+private fun railShape(): Shape = if (LocalCarTheme.current.buttons != null) CircleShape else MaterialTheme.shapes.medium
+
+/** The fill of one: all of it, or a disc that leaves some room to the next. */
+@Composable
+private fun Modifier.railFill(color: Color): Modifier =
+    if (LocalCarTheme.current.buttons == null) background(color) else drawBehind { drawCircle(color, radius = size.minDimension * RAIL_DISC / 2) }
+
+private const val RAIL_DISC = 0.86f
+
 @Composable
 private fun RailButton(
     icon: ImageVector, label: String, selected: Boolean,
@@ -521,13 +580,16 @@ private fun RailButton(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val own = LocalCarTheme.current.buttons
+    val bg = if (selected) own?.fill ?: MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val fg = if (selected) own?.ink ?: MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = railShape()
+    val presses = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(size).clip(MaterialTheme.shapes.medium).background(bg).carClickable(MaterialTheme.shapes.medium, onLongClick = onLongClick, onClick = onClick),
+        Modifier.size(size).clip(shape).railFill(bg).carClickable(shape, onLongClick = onLongClick, presses = presses, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(iconSize))
+        ButtonIcon(icon, label, tint = fg, modifier = Modifier.springs(presses).size(iconSize))
     }
 }
 
@@ -543,13 +605,15 @@ private fun RailApp(
         RailButton(fallback, app?.label ?: "", selected, size, iconSize, onClick = onClick)
         return
     }
-    val ring = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val ring by animateColorAsState((LocalCarTheme.current.buttons?.fill ?: MaterialTheme.colorScheme.primaryContainer).let { if (selected) it else it.copy(alpha = 0f) }, tween(180), label = "selected")
+    val shape = railShape()
+    val presses = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(size).clip(MaterialTheme.shapes.medium).background(ring).carClickable(MaterialTheme.shapes.medium,
-            onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.car_split_open_beside), onClick = onClick),
+        Modifier.size(size).clip(shape).railFill(ring).carClickable(shape,
+            onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.car_split_open_beside), presses = presses, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Image(app.icon.asImageBitmap(), app.label, Modifier.size(logoSize).clip(LocalCarTheme.current.appIcon), colorFilter = appIconFilter())
+        Image(sharp(app.icon, logoSize), app.label, Modifier.springs(presses).size(logoSize).clip(LocalCarTheme.current.appIcon), colorFilter = appIconFilter())
     }
 }
 
@@ -562,34 +626,44 @@ internal fun MicButton(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val bg = when { stop -> scheme.error; listening -> scheme.primary; else -> scheme.surfaceContainerHigh }
-    val fg = when { stop -> scheme.onError; listening -> scheme.onPrimary; else -> scheme.primary }
+    val theme = LocalCarTheme.current
+    val own = theme.buttons
+    val bg = when {
+        stop -> scheme.error
+        // White already: the other way round while it listens.
+        own != null -> if (listening) own.ink else own.fill
+        listening -> scheme.primary
+        theme.quietControls -> Color.Transparent
+        else -> scheme.surfaceContainerHigh
+    }
+    val fg = when {
+        stop -> scheme.onError
+        own != null -> if (listening) own.fill else own.ink
+        listening -> scheme.onPrimary
+        else -> scheme.primary
+    }
+    val presses = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(size).clip(CircleShape).background(bg).carClickable(CircleShape, onClick = onClick),
+        Modifier.size(size).clip(theme.controlShape).railFill(bg).carClickable(theme.controlShape, presses = presses, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (stop) Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.assistant_stop), tint = fg, modifier = Modifier.size(iconSize))
-        else Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.assistant_mic_label), tint = fg, modifier = Modifier.size(iconSize))
+        val drawn = Modifier.springs(presses).size(iconSize)
+        if (stop) ButtonIcon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = fg, modifier = drawn)
+        else ButtonIcon(Icons.Rounded.Mic, stringResource(R.string.assistant_mic_label), tint = fg, modifier = drawn)
     }
 }
 
 // ---------------------------------------------------------------- dashboard
 
+/** Whether the card of an id has something to show now. */
 @Composable
-internal fun Dashboard(
-    state: CarUiState,
-    actions: CarActions,
-    navMap: @Composable (CarAppEntry, Modifier) -> Unit,
-    modifier: Modifier,
-    /** The space around the cards by default; a layout's own Border replaces it (see dashSpacing). */
-    padding: Dp,
-) {
-    val gutter = LocalCarDimens.current.gutter
+internal fun rememberDashContent(state: CarUiState): (String) -> Boolean {
     // Whether the OBD2 adapter is reading (the car card), without redrawing the dashboard on every reading.
-    val obdReading by remember { net.prototux.aare.obdapp.ObdApp.snapshot.map { it.readings != null }.distinctUntilChanged() }.collectAsState(false)
+    val obdReading by remember { net.prototux.aare.obdapp.ObdApp.snapshot.map { it.readings != null }.distinctUntilChanged() }
+        .collectAsState(net.prototux.aare.obdapp.ObdApp.snapshot.value.readings != null)
     val car by CarData.state.collectAsState()
     // The map and the music always have something to show (a "where to?", "nothing playing").
-    val hasContent: (String) -> Boolean = { id ->
+    return { id ->
         when (id) {
             DashCard.MAP.id, DashCard.MEDIA.id -> true
             DashCard.CALENDAR.id -> state.nextEvents.isNotEmpty()
@@ -607,6 +681,19 @@ internal fun Dashboard(
             else -> FaceCard.of(id)?.let { it.faceId in state.faces } == true
         }
     }
+}
+
+@Composable
+internal fun Dashboard(
+    state: CarUiState,
+    actions: CarActions,
+    navMap: @Composable (CarAppEntry, Modifier) -> Unit,
+    modifier: Modifier,
+    /** The space around the cards by default; a layout's own Border replaces it (see dashSpacing). */
+    padding: Dp,
+) {
+    val gutter = LocalCarDimens.current.gutter
+    val hasContent = rememberDashContent(state)
     // The user's cards are known while their file is there: a deleted one's place in a saved layout closes up.
     val known: (String) -> Boolean = { id -> DashCard.byId(id) != null || FaceCard.of(id)?.let { it.faceId in state.faces } == true }
     val ownCards = remember(state.faces) { state.faces.entries.associate { (id, spec) -> FaceCard(id).id to spec.name } }
@@ -722,7 +809,7 @@ internal fun Dashboard(
  * is the next one's left edge. With offset and size rounded apart, two cards with no gap can leave
  * a pixel between them, or overlap by one.
  */
-private fun Modifier.snapTo(rect: DashRect): Modifier = layout { measurable, _ ->
+internal fun Modifier.snapTo(rect: DashRect): Modifier = layout { measurable, _ ->
     val (l, w) = snapSpan(rect.left, rect.width, density)
     val (t, h) = snapSpan(rect.top, rect.height, density)
     val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(0), h.coerceAtLeast(0)))
@@ -737,7 +824,7 @@ internal fun snapSpan(startDp: Float, lengthDp: Float, density: Float): Pair<Int
 
 /** One dashboard card in its slot ([modifier] sizes it); [compact] for a thin strip. */
 @Composable
-private fun DashSlot(
+internal fun DashSlot(
     cardId: String,
     /** The first map card: it shows the navigation app (there is one map surface); another shows a plain tile. */
     primaryMap: Boolean,
@@ -747,6 +834,8 @@ private fun DashSlot(
     modifier: Modifier,
     compact: Boolean,
 ) {
+    // Over a map in every theme: they are made for the room there.
+    val rich = LocalCarTheme.current.richCards || LocalGlass.current != null
     when (DashCard.byId(cardId)) {
         // One of the user's cards (nothing for an id from a later version).
         null -> FaceCard.of(cardId)?.let { state.faces[it.faceId] }?.let { spec ->
@@ -759,14 +848,15 @@ private fun DashSlot(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        DashCard.MEDIA -> MediaCard(state, actions, compact = compact, modifier = modifier)
-        DashCard.CALENDAR -> state.nextEvents.takeIf { it.isNotEmpty() }?.let { events -> Card(modifier) { CalendarAgendaCard(events, actions::navigateTo, Modifier.fillMaxSize()) } }
+        DashCard.MEDIA -> if (rich && !compact) RichMediaCard(state, actions, modifier) else MediaCard(state, actions, compact = compact, modifier = modifier)
+        DashCard.CALENDAR -> if (rich) Card(modifier) { RichCalendarCard(state.nextEvents.ifEmpty { state.laterEvents }, actions::navigateTo) }
+            else state.nextEvents.takeIf { it.isNotEmpty() }?.let { events -> Card(modifier) { CalendarAgendaCard(events, actions::navigateTo, Modifier.fillMaxSize()) } }
         DashCard.NOTIFICATION -> state.history.firstOrNull()?.let { latest ->
             Card(modifier, onClick = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }) {
                 LatestNotification(latest, state.drivingRestricted)
             }
         }
-        DashCard.WEATHER -> state.weather?.let { weather -> Card(modifier) { WeatherCard(weather) } }
+        DashCard.WEATHER -> state.weather?.let { weather -> Card(modifier) { if (rich) RichWeatherCard(weather) else WeatherCard(weather) } }
         DashCard.HOME -> if (!state.home.isEmpty) Card(modifier) {
             HomeCard(state.home, actions, compact, onOpen = { state.apps.firstOrNull { it.kind == CarAppKind.HOME }?.let(actions::openApp) })
         }
@@ -836,6 +926,8 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     val image = LocalCardImage.current
     val ownBorder = LocalCardBorder.current
     val picture = remember(image) { image?.let(::BitmapPainter) }
+    // Over a map, unless the card has a background of its own.
+    val glass = LocalGlass.current != null && own == null && picture == null
     val editing = LocalDashEditing.current
     var focusState by remember { mutableStateOf(CardFocusState()) }
     var expiredGlowId by remember { mutableIntStateOf(0) }
@@ -879,8 +971,8 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                 .rotaryArea()
                 .clip(shape)
                 .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
-                .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
-                .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
+                .let { if (glass) it.glass(shape) else it.background(own ?: MaterialTheme.colorScheme.surfaceContainer) }
+                .let { if (border > 0.dp && ownBorder == null && !glass) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
                 .carClickable(shape, card = true, onClick = onClick)
                 .drawWithContent {
                     drawContent()
@@ -899,7 +991,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                 val scheme = MaterialTheme.colorScheme
                 val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }
                 MaterialTheme(colorScheme = cardScheme) {
-                    CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { content() }
+                    CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { CardWithControl(content) }
                 }
             }
         }
@@ -907,14 +999,22 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
 }
 
 @Composable
-private fun NavCard(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, modifier: Modifier) {
+internal fun NavCard(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, modifier: Modifier) {
     val nav = state.app(state.activeNavAppId)
     val guidance = state.phoneGuidance
     Card(modifier) {
-        if (guidance != null) {
+        if (nav != null && nav.kind == CarAppKind.STANDALONE) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                if (navShowsMap(state, nav, maxWidth, maxHeight)) {
+                    navMap(nav, Modifier.fillMaxSize())
+                } else if (guidance != null) {
+                    GuidanceCard(guidance)
+                } else {
+                    StandaloneNavCard(nav, actions)
+                }
+            }
+        } else if (guidance != null) {
             GuidanceCard(guidance)
-        } else if (nav != null && nav.kind == CarAppKind.STANDALONE) {
-            StandaloneNavCard(nav, actions)
         } else if (nav != null) {
             navMap(nav, Modifier.fillMaxSize())
         } else {
@@ -938,10 +1038,21 @@ private fun NavCard(state: CarUiState, actions: CarActions, navMap: @Composable 
     }
 }
 
+/** Whether the map of [nav] itself shows on a [width] x [height] card, rather than its directions or an offer to open it. */
+internal fun navShowsMap(state: CarUiState, nav: CarAppEntry, width: Dp, height: Dp): Boolean {
+    val guidance = state.phoneGuidance
+    // Its own map says more than its notification; another app's directions still come first.
+    return if (nav.kind == CarAppKind.STANDALONE) state.launchedMapOnDashboard && launchedMapFits(width, height) && (guidance == null || guidance.packageName == nav.packageName)
+        else guidance == null
+}
+
+/** Whether a card this big can hold a phone app's screen: a phone app needs about a small phone's width. */
+internal fun launchedMapFits(width: Dp, height: Dp): Boolean = width >= 300.dp && height >= 300.dp
+
 /**
- * A phone navigation app launched on the car screen has one virtual display, owned by its full-screen
- * view: a second one on the dashboard would restart the app (and its route) on every switch. The
- * card offers to open it instead; its directions show here once it posts them (see [GuidanceCard]).
+ * A phone navigation app launched on the car screen, where its own map doesn't show: on a card too
+ * small for a phone app ([launchedMapFits]) and in the phone's preview of the car screen. The card
+ * offers to open it instead; its directions show here once it posts them (see [GuidanceCard]).
  */
 @Composable
 private fun StandaloneNavCard(nav: CarAppEntry, actions: CarActions) {
@@ -986,14 +1097,15 @@ private fun GuidanceCard(g: PhoneGuidance) {
 
 @Composable
 private fun AppChip(app: CarAppEntry, onClick: () -> Unit) {
+    val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     Row(
-        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.secondaryContainer)
+        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(bg)
             .carClickable(MaterialTheme.shapes.extraLarge, onClick = onClick).padding(start = 10.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIcon(app, 44)
         Spacer(Modifier.width(12.dp))
-        Text(app.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        ButtonText(app.label, MaterialTheme.typography.labelLarge, fg)
     }
 }
 
@@ -1001,7 +1113,7 @@ private fun AppChip(app: CarAppEntry, onClick: () -> Unit) {
 fun AppIcon(app: CarAppEntry, sizeDp: Int) {
     Box(contentAlignment = Alignment.BottomEnd) {
         if (app.icon != null) {
-            Image(app.icon.asImageBitmap(), app.label, Modifier.size(sizeDp.dp).clip(LocalCarTheme.current.appIcon), colorFilter = appIconFilter())
+            Image(sharp(app.icon, sizeDp.dp), app.label, Modifier.size(sizeDp.dp).clip(LocalCarTheme.current.appIcon), colorFilter = appIconFilter())
         } else {
             Box(Modifier.size(sizeDp.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                 Text(app.label.take(1), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -1074,18 +1186,7 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                 content()
                 Spacer(Modifier.height(if (narrow) 8.dp else 12.dp))
                 if (np != null && np.durationMs > 0) {
-                    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-                    LaunchedEffect(np.playing, np.updatedAtMs) {
-                        now = android.os.SystemClock.elapsedRealtime()
-                        while (np.playing) {
-                            delay(500)
-                            now = android.os.SystemClock.elapsedRealtime()
-                        }
-                    }
-                    LinearProgressIndicator(
-                        progress = { mediaProgress(np.positionMs, np.durationMs, np.playing, np.updatedAtMs, now) },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    )
+                    TrackProgress(np)
                     Spacer(Modifier.height(if (narrow) 8.dp else 12.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { MediaButtons(np, actions, skips = skips) }
@@ -1094,11 +1195,28 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
     } }
 }
 
+/** How far the track is, moving while it plays. */
 @Composable
-private fun Art(np: NowPlaying?, sizeDp: Int) {
+internal fun TrackProgress(np: NowPlaying) {
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(np.playing, np.updatedAtMs) {
+        now = android.os.SystemClock.elapsedRealtime()
+        while (np.playing) {
+            delay(500)
+            now = android.os.SystemClock.elapsedRealtime()
+        }
+    }
+    LinearProgressIndicator(
+        progress = { mediaProgress(np.positionMs, np.durationMs, np.playing, np.updatedAtMs, now) },
+        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+    )
+}
+
+@Composable
+internal fun Art(np: NowPlaying?, sizeDp: Int) {
     val shape = MaterialTheme.shapes.small
     if (np?.art != null) {
-        Image(np.art.asImageBitmap(), null, Modifier.size(sizeDp.dp).clip(shape), contentScale = ContentScale.Crop)
+        Image(sharp(np.art, sizeDp.dp), null, Modifier.size(sizeDp.dp).clip(shape), contentScale = ContentScale.Crop)
     } else {
         Box(Modifier.size(sizeDp.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size((sizeDp / 2).dp))
@@ -1107,7 +1225,7 @@ private fun Art(np: NowPlaying?, sizeDp: Int) {
 }
 
 @Composable
-private fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean = true) {
+internal fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean = true) {
     if (skips) RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
     RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true) { actions.mediaPlayPause() }
     if (skips) RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false) { actions.mediaNext() }
@@ -1119,11 +1237,16 @@ internal fun mediaSkipsFit(width: Dp, touch: Dp): Boolean = width >= touch * 3
 @Composable
 fun RoundIcon(icon: ImageVector, label: String, filled: Boolean, size: Dp = LocalCarDimens.current.touchTarget, onClick: () -> Unit) {
     val d = LocalCarDimens.current
-    val bg = if (filled) MaterialTheme.colorScheme.primary else Color.Transparent
-    val fg = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val theme = LocalCarTheme.current
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (!filled) Color.Transparent else if (theme.quietControls) scheme.secondaryContainer else scheme.primary
+    val fg = if (!filled) scheme.onSurface else if (theme.quietControls) scheme.onSecondaryContainer else scheme.onPrimary
     val iconSize = if (size >= d.touchTarget) d.iconSize else d.iconSize * (size / d.touchTarget)
-    Box(Modifier.size(size).clip(CircleShape).background(bg).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, label, tint = fg, modifier = Modifier.size(iconSize))
+    val presses = remember { MutableInteractionSource() }
+    Box(Modifier.size(size).clip(theme.controlShape).background(bg).carClickable(theme.controlShape, presses = presses, onClick = onClick), contentAlignment = Alignment.Center) {
+        AnimatedContent(icon, Modifier.springs(presses), transitionSpec = { iconChange() }, contentAlignment = Alignment.Center, label = "icon") {
+            ButtonIcon(it, label, tint = fg, modifier = Modifier.size(iconSize))
+        }
     }
 }
 
@@ -1230,9 +1353,10 @@ internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Mod
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        notice.actions.forEach { (label, run) ->
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp))
+        notice.actions.forEachIndexed { i, (label, run) ->
+            val (bg, fg) = buttonColors(solid = i == 0, Color.Transparent, MaterialTheme.colorScheme.primary)
+            ButtonText(label, MaterialTheme.typography.labelLarge, fg,
+                Modifier.clip(MaterialTheme.shapes.medium).background(bg).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp))
         }
         RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { actions.dismissNotice(notice) }
     }

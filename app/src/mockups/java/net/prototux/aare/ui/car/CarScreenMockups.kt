@@ -62,6 +62,9 @@ class CarScreenMockups {
     @Test fun nightRed() = shot("night", night = true, accent = "red")
     @Test fun retro() = shot("retro", night = true)
     @Test fun retroAmber() = shot("retro", night = true, accent = "amber")
+    @Test fun clearFrost() = shot("clear_frost", night = true, cards = DashCard.defaultFor("clear_frost", CarLayout.FLOATING))
+    @Test fun clearGradient() = shot("clear_gradient", night = true, cards = DashCard.defaultFor("clear_gradient", CarLayout.FLOATING))
+    @Test fun colorFlow() = shot("color_flow", night = true, cards = DashCard.defaultFor("color_flow", CarLayout.FLOATING))
     @Test fun customDashboard() = shot("aare", night = true, cards = listOf(DashCard.MEDIA, DashCard.MAP, DashCard.WEATHER))
 
     /** The style made of [themeId] and its layout, as the settings' Style picker would set it. */
