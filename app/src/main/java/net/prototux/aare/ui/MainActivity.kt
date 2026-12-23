@@ -1187,6 +1187,8 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             RailWidgetsEditor(railWidgets, 48.dp) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
             Spacer(Modifier.height(12.dp))
             val sizeOptions = listOf(
+                CarTextSize.SMALLEST.id to stringResource(R.string.setup_choice_size_smallest),
+                CarTextSize.SMALLER.id to stringResource(R.string.setup_choice_size_smaller),
                 CarTextSize.DEFAULT.id to stringResource(R.string.setup_choice_size_default),
                 CarTextSize.LARGER.id to stringResource(R.string.setup_choice_size_larger),
                 CarTextSize.LARGEST.id to stringResource(R.string.setup_choice_size_largest),
