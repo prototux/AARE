@@ -20,6 +20,7 @@ import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -189,6 +190,7 @@ class ProjectionDisplay(
             decor.setViewTreeSavedStateRegistryOwner(this)
             decor.setViewTreeViewModelStoreOwner(this)
             decor.setViewTreeOnBackPressedDispatcherOwner(this)
+            view.setParentCompositionContext(decor.createLifecycleAwareWindowRecomposer(CarFrameClock(decor), lifecycle))
             setContentView(view)
         }
 
