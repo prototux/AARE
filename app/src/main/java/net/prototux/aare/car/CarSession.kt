@@ -452,6 +452,7 @@ class CarSession(
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
             drivingMode.start()
+            moving.start()
             startBleKnob()
             locationSwitch.start(settings.locationOnInCar)
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
@@ -1291,6 +1292,16 @@ class CarSession(
     /** The phone's location on when connected and off afterwards, each if chosen. */
     private val locationSwitch = PhoneLocationSwitch(context)
 
+    /** The driving limits by speed, for cars that don't say they're being driven. */
+    private val moving = MovingWatch(context, wanted = { runtime.speedDecidesLimits }) { now ->
+        if (now && runtime.speedDecidesLimits && !movingLogged) {
+            movingLogged = true
+            DiagLog.add("driving limits: on by speed, the car doesn't say it's being driven")
+        }
+        runtime.carMoving(now)
+    }
+    private var movingLogged = false
+
     private val sensorListener = object : SensorChannel.Listener {
         override fun onSensors(batch: SensorBatch) {
             CarData.update(batch) // every sensor, for car apps and the assistant
@@ -1328,6 +1339,12 @@ class CarSession(
             }
             batch.drivingStatusDataList.lastOrNull()?.let { d ->
                 main.post { runtime.carDriving(d.status != 0) }
+            }
+            val wheels = batch.speedDataList.lastOrNull()?.let { it.speedE3 / 1e3f }
+            val carGps = batch.locationDataList.lastOrNull()?.takeIf { it.hasSpeedE3() }?.let { it.speedE3 / 1e3f }
+            if (wheels != null || carGps != null) main.post {
+                wheels?.let { moving.reading(MovingBySpeed.Source.WHEELS, it) }
+                carGps?.let { moving.reading(MovingBySpeed.Source.CAR_GPS, it) }
             }
         }
     }
@@ -1955,6 +1972,7 @@ class CarSession(
         locationFeed.close()
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
         drivingMode.stop()
+        moving.stop()
         cluster?.stop()
         context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
         main.removeCallbacks(recordingDone)

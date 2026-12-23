@@ -985,6 +985,20 @@ on from *Location > Navigation with the phone locked*, which opens AARE's app se
 and later only allow "Allow all the time" there). Without it nothing changes, and the connection
 log says what to turn on when the location type was refused. Tested by a user on a real car with
 the same one-line manifest change (#329).
+## Driving limits also by speed
+
+The limits (keyboard, long lists, parked-only apps, video) went by the car's driving status alone.
+A car that never sends it, or always says "unrestricted", never got them. They now also come on when
+the car is moving by its speed (`car/MovingBySpeed.kt`): the wheels' if the car sends it (from
+0.5 m/s), else the car's GPS, else the phone's (from 1.5 m/s, as GPS drifts). They stay on for 10 s
+after it stops, so the screen doesn't flip in traffic.
+
+- With no speed from anywhere, the car's status decides alone, as before. Assuming "driving" until
+  told otherwise was rejected: it would lock the screen of a parked car that tells nothing.
+- The phone's GPS is only on while the car gives no speed and the limits aren't on already, and only
+  if AARE has the location permission.
+- Passenger mode lifts these limits too.
+
 ## Launched apps while driving: a rule per app
 
 Each launched phone app has a driving rule, stored by package (`launch/DrivingRules.kt`): parked
