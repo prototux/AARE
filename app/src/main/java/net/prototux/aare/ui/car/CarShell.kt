@@ -1213,13 +1213,20 @@ internal fun TrackProgress(np: NowPlaying) {
 }
 
 @Composable
-internal fun Art(np: NowPlaying?, sizeDp: Int) {
+internal fun Art(np: NowPlaying?, sizeDp: Int) = Art(np, sizeDp.dp, sizeDp.dp)
+
+/** The cover, or a note without one, filling [width] x [height]. */
+@Composable
+internal fun Art(np: NowPlaying?, width: Dp, height: Dp) {
     val shape = MaterialTheme.shapes.small
-    if (np?.art != null) {
-        Image(sharp(np.art, sizeDp.dp), null, Modifier.size(sizeDp.dp).clip(shape), contentScale = ContentScale.Crop)
+    val art = np?.art
+    if (art != null) {
+        // As large as its shorter side gets when it fills the space.
+        val side = maxOf(width / art.width, height / art.height) * minOf(art.width, art.height)
+        Image(sharp(art, side), null, Modifier.size(width, height).clip(shape), contentScale = ContentScale.Crop)
     } else {
-        Box(Modifier.size(sizeDp.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size((sizeDp / 2).dp))
+        Box(Modifier.size(width, height).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(minOf(width, height) / 2))
         }
     }
 }

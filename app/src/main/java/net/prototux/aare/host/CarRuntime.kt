@@ -45,11 +45,13 @@ import androidx.compose.ui.input.key.type
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
@@ -118,6 +120,7 @@ import net.prototux.aare.ui.car.leftAlone
 import net.prototux.aare.ui.car.messageApp
 import net.prototux.aare.ui.car.openInPanes
 import net.prototux.aare.ui.car.snapSplitRatio
+import net.prototux.aare.ui.car.withoutBars
 import net.prototux.aare.ui.theme.CarControlSize
 import net.prototux.aare.ui.theme.CarTextSize
 import net.prototux.aare.ui.theme.CarTheme
@@ -641,10 +644,12 @@ class CarRuntime(
             media.queue.collect { q -> ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current) } }
         }
         scope.launch {
+            var cover: Pair<Bitmap, Bitmap>? = null
             media.playback.collectLatest { p ->
+                val art = p?.art?.let { art -> cover?.takeIf { it.first === art }?.second ?: withContext(Dispatchers.Default) { withoutBars(art) }.also { cover = art to it } }
                 ui.nowPlaying = p?.let {
                     NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" · "),
-                        it.art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs)
+                        art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs)
                 }
                 if (p != null && ui.activeMediaAppId == null) ui.activeMediaAppId = mediaId(p.packageName)
             }

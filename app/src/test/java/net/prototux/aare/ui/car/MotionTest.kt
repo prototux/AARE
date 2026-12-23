@@ -24,4 +24,14 @@ class MotionTest {
         assertEquals(emptyList<Any>(), shrinkingSizes(48, 48, 48))
         assertEquals(emptyList<Any>(), shrinkingSizes(40, 96, 48))
     }
+
+    /** YouTube's covers are 4:3 or square, with a 16:9 film between two bars. */
+    @Test fun aFilmsCoverLosesItsBars() {
+        assertEquals(45, filmBar(480, 360))
+        assertEquals(140, filmBar(640, 640))
+        assertEquals("already a film's shape", 0, filmBar(1280, 720))
+        assertEquals("wider than a film", 0, filmBar(1000, 400))
+        assertTrue(allBlack(intArrayOf(0xFF000000.toInt(), 0xFF0A0C08.toInt())))
+        assertTrue(!allBlack(intArrayOf(0xFF000000.toInt(), 0xFF203040.toInt())))
+    }
 }

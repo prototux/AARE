@@ -86,6 +86,35 @@ internal fun sharp(picture: Bitmap, side: Dp): ImageBitmap {
     return remember(picture, px) { (runCatching { shrunk(picture, px) }.getOrNull() ?: picture).asImageBitmap() }
 }
 
+/**
+ * A film's cover without the black bars a 4:3 or square picture has above and below it; [picture] itself if it has
+ * none. Cut to a square with them, it would lose its sides and keep the bars.
+ */
+internal fun withoutBars(picture: Bitmap): Bitmap {
+    val bar = filmBar(picture.width, picture.height)
+    if (bar == 0) return picture
+    return runCatching {
+        // One in graphics memory can't be read.
+        val readable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && picture.config == Bitmap.Config.HARDWARE) picture.copy(Bitmap.Config.ARGB_8888, false) else picture
+        val rows = bar - BAR_EDGE
+        val pixels = IntArray(picture.width * rows)
+        val black = listOf(0, picture.height - rows).all { y ->
+            readable.getPixels(pixels, 0, picture.width, 0, y, picture.width, rows)
+            allBlack(pixels)
+        }
+        if (black) Bitmap.createBitmap(readable, 0, bar, picture.width, picture.height - 2 * bar) else picture
+    }.getOrDefault(picture)
+}
+
+/** The rows above a 16:9 film in the middle of a picture of [width] x [height]; 0 if they are too few to be bars. */
+internal fun filmBar(width: Int, height: Int): Int = ((height - width * 9 / 16) / 2).takeIf { it >= height / 12 && it > BAR_EDGE } ?: 0
+
+/** Black as a compressed picture has it. */
+internal fun allBlack(pixels: IntArray): Boolean = pixels.all { maxOf(it shr 16 and 255, it shr 8 and 255, it and 255) < 28 }
+
+/** The film's edge runs into the bar by so many rows. */
+private const val BAR_EDGE = 3
+
 /** [picture] made smaller until its shorter side is [px], by halves, so that every pixel of it counts; itself if it is no larger. */
 internal fun shrunk(picture: Bitmap, px: Int): Bitmap {
     if (px <= 0 || minOf(picture.width, picture.height) <= px) return picture

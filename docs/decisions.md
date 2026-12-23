@@ -2289,6 +2289,10 @@ there are more.
   others get its height; with all of them minimized the column gets narrow and the map wider. In the
   row it's the other way round. The state is kept (`Settings.minimizedCards`). The button is a setting: an
   arrow in the corner, the card's name with an arrow, or a handle.
+- **The music card has the cover on top wherever it fits** (`coverHeight`), as wide as the card, and its parts stay
+  together instead of spreading over the height. YouTube's covers are 4:3 or square with a 16:9 film between
+  black bars: cut to a square they lost their sides and kept the bars, so the bars go first (`withoutBars`).
+  A text of two lines gets smaller rather than end a line inside a word (`WholeWords`).
 - **The weather is asked for again after half a minute** as long as there is none: right after connecting
   the phone may not say where it is, and the next look was five minutes later.
 
