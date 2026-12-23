@@ -134,6 +134,54 @@ class FloatingLayoutTest {
         assertEquals(emptyList<Pair<String, DashRect>>(), floatingPlan(ids, 533f, 320f, bar, gap, row = false).cards)
     }
 
+    private fun around(w: Float, h: Float, small: Set<String> = emptySet(), count: Int = 3) =
+        planAround(ids.take(count), w, h, 96f, 0f, 28f, small, 76f, PictureCard("map", 1.2f, 10f))
+
+    /** On the F-150 Lightning a film stays as wide as the screen: all that goes under it is what it leaves. */
+    @Test fun aFilmOnTheLightningKeepsItsSize() {
+        val plan = around(901f, 934f)
+        assertEquals(0.dp, plan.room.right)
+        assertTrue("${plan.room}", 934f - plan.room.bottom.value - 28f >= 901f * 9 / 16 - 0.01f)
+        val map = plan.cards.first()
+        assertEquals("map", map.first)
+        assertTrue("$map", map.second.width >= 300f && map.second.height >= 300f)
+    }
+
+    /** Under a film there are two lines of cards: all of them in sight, apart, none a sliver, whichever are minimized. */
+    @Test fun theCardsUnderAFilmAreAllInSight() {
+        for (gap in listOf(0f, 12f)) for (small in listOf(emptySet(), ids.take(3).toSet()) + ids.take(3).map { setOf(it) } + ids.take(3).map { ids.take(3).toSet() - it }) {
+            val bar = 96f + 2 * gap
+            val plan = planAround(ids.take(3), 901f, 934f, bar, gap, if (gap == 0f) 28f else 0f, small, 76f, PictureCard("map", 1.2f, 0f))
+            assertTrue("$gap $small", plan.block && !plan.scrolls)
+            assertEquals((listOf("map") + ids.take(3)).toSet(), plan.cards.map { it.first }.toSet())
+            val rects = plan.cards.map { it.second }
+            for ((id, rect) in plan.cards) {
+                assertTrue("$gap $small $id $rect", rect.left >= gap && rect.right <= 901f - gap + 0.01f && rect.bottom <= 934f - bar + 0.01f && rect.top >= 934f - plan.room.bottom.value)
+                assertTrue("$gap $small $id $rect", rect.width >= 240f && rect.height >= if (id in small) 76f else 140f)
+            }
+            rects.forEachIndexed { i, a -> rects.drop(i + 1).forEach { b -> assertTrue("$gap $small $a $b", a.right <= b.left + 0.01f || b.right <= a.left + 0.01f || a.bottom <= b.top + 0.01f || b.bottom <= a.top + 0.01f) } }
+            assertEquals("no part is left over", 934f - bar, rects.drop(1).maxOf { it.bottom }, 0.01f)
+        }
+    }
+
+    /** On a wide screen the cards are beside it: a row would take more of its height than they take of its width. */
+    @Test fun aWideScreenHasTheCardsBesideAnApp() {
+        for ((w, h) in listOf(1280f to 720f, 1024f to 600f, 800f to 480f)) assertTrue("$w x $h", around(w, h).room.right > 0.dp)
+    }
+
+    /** The one with a picture is first, keeps its shape whatever is minimized, and the others are there after it. */
+    @Test fun aPictureKeepsItsShape() {
+        val film = PictureCard("app", 16f / 9, 10f)
+        for ((w, h) in screens) for (row in listOf(false, true)) for (small in minimized) for (count in 0..ids.size) {
+            val plan = floatingPlan(ids.take(count), w, h, 96f, 0f, row, small, picture = film)
+            if (plan.cards.isEmpty()) continue
+            assertEquals(listOf("app") + ids.take(count), plan.cards.map { it.first })
+            val rect = plan.cards.first().second
+            assertEquals("$w x $h row=$row $small $count", 16f / 9, (rect.width - 20f) / (rect.height - 20f), 0.01f)
+            assertTrue("$w x $h row=$row", launchedMapFits(w.dp - plan.room.right, h.dp - plan.room.bottom))
+        }
+    }
+
     /** The map is behind the cards, never one of them. */
     @Test fun theCardsAreTheDashboardsButTheMap() {
         assertEquals(listOf(DashCard.CLOCK, DashCard.MEDIA), floatingCards(listOf(DashCard.CLOCK, DashCard.MAP, DashCard.MEDIA)))

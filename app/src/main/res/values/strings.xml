@@ -378,6 +378,12 @@
     <string name="minimize_button_corner">Arrow in the corner</string>
     <string name="minimize_button_title">Name with an arrow</string>
     <string name="minimize_button_handle">Handle</string>
+    <string name="apps_share_screen_title">Phone apps beside the map</string>
+    <string name="apps_share_screen_subtitle">A phone app, a video say, shares the screen with the map and the widgets: one is big, the other goes on small. A tap on the small one swaps them. Off: the app has the whole screen and ends when you leave it.</string>
+    <string name="app_with_map_and_cards">Show the map and widgets too</string>
+    <string name="app_whole_screen">Whole screen</string>
+    <string name="app_make_big">Make %1$s big</string>
+    <string name="app_close">Close %1$s</string>
     <string name="dash_no_events">No events</string>
     <string name="faces_page_title">Clock and custom cards</string>
     <string name="faces_section_own">Custom cards</string>

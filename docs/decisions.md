@@ -2289,6 +2289,18 @@ there are more.
   others get its height; with all of them minimized the column gets narrow and the map wider. In the
   row it's the other way round. The state is kept (`Settings.minimizedCards`). The button is a setting: an
   arrow in the corner, the card's name with an arrow, or a handle.
+- **A launched phone app can share the screen with the map** (`Settings.appsShareScreen`, off at first; a
+  button in the bar changes it while such an app is open). One of the two is big, the other goes on in a card,
+  first among the others, and a tap on it swaps them. The cards go where a 16:9 film in the app stays largest
+  (`planAround`): under it on the F-150 Lightning, where it keeps the screen's whole width, beside it on a
+  wide screen. Under it they are a block when they all fit (`blockPlan`): the picture at the full height, the
+  open cards in one or two lines beside it, the minimized ones as strips below. In one row that scrolls, a
+  card was cut at the screen's edge and a minimized one was too narrow for its words. The runtime keeps the
+  app as it does the navigation app (`CarUiState.launchedToKeep`), so it only gets another surface and another
+  size, and a film plays on: YouTube's session sees no pause in any of the changes. On its card it is laid out
+  as wide as a phone on its side and drawn smaller, only to look at: its buttons would be too small for a
+  finger. YouTube goes to its full-screen player by itself then. The driving rules are the same as when it is
+  big: parked only means that the card says so while driving.
 - **The music card has the cover on top wherever it fits** (`coverHeight`), as wide as the card, and its parts stay
   together instead of spreading over the height. YouTube's covers are 4:3 or square with a 16:9 film between
   black bars: cut to a square they lost their sides and kept the bars, so the bars go first (`withoutBars`).

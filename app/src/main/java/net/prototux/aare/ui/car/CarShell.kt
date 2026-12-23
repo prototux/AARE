@@ -38,6 +38,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Mic
@@ -151,9 +153,11 @@ fun CarShell(
     overlay: @Composable (Modifier) -> Unit = {},
     /** Insets the UI into the head unit's visible area (the codec frame minus its margins). */
     modifier: Modifier = Modifier,
+    /** The picture of a launched phone app on a card, only to look at ([CarUiState.sharesScreen]). */
+    appOnCard: @Composable (CarAppEntry, Modifier) -> Unit = { _, _ -> },
 ) = CompositionLocalProvider(LocalFlowTime provides rememberFlowTime(moving = !state.drivingRestricted)) {
     // Nothing moves by itself while driving, a theme's colors neither.
-    LayoutShell(state, actions, appContent, navMap, overlay, modifier)
+    LayoutShell(state, actions, appContent, navMap, appOnCard, overlay, modifier)
 }
 
 /** The shell of the layout chosen. */
@@ -163,13 +167,14 @@ private fun LayoutShell(
     actions: CarActions,
     appContent: @Composable (CarAppEntry, Modifier) -> Unit,
     navMap: @Composable (CarAppEntry, Modifier) -> Unit,
+    appOnCard: @Composable (CarAppEntry, Modifier) -> Unit,
     overlay: @Composable (Modifier) -> Unit,
     modifier: Modifier,
 ) {
     when (state.layout) {
         CarLayout.DOCK -> { DockShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
         CarLayout.CLASSIC -> { ClassicShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
-        CarLayout.FLOATING, CarLayout.FLOATING_ROW -> { FloatingShell(state, actions, appContent, navMap, overlay, modifier); return }
+        CarLayout.FLOATING, CarLayout.FLOATING_ROW -> { FloatingShell(state, actions, appContent, navMap, appOnCard, overlay, modifier); return }
         CarLayout.TASKBAR -> Unit
     }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
@@ -462,6 +467,14 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
         if (state.screen == CarScreen.Dashboard) RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), solid, touch, iconSize, onLongClick = pick) { actions.openLauncher() }
         else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), solid, touch, iconSize, onLongClick = pick) { actions.goHome() }
     }
+    // A phone app on screen: the map and the cards come beside it, or leave it the whole screen.
+    val hasSharing = state.secondaryAppId == null && state.app((state.screen as? CarScreen.App)?.appId)?.let(state::canShare) == true
+    val sharing: @Composable () -> Unit = {
+        if (hasSharing) {
+            if (state.sharesScreen) RailButton(Icons.Rounded.Fullscreen, stringResource(R.string.app_whole_screen), false, touch, iconSize) { actions.setSharesScreen(false) }
+            else RailButton(Icons.Rounded.SpaceDashboard, stringResource(R.string.app_with_map_and_cards), false, touch, iconSize) { actions.setSharesScreen(true) }
+        }
+    }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
     val bell = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
     // Floating, it is on a pane of glass already.
@@ -483,7 +496,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {
-                if (state.driverOnRight) { menu(); mic() } else { mic(); menu() }
+                if (state.driverOnRight) { sharing(); menu(); mic() } else { mic(); menu(); sharing() }
             } }
             // On a tight bar the weather gives up its spot first; the clock and battery stay.
             val widgets = if (tightBar) railWidgets - RailWidget.WEATHER else railWidgets
@@ -495,7 +508,8 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             if (state.driverOnRight) status() else driverEnd()
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(appGap)) {
-                    apps(if (tightBar) 0 else 2, !tighterBar, true)
+                    // On a bar as wide as the F-150 Lightning's, the sharing button takes the settings' place.
+                    apps(if (tightBar) 0 else 2, !tighterBar && !(hasSharing && area.width < 1000.dp), true)
                 }
             }
             if (state.driverOnRight) driverEnd() else status()

@@ -4,11 +4,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,7 +25,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -31,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,11 +45,19 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.OverMap
@@ -61,9 +76,10 @@ internal val LocalMapRoom = staticCompositionLocalOf<MapRoom?> { null }
 
 /**
  * The cards over the map, each with its place, in dp from the screen's corner; and the [room] they and
- * the bar take. [scrolls]: they don't all fit, so they go on past the end of that room.
+ * the bar take. [scrolls]: they don't all fit, so they go on past the end of that room. [block]: they
+ * lie in lines, one above the other, not in one row or column.
  */
-internal data class FloatingPlan(val cards: List<Pair<String, DashRect>>, val room: MapRoom, val scrolls: Boolean = false)
+internal data class FloatingPlan(val cards: List<Pair<String, DashRect>>, val room: MapRoom, val scrolls: Boolean = false, val block: Boolean = false)
 
 private const val CARD_MIN_HEIGHT = 150f
 private const val CARD_MAX_HEIGHT = 330f
@@ -79,6 +95,21 @@ private const val NARROW_MARGINS = 20f
 private const val TITLED_MIN_HEIGHT = 200f
 /** The least of the map the cards leave free, across and down: a phone app's screen fits it (see launchedMapFits). */
 private const val MAP_MIN = 340f
+/** The width of a video to its height. */
+private const val FILM = 16f / 9
+/** A row's height at most, under an app that leaves it more than the cards need. */
+private const val ROW_MOST = 340f
+/** The least of an open card in a block, where they share the width by two. */
+private const val BLOCK_CARD_WIDTH = 240f
+private const val BLOCK_CARD_HEIGHT = 140f
+/** The app on a card over the map ([CarUiState.sharingApp]): not one of the dashboard's cards, it comes and goes. */
+internal const val APP_CARD = "app"
+
+/** The card with an app's picture, or with the map while an app is big: first of them all, as wide as [ratio] times its height, with [inset] around it. */
+internal data class PictureCard(val id: String, val ratio: Float, val inset: Float) {
+    fun height(width: Float) = (width - 2 * inset) / ratio + 2 * inset
+    fun width(height: Float) = (height - 2 * inset) * ratio + 2 * inset
+}
 /** What a launched map's own buttons keep between them and the glass below, out of their [EDGE_MARGIN]. */
 private val CONTROLS_GAP = 8.dp
 
@@ -113,12 +144,17 @@ private fun lengths(ids: List<String>, room: Float, gap: Float, scrolled: Float,
  * Those in [small] are minimized, to the size of a button ([touch]) one way: in a column they are
  * strips and the others get their height, in a row they are narrow and the others get their width.
  * With all of them minimized the map gets it: the column is a narrow one, the row a low one.
+ *
+ * One with a [picture] comes before them, in a column a little wider for it. It keeps its shape and
+ * can't be minimized. [rowHeight]: of the cards in a row.
  */
-internal fun floatingPlan(ids: List<String>, w: Float, h: Float, bar: Float, gap: Float, row: Boolean, small: Set<String> = emptySet(), touch: Float = 76f): FloatingPlan {
+internal fun floatingPlan(cards: List<String>, w: Float, h: Float, bar: Float, gap: Float, row: Boolean, small: Set<String> = emptySet(), touch: Float = 76f,
+    picture: PictureCard? = null, rowHeight: Float = ROW_HEIGHT): FloatingPlan {
     val bare = FloatingPlan(emptyList(), MapRoom(0.dp, bar.dp))
+    val ids = if (picture == null) cards else listOf(picture.id) + cards
     if (ids.isEmpty()) return bare
     val folded = small.containsAll(ids)
-    val width = (w * 0.29f).coerceIn(260f, 380f)
+    val width = (w * if (picture == null) 0.29f else 0.36f).coerceIn(260f, 380f)
     if (!row && w > h - bar && w - width - 2 * gap >= MAP_MIN) {
         val height = h - bar - gap
         if (height < CARD_MIN_HEIGHT) return bare
@@ -127,22 +163,61 @@ internal fun floatingPlan(ids: List<String>, w: Float, h: Float, bar: Float, gap
         // Two or three cards don't stretch to the screen's end, but do take what a minimized one left. On
         // one pane (no gap) they do stretch: it goes down to the bar, and would end in an empty part.
         val (heights, scrolls) = lengths(ids, height, gap, SCROLLED_HEIGHT, if (gap == 0f || ids.any(::strip)) height else CARD_MAX_HEIGHT,
-            least = { if (strip(it)) touch else CARD_MIN_HEIGHT },
+            least = { if (it == picture?.id) picture.height(across) else if (strip(it)) touch else CARD_MIN_HEIGHT },
             // The music has a row of buttons on top of its text: a little taller than the others.
-            weight = { if (strip(it)) 0f else if (it == DashCard.MEDIA.id) 1.2f else 1f })
+            weight = { if (strip(it) || it == picture?.id) 0f else if (it == DashCard.MEDIA.id) 1.2f else 1f })
         var top = gap
         val cards = ids.zip(heights) { id, length -> (id to DashRect(w - gap - across, top, across, length)).also { top += length + gap } }
         return FloatingPlan(cards, bare.room.copy(right = (across + gap).dp), scrolls)
     }
-    if (h - bar - ROW_HEIGHT - gap < MAP_MIN || w - 2 * gap < STRIP_MIN_WIDTH) return bare
+    if (h - bar - rowHeight - gap < MAP_MIN || w - 2 * gap < STRIP_MIN_WIDTH) return bare
     fun tile(id: String) = !folded && id in small
-    val height = if (folded) touch else ROW_HEIGHT
+    val height = if (folded) touch else rowHeight
     val (widths, scrolls) = lengths(ids, w - 2 * gap, gap, if (folded) SCROLLED_STRIP_WIDTH else ROW_CARD_MIN_WIDTH, w,
-        least = { if (tile(it)) touch + NARROW_MARGINS else if (folded) STRIP_MIN_WIDTH else ROW_CARD_MIN_WIDTH },
-        weight = { if (tile(it)) 0f else 1f })
+        least = { if (it == picture?.id) picture.width(height) else if (tile(it)) touch + NARROW_MARGINS else if (folded) STRIP_MIN_WIDTH else ROW_CARD_MIN_WIDTH },
+        weight = { if (tile(it) || it == picture?.id) 0f else 1f })
     var left = gap
     val cards = ids.zip(widths) { id, length -> (id to DashRect(left, h - bar - height, length, height)).also { left += length + gap } }
     return FloatingPlan(cards, bare.room.copy(bottom = (bar + height + gap).dp), scrolls)
+}
+
+/**
+ * [cards] in a [height] above the bar that has room for more than one line of them: after the [picture], as
+ * high as all of it, the open ones in one line or two, and the minimized ones under them, as wide strips.
+ * Null if they don't all fit so.
+ */
+internal fun blockPlan(cards: List<String>, w: Float, h: Float, bar: Float, gap: Float, height: Float, small: Set<String>, touch: Float, picture: PictureCard?): FloatingPlan? {
+    val top = h - bar - height
+    val first = picture?.let { it.id to DashRect(gap, top, it.width(height), height) }
+    val left = (first?.second?.right ?: 0f) + gap
+    val across = w - gap - left
+    val most = ((across + gap) / (BLOCK_CARD_WIDTH + gap)).toInt()
+    if (cards.isEmpty() || most < 1) return null
+    val (strips, open) = cards.partition { it in small }
+    val folded = strips.chunked(most)
+    val lines = open.chunked(most)
+    val forStrips = if (lines.isEmpty()) (height + gap) / folded.size - gap else touch
+    val forOpen = if (lines.isEmpty()) 0f else (height + gap - folded.size * (touch + gap)) / lines.size - gap
+    if (forStrips < touch || lines.isNotEmpty() && forOpen < BLOCK_CARD_HEIGHT) return null
+    var y = top
+    val placed = (lines.map { it to forOpen } + folded.map { it to forStrips }).flatMap { (line, high) ->
+        val wide = (across + gap) / line.size - gap
+        line.mapIndexed { i, id -> id to DashRect(left + i * (wide + gap), y, wide, high) }.also { y += high + gap }
+    }
+    return FloatingPlan(listOfNotNull(first) + placed, MapRoom(0.dp, (bar + height + gap).dp), block = true)
+}
+
+/**
+ * The same around a big app: in a column or a row, whichever leaves a film in it more room. Under it,
+ * they get what a film as wide as the screen leaves, a [blockPlan] of them if they fit one. [melt] is
+ * what the app keeps clear of them.
+ */
+internal fun planAround(cards: List<String>, w: Float, h: Float, bar: Float, gap: Float, melt: Float, small: Set<String>, touch: Float, picture: PictureCard?): FloatingPlan {
+    fun film(plan: FloatingPlan) = minOf(w - plan.room.right.value, (h - plan.room.bottom.value - melt) * FILM)
+    val under = (h - bar - gap - melt - w / FILM).coerceIn(ROW_HEIGHT, ROW_MOST)
+    val row = floatingPlan(cards, w, h, bar, gap, true, small, touch, picture, under)
+    val plans = listOf(if (row.cards.isEmpty()) row else blockPlan(cards, w, h, bar, gap, under, small, touch, picture) ?: row, floatingPlan(cards, w, h, bar, gap, false, small, touch, picture))
+    return plans.filter { it.cards.isNotEmpty() }.maxByOrNull(::film) ?: plans.first()
 }
 
 /** The cards over the map: the dashboard's but the map, which is behind them. */
@@ -159,6 +234,8 @@ internal fun FloatingShell(
     actions: CarActions,
     appContent: @Composable (CarAppEntry, Modifier) -> Unit,
     navMap: @Composable (CarAppEntry, Modifier) -> Unit,
+    /** A launched app's picture on a card, only to look at. */
+    appOnCard: @Composable (CarAppEntry, Modifier) -> Unit,
     overlay: @Composable (Modifier) -> Unit,
     /** Insets the UI into the head unit's visible area (the codec frame minus its margins). */
     modifier: Modifier = Modifier,
@@ -172,12 +249,12 @@ internal fun FloatingShell(
             val area = DpSize(maxWidth, maxHeight)
             ContentArea(state, actions,
                 appContent = { app, m ->
-                    if (app.kind == CarAppKind.STANDALONE && app.isNavigation && state.secondaryAppId == null) {
-                        BehindGlass(glass, MapRoom(0.dp, bar), app, m) { appContent(app, Modifier.fillMaxSize()) }
-                    } else appContent(app, m.padding(bottom = bar))
+                    if (app.kind != CarAppKind.STANDALONE || state.secondaryAppId != null) appContent(app, m.padding(bottom = bar))
+                    else if (app.isNavigation) BehindGlass(glass, MapRoom(0.dp, bar), app, m) { appContent(app, Modifier.fillMaxSize()) }
+                    else FloatingApp(app, state, actions, appContent, navMap, appOnCard, glass, bar, m)
                 },
                 navMap, Modifier.fillMaxSize(), pageBottom = bar,
-                home = { m -> FloatingHome(state, actions, navMap, glass, bar, m) })
+                home = { m -> FloatingHome(state, actions, navMap, appOnCard, glass, bar, m) })
             CompositionLocalProvider(LocalGlass provides glass) {
                 val covered = if (!glass.shown) 0.dp else if (glass.room.right > 0.dp) glass.room.right else if (glass.room.bottom > bar) maxWidth else 0.dp
                 Box(Modifier.align(Alignment.BottomCenter).padding(gap).fillMaxWidth().blocksTouch()
@@ -213,6 +290,96 @@ private fun BehindGlass(glass: Glass, room: MapRoom, app: CarAppEntry?, modifier
     }
 }
 
+/**
+ * Any other launched phone app: with the screen to itself, or with the map and the cards around it
+ * ([CarUiState.sharesScreen]). One picture in both, so that a film goes on while that changes.
+ *
+ * Unlike a map it ends before the glass melts into it: a player has its buttons along that edge.
+ */
+@Composable
+private fun FloatingApp(
+    app: CarAppEntry,
+    state: CarUiState,
+    actions: CarActions,
+    appContent: @Composable (CarAppEntry, Modifier) -> Unit,
+    navMap: @Composable (CarAppEntry, Modifier) -> Unit,
+    appOnCard: @Composable (CarAppEntry, Modifier) -> Unit,
+    glass: Glass,
+    bar: Dp,
+    modifier: Modifier,
+) = BoxWithConstraints(modifier) {
+    val onePane = LocalCarTheme.current.onePane
+    val melt = if (onePane) MELT_OUT else 0.dp
+    val nav = state.app(state.activeNavAppId)
+    val ids = dashboardCards(state)
+    val plan = if (!state.sharesScreen) FloatingPlan(emptyList(), MapRoom(0.dp, bar))
+        else planAround(ids, maxWidth.value, maxHeight.value, bar.value, LocalCarDimens.current.gutter.value, melt.value, state.minimizedCards, LocalCarDimens.current.touchTarget.value,
+            nav?.let { PictureCard(DashCard.MAP.id, MAP_RATIO, pictureInset()) })
+    val shares = plan.cards.isNotEmpty()
+    val beside = if (plan.room.right > 0.dp) plan.room.right + melt else 0.dp
+    val below = if (shares) plan.room.bottom + melt else bar
+    if (shares) {
+        val owner = Glass.Owner()
+        DisposableEffect(glass, owner, plan.room) { glass.show(owner, readable = true, plan.room); onDispose { glass.hide(owner) } }
+    }
+    Box(Modifier.fillMaxSize().then(if (shares) Modifier.glassSource(glass, beside, below, reflected = true) else Modifier).padding(end = beside, bottom = below)) {
+        appContent(app, Modifier.fillMaxSize())
+    }
+    if (shares) CompositionLocalProvider(LocalGlass provides glass, LocalDashFit provides true) {
+        CardsOnGlass(state, actions, navMap, plan, bar) { m ->
+            if (nav == null) return@CardsOnGlass
+            // A hosted navigation app draws a small map of its own; a phone app is shown as it is.
+            val launched = nav.kind == CarAppKind.STANDALONE
+            PictureOnCard(nav.label, m, onOpen = actions::goHome) { inner ->
+                if (launched && state.launchedMapOnDashboard) appOnCard(nav, inner) else NavCard(state, actions, navMap, inner)
+            }
+        }
+    }
+}
+
+/** The map on a card is nearly square: a road ahead needs the height. */
+private const val MAP_RATIO = 1.2f
+
+/** On the one pane a picture has some of the glass around it; elsewhere it fills its card. */
+@Composable
+private fun pictureInset(): Float = if (LocalCarTheme.current.onePane) 10f else 0f
+
+/** The ids of the dashboard's cards with something to show now, but the map. */
+@Composable
+private fun dashboardCards(state: CarUiState): List<String> {
+    val hasContent = rememberDashContent(state)
+    // The calendar shows the date on a free day too.
+    return floatingCards(state.dashboardCards).map { it.id }.filter { it == DashCard.CALENDAR.id || hasContent(it) }
+}
+
+/**
+ * The card with an app's picture ([content]). A press anywhere on it makes it big ([onOpen]); one with
+ * [onClose] has a button to end the app and an icon for "make big"; a map has buttons of its own in the corners.
+ */
+@Composable
+private fun PictureOnCard(label: String, modifier: Modifier, onOpen: () -> Unit, onClose: (() -> Unit)? = null, content: @Composable (Modifier) -> Unit) {
+    val inset = pictureInset().dp
+    val shape = RoundedCornerShape(if (inset > 0.dp) 8.dp else LocalCarDimens.current.cardRadius)
+    val open = stringResource(R.string.app_make_big, label)
+    Box(modifier.padding(inset).clip(shape)) {
+        content(Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().carClickable(shape, card = true, onClick = onOpen).semantics { contentDescription = open })
+        if (onClose != null) {
+            PictureButton(Icons.Rounded.Fullscreen, null, Modifier.align(Alignment.BottomEnd))
+            PictureButton(Icons.Rounded.Close, stringResource(R.string.app_close, label),
+                Modifier.align(Alignment.TopEnd).size(LocalCarDimens.current.touchTarget).carClickable(CircleShape, onClick = onClose), Alignment.TopEnd)
+        }
+    }
+}
+
+/** An icon on a dark disc, to be seen on any picture. */
+@Composable
+private fun PictureButton(icon: ImageVector, label: String?, modifier: Modifier, alignment: Alignment = Alignment.Center) = Box(modifier, contentAlignment = alignment) {
+    Box(Modifier.padding(8.dp).size(36.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+        ButtonIcon(icon, label, Color.White, Modifier.size(22.dp))
+    }
+}
+
 /** A finger here is not for the map under it, also where there is no button. */
 private fun Modifier.blocksTouch(): Modifier = pointerInput(Unit) { }
 
@@ -221,18 +388,15 @@ private fun FloatingHome(
     state: CarUiState,
     actions: CarActions,
     navMap: @Composable (CarAppEntry, Modifier) -> Unit,
+    appOnCard: @Composable (CarAppEntry, Modifier) -> Unit,
     glass: Glass,
     bar: Dp,
     modifier: Modifier,
 ) = BoxWithConstraints(modifier) {
     val gap = LocalCarDimens.current.gutter
-    val hasContent = rememberDashContent(state)
-    // The calendar shows the date on a free day too.
-    val ids = floatingCards(state.dashboardCards).map { it.id }.filter { it == DashCard.CALENDAR.id || hasContent(it) }
-    // In a column on the right or above the bar: which way a card folds.
-    val plan = floatingPlan(ids, maxWidth.value, maxHeight.value, bar.value, gap.value, state.layout == CarLayout.FLOATING_ROW,
-        state.minimizedCards, LocalCarDimens.current.touchTarget.value)
-    val row = plan.room.right == 0.dp
+    val app = state.sharingApp
+    val plan = floatingPlan(dashboardCards(state), maxWidth.value, maxHeight.value, bar.value, gap.value, state.layout == CarLayout.FLOATING_ROW,
+        state.minimizedCards, LocalCarDimens.current.touchTarget.value, app?.let { PictureCard(APP_CARD, FILM, pictureInset()) })
     val nav = state.app(state.activeNavAppId)
     val map = nav?.takeIf { navShowsMap(state, it, maxWidth, maxHeight) }
     BehindGlass(glass, plan.room, map, Modifier.fillMaxSize()) {
@@ -245,17 +409,54 @@ private fun FloatingHome(
     CompositionLocalProvider(LocalGlass provides glass, LocalDashFit provides true) {
         // No map to show: the directions, or where to pick a navigation app, on a card in the free part.
         if (map == null) Box(Modifier.fillMaxSize().padding(start = gap, top = gap, end = plan.room.right + gap, bottom = plan.room.bottom).pane()) { NavCard(state, actions, navMap, Modifier.fillMaxSize()) }
-        // The cards' whole part of the screen, and on under the bar: it stays while they scroll over it.
-        if (plan.cards.isNotEmpty()) Box(if (row) Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(gliding(plan.room.bottom.value)).pane(melts = Melts.TOP, under = bar)
-            else Modifier.align(Alignment.TopEnd).width(gliding(plan.room.right.value)).fillMaxHeight().pane(melts = Melts.SIDE, under = bar))
-        FloatingCards(state, actions, navMap, plan, row, Modifier.align(if (row) Alignment.BottomStart else Alignment.TopEnd).padding(bottom = bar))
+        CardsOnGlass(state, actions, navMap, plan, bar) { m ->
+            if (app != null) PictureOnCard(app.label, m, onOpen = { actions.openApp(app) }, onClose = actions::closeSharingApp) { appOnCard(app, it) }
+        }
+    }
+}
+
+/** The cards of [plan], and the glass under them where that is one pane. [picture] draws the one with a [PictureCard]. */
+@Composable
+private fun BoxScope.CardsOnGlass(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, bar: Dp, picture: @Composable (Modifier) -> Unit) {
+    // In a column on the right or above the bar: which way a card folds.
+    val row = plan.room.right == 0.dp
+    // The cards' whole part of the screen, and on under the bar: it stays while they scroll over it.
+    if (plan.cards.isNotEmpty()) Box(if (row) Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(gliding(plan.room.bottom.value)).pane(melts = Melts.TOP, under = bar)
+        else Modifier.align(Alignment.TopEnd).width(gliding(plan.room.right.value)).fillMaxHeight().pane(melts = Melts.SIDE, under = bar))
+    if (plan.block) BlockOfCards(state, actions, navMap, plan, picture)
+    else FloatingCards(state, actions, navMap, plan, row, picture, Modifier.align(if (row) Alignment.BottomStart else Alignment.TopEnd).padding(bottom = bar))
+}
+
+/** The cards of a [FloatingPlan.block], each in its place, which it glides to when others fold or open. */
+@Composable
+private fun BlockOfCards(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, picture: @Composable (Modifier) -> Unit) {
+    for ((id, rect) in plan.cards) key(id) {
+        val (left, top) = gliding(rect.left) to gliding(rect.top)
+        FloatingCard(id, rect, state, actions, navMap, row = true, picture, Modifier.padding(start = left, top = top).size(gliding(rect.width), gliding(rect.height)))
+    }
+}
+
+/** Card [id], open or minimized, or the one with a [picture]. [row]: it folds down, towards the bar, not to the side. [onOpened]: a minimized one was opened. */
+@Composable
+private fun FloatingCard(id: String, rect: DashRect, state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, row: Boolean,
+    picture: @Composable (Modifier) -> Unit, modifier: Modifier, onOpened: () -> Unit = {}) {
+    if (id == APP_CARD || id == DashCard.MAP.id) { Box(modifier.blocksTouch()) { picture(Modifier.fillMaxSize()) }; return }
+    val small = id in state.minimizedCards
+    fun fold() { actions.setCardMinimized(id, !small); if (small) onOpened() }
+    Box(modifier.blocksTouch().swipesAway(row, expand = small, ::fold)) {
+        AnimatedContent(small, Modifier.fillMaxSize(), transitionSpec = { fadeThrough() }, label = "fold") { folded ->
+            if (folded) MinimizedCard(id, state, actions, row, Modifier.fillMaxSize(), ::fold)
+            else CompositionLocalProvider(LocalCardControl provides cardControl(id, state.minimizeButton, row, rect.height, ::fold)) {
+                DashSlot(id, primaryMap = false, state, actions, navMap, Modifier.fillMaxSize(), compact = false)
+            }
+        }
     }
 }
 
 /** The cards of [plan] in their [row] or column, which scrolls when there are more than fit. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FloatingCards(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, row: Boolean, modifier: Modifier) {
+private fun FloatingCards(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, row: Boolean, picture: @Composable (Modifier) -> Unit, modifier: Modifier) {
     val gap = LocalCarDimens.current.gutter
     val list = rememberLazyListState()
     val across = plan.cards.firstOrNull()?.second?.let { gliding(if (row) it.height else it.width) } ?: return
@@ -278,17 +479,8 @@ private fun FloatingCards(state: CarUiState, actions: CarActions, navMap: @Compo
     }
     val cards = if (LocalCarTheme.current.onePane && plan.scrolls) modifier.fadesOut(list, row) else modifier
     val card: @Composable (String, DashRect, Modifier) -> Unit = { id, rect, modifier ->
-        val small = id in state.minimizedCards
         val length = gliding(if (row) rect.width else rect.height)
-        fun fold() { actions.setCardMinimized(id, !small); opened = id.takeIf { small } }
-        Box(modifier.size(if (row) length else across, if (row) across else length).blocksTouch().swipesAway(row, expand = small, ::fold)) {
-            AnimatedContent(small, Modifier.fillMaxSize(), transitionSpec = { fadeThrough() }, label = "fold") { folded ->
-                if (folded) MinimizedCard(id, state, actions, row, Modifier.fillMaxSize(), ::fold)
-                else CompositionLocalProvider(LocalCardControl provides cardControl(id, state.minimizeButton, row, rect.height, ::fold)) {
-                    DashSlot(id, primaryMap = false, state, actions, navMap, Modifier.fillMaxSize(), compact = false)
-                }
-            }
-        }
+        FloatingCard(id, rect, state, actions, navMap, row, picture, modifier.size(if (row) length else across, if (row) across else length)) { opened = id }
     }
     // A knob brings some of the next card into sight too: only what is there can take its focus.
     CompositionLocalProvider(LocalBringIntoViewSpec provides PeekingAhead) {

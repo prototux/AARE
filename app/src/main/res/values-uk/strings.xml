@@ -138,6 +138,12 @@
     <string name="minimize_button_corner">Стрілка в кутку</string>
     <string name="minimize_button_title">Назва зі стрілкою</string>
     <string name="minimize_button_handle">Смужка</string>
+    <string name="apps_share_screen_title">Застосунки телефону поруч із картою</string>
+    <string name="apps_share_screen_subtitle">Застосунок телефону, наприклад із відео, ділить екран із картою та віджетами: щось одне велике, інше триває в малому вигляді. Дотик до малого міняє їх місцями. Вимкнено: застосунок має весь екран і закривається, коли ви з нього виходите.</string>
+    <string name="app_with_map_and_cards">Показати також карту й віджети</string>
+    <string name="app_whole_screen">На весь екран</string>
+    <string name="app_make_big">Збільшити %1$s</string>
+    <string name="app_close">Закрити %1$s</string>
     <string name="dash_no_events">Немає подій</string>
     <string name="faces_page_title">Годинник і власні картки</string>
     <string name="faces_section_own">Власні картки</string>

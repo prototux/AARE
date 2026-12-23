@@ -115,9 +115,12 @@ internal fun rememberGlass(): Glass {
  * bar float: its outermost [STRIP_SOURCE], mirrored and drawn out, goes on there, so that it seems to
  * run on under them. Only that much of it, as a launched app keeps its buttons out of its margin: a
  * mirror image of the whole showed them in the gaps, like buttons hidden under the cards.
+ *
+ * Any other app has no such margin: a player's line along its edge would be drawn out to a broad band.
+ * That one is [reflected] as it is.
  */
 @Composable
-internal fun Modifier.glassSource(glass: Glass, beside: Dp, below: Dp): Modifier {
+internal fun Modifier.glassSource(glass: Glass, beside: Dp, below: Dp, reflected: Boolean = false): Modifier {
     val clear = glassLook()?.clear
     val radius = with(LocalDensity.current) { (if (clear != null) CLEAR_BLUR else GLASS_BLUR).toPx() } / GLASS_SCALE
     val blur = remember(radius) { blurEffect(radius) }
@@ -126,11 +129,11 @@ internal fun Modifier.glassSource(glass: Glass, beside: Dp, below: Dp): Modifier
         // Over the picture's last row, which may be half a pixel.
         val right = if (beside > 0.dp) floor(size.width - beside.toPx()) - 1f else size.width
         val bottom = if (below > 0.dp) floor(size.height - below.toPx()) - 1f else size.height
-        val source = STRIP_SOURCE.toPx()
+        val (acrossBy, downBy) = if (reflected) 1f to 1f else size.width / STRIP_SOURCE.toPx() to size.height / STRIP_SOURCE.toPx()
         glass.map.record { this@drawWithContent.drawContent() }
         fun DrawScope.drawnOutSideways() {
             clipRect(right = right, bottom = bottom) { drawLayer(glass.map) }
-            if (right < size.width) clipRect(left = right, bottom = bottom) { scale(-(size.width / source), 1f, Offset(right, 0f)) { drawLayer(glass.map) } }
+            if (right < size.width) clipRect(left = right, bottom = bottom) { scale(-acrossBy, 1f, Offset(right, 0f)) { drawLayer(glass.map) } }
         }
         val whole = size
         val small = IntSize(ceil(size.width / GLASS_SCALE).toInt(), ceil(size.height / GLASS_SCALE).toInt())
@@ -140,7 +143,7 @@ internal fun Modifier.glassSource(glass: Glass, beside: Dp, below: Dp): Modifier
             scale(size.width / whole.width, size.height / whole.height, Offset.Zero) {
                 inset(0f, 0f, size.width - whole.width, size.height - whole.height) {
                     drawnOutSideways()
-                    if (bottom < size.height) clipRect(top = bottom) { scale(1f, -(size.height / source), Offset(0f, bottom)) { drawnOutSideways() } }
+                    if (bottom < size.height) clipRect(top = bottom) { scale(1f, -downBy, Offset(0f, bottom)) { drawnOutSideways() } }
                 }
             }
         }
@@ -227,7 +230,7 @@ internal fun Modifier.glass(shape: Shape, bar: Boolean = false): Modifier = if (
 internal enum class Melts { SIDE, TOP }
 
 /** Thin still where a launched app's buttons are ([EDGE_MARGIN]). */
-private val MELT_OUT = 28.dp
+internal val MELT_OUT = 28.dp
 
 /** From nothing to all of it, slow at both ends, slower at the first: neither shows where it begins. */
 private val MELT = (0..10).map { val t = it / 10f; t to Color.Black.copy(alpha = (t * t * (3 - 2 * t)).pow(1.3f)) }.toTypedArray()

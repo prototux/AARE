@@ -350,6 +350,11 @@ class Settings(context: Context) {
         get() = prefs.getString("dashboard_minimized", null)?.split(',')?.filterTo(LinkedHashSet()) { it.isNotBlank() }.orEmpty()
         set(v) = prefs.edit { putString("dashboard_minimized", v.joinToString(",")) }
 
+    /** With cards over the map, a phone app shares the screen with both: big, or on a card itself. */
+    var appsShareScreen: Boolean
+        get() = prefs.getBoolean("apps_share_screen", false)
+        set(v) = prefs.edit { putBoolean("apps_share_screen", v) }
+
     /** How those cards show that they can be minimized, an id from `MinimizeButton`. */
     var minimizeButton: String
         get() = MinimizeButton.byId(prefs.getString("minimize_button", null)).id

@@ -116,12 +116,27 @@ class CarUiState {
     /** The dashboard may show a launched phone app's own map (the car's screen, not the phone's preview of it). */
     var launchedMapOnDashboard by mutableStateOf(false)
     /**
-     * The launched navigation apps to keep running, by package: the car's navigation app, whatever
-     * is on screen, and one on screen that isn't it.
+     * A launched phone app that isn't for navigation shares the screen with the map and the cards: one of
+     * the app and the map is big, the other on a card. In the layouts with cards over the map (a setting).
      */
-    val launchedNavigation: Set<String>
-        get() = setOf(activeNavAppId, (screen as? CarScreen.App)?.appId, secondaryAppId)
-            .mapNotNull { app(it) }.filter { it.kind == CarAppKind.STANDALONE && it.isNavigation }.mapTo(HashSet()) { it.packageName }
+    var sharesScreen by mutableStateOf(false)
+    /** The app that shares it, the one opened last: while it isn't big it goes on, on a card over the map. */
+    var sharingAppId by mutableStateOf<String?>(null)
+    val sharingApp: CarAppEntry? get() = if (sharesScreen) app(sharingAppId)?.takeIf(::canShare) else null
+
+    /** [app] can share the screen with the map: any phone app but the map's own, in a layout with cards over it. */
+    fun canShare(app: CarAppEntry): Boolean = layout.floats && app.kind == CarAppKind.STANDALONE && !app.isNavigation
+
+    /**
+     * The launched phone apps to keep running, by package: the car's navigation app and one that
+     * shares the screen with it, whatever is on screen, and those on screen.
+     */
+    val launchedToKeep: Set<String>
+        get() = setOf(activeNavAppId, (screen as? CarScreen.App)?.appId, secondaryAppId, sharingApp?.id)
+            .mapNotNull { app(it) }.filter(::keeps).mapTo(HashSet()) { it.packageName }
+
+    /** The runtime keeps [app], rather than its one screen: it is shown big and on a card in turns. */
+    fun keeps(app: CarAppEntry): Boolean = app.kind == CarAppKind.STANDALONE && (app.isNavigation || canShare(app))
     /** The media app the dashboard's media card controls. */
     var activeMediaAppId by mutableStateOf<String?>(null)
     val notices = mutableStateListOf<CarNotice>()
@@ -350,6 +365,10 @@ interface CarActions {
     fun switchDashLayout(layoutId: String?) {}
     /** Folds card [id] over the map to its small form, or back. */
     fun setCardMinimized(id: String, minimized: Boolean) {}
+    /** Phone apps share the screen with the map and the cards ([CarUiState.sharesScreen]), or have it to themselves. */
+    fun setSharesScreen(on: Boolean) {}
+    /** Ends the app on the card over the map. */
+    fun closeSharingApp() {}
     /** Play this track of [CarUiState.mediaQueue]. */
     fun mediaSkipTo(track: QueueTrack) {}
     /** Opens [app] (the music player) with the full-screen visualizer over it, where that's allowed; else just the player. */

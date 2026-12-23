@@ -114,6 +114,7 @@ import net.prototux.aare.ui.car.MediaVideoScreen
 import net.prototux.aare.ui.car.PhoneScreen
 import net.prototux.aare.ui.car.StandaloneAppScreen
 import net.prototux.aare.ui.car.StandaloneMapCard
+import net.prototux.aare.ui.car.StandaloneOnCard
 import net.prototux.aare.ui.car.backClosesPane
 import net.prototux.aare.ui.car.canOpenBeside
 import net.prototux.aare.ui.car.leftAlone
@@ -483,6 +484,12 @@ class CarRuntime(
         ui.dashboardCards = DashCard.parse(settings.dashboardCards)
         ui.minimizedCards = settings.minimizedCards
         ui.minimizeButton = MinimizeButton.byId(settings.minimizeButton)
+        val shares = settings.appsShareScreen && ui.layout.floats
+        if (shares != ui.sharesScreen) {
+            ui.sharesScreen = shares
+            // The app on screen now, but none from earlier: that one has ended.
+            ui.sharingAppId = ui.app((ui.screen as? CarScreen.App)?.appId)?.takeIf { shares && ui.canShare(it) }?.id
+        }
         ui.dashboardMapBig = settings.dashboardMapBig
         ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboardLayouts)
         ui.dashboardCustom = settings.dashboardCustom
@@ -559,7 +566,7 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "style_one_pane", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_minimized", "minimize_button", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
+            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "style_one_pane", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_minimized", "minimize_button", "apps_share_screen", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
@@ -619,10 +626,11 @@ class CarRuntime(
         }
         // Not in the phone's preview: the car session, if any, has the app on its own display.
         ui.launchedMapOnDashboard = primary
-        // A launched navigation app that is no longer the car's, nor on screen, gives up its display.
+        // A launched navigation app that is no longer the car's, nor on screen, gives up its display;
+        // so does any other that is on no card either.
         scope.launch {
-            snapshotFlow { ui.launchedNavigation }.collect { keep ->
-                (launchedNavigation.keys - keep).forEach { launchedNavigation.remove(it)?.release() }
+            snapshotFlow { ui.launchedToKeep }.collect { keep ->
+                (launchedApps.keys - keep).forEach { launchedApps.remove(it)?.release() }
             }
         }
         scope.launch { watchDashboardInfo() }
@@ -674,8 +682,8 @@ class CarRuntime(
         finished.clear()
         clusterConnections.values.forEach { it.release() }
         clusterConnections.clear()
-        launchedNavigation.values.forEach { it.release() }
-        launchedNavigation.clear()
+        launchedApps.values.forEach { it.release() }
+        launchedApps.clear()
         if (ownsMedia) media.release()
     }
 
@@ -903,13 +911,13 @@ class CarRuntime(
     val standaloneViews = mutableStateMapOf<String, String>()
 
     /**
-     * The launched navigation apps running, by package, whether or not their map is on screen: the
-     * dashboard's card and the full screen show the same one. Main thread.
+     * The launched apps running that are shown in more than one place, by package, whether or not they
+     * are on screen: a card and the full screen show the same one. Main thread.
      */
-    private val launchedNavigation = HashMap<String, LaunchedApp>()
+    private val launchedApps = HashMap<String, LaunchedApp>()
 
-    /** [packageName]'s running app, made by the first screen to show it. See [CarUiState.launchedNavigation] for how long it lasts. */
-    private fun launchedNavigation(packageName: String): LaunchedApp = launchedNavigation.getOrPut(packageName) {
+    /** [packageName]'s running app, made by the first screen to show it. See [CarUiState.launchedToKeep] for how long it lasts. */
+    private fun launchedApp(packageName: String): LaunchedApp = launchedApps.getOrPut(packageName) {
         LaunchedApp.open(context, AppLauncher.appKey(packageName), packageName, ::noticeDestinationNotOpened)
     }
 
@@ -1089,7 +1097,7 @@ class CarRuntime(
             CarAppKind.STANDALONE -> if (app.isNavigation) {
                 ui.activeNavAppId = app.id
                 settings.lastNavApp = app.packageName
-            }
+            } else if (ui.sharesScreen) ui.sharingAppId = app.id
             else -> connection(app.id)?.connect()
         }
     }
@@ -1098,8 +1106,10 @@ class CarRuntime(
         override fun openApp(app: CarAppEntry) {
             // No screen of its own and not a recent app: the projection stays as it is until the car takes focus.
             if (app.kind == CarAppKind.EXIT) { exitToCar?.invoke(); return }
+            // From the app that shares the screen with the map, first to the map with that app on a card.
+            val changesPlaces = app.isNavigationLike() && ui.secondaryAppId == null && ui.sharingApp?.let { ui.screen == CarScreen.App(it.id) } == true
             start(app)
-            showApp(app.id)
+            if (changesPlaces) goHome() else showApp(app.id)
             ui.recentAppIds.remove(app.id)
             ui.recentAppIds.add(0, app.id)
             while (ui.recentAppIds.size > 6) ui.recentAppIds.removeAt(ui.recentAppIds.lastIndex)
@@ -1136,6 +1146,11 @@ class CarRuntime(
             settings.minimizedCards = if (minimized) settings.minimizedCards + id else settings.minimizedCards - id
             ui.minimizedCards = settings.minimizedCards
         }
+        override fun setSharesScreen(on: Boolean) {
+            settings.appsShareScreen = on
+            applyScreenSettings()
+        }
+        override fun closeSharingApp() { ui.sharingAppId = null }
         override fun switchDashLayout(layoutId: String?) {
             val key = ui.headUnitKey ?: return
             val store = ui.dashLayouts.selectLayout(key, layoutId)
@@ -1437,7 +1452,9 @@ class CarRuntime(
                                 // Parked only also means its sound stops: see playbackGuard.
                                 StandaloneAppScreen(this, shown != StandaloneDisplay.SHOWN, app.packageName, mod,
                                     audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
-                                    kept = if (app.isNavigation) launchedNavigation(app.packageName) else null)
+                                    // Back from its card, or from a drive, it goes on where it was.
+                                    resumeAfterDrive = app.isNavigation || ui.sharesScreen,
+                                    kept = if (ui.keeps(app)) launchedApp(app.packageName) else null, navigation = app.isNavigation)
                             }
                             CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
                             CarAppKind.CAR_DATA -> CarDataScreen(mod)
@@ -1460,12 +1477,16 @@ class CarRuntime(
                     navMap = { app, mod ->
                         val info = carApps[app.id]
                         if (app.kind == CarAppKind.STANDALONE) {
-                            StandaloneMapCard(this, launchedNavigation(app.packageName), app.packageName, mod) { actions.openApp(app) }
+                            StandaloneMapCard(this, launchedApp(app.packageName), app.packageName, mod) { actions.openApp(app) }
                         } else if (info != null && !AppQuirks.dashboardNavigationSupported(info.packageName, info.versionCode)) {
                             CarAppLauncherCard(info, mod) { actions.openApp(app) }
                         } else {
                             shownConnection(app.id)?.let { CarAppScreen(it, this, mod, compact = true, onOpen = { actions.openApp(app) }) }
                         }
+                    },
+                    appOnCard = { app, mod ->
+                        StandaloneOnCard(this, launchedApp(app.packageName), app.packageName, app.isNavigation,
+                            standaloneDisplay(settings.standaloneDrivingRules[app.packageName], ui.drivingRestricted, app.isNavigation), mod)
                     },
                     // The assistant bar can sit over a navigation app's map: solid in a glass theme.
                     overlay = { mod ->

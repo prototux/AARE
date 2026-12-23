@@ -179,6 +179,7 @@ import net.prototux.aare.setup.ShizukuSetup
 import net.prototux.aare.setup.ShizukuSetupClient
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.HandshakeChoice
+import net.prototux.aare.ui.car.CarLayout
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
 import net.prototux.aare.ui.car.rotateOptions
@@ -1120,6 +1121,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var darkBar by remember { mutableStateOf(settings.darkBar) }
     var hideBar by remember { mutableStateOf(settings.hideBar) }
     var splitScreen by remember { mutableStateOf(settings.splitScreen) }
+    var shareScreen by remember { mutableStateOf(settings.appsShareScreen) }
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
     var textSize by remember { mutableStateOf(settings.carTextSize) }
     var controlSize by remember { mutableStateOf(settings.carControlSize) }
@@ -1193,6 +1195,9 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }
             Toggle(stringResource(R.string.setup_toggle_split_screen_title), stringResource(R.string.setup_toggle_split_screen_subtitle), splitScreen) {
                 splitScreen = it; settings.splitScreen = it
+            }
+            if (CarLayout.byId(layoutId).floats) Toggle(stringResource(R.string.apps_share_screen_title), stringResource(R.string.apps_share_screen_subtitle), shareScreen) {
+                shareScreen = it; settings.appsShareScreen = it
             }
             Spacer(Modifier.height(12.dp))
             RailWidgetsEditor(railWidgets, 48.dp) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
