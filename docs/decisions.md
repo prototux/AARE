@@ -2269,8 +2269,16 @@ there are more.
   - A virtual display refreshes like the phone's own screen. With that on at 120 Hz, AARE drew and sent the car 110
     to 124 frames a second, and so half of the bits with each. With the phone's screen off, which it was in earlier
     measurements, it had been 60 all along. Now the car screen's UI has its own clock (`CarFrameClock`) that
-    skips every other beat of a fast screen, and moves in the frames in which an app's map is drawn anyway; that
-    app's display is asked for 60 (`createAppDisplay`, Android 14 and later); and the encoder drops what is more.
+    skips every other beat of a fast screen; an app's new picture waits for the next of its frames, 8 ms at most
+    (`AppPictureView`); that app's display is asked for 60 (`createAppDisplay`, Android 14 and later); and the encoder
+    drops what is much more.
+  - With a video playing, 47 to 58 of the 60 arrived, for three reasons. Once frames have queued up in a busy phone,
+    Android 16 and later sets the time that frames come with one beat back, for as long as anything moves: against
+    the time of the last drawing two beats looked like one, and the UI waited for a third. Pictures of the video
+    came right after a frame of the UI, and of two so close the encoder drops one. And its limit was 60, while half of a
+    phone's 120.1 Hz is a little more: for seconds at a time it dropped up to 15 good frames of 60 (`ENCODER_MAX_FPS`).
+    Now 59 to 62 arrive in each second, with the video beside the map, on the whole screen and on a card; fewer only
+    where the phone itself skips beats (52 in the worst second, its own screen being mirrored to a computer too).
   - Asking for 60 for the car's own display too lost frames: the system takes those of a slower display only on
     every other beat of its own, and with a UI drawn on the ones between, 47 to 51 of 60 arrived.
   - Grain on the glass, there to make it look frosted, is new in every frame that moves for the encoder: beside the

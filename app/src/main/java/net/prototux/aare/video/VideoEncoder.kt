@@ -113,7 +113,7 @@ class VideoEncoder(
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             // More can come where the phone's screen refreshes faster (a hosted app's map, a finger dragging), and would take the others' bits.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && MediaFormat.KEY_MAX_FPS_TO_ENCODER !in dropped) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, CAR_FPS.toFloat())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && MediaFormat.KEY_MAX_FPS_TO_ENCODER !in dropped) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, ENCODER_MAX_FPS)
             // Long GOP: the transport is reliable, and we ask for key frames when they're needed.
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             kind.profile?.let { int(MediaFormat.KEY_PROFILE, it) }
