@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Temperatura exterior</string>
     <string name="rail_widget_battery">Batería del teléfono</string>
     <string name="rail_widget_weather">Tiempo</string>
+    <string name="rail_buttons_title">Botones de la esquina</string>
+    <string name="rail_buttons_hint">En el extremo de la barra (o la barra de tareas) más cercano al conductor; el primero, en la esquina. Apps/Inicio siempre está. El botón de distribución sale cuando hayas guardado una distribución del panel.</string>
+    <string name="rail_button_layouts">Distribución del panel</string>
     <string name="setup_choice_wallpaper">Fondo de pantalla</string>
     <string name="setup_wallpaper_none">Ninguno</string>
     <string name="setup_wallpaper_photo">Foto</string>

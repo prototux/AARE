@@ -188,6 +188,8 @@ class CarUiState {
     var barRevealed by mutableStateOf(false)
     /** The rail's status widgets, in order (a setting). */
     var railWidgets by mutableStateOf(RailWidget.DEFAULT)
+    /** The buttons at the driver's end of the rail, the one in the corner first (a setting). */
+    var railButtons by mutableStateOf(RailEndButton.DEFAULT)
     /** The rail's chosen apps, in order (a setting; empty = the rail's built-in set). */
     var railApps by mutableStateOf<List<String>>(emptyList())
     /** A narrower rail: smaller icons, tighter spacing (a setting). */

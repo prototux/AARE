@@ -847,6 +847,11 @@ class Settings(context: Context) {
         get() = prefs.getString("rail_widgets", null)?.split(',')?.filter { it.isNotBlank() } ?: listOf("clock", "battery", "weather")
         set(v) = prefs.edit { putString("rail_widgets", v.joinToString(",")) }
 
+    /** The buttons at the driver's end of the rail, the one in the corner first: ids from `RailEndButton` (ui.car). */
+    var railButtons: List<String>
+        get() = prefs.getString("rail_buttons", null)?.split(',')?.filter { it.isNotBlank() } ?: listOf("mic", "apps")
+        set(v) = prefs.edit { putString("rail_buttons", v.joinToString(",")) }
+
     /** The car launcher's order: app keys (package names, or the built-in apps' ids), first first. */
     var appOrder: List<String>
         get() = prefs.getString("app_order", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()

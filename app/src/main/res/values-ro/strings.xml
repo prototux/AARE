@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Temperatura exterioară</string>
     <string name="rail_widget_battery">Bateria telefonului</string>
     <string name="rail_widget_weather">Vremea</string>
+    <string name="rail_buttons_title">Butoanele din colț</string>
+    <string name="rail_buttons_hint">La capătul barei (sau al barei de activități) dinspre șofer, primul în colț. Aplicații/Acasă rămâne mereu. Butonul de aspect apare după ce salvezi un aspect al tabloului de bord.</string>
+    <string name="rail_button_layouts">Aspectul tabloului de bord</string>
     <string name="setup_choice_wallpaper">Fundal</string>
     <string name="setup_wallpaper_none">Niciunul</string>
     <string name="setup_wallpaper_photo">Fotografie</string>

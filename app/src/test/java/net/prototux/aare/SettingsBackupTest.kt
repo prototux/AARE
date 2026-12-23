@@ -133,6 +133,12 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theRailButtonsMove() {
+        val all = mapOf<String, Any?>("rail_buttons" to "apps,layouts")
+        assertEquals(all, SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString())).values)
+    }
+
+    @Test
     fun theHiddenBarAndItsButtonPositionMove() {
         // Cosmetic only: the switch and where its button was dragged, a float pair.
         val all = mapOf<String, Any?>("hide_bar" to true, "bar_button_x" to 0.25f, "bar_button_y" to 0.75f)

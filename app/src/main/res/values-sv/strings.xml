@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Utetemperatur</string>
     <string name="rail_widget_battery">Telefonens batteri</string>
     <string name="rail_widget_weather">Väder</string>
+    <string name="rail_buttons_title">Hörnknappar</string>
+    <string name="rail_buttons_hint">I förarens ände av fältet (eller aktivitetsfältet), den första i hörnet. Appar/Hem finns alltid kvar. Layoutknappen visas när du har sparat en layout för instrumentpanelen.</string>
+    <string name="rail_button_layouts">Instrumentpanelens layout</string>
     <string name="setup_choice_wallpaper">Bakgrund</string>
     <string name="setup_wallpaper_none">Ingen</string>
     <string name="setup_wallpaper_photo">Foto</string>

@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Ulkolämpötila</string>
     <string name="rail_widget_battery">Puhelimen akku</string>
     <string name="rail_widget_weather">Sää</string>
+    <string name="rail_buttons_title">Kulman painikkeet</string>
+    <string name="rail_buttons_hint">Listan (tai tehtäväpalkin) kuljettajan puoleisessa päässä, ensimmäinen kulmassa. Sovellukset/Koti pysyy aina. Asettelupainike näkyy, kun olet tallentanut kojelaudan asettelun.</string>
+    <string name="rail_button_layouts">Kojelaudan asettelu</string>
     <string name="setup_choice_wallpaper">Taustakuva</string>
     <string name="setup_wallpaper_none">Ei mitään</string>
     <string name="setup_wallpaper_photo">Valokuva</string>

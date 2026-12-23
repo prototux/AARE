@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Udetemperatur</string>
     <string name="rail_widget_battery">Telefonens batteri</string>
     <string name="rail_widget_weather">Vejr</string>
+    <string name="rail_buttons_title">Hjørneknapper</string>
+    <string name="rail_buttons_hint">I førerens ende af baren (eller proceslinjen), den første i hjørnet. Apps/Hjem bliver altid. Layoutknappen vises, når du har gemt et dashboardlayout.</string>
+    <string name="rail_button_layouts">Dashboardlayout</string>
     <string name="setup_choice_wallpaper">Baggrund</string>
     <string name="setup_wallpaper_none">Ingen</string>
     <string name="setup_wallpaper_photo">Foto</string>

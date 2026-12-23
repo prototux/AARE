@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Nhiệt độ bên ngoài</string>
     <string name="rail_widget_battery">Pin điện thoại</string>
     <string name="rail_widget_weather">Thời tiết</string>
+    <string name="rail_buttons_title">Nút ở góc</string>
+    <string name="rail_buttons_hint">Ở đầu thanh công cụ (hoặc thanh tác vụ) phía người lái, nút đầu tiên nằm ở góc. Ứng dụng/Trang chủ luôn được giữ lại. Nút bố cục hiện ra khi bạn đã lưu một bố cục bảng điều khiển.</string>
+    <string name="rail_button_layouts">Bố cục bảng điều khiển</string>
     <string name="setup_choice_wallpaper">Hình nền</string>
     <string name="setup_wallpaper_none">Không có</string>
     <string name="setup_wallpaper_photo">Ảnh</string>

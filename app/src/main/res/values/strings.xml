@@ -473,6 +473,9 @@
     <string name="rail_widget_temperature">Outside temperature</string>
     <string name="rail_widget_battery">Phone battery</string>
     <string name="rail_widget_weather">Weather</string>
+    <string name="rail_buttons_title">Corner buttons</string>
+    <string name="rail_buttons_hint">At the driver\'s end of the rail (or the taskbar), the first one in the corner. Apps/Home always stays. The layout button shows once you\'ve saved a dashboard layout.</string>
+    <string name="rail_button_layouts">Dashboard layout</string>
     <string name="dash_layout_personalize">Personalize layout</string>
     <string name="dash_layout_personalize_hint">Resize, add, remove and swap the dashboard\'s cards, saved for this car</string>
     <string name="dash_layout_personalize_parked">When parked, or with Passenger mode on</string>

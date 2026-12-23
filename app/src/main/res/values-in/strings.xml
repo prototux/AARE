@@ -368,6 +368,9 @@
     <string name="rail_widget_temperature">Suhu luar</string>
     <string name="rail_widget_battery">Baterai ponsel</string>
     <string name="rail_widget_weather">Cuaca</string>
+    <string name="rail_buttons_title">Tombol sudut</string>
+    <string name="rail_buttons_hint">Di ujung rel (atau bilah tugas) yang dekat pengemudi, yang pertama di sudut. Aplikasi/Beranda selalu ada. Tombol tata letak muncul setelah Anda menyimpan tata letak dasbor.</string>
+    <string name="rail_button_layouts">Tata letak dasbor</string>
     <string name="setup_choice_wallpaper">Wallpaper</string>
     <string name="setup_wallpaper_none">Tidak ada</string>
     <string name="setup_wallpaper_photo">Foto</string>

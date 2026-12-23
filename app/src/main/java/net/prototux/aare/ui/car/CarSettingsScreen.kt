@@ -73,6 +73,7 @@ internal fun CarSettingsScreen(
     var darkBar by remember { mutableStateOf(settings.darkBar) }
     var hideBar by remember { mutableStateOf(settings.hideBar) }
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
+    var railButtons by remember { mutableStateOf(RailEndButton.parse(settings.railButtons)) }
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
     var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
@@ -118,6 +119,9 @@ internal fun CarSettingsScreen(
         item { SwitchRow(stringResource(R.string.setup_switch_hide_bar), hideBar) { hideBar = it; settings.hideBar = it } }
         item {
             RailWidgetsEditor(railWidgets, LocalCarDimens.current.touchTarget) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
+        }
+        item {
+            RailButtonsEditor(railButtons, LocalCarDimens.current.touchTarget) { railButtons = it; settings.railButtons = it.map(RailEndButton::id) }
         }
         item {
             DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget, available = DashCard.entries.filter { it != DashCard.CAR || settings.obdAdapter }, own = ownCards,

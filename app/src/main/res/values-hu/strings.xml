@@ -161,6 +161,9 @@
     <string name="rail_widget_temperature">Külső hőmérséklet</string>
     <string name="rail_widget_battery">Telefon akkumulátora</string>
     <string name="rail_widget_weather">Időjárás</string>
+    <string name="rail_buttons_title">Sarokgombok</string>
+    <string name="rail_buttons_hint">A sáv (vagy a tálca) vezető felőli végén, az első a sarokban. Az Alkalmazások/Kezdőlap mindig megmarad. Az elrendezés gombja akkor jelenik meg, ha már mentettél műszerfal-elrendezést.</string>
+    <string name="rail_button_layouts">Műszerfal-elrendezés</string>
     <string name="setup_choice_wallpaper">Háttérkép</string>
     <string name="setup_wallpaper_none">Nincs</string>
     <string name="setup_wallpaper_photo">Fénykép</string>
