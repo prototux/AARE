@@ -683,8 +683,11 @@ class CarSession(
     private fun videoListener(rightHandDrive: Boolean) = object : VideoChannel.Listener {
         override fun chooseConfiguration(configs: List<VideoConfiguration>, preferred: List<Int>): Int {
             offeredVideo = configs
-            return chooseVideo(configs, preferred, vehicleOverride?.maxHeight ?: settings.maxVideoHeight,
+            val limit = vehicleOverride?.maxHeight ?: settings.maxVideoHeight
+            val chosen = chooseVideo(configs, preferred, limit,
                 vehicleOverride?.prefer60fps ?: settings.prefer60fps, videoType(videoCodec), vehicleOverride?.videoResolutions)
+            DiagLog.add("video sizes: car offers ${describeOffers(configs)}; limit ${limit}p, using #$chosen")
+            return chosen
         }
 
         override fun onVideoStart(index: Int, config: VideoConfiguration) {
@@ -2125,6 +2128,15 @@ class CarSession(
             all.filter(::matches).ifEmpty { configs.indices.filter(::matches) }.let { if (it.isNotEmpty()) return it }
             Log.w(tag, "no ${codec.name.removePrefix("MEDIA_CODEC_VIDEO_")} video configuration offered (${configs.map { it.videoCodecType }}), trying one anyway")
             return all
+        }
+
+        /** The offered video configurations for the connection log: "#0 1920x1080@30 (shows 1042x1080) 185dpi H264_BP, ...". */
+        fun describeOffers(configs: List<VideoConfiguration>): String = configs.withIndex().joinToString { (i, c) ->
+            val size = resolution(c.codecResolution)
+            val shown = visibleSize(c)
+            val fps = if (c.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30
+            "#$i ${size.first}x${size.second}@$fps" + (if (shown != size) " (shows ${shown.first}x${shown.second})" else "") +
+                " ${c.density}dpi ${configCodec(c).name.removePrefix("MEDIA_CODEC_VIDEO_")}"
         }
 
         /** A configuration with no codec set means H.264 (proto default / older head units). */
