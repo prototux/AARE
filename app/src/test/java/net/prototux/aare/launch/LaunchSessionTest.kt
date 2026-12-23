@@ -71,6 +71,7 @@ class LaunchSessionTest {
         }
         override fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int = start(surface, width, height, dpi, pkg, false)
         override fun keyboardInCar(inCar: Boolean) = note("keyboardInCar $inCar")
+        override fun edgeMargin(px: Int) = note("edgeMargin $px")
         override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) = note("resize ${width}x$height")
         override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) = note("touch $action@$eventTime")
         override fun key(eventTime: Long, action: Int, keyCode: Int) = note("key $action")
@@ -139,6 +140,21 @@ class LaunchSessionTest {
         assertEquals(listOf(true), a.started)
         assertTrue(a.model.started)
         assertEquals(LaunchPhase.STARTED, a.model.phase)
+    }
+
+    /** The dashboard's card, then the full screen, of one running navigation app. */
+    @Test
+    fun aRunningAppGoesToItsNextScreenWithoutAStart() {
+        val a = Screen("a")
+        a.show(a.picture(622, 940), resumeAfterDrive = true)
+        val card = 1
+        calls.clear()
+        a.show(a.picture(1042, 969), resumeAfterDrive = true)
+        a.model.hide(card)
+        assertEquals(listOf("a resize 1042x969"), calls)
+        assertTrue(a.model.started)
+        LaunchedApp(a.model, a.session).run { release(); release() }
+        assertEquals(listOf("a resize 1042x969", "a stop", "a unbind"), calls)
     }
 
     @Test

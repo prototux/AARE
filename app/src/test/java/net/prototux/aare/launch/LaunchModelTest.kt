@@ -48,4 +48,22 @@ class LaunchModelTest {
         assertEquals(LaunchPhase.STARTING, model.phase)
         assertEquals(null, model.failure)
     }
+
+    /** The car fades from the dashboard's card to the full screen: the next surface is there before the last one leaves. */
+    @Test
+    fun aSurfaceThatLeavesAfterTheNextCameChangesNothing() {
+        val model = LaunchModel()
+        val card = model.show()
+        model.send(LaunchEvent.SurfaceAvailable(card))
+        model.send(LaunchEvent.StartReported(card, 7))
+
+        val full = model.show()
+        assertEquals(false, model.isLatest(card))
+        assertEquals(true, model.isLatest(full))
+        model.hide(card)
+        // Still on screen: a worker that takes its turn now goes on with it.
+        assertEquals(listOf(LaunchEffect.Connect(full)), model.send(LaunchEvent.WorkerStarted(full)))
+        model.hide(full)
+        assertEquals(listOf(LaunchEffect.Release), model.send(LaunchEvent.WorkerStarted(full)))
+    }
 }

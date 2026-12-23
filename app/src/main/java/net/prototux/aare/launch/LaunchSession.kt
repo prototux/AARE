@@ -18,6 +18,7 @@ interface LaunchHelper {
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int
     fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int
     fun keyboardInCar(inCar: Boolean)
+    fun edgeMargin(px: Int)
     fun resize(surface: Surface, width: Int, height: Int, dpi: Int)
     fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
     fun key(eventTime: Long, action: Int, keyCode: Int)

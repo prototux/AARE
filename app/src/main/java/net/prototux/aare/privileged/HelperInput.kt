@@ -23,6 +23,9 @@ object HelperInput {
     /** One finger's down, move, up or cancel, at finite coordinates. */
     fun touch(action: Int, x: Float, y: Float): Boolean = action in TOUCH_ACTIONS && x.isFinite() && y.isFinite()
 
+    /** A margin along a display's edges: from none to 200 pixels, which leaves an app room on any car's screen. */
+    fun edgeMargin(px: Int): Boolean = px in 0..200
+
     /**
      * [v] kept on a display [size] pixels across: a drag that leaves the car's view goes on along
      * its edge (its up comes there too) rather than reaching past the display.

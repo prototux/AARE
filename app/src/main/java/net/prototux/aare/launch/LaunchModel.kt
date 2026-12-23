@@ -40,4 +40,17 @@ internal class LaunchModel {
         send(LaunchEvent.SurfaceShown)
         return current.surface
     }
+
+    /**
+     * Whether surface [number] is the last one shown. Two screens of one app overlap while the car
+     * fades from one to the other: what the outgoing one still says is not about the app any more.
+     */
+    @Synchronized
+    fun isLatest(number: Int): Boolean = number == current.surface
+
+    /** Surface [number] leaves the screen: nothing, when the next one has taken its place already. */
+    @Synchronized
+    fun hide(number: Int) {
+        if (isLatest(number)) send(LaunchEvent.SurfaceGone)
+    }
 }

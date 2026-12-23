@@ -75,4 +75,11 @@ class HelperInputTest {
         assertFalse(HelperInput.policyVolume(3))
         assertFalse(HelperInput.policyVolume(-1))
     }
+
+    @Test fun anEdgeMarginLeavesTheAppRoom() {
+        assertTrue(HelperInput.edgeMargin(0))
+        assertTrue(HelperInput.edgeMargin(19)) // 16 dp on a 185 dpi car
+        assertFalse(HelperInput.edgeMargin(-1))
+        assertFalse(HelperInput.edgeMargin(201))
+    }
 }

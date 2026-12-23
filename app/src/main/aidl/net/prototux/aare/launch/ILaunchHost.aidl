@@ -75,6 +75,13 @@ interface ILaunchHost {
      */
     boolean hideVoiceSession(String packageName) = 18;
 
+    /**
+     * How far, in pixels, the launched app keeps its controls from the display's edges (its map or
+     * picture still fills it): it is told of system bars and a cutout that size, as a phone tells it
+     * of its own. For the display [start] creates next, and the current one. Default: 0, none.
+     */
+    void edgeMargin(int px) = 19;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }
