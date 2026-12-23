@@ -1,5 +1,10 @@
 package net.prototux.aare.video
 
+import androidx.compose.runtime.BroadcastFrameClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,4 +44,32 @@ class CarPaceTest {
 
     @Test
     fun aMapDrawnAllTheTimeDoesNotStopTheUi() = assertTrue(rates(120) { true }.first >= 30)
+
+    /** Frames a second that the UI moves in, at [hz], when the time they come with is [lateBeats] behind the real one. */
+    private fun ratesOfTheClock(hz: Int, lateBeats: Int): Int {
+        val beatNs = 1_000_000_000L / hz
+        var real = 1_000_000_000L
+        val phone = BroadcastFrameClock()
+        val clock = CarFrameClock(phone) { real / 1_000_000 }
+        var moved = 0
+        val ui = CoroutineScope(Dispatchers.Unconfined)
+        ui.launch { while (true) clock.withFrameNanos { moved++ } }
+        repeat(hz * 10) {
+            real += beatNs
+            val before = moved
+            phone.sendFrame(real - lateBeats * beatNs)
+            if (moved > before) clock.drawn()
+        }
+        ui.cancel()
+        return moved / 10
+    }
+
+    /** Android sets the time of the frames back once they have queued up, and leaves it so while anything moves. */
+    @Test
+    fun framesWithTheirTimeSetBackKeepThePace() {
+        for (late in 0..2) {
+            assertEquals(60, ratesOfTheClock(120, late))
+            assertEquals(60, ratesOfTheClock(60, late))
+        }
+    }
 }

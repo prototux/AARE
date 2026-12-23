@@ -6,22 +6,26 @@ import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.platform.AndroidUiDispatcher
 
 /**
- * The clock for all that moves in a car screen's UI, in [root]. The phone's own screen gives the beat, and at
+ * The clock for all that moves in a car screen's UI. The [phone]'s own screen gives the beat, and at
  * 120 Hz half of the frames would be drawn for nothing: a car gets 60 a second at most.
+ *
+ * The pace goes by [now], within a frame the time of its beat. The time a frame comes with is only for what
+ * moves in it: once frames have queued up, Android 16 and later sets that one beat back until nothing moves any
+ * more. Against the time of the last drawing it made two beats look like one, and the UI waited for a third.
  */
-internal class CarFrameClock(root: View) : MonotonicFrameClock {
-    private val phone = checkNotNull(AndroidUiDispatcher.Main[MonotonicFrameClock])
+internal class CarFrameClock(private val phone: MonotonicFrameClock, private val now: () -> Long) : MonotonicFrameClock {
     private val pace = CarPace()
 
-    init {
-        // Within a frame this is the time of its beat, not of the call.
-        root.viewTreeObserver.addOnDrawListener { pace.drawn(AnimationUtils.currentAnimationTimeMillis()) }
+    constructor(root: View) : this(checkNotNull(AndroidUiDispatcher.Main[MonotonicFrameClock]), AnimationUtils::currentAnimationTimeMillis) {
+        root.viewTreeObserver.addOnDrawListener { drawn() }
     }
+
+    fun drawn() = pace.drawn(now())
 
     override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
         while (true) {
             var result: Result<R>? = null
-            phone.withFrameNanos { if (pace.isDue(it / 1_000_000)) result = Result.success(onFrame(it)) }
+            phone.withFrameNanos { if (pace.isDue(now())) result = Result.success(onFrame(it)) }
             result?.let { return it.getOrThrow() }
         }
     }
