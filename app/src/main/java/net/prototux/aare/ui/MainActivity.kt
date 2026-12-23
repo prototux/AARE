@@ -151,6 +151,7 @@ import net.prototux.aare.root.Root
 import net.prototux.aare.audio.CarMicForApps
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.CarKeyAction
+import net.prototux.aare.car.KeyHolds
 import net.prototux.aare.car.carKeyLabelRes
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
@@ -1340,17 +1341,25 @@ internal const val SHIZUKU_REQUEST = 42
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Select(title: String?, options: List<Pair<String, String>>, selected: String, swatch: (String) -> List<Color> = { emptyList() }, onSelect: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
     if (title != null) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(6.dp))
     }
+    SelectField(null, options, selected, swatch, onSelect)
+}
+
+/** The drop-down of a [Select], with a small [label] on its border when it's one of several under a title. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectField(label: String?, options: List<Pair<String, String>>, selected: String, swatch: (String) -> List<Color> = { emptyList() }, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
             value = options.firstOrNull { it.first == selected }?.second.orEmpty(),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
+            label = label?.let { { Text(it) } },
             leadingIcon = swatch(selected).takeIf { it.isNotEmpty() }?.let { { Swatch(it, 20.dp) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
@@ -2501,12 +2510,16 @@ private fun BleKnobCard(settings: Settings) {
 private fun CarButtonsCard(settings: Settings) {
     val seen = remember { settings.carKeysSeen }
     var map by remember { mutableStateOf(settings.carKeyMap) }
+    var holds by remember { mutableStateOf(settings.carKeyHoldMap) }
     val options = listOf(CAR_BUTTON_DEFAULT to stringResource(R.string.setup_car_button_default)) +
         CarKeyAction.entries.map { it.id to stringResource(it.labelRes) }
     Section(stringResource(R.string.setup_section_car_buttons)) {
         Text(stringResource(R.string.setup_car_buttons_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (seen.isEmpty()) {
             Text(stringResource(R.string.setup_car_buttons_empty), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+        } else {
+            Text(stringResource(R.string.setup_car_buttons_hold_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp))
         }
         val ctx = LocalContext.current
         // A readable name for each key ("Back", "Button 1"), the stored one ("KEYCODE_…") for the rest.
@@ -2518,12 +2531,20 @@ private fun CarButtonsCard(settings: Settings) {
                 else -> ctx.getString(res)
             }
         }
-        // Eleven actions don't fit a row of Choices: a drop-down each.
+        // That many actions don't fit a row of Choices: drop-downs, one for pressing and one for holding.
         labelled.sortedBy { (_, label) -> label }.forEach { (code, label) ->
-            Spacer(Modifier.height(12.dp))
-            Select(label, options, map[code] ?: CAR_BUTTON_DEFAULT) { choice ->
+            Spacer(Modifier.height(16.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            SelectField(stringResource(R.string.setup_car_button_press), options, map[code] ?: CAR_BUTTON_DEFAULT) { choice ->
                 map = if (choice == CAR_BUTTON_DEFAULT) map - code else map + (code to choice)
                 settings.carKeyMap = map
+            }
+            if (KeyHolds.canHold(code)) {
+                Spacer(Modifier.height(4.dp))
+                SelectField(stringResource(R.string.setup_car_button_hold), options, holds[code] ?: CAR_BUTTON_DEFAULT) { choice ->
+                    holds = if (choice == CAR_BUTTON_DEFAULT) holds - code else holds + (code to choice)
+                    settings.carKeyHoldMap = holds
+                }
             }
         }
     }

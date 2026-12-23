@@ -414,9 +414,13 @@
     <string name="setup_section_connection_log">Log koneksi</string>
     <string name="setup_section_car_buttons">Tombol mobil</string>
     <string name="setup_car_buttons_hint">Tombol yang pernah dilihat AARE dari mobil ini. Pilih fungsi masing-masing; tombol yang tetap \"Default\" memakai perilaku normalnya.</string>
+    <string name="setup_car_buttons_hold_hint">Menahan tombol bisa melakukan hal lain. Jika diatur, tekanan singkat bekerja saat tombol dilepas.</string>
     <string name="setup_car_buttons_empty">Belum ada tombol terlihat. Hubungkan ke mobil dan tekan salah satu.</string>
     <string name="setup_car_button_default">Default</string>
+    <string name="setup_car_button_press">Tekan</string>
+    <string name="setup_car_button_hold">Tahan</string>
     <string name="setup_car_action_home">Beranda</string>
+    <string name="setup_car_action_home_apps">Beranda / Aplikasi</string>
     <string name="setup_car_action_back">Kembali</string>
     <string name="setup_car_action_assistant">Asisten suara</string>
     <string name="setup_car_action_play_pause">Putar/jeda</string>
@@ -425,6 +429,8 @@
     <string name="setup_car_action_open_navigation">Buka aplikasi navigasi</string>
     <string name="setup_car_action_open_media">Buka aplikasi media</string>
     <string name="setup_car_action_open_phone">Buka aplikasi telepon</string>
+    <string name="setup_car_action_next_layout">Tata letak dasbor berikutnya</string>
+    <string name="setup_car_action_layout_picker">Pilih tata letak dasbor</string>
     <string name="setup_car_action_nothing">Tidak ada</string>
     <string name="setup_car_key_up">Atas</string>
     <string name="setup_car_key_down">Bawah</string>

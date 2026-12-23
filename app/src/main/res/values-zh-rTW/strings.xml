@@ -427,9 +427,13 @@
     <string name="setup_section_connection_log">連線記錄</string>
     <string name="setup_section_car_buttons">車用按鍵</string>
     <string name="setup_car_buttons_hint">AARE 在這輛車上偵測到的按鍵。選擇每個按鍵的功能；保持「預設」的按鍵會維持原本的行為。</string>
+    <string name="setup_car_buttons_hold_hint">長按按鍵可以執行其他動作。設定後，短按會在放開時生效。</string>
     <string name="setup_car_buttons_empty">尚未偵測到任何按鍵。請連線到車輛並按下一個按鍵。</string>
     <string name="setup_car_button_default">預設</string>
+    <string name="setup_car_button_press">按下</string>
+    <string name="setup_car_button_hold">長按</string>
     <string name="setup_car_action_home">首頁</string>
+    <string name="setup_car_action_home_apps">首頁 / 軟體</string>
     <string name="setup_car_action_back">返回</string>
     <string name="setup_car_action_assistant">語音助理</string>
     <string name="setup_car_action_play_pause">播放／暫停</string>
@@ -438,6 +442,8 @@
     <string name="setup_car_action_open_navigation">開啟導航軟體</string>
     <string name="setup_car_action_open_media">開啟媒體軟體</string>
     <string name="setup_car_action_open_phone">開啟電話軟體</string>
+    <string name="setup_car_action_next_layout">下一個儀表板版面</string>
+    <string name="setup_car_action_layout_picker">選擇儀表板版面</string>
     <string name="setup_car_action_nothing">無動作</string>
     <string name="setup_car_key_up">上</string>
     <string name="setup_car_key_down">下</string>

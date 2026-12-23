@@ -900,6 +900,11 @@ class Settings(context: Context) {
         get() = CarKeyMapCodec.decode(prefs.getStringSet("car_key_map", emptySet()).orEmpty())
         set(v) = prefs.edit { putStringSet("car_key_map", CarKeyMapCodec.encode(v)) }
 
+    /** The same for holding the key (`KeyHolds`): no entry, and holding it does what it did before. */
+    var carKeyHoldMap: Map<Int, String>
+        get() = CarKeyMapCodec.decode(prefs.getStringSet("car_key_hold_map", emptySet()).orEmpty())
+        set(v) = prefs.edit { putStringSet("car_key_hold_map", CarKeyMapCodec.encode(v)) }
+
     /** Stable random id sent to head units so they recognise this phone. */
     val instanceId: String
         get() = prefs.getString("instance_id", null) ?: UUID.randomUUID().toString().also { prefs.edit { putString("instance_id", it) } }

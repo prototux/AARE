@@ -427,9 +427,13 @@
     <string name="setup_section_connection_log">Bağlantı günlüğü</string>
     <string name="setup_section_car_buttons">Araç düğmeleri</string>
     <string name="setup_car_buttons_hint">AARE\'nin bu araçtan gördüğü tuşlar. Her birinin ne yapacağını seçin; \"Varsayılan\" olarak bırakılan tuş normal davranışını korur.</string>
+    <string name="setup_car_buttons_hold_hint">Bir tuşu basılı tutmak başka bir şey yapabilir. Bu durumda kısa basış, tuşu bıraktığınızda çalışır.</string>
     <string name="setup_car_buttons_empty">Henüz düğme görülmedi. Bir araca bağlanıp birine basın.</string>
     <string name="setup_car_button_default">Varsayılan</string>
+    <string name="setup_car_button_press">Basma</string>
+    <string name="setup_car_button_hold">Basılı tutma</string>
     <string name="setup_car_action_home">Ana ekran</string>
+    <string name="setup_car_action_home_apps">Ana ekran / Uygulamalar</string>
     <string name="setup_car_action_back">Geri</string>
     <string name="setup_car_action_assistant">Sesli asistan</string>
     <string name="setup_car_action_play_pause">Oynat/duraklat</string>
@@ -438,6 +442,8 @@
     <string name="setup_car_action_open_navigation">Navigasyon uygulamasını aç</string>
     <string name="setup_car_action_open_media">Medya uygulamasını aç</string>
     <string name="setup_car_action_open_phone">Telefon uygulamasını aç</string>
+    <string name="setup_car_action_next_layout">Sonraki pano düzeni</string>
+    <string name="setup_car_action_layout_picker">Pano düzenini seç</string>
     <string name="setup_car_action_nothing">Hiçbir şey</string>
     <string name="setup_car_key_up">Yukarı</string>
     <string name="setup_car_key_down">Aşağı</string>

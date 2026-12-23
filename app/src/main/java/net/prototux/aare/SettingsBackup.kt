@@ -114,6 +114,7 @@ object SettingsBackup {
         "dashboard_map_big" to Type.BOOLEAN,
         "calendar_agenda_count" to Type.INT,
         "car_key_map" to Type.STRING_SET,
+        "car_key_hold_map" to Type.STRING_SET,
         "rail_spacing" to Type.INT,
         "map_card_bottom_inset" to Type.INT,
         "builtin_car_fixes" to Type.BOOLEAN,

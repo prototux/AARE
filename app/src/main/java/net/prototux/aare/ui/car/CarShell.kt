@@ -205,7 +205,8 @@ internal fun ContentArea(
     var contentFocused by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current.inputMode
     LaunchedEffect(state.screen) { runCatching { focusEntry.requestFocus() } }
-    LaunchedEffect(inputMode) { if (!contentFocused) runCatching { focusEntry.requestFocus() } }
+    // Nor with the layout picker open over it, which then takes the knob itself.
+    LaunchedEffect(inputMode) { if (!contentFocused && !state.layoutPickerOpen) runCatching { focusEntry.requestFocus() } }
     // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail

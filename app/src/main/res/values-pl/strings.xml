@@ -204,9 +204,13 @@
     <string name="setup_section_connection_log">Dziennik połączeń</string>
     <string name="setup_section_car_buttons">Przyciski samochodu</string>
     <string name="setup_car_buttons_hint">Przyciski, które AARE odebrał z tego samochodu. Wybierz, co ma robić każdy z nich; przycisk pozostawiony na „Domyślne” działa jak zwykle.</string>
+    <string name="setup_car_buttons_hold_hint">Przytrzymanie przycisku może robić coś innego. Krótkie naciśnięcie działa wtedy po puszczeniu.</string>
     <string name="setup_car_buttons_empty">Nie wykryto jeszcze żadnych przycisków. Połącz się z samochodem i naciśnij któryś.</string>
     <string name="setup_car_button_default">Domyślne</string>
+    <string name="setup_car_button_press">Naciśnięcie</string>
+    <string name="setup_car_button_hold">Przytrzymanie</string>
     <string name="setup_car_action_home">Ekran główny</string>
+    <string name="setup_car_action_home_apps">Ekran główny / Aplikacje</string>
     <string name="setup_car_action_back">Wstecz</string>
     <string name="setup_car_action_assistant">Asystent głosowy</string>
     <string name="setup_car_action_play_pause">Odtwórz/wstrzymaj</string>
@@ -215,6 +219,8 @@
     <string name="setup_car_action_open_navigation">Otwórz aplikację nawigacyjną</string>
     <string name="setup_car_action_open_media">Otwórz aplikację multimedialną</string>
     <string name="setup_car_action_open_phone">Otwórz aplikację Telefon</string>
+    <string name="setup_car_action_next_layout">Następny układ panelu</string>
+    <string name="setup_car_action_layout_picker">Wybierz układ panelu</string>
     <string name="setup_car_action_nothing">Nic</string>
     <string name="setup_car_key_up">W górę</string>
     <string name="setup_car_key_down">W dół</string>

@@ -427,9 +427,13 @@
     <string name="setup_section_connection_log">연결 로그</string>
     <string name="setup_section_car_buttons">차량 버튼</string>
     <string name="setup_car_buttons_hint">AARE가 이 차량에서 감지한 키예요. 각 키의 동작을 선택하세요. \"기본\"으로 둔 키는 원래 동작을 유지해요.</string>
+    <string name="setup_car_buttons_hold_hint">버튼을 길게 누를 때 다른 동작을 하게 할 수 있어요. 그러면 짧게 누르기는 손을 뗄 때 동작해요.</string>
     <string name="setup_car_buttons_empty">아직 감지된 버튼이 없어요. 차량에 연결하고 버튼을 눌러 보세요.</string>
     <string name="setup_car_button_default">기본</string>
+    <string name="setup_car_button_press">누르기</string>
+    <string name="setup_car_button_hold">길게 누르기</string>
     <string name="setup_car_action_home">홈</string>
+    <string name="setup_car_action_home_apps">홈 / 앱</string>
     <string name="setup_car_action_back">뒤로</string>
     <string name="setup_car_action_assistant">음성 어시스턴트</string>
     <string name="setup_car_action_play_pause">재생/일시정지</string>
@@ -438,6 +442,8 @@
     <string name="setup_car_action_open_navigation">내비게이션 앱 열기</string>
     <string name="setup_car_action_open_media">미디어 앱 열기</string>
     <string name="setup_car_action_open_phone">전화 앱 열기</string>
+    <string name="setup_car_action_next_layout">다음 대시보드 레이아웃</string>
+    <string name="setup_car_action_layout_picker">대시보드 레이아웃 선택</string>
     <string name="setup_car_action_nothing">없음</string>
     <string name="setup_car_key_up">위</string>
     <string name="setup_car_key_down">아래</string>

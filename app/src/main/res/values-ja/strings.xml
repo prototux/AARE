@@ -426,9 +426,13 @@
     <string name="setup_section_connection_log">接続ログ</string>
     <string name="setup_section_car_buttons">車のボタン</string>
     <string name="setup_car_buttons_hint">この車からAAREが受け取ったキーです。それぞれの動作を選んでください。「標準」のままのキーは、通常の動作を保ちます。</string>
+    <string name="setup_car_buttons_hold_hint">ボタンの長押しに別の動作を割り当てられます。割り当てると、短く押したときの動作は指を離したときに行われます。</string>
     <string name="setup_car_buttons_empty">まだボタンが検出されていません。車に接続して、ボタンを押してください。</string>
     <string name="setup_car_button_default">標準</string>
+    <string name="setup_car_button_press">押す</string>
+    <string name="setup_car_button_hold">長押し</string>
     <string name="setup_car_action_home">ホーム</string>
+    <string name="setup_car_action_home_apps">ホーム / アプリ</string>
     <string name="setup_car_action_back">戻る</string>
     <string name="setup_car_action_assistant">音声アシスタント</string>
     <string name="setup_car_action_play_pause">再生/一時停止</string>
@@ -437,6 +441,8 @@
     <string name="setup_car_action_open_navigation">ナビアプリを開く</string>
     <string name="setup_car_action_open_media">メディアアプリを開く</string>
     <string name="setup_car_action_open_phone">電話アプリを開く</string>
+    <string name="setup_car_action_next_layout">ダッシュボードの次のレイアウト</string>
+    <string name="setup_car_action_layout_picker">ダッシュボードのレイアウトを選ぶ</string>
     <string name="setup_car_action_nothing">何もしない</string>
     <string name="setup_car_key_up">上</string>
     <string name="setup_car_key_down">下</string>

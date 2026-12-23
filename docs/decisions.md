@@ -177,11 +177,13 @@ screen: several layouts per car, to switch between.
   falls back to the automatic one rather than drawing cards too small to use. A malformed setting
   never throws: it reads as no layout.
 - Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
-  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic and the layouts
-  starred in the editor, or every saved one while none is starred. No rail button: the rail stays
+  press on the rail's Apps/Home button or the Dock's) opens a picker: the layouts starred in
+  the editor, or Automatic and every saved one while none is starred (the one shown now is always in
+  it; the phone's *Automatic / Custom* goes back to Automatic from anywhere). No rail button: the rail stays
   as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
   wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
-  no dashboard, so neither there.
+  no dashboard, so neither there. With the picker on another button (a press or a hold), Home can be
+  set to *Home / Apps*, which goes between the dashboard and the app list.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
   a media card too narrow for previous, play/pause and next shows play/pause alone.
@@ -328,6 +330,15 @@ most of the keys it can replace.
   string set of "code\tvalue" entries, decoded defensively (a malformed entry is dropped, not a
   crash) since it's as easy for a future version to add a new field here as for a hand-edited
   preferences file to break one.
+- A button can have a second action for holding it (`carKeyHoldMap`, `KeyHolds`), as few cars have
+  buttons to spare. Opt in, button by button: only one that has it waits for its release before a
+  short press acts, so the others feel as before. At "Default" a hold does what it always did
+  (Home's leaves AARE).
+- Such a button is timed by AARE even where it otherwise isn't (Home and the arrows, see
+  `KeyInjector`): the user asked for it, and a Bluetooth knob or some cars never flag a long press.
+- It wins on every screen, over what holding the knob does on the item under it (an app on the rail
+  opens beside the current one): the same gesture doing different things would be worse while
+  driving. A finger held on the item still does it.
 
 ## Duck the music under AARE's own speech, don't pause it
 

@@ -204,9 +204,13 @@
     <string name="setup_section_connection_log">Registo de ligação</string>
     <string name="setup_section_car_buttons">Botões do carro</string>
     <string name="setup_car_buttons_hint">Teclas que o AARE recebeu deste carro. Escolha o que cada uma faz; uma tecla deixada em «Predefinição» mantém o comportamento normal.</string>
+    <string name="setup_car_buttons_hold_hint">Manter uma tecla premida pode fazer outra coisa. Nesse caso, o toque curto atua ao soltar.</string>
     <string name="setup_car_buttons_empty">Ainda não foi detetado nenhum botão. Ligue-se a um carro e prima um.</string>
     <string name="setup_car_button_default">Predefinição</string>
+    <string name="setup_car_button_press">Premir</string>
+    <string name="setup_car_button_hold">Manter premido</string>
     <string name="setup_car_action_home">Início</string>
+    <string name="setup_car_action_home_apps">Início / Aplicações</string>
     <string name="setup_car_action_back">Voltar</string>
     <string name="setup_car_action_assistant">Assistente de voz</string>
     <string name="setup_car_action_play_pause">Reproduzir/pausar</string>
@@ -215,6 +219,8 @@
     <string name="setup_car_action_open_navigation">Abrir aplicação de navegação</string>
     <string name="setup_car_action_open_media">Abrir aplicação multimédia</string>
     <string name="setup_car_action_open_phone">Abrir aplicação Telefone</string>
+    <string name="setup_car_action_next_layout">Esquema seguinte do painel</string>
+    <string name="setup_car_action_layout_picker">Escolher o esquema do painel</string>
     <string name="setup_car_action_nothing">Nada</string>
     <string name="setup_car_key_up">Cima</string>
     <string name="setup_car_key_down">Baixo</string>

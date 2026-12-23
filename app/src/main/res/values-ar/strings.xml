@@ -202,9 +202,13 @@
     <string name="setup_section_connection_log">سجل الاتصال</string>
     <string name="setup_section_car_buttons">أزرار السيارة</string>
     <string name="setup_car_buttons_hint">المفاتيح التي رصدها AARE من هذه السيارة. اختر ما يفعله كل منها؛ المفتاح المتروك على «افتراضي» يحتفظ بسلوكه المعتاد.</string>
+    <string name="setup_car_buttons_hold_hint">يمكن أن يؤدي الضغط المطوّل على الزر وظيفة أخرى. عندها تعمل الضغطة القصيرة عند رفع إصبعك.</string>
     <string name="setup_car_buttons_empty">لم يُرصد أي زر بعد. اتصل بسيارة واضغط على أحد الأزرار.</string>
     <string name="setup_car_button_default">افتراضي</string>
+    <string name="setup_car_button_press">ضغطة</string>
+    <string name="setup_car_button_hold">ضغط مطوّل</string>
     <string name="setup_car_action_home">الرئيسية</string>
+    <string name="setup_car_action_home_apps">الرئيسية / التطبيقات</string>
     <string name="setup_car_action_back">رجوع</string>
     <string name="setup_car_action_assistant">المساعد الصوتي</string>
     <string name="setup_car_action_play_pause">تشغيل/إيقاف مؤقت</string>
@@ -213,6 +217,8 @@
     <string name="setup_car_action_open_navigation">فتح تطبيق الملاحة</string>
     <string name="setup_car_action_open_media">فتح تطبيق الوسائط</string>
     <string name="setup_car_action_open_phone">فتح تطبيق الهاتف</string>
+    <string name="setup_car_action_next_layout">تخطيط لوحة المعلومات التالي</string>
+    <string name="setup_car_action_layout_picker">اختيار تخطيط لوحة المعلومات</string>
     <string name="setup_car_action_nothing">لا شيء</string>
     <string name="setup_car_key_up">أعلى</string>
     <string name="setup_car_key_down">أسفل</string>

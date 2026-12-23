@@ -217,9 +217,13 @@
     <string name="setup_section_connection_log">Verbindungsprotokoll</string>
     <string name="setup_section_car_buttons">Tasten im Auto</string>
     <string name="setup_car_buttons_hint">Tasten, die AARE von diesem Auto empfangen hat. Wählen Sie, was jede tut; eine Taste auf „Standard“ behält ihr normales Verhalten.</string>
+    <string name="setup_car_buttons_hold_hint">Beim Halten kann eine Taste etwas anderes tun. Ein kurzer Druck wirkt dann erst beim Loslassen.</string>
     <string name="setup_car_buttons_empty">Noch keine Tasten erkannt. Mit einem Auto verbinden und eine drücken.</string>
     <string name="setup_car_button_default">Standard</string>
+    <string name="setup_car_button_press">Drücken</string>
+    <string name="setup_car_button_hold">Halten</string>
     <string name="setup_car_action_home">Start</string>
+    <string name="setup_car_action_home_apps">Start / Apps</string>
     <string name="setup_car_action_back">Zurück</string>
     <string name="setup_car_action_assistant">Sprachassistent</string>
     <string name="setup_car_action_play_pause">Wiedergabe/Pause</string>
@@ -228,6 +232,8 @@
     <string name="setup_car_action_open_navigation">Navigations-App öffnen</string>
     <string name="setup_car_action_open_media">Medien-App öffnen</string>
     <string name="setup_car_action_open_phone">Telefon-App öffnen</string>
+    <string name="setup_car_action_next_layout">Nächstes Dashboard-Layout</string>
+    <string name="setup_car_action_layout_picker">Dashboard-Layout auswählen</string>
     <string name="setup_car_action_nothing">Nichts</string>
     <string name="setup_car_key_up">Hoch</string>
     <string name="setup_car_key_down">Runter</string>

@@ -204,9 +204,13 @@
     <string name="setup_section_connection_log">Yhteysloki</string>
     <string name="setup_section_car_buttons">Auton painikkeet</string>
     <string name="setup_car_buttons_hint">Painikkeet, jotka AARE on nähnyt tästä autosta. Valitse, mitä kukin tekee; ”Oletus”-asetukseen jätetty painike toimii tavalliseen tapaan.</string>
+    <string name="setup_car_buttons_hold_hint">Painikkeen pitkä painallus voi tehdä jotain muuta. Silloin lyhyt painallus toimii, kun päästät irti.</string>
     <string name="setup_car_buttons_empty">Painikkeita ei ole vielä nähty. Yhdistä autoon ja paina jotakin.</string>
     <string name="setup_car_button_default">Oletus</string>
+    <string name="setup_car_button_press">Painallus</string>
+    <string name="setup_car_button_hold">Pitkä painallus</string>
     <string name="setup_car_action_home">Koti</string>
+    <string name="setup_car_action_home_apps">Koti / Sovellukset</string>
     <string name="setup_car_action_back">Takaisin</string>
     <string name="setup_car_action_assistant">Ääniavustaja</string>
     <string name="setup_car_action_play_pause">Toista/keskeytä</string>
@@ -215,6 +219,8 @@
     <string name="setup_car_action_open_navigation">Avaa navigointisovellus</string>
     <string name="setup_car_action_open_media">Avaa mediasovellus</string>
     <string name="setup_car_action_open_phone">Avaa puhelinsovellus</string>
+    <string name="setup_car_action_next_layout">Kojelaudan seuraava asettelu</string>
+    <string name="setup_car_action_layout_picker">Valitse kojelaudan asettelu</string>
     <string name="setup_car_action_nothing">Ei mitään</string>
     <string name="setup_car_key_up">Ylös</string>
     <string name="setup_car_key_down">Alas</string>
