@@ -58,6 +58,12 @@ private const val USAGE = """AARE desktop head unit: a car screen on your deskto
   --portrait             portrait screen, like a tall center display: offers VIDEO_720x1280 (default), or
                          VIDEO_1080x1920 with --res 1080x1920 (a landscape --res is turned upright), in a tall window
   --dpi N                screen density sent to the phone (default 160, or 240 at 1080p and 1080x1920)
+  --margins WxH          pixels of the video the car doesn't show, split between both sides (default 0x0)
+  --touch-panel WxH      the touch panel size to declare (default: the --res size); touches are still sent
+                         in pixels of the visible picture, as Ford does
+  --car ford-15.5        a real car's screen, any option above still wins: Ford's 15.5" portrait SYNC 4A
+                         (Mustang Mach-E, and presumably F-150 Lightning Lariat/Platinum/Flash), from a Mach-E:
+                         1920x1080 video of which 1042x1080 shows, 185 dpi, 1200x1244 touch panel
   --fps60                ask for 60 fps
   --rhd                  right-hand drive
   --cluster              also offer an 800x480 instrument-cluster display (shown in a second window)
@@ -108,7 +114,12 @@ Keys: Esc/Backspace back · H home · V voice · arrows/wheel rotary · numpad 8
 
 fun main(args: Array<String>) {
     if ("--help" in args || "-h" in args) { println(USAGE); return }
-    val opts = parseArgs(args)
+    val opts = try {
+        CarPresets.apply(parseArgs(args))
+    } catch (e: IllegalArgumentException) {
+        System.err.println(e.message)
+        exitProcess(2)
+    }
     if (opts.containsKey("hu-cert") != opts.containsKey("hu-key")) {
         System.err.println("--hu-cert and --hu-key go together")
         exitProcess(2)
@@ -187,11 +198,15 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
     val portrait = opts.containsKey("portrait")
     val res = (opts["res"] ?: if (portrait) "720x1280" else "1280x720").split("x").map { it.toInt() }
         .let { if (portrait && it[0] > it[1]) it.reversed() else it }
-    val width = res[0]
-    val height = res[1]
+    val margins = opts["margins"]?.let(CarPresets::size) ?: (0 to 0)
+    /** What the car shows: the video frame without its margins. */
+    val width = res[0] - margins.first
+    val height = res[1] - margins.second
     val config = HeadUnit.Options(
-        width = width, height = height,
-        dpi = opts["dpi"]?.toInt() ?: if (minOf(width, height) >= 1080) 240 else 160,
+        width = res[0], height = res[1],
+        dpi = opts["dpi"]?.toInt() ?: if (minOf(res[0], res[1]) >= 1080) 240 else 160,
+        widthMargin = margins.first, heightMargin = margins.second,
+        touchPanel = opts["touch-panel"]?.let(CarPresets::size),
         fps60 = opts.containsKey("fps60"),
         rightHandDrive = opts.containsKey("rhd"),
         cluster = opts.containsKey("cluster"),
@@ -219,7 +234,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
     /** The last SPS/PPS from the phone, replayed to each new decoder. */
     @Volatile var codecConfig: ByteArray? = null
     /** The size the phone encodes at (a standard size, not necessarily the window's). */
-    @Volatile var videoSize = width to height
+    @Volatile var videoSize = res[0] to res[1]
 
     /** The instrument cluster's picture (--cluster): its own window and decoder. */
     @Volatile var clusterDecoder: VideoDecoder? = null
@@ -252,9 +267,17 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
     fun startDecoder(width: Int, height: Int) {
         videoSize = width to height
         decoder?.close()
-        decoder = VideoDecoder(width, height) { img -> screen.image = img; screen.repaint(); snapshot(img) }
+        decoder = VideoDecoder(width, height) { full ->
+            val img = visible(full)
+            screen.image = img; screen.repaint(); snapshot(img)
+        }
             .also { d -> codecConfig?.let { d.feed(it, 0, it.size) } }
     }
+
+    /** The part of a frame the car shows: without the margins, which are split between both sides. */
+    private fun visible(full: BufferedImage): BufferedImage =
+        if (margins == 0 to 0) full else full.getSubimage(margins.first / 2, margins.second / 2, this.width, this.height)
+
     var mic: Microphone? = null
 
     // drive state
