@@ -74,8 +74,9 @@ private const val USAGE = """AARE desktop head unit: a car screen on your deskto
   --serial S             adb serial of an emulator, to move its GPS along the route too
   --hu-cert PEM --hu-key PEM   head-unit certificate chain + PKCS#8 key to present (default: one made on first run, kept in ~/.config/aare/headunit)
   --headless DIR         no window: save a PNG of the screen to DIR every few seconds (for tests)
-  --script "EV@S ..."    scripted input, seconds after connecting: tap:X,Y  key:CODE  rotate:N
+  --script "EV@S ..."    scripted input, seconds after connecting: tap:X,Y  swipe:X1,Y1,X2,Y2  key:CODE  rotate:N
                          dpad:up|down|left|right|center  reverse:SECS  night  day  park  drive
+                         film:SECS (headless: every frame as film-MS.jpg, by the script's clock)
                          test events: bye  longkey:CODE  plaintext  unknown-channel  unknown-control
                          navfocus  open-ch0  garbage:CH  badctl:CH (CH a channel number or "sensors")
                          phoneinput  uiconfig  audiofocus:gain|loss|loss-transient|loss-transient-can-duck
@@ -372,6 +373,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                     video(data, offset, length)
                 }
                 override fun video(data: ByteArray, offset: Int, length: Int) {
+                    rate.frame(length)?.let(::println)
                     val d = decoder
                     if (d == null || !d.alive) {
                         if (d != null) println("video decoder (ffmpeg) exited after ${d.frames} frames, restarting it")
@@ -411,10 +413,15 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
         }
     }
 
+    private val rate = VideoRate()
+    @Volatile private var scriptFrom = 0L
+    @Volatile private var filmUntil = 0L
+
     /** Headless mode: keep a PNG of the screen every 3 s (and the latest one as latest.png). */
     fun snapshot(img: BufferedImage) {
         val dir = headlessDir ?: return
         val now = System.currentTimeMillis()
+        if (now < filmUntil) javax.imageio.ImageIO.write(img, "jpg", File(dir, "film-%06d.jpg".format(now - scriptFrom)))
         if (now - lastSnapshot < 3000) return
         lastSnapshot = now
         val name = "screen-%03d.png".format(snapshots++)
@@ -426,6 +433,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
     /** --script "tap:640,360@10 key:4@15": input relative to the connection. */
     fun scheduleScript(unit: HeadUnit) {
         val script = opts["script"] ?: return
+        scriptFrom = System.currentTimeMillis()
         for (ev in script.split(' ').filter { it.contains('@') }) {
             val (what, at) = ev.split('@')
             thread(isDaemon = true) {
@@ -437,12 +445,19 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                         unit.touch(PointerAction.ACTION_DOWN, x.toInt(), y.toInt()); Thread.sleep(60)
                         unit.touch(PointerAction.ACTION_UP, x.toInt(), y.toInt())
                     }
+                    // swipe:x1,y1,x2,y2: a finger over 300 ms
+                    what.startsWith("swipe:") -> what.removePrefix("swipe:").split(',').map { it.toInt() }.let { (x1, y1, x2, y2) ->
+                        unit.touch(PointerAction.ACTION_DOWN, x1, y1)
+                        for (i in 1..15) { Thread.sleep(20); unit.touch(PointerAction.ACTION_MOVED, x1 + (x2 - x1) * i / 15, y1 + (y2 - y1) * i / 15) }
+                        unit.touch(PointerAction.ACTION_UP, x2, y2)
+                    }
                     what.startsWith("key:") -> unit.pressKey(what.removePrefix("key:").toInt())
                     what.startsWith("rotate:") -> unit.rotate(what.removePrefix("rotate:").toInt())
                     what.startsWith("dpad:") -> unit.pressKey(when (what.removePrefix("dpad:")) {
                         "up" -> 19; "down" -> 20; "left" -> 21; "right" -> 22; "center", "centre", "ok" -> 23
                         else -> return@thread
                     })
+                    what.startsWith("film:") -> filmUntil = System.currentTimeMillis() + (what.removePrefix("film:").toDouble() * 1000).toLong()
                     what == "night" -> unit.setNight(true).also { night = true }
                     what == "day" -> unit.setNight(false).also { night = false }
                     what == "park" -> unit.setDriving(false).also { driving = false }

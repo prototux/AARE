@@ -103,6 +103,30 @@ class VideoDecoder(private val width: Int, private val height: Int, private val 
     }
 }
 
+/** What the phone sends, whatever it was asked for: frames and bits a second, for the log every [EVERY_MS]. */
+class VideoRate(private val now: () -> Long = System::currentTimeMillis) {
+    private var since = 0L
+    private var frames = 0
+    private var bytes = 0L
+    private var largest = 0
+
+    /** Counts a frame of [length] bytes; a line for the log when it is time for one. */
+    fun frame(length: Int): String? {
+        val at = now()
+        if (since == 0L) since = at
+        val ms = at - since
+        val line = if (ms < EVERY_MS) null else
+            "video: %.0f fps, %.1f Mb/s, largest frame %d kB".format(java.util.Locale.US, frames * 1000.0 / ms, bytes * 8 / 1000.0 / ms, largest / 1000)
+        if (line != null) { since = at; frames = 0; bytes = 0; largest = 0 }
+        frames++
+        bytes += length
+        largest = maxOf(largest, length)
+        return line
+    }
+
+    private companion object { const val EVERY_MS = 5_000L }
+}
+
 /**
  * Plays the car's audio channels on the desktop's speakers, each through a small jitter buffer:
  * the phone's audio arrives in network-timed bursts, so playback starts once ~120 ms are queued
