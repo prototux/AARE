@@ -210,8 +210,10 @@ internal fun ContentArea(
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
     // or a banner: some area holds it then), put it back. Not while the layout picker is open: it
-    // sits over the screen outside any area and keeps the knob to itself.
-    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen) {
+    // sits over the screen outside any area and keeps the knob to itself. An assistant bar closing
+    // with the knob on it leaves the focus nowhere too: checked again then.
+    val assistantShown = state.assistantAppId != null || state.assistantStandalonePkg != null || state.phoneAssistant != null
+    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen, assistantShown) {
         if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen) return@LaunchedEffect
         delay(FOCUS_LOST_GRACE_MS)
         if (RotaryAreas.focused() == null) {

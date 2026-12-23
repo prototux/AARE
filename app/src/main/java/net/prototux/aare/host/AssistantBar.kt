@@ -34,6 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import net.prototux.aare.ui.car.CarFocusVisibility
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -178,7 +182,11 @@ private fun assistantBarPadding(ui: CarUiState): Modifier {
 @Composable
 private fun AssistantStopButton(bigStop: Boolean, onStop: () -> Unit) {
     val d = LocalCarDimens.current
-    Box(Modifier.size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onStop), contentAlignment = Alignment.Center) {
+    // Opened from the wheel's voice button or the knob on a car with a knob: the knob lands here, so
+    // a press stops the assistant. Touch and D-pad keep the focus where it was.
+    val stopFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (CarFocusVisibility.rotary && CarFocusVisibility.keyInput) runCatching { stopFocus.requestFocus() } }
+    Box(Modifier.size(d.touchTarget).clip(CircleShape).focusRequester(stopFocus).carClickable(CircleShape, onClick = onStop), contentAlignment = Alignment.Center) {
         if (bigStop) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onError)
