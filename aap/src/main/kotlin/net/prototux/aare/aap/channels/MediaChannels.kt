@@ -255,10 +255,25 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         val count = sinceAck.incrementAndGet()
         val stalled = if (!ackSeen) count > 2 * maxUnacked + ACKLESS_AFTER
             else count > 2 * maxUnacked + ACKLESS_AFTER && (System.nanoTime() - lastAckNs) / 1_000_000 >= ackStallMs
-        if (stalled) {
-            ackless = true
-            unacked.set(0)
-        }
+        if (stalled) stopWaitingForAcks()
+    }
+
+    private fun stopWaitingForAcks() {
+        ackless = true
+        unacked.set(0)
+    }
+
+    /**
+     * Stops waiting for acks if the window has been full since [fullSinceNs] (System.nanoTime) and
+     * no ack came for [ackStallMs] of that time; whether it did. For a stream that holds messages
+     * back while the window is full instead of offering them to [noteAttempt].
+     */
+    protected fun giveUpOnAcks(fullSinceNs: Long): Boolean {
+        val now = System.nanoTime()
+        // Both, as the last ack may be long gone when a still picture starts moving and fills the window.
+        if (minOf(now - fullSinceNs, now - lastAckNs) / 1_000_000 < ackStallMs) return false
+        stopWaitingForAcks()
+        return true
     }
 
     /** Whether the in-flight window has room for one more message. */
@@ -366,6 +381,8 @@ class VideoChannel(
     private class Pending(val buf: ByteArray, val offset: Int, val length: Int, val ptsUs: Long, val key: Boolean, val recycle: (ByteArray) -> Unit)
     private val pending = ArrayDeque<Pending>()
     private val lock = Any()
+    /** When a frame first found the in-flight window full (System.nanoTime), 0 while it has room. */
+    private var windowFullSinceNs = 0L
     @Volatile private var codecConfig: ByteArray? = null
     /** A UI config request that came before the configuration was chosen: applied once it is. */
     @Volatile private var earlyUiRequest: UpdateUiConfigRequest? = null
@@ -595,6 +612,7 @@ class VideoChannel(
     fun sendFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit) {
         if (!started || !focused) { recycle(buf); return }
         synchronized(lock) {
+            checkAckStall()
             if (needKeyFrame && !keyFrame) {
                 droppedFrames++
                 recycle(buf)
@@ -618,8 +636,21 @@ class VideoChannel(
         }
     }
 
+    /**
+     * A head unit that never acks video, or stops, would freeze the picture for good: nothing is
+     * sent while the window is full. After [ackStallMs] the frames flow without its acks, until one comes.
+     */
+    private fun checkAckStall() {
+        when {
+            canSend() -> windowFullSinceNs = 0
+            windowFullSinceNs == 0L -> windowFullSinceNs = System.nanoTime()
+            giveUpOnAcks(windowFullSinceNs) -> session.log.i("$name: no ack for $ackStallMs ms with $maxUnacked in flight, no longer waiting for them")
+        }
+    }
+
     override fun onAcked() {
         synchronized(lock) {
+            windowFullSinceNs = 0
             // Acks are cumulative: whatever is beyond the in-flight count has been acked, and the
             // newest of those gives the latency.
             var acked = -1L

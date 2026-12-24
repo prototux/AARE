@@ -174,7 +174,7 @@ class LaunchHostService : ILaunchHost.Stub {
             // No CLEAR_TASK, unlike launch(): the app keeps its task and gets the place as a new intent.
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startOn(ctx, intent, ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle())
+            startOn(ctx, intent, onDisplay(id))
         }.onFailure { Log.w(TAG, "view on display $id failed: ${it.message}") }.getOrDefault(false)
     }
 
@@ -351,12 +351,15 @@ class LaunchHostService : ILaunchHost.Stub {
         ctx.packageManager.resolveActivity(Intent(Intent.ACTION_VOICE_COMMAND).setPackage(pkg), 0) != null
     }.getOrDefault(false)
 
+    @SuppressLint("NewApi") // Android 8; this helper only runs from Android 12 on (PrivilegedState).
+    private fun onDisplay(id: Int): Bundle = ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle()
+
     /** Launch [pkg]'s main activity onto [onDisplay]. */
     @SuppressLint("QueryPermissionsNeeded")
     private fun launch(ctx: Context, pkg: String, onDisplay: Int): Boolean = runCatching {
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return false
-        startOn(ctx, intent, ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay).toBundle())
+        startOn(ctx, intent, onDisplay(onDisplay))
     }.onFailure { Log.w(TAG, "startActivity($pkg) failed: ${it.message}") }.getOrDefault(false)
 
     /**
@@ -365,7 +368,7 @@ class LaunchHostService : ILaunchHost.Stub {
      */
     @SuppressLint("QueryPermissionsNeeded")
     private fun launchAssistant(ctx: Context, pkg: String, onDisplay: Int): Boolean {
-        val opts = ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay).toBundle()
+        val opts = onDisplay(onDisplay)
         for (action in listOf(Intent.ACTION_VOICE_COMMAND, Intent.ACTION_ASSIST)) {
             val intent = Intent(action).setPackage(pkg)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

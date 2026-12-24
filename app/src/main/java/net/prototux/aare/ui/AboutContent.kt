@@ -23,44 +23,48 @@ data class ThanksGroup(val titleRes: Int, val handles: List<String>)
 object AboutThanks {
     val GROUPS = listOf(
         ThanksGroup(
-            R.string.about_thanks_security_review,
-            listOf("dustfeather"),
+            R.string.about_thanks_mvp,
+            listOf("dustfeather", "HyperCriSiS", "JVKeller"),
         ),
         ThanksGroup(
             R.string.about_thanks_code_and_docs,
             listOf(
-                "s-ratashnyuk", "JVKeller", "jameswynn", "pafolol", "jooray", "KrishnaX12",
-                "freezed23", "MattMaaaan", "l0rdg3x", "akanshu-sapra", "filipeniquini", "jhahvhi",
-                "PCCV", "Charlie284", "nightlys", "HyperCriSiS",
+                "s-ratashnyuk", "jameswynn", "pafolol", "jooray", "KrishnaX12",
+                "freezed23", "MattMaaaan", "l0rdg3x", "akanshu-sapra", "filipeniquini",
+                "jhahvhi", "PCCV", "Charlie284", "nightlys", "Pirrotto",
+                "FedericoGritti", "poodle64", "jdarowski", "Mister-Link",
             ),
         ),
         ThanksGroup(
             R.string.about_thanks_head_unit_reports,
             listOf(
-                "Shane11r", "dani203", "pgwipeout", "tylertneal", "rutgerputter", "ranjowd",
-                "remyzerems", "breversa", "alkralor", "xaoc7", "matthias-hoste", "paulhiggs",
-                "F4FXL", "sheshuv", "NorwegianGoat", "rogerngks", "notsobadd", "Rikardogonc",
-                "opalek84", "l0rdg3x", "spasticmonkey55-glitch", "gitzone83", "djshag01",
-                "mirchisait", "filipeniquini", "MattMaaaan", "cfercl", "6600024d", "rtdtwo",
-                "AlexDalas", "Murilesco", "PCCV", "cadecomposer", "Gh61", "PuffinDro", "Mcheimech",
-                "Pouch11", "taage", "cinaeco", "carelinus", "jackburton79", "Captainyamez",
-                "ThomasHawaii", "Lenrock67", "NitpickyPrick", "henkv1", "c1fr1", "wisemonkey",
-                "spawnedc", "linuxdoggo", "rgvxsthi", "masterjuggler", "fazlee712",
-                "Stuart2423", "uberhalit", "RogerAlbrecht", "kusznier", "5A52", "RuneFFF", "merdely",
-                "gguzzina", "WamuuWasAwaken", "Reikaze", "Jojo09092007", "balkie31", "Guarmanda",
-                "manugerahgunawan", "gogoSpace", "a-tse", "JackWeebguy", "toas-koas",
+                "5A52", "6600024d", "a-tse", "AlexDalas", "alkralor",
+                "balkie31", "breversa", "c1fr1", "cadecomposer", "Captainyamez",
+                "carelinus", "cfercl", "cinaeco", "dani203", "djshag01",
+                "F4FXL", "fazlee712", "filipeniquini", "gguzzina", "Gh61",
+                "gitzone83", "gogoSpace", "Guarmanda", "jackburton79", "JackWeebguy",
+                "Jojo09092007", "kusznier", "l0rdg3x", "Lenrock67", "linuxdoggo",
+                "manugerahgunawan", "masterjuggler", "matthias-hoste", "MattMaaaan", "Mcheimech",
+                "merdely", "mirchisait", "Murilesco", "NitpickyPrick", "NorwegianGoat",
+                "notsobadd", "opalek84", "paulhiggs", "PCCV", "pgwipeout",
+                "Pouch11", "PuffinDro", "ranjowd", "Reikaze", "remyzerems",
+                "rgvxsthi", "Rikardogonc", "RogerAlbrecht", "rogerngks", "rtdtwo",
+                "RuneFFF", "rutgerputter", "Shane11r", "sheshuv", "spasticmonkey55-glitch",
+                "spawnedc", "Stuart2423", "taage", "ThomasHawaii", "toas-koas",
+                "tylertneal", "uberhalit", "WamuuWasAwaken", "wisemonkey", "xaoc7",
             ),
         ),
         ThanksGroup(
             R.string.about_thanks_reports,
             listOf(
-                "sadorowo", "henkv1", "kveld9", "Ronsone", "pollio2008", "Delgrey", "Pirrotto",
-                "JVKeller", "burtshulman", "Josvanhout", "5kat3R", "wisemonkey", "masterjuggler",
+                "sadorowo", "henkv1", "kveld9", "Ronsone", "pollio2008",
+                "Delgrey", "Pirrotto", "burtshulman", "Josvanhout", "5kat3R",
+                "wisemonkey", "masterjuggler", "kevdpow", "Lareddz",
             ),
         ),
         ThanksGroup(
             R.string.about_thanks_tips,
-            listOf("teccheck", "JVKeller"),
+            listOf("teccheck"),
         ),
     )
 }

@@ -40,7 +40,7 @@ internal fun TabTemplateView(t: TabTemplate) {
     val host = LocalTemplateHost.current
     val d = LocalCarDimens.current
     // reset to the app's choice on every new template object (identity: a refresh may be equal)
-    var active by remember(System.identityHashCode(t)) { mutableStateOf(t.activeTabContentId) }
+    var active by remember(System.identityHashCode(t)) { mutableStateOf(t.activeTabOrNull) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier.fillMaxWidth().height(d.touchTarget + 20.dp).padding(horizontal = 16.dp),
@@ -67,12 +67,13 @@ internal fun TabTemplateView(t: TabTemplate) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // while the app has not answered a tab switch, its old contents would be misleading
-            val contents = t.tabContents
-            if (t.isLoading || active != t.activeTabContentId) {
+            val activeTab = t.activeTabOrNull
+            val contents = t.tabContentsOrNull
+            if (t.isLoading || contents == null || activeTab == null || active != activeTab) {
                 LoadingBox()
             } else {
                 // per-tab state (scroll position...) must not leak from one tab to the next
-                key(t.activeTabContentId) { TemplateContent(contents.template) }
+                key(activeTab) { TemplateContent(contents.template) }
             }
         }
     }
@@ -94,3 +95,12 @@ private fun TabChip(tab: Tab, selected: Boolean, onClick: () -> Unit) {
         CarTextView(tab.title, style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }
+
+/**
+ * The app's active tab, or null: a loading tab template (an app starting cold) has none yet, and
+ * the getter throws then instead of returning null.
+ */
+internal val TabTemplate.activeTabOrNull: String? get() = runCatching { activeTabContentId }.getOrNull()
+
+/** The active tab's contents, or null while the template is loading (the getter throws then too). */
+internal val TabTemplate.tabContentsOrNull get() = runCatching { tabContents }.getOrNull()

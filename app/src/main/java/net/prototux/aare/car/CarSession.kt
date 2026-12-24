@@ -74,6 +74,8 @@ import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
+import net.prototux.aare.knob.BleKnob
+import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
@@ -450,6 +452,8 @@ class CarSession(
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
             drivingMode.start()
+            moving.start()
+            startBleKnob()
             locationSwitch.start(settings.locationOnInCar)
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
             if (settings.obdAdapter) net.prototux.aare.obdapp.ObdApp.attach(context)
@@ -549,7 +553,7 @@ class CarSession(
             return@Runnable
         }
         // Already playing (the driver pressed play), or the car's focus loss paused it and its focus answer brings it back.
-        if (!pausedByCar && media.playback.value?.playing != true) media.playPause()
+        if (!pausedByCar && media.playback.value?.playWanted != true) media.playPause()
     }
 
     /**
@@ -568,7 +572,7 @@ class CarSession(
             if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
                 runtime.voiceStarted()
                 main.removeCallbacks(resumeAfterRecording)
-                if (!pausedForRecording && media.playback.value?.playing == true) {
+                if (!pausedForRecording && media.playback.value?.playWanted == true) {
                     pausedForRecording = true
                     speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
                 }
@@ -595,7 +599,7 @@ class CarSession(
             // pauses the car causes.
             notification.unsolicited && state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY &&
                 quirks?.pauseOnGuidanceOnly != false -> main.post {
-                if (media.playback.value?.playing == true) { pausedByCar = true; pausedForGuidance = true }
+                if (media.playback.value?.playWanted == true) { pausedByCar = true; pausedForGuidance = true }
                 media.pause()
             }
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
@@ -603,7 +607,7 @@ class CarSession(
             notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
                 // The car took the sound itself (its own prompt after the call...): it's left to the car.
                 afterCall.cancel()
-                val playing = media.playback.value?.playing == true
+                val playing = media.playback.value?.playWanted == true
                 pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
@@ -626,7 +630,7 @@ class CarSession(
                     pausedForCall = false
                     pausedForGuidance = false
                     // Still recording (voice typing): the recording ending plays it instead.
-                    if (resume && !pausedForRecording && media.playback.value?.playing != true) media.playPause()
+                    if (resume && !pausedForRecording && media.playback.value?.playWanted != true) media.playPause()
                 }
             }
         }
@@ -1090,22 +1094,25 @@ class CarSession(
                 for (r in report.relativeEvent.dataList) {
                     Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
                 }
-                // Rotary controller: each detent moves focus to the next/previous element in layout
-                // order, like Android Auto. Compose maps Tab to "focus next" and Shift+Tab to
-                // "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob).
-                // A screen intercepting the knob (the video player waking hidden controls) gets it first.
-                // Only then does a turn hop through the main thread first: otherwise it goes straight to
-                // the display, so a quick turn then press keep their order.
-                for (r in report.relativeEvent.dataList) {
-                    val delta = r.delta
-                    if (runtime.screenInput == null) rotaryAsTabs(delta)
-                    else main.post {
-                        if (closed) return@post
-                        if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
-                    }
-                }
+                for (r in report.relativeEvent.dataList) rotate(r.delta)
             }
             if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
+        }
+    }
+
+    /**
+     * Rotary controller, the car's knob or a Bluetooth one: each detent moves focus to the
+     * next/previous element in layout order. Compose maps Tab to "focus next" and Shift+Tab to
+     * "focus previous" (not D-pad up/down, which is 2D spatial and wrong for a knob). A screen
+     * intercepting the knob (the video player waking hidden controls) gets it first. Only then does
+     * a turn hop through the main thread first: otherwise it goes straight to the display, so a
+     * quick turn then press keep their order. Any thread.
+     */
+    private fun rotate(delta: Int) {
+        if (runtime.screenInput == null) rotaryAsTabs(delta)
+        else main.post {
+            if (closed) return@post
+            if (runtime.screenInput?.onRotary(delta) != true) rotaryAsTabs(delta)
         }
     }
 
@@ -1117,6 +1124,32 @@ class CarSession(
             display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
             display?.dispatchKey(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
         }
+    }
+
+    /**
+     * The Bluetooth knob paired in the settings (Settings.bleKnobAddress), for head units without
+     * a knob of their own: its turns and keys go where the car's would.
+     */
+    private var bleKnob: BleKnob? = null
+    /** The session is running: a knob picked in the settings now connects at once (main thread). */
+    private var bleKnobWanted = false
+
+    private fun startBleKnob() {
+        bleKnobWanted = true
+        val address = settings.bleKnobAddress ?: return
+        bleKnob = BleKnob(context, address) { e ->
+            main.post {
+                if (closed) return@post
+                // Like the car's own knob: a turn makes tilts jump between areas, a tilt keeps turns in one.
+                when (e) {
+                    is KnobEvent.Rotate -> { net.prototux.aare.ui.car.CarFocusVisibility.rotary = true; rotate(e.steps) }
+                    is KnobEvent.Key -> {
+                        if (e.down && net.prototux.aare.ui.car.CarFocusVisibility.isTilt(e.code)) net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
+                        keys.onKey(e.code, e.down, 0, false)
+                    }
+                }
+            }
+        }.also { it.start() }
     }
 
     /** HOME goes to the dashboard; held, it hands the screen back to the car. */
@@ -1134,6 +1167,12 @@ class CarSession(
         when (key) {
             "car_key_map" -> main.post { carKeyMap = settings.carKeyMap }
             "car_keys_seen" -> main.post { carKeysSeen = settings.carKeysSeen.keys }
+            // A knob picked or forgotten while projecting: connect to the new one now, not next session.
+            "ble_knob_address" -> main.post {
+                if (closed || !bleKnobWanted) return@post
+                bleKnob?.stop(); bleKnob = null
+                startBleKnob()
+            }
         }
     }
 
@@ -1174,7 +1213,7 @@ class CarSession(
             // would take the microphone from the call. No call: the assistant, as before.
             KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST -> if (!down && !callKey()) runtime.assistant()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) media.playPause()
-            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && runtime.ui.nowPlaying?.playing != true) media.playPause()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && media.playback.value?.playWanted != true) media.playPause()
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) { pausedForRecording = false; media.pause() }
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) media.next()
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) media.previous()
@@ -1263,6 +1302,16 @@ class CarSession(
     /** The phone's location on when connected and off afterwards, each if chosen. */
     private val locationSwitch = PhoneLocationSwitch(context)
 
+    /** The driving limits by speed, for cars that don't say they're being driven. */
+    private val moving = MovingWatch(context, wanted = { runtime.speedDecidesLimits }) { now ->
+        if (now && runtime.speedDecidesLimits && !movingLogged) {
+            movingLogged = true
+            DiagLog.add("driving limits: on by speed, the car doesn't say it's being driven")
+        }
+        runtime.carMoving(now)
+    }
+    private var movingLogged = false
+
     private val sensorListener = object : SensorChannel.Listener {
         override fun onSensors(batch: SensorBatch) {
             CarData.update(batch) // every sensor, for car apps and the assistant
@@ -1300,6 +1349,12 @@ class CarSession(
             }
             batch.drivingStatusDataList.lastOrNull()?.let { d ->
                 main.post { runtime.carDriving(d.status != 0) }
+            }
+            val wheels = batch.speedDataList.lastOrNull()?.let { it.speedE3 / 1e3f }
+            val carGps = batch.locationDataList.lastOrNull()?.takeIf { it.hasSpeedE3() }?.let { it.speedE3 / 1e3f }
+            if (wheels != null || carGps != null) main.post {
+                wheels?.let { moving.reading(MovingBySpeed.Source.WHEELS, it) }
+                carGps?.let { moving.reading(MovingBySpeed.Source.CAR_GPS, it) }
             }
         }
     }
@@ -1896,6 +1951,7 @@ class CarSession(
         CaptureStatus.clear(owner = this)
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
+        bleKnob?.stop(); bleKnob = null
         settings.unregisterListener(carKeyPrefsListener)
         settings.unregisterListener(captureSettings)
         privilegedWatch?.close(); privilegedWatch = null
@@ -1926,6 +1982,7 @@ class CarSession(
         locationFeed.close()
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
         drivingMode.stop()
+        moving.stop()
         cluster?.stop()
         context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
         main.removeCallbacks(recordingDone)

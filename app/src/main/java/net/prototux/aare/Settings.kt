@@ -340,6 +340,24 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
     /**
+     * On the automatic dashboard, the cards there is no room for take turns in its last place, with
+     * a swipe (and by themselves, [dashboardRotateSeconds]). Off: only those that fit show, as before.
+     */
+    var dashboardTakeTurns: Boolean
+        get() = prefs.getBoolean("dashboard_take_turns", false)
+        set(v) = prefs.edit { putBoolean("dashboard_take_turns", v) }
+
+    /** Seconds before the cards taking turns change by themselves; 0: only with a swipe. */
+    var dashboardRotateSeconds: Int
+        get() = prefs.getInt("dashboard_rotate_seconds", 0).let { if (it <= 0) 0 else it.coerceIn(3, 600) }
+        set(v) = prefs.edit { putInt("dashboard_rotate_seconds", v) }
+
+    /** The clock card's style: [net.prototux.aare.faces.FaceStore.PLAIN_CLOCK] or one of the bundled designs. */
+    var clockFace: String
+        get() = prefs.getString("clock_face", null) ?: net.prototux.aare.faces.FaceStore.PLAIN_CLOCK
+        set(v) = prefs.edit { putString("clock_face", v) }
+
+    /**
      * The dashboard layouts made in the layout editor, per remembered head unit (`DashLayoutStore`
      * as JSON). Without one, a head unit gets the automatic layout from [dashboardCards].
      */
@@ -687,6 +705,14 @@ class Settings(context: Context) {
     var obdAdapterAddress: String?
         get() = prefs.getString("obd_adapter_address", null)
         set(v) = prefs.edit { if (v == null) remove("obd_adapter_address") else putString("obd_adapter_address", v) }
+    /** The Bluetooth LE knob the user paired (knob.BleKnob), by address; null: none. */
+    var bleKnobAddress: String?
+        get() = prefs.getString("ble_knob_address", null)
+        set(v) = prefs.edit { if (v == null) remove("ble_knob_address") else putString("ble_knob_address", v) }
+    /** That knob's name when it was paired, for the settings page. */
+    var bleKnobName: String?
+        get() = prefs.getString("ble_knob_name", null)
+        set(v) = prefs.edit { if (v == null) remove("ble_knob_name") else putString("ble_knob_name", v) }
     /** Debug builds: a pretend adapter instead of a real one, to try the Car data page without a car. */
     var obdSimulated: Boolean
         get() = prefs.getBoolean("obd_simulated", false)
@@ -908,7 +934,7 @@ class Settings(context: Context) {
         get() = prefs.getString("last_head_unit", null)
         set(v) = prefs.edit { putString("last_head_unit", v) }
 
-    /** "Don't show again" on the Android 6/7 notice (MainActivity). OK alone shows it again next launch. */
+    /** "Don't show again" on the Android 7 notice (MainActivity). OK alone shows it again next launch. */
     var oldAndroidNoticeDismissed: Boolean
         get() = prefs.getBoolean("old_android_notice_dismissed", false)
         set(v) = prefs.edit { putBoolean("old_android_notice_dismissed", v) }

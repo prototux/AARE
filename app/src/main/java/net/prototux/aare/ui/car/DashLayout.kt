@@ -993,10 +993,10 @@ internal fun defaultDashLayout(
         big = 0
         bigFirst = true
     } else {
-        val others = order.filter { it != map && isVisible(it) }.take(maxSlots - 1).toSet()
-        cards = order.filter { it == map || it in others }
-        big = cards.indexOf(map)
-        bigFirst = order.first() == map
+        // The map first, on the left, wherever it is in the order: as the first card is without the setting.
+        cards = listOf(map) + order.filter { it != map && isVisible(it) }.take(maxSlots - 1)
+        big = 0
+        bigFirst = true
     }
     // 0 for the big card, then 1, 2... for the others in order (DashSlots.rank).
     fun rank(i: Int) = when {

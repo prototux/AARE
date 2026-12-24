@@ -704,6 +704,10 @@ class ProjectionService : Service() {
         _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
         s.start()
         startLocationBridge()
+        // An update or a restart took the screen-capture consent with the service: take it back now if
+        // Android gives it without asking. Android may refuse the start from the background (a car
+        // that isn't associated as a companion device, USB): then opening AARE takes it back.
+        net.prototux.aare.audio.CaptureConsentActivity.takeBackIfSilent(this, projection != null, "car connected")
     }
 
     /**
@@ -927,7 +931,8 @@ class ProjectionService : Service() {
         // location type (Android Auto's host has it). Without it their location requests go inactive
         // once the phone locks: the map stops following the car, or stays black when the app was
         // never opened on the phone. Needs AARE's own location permission (already used for car GPS).
-        val location = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        // The location type is from Android 10, unlike the microphone one.
+        val location = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
         val micType = if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
@@ -1190,6 +1195,8 @@ class ProjectionService : Service() {
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
+                // Only Android 8 and newer keep a service from starting in the background.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) { Log.w(TAG, "can't start", e); return }
                 Log.w(TAG, "can't start from background, asking the user", e)
                 DiagLog.add("wireless: Android didn't let AARE start in the background; tap the notification to connect")
                 ensureChannel(context)

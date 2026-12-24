@@ -226,6 +226,8 @@ class VideoEncoder(
     }
 
     private inner class Callback : MediaCodec.Callback() {
+        // One per encoder instance, like this callback: a restarted encoder starts from nothing.
+        private val configGate = CodecConfigGate(kind)
         override fun onInputBufferAvailable(codec: MediaCodec, index: Int) = Unit // Surface input
 
         override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
@@ -236,12 +238,13 @@ class VideoEncoder(
                     if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
                         val cfg = ByteArray(info.size)
                         buf.get(cfg)
-                        sink.onCodecConfig(cfg, 0, cfg.size)
+                        if (configGate.onFlaggedConfig(cfg)) sink.onCodecConfig(cfg, 0, cfg.size)
                     } else {
+                        val keyFrame = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
                         val out = obtain(headroom + info.size)
                         buf.get(out, headroom, info.size)
-                        sink.onFrame(out, headroom, info.size, info.presentationTimeUs + bootClockOffsetUs(),
-                            info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0)
+                        configGate.beforeFrame(out, headroom, info.size, keyFrame)?.let { sendSupplied(it) }
+                        sink.onFrame(out, headroom, info.size, info.presentationTimeUs + bootClockOffsetUs(), keyFrame)
                     }
                 }
                 codec.releaseOutputBuffer(index, false)
@@ -257,7 +260,24 @@ class VideoEncoder(
 
         override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
             net.prototux.aare.SessionAapLog.i("video encoder output: $format")
+            configGate.onOutputFormat(csd(format, "csd-0"), csd(format, "csd-1"))
         }
+
+        /** The encoder gave no config of its own before this frame: the one the gate found goes first. */
+        private fun sendSupplied(supplied: CodecConfigGate.Supplied) {
+            net.prototux.aare.SessionAapLog.i(when (supplied.source) {
+                CodecConfigGate.Source.KEY_FRAME -> "video codec config taken from a key frame"
+                CodecConfigGate.Source.ENCODER_FORMAT -> "video codec config taken from the encoder format"
+                CodecConfigGate.Source.NONE -> "video: no codec config from the encoder or the first frame"
+            })
+            supplied.config?.let { sink.onCodecConfig(it, 0, it.size) }
+        }
+
+        private fun csd(format: MediaFormat, key: String): ByteArray? = runCatching {
+            // A duplicate: the format's own buffer keeps its position for whoever reads it next.
+            // Rewound: a buffer someone already read from would otherwise look empty.
+            format.getByteBuffer(key)?.duplicate()?.let { b -> b.rewind(); ByteArray(b.remaining()).also { b.get(it) } }
+        }.getOrNull()
     }
 
     companion object {
