@@ -353,19 +353,21 @@ class LaunchHostService : ILaunchHost.Stub {
     override fun showVoiceSession(packageName: String): Boolean {
         val ctx = callerContext() ?: return false
         if (!mayLaunch(ctx, packageName)) return false
-        if (!handlesVoiceCommand(ctx, packageName)) {
-            Log.w(TAG, "refused the voice session of $packageName: it has no voice command activity")
+        // Many assistants (ChatGPT) answer the assist intent only.
+        val assist = !handles(ctx, packageName, Intent.ACTION_VOICE_COMMAND)
+        if (assist && !handles(ctx, packageName, Intent.ACTION_ASSIST)) {
+            Log.w(TAG, "refused the voice session of $packageName: it has no voice command or assist activity")
             return false
         }
         // The active voice interaction service's own session, as its assistant gesture shows it; its
-        // voice command activity when it isn't the active one, or the session didn't show.
+        // voice command (or assist) activity when it isn't the active one, or the session didn't show.
         val active = PrivilegedCommand.ActiveVoiceService.run()
         if (active.ok && PrivilegedCommand.voicePackage(active.output) == packageName) {
             val r = PrivilegedCommand.ShowVoiceSession.run()
             if (PrivilegedCommand.ShowVoiceSession.succeeded(r)) return true
             Log.w(TAG, "voice session of $packageName not shown (${r.outcome}): ${r.output}")
         }
-        val command = PrivilegedCommand.VoiceCommand(packageName)
+        val command = PrivilegedCommand.VoiceCommand(packageName, assist)
         val r = command.run()
         val ok = command.succeeded(r)
         if (!ok) Log.w(TAG, "voice command of $packageName not opened (${r.outcome}): ${r.output}")
@@ -384,10 +386,10 @@ class LaunchHostService : ILaunchHost.Stub {
         return ok
     }
 
-    /** Whether [pkg] has an activity for ACTION_VOICE_COMMAND: what showVoiceSession may open. */
+    /** Whether [pkg] has an activity for [action]: what showVoiceSession may open. */
     @SuppressLint("QueryPermissionsNeeded")
-    private fun handlesVoiceCommand(ctx: Context, pkg: String): Boolean = runCatching {
-        ctx.packageManager.resolveActivity(Intent(Intent.ACTION_VOICE_COMMAND).setPackage(pkg), 0) != null
+    private fun handles(ctx: Context, pkg: String, action: String): Boolean = runCatching {
+        ctx.packageManager.resolveActivity(Intent(action).setPackage(pkg), 0) != null
     }.getOrDefault(false)
 
     @SuppressLint("NewApi") // Android 8; this helper only runs from Android 12 on (PrivilegedState).

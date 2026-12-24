@@ -46,9 +46,12 @@ sealed class PrivilegedCommand(
         override fun succeeded(r: FixedRun) = ShowVoiceSession.succeeded(r)
     }
 
-    /** Opens [packageName]'s voice command activity in a new task. */
-    class VoiceCommand(packageName: String) : PrivilegedCommand(
-        listOf("am", "start", "-a", ACTION_VOICE_COMMAND, "-p", packageName, "-f", FLAG_NEW_TASK), 10_000,
+    /**
+     * Opens [packageName]'s voice command activity in a new task, or with [assist] its assist activity. On the phone's
+     * own screen: else Android takes the display used last, which may be the one a navigation app has in the car.
+     */
+    class VoiceCommand(packageName: String, assist: Boolean = false) : PrivilegedCommand(
+        listOf("am", "start", "-a", if (assist) ACTION_ASSIST else ACTION_VOICE_COMMAND, "-p", packageName, "-f", FLAG_NEW_TASK, "--display", "0"), 10_000,
     ) {
         override fun succeeded(r: FixedRun) = amSucceeded(r)
     }
@@ -58,6 +61,8 @@ sealed class PrivilegedCommand(
         const val BRIDGE_CLASS = "net.prototux.aare.service.LocationBridgeService"
         /** Intent.ACTION_VOICE_COMMAND. */
         const val ACTION_VOICE_COMMAND = "android.intent.action.VOICE_COMMAND"
+        /** Intent.ACTION_ASSIST. */
+        const val ACTION_ASSIST = "android.intent.action.ASSIST"
         /** Intent.FLAG_ACTIVITY_NEW_TASK, as `am -f` takes it. */
         const val FLAG_NEW_TASK = "0x10000000"
         private val FAILURE_WORDS = listOf("fail", "false", "not called", "error", "exception")

@@ -1685,9 +1685,10 @@ unused. AARE calls the new ones on a helper of their own (`AppLauncher.command`,
 bound, called, released, one at a time, never a helper that hosts a display.
 
 - **The assistant from the background.** `showVoiceSession(pkg)` accepts an installed package with a
-  voice command activity. If it is the active voice interaction service's package, it runs
+  voice command or an assist activity (ChatGPT has only the latter). If it is the active voice interaction service's package, it runs
   `cmd voiceinteraction show` (its session, as the assistant gesture shows it); otherwise, or when
-  that fails, `am start -a android.intent.action.VOICE_COMMAND -p <pkg> -f 0x10000000`. Run by the
+  that fails, `am start -a android.intent.action.VOICE_COMMAND -p <pkg> -f 0x10000000 --display 0`
+  (or `ASSIST`). Without the display Android opens it where the last touch was, over the map. Run by the
   shell or root, both open while AARE is in the background, where AARE's own start is dropped. The
   voice button uses it for an assistant opened on the phone when the launcher's gate allows; else
   AARE opens it itself as before, and the car screen says to open AARE once on the phone when AARE
