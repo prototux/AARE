@@ -30,6 +30,9 @@ adb install -r xposed/build/outputs/apk/debug/xposed-debug.apk
 
 (Use the debug build: the release one is unsigned, and Android won't install it.)
 
+If the build says *"SDK location not found"*, tell it where your Android SDK is, then run it again:
+`export ANDROID_HOME=/path/to/Android/Sdk`.
+
 Then, on the phone:
 
 1. In the Xposed manager, enable **AARE host shims**.
