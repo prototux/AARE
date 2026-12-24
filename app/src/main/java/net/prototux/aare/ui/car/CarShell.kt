@@ -588,6 +588,7 @@ internal fun Dashboard(
     // Whether the OBD2 adapter is reading (the car card), without redrawing the dashboard on every reading.
     val obdReading by remember { net.prototux.aare.obdapp.ObdApp.snapshot.map { it.readings != null }.distinctUntilChanged() }.collectAsState(false)
     val car by CarData.state.collectAsState()
+    val hooks = LocalDashCardHooks.current
     // The map and the music always have something to show (a "where to?", "nothing playing").
     val hasContent: (String) -> Boolean = { id ->
         when (id) {
@@ -603,6 +604,7 @@ internal fun Dashboard(
             DashCard.VEHICLE.id -> car.hasVehicleData()
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
             DashCard.VISUALIZER.id -> state.nowPlaying?.playing == true && !state.drivingRestricted
+            DashCard.VIDEO.id -> hooks.hasVideo()
             // One of the user's cards: while its file is there.
             else -> FaceCard.of(id)?.let { it.faceId in state.faces } == true
         }
@@ -783,6 +785,7 @@ private fun DashSlot(
         DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
         DashCard.QUEUE -> QueueCard(state, actions, modifier)
         DashCard.VISUALIZER -> VisualizerCard(state, actions, modifier)
+        DashCard.VIDEO -> Card(modifier) { LocalDashCardHooks.current.video(Modifier.fillMaxSize()) }
     }
 }
 
@@ -808,6 +811,7 @@ private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
         DashCard.TRIP.id -> R.string.dash_trip_none
         DashCard.QUEUE.id -> R.string.dash_queue_empty
         DashCard.CAR.id -> R.string.dash_car_none
+        DashCard.VIDEO.id -> R.string.dash_video_none
         DashCard.CALENDAR.id -> R.string.dash_no_events
         else -> R.string.common_nothing_to_show
     }

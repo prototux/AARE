@@ -121,6 +121,11 @@ class CarScreenReachabilityCheckTest {
             ".clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { pokes++ }",
             "tapping the video surface wakes the hidden controls; a knob or D-pad wakes them through CarRuntime.screenInput.",
         ),
+        Allowed(
+            "src/main/java/net/prototux/aare/player/VideoFloating.kt",
+            "detectDragGestures(",
+            "touch drag moves and docks the floating video; the knob moves, resizes and docks it through move mode (CarKnobCapture).",
+        ),
     )
 
     /** The app module's root: these tests run with it as the working directory. */
