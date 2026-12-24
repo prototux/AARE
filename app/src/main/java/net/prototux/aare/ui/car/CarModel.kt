@@ -3,6 +3,7 @@ package net.prototux.aare.ui.car
 import net.prototux.aare.Settings
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -63,6 +64,17 @@ sealed interface CarScreen {
     data class App(val appId: String) : CarScreen
 }
 
+/** A button of a [CarNotice]. */
+@Immutable
+class NoticeAction(
+    val label: String,
+    /** Shown instead of [label], which is then only read out: the message needs the room. */
+    val icon: ImageVector? = null,
+    /** In place of all that: the picture a car app gives a button without a title. */
+    val picture: ImageBitmap? = null,
+    val run: () -> Unit,
+)
+
 /** A transient card, e.g. an incoming message or a toast from a car app. */
 @Stable
 class CarNotice(
@@ -70,7 +82,7 @@ class CarNotice(
     val title: String,
     val text: String,
     val icon: Bitmap?,
-    val actions: List<Pair<String, () -> Unit>> = emptyList(),
+    val actions: List<NoticeAction> = emptyList(),
     val timeMs: Long = System.currentTimeMillis(),
     /** A message from a contact: its text is hidden while driving, like in the messaging screens. */
     val message: Boolean = false,
@@ -78,8 +90,6 @@ class CarNotice(
     val open: (() -> Unit)? = null,
     /** The phone notification it came from, so it goes away once read. */
     val source: String? = null,
-    /** The icons of [actions], by position, for those without a title (a car app's alert). */
-    val actionIcons: List<ImageBitmap?> = emptyList(),
 )
 
 /** Head-unit geometry: the drawable area inside the video margins, and the rail side. */
@@ -151,19 +161,28 @@ class CarUiState {
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
     private var cleared: List<CarNotice> = emptyList()
+    /** The keys of [history] as they stood before [cleared] was taken from it. */
+    private var order: List<String> = emptyList()
     /** Empties [history] but keeps what it held for [restoreHistory], so "Clear all" can be undone. */
-    fun clearHistory() { if (history.isNotEmpty()) cleared = history.toList(); history.clear() }
-    /** Puts back what [clearHistory] removed, under anything that arrived since; false when there is nothing to restore. */
+    fun clearHistory() = clear(history.toList())
+    /** Takes [notice] off [history] and no more: its message stays unread and on the phone. Can be undone too. */
+    fun hide(notice: CarNotice) = clear(listOf(notice))
+    private fun clear(gone: List<CarNotice>) {
+        order = history.map { it.key }.filter { it !in order } + order
+        cleared = cleared + gone
+        history.removeAll(gone)
+    }
+    /** Puts back what [clearHistory] and [hide] took, where it was, under anything that arrived since; false when there is nothing to restore. */
     fun restoreHistory(): Boolean {
         if (cleared.isEmpty()) return false
-        val back = cleared
-        cleared = emptyList()
-        history.addAll(back.filter { old -> history.none { it.key == old.key } })
-        while (history.size > HISTORY_MAX) history.removeAt(history.lastIndex)
+        val all = (history + cleared).distinctBy { it.key }.sortedBy { order.indexOf(it.key) }
+        discardCleared()
+        history.clear()
+        history.addAll(all.take(HISTORY_MAX))
         return true
     }
-    /** Lets go of what [clearHistory] kept, once the undo is no longer offered. */
-    fun discardCleared() { cleared = emptyList() }
+    /** Lets go of what [clearHistory] and [hide] kept, once the undo is no longer offered. */
+    fun discardCleared() { cleared = emptyList(); order = emptyList() }
     /** Notifications not seen in the notification centre yet. */
     var unseen by mutableStateOf(0)
     /** The dashboard's wallpaper: a built-in name, or "custom" with [wallpaperImage]. */

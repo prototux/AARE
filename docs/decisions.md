@@ -2392,3 +2392,14 @@ car screen for them, while parked, as other phone apps do.
 - **No search.** The session says it plays from a search, but YouTube Music answers AARE's with an error ("Requested entity was not found"),
   with or without the usual extras. The app's own search is the way.
 - **The bar's music button** passes over a player that isn't a media app here, such as a paused YouTube video (`startingMediaApp`).
+
+## A message's banner is for the message
+
+The banner was 60 % of the screen wide, whatever the screen, with its buttons in words: on an upright one (900 dp) nothing was
+left for the message between them. It takes up to 860 dp now where there is less than a wide screen, and what has an icon is
+an icon ("Read aloud", "Mark as read"; the words are read out). A car app's alert and a question ("Call?") keep their words, which say
+what a tap does.
+
+A swipe hides a banner, to a side or up, and takes a line off the notification centre, to a side, with an Undo for five seconds. It does no more than
+that: the message stays unread, and on the phone. A hidden banner is still in the notification centre. How far the finger went decides, not
+how fast (`swipesOff`): a car's touches can come late and all at once.

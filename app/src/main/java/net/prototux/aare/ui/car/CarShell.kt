@@ -1364,43 +1364,52 @@ private const val FOCUS_LOST_GRACE_MS = 150L
 @Composable
 internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {
     val notice = state.notices.firstOrNull() ?: return
+    // The next one doesn't begin where a swipe left this one.
+    key(notice.key) { Banner(notice, state.drivingRestricted, modifier) { actions.dismissNotice(notice) } }
+}
+
+/** [notice] over the screen for a while. A swipe hides it, nothing more: its message stays unread, and in the notification centre. */
+@Composable
+private fun Banner(notice: CarNotice, driving: Boolean, modifier: Modifier, onDismiss: () -> Unit) {
     // On a car with a knob it stays while the knob is on it (to reach "Read aloud"), and longer:
     // getting to a banner takes a tilt and a turn or two, more than a glance and a tap. Other cars
     // keep today's timing.
-    var focused by remember(notice.key) { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     val knob = CarFocusVisibility.rotary
     val held = focused && knob
-    LaunchedEffect(notice.key, held) {
+    LaunchedEffect(held) {
         if (held) return@LaunchedEffect
         delay(if (knob) NOTICE_KNOB_MS else NOTICE_MS)
-        actions.dismissNotice(notice)
+        onDismiss()
     }
-    Row(
-        // Floats over the screen like the call strip; a knob tilt up goes straight to it from anywhere.
-        modifier.padding(16.dp).fillMaxWidth(0.6f).onFocusChanged { focused = it.hasFocus }
-            .clip(MaterialTheme.shapes.large).rotaryArea(floating = true, upFirst = true)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .carClickable(MaterialTheme.shapes.large, onClick = notice.open?.let { open -> { open(); actions.dismissNotice(notice) } }).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (notice.icon != null) {
-            Image(notice.icon.asImageBitmap(), null, Modifier.size(56.dp).aspectRatio(1f).clip(CircleShape))
-            Spacer(Modifier.width(16.dp))
+    BoxWithConstraints(modifier.padding(16.dp)) {
+        // Not across the whole of a wide screen; on an upright one the message needs what there is.
+        val width = maxOf(maxWidth * 0.6f, minOf(maxWidth, NOTICE_WIDTH))
+        Row(
+            // Floats over the screen like the call strip; a knob tilt up goes straight to it from anywhere.
+            Modifier.width(width).swipesOff(up = true, onGone = onDismiss).onFocusChanged { focused = it.hasFocus }
+                .clip(MaterialTheme.shapes.large).rotaryArea(floating = true, upFirst = true)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .carClickable(MaterialTheme.shapes.large, onClick = notice.open?.let { open -> { open(); onDismiss() } }).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (notice.icon != null) {
+                Image(notice.icon.asImageBitmap(), null, Modifier.size(56.dp).aspectRatio(1f).clip(CircleShape))
+                Spacer(Modifier.width(16.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(notice.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // While driving a message shows who wrote, not what: it can be read aloud instead.
+                Text(if (driving && notice.message) stringResource(R.string.notif_new_message_placeholder) else notice.text,
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(12.dp))
+            NoticeActions(notice.actions, after = onDismiss)
+            RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false, onClick = onDismiss)
         }
-        Column(Modifier.weight(1f)) {
-            Text(notice.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // While driving a message shows who wrote, not what: it can be read aloud instead.
-            Text(if (state.drivingRestricted && notice.message) stringResource(R.string.notif_new_message_placeholder) else notice.text,
-                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        notice.actions.forEachIndexed { i, (label, run) ->
-            val (bg, fg) = buttonColors(solid = i == 0, Color.Transparent, MaterialTheme.colorScheme.primary)
-            val button = Modifier.clip(MaterialTheme.shapes.medium).background(bg).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp)
-            val icon = notice.actionIcons.getOrNull(i)
-            if (icon != null) Image(icon, null, button.size(32.dp))
-            else ButtonText(label, MaterialTheme.typography.labelLarge, fg, button)
-        }
-        RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { actions.dismissNotice(notice) }
     }
 }
+
+/** What a banner takes of the screen if it is there. */
+private val NOTICE_WIDTH = 860.dp

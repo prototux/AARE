@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.prototux.aare.ui.car.NoticeAction
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
@@ -244,7 +245,7 @@ class CarRuntime(
                     notice(context.getString(R.string.notif_calling_title, number), context.getString(R.string.notif_asked_by, from.info.label))
                     showApp(PHONE_ID)
                 }
-                else -> notice(context.getString(R.string.notif_call_confirm_title, number), context.getString(R.string.notif_asked_by, from.info.label), durationMs = 10_000, actions = listOf(context.getString(R.string.common_call) to {
+                else -> notice(context.getString(R.string.notif_call_confirm_title, number), context.getString(R.string.notif_asked_by, from.info.label), durationMs = 10_000, actions = listOf(NoticeAction(context.getString(R.string.common_call)) {
                     Calls.place(context, number)
                     showApp(PHONE_ID)
                 }))
@@ -379,10 +380,10 @@ class CarRuntime(
         if (shows(id)) return
         val duration = alert.durationMillis.takeIf { it > 0 } ?: ALERT_NOTICE_MS
         val actions = alert.actions.take(2).map { action ->
-            (action.title?.toString() ?: context.getString(R.string.common_ok)) to { app.alertAction(alert, action) }
+            NoticeAction(action.title?.toString() ?: context.getString(R.string.common_ok),
+                picture = if (action.title != null) null else action.icon?.let { icons.load(it, 96, app.info.packageName) }) { app.alertAction(alert, action) }
         }
-        val n = CarNotice("n${++noticeSeq}", alert.title.toString(), alert.subtitle?.toString().orEmpty(), app.info.icon, actions,
-            actionIcons = alert.actions.take(2).map { a -> if (a.title != null) null else a.icon?.let { icons.load(it, 96, app.info.packageName) } })
+        val n = CarNotice("n${++noticeSeq}", alert.title.toString(), alert.subtitle?.toString().orEmpty(), app.info.icon, actions)
         ui.notices.add(n)
         alertNotices[app] = n
         main.postDelayed({
@@ -881,7 +882,7 @@ class CarRuntime(
      */
     private fun homeArrival(action: HomeAction) {
         notice(context.getString(R.string.home_arrival_title), context.getString(R.string.home_confirm_question, action.name), durationMs = 30_000,
-            actions = listOf(context.getString(R.string.home_confirm_run) to { runHome(action) }))
+            actions = listOf(NoticeAction(context.getString(R.string.home_confirm_run)) { runHome(action) }))
     }
 
     /** Navigates to [place] in the car's navigation app (geo: query), or false without one. */
@@ -1043,7 +1044,7 @@ class CarRuntime(
     }
 
     /** Keeps a notification (a message) for the notification centre. */
-    fun remember(title: String, text: String, icon: Bitmap?, actions: List<Pair<String, () -> Unit>>, source: String? = null, open: (() -> Unit)? = null) {
+    fun remember(title: String, text: String, icon: Bitmap?, actions: List<NoticeAction>, source: String? = null, open: (() -> Unit)? = null) {
         ui.history.add(0, CarNotice("h${++noticeSeq}", title, text, icon, actions, message = source != null, source = source, open = open))
         while (ui.history.size > HISTORY_MAX) ui.history.removeAt(ui.history.lastIndex)
         if ((ui.screen as? CarScreen.App)?.appId != NOTIFICATIONS_ID) ui.unseen++
@@ -1057,7 +1058,7 @@ class CarRuntime(
         ui.notices.removeAll { it.source == source }
     }
 
-    fun notice(title: String, text: String, icon: Bitmap? = null, durationMs: Long = 4_000, actions: List<Pair<String, () -> Unit>> = emptyList(), message: Boolean = false, source: String? = null, open: (() -> Unit)? = null) {
+    fun notice(title: String, text: String, icon: Bitmap? = null, durationMs: Long = 4_000, actions: List<NoticeAction> = emptyList(), message: Boolean = false, source: String? = null, open: (() -> Unit)? = null) {
         val n = CarNotice("n${++noticeSeq}", title, text, icon, actions, message = message, source = source, open = open)
         ui.notices.add(n)
         main.postDelayed({ ui.notices.remove(n) }, durationMs)

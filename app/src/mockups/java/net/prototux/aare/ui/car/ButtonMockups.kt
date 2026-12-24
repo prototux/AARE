@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
@@ -151,7 +152,7 @@ class ButtonMockups {
     }
 
     private fun notified() = MinimizeMockups.state().apply {
-        history += CarNotice("1", "Sam", "Running ten minutes late", null, listOf("Read aloud" to {}, "Mark read" to {}))
+        history += CarNotice("1", "Sam", "Running ten minutes late", null, listOf(NoticeAction("Read aloud", Icons.Rounded.RecordVoiceOver) {}, NoticeAction("Mark as read", Icons.Rounded.DoneAll) {}))
         history += CarNotice("2", "Calendar", "Dentist at 8:30", null)
     }
 
