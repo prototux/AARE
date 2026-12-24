@@ -39,10 +39,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -305,9 +307,11 @@ private fun BehindGlass(glass: Glass, room: MapRoom, cards: Boolean, app: CarApp
     // whole screen part of its own margin goes on under that: Waze draws a blank bar there on a route.
     val under = if (beside == 0.dp) EDGE_MARGIN - CONTROLS_GAP else 0.dp
     val below = if (launched) room.bottom - (if (glassy) gap else 0.dp) - under else 0.dp
-    CompositionLocalProvider(LocalMapRoom provides room) {
-        val behind = if (glassy) Modifier.glassSource(glass, slowToShrink(beside), slowToShrink(below), cards = cards)
-            else Modifier.endsAt(slowToShrink(beside), slowToShrink(if (launched) room.bottom else 0.dp))
+    // The app gets its new size at once; what is seen of it goes along with the cards' edge.
+    val (besideNow, belowNow) = key(launched) { gliding(beside.value) to gliding(below.value) }
+    CompositionLocalProvider(LocalMapRoom provides room, LocalPictureReach provides rememberReach(beside - besideNow, below - belowNow)) {
+        val behind = if (glassy) Modifier.glassSource(glass, besideNow, belowNow, cards = cards)
+            else Modifier.endsAt(besideNow, if (launched) room.bottom - below + belowNow else 0.dp)
         Box(modifier.then(behind).padding(end = beside, bottom = below)) { content() }
     }
 }
@@ -316,16 +320,9 @@ private fun BehindGlass(glass: Glass, room: MapRoom, cards: Boolean, app: CarApp
 private fun Modifier.endsAt(beside: Dp, below: Dp): Modifier =
     if (beside == 0.dp && below == 0.dp) this else drawWithContent { clipRect(right = size.width - beside.toPx(), bottom = size.height - below.toPx()) { this@drawWithContent.drawContent() } }
 
-/**
- * [length], but a shorter one only when the cards are in place. When they fold, an app's screen grows at once, and is black
- * there until the app has drawn it, Waze 100 to 250 ms later: for that time the glass, or the theme's background, goes on over it.
- */
+/** For [LocalPictureReach]: always the same state, so that what is in it isn't composed again with every step. */
 @Composable
-private fun slowToShrink(length: Dp): Dp {
-    var shown by remember { mutableStateOf(length) }
-    LaunchedEffect(length) { if (length < shown) delay(GLIDE_MS); shown = length }
-    return maxOf(shown, length)
-}
+private fun rememberReach(right: Dp, down: Dp): State<DpSize> = rememberUpdatedState(DpSize(right, down))
 
 /**
  * Any other launched phone app: with the screen to itself, or with the map and the cards around it
@@ -360,8 +357,11 @@ private fun FloatingApp(
         val owner = Glass.Owner()
         DisposableEffect(glass, owner, plan.room) { glass.show(owner, readable = true, plan.room); onDispose { glass.hide(owner) } }
     }
-    Box(Modifier.fillMaxSize().then(if (shares && theme.glassy) Modifier.glassSource(glass, beside, below, other = true) else Modifier).padding(end = beside, bottom = below)) {
-        appContent(app, Modifier.fillMaxSize())
+    val (besideNow, belowNow) = key(shares) { gliding(beside.value) to gliding(below.value) }
+    CompositionLocalProvider(LocalPictureReach provides rememberReach(beside - besideNow, below - belowNow)) {
+        Box(Modifier.fillMaxSize().then(if (shares && theme.glassy) Modifier.glassSource(glass, besideNow, belowNow, other = true) else Modifier).padding(end = beside, bottom = below)) {
+            appContent(app, Modifier.fillMaxSize())
+        }
     }
     if (shares) CompositionLocalProvider(LocalGlass provides glass, LocalDashFit provides true) {
         CardsOnGlass(state, actions, navMap, plan, bar) { m ->

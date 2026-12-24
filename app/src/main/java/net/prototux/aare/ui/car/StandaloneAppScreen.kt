@@ -25,12 +25,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -308,6 +310,13 @@ private fun failureText(failure: LaunchFailure?) = when (failure) {
 private class AppPictureView(context: Context) : TextureView(context) {
     /** Null while the view is being made, when it already asks to be drawn. */
     var onChange: (() -> Unit)? = null
+    /** Its size is about to change: it still has the picture of the old one, given here. */
+    var beforeResize: ((width: Int, height: Int) -> Unit)? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        if (oldw > 0 && oldh > 0) beforeResize?.invoke(oldw, oldh)
+        super.onSizeChanged(w, h, oldw, oldh)
+    }
 
     override fun invalidate() { onChange?.invoke() ?: super.invalidate() }
 
@@ -387,6 +396,8 @@ internal fun LaunchedAppSurface(
             model.hide(number.get())
         }
     }
+    val scope = rememberCoroutineScope()
+    val held = remember(model) { HeldPicture(scope) }
     val changed = remember { Channel<AppPictureView>(Channel.CONFLATED) }
     LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw(); AppPictures.drawnAt = it } }
     androidx.compose.ui.viewinterop.AndroidView(
@@ -394,6 +405,7 @@ internal fun LaunchedAppSurface(
             AppPictureView(ctx).apply {
                 shown[0] = this
                 onChange = { watch.frameArrived(); changed.trySend(this) }
+                beforeResize = { w, h -> if (model.started) held.hold { getBitmap(w, h)?.asImageBitmap() } }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
                     // None from a view on its way out: the app's display is the next one's by then.
@@ -415,7 +427,7 @@ internal fun LaunchedAppSurface(
                 }
             }
         },
-        modifier = modifier,
+        modifier = held.over(modifier, LocalPictureReach.current),
     )
     // Forward the car's touches to the launched app's display (single pointer for now).
     if (enlarged == null) Box(modifier.pointerInput(packageName) {

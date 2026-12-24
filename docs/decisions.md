@@ -2381,8 +2381,8 @@ there are more.
   - **Lines and pictures are level**, whatever the card shows, and a line stays where it is when a card folds. Open
     cards had it on top and minimized ones at the side, and each narrow card spread its parts over the height by their
     own sizes (`Tile`).
-  - Waze draws 100 to 250 ms later in the room it gets, which was black for that time: the glass goes on
-    over it until then (`slowToShrink`).
+  - The map goes along with the cards, its lower buttons with it, and shows nothing of what the app does meanwhile
+    (`HeldPicture`, see "A launched app's picture: no flicker when its size changes").
 - **A launched phone app can share the screen with the map** (`Settings.appsShareScreen`, off at first; a
   button in the bar changes it while such an app is open). One of the two is big, the other goes on in a card,
   first among the others, and a tap on it swaps them. The cards go where a 16:9 film in the app stays largest
@@ -2497,6 +2497,22 @@ each with a surface of its own. Three ways left the map black, all seen in a car
 
 `PictureWatch` notes each surface in the connection log ("app picture"): how long its first picture took, or that the screen was black, and
 then it asks for the picture once more. If none comes in three seconds, the app is opened on a new display, once until a picture is seen.
+
+## A launched app's picture: no flicker when its size changes
+
+Folding or opening the cards over the map gives the app's display another size. Filmed frame by frame, that took three steps, each a
+flicker: AARE's view had its new size one or two frames before the display did, so the old picture was stretched and jumped back; then
+Waze was still laid out for the old size, its search box and buttons cut off or not there, for about 100 ms; then Android faded from the
+old layout to the new one, two maps through each other. In two drives with 24 such changes Android was done 180 to 300 ms after it.
+
+So the picture from before the change is kept over the live one for 350 ms and then fades (`HeldPicture`). Meanwhile its edge glides with
+the cards, by the same spring, and it is stretched as far: that is 14 % on the F-150 Lightning, and what lies at an edge stays there, the
+menu on top and the search box above the cards. One that would be stretched to more than one and a half times,
+as YouTube's when it goes from beside the map to the full screen, is cut off instead, or has black around it. Folding
+again before that is over keeps the first picture, as the live one isn't ready.
+
+Not done: leaving the app's display at one size, with the cards over its lower end. Waze doesn't move its search box out of the way (see
+`BehindGlass`).
 
 ## A call's screen belongs on the phone
 
