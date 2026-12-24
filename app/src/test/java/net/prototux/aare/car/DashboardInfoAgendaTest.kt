@@ -101,6 +101,22 @@ class DashboardInfoAgendaTest {
     }
 
     @Test
+    fun dismissedKeysDistinguishOccurrencesAndPruneExpiredEntries() {
+        val dayMs = 86_400_000L
+        val cutoff = now - 2 * dayMs
+        val oldKey = dismissEventKey(42L, now - 3 * dayMs)
+        val boundaryKey = dismissEventKey(42L, cutoff)
+        val recentKey = dismissEventKey(42L, now - dayMs)
+        val futureAgendaKey = dismissEventKey(42L, now + 5 * dayMs)
+        val stored = setOf(oldKey, boundaryKey, recentKey, futureAgendaKey, "", "malformed", "42:notanumber")
+
+        assertEquals(setOf(recentKey, futureAgendaKey), pruneDismissed(stored, cutoff))
+        // Different occurrences of the same recurring event get distinct keys.
+        assertEquals("42:${now - dayMs}", recentKey)
+        assertEquals("42:${now + 5 * dayMs}", futureAgendaKey)
+    }
+
+    @Test
     fun aCardShownAlwaysLooksAtTheFirstDayThatHasAnEvent() {
         val rows = listOf(timed("Fri 8h", 12, 8), allDay("Thu all day", 11), timed("Thu 9h", 11, 9))
         assertEquals(listOf("Thu 9h"), selectAgenda(rows, 1, now, zone, weekAhead = true).map { it.title })
