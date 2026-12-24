@@ -1,5 +1,6 @@
 package net.prototux.aare.privileged
 
+import android.annotation.SuppressLint
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -36,7 +37,7 @@ data class FixedRun(
  * out; only the first [maxOutput] bytes are kept. At the timeout it is asked to end, then killed.
  * Its stdin is closed at once: these commands take no input.
  *
- * Plain JVM, no Android: the app and the Shizuku and root helper processes use it alike. Blocks
+ * Plain JVM, nothing of Android's called: the app and the Shizuku and root helper processes use it alike. Blocks
  * for up to [timeoutMs] plus a second; not on the main thread.
  */
 fun runFixed(argv: List<String>, timeoutMs: Long, maxOutput: Int = 4096): FixedRun {
@@ -49,7 +50,7 @@ fun runFixed(argv: List<String>, timeoutMs: Long, maxOutput: Int = 4096): FixedR
     runCatching { process.outputStream.close() }
     val drain = OutputDrain(process.inputStream, maxOutput, "run-${argv[0].substringAfterLast('/')}")
     val ended = try {
-        process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        process.endedWithin(timeoutMs)
     } catch (e: InterruptedException) {
         // Whoever waits wants to stop: end the command as at a timeout, and keep the interrupt.
         Thread.currentThread().interrupt()
@@ -64,11 +65,36 @@ fun runFixed(argv: List<String>, timeoutMs: Long, maxOutput: Int = 4096): FixedR
 /** Asks [process] to end (SIGTERM), and kills it (SIGKILL) if it hasn't shortly after. */
 private fun stop(process: Process) {
     process.destroy()
-    val gone = runCatching { process.waitFor(STOP_GRACE_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
-    if (!gone) process.destroyForcibly()
+    val gone = runCatching { process.endedWithin(STOP_GRACE_MS) }.getOrDefault(false)
+    if (!gone) kill(process)
+}
+
+@SuppressLint("NewApi") // Android 8+; before it, destroy() above is all there is.
+private fun kill(process: Process) {
+    try { process.destroyForcibly() } catch (_: NoSuchMethodError) { }
+}
+
+/**
+ * Waits up to [timeoutMs] for the process to end; true once it has. Process.waitFor with a timeout,
+ * which Android has from version 8 on only (and does by looking again and again, like this).
+ */
+internal fun Process.endedWithin(timeoutMs: Long): Boolean {
+    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+    while (true) {
+        try {
+            exitValue()
+            return true
+        } catch (_: IllegalThreadStateException) {
+            // Still running.
+        }
+        val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+        if (left <= 0) return false
+        Thread.sleep(left.coerceAtMost(END_POLL_MS))
+    }
 }
 
 private const val STOP_GRACE_MS = 500L
+private const val END_POLL_MS = 20L
 private const val DRAIN_AFTER_EXIT_MS = 1_000L
 private const val DRAIN_AFTER_KILL_MS = 500L
 

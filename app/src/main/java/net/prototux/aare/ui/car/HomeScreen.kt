@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +70,7 @@ internal fun HomeCard(home: HomeUi, actions: CarActions, compact: Boolean, onOpe
         val shown = buttons.take(if (compact) (if (maxWidth >= 480.dp) 4 else 2) else rows * perRow)
         Column(Modifier.fillMaxSize().padding(cardPadding(if (compact) 12.dp else 20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (showHeader) {
-                Row(Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium, onClick = onOpen).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clip(MaterialTheme.shapes.medium).focusProperties { canFocus = confirming.value == null }.carClickable(MaterialTheme.shapes.medium, onClick = onOpen).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Home, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Text(stringResource(R.string.home_app_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -81,7 +86,7 @@ internal fun HomeCard(home: HomeUi, actions: CarActions, compact: Boolean, onOpe
             val chunk = if (compact) shown.size.coerceAtLeast(1) else perRow
             shown.chunked(chunk).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { b -> HomeActionButton(b, Modifier.weight(1f)) { tap(b, confirming, actions) } }
+                    row.forEach { b -> HomeActionButton(b, confirming.value, Modifier.weight(1f)) { tap(b, confirming, actions) } }
                     // An odd last row keeps the same button width.
                     repeat(chunk - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -117,7 +122,7 @@ internal fun HomeScreen(home: HomeUi, actions: CarActions, modifier: Modifier) {
                 if (home.tiles.isNotEmpty() && home.buttons.isNotEmpty()) item { Spacer(Modifier.height(8.dp)) }
                 items(home.buttons.chunked(perRow)) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { b -> HomeActionButton(b, Modifier.weight(1f)) { tap(b, confirming, actions) } }
+                        row.forEach { b -> HomeActionButton(b, confirming.value, Modifier.weight(1f)) { tap(b, confirming, actions) } }
                         repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -132,11 +137,19 @@ private fun tap(b: HomeButton, confirming: androidx.compose.runtime.MutableState
     if (b.confirm) confirming.value = b else actions.runHomeAction(b.id)
 }
 
+/** [asking]: the button whose question is on screen, over this one; the knob stays on the question then. */
 @Composable
-private fun HomeActionButton(b: HomeButton, modifier: Modifier, onClick: () -> Unit) {
+private fun HomeActionButton(b: HomeButton, asking: HomeButton?, modifier: Modifier, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.large
+    // Once its question is answered, the knob is back on the button it came from.
+    val focus = remember { FocusRequester() }
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(asking?.id) {
+        if (asking != null) asked = asking.id == b.id
+        else if (asked) { asked = false; runCatching { focus.requestFocus() } }
+    }
     Box(
-        modifier.heightIn(min = LocalCarDimens.current.touchTarget).clip(shape)
+        modifier.focusRequester(focus).focusProperties { canFocus = asking == null }.heightIn(min = LocalCarDimens.current.touchTarget).clip(shape)
             .background(MaterialTheme.colorScheme.primaryContainer)
             .carClickable(shape, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -164,6 +177,10 @@ private fun ConfirmOverlay(confirming: androidx.compose.runtime.MutableState<Hom
     val b by confirming
     val button = b ?: return
     var done by remember(button.id) { mutableStateOf(false) }
+    // Knob / D-pad: on Cancel, so a second press by reflex runs nothing. The car's Back cancels too.
+    val cancel = remember { FocusRequester() }
+    LaunchedEffect(button.id) { runCatching { cancel.requestFocus() } }
+    BackHandler { confirming.value = null }
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(enabled = false) {}.padding(16.dp),
         contentAlignment = Alignment.Center,
@@ -175,7 +192,7 @@ private fun ConfirmOverlay(confirming: androidx.compose.runtime.MutableState<Hom
                 val target = LocalCarDimens.current.touchTarget
                 val shape = MaterialTheme.shapes.large
                 Box(
-                    Modifier.heightIn(min = target).width(target * 2).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+                    Modifier.focusRequester(cancel).heightIn(min = target).width(target * 2).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
                         .carClickable(shape) { confirming.value = null },
                     contentAlignment = Alignment.Center,
                 ) { Text(stringResource(R.string.common_cancel), style = MaterialTheme.typography.titleMedium) }

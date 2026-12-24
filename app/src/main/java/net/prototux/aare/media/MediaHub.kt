@@ -27,6 +27,11 @@ data class PlaybackInfo(
     val durationMs: Long,
     /** SystemClock.elapsedRealtime() when positionMs was sampled, to extrapolate progress. */
     val sampledAtMs: Long,
+    /**
+     * Playing, or about to: also true while it buffers after a play. What decides whether to pause
+     * or resume must go by this one, as [MediaHub.playPause] pauses a player that is buffering.
+     */
+    val playWanted: Boolean = playing,
 )
 
 /** One track of the playing app's queue. */

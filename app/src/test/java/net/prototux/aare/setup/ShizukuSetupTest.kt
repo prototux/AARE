@@ -12,6 +12,7 @@ import org.junit.Test
 class ShizukuSetupTest {
     @Test
     fun theSetupAsksOnlyForPermissionsTheReleaseHas() {
+        assertFalse(Manifest.permission.ANSWER_PHONE_CALLS in SetupPermissions.forSdk(Build.VERSION_CODES.N))
         val oreo = SetupPermissions.forSdk(Build.VERSION_CODES.O)
         assertEquals(listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALL_LOG,
