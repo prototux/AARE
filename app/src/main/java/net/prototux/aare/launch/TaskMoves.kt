@@ -9,21 +9,25 @@ import java.lang.reflect.Proxy
 
 /**
  * Tells when an app's task goes from one display to another, as it does when an app that is on the
- * car's display is opened on the phone. By the system's own listener for it, which has no public
- * form: only this one of its calls is read, the others are taken and left. For the privileged helper.
+ * car's display is opened on the phone, and when a task comes to the front of any. By the system's
+ * own listener for it, which has no public form: only these of its calls are read, the others are
+ * taken and left. For the privileged helper.
  *
- * [onMoved] gets the task's id and the display it is on now, on a binder thread.
+ * [onMoved] gets the task's id and the display it is on now. Both are called on a binder thread.
  */
 @SuppressLint("PrivateApi", "BlockedPrivateApi") // the helper runs as adb or root, with these exempted (HiddenApi)
-internal class TaskMoves(private val onMoved: (task: Int, display: Int) -> Unit) {
+internal class TaskMoves(private val onMoved: (task: Int, display: Int) -> Unit, private val onFront: () -> Unit) {
     private var listener: Any? = null
 
-    private inner class Listener(private val moved: Int) : Binder() {
+    private inner class Listener(private val moved: Int, private val front: Set<Int>) : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code !in FIRST_CALL_TRANSACTION..LAST_CALL_TRANSACTION) return super.onTransact(code, data, reply, flags)
-            if (code == moved && getCallingUid() == Process.SYSTEM_UID) {
+            if (getCallingUid() != Process.SYSTEM_UID) return true
+            if (code == moved) {
                 data.enforceInterface(LISTENER)
                 onMoved(data.readInt(), data.readInt())
+            } else if (code in front) {
+                onFront()
             }
             return true
         }
@@ -34,8 +38,9 @@ internal class TaskMoves(private val onMoved: (task: Int, display: Int) -> Unit)
         if (listener != null) return
         runCatching {
             val type = Class.forName(LISTENER)
-            val code = Class.forName("$LISTENER\$Stub").getDeclaredField("TRANSACTION_onTaskDisplayChanged").apply { isAccessible = true }.getInt(null)
-            val binder = Listener(code)
+            val stub = Class.forName("$LISTENER\$Stub")
+            fun code(call: String) = stub.getDeclaredField("TRANSACTION_$call").apply { isAccessible = true }.getInt(null)
+            val binder = Listener(code("onTaskDisplayChanged"), setOf(code("onTaskCreated"), code("onTaskMovedToFront")))
             val new = Proxy.newProxyInstance(TaskMoves::class.java.classLoader, arrayOf(type)) { proxy, method, args ->
                 when (method.name) {
                     "asBinder" -> binder

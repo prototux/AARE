@@ -230,13 +230,26 @@ internal fun LaunchedAppSurface(
     val latestResumeAfterDrive by rememberUpdatedState(resumeAfterDrive)
     val latestAudioOnly by rememberUpdatedState(audioOnly)
     val shown = remember { arrayOfNulls<AppPictureView>(1) }
+    /** Opens the app on a new display, into the surface it has now. */
+    val startOver = remember(model) { arrayOf({}) }
     val watch = remember(model) {
         val handler = Handler(Looper.getMainLooper())
         PictureWatch("$packageName, $place", SystemClock::elapsedRealtime, { ms, check -> handler.postDelayed(check, ms) }, askAgain = {
             // The same surface once more: the helper has the display draw into it.
             shown[0]?.let { view -> view.surfaceTexture?.let { session.surfaceResized(Picture(Surface(it), view.width, view.height), latestDpi) } }
-        })
+        }, startOver = { startOver[0]() })
     }
+    /** Gives the app's display [st], the texture of this surface's view, [w] x [h] on the screen. With [anew], a new display, whatever the app does. */
+    fun handOver(st: SurfaceTexture, w: Int, h: Int, anew: Boolean = false) {
+        watch.handed(w, h, starting = anew || !model.started)
+        session.surfaceAvailable(
+            LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive && !anew, latestAudioOnly && !anew),
+            Picture(Surface(st), w, h), latestDpi,
+            start = { helper, picture -> latestStart(helper, picture.surface, picture.width, picture.height) },
+            onStarted = { latestOnStarted(it) },
+        )
+    }
+    startOver[0] = { shown[0]?.let { view -> view.surfaceTexture?.let { handOver(it, view.width, view.height, anew = true) } } }
     DisposableEffect(model) {
         number.set(model.show())
         onDispose {
@@ -251,15 +264,7 @@ internal fun LaunchedAppSurface(
                 onChange = { watch.frameArrived() }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
-                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                        watch.handed(w, h, starting = !model.started)
-                        session.surfaceAvailable(
-                            LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly),
-                            Picture(Surface(st), w, h), latestDpi,
-                            start = { helper, picture -> latestStart(helper, picture.surface, picture.width, picture.height) },
-                            onStarted = { latestOnStarted(it) },
-                        )
-                    }
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = handOver(st, w, h)
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
                         if (model.started) watch.handed(w, h, starting = false)
                         session.surfaceResized(Picture(Surface(st), w, h), latestDpi)
