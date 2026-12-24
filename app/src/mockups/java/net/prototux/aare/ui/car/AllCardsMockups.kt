@@ -99,7 +99,7 @@ class AllCardsMockups {
         paparazzi.snapshot {
             CarTheme(night = night, theme = state.theme) {
                 CompositionLocalProvider(LocalDashCardHooks provides DashCardHooks(visualizer = { m, _, _ -> Bars(m) })) {
-                    CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> MapStandIn(false, m) }, navMap = { _, m -> MapStandIn(false, m) })
+                    CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> Town(night, m) }, navMap = { _, m -> Town(night, m) })
                 }
             }
         }

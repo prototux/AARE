@@ -62,7 +62,7 @@ class SharedScreenMockups(private val screen: String) {
         }
         paparazzi.snapshot {
             CarTheme(night = true, theme = state.theme) {
-                CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> Film(m) }, navMap = { _, m -> MapStandIn(false, m) }, appOnCard = { app, m -> if (app.isNavigation) MapStandIn(false, m) else Film(m) })
+                CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> Film(m) }, navMap = { _, m -> Town(true, m) }, appOnCard = { app, m -> if (app.isNavigation) Town(true, m) else Film(m) })
             }
         }
     }

@@ -64,6 +64,7 @@ class MinimizeMockups {
     @Test fun flowCyan() = shot(theme = "color_flow", accent = "cyan")
     @Test fun flowGreen() = shot(theme = "color_flow", accent = "green")
     @Test fun flowWhite() = shot(theme = "color_flow", accent = "white")
+    @Test fun flowAll() = shot(theme = "color_flow", minimized = all)
     @Test fun flowRow() = shot(theme = "color_flow", layout = CarLayout.FLOATING_ROW)
     @Test fun flowApart() = shot(theme = "color_flow", onePane = false)
     @Test fun flowTaskbar() = shot(theme = "color_flow", layout = CarLayout.TASKBAR, cards = listOf(DashCard.MAP, DashCard.WEATHER, DashCard.MEDIA))
@@ -91,14 +92,16 @@ class MinimizeMockups {
         }
         paparazzi.snapshot {
             CarTheme(night = night, theme = state.theme) {
-                CarShell(state, Still, appContent = { _, m -> MapStandIn(false, m) }, navMap = { _, m -> MapStandIn(false, m) })
+                CarShell(state, Still, appContent = { _, m -> Town(night, m) }, navMap = { _, m -> Town(night, m) })
             }
         }
     }
 
     internal companion object {
     fun state() = CarUiState().apply {
-        val maps = app("maps", "Maps", CarAppKind.NAVIGATION, 0xFF34A853.toInt())
+        // A phone's navigation app, launched on the car's screen: its picture can be blurred, a hosted one's can't.
+        val maps = app("maps", "Maps", CarAppKind.STANDALONE, 0xFF34A853.toInt(), isNavigation = true)
+        launchedMapOnDashboard = true
         val music = app("music", "Music", CarAppKind.MEDIA, 0xFFE8453C.toInt())
         apps += listOf(maps, music, app("phone", "Phone", CarAppKind.PHONE, 0xFF0F9D58.toInt()), app("settings", "Settings", CarAppKind.SETTINGS, 0xFF607D8B.toInt()))
         activeNavAppId = maps.id
@@ -117,13 +120,13 @@ class MinimizeMockups {
         )
     }
 
-    private fun app(id: String, label: String, kind: CarAppKind, color: Int): CarAppEntry {
+    private fun app(id: String, label: String, kind: CarAppKind, color: Int, isNavigation: Boolean = false): CarAppEntry {
         val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         Canvas(b).apply {
             drawCircle(48f, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
             drawText(label.take(1), 48f, 66f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = android.graphics.Color.WHITE; textSize = 52f; textAlign = Paint.Align.CENTER })
         }
-        return CarAppEntry(id, "mock.$id", label, b, kind)
+        return CarAppEntry(id, "mock.$id", label, b, kind, isNavigation)
     }
 
     private fun art(): Bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).also {

@@ -45,7 +45,7 @@ class MusicCardMockups {
         }
         paparazzi.snapshot {
             CarTheme(night = true, theme = state.theme) {
-                CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> MapStandIn(false, m) }, navMap = { _, m -> MapStandIn(false, m) })
+                CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> Town(true, m) }, navMap = { _, m -> Town(true, m) })
             }
         }
     }
