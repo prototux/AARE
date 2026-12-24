@@ -123,13 +123,13 @@ private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /** The bell next to the clock, with the number of unseen notifications. */
 @Composable
-internal fun NotificationBell(ui: CarUiState, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
+internal fun NotificationBell(ui: CarUiState, size: StatusSize = StatusSize.SMALL, onClick: () -> Unit) {
+    Box(Modifier.size(size.bellTouch).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
         // The badge inside the bell's circle, not on its edge, where the circle cut it off.
         BadgedBox(badge = {
             if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
         }) {
-            ButtonIcon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+            ButtonIcon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size.bell))
         }
     }
 }

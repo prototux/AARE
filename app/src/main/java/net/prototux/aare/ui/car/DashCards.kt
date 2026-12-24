@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Navigation
@@ -354,11 +353,9 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
                 if (maxHeight < 90.dp) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         if (status != null) {
-                            val fg = MaterialTheme.colorScheme.onSurface
-                            BatteryGauge(status.battery, status.charging, fg, fg.copy(alpha = 0.25f))
+                            BatteryGauge(status.battery, status.charging, number = false)
                             Spacer(Modifier.width(6.dp))
                             FitText("${status.battery}%", MaterialTheme.typography.titleLarge, minSize = 12.sp)
-                            if (status.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), Modifier.size(20.dp), tint = colors.accept)
                             if (roomForSignal) {
                                 Spacer(Modifier.width(12.dp))
                                 NetworkStatusIcons(status)
@@ -370,11 +367,9 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     if (status != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val fg = MaterialTheme.colorScheme.onSurface
-                            BatteryGauge(status.battery, status.charging, fg, fg.copy(alpha = 0.25f))
+                            BatteryGauge(status.battery, status.charging, number = false)
                             Spacer(Modifier.width(8.dp))
                             Text("${status.battery}%", style = if (small) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall, maxLines = 1)
-                            if (status.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), Modifier.size(28.dp), tint = colors.accept)
                         }
                         Spacer(Modifier.height(8.dp))
                         NetworkStatusIcons(status)

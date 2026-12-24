@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Thermostat
@@ -86,7 +85,7 @@ internal fun outsideTemperatureLabel(celsius: Float, fahrenheit: Boolean): Strin
  * one polled phone status (rememberPhoneStatus), shared with its network icons.
  */
 @Composable
-internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: PhoneStatusInfo?, horizontal: Boolean, spacing: Dp) {
+internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: PhoneStatusInfo?, horizontal: Boolean, spacing: Dp, size: StatusSize = StatusSize.SMALL) {
     // Only the temperature: the car's other sensors report many times a second.
     val carTemperature by remember { CarData.state.map { it.environment?.value?.temperatureC }.distinctUntilChanged() }
         .collectAsState(CarData.state.value.environment?.value?.temperatureC)
@@ -94,9 +93,9 @@ internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: Ph
         widgets.forDisplay(carHasTemperature = carTemperature != null).forEach { widget ->
             when (widget) {
                 RailWidget.CLOCK -> Clock()
-                RailWidget.TEMPERATURE -> OutsideTemperatureWidget(carTemperature, weather)
-                RailWidget.BATTERY -> BatteryWidget(phone)
-                RailWidget.WEATHER -> WeatherChip(weather)
+                RailWidget.TEMPERATURE -> OutsideTemperatureWidget(carTemperature, weather, size)
+                RailWidget.BATTERY -> phone?.let { BatteryGauge(it.battery, it.charging, size.battery) }
+                RailWidget.WEATHER -> WeatherChip(weather, size)
             }
         }
     }
@@ -109,27 +108,14 @@ internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: Ph
  * dashboard already fetches (same source as the weather widget, with its icon too).
  */
 @Composable
-internal fun OutsideTemperatureWidget(carTemperature: Float?, weather: Weather?) {
+internal fun OutsideTemperatureWidget(carTemperature: Float?, weather: Weather?, size: StatusSize = StatusSize.SMALL) {
     if (carTemperature != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Thermostat, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Thermostat, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size.weather))
             Text(outsideTemperatureLabel(carTemperature, usesFahrenheit()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
     } else {
-        WeatherChip(weather)
-    }
-}
-
-/** Just the phone's battery (gauge, charging bolt or percent): one of the rail's status widgets. */
-@Composable
-internal fun BatteryWidget(status: PhoneStatusInfo?) {
-    val s = status ?: return
-    val fg = MaterialTheme.colorScheme.onSurface
-    val dim = statusOutline()
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BatteryGauge(s.battery, s.charging, fg, dim)
-        if (s.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), tint = fg, modifier = Modifier.size(14.dp))
-        else Text("${s.battery}", style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+        WeatherChip(weather, size)
     }
 }
 

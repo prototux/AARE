@@ -2305,6 +2305,15 @@ there are more.
 - **The bar is lower in one piece with the cards**: 64 dp instead of 96, 56 instead of 80 where it is compact (`railSize`). As a part of the
   same glass its height was empty space around the buttons. They are a sixth smaller. What is saved goes to the map or the app above
   (`ROW_MOST`), not to the cards.
+- **The low bar's apps fill it**: 52 dp of its 64 (44 of 56 where it is compact), as large as the voice button's disc beside them. They
+  had shrunk with the buttons to 40, and were the smallest things to aim for on the bar. The touch target is as wide as before.
+- **What the phone reports is larger along the bottom** (`StatusSize.LARGE`: battery, weather, Wi-Fi, signal, bell). A side rail,
+  a strip on top and a narrow upright screen's bar have no room for that and keep the small ones. The apps give the space back by standing
+  closer (`barFit`); a recent one that still doesn't fit is left out, where it used to be cut at the row's end. The app list has it.
+- **The battery has its percent inside, and is green while it charges** (`BatteryGauge`). A lightning bolt used to replace the percent then,
+  so a phone on the car's charger never told how full it was. All of it turns green, edge and empty part too: at 5 % a green fill alone is
+  a sliver. The number is one color across the full and the empty part, and the fill is dark enough (light by day) for it. It was tried
+  in two, changing where the fill ends, as phones have it: "38" and "64" were hard to read at this size.
 - **Without a map it is one pane for the whole screen** (`FloatingHome`'s `whole`). The "Where to?" part and the cards each had
   their own then, with a hard line where they met. It is seen until a launched map is there, such as Waze after the phone
   was restarted, as long as Shizuku doesn't run.

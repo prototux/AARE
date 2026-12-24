@@ -431,6 +431,16 @@ internal fun railSize(d: CarDimens, compact: Boolean, low: Boolean = false): Dp 
     else -> d.railWidth
 }
 
+/**
+ * The recent apps a bar along the bottom has [room] for beside its [fixed] ones, of [recent], and how far apart they all
+ * stand: closer than [gap] where that is what lets one more in, and none is cut at the end.
+ */
+internal fun barFit(room: Dp, touch: Dp, gap: Dp, fixed: Int, recent: Int): Pair<Int, Dp> {
+    val slots = ((room / touch).toInt() - fixed).coerceIn(0, recent)
+    val apps = fixed + slots
+    return slots to if (apps < 2) gap else ((room - touch * apps) / (apps - 1)).coerceIn(0.dp, gap)
+}
+
 /** What a side rail has room for besides the clock, bell, menu and mic, from [sideRailFit]. */
 internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val settings: Boolean, val phone: Boolean = true)
 
@@ -482,8 +492,9 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val scale = (if (compact) 0.78f else 1f) * if (low) (if (compact) 0.94f else 0.84f) else 1f
     val touch = d.touchTarget
     val iconSize = d.iconSize * scale
-    val logoSize = 48.dp * scale
     val railSize = railSize(d, compact, low)
+    // A low bar's apps are nearly as high as it is, like the voice button's disc beside them.
+    val logoSize = if (low) railSize - 12.dp else 48.dp * scale
     val outerPadding = if (compact) 10.dp else 16.dp
     val appSpacing = if (compact) 6.dp else 8.dp
     val appGap = (state.railSpacing ?: railGapDp(compact, horizontal)).dp
@@ -538,19 +549,21 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {
                 if (state.driverOnRight) { sharing(); menu(); mic() } else { mic(); menu(); sharing() }
             } }
+            val large = if (tightBar) StatusSize.SMALL else StatusSize.LARGE
             // On a tight bar the weather gives up its spot first; the clock and battery stay.
             val widgets = if (tightBar) railWidgets - RailWidget.WEATHER else railWidgets
             val status: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = true, spacing = 10.dp)
-                if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus)
-                NotificationBell(state) { bell() }
+                RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = true, spacing = 10.dp, size = large)
+                if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus, large)
+                NotificationBell(state, large) { bell() }
             } }
             if (state.driverOnRight) status() else driverEnd()
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(appGap)) {
-                    // On a bar as wide as the F-150 Lightning's, the sharing button takes the settings' place.
-                    apps(if (tightBar) 0 else 2, !tighterBar && !(hasSharing && area.width < 1000.dp), true)
-                }
+            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                // On a bar as wide as the F-150 Lightning's, the sharing button takes the settings' place.
+                val withSettings = !tighterBar && !(hasSharing && area.width < 1000.dp)
+                val fixedApps = if (chosen.isNotEmpty()) chosen.size else 2 + (if (phone != null) 1 else 0) + (if (settings != null && withSettings) 1 else 0)
+                val (recentSlots, gap) = barFit(maxWidth, touch, appGap, fixedApps, if (chosen.isNotEmpty() || tightBar) 0 else minOf(recent.size, 2))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) { apps(recentSlots, withSettings, true) }
             }
             if (state.driverOnRight) driverEnd() else status()
         }
@@ -620,10 +633,11 @@ private fun SegmentClock(time: String) {
 @Composable
 private fun railShape(): Shape = if (LocalCarTheme.current.buttons != null) CircleShape else MaterialTheme.shapes.medium
 
-/** The fill of one: all of it, or a disc that leaves some room to the next. */
+/** The fill of one: all of it, or a disc that leaves some room to the next, and is seen around the [icon] on it. */
 @Composable
-private fun Modifier.railFill(color: Color): Modifier =
-    if (LocalCarTheme.current.buttons == null) background(color) else drawBehind { drawCircle(color, radius = size.minDimension * RAIL_DISC / 2) }
+private fun Modifier.railFill(color: Color, icon: Dp = 0.dp): Modifier =
+    if (LocalCarTheme.current.buttons == null) background(color)
+    else drawBehind { drawCircle(color, radius = maxOf(size.minDimension * RAIL_DISC, (icon + 8.dp).toPx()) / 2) }
 
 private const val RAIL_DISC = 0.86f
 
@@ -663,7 +677,7 @@ private fun RailApp(
     val shape = railShape()
     val presses = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(size).clip(shape).railFill(ring).carClickable(shape,
+        Modifier.size(size).clip(shape).railFill(ring, logoSize).carClickable(shape,
             onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.car_split_open_beside), presses = presses, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

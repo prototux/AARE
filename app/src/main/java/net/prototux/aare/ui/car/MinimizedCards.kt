@@ -306,8 +306,7 @@ private fun brief(id: String, state: CarUiState): Brief? {
             Brief(status?.let { "${it.battery}%" } ?: "–", null, number = true) { size ->
                 Column(Modifier.width(size), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                     if (status != null) {
-                        val color = MaterialTheme.colorScheme.onSurface
-                        BatteryGauge(status.battery, status.charging, color, color.copy(alpha = 0.25f))
+                        BatteryGauge(status.battery, status.charging, number = false)
                         NetworkStatusIcons(status)
                     }
                 }
