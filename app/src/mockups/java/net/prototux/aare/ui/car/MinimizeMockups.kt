@@ -77,6 +77,15 @@ class MinimizeMockups {
     @Test fun gradientRow() = shot(layout = CarLayout.FLOATING_ROW, theme = "clear_gradient")
     @Test fun taskbar() = shot(layout = CarLayout.TASKBAR, cards = listOf(DashCard.MAP, DashCard.WEATHER, DashCard.MEDIA))
     @Test fun taskbarGradient() = shot(layout = CarLayout.TASKBAR, theme = "clear_gradient", cards = listOf(DashCard.MAP, DashCard.WEATHER, DashCard.MEDIA))
+
+    /** Themes that are no glass: plain cards on their own background. */
+    @Test fun plainAare() = shot(theme = "aare", night = false, layout = CarLayout.FLOATING_ROW, minimized = setOf("weather"))
+    @Test fun plainAuto() = shot(theme = "android_auto", layout = CarLayout.FLOATING_ROW, minimized = setOf("weather"))
+    @Test fun plainCarplay() = shot(theme = "carplay", night = false, layout = CarLayout.FLOATING_ROW, minimized = setOf("weather"))
+    @Test fun plainYou() = shot(theme = "material_you", night = false, minimized = setOf("weather"))
+    @Test fun plainFrosted() = shot(theme = "frosted_glass", night = false, minimized = setOf("weather"))
+    @Test fun plainDark() = shot(theme = "dark_glass", minimized = setOf("weather"))
+
     @Test fun oneCard() = shot(cards = listOf(DashCard.CALENDAR))
     @Test fun twoCards() = shot(cards = listOf(DashCard.WEATHER, DashCard.MEDIA))
 
