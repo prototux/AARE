@@ -1651,9 +1651,12 @@ class CarSession(
      * gets the copy (the copy is taken before the volume). Main thread.
      */
     private fun updatePhoneMute() {
-        val copying = !closed && audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null &&
-            audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
-        phoneMute.set(copying && settings.mutePhoneWhileCapturing)
+        val media = audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null
+        val copying = !closed && media && audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
+        // A video's sound taking the channel over from the capture: the phone stays muted. The music
+        // the video pauses fades out meanwhile, and would be heard from the phone for a moment.
+        val videoAfterCopy = !closed && media && playerHasMedia && phoneMute.on
+        phoneMute.set((copying || videoAfterCopy) && settings.mutePhoneWhileCapturing)
     }
 
     /** The car's media channel, once set up (main thread). */
@@ -1688,6 +1691,10 @@ class CarSession(
                         DiagLog.add("car video: ${if (CarPlayerAudio.active) "not playing" else "closed"}, the capture has the media channel")
                         startAudio(ch)
                     }
+                    // Unmuted unless the capture came back: it may not (car audio off, no consent),
+                    // and the phone would stay muted with nothing in the car. After startAudio, so a
+                    // capture back at once keeps the phone muted without a moment's unmute.
+                    updatePhoneMute()
                 }
             }
         }
@@ -1696,7 +1703,7 @@ class CarSession(
     private fun startPlayerAudio(channel: AudioChannel) {
         val cfg = channel.config ?: return
         audioOuts.remove(channel.streamType)?.stop()
-        // The capture's stream is gone: nothing to mute the phone for.
+        // The capture's stream is gone; the phone stays muted if it was (updatePhoneMute).
         audioMethods.remove(channel.streamType)
         playerHasMedia = true
         DiagLog.add("car video: the player's sound goes to the car's media channel (${cfg.samplingRate} Hz x ${cfg.numberOfChannels})")
@@ -1707,6 +1714,7 @@ class CarSession(
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false
+                    updatePhoneMute()
                     DiagLog.add("car video: the player's sound stream stopped")
                 }
             }
@@ -1948,7 +1956,7 @@ class CarSession(
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         // A capture waiting for its restart still counts as feeding it.
         val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
+        val paused = pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)
@@ -1961,7 +1969,8 @@ class CarSession(
         pendingRestarts.values.forEach { main.removeCallbacks(it.task) }; pendingRestarts.clear()
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         readyAudio.clear(); audioMethods.clear()
-        phoneMute.set(false)
+        // Muted until the pause's fade-out is over: that fade would otherwise play from the phone.
+        phoneMute.set(false, restoreAfterMs = if (paused) PAUSE_FADE_MS else 0L)
         playerHasMedia = false
         if (CarPlayerAudio.listener === playerAudioListener) { CarPlayerAudio.listener = null; CarPlayerAudio.mediaFormat = null }
         mediaChannel = null
@@ -2047,6 +2056,8 @@ class CarSession(
         private const val CALL_CHECK_MS = 1_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
         private const val RECORDING_DONE_HOLD_MS = 5_000L
+        /** How long a player's pause takes to fade out, kept silent on the phone when a session ends (see teardown). */
+        private const val PAUSE_FADE_MS = 1_000L
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
         internal const val MAX_RESTARTS = 3
         internal const val RESTART_WINDOW_MS = 10_000L
