@@ -2355,19 +2355,23 @@ there are more.
   others get its height; with all of them minimized the column gets narrow and the map wider. In the
   row it's the other way round. The state is kept (`Settings.minimizedCards`). The button is a setting: an
   arrow in the corner, the card's name with an arrow, or a handle.
-  - **A line is on the edge that moves**: at the side of each card in the row, which gets narrow, on top of each in a
-    column, which gets low; and one for all of them together over the row or at the side of the column. That one, or a
+  - **A line is on the edge that moves**: between two cards (`LineBetween`), and one for all of them together over the row or at the side of the column. That one, or a
     swipe towards the screen's edge anywhere on the cards, minimizes them all, and the way back brings back those that
     were open before (`minimizedBefore`), not every one. First it was a button with arrows over the cards, and each had
-    its line on top: two kinds of controls right above each other. One card alone has no line for all, and neither
-    have the cards beside a big phone app, where a swipe folds the one it is on: a film on the F-150 Lightning gets no
+    its line on top: two kinds of controls right above each other. The cards beside a big phone app have no line for all, where a swipe folds the one it is on: a film on the F-150 Lightning gets no
     larger by it.
+  - **The lines are between the cards only.** Each card had one at its own side before, the first one too: which card a line belonged to, one
+    had to try. Now a press on a line opens the minimized card beside it, between two of them the one nearer to an open card (`opensTo`),
+    and between two open cards it folds the first. A finger can also push it either way (`pushed`). They are plain: as arrows they
+    said which way they go, but were too much next to the cards. The gap between cards that are apart is narrow, so the line
+    has a dark edge there, to be seen on a light map.
   - **Along the cards a swipe scrolls** when there are more than fit, and comes to rest with a whole card first.
-    When all are in sight there is nothing to scroll to: it folds the open one and opens the next (`passedOn`).
+    When all are in sight there is nothing to scroll to: it opens the next one, and two stay open where they have the room
+    (`passedOn`, `fitsTwo`). It used to fold the open one for it, so that by swiping there was never more than one.
   - **What is on a card doesn't move while it folds.** It was laid out again for each size on the way: the text
     wrapped and shrank, the hours went one by one, and a card halfway was a strip for a moment. Now only the glass
     glides; the content is laid out once, for the size to come, and fades in over how it was (`CardForm`).
-  - **Lines and pictures are level**, whatever the card shows, and a card's line stays where it is when it folds. Open
+  - **Lines and pictures are level**, whatever the card shows, and a line stays where it is when a card folds. Open
     cards had it on top and minimized ones at the side, and each narrow card spread its parts over the height by their
     own sizes (`Tile`).
   - Waze draws 100 to 250 ms later in the room it gets, which was black for that time: the glass goes on

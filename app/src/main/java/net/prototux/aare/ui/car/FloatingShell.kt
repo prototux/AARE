@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -417,9 +417,9 @@ private fun FloatingHome(
     val gap = LocalCarDimens.current.gutter
     val app = state.sharingApp
     val ids = dashboardCards(state)
-    // One card alone has its own line.
+    // One card alone has its own button, but where that is a line, this is it.
     val plan = floatingPlan(ids, maxWidth.value, maxHeight.value, bar.value, gap.value, state.layout == CarLayout.FLOATING_ROW,
-        state.minimizedCards, LocalCarDimens.current.touchTarget.value, app?.let { PictureCard(APP_CARD, FILM, pictureInset()) }, forAll = ids.size > 1)
+        state.minimizedCards, LocalCarDimens.current.touchTarget.value, app?.let { PictureCard(APP_CARD, FILM, pictureInset()) }, forAll = ids.size > 1 || state.minimizeButton == MinimizeButton.HANDLE)
     val nav = state.app(state.activeNavAppId)
     val map = nav?.takeIf { navShowsMap(state, it, maxWidth, maxHeight) }
     BehindGlass(glass, plan.room, cards = plan.cards.isNotEmpty(), map, Modifier.fillMaxSize()) {
@@ -483,14 +483,20 @@ private fun BoxScope.CardsOnGlass(state: CarUiState, actions: CarActions, navMap
 }
 
 /** The cards of this plan that can be minimized: all but an app's picture, or the map's. */
-private val FloatingPlan.foldable: List<String> get() = cards.map { it.first }.filter { it != APP_CARD && it != DashCard.MAP.id }
+private val FloatingPlan.foldable: List<String> get() = cards.map { it.first }.filter { foldable(it) }
+
+/** The only open card and a minimized one have the room between them for both to be open. */
+internal fun FloatingPlan.fitsTwo(row: Boolean, small: Set<String>): Boolean {
+    val lengths = cards.filter { foldable(it.first) }.groupBy({ it.first in small }) { (_, rect) -> if (row) rect.width else rect.height }
+    return (lengths[false]?.maxOrNull() ?: 0f) + (lengths[true]?.maxOrNull() ?: 0f) >= 2 * if (row) ROW_CARD_MIN_WIDTH else CARD_MIN_HEIGHT
+}
 
 /** The cards of a [FloatingPlan.block], each in its place, which it glides to when others fold or open. */
 @Composable
 private fun BlockOfCards(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, picture: @Composable (Modifier) -> Unit) {
     for ((id, rect) in plan.cards) key(id) {
         val (left, top) = gliding(rect.left) to gliding(rect.top)
-        FloatingCard(id, rect, state, actions, navMap, row = true, narrows = false, picture, Modifier.padding(start = left, top = top).size(gliding(rect.width), gliding(rect.height)))
+        FloatingCard(id, rect, state, actions, navMap, row = true, state.minimizeButton, picture, Modifier.padding(start = left, top = top).size(gliding(rect.width), gliding(rect.height)))
     }
 }
 
@@ -501,16 +507,16 @@ private data class CardForm(val folded: Boolean, val width: Dp, val height: Dp) 
 }
 
 /**
- * Card [id], open or minimized, or the one with a [picture]. [row]: it stands above the bar, not in a column. [narrows]: minimized, it gets narrow, not
- * low. [swipes]: a swipe towards the screen's edge folds it by itself. [onOpened]: a minimized one was opened.
+ * Card [id], open or minimized, or the one with a [picture]. [row]: it stands above the bar, not in a column.
+ * [button]: what it is minimized with; null: the lines between the cards ([LineBetween]). [swipes]: a swipe towards the screen's edge folds it by itself. [onOpened]: a minimized one was opened.
  *
  * Its glass glides to a new size. What is on it is laid out for that size at once, and fades in over how it was, both
  * cut off by the glass: laid out again for every size in between, the text wrapped and shrank and the parts jumped on the way.
  */
 @Composable
-private fun FloatingCard(id: String, rect: DashRect, state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, row: Boolean, narrows: Boolean,
+private fun FloatingCard(id: String, rect: DashRect, state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, row: Boolean, button: MinimizeButton?,
     picture: @Composable (Modifier) -> Unit, modifier: Modifier, swipes: Boolean = true, onOpened: () -> Unit = {}) {
-    if (id == APP_CARD || id == DashCard.MAP.id) { Box(modifier.blocksTouch()) { picture(Modifier.fillMaxSize()) }; return }
+    if (!foldable(id)) { Box(modifier.blocksTouch()) { picture(Modifier.fillMaxSize()) }; return }
     val small = id in state.minimizedCards
     fun fold() { actions.setCardMinimized(id, !small); if (small) onOpened() }
     Box(modifier.blocksTouch().then(if (swipes) Modifier.swipesAway(row, expand = small, ::fold) else Modifier).glass(RoundedCornerShape(LocalCarDimens.current.cardRadius))) {
@@ -518,8 +524,8 @@ private fun FloatingCard(id: String, rect: DashRect, state: CarUiState, actions:
             transitionSpec = { if (targetState.isLike(initialState)) reshaped() else fadeThrough() }, label = "fold") { form ->
             val size = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(form.width, form.height)
             CompositionLocalProvider(LocalOnCardGlass provides true) {
-                if (form.folded) MinimizedCard(id, state, actions, row, narrows, size, ::fold)
-                else CompositionLocalProvider(LocalCardControl provides cardControl(id, state.minimizeButton, row, narrows, form.height.value, ::fold)) {
+                if (form.folded) MinimizedCard(id, state, actions, row, button, size, ::fold)
+                else CompositionLocalProvider(LocalCardControl provides button?.let { cardControl(id, it, row, form.height.value, ::fold) }) {
                     DashSlot(id, primaryMap = false, state, actions, navMap, size, compact = false)
                 }
             }
@@ -552,21 +558,30 @@ private fun FloatingCards(state: CarUiState, actions: CarActions, navMap: @Compo
         if (list.layoutInfo.visibleItemsInfo.none { it.index == phone }) list.animateScrollToItem(phone) else list.bringIntoSight(DashCard.PHONE.id)
     }
     // To scroll to more of them, or with all in sight to pass on which one is open.
-    val swiped = modifier.passesOn(row, enabled = !plan.scrolls) { back -> passedOn(plan.foldable, state.minimizedCards, back)?.let(actions::setMinimizedCards) }
+    val swiped = modifier.passesOn(row, enabled = !plan.scrolls) { back -> passedOn(plan.foldable, state.minimizedCards, back, plan.fitsTwo(row, state.minimizedCards))?.let(actions::setMinimizedCards) }
     val cards = if (LocalCarTheme.current.onePane && plan.scrolls) swiped.fadesOut(list, row) else swiped
     // It comes to rest with a whole card first, not one cut off.
     val rests = rememberSnapFlingBehavior(list, SnapPosition.Start)
-    val card: @Composable (String, DashRect, Modifier) -> Unit = { id, rect, modifier ->
+    val ids = plan.cards.map { it.first }
+    // A card by itself, with no line for all, has its own.
+    val lines = state.minimizeButton == MinimizeButton.HANDLE && (ids.size > 1 || plan.forAll)
+    val card: @Composable (Int, DashRect, Modifier) -> Unit = { i, rect, modifier ->
         val length = gliding(if (row) rect.width else rect.height)
-        FloatingCard(id, rect, state, actions, navMap, row, narrows = row, picture, modifier.size(if (row) length else across, if (row) across else length), swipes = !plan.forAll) { opened = id }
+        Box(modifier.size(if (row) length else across, if (row) across else length)) {
+            FloatingCard(ids[i], rect, state, actions, navMap, row, state.minimizeButton.takeIf { !lines }, picture, Modifier.fillMaxSize(), swipes = !plan.forAll) { opened = ids[i] }
+            if (lines && i > 0) LineBetween(row, ids, i - 1, state.minimizedCards, gap, slides = !plan.scrolls) { fold ->
+                actions.setCardMinimized(fold.id, fold.small)
+                if (!fold.small) opened = fold.id
+            }
+        }
     }
     // A knob brings some of the next card into sight too: only what is there can take its focus.
     CompositionLocalProvider(LocalBringIntoViewSpec provides PeekingAhead) {
         val apart = Arrangement.spacedBy(gap)
         if (row) LazyRow(cards, list, PaddingValues(horizontal = gap), horizontalArrangement = apart, flingBehavior = rests, userScrollEnabled = plan.scrolls, overscrollEffect = null) {
-            items(plan.cards, { it.first }) { (id, rect) -> card(id, rect, Modifier.animateItem(COMES, null, null)) }
+            itemsIndexed(plan.cards, { _, it -> it.first }) { i, (_, rect) -> card(i, rect, Modifier.animateItem(COMES, null, null)) }
         } else LazyColumn(cards, list, PaddingValues(start = gap, top = gap, end = gap), verticalArrangement = apart, flingBehavior = rests, userScrollEnabled = plan.scrolls, overscrollEffect = null) {
-            items(plan.cards, { it.first }) { (id, rect) -> card(id, rect, Modifier.animateItem(COMES, null, null)) }
+            itemsIndexed(plan.cards, { _, it -> it.first }) { i, (_, rect) -> card(i, rect, Modifier.animateItem(COMES, null, null)) }
         }
     }
 }
@@ -598,8 +613,8 @@ private object PeekingAhead : BringIntoViewSpec {
 
 /** What card [id] is minimized with. */
 @Composable
-private fun cardControl(id: String, button: MinimizeButton, row: Boolean, narrows: Boolean, height: Float, minimize: () -> Unit): CardControl =
-    CardControl(if (button == MinimizeButton.TITLE && height < TITLED_MIN_HEIGHT) MinimizeButton.CORNER else button, cardName(id), row, narrows, makesRoom = id in DETAILED_CARDS, minimize)
+private fun cardControl(id: String, button: MinimizeButton, row: Boolean, height: Float, minimize: () -> Unit): CardControl =
+    CardControl(if (button == MinimizeButton.TITLE && height < TITLED_MIN_HEIGHT) MinimizeButton.CORNER else button, cardName(id), row, makesRoom = id in DETAILED_CARDS, minimize)
 
 /** [length], getting there in a moment when it changes: a card folding and the others taking its room. */
 @Composable

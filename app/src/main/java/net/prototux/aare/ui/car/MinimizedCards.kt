@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,7 +80,7 @@ import net.prototux.aare.ui.theme.ButtonIcon
  * Cards over the map fold away, each to a strip with what matters now, and the whole column to a
  * narrow one once every card in it is folded. A line at their edge does that with all of them at once.
  *
- * A line is always on the edge that moves: at the side of a card that gets narrow, on top of one that gets low.
+ * A line is always on the edge that moves: between two cards, or on top of one that has none beside it.
  */
 
 /** The cards made for the glass over a map (RichCards): they leave room for the button to minimize them. */
@@ -91,7 +92,7 @@ enum class MinimizeButton(val id: String, @StringRes val label: Int) {
     CORNER("corner", R.string.minimize_button_corner),
     /** The card's name over it with the arrow at its end; all of that line is the button. */
     TITLE("title", R.string.minimize_button_title),
-    /** A short line in the middle of the edge that moves, like the one that pulls up a phone's sheets. */
+    /** A short line in the middle of the edge that moves, like the one that pulls up a phone's sheets: one between two cards ([LineBetween]). */
     HANDLE("handle", R.string.minimize_button_handle);
 
     companion object {
@@ -102,10 +103,10 @@ enum class MinimizeButton(val id: String, @StringRes val label: Int) {
 
 /**
  * What the card here draws to be minimized with, and what that does. [row]: it stands above the bar,
- * not in a column. [narrows]: minimized, it gets narrow, not low. [makesRoom]: its content keeps clear of the
+ * not in a column. [makesRoom]: its content keeps clear of the
  * button; another card's is moved away from it.
  */
-internal class CardControl(val button: MinimizeButton, val title: String, val row: Boolean, val narrows: Boolean, val makesRoom: Boolean, val minimize: () -> Unit)
+internal class CardControl(val button: MinimizeButton, val title: String, val row: Boolean, val makesRoom: Boolean, val minimize: () -> Unit)
 
 /** Set around a card that can be minimized; null: it can't. */
 internal val LocalCardControl = staticCompositionLocalOf<CardControl?> { null }
@@ -132,14 +133,68 @@ private fun Arrow(to: Float, modifier: Modifier = Modifier) =
 private fun Modifier.wideButton(presses: MutableInteractionSource, label: String, onClick: () -> Unit) =
     carClickable(CircleShape, presses = presses, lights = false, onClick = onClick).semantics { contentDescription = label }
 
-/** Of every card, open or minimized, in the same place: at the [side] where it begins, or on top. */
+/** Of a card by itself, open or minimized, in the same place: on top. */
 @Composable
-private fun BoxScope.Handle(side: Boolean, modifier: Modifier = Modifier) =
-    Line(upright = side, (if (side) Modifier.align(Alignment.CenterStart).padding(start = 5.dp) else Modifier.align(Alignment.TopCenter).padding(top = 7.dp)).then(modifier))
+private fun BoxScope.Handle(modifier: Modifier = Modifier) = Line(upright = false, Modifier.align(Alignment.TopCenter).padding(top = 7.dp).then(modifier))
 
+/** The line itself. [apart]: it lies in the gap between two cards, on the map, and has a dark edge there to be seen on a light one. */
 @Composable
-private fun Line(upright: Boolean, modifier: Modifier) =
-    Box(modifier.size(if (upright) DpSize(4.dp, 44.dp) else DpSize(44.dp, 4.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), CircleShape))
+private fun Line(upright: Boolean, modifier: Modifier, apart: Boolean = false) =
+    Box(modifier.then(if (apart) Modifier.background(backdropColor().copy(alpha = 0.55f), CircleShape).padding(2.dp) else Modifier)
+        .size(if (upright) DpSize(4.dp, 44.dp) else DpSize(44.dp, 4.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), CircleShape))
+
+/** Card [id] opens, or is minimized with [small]. */
+internal data class Fold(val id: String, val small: Boolean)
+
+/** An app's picture, or the map's, keeps its size. */
+internal fun foldable(id: String) = id != APP_CARD && id != DashCard.MAP.id
+
+/**
+ * What it does to push the line after card [at] of [ids] to their end ([on]) or back to the first: the card it leaves behind
+ * opens, or where that is open the one it goes to folds. Null: neither can.
+ */
+internal fun pushed(ids: List<String>, at: Int, small: Set<String>, on: Boolean): Fold? {
+    val (grows, shrinks) = if (on) ids[at] to ids[at + 1] else ids[at + 1] to ids[at]
+    return when {
+        grows in small -> Fold(grows, small = false)
+        shrinks !in small && foldable(shrinks) -> Fold(shrinks, small = true)
+        else -> null
+    }
+}
+
+/**
+ * Which way a press moves the line after card [at] of [ids] to open one: 1 to their end, -1 to the first. That is to an open card, which gives the
+ * room for the one the line leaves behind; between two minimized ones to the nearer open one. 0: nothing to open there.
+ */
+internal fun opensTo(ids: List<String>, at: Int, small: Set<String>): Int {
+    val open = ids.indices.filter { ids[it] !in small }
+    if (at in open && at + 1 in open || open.isEmpty()) return 0
+    return if (open.minBy { if (it <= at) at - it else it - at - 1 } > at) 1 else -1
+}
+
+/**
+ * The line between card [at] and the next one of [ids], in the gap between them, [gap] wide: put it at the start or on top of the second. A press
+ * opens the minimized card beside it ([opensTo]); between two open ones it folds the first of them.
+ * With a finger it can be pushed either way, if it [slides] ([pushed]).
+ */
+@Composable
+internal fun BoxScope.LineBetween(row: Boolean, ids: List<String>, at: Int, small: Set<String>, gap: Dp, slides: Boolean, onFold: (Fold) -> Unit) {
+    val way = opensTo(ids, at, small)
+    val pressed = when {
+        way != 0 -> pushed(ids, at, small, on = way > 0)
+        // All minimized, there is no telling which one: a press on that card does it.
+        ids[at] in small -> null
+        else -> pushed(ids, at, small, on = false) ?: pushed(ids, at, small, on = true)
+    }
+    val presses = remember { MutableInteractionSource() }
+    val room = if (row) DpSize(48.dp, 120.dp) else DpSize(120.dp, 48.dp)
+    val place = if (row) Modifier.align(Alignment.CenterStart).offset(x = -(gap + room.width) / 2) else Modifier.align(Alignment.TopCenter).offset(y = -(gap + room.height) / 2)
+    val label = pressed?.let { "${cardName(it.id)}: ${stringResource(if (it.small) R.string.card_minimize else R.string.card_expand)}" }
+    val slid = place.size(room).then(if (slides) Modifier.passesOn(row, enabled = true) { back -> pushed(ids, at, small, on = back)?.let(onFold) } else Modifier)
+    Box(if (label == null) slid else slid.wideButton(presses, label) { onFold(pressed) }, contentAlignment = Alignment.Center) {
+        Line(upright = row, Modifier.springs(presses), apart = gap > 0.dp)
+    }
+}
 
 /** A card's [content] with its button to minimize it, if it has one ([LocalCardControl]). */
 @Composable
@@ -150,13 +205,12 @@ internal fun CardWithControl(content: @Composable () -> Unit) {
     // What is drawn is small; the finger has more.
     fun Modifier.button() = carClickable(CircleShape, onClick = control.minimize).semantics { contentDescription = label }
     Box(Modifier.fillMaxSize()) {
-        val side = control.button == MinimizeButton.HANDLE && control.narrows
         val away = if (control.makesRoom) 0.dp else when (control.button) {
             MinimizeButton.CORNER -> 16.dp
             MinimizeButton.TITLE -> 28.dp
             MinimizeButton.HANDLE -> 8.dp
         }
-        Box(Modifier.fillMaxSize().then(if (side) Modifier.padding(start = away) else Modifier.padding(top = away)), propagateMinConstraints = true) { content() }
+        Box(Modifier.fillMaxSize().padding(top = away), propagateMinConstraints = true) { content() }
         when (control.button) {
             MinimizeButton.CORNER -> Box(Modifier.align(Alignment.TopEnd).size(64.dp).button()) {
                 Arrow(to, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp))
@@ -167,8 +221,8 @@ internal fun CardWithControl(content: @Composable () -> Unit) {
             }
             MinimizeButton.HANDLE -> {
                 val presses = remember { MutableInteractionSource() }
-                Box((if (side) Modifier.align(Alignment.CenterStart).size(48.dp, 120.dp) else Modifier.align(Alignment.TopCenter).size(120.dp, 48.dp)).wideButton(presses, label, control.minimize)) {
-                    Handle(side, Modifier.springs(presses))
+                Box(Modifier.align(Alignment.TopCenter).size(120.dp, 48.dp).wideButton(presses, label, control.minimize)) {
+                    Handle(Modifier.springs(presses))
                 }
             }
         }
@@ -192,22 +246,19 @@ internal fun broughtBack(ids: List<String>, small: Set<String>, before: Set<Stri
     small - ids.toSet() + if (before.containsAll(ids)) emptySet() else before.intersect(ids.toSet())
 
 /**
- * What is minimized after a swipe along [ids], which are all in sight: the first open one folds, and the next
- * after it that is minimized opens. [back]: from the other end. Null: there is none to open that way.
+ * What is minimized after a swipe along [ids], which are all in sight: the next one that is minimized after an open one
+ * opens, and the first open one folds; not if it was the only one and [two] have the room to be open side by side.
+ * [back]: from the other end. Null: there is none to open that way.
  */
-internal fun passedOn(ids: List<String>, small: Set<String>, back: Boolean): Set<String>? {
+internal fun passedOn(ids: List<String>, small: Set<String>, back: Boolean, two: Boolean): Set<String>? {
     val ahead = (if (back) ids.reversed() else ids).dropWhile { it in small }
     val next = ahead.firstOrNull { it in small } ?: return null
-    return small - next + ahead.first()
+    return if (two && ids.count { it !in small } == 1) small - next else small - next + ahead.first()
 }
 
 /** How far the title over a card moves its content down; the card's own padding leaves the rest of its room. */
 @Composable
 internal fun titleRoom(): Dp = if (LocalCardControl.current?.button == MinimizeButton.TITLE) 22.dp else 0.dp
-
-/** What the line at the side of a card moves its content away from there; the card's own padding leaves the rest of its room. */
-@Composable
-internal fun sideRoom(): Dp = LocalCardControl.current.let { if (it?.button == MinimizeButton.HANDLE && it.narrows) 6.dp else 0.dp }
 
 /**
  * A swipe here towards the screen's edge minimizes what is here, or with [expand] one away from there
@@ -242,10 +293,11 @@ internal fun Modifier.passesOn(row: Boolean, enabled: Boolean, onSwipe: (back: B
 
 /**
  * Card [id] minimized: a strip across, or a narrow card where it's higher than wide. A press
- * anywhere but on the music's own buttons brings the card back. [narrows]: open cards beside it have their line at the side.
+ * anywhere but on the music's own buttons brings the card back. [button]: what it shows for that; null: nothing, the lines
+ * between the cards do ([LineBetween]).
  */
 @Composable
-internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, row: Boolean, narrows: Boolean, modifier: Modifier, onExpand: () -> Unit) {
+internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, row: Boolean, button: MinimizeButton?, modifier: Modifier, onExpand: () -> Unit) {
     val expand = stringResource(R.string.card_expand)
     Card(modifier.semantics { contentDescription = expand }, onClick = onExpand) {
         if (id == DashCard.MEDIA.id) MediaBackground(state.nowPlaying)
@@ -256,23 +308,24 @@ internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, r
         // One without a small form of its own says the most important thing it has to.
         val brief = brief(id, state)
         BoxWithConstraints(Modifier.fillMaxSize().glow(glow)) {
-            val handle = state.minimizeButton == MinimizeButton.HANDLE
-            if (handle) Handle(side = narrows)
+            val handle = button == MinimizeButton.HANDLE
+            val arrow = button != null && !handle
+            if (handle) Handle()
             if (maxWidth > maxHeight) {
-                Row(Modifier.fillMaxSize().padding(start = if (handle && narrows) 20.dp else 14.dp, top = if (handle && !narrows) 4.dp else 0.dp, end = if (handle) 14.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxSize().padding(start = 14.dp, top = if (handle) 4.dp else 0.dp, end = if (arrow) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     when (id) {
                         DashCard.WEATHER.id -> WeatherStrip(state, Modifier.weight(1f))
                         DashCard.CALENDAR.id -> CalendarStrip(state, Modifier.weight(1f))
                         DashCard.MEDIA.id -> MediaStrip(state, actions, Modifier.weight(1f))
                         else -> if (brief != null) BriefStrip(brief, Modifier.weight(1f)) else Picture(id, state, Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp))
                     }
-                    if (!handle) Arrow(if (row) UP else DOWN)
+                    if (arrow) Arrow(if (row) UP else DOWN)
                 }
             } else {
-                if (!handle) Arrow(if (row) RIGHT else LEFT, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
-                val under = if (!handle) 32.dp else if (narrows) 0.dp else 14.dp
+                if (arrow) Arrow(if (row) RIGHT else LEFT, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                val under = if (arrow) 32.dp else if (handle) 14.dp else 0.dp
                 val height = maxHeight - under
-                Box(Modifier.fillMaxSize().padding(start = if (handle && narrows) 6.dp else 0.dp, top = under)) {
+                Box(Modifier.fillMaxSize().padding(top = under)) {
                     when (id) {
                         DashCard.WEATHER.id -> WeatherTile(state, height)
                         DashCard.CALENDAR.id -> CalendarTile(state, height)

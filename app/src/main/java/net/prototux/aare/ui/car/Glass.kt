@@ -248,7 +248,7 @@ internal fun glassTint(): Color {
 
 /** The theme's background: a glass theme's scheme has a transparent one. */
 @Composable
-private fun backdropColor(): Color {
+internal fun backdropColor(): Color {
     val theme = LocalCarTheme.current
     val scheme = MaterialTheme.colorScheme
     return (if (scheme == theme.night) theme.nightBackdrop else theme.dayBackdrop).firstOrNull() ?: scheme.background

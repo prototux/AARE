@@ -2,6 +2,7 @@ package net.prototux.aare.ui.car
 
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -146,19 +147,70 @@ class FloatingLayoutTest {
         assertEquals(emptySet<String>(), broughtBack(three, three.toSet(), before = emptySet()))
     }
 
-    /** A swipe along cards that all fit: the next one opens as the first folds, up to the last one. */
-    @Test fun aSwipePassesOnWhichIsOpen() {
+    /** A swipe along cards that all fit: the next one opens beside the only open one, then the pair moves on, up to the last one. */
+    @Test fun aSwipePassesOnWhichAreOpen() {
         val three = ids.take(3)
-        val weather = setOf("calendar", "media")
-        val calendar = setOf("weather", "media")
-        val media = setOf("weather", "calendar")
-        assertEquals(calendar, passedOn(three, weather, back = false))
-        assertEquals(media, passedOn(three, calendar, back = false))
-        assertEquals(null, passedOn(three, media, back = false))
-        assertEquals(calendar, passedOn(three, media, back = true))
-        assertEquals(null, passedOn(three, weather, back = true))
-        assertEquals("two stay open", setOf("weather"), passedOn(three, setOf("media"), back = false))
-        for (small in listOf(emptySet(), three.toSet())) for (back in listOf(false, true)) assertEquals(null, passedOn(three, small, back))
+        val (weather, calendar, media) = three
+        fun on(small: Set<String>, back: Boolean = false) = passedOn(three, small, back, two = true)
+        assertEquals(setOf(media), on(setOf(calendar, media)))
+        assertEquals(setOf(weather), on(setOf(media)))
+        assertEquals(null, on(setOf(weather)))
+        assertEquals(setOf(media), on(setOf(weather), back = true))
+        assertEquals(null, on(setOf(media), back = true))
+        assertEquals(setOf(weather), on(setOf(weather, calendar), back = true))
+        for (small in listOf(emptySet(), three.toSet())) for (back in listOf(false, true)) assertEquals(null, on(small, back))
+    }
+
+    /** With no room for two it is one that moves on. */
+    @Test fun aSwipePassesOnTheOnlyOpenOne() {
+        val three = ids.take(3)
+        val (weather, calendar, media) = three
+        assertEquals(setOf(weather, media), passedOn(three, setOf(calendar, media), back = false, two = false))
+        assertEquals(setOf(weather, calendar), passedOn(three, setOf(weather, media), back = false, two = false))
+        assertEquals(null, passedOn(three, setOf(weather, calendar), back = false, two = false))
+        assertEquals(setOf(weather, media), passedOn(three, setOf(weather, calendar), back = true, two = false))
+    }
+
+    /** On the F-150 Lightning two are open side by side, and wherever two are said to fit, the plan for them doesn't scroll. */
+    @Test fun whereTwoFit() {
+        for ((w, h, count) in listOf(Triple(901f, 934f, 3), Triple(768f, 1360f, 3), Triple(768f, 1360f, 4), Triple(600f, 1000f, 3))) {
+            val some = ids.take(count)
+            val one = some.drop(1).toSet()
+            val plan = floatingPlan(some, w, h, bar, 0f, row = true, small = one)
+            val two = floatingPlan(some, w, h, bar, 0f, row = true, small = one - some[1])
+            assertEquals("$w $count", !two.scrolls, plan.fitsTwo(true, one))
+        }
+        assertTrue(floatingPlan(ids.take(3), 901f, 934f, bar, 0f, row = true, small = setOf(ids[1], ids[2])).fitsTwo(true, setOf(ids[1], ids[2])))
+        assertFalse(floatingPlan(ids.take(3), 600f, 1000f, bar, 0f, row = true, small = setOf(ids[1], ids[2])).fitsTwo(true, setOf(ids[1], ids[2])))
+    }
+
+    /** A press moves the line between two cards to the open one, which gives the room for the one it leaves behind. */
+    @Test fun aLineGoesToTheOpenCard() {
+        val three = ids.take(3)
+        val (weather, calendar, media) = three
+        fun lines(vararg small: String) = (0..1).map { opensTo(three, it, small.toSet()) }
+        assertEquals(listOf(1, 1), lines(weather, calendar))
+        assertEquals(listOf(-1, -1), lines(calendar, media))
+        assertEquals(listOf(1, -1), lines(weather, media))
+        assertEquals(listOf(1, 0), lines(weather))
+        assertEquals(listOf(-1, 1), lines(calendar))
+        assertEquals(listOf(0, 0), lines())
+        assertEquals(listOf(0, 0), lines(weather, calendar, media))
+        assertEquals("to the nearer one", listOf(-1, -1, 1, 1), (0..3).map { opensTo(listOf("a", "b", "c", "d", "e"), it, setOf("b", "c", "d")) })
+    }
+
+    /** Pushed, it opens the card it leaves behind, or folds the one it goes to; an app's picture keeps its size. */
+    @Test fun aLinePushed() {
+        val three = ids.take(3)
+        val (weather, calendar, media) = three
+        assertEquals(Fold(calendar, small = false), pushed(three, 1, setOf(weather, calendar), on = true))
+        assertEquals(null, pushed(three, 1, setOf(weather, calendar), on = false))
+        assertEquals(Fold(media, small = true), pushed(three, 1, setOf(weather), on = true))
+        assertEquals(Fold(calendar, small = true), pushed(three, 1, setOf(weather), on = false))
+        val beside = listOf(APP_CARD, weather)
+        assertEquals(null, pushed(beside, 0, emptySet(), on = false))
+        assertEquals(Fold(weather, small = true), pushed(beside, 0, emptySet(), on = true))
+        assertEquals(Fold(weather, small = false), pushed(beside, 0, setOf(weather), on = false))
     }
 
     /** A phone app laid out upright doesn't move for a column beside it. */

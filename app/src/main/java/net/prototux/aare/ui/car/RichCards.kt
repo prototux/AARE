@@ -148,7 +148,7 @@ private fun TemperatureCurve(hours: List<WeatherHour>, modifier: Modifier) {
 }
 
 @Composable
-internal fun RichWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fillMaxSize().glow(Sky.of(weather.code).glow(weather.day)).padding(start = sideRoom(), top = titleRoom()).padding(cardPad(16.dp))) {
+internal fun RichWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fillMaxSize().glow(Sky.of(weather.code).glow(weather.day)).padding(top = titleRoom()).padding(cardPad(16.dp))) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val hours = forecastShown(weather.hours, (maxWidth / 64.dp).toInt().coerceAtMost(6))
@@ -319,7 +319,7 @@ private const val SOON_MS = 12 * 3_600_000L
 
 /** Today on a calendar leaf, the next event beside it, and the ones after it where there's room. Empty [events]: a free day. */
 @Composable
-internal fun RichCalendarCard(events: List<NextEvent>, onNavigate: (String) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().glow(null).padding(start = sideRoom(), top = titleRoom()).padding(cardPad(16.dp))) {
+internal fun RichCalendarCard(events: List<NextEvent>, onNavigate: (String) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().glow(null).padding(top = titleRoom()).padding(cardPad(16.dp))) {
     val context = LocalContext.current
     val now = minuteNow()
     val items = remember(events, now) { labelAgenda(events, now, TimeZone.getDefault()) }
@@ -430,7 +430,7 @@ internal fun RichMediaCard(state: CarUiState, actions: CarActions, modifier: Mod
     val media = state.app(np?.appId ?: state.activeMediaAppId)
     Card(modifier, onClick = { media?.let(actions::openApp) ?: actions.openLauncher() }) {
         MediaBackground(np)
-        BoxWithConstraints(Modifier.fillMaxSize().padding(start = sideRoom(), top = titleRoom())) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(top = titleRoom())) {
             val edge = cardPad(10.dp)
             val start = cardPad(16.dp)
             val end = edge + cornerRoom()
