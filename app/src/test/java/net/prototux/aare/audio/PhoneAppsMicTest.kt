@@ -104,4 +104,19 @@ class PhoneAppsMicTest {
         assertFalse(t.open)
         assertEquals(Action.OPEN, t.onRecording(true, 10))
     }
+
+    @Test
+    fun closeCanOverrideTheHoldPerSource() {
+        val t = MicTakeover(holdMs = 5_000)
+        assertEquals(Action.OPEN, t.onRecording(true, 0))
+        assertEquals(Action.NONE, t.onRecording(false, 100, holdMs = 1_250))
+        assertEquals(1_350L, t.nextTick())
+        assertEquals(Action.NONE, t.onTick(1_349))
+        assertEquals(Action.CLOSE, t.onTick(1_350))
+        // Next recording uses the default 5 s hold.
+        assertEquals(Action.OPEN, t.onRecording(true, 2_000))
+        assertEquals(Action.NONE, t.onRecording(false, 2_100))
+        assertEquals(7_100L, t.nextTick())
+        assertEquals(Action.CLOSE, t.onTick(7_100))
+    }
 }
