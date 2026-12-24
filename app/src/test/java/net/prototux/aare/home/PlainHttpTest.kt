@@ -64,6 +64,17 @@ class PlainHttpTest {
     }
 
     @Test
+    fun withoutNeedOfTheBodyTheStatusStands() {
+        for (r in listOf(
+            "HTTP/1.1 200 OK\r\nContent-Length: 2000\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n800\r\n",
+            "HTTP/1.1 200 OK\r\n\r\n" + "x".repeat(2000),
+            "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nab",
+        )) assertEquals(r.take(60), 200, PlainHttp.readReply(ByteArrayInputStream(r.toByteArray()), "POST", 1024, needBody = false).code)
+        assertEquals(500, PlainHttp.readReply(ByteArrayInputStream("HTTP/1.1 500 Oops\r\nContent-Length: 2000\r\n\r\n".toByteArray()), "POST", 1024, needBody = false).code)
+    }
+
+    @Test
     fun aRequestGoesOverALoopbackSocket() {
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
             val seen = LinkedBlockingQueue<String>()

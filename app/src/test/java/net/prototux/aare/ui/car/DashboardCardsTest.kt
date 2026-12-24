@@ -58,10 +58,10 @@ class DashboardCardsTest {
     }
 
     @Test
-    fun theMapKeepsTheBigSizeAfterTheMusic() {
+    fun theMapIsBigAndFirstWhereverItIs() {
         val l = dashboardLayout(listOf(MEDIA, MAP, CALENDAR), 3, mapBig = true) { true }
-        assertEquals(DashSlots(listOf(MEDIA, MAP, CALENDAR), 1, bigFirst = false), l)
-        assertEquals(listOf(1, 0, 2), (0..2).map(l::rank))
+        assertEquals(DashSlots(listOf(MAP, MEDIA, CALENDAR), 0, bigFirst = true), l)
+        assertEquals(listOf(0, 1, 2), (0..2).map(l::rank))
     }
 
     @Test
@@ -72,11 +72,10 @@ class DashboardCardsTest {
     @Test
     fun theMapAfterTheSlotLimitStillShows() {
         val l = dashboardLayout(listOf(MEDIA, CALENDAR, NOTIFICATION, MAP), 3, mapBig = true) { true }
-        assertEquals(DashSlots(listOf(MEDIA, CALENDAR, MAP), 2, bigFirst = false), l)
-        assertEquals(listOf(1, 2, 0), (0..2).map(l::rank))
+        assertEquals(DashSlots(listOf(MAP, MEDIA, CALENDAR), 0, bigFirst = true), l)
         // Cards with nothing to show are skipped before the limit, as without the switch.
         assertEquals(
-            DashSlots(listOf(MEDIA, NOTIFICATION, MAP), 2, bigFirst = false),
+            DashSlots(listOf(MAP, MEDIA, NOTIFICATION), 0, bigFirst = true),
             dashboardLayout(listOf(MEDIA, CALENDAR, NOTIFICATION, WEATHER, MAP), 3, mapBig = true) { it != CALENDAR },
         )
     }
@@ -89,18 +88,92 @@ class DashboardCardsTest {
 
     @Test
     fun theMapAloneIsBig() {
-        assertEquals(DashSlots(listOf(MAP), 0, bigFirst = false), dashboardLayout(listOf(CALENDAR, MAP), 3, mapBig = true) { it != CALENDAR })
+        assertEquals(DashSlots(listOf(MAP), 0, bigFirst = true), dashboardLayout(listOf(CALENDAR, MAP), 3, mapBig = true) { it != CALENDAR })
     }
 
     @Test
     fun twoSlotsKeepTheMapAndTheFirstOther() {
-        assertEquals(DashSlots(listOf(MEDIA, MAP), 1, bigFirst = false), dashboardLayout(listOf(MEDIA, WEATHER, MAP), 2, mapBig = true) { true })
+        assertEquals(DashSlots(listOf(MAP, MEDIA), 0, bigFirst = true), dashboardLayout(listOf(MEDIA, WEATHER, MAP), 2, mapBig = true) { true })
     }
 
     @Test
-    fun aCardBeforeTheMapKeepsItsSideWhenItComesAndGoes() {
+    fun theMapStaysOnTheLeftWhenACardBeforeItComesAndGoes() {
         val order = listOf(CALENDAR, MAP, MEDIA)
-        assertEquals(DashSlots(listOf(CALENDAR, MAP, MEDIA), 1, bigFirst = false), dashboardLayout(order, 3, mapBig = true) { true })
-        assertEquals(DashSlots(listOf(MAP, MEDIA), 0, bigFirst = false), dashboardLayout(order, 3, mapBig = true) { it != CALENDAR })
+        assertEquals(DashSlots(listOf(MAP, CALENDAR, MEDIA), 0, bigFirst = true), dashboardLayout(order, 3, mapBig = true) { true })
+        assertEquals(DashSlots(listOf(MAP, MEDIA), 0, bigFirst = true), dashboardLayout(order, 3, mapBig = true) { it != CALENDAR })
+    }
+
+    @Test
+    fun theUsersOwnCardsAreKeptInTheOrder() {
+        val order = DashCard.parse(listOf("map", "face:ab12", "clock", "face:ab12", "face:"))
+        assertEquals(listOf(MAP, FaceCard("ab12"), DashCard.CLOCK), order)
+        assertEquals(listOf("map", "face:ab12", "clock"), order.map(DashItem::id))
+    }
+
+    @Test
+    fun aCardNotListedKeepsItsPlaceWhenTheOthersMove() {
+        // A card of the user's whose file is gone stays in the saved order; the list moves the others around it.
+        val gone = FaceCard("gone")
+        val order = listOf(MEDIA, gone, WEATHER)
+        assertEquals(listOf(WEATHER, gone, MEDIA), order.movedAmong(order - gone, 1, -1))
+    }
+
+    /** [order] by id, the automatic dashboard drawing [leaves] (also by id): who takes turns in its last place. */
+    private fun turns(order: String, leaves: String, visible: (String) -> Boolean = { true }) =
+        dashboardTurns(order.split(" "), leaves.split(" "), visible).joinToString(" ")
+
+    @Test
+    fun theCardsWithoutRoomTakeTurnsInTheLastPlace() {
+        assertEquals("weather clock face:a", turns("map media weather clock face:a", "map media weather"))
+        assertEquals("weather face:a", turns("map media weather clock face:a", "map media weather") { it != "clock" })
+        // Everything fits: nothing takes turns.
+        assertEquals("", turns("map media weather", "map media weather"))
+        assertEquals("", turns("map", "map"))
+    }
+
+    @Test
+    fun theMapNeverTakesTurns() {
+        // The map drawn last: the card before it holds the place.
+        assertEquals("weather clock", turns("media weather map clock", "media weather map"))
+        assertEquals("", turns("map media", "map"))
+    }
+
+    @Test
+    fun theCardsTakeTurnsRoundAndRound() {
+        val turning = listOf(WEATHER, MEDIA, DashCard.CLOCK)
+        assertEquals(MEDIA, nextInTurn(turning, WEATHER))
+        assertEquals(WEATHER, nextInTurn(turning, DashCard.CLOCK))
+        assertEquals(null, nextInTurn(listOf(DashCard.CLOCK), DashCard.CLOCK))
+        assertEquals(null, nextInTurn(listOf(WEATHER, DashCard.CLOCK), MEDIA))
+    }
+
+    @Test
+    fun swipesGoRoundBothWays() {
+        val cards = listOf(WEATHER, MEDIA, DashCard.CLOCK)
+        assertEquals(WEATHER, stackNeighbour(cards, DashCard.CLOCK, 1))
+        assertEquals(DashCard.CLOCK, stackNeighbour(cards, WEATHER, -1))
+        assertEquals(DashCard.CLOCK, stackNeighbour(cards, DashCard.CLOCK, 0))
+        // The one shown is gone: from the first.
+        assertEquals(MEDIA, stackNeighbour(cards, CALENDAR, 1))
+    }
+
+    @Test
+    fun aSwipeGoesAllTheWayOrBack() {
+        fun step(dragged: Float, furthest: Float = dragged) = swipeStep(dragged, furthest, enough = 24f)
+        assertEquals(1, step(-100f))
+        assertEquals(-1, step(100f))
+        assertEquals(1, step(-25f)) // short, but a swipe
+        assertEquals(0, step(-20f)) // not one
+        assertEquals(0, step(-60f, furthest = -150f)) // drawn back
+        assertEquals(1, step(-120f, furthest = -150f)) // a finger that slips a little as it lifts
+        assertEquals(0, step(0f))
+    }
+
+    @Test
+    fun withTheMapAlwaysBigTheOthersMoveAroundItsPlace() {
+        // The settings list the map first and move only the others, around the map's slot.
+        val order = listOf(MEDIA, MAP, WEATHER)
+        assertEquals(listOf(WEATHER, MAP, MEDIA), order.movedAmong(order - MAP, 1, -1))
+        assertEquals(listOf(WEATHER, MAP, MEDIA), order.movedAmong(order - MAP, 0, 1))
     }
 }

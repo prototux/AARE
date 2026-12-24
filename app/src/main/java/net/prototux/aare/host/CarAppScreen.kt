@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusGroup
+import android.os.SystemClock
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +43,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -54,11 +60,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.LocalInSplitPane
 import net.prototux.aare.ui.theme.OverMap
+import net.prototux.aare.host.templates.ActionLook
+import net.prototux.aare.host.templates.ActionView
+import net.prototux.aare.host.templates.CarIconView
 import net.prototux.aare.host.templates.LocalCompactMap
+import net.prototux.aare.host.templates.LocalTemplateHost
 import net.prototux.aare.host.templates.RenderTemplate
 import net.prototux.aare.host.templates.TemplateHost
+import net.prototux.aare.ui.car.LocalCardOutline
 import net.prototux.aare.ui.car.carClickable
 
 /**
@@ -89,17 +101,59 @@ fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier
             template == null -> AppMessage(conn, null, retry = null)
             // A new screen (new template id) starts fresh; refreshes keep scroll position and input.
             // Over the app's map, a glass theme's cards are made solid (OverMap): readable on a day map.
-            else -> androidx.compose.runtime.key(conn.templateId) {
-                val render: @Composable () -> Unit = {
-                    CompositionLocalProvider(LocalCompactMap provides compact) { RenderTemplate(template, host, Modifier.fillMaxSize()) }
+            else -> {
+                // Knob: a press in the app usually brings a new template, and the item that had the
+                // focus goes with the old one, so the focus would fall to the rail. Instead it goes to
+                // the new template's first item, as in the official app: also through a template with
+                // nothing to focus (a search's "loading" before its results), until the knob is used
+                // or REFOCUS_WINDOW_MS has passed. A refresh while the template keeps its focus (a
+                // navigation app's, every second) moves nothing.
+                val entry = remember { FocusRequester() }
+                val focus = remember { TemplateFocus() }
+                remember(template) { if (focus.held) focus.wantedAt = SystemClock.elapsedRealtime() }
+                LaunchedEffect(template) {
+                    val wanted = focus.wantedAt
+                    if (wanted == 0L || !CarFocusVisibility.rotary) return@LaunchedEffect
+                    withFrameNanos { } // the new template laid out
+                    when {
+                        focus.held -> focus.wantedAt = 0L
+                        // The knob moved it on purpose meanwhile (a tilt to the rail), or too long ago.
+                        CarFocusVisibility.inputAt > wanted || SystemClock.elapsedRealtime() - wanted > REFOCUS_WINDOW_MS -> focus.wantedAt = 0L
+                        else -> runCatching { entry.requestFocus() }
+                    }
                 }
-                if (usesMap(template)) OverMap(render) else render()
+                // A focus group: hasFocus is any item's, and the entry lands on the first one.
+                Box(Modifier.fillMaxSize().focusRequester(entry).onFocusChanged {
+                    focus.held = it.hasFocus
+                    if (it.hasFocus) focus.wantedAt = 0L
+                }.focusGroup()) {
+                    androidx.compose.runtime.key(conn.templateId) {
+                        val render: @Composable () -> Unit = {
+                            CompositionLocalProvider(LocalCompactMap provides compact) { RenderTemplate(template, host, Modifier.fillMaxSize()) }
+                        }
+                        if (usesMap(template)) OverMap(render) else render()
+                    }
+                }
             }
         }
-        if (compact && onOpen != null) Box(Modifier.fillMaxSize().carClickable(RectangleShape, onClick = onOpen))
-        conn.alert?.let { OverMap { AlertCard(it, conn, host, Modifier.align(Alignment.TopCenter)) } }
+        if (compact && onOpen != null) {
+            val card = LocalCardOutline.current
+            Box(Modifier.fillMaxSize().carClickable(card ?: RectangleShape, card = card != null, onClick = onOpen))
+        }
+        conn.alert?.let {
+            OverMap { CompositionLocalProvider(LocalTemplateHost provides host) { AlertCard(it, conn, host, Modifier.align(Alignment.TopCenter)) } }
+        }
     }
 }
+
+/**
+ * The car app's focus, read during composition (not state: no recomposition). [held]: the template
+ * has it. [wantedAt]: when a new template took it away (elapsedRealtime), 0 once it's back or given up.
+ */
+private class TemplateFocus { var held = false; var wantedAt = 0L }
+
+/** How long the focus keeps waiting for a template it can land on (a slow search's results). */
+private const val REFOCUS_WINDOW_MS = 5_000L
 
 /** Templates drawn over the app's own map surface (see MapScaffold). */
 private fun usesMap(t: Template?): Boolean = t is NavigationTemplate || t is MapWithContentTemplate || t is PlaceListMapTemplate ||
@@ -146,7 +200,7 @@ private fun AlertCard(alert: Alert, conn: CarAppConnection, host: TemplateHost, 
             .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            alert.icon?.let { icon -> host.loadIcon(icon, 96)?.let { Image(it, null, Modifier.size(48.dp)); Spacer(Modifier.width(16.dp)) } }
+            alert.icon?.let { CarIconView(it, 48.dp); Spacer(Modifier.width(16.dp)) }
             Column(Modifier.weight(1f)) {
                 Text(alert.title.toString(), style = MaterialTheme.typography.titleMedium)
                 alert.subtitle?.let { Text(it.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -155,23 +209,14 @@ private fun AlertCard(alert: Alert, conn: CarAppConnection, host: TemplateHost, 
         if (alert.actions.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                alert.actions.forEach { action ->
-                    Text(
-                        action.title?.toString() ?: stringResource(R.string.common_ok), style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer)
-                            .carClickable(MaterialTheme.shapes.large) {
-                                runCatching { action.onClickDelegate?.sendClick(host.done) }
-                                conn.dismissAlert()
-                            }.padding(horizontal = 28.dp, vertical = 16.dp),
-                    )
-                }
+                alert.actions.forEach { ActionView(it, ActionLook.Alert, afterClick = conn::dismissAlert) }
             }
         }
     }
 }
 
 /**
- * A navigation app's instrument-cluster session: only its map surface, as Android Auto shows it
+ * A navigation app's instrument-cluster session: only its map surface, as the official app shows it
  * on the cluster (the app draws the map and its own turn hints on it).
  */
 @Composable
@@ -266,7 +311,7 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
 @Composable
 fun CarAppLauncherCard(info: CarAppInfo, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     Column(
-        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).carClickable(RectangleShape, onClick = onOpen).padding(24.dp),
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).carClickable(LocalCardOutline.current ?: RectangleShape, card = LocalCardOutline.current != null, onClick = onOpen).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
