@@ -2365,6 +2365,9 @@ there are more.
     and between two open cards it folds the first. A finger can also push it either way (`pushed`). They are plain: as arrows they
     said which way they go, but were too much next to the cards. The gap between cards that are apart is narrow, so the line
     has a dark edge there, to be seen on a light map.
+  - **Only the clear styles have these lines** (`MinimizeButton.on`). The cards of any other theme have an edge of their own, and one more line in
+    the gap between them looked like a mistake. With the handle chosen they have the usual arrow in the corner, and the setting doesn't
+    offer it. The line for all of them stays over a row, but not at the side of a column: a swipe does it there.
   - **Along the cards a swipe scrolls** when there are more than fit, and comes to rest with a whole card first.
     When all are in sight there is nothing to scroll to: it opens the next one, and two stay open where they have the room
     (`passedOn`, `fitsTwo`). It used to fold the open one for it, so that by swiping there was never more than one.

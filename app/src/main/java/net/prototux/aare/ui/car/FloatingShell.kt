@@ -419,7 +419,7 @@ private fun FloatingHome(
     val ids = dashboardCards(state)
     // One card alone has its own button, but where that is a line, this is it.
     val plan = floatingPlan(ids, maxWidth.value, maxHeight.value, bar.value, gap.value, state.layout == CarLayout.FLOATING_ROW,
-        state.minimizedCards, LocalCarDimens.current.touchTarget.value, app?.let { PictureCard(APP_CARD, FILM, pictureInset()) }, forAll = ids.size > 1 || state.minimizeButton == MinimizeButton.HANDLE)
+        state.minimizedCards, LocalCarDimens.current.touchTarget.value, app?.let { PictureCard(APP_CARD, FILM, pictureInset()) }, forAll = ids.size > 1 || state.minimizeButton.on(LocalCarTheme.current) == MinimizeButton.HANDLE)
     val nav = state.app(state.activeNavAppId)
     val map = nav?.takeIf { navShowsMap(state, it, maxWidth, maxHeight) }
     BehindGlass(glass, plan.room, cards = plan.cards.isNotEmpty(), map, Modifier.fillMaxSize()) {
@@ -475,7 +475,8 @@ private fun BoxScope.CardsOnGlass(state: CarUiState, actions: CarActions, navMap
             val gap = LocalCarDimens.current.gutter
             // Its middle: above the row, or a little within the pane's edge, where cards are apart in the gap before them.
             if (row) AllCardsLine(true, all, Modifier.align(Alignment.BottomCenter).padding(bottom = gliding(plan.room.bottom.value - gap.value - FOR_ALL / 2 - 24f)), ::foldAll)
-            else Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(end = gliding(plan.room.right.value - (if (gap > 0.dp) gap.value / 2 else 7f) - 24f), bottom = bar), contentAlignment = Alignment.Center) {
+            // Upright in the gap beside the cards, it is one of the lines other themes don't have; the swipe is there as well.
+            else if (LocalCarTheme.current.nightGlass != null) Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(end = gliding(plan.room.right.value - (if (gap > 0.dp) gap.value / 2 else 7f) - 24f), bottom = bar), contentAlignment = Alignment.Center) {
                 AllCardsLine(false, all, Modifier, ::foldAll)
             }
         }
@@ -496,7 +497,7 @@ internal fun FloatingPlan.fitsTwo(row: Boolean, small: Set<String>): Boolean {
 private fun BlockOfCards(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, picture: @Composable (Modifier) -> Unit) {
     for ((id, rect) in plan.cards) key(id) {
         val (left, top) = gliding(rect.left) to gliding(rect.top)
-        FloatingCard(id, rect, state, actions, navMap, row = true, state.minimizeButton, picture, Modifier.padding(start = left, top = top).size(gliding(rect.width), gliding(rect.height)))
+        FloatingCard(id, rect, state, actions, navMap, row = true, state.minimizeButton.on(LocalCarTheme.current), picture, Modifier.padding(start = left, top = top).size(gliding(rect.width), gliding(rect.height)))
     }
 }
 
@@ -564,11 +565,12 @@ private fun FloatingCards(state: CarUiState, actions: CarActions, navMap: @Compo
     val rests = rememberSnapFlingBehavior(list, SnapPosition.Start)
     val ids = plan.cards.map { it.first }
     // A card by itself, with no line for all, has its own.
-    val lines = state.minimizeButton == MinimizeButton.HANDLE && (ids.size > 1 || plan.forAll)
+    val button = state.minimizeButton.on(LocalCarTheme.current)
+    val lines = button == MinimizeButton.HANDLE && (ids.size > 1 || plan.forAll)
     val card: @Composable (Int, DashRect, Modifier) -> Unit = { i, rect, modifier ->
         val length = gliding(if (row) rect.width else rect.height)
         Box(modifier.size(if (row) length else across, if (row) across else length)) {
-            FloatingCard(ids[i], rect, state, actions, navMap, row, state.minimizeButton.takeIf { !lines }, picture, Modifier.fillMaxSize(), swipes = !plan.forAll) { opened = ids[i] }
+            FloatingCard(ids[i], rect, state, actions, navMap, row, button.takeIf { !lines }, picture, Modifier.fillMaxSize(), swipes = !plan.forAll) { opened = ids[i] }
             if (lines && i > 0) LineBetween(row, ids, i - 1, state.minimizedCards, gap, slides = !plan.scrolls) { fold ->
                 actions.setCardMinimized(fold.id, fold.small)
                 if (!fold.small) opened = fold.id

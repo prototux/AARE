@@ -1,6 +1,8 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.withOnePane
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -182,6 +184,16 @@ class FloatingLayoutTest {
         }
         assertTrue(floatingPlan(ids.take(3), 901f, 934f, bar, 0f, row = true, small = setOf(ids[1], ids[2])).fitsTwo(true, setOf(ids[1], ids[2])))
         assertFalse(floatingPlan(ids.take(3), 600f, 1000f, bar, 0f, row = true, small = setOf(ids[1], ids[2])).fitsTwo(true, setOf(ids[1], ids[2])))
+    }
+
+    /** Only the clear glass has lines between its cards; in another theme each has the usual arrow, whether they are apart there or not. */
+    @Test fun linesAreForTheClearGlass() {
+        for (theme in CarThemes.all) for (onePane in listOf(null, true, false)) {
+            val own = theme.id in setOf("clear_frost", "clear_gradient", "color_flow")
+            val spec = theme.withOnePane(onePane)
+            assertEquals(theme.id, if (own) MinimizeButton.HANDLE else MinimizeButton.CORNER, MinimizeButton.HANDLE.on(spec))
+            for (button in listOf(MinimizeButton.CORNER, MinimizeButton.TITLE)) assertEquals(theme.id, button, button.on(spec))
+        }
     }
 
     /** A press moves the line between two cards to the open one, which gives the room for the one it leaves behind. */

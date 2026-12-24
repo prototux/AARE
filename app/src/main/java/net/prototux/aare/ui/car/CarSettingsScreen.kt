@@ -141,7 +141,8 @@ internal fun CarSettingsScreen(
             }
         }
         if (CarLayout.byId(layoutId).floats) item {
-            Choice(stringResource(R.string.minimize_button_choice), MinimizeButton.entries.map { it.id to stringResource(it.label) }, minimizeButton) {
+            val style = CarThemes.byId(themeId)
+            Choice(stringResource(R.string.minimize_button_choice), MinimizeButton.entries.filter { it.on(style) == it }.map { it.id to stringResource(it.label) }, MinimizeButton.byId(minimizeButton).on(style).id) {
                 minimizeButton = it; settings.minimizeButton = it
             }
         }
