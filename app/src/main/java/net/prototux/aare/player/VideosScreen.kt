@@ -75,7 +75,15 @@ sealed interface VideoPage {
  * left (with whether it was playing), so leaving and coming back carries on. Main thread.
  */
 internal object VideosMemory {
-    var stack: List<VideoPage> = listOf(VideoPage.Home)
+    /** The page stack; state, so the floating window opening the player shows on a Videos screen already up. */
+    var stack: List<VideoPage> by mutableStateOf(listOf(VideoPage.Home))
+
+    /** [item] playing on top of the stack (once: going back from it returns to the list). */
+    fun openPlaying(item: VideoItem, queue: List<VideoItem> = emptyList()) {
+        val top = stack.last()
+        if (top is VideoPage.Playing && top.item.uri == item.uri) return
+        stack = stack.filterNot { it is VideoPage.Playing } + VideoPage.Playing(item, queue)
+    }
     private class Spot(val positionMs: Long, val playing: Boolean)
     private val spots = object : LinkedHashMap<String, Spot>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Spot>?) = size > KEEP
@@ -117,9 +125,9 @@ data class VideoRow(
 @Composable
 internal fun VideosScreen(runtime: CarRuntime, driving: Boolean, settings: Settings, modifier: Modifier) {
     // Kept outside the screen: coming back to Videos opens the page (or video) it was on.
-    var stack by remember { mutableStateOf(VideosMemory.stack) }
+    val stack = VideosMemory.stack
     val page = stack.last()
-    fun go(s: List<VideoPage>) { stack = s; VideosMemory.stack = s }
+    fun go(s: List<VideoPage>) { VideosMemory.stack = s }
     fun open(p: VideoPage) = go(stack + p)
     fun up() { if (stack.size > 1) go(stack.dropLast(1)) }
 
@@ -129,11 +137,9 @@ internal fun VideosScreen(runtime: CarRuntime, driving: Boolean, settings: Setti
             val at = queue.indexOfFirst { it.uri == page.item.uri }.coerceAtLeast(0)
             go(stack.dropLast(1) + VideoPage.Playing(queue[(at + d).mod(queue.size)], queue))
         } else null
-        // Keyed on the video: a channel step starts a fresh player screen (its picture view, error
-        // and buffering state), not the last channel's with a new player behind it.
-        key(page.item.uri) {
-            VideoPlayerScreen(runtime, driving, page.item, settings, onClose = ::up, onStep = step, modifier = modifier)
-        }
+        // Not keyed on item.uri: VideoSession owns the player and state, so a channel step
+        // replaces the stream in place without disposing the full view into the floating window.
+        VideoPlayerScreen(runtime, driving, page.item, settings, onClose = ::up, onStep = step, queue = queue, modifier = modifier)
         return
     }
     DisposableEffect(page) {

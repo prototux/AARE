@@ -1968,6 +1968,7 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.VISUALIZER.id -> stringResource(R.string.dash_card_visualizer)
     DashCard.VEHICLE.id -> stringResource(R.string.dash_card_vehicle)
     DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
+    DashCard.VIDEO.id -> stringResource(R.string.dash_card_video)
     // One of the user's cards, by its own name.
     else -> LocalOwnCards.current[cardId] ?: cardId
 }

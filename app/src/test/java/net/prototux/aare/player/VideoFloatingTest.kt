@@ -1,0 +1,94 @@
+package net.prototux.aare.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VideoFloatingTest {
+
+    @Test
+    fun shortScreenCapsFloatingHeight() {
+        // Wide, short head unit (e.g. Mazda ultrawide minus margins): a square video at Large (40%)
+        // would be 560 dp tall without the height cap; it must never exceed maxHeightDp.
+        val restW = floatingRestWidthDp(maxWidthDp = 1400f, maxHeightDp = 360f, ratio = 1f, sizeIndex = 2)
+        assertTrue("rest width $restW must not exceed height * ratio", restW <= 360f + 1e-3f)
+        assertEquals(360f, restW, 1e-3f)
+
+        // Expanded (tapped / knob focused) also stays inside the usable height.
+        val bigW = floatingTargetWidthDp(maxWidthDp = 1400f, maxHeightDp = 360f, ratio = 16f / 9f, sizeIndex = 2, expanded = true)
+        assertTrue("expanded height ${bigW / (16f / 9f)} must fit inside 360 dp", bigW / (16f / 9f) <= 360f + 1e-3f)
+    }
+
+    @Test
+    fun narrowScreenAllowsShrinkingBelowMinimumFloor() {
+        // When 60% of the width is smaller than the 240 dp floor, the minimum gives way instead of throwing.
+        val restW = floatingRestWidthDp(maxWidthDp = 300f, maxHeightDp = 600f, ratio = 16f / 9f, sizeIndex = 0)
+        assertEquals(180f, restW, 1e-3f)
+    }
+
+    @Test
+    fun normalScreenUsesPresetSharesAndDoublesOnExpand() {
+        val small = floatingRestWidthDp(maxWidthDp = 1200f, maxHeightDp = 700f, ratio = 16f / 9f, sizeIndex = 0)
+        val medium = floatingRestWidthDp(maxWidthDp = 1200f, maxHeightDp = 700f, ratio = 16f / 9f, sizeIndex = 1)
+        val large = floatingRestWidthDp(maxWidthDp = 1200f, maxHeightDp = 700f, ratio = 16f / 9f, sizeIndex = 2)
+        assertEquals(264f, small, 1e-3f)
+        assertEquals(360f, medium, 1e-3f)
+        assertEquals(480f, large, 1e-3f)
+
+        val expanded = floatingTargetWidthDp(maxWidthDp = 1200f, maxHeightDp = 700f, ratio = 16f / 9f, sizeIndex = 1, expanded = true)
+        assertEquals(720f, expanded, 1e-3f)
+    }
+
+    @Test
+    fun knobStepsThroughCornersAndDockStop() {
+        // Without docking: 4 corners wrap clockwise and counter-clockwise.
+        assertEquals(FloatingMoveStop(3, false), nextFloatingStop(corner = 2, docking = false, canDock = false, delta = 1))
+        assertEquals(FloatingMoveStop(0, false), nextFloatingStop(corner = 3, docking = false, canDock = false, delta = 1))
+        assertEquals(FloatingMoveStop(3, false), nextFloatingStop(corner = 0, docking = false, canDock = false, delta = -1))
+
+        // With docking: corner 3 -> docking -> corner 0.
+        assertEquals(FloatingMoveStop(3, true), nextFloatingStop(corner = 3, docking = false, canDock = true, delta = 1))
+        assertEquals(FloatingMoveStop(0, false), nextFloatingStop(corner = 3, docking = true, canDock = true, delta = 1))
+        assertEquals(FloatingMoveStop(3, false), nextFloatingStop(corner = 3, docking = true, canDock = true, delta = -1))
+        assertEquals(FloatingMoveStop(0, true), nextFloatingStop(corner = 0, docking = false, canDock = true, delta = -1))
+    }
+
+    @Test
+    fun cornerPropertyRoundTripsAllFourCorners() {
+        val saved = VideoFloatingPlace.corner
+        try {
+            for (c in 0..3) {
+                VideoFloatingPlace.corner = c
+                assertEquals(c, VideoFloatingPlace.corner)
+            }
+            VideoFloatingPlace.corner = 0
+            assertFalse(VideoFloatingPlace.right)
+            assertFalse(VideoFloatingPlace.bottom)
+            VideoFloatingPlace.corner = 2
+            assertTrue(VideoFloatingPlace.right)
+            assertTrue(VideoFloatingPlace.bottom)
+        } finally {
+            VideoFloatingPlace.corner = saved
+        }
+    }
+
+    @Test
+    fun openPlayingReplacesTopPlayPageAndPreservesQueue() {
+        val saved = VideosMemory.stack
+        try {
+            val a = VideoItem("https://example.invalid/a", "A", liveChannelId = "ch-a")
+            val b = VideoItem("https://example.invalid/b", "B", liveChannelId = "ch-b")
+            VideosMemory.stack = listOf(VideoPage.Home, VideoPage.Playing(a, listOf(a, b)))
+            VideosMemory.openPlaying(b, listOf(a, b))
+            assertEquals(listOf(VideoPage.Home, VideoPage.Playing(b, listOf(a, b))), VideosMemory.stack)
+
+            // When not currently on a Playing page, appends Playing on top of browse stack.
+            VideosMemory.stack = listOf(VideoPage.Home)
+            VideosMemory.openPlaying(a, listOf(a))
+            assertEquals(listOf(VideoPage.Home, VideoPage.Playing(a, listOf(a))), VideosMemory.stack)
+        } finally {
+            VideosMemory.stack = saved
+        }
+    }
+}
