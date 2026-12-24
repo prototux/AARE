@@ -115,6 +115,13 @@ internal fun allBlack(pixels: IntArray): Boolean = pixels.all { maxOf(it shr 16 
 /** The film's edge runs into the bar by so many rows. */
 private const val BAR_EDGE = 3
 
+/** [picture] without its details, to lie behind something: shrunk to a few pixels and made larger again by doubling, which leaves no steps. */
+internal fun outOfFocus(picture: Bitmap): Bitmap = runCatching {
+    var out = shrunk(picture, 12)
+    repeat(4) { out = Bitmap.createScaledBitmap(out, out.width * 2, out.height * 2, true) }
+    out
+}.getOrDefault(picture)
+
 /** [picture] made smaller until its shorter side is [px], by halves, so that every pixel of it counts; itself if it is no larger. */
 internal fun shrunk(picture: Bitmap, px: Int): Bitmap {
     if (px <= 0 || minOf(picture.width, picture.height) <= px) return picture

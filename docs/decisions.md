@@ -2284,6 +2284,11 @@ there are more.
   a line shows where it begins. It is all glass where a launched app's picture ends, or a page of AARE's: at three
   quarters, the roads were seen to stop there. The cards' pane goes on under the bar, which makes the corner
   between the two round.
+- **Now playing has the cover on top on a nearly square screen too** (`coverOnTop`). A bar and the page's header make the Lightning's
+  a little wider than high, which counted as landscape: the cover took two thirds of the width, and the title and the
+  progress shared the strip left beside it. Now the progress runs across the screen above the buttons, a finger high, with
+  its times at the ends, and stays where it was dragged to until the player is there. The cover behind it all is out of
+  focus (`outOfFocus`): sharp, its letters showed beside the real one.
 - **Fine text and the video's bits**: the encoder has 8 Mb/s, and small light text on colored glass over a moving map is
   the first to suffer when they run short. Two things took them from it, seen as blurry widgets beside a sharp app grid.
   - A virtual display refreshes like the phone's own screen. With that on at 120 Hz, AARE drew and sent the car 110
