@@ -1,6 +1,7 @@
 package net.prototux.aare.launch
 
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import net.prototux.aare.mirror.KNOWN_NAVIGATION
 
 /**
@@ -43,6 +44,12 @@ fun effectiveDrivingRule(rule: StandaloneDrivingRule?, navigation: Boolean): Sta
  */
 fun isNavigationApp(pkg: String, category: Int): Boolean =
     pkg in KNOWN_NAVIGATION || category == ApplicationInfo.CATEGORY_MAPS
+
+/** The same for an installed app; Android 7 knows no categories, so there only the known ones count. */
+fun isNavigationApp(info: ApplicationInfo): Boolean = isNavigationApp(
+    info.packageName,
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else ApplicationInfo.CATEGORY_UNDEFINED,
+)
 
 /** How a launched app appears on the car screen right now. */
 enum class StandaloneDisplay { SHOWN, AUDIO_ONLY, PAUSED }

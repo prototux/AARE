@@ -38,7 +38,7 @@ import net.prototux.aare.R
 @Composable
 internal fun MessageTemplateView(t: MessageTemplate) {
     @Suppress("DEPRECATION")
-    val header = headerSpec(t.header, t.title, t.headerAction, t.actionStrip)
+    val header = headerSpec(headerOrNull { t.header }, t.title, t.headerAction, t.actionStrip)
     TemplateScaffold(header) {
         MessageBody(t.isLoading, t.icon, t.message, t.debugMessage, t.actions)
     }
