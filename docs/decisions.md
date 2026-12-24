@@ -76,7 +76,7 @@ Design choices:
   audio. The permission hook is best-effort and skips unknown system_server shapes rather than
   risking a boot loop.
 
-Status: unverified on a device; the PR is a starting point. Open question for the owner: whether to
+Status: see [xposed.md](xposed.md#status-and-risks). Open question for the owner: whether to
 ship it as a release artifact later, or keep it build-it-yourself.
 
 ## Car screen themes and layouts
