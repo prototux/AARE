@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -218,7 +219,8 @@ private fun Keypad(onCall: (String) -> Unit) {
                 Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).carClickable(CircleShape) { number = number.dropLast(1) }, contentAlignment = Alignment.Center) {
                     ButtonIcon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.phone_keypad_delete), tint = MaterialTheme.colorScheme.onSurface)
                 }
-                Box(Modifier.size(LocalCarDimens.current.touchTarget + 8.dp).clip(CircleShape).background(LocalCarColors.current.accept)
+                // Faint until there is a number to call.
+                Box(Modifier.size(LocalCarDimens.current.touchTarget + 8.dp).alpha(if (number.isEmpty()) 0.38f else 1f).clip(CircleShape).background(LocalCarColors.current.accept)
                     .carClickable(CircleShape, enabled = number.isNotEmpty()) { onCall(number) }, contentAlignment = Alignment.Center) {
                     ButtonIcon(Icons.Rounded.Call, stringResource(R.string.common_call), tint = LocalCarColors.current.onCall)
                 }

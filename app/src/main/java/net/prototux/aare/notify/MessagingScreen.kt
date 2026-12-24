@@ -3,7 +3,6 @@ package net.prototux.aare.notify
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +65,7 @@ import net.prototux.aare.media.Placeholder
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.AppIcon
 import net.prototux.aare.ui.car.CarAppEntry
+import net.prototux.aare.ui.car.carClickable
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
@@ -160,7 +160,7 @@ private fun ConversationList(list: List<Conversation>, app: CarAppEntry, driving
         items(list, key = { it.key }) { c ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.medium)
-                    .clickable { onOpen(c) }.padding(horizontal = 8.dp, vertical = 8.dp),
+                    .carClickable(MaterialTheme.shapes.medium) { onOpen(c) }.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(c, app)

@@ -89,13 +89,17 @@ internal fun rememberPhoneStatus(): PhoneStatusInfo? {
     return status
 }
 
+/** The bars that aren't lit and the battery's outline: fainter than what they report, but still to be seen in the sun (3:1). */
+@Composable
+internal fun statusOutline(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+
 /** Signal bars, Wi-Fi and battery, for the rail under the clock: those [shown] asks for. */
 @Composable
 fun PhoneStatusIcons(shown: CarChrome = CarChrome.ALL) {
     if (!shown.phoneSignal && !shown.battery) return
     val s = rememberPhoneStatus() ?: return
     val fg = MaterialTheme.colorScheme.onSurface
-    val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+    val dim = statusOutline()
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (shown.phoneSignal) {
             if (s.wifi) Icon(Icons.Rounded.Wifi, stringResource(R.string.phone_status_wifi), tint = fg, modifier = Modifier.size(16.dp))
@@ -114,7 +118,7 @@ fun PhoneStatusIcons(shown: CarChrome = CarChrome.ALL) {
 internal fun NetworkStatusIcons(status: PhoneStatusInfo?) {
     val s = status ?: return
     val fg = MaterialTheme.colorScheme.onSurface
-    val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+    val dim = statusOutline()
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (s.wifi) Icon(Icons.Rounded.Wifi, stringResource(R.string.phone_status_wifi), tint = fg, modifier = Modifier.size(16.dp))
         SignalBars(s.signal, fg, dim)

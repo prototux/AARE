@@ -125,7 +125,7 @@ internal fun OutsideTemperatureWidget(carTemperature: Float?, weather: Weather?)
 internal fun BatteryWidget(status: PhoneStatusInfo?) {
     val s = status ?: return
     val fg = MaterialTheme.colorScheme.onSurface
-    val dim = fg.copy(alpha = 0.25f)
+    val dim = statusOutline()
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         BatteryGauge(s.battery, s.charging, fg, dim)
         if (s.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), tint = fg, modifier = Modifier.size(14.dp))

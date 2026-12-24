@@ -2334,6 +2334,12 @@ time, which turns it off (`ProjectionDisplay.setSurface`), and a theme's colors 
 keeps running on its own display, as its voice has to. The first frame after the return is there about 80 ms
 after the car asks for it, 56 ms before.
 
+## Small controls take touches as big ones
+
+What is drawn smaller than the theme's touch target (the bell, a card's minimize button, the hang-up button on a card) takes
+the touches of one that big, around it, where nothing else is touched. `CarTheme` sets it once for the whole car
+screen, as Compose's own minimum is a phone's 48 dp (`CarTouch`), so that nothing has to be drawn larger for it.
+
 ## Release builds are shrunk by R8, names kept
 
 AARE uses a small part of Compose's icons, Material and the car app library. Without R8 all of it was in the APK:

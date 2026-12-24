@@ -524,8 +524,8 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
     val top = if (maxHeight < 200.dp) (current + 1).coerceAtMost(shown.lastIndex) else current
     LaunchedEffect(top, shown.size) { list.scrollToItem(top) }
     // One text size for every row (per-row fitting made them uneven): from the card's width.
-    val titleSize = (maxWidth.value / 12f).coerceIn(14f, 18f).sp
-    val subSize = (titleSize.value * 0.72f).coerceAtLeast(10f).sp
+    val titleSize = (maxWidth.value / 12f).coerceIn(17f, 20f).sp
+    val subSize = (titleSize.value * 0.8f).coerceAtLeast(14f).sp
     Column(Modifier.fillMaxSize().padding(cardPadding(8.dp, 10.dp))) {
         Text(stringResource(R.string.dash_queue_title), style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
