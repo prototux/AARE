@@ -15,14 +15,14 @@ class PauseWatchTest {
     }
 
     @Test fun aFreezeIsLoggedWithItsLength() {
-        assertEquals("the phone paused AARE for about 1.0 s, while the car had sound", pauses.woke(1_250, true))
-        assertEquals("the phone paused AARE for about 1.2 s", pauses.woke(1_450, false))
-        assertEquals("the phone paused AARE 2 times (1 while the car had sound), the longest about 1.2 s", pauses.summary())
+        assertEquals("AARE stood still for about 1.0 s (paused by the phone, or the phone very busy), while the car had sound", pauses.woke(1_250, true))
+        assertEquals("AARE stood still for about 1.2 s (paused by the phone, or the phone very busy)", pauses.woke(1_450, false))
+        assertEquals("AARE stood still 2 times (1 while the car had sound), the longest about 1.2 s", pauses.summary())
     }
 
     @Test fun aPhoneThatKeepsDoingItDoesNotFillTheLog() {
         repeat(PauseWatch.MAX_LOGGED) { assertNotNull(pauses.woke(1_250, false)) }
         assertNull(pauses.woke(1_250, false))
-        assertEquals("the phone paused AARE ${PauseWatch.MAX_LOGGED + 1} times (0 while the car had sound), the longest about 1.0 s", pauses.summary())
+        assertEquals("AARE stood still ${PauseWatch.MAX_LOGGED + 1} times (0 while the car had sound), the longest about 1.0 s", pauses.summary())
     }
 }

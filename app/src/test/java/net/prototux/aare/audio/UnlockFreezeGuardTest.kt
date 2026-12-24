@@ -88,6 +88,26 @@ class UnlockFreezeGuardTest {
         assertTrue(g.playing)
     }
 
+    @Test fun aNewStreamDoesNotWaitOutTheLastOnesFailures() {
+        val g = guard().apply { start() }
+        refuse = true
+        sound = true; g.soundChanged()
+        pass(6)
+        assertEquals("the next try is 30 s away", 3, tries)
+        sound = false; g.soundChanged()
+        refuse = false
+        sound = true; g.soundChanged()
+        assertTrue(g.playing)
+    }
+
+    @Test fun stopBeforeStartAndStartTwiceAreHarmless() {
+        val g = guard()
+        g.stop()
+        sound = true
+        g.start(); g.start()
+        assertEquals(1, tracks.size)
+    }
+
     @Test fun nothingUntilStarted() {
         val g = guard()
         sound = true; g.soundChanged()

@@ -61,7 +61,7 @@ class UnlockFreezeGuard internal constructor(
     private var retryAt = 0L
 
     /** The near-silence is playing: one of the phone's active players is AARE's own. */
-    val playing: Boolean get() = track != null
+    internal val playing: Boolean get() = track != null
 
     private val check = Runnable {
         if (running) { checkTrack(); update() }
@@ -88,7 +88,8 @@ class UnlockFreezeGuard internal constructor(
 
     private fun update() {
         cancel(check)
-        if (!sounding()) { release(); return }
+        // The next stream tries at once: what refused the last track may be over.
+        if (!sounding()) { release(); retryAt = 0L; return }
         if (track == null && clock() >= retryAt) play()
         later(check, CHECK_MS)
     }

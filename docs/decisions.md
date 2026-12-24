@@ -2197,7 +2197,10 @@ spared: while the car gets sound, AARE plays near-silence of its own (`UnlockFre
 - **A car quirk, `keepAwakeSound`**: Automatic is on for Samsung phones only, the only ones known to
   do this. It is the phone's quirk, not the car's, but the page has the choice it needs: On lets the
   owner of another phone try it, and Off is there if it ever gets in the way.
-- **The connection log says when the phone paused AARE** (`PauseWatch`), on any phone and whatever the
-  quirk says: a paused app logs nothing about it, and such a skip looked like a stalled Wi-Fi link.
+- **The connection log says when AARE stood still** (`PauseWatch`), on any phone and whatever the quirk
+  says: a paused app logs nothing about it, and such a skip looked like a stalled Wi-Fi link. A very
+  busy phone can cause one too, so the line names both.
+- **AARE's own sound stays in the capture** (no `excludeUid`), near-silence included: a web page open
+  on the car's screen plays as AARE. The near-silence is below the level that opens or holds a stream.
 - Rejected: asking users to exempt AARE from battery optimisation. The pauses came with AARE's battery
   use set to Unrestricted too.

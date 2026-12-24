@@ -234,7 +234,6 @@ class CarSession(
         runtime.start()
         settings.registerListener(carKeyPrefsListener)
         watchCaptureMeans()
-        pauseWatch.start()
         listener.onStatus(this, context.getString(R.string.notif_status_connecting_to, transport.name))
     }
 
@@ -342,7 +341,10 @@ class CarSession(
             if (quirks?.exitToCar == false) runtime.exitToCar = null
             runtime.exitLabel = ExitLabel.of(quirks?.exitLabel, response.displayName, id.make, carFixes = quirks?.builtInFixes == true)
             runtime.refreshApps()
-            if (!closed && (quirks?.keepAwakeSound ?: net.prototux.aare.audio.UnlockFreezeGuard.byDefault())) unlockFreezeGuard.start()
+            if (!closed) {
+                pauseWatch.start()
+                if (quirks?.keepAwakeSound ?: net.prototux.aare.audio.UnlockFreezeGuard.byDefault()) unlockFreezeGuard.start()
+            }
         }
         val channels = ArrayList<ServiceChannel>()
         // Input services are resolved after the loop, once the main display id is known: a car with

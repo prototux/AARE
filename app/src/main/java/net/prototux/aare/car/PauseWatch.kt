@@ -52,12 +52,12 @@ class PauseWatch(private val sounding: () -> Boolean) {
             if (sound) withSound++
             longest = maxOf(longest, paused)
             if (count > MAX_LOGGED) return null
-            return "the phone paused AARE for about ${seconds(paused)} s" + if (sound) ", while the car had sound" else ""
+            return "AARE stood still for about ${seconds(paused)} s (paused by the phone, or the phone very busy)" + if (sound) ", while the car had sound" else ""
         }
 
         /** The session's end, when there were pauses. */
         fun summary(): String? = if (count == 0) null
-            else "the phone paused AARE $count times ($withSound while the car had sound), the longest about ${seconds(longest)} s"
+            else "AARE stood still $count times ($withSound while the car had sound), the longest about ${seconds(longest)} s"
 
         private fun seconds(ms: Long) = String.format(Locale.US, "%.1f", ms / 1000.0)
     }
