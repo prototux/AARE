@@ -72,6 +72,9 @@ class VideoEncoder(
          */
         fun onFrame(data: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean)
 
+        /** The encoder's output format once known (carries csd-0/csd-1 for a muxer). */
+        fun onOutputFormat(format: MediaFormat) {}
+
         fun onError(e: Exception)
     }
 
@@ -260,6 +263,7 @@ class VideoEncoder(
 
         override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
             net.prototux.aare.SessionAapLog.i("video encoder output: $format")
+            sink.onOutputFormat(format)
             configGate.onOutputFormat(csd(format, "csd-0"), csd(format, "csd-1"))
         }
 
