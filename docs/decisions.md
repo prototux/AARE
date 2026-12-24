@@ -2355,7 +2355,8 @@ for the knob's focus to land on, so a car driven by a knob could not use them. O
 
 Play, on the card or the wheel, went to the player that is loaded, or else to the one whose page was opened. At the start of a drive there is neither: Android had ended YouTube Music's
 process an hour before, and the press did nothing until the app was opened. Now it starts the app the card names (`PlayerStart`), which takes one or two seconds. AARE's
-connection to the app's media service is what lets it play from the background.
+connection to the app's media service is what lets it play from the background. An app that turns AARE's media browser away, as YouTube Music does, has no such connection: it gets a
+press of play for it alone, as a headset sends, and AARE holds its media service for ten seconds around it (`MediaConnection.startPlayer`).
 
 Only the driver's own press does that (the car's keys, the card, the voice tool's "play": `MediaHub.playPausePressed`), never what AARE plays again by itself after a call, a prompt or a
 recording. The app can take up to ten seconds to answer, so it is asked again then whether the music is still wanted: not once the driver paused, the car took the sound, a microphone

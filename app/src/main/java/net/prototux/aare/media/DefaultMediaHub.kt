@@ -187,7 +187,8 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             return
         }
         start.start(app.packageName,
-            connect = { select(app); awaitConnection(CONNECT_MS) },
+            // One that turns our browser away still takes a press of play.
+            connect = { select(app); awaitConnection(CONNECT_MS) || _connection.value?.refused == true },
             mayPlay = { _connection.value?.app?.service == app.service && !inCall() },
             play = { _connection.value?.play() })
     }
