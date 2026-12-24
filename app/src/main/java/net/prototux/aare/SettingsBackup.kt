@@ -91,6 +91,8 @@ object SettingsBackup {
         "location_for_car_apps" to Type.BOOLEAN,
         "resume_media" to Type.BOOLEAN,
         "pause_while_recording" to Type.BOOLEAN,
+        "pause_for_car_mic" to Type.BOOLEAN,
+        "pause_while_app_talks" to Type.BOOLEAN,
         "message_banners" to Type.BOOLEAN,
         "group_messages" to Type.BOOLEAN,
         "muted_message_apps" to Type.STRING_SET,
