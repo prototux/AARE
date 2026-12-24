@@ -1115,4 +1115,80 @@ class DashLayoutTest {
         assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 520f))
         assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(32, 32, 520f))
     }
+
+    @Test
+    fun theCarEditorsCornerStepperGoesBothWays() {
+        // Up is the old button's step.
+        assertEquals(0, stepCorner(LAYOUT_CORNER_STEPS, null, up = true))
+        assertEquals(DASH_CORNER_ROUND, stepCorner(CARD_CORNER_STEPS, DASH_CORNER_MAX, up = true))
+        // Down: the next step below; from Square back to the theme's (or the layout's).
+        assertEquals(16, stepCorner(LAYOUT_CORNER_STEPS, 24, up = false))
+        assertNull(stepCorner(LAYOUT_CORNER_STEPS, 0, up = false))
+        // Down from the theme's or the layout's wraps to the roundest: Round for a card.
+        assertEquals(DASH_CORNER_MAX, stepCorner(LAYOUT_CORNER_STEPS, null, up = false))
+        assertEquals(DASH_CORNER_ROUND, stepCorner(CARD_CORNER_STEPS, null, up = false))
+        assertEquals(DASH_CORNER_MAX, stepCorner(CARD_CORNER_STEPS, DASH_CORNER_ROUND, up = false))
+        // A value set on the phone between steps goes to the nearest one below.
+        assertEquals(8, stepCorner(LAYOUT_CORNER_STEPS, 10, up = false))
+    }
+
+    @Test
+    fun aCardIsOneEditorStopAndItsDialogKeepsTheKnob() {
+        assertTrue(EditMode.Card("a").isDialog && EditMode.Layouts.isDialog && EditMode.Settings.isDialog && EditMode.Pick("a", add = false).isDialog)
+        assertFalse(EditMode.None.isDialog || EditMode.Swap("a").isDialog)
+    }
+
+    @Test
+    fun aLayoutsDensityIsSavedAndOldLayoutsReadAsAuto() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", leaf, densityDpi = 180), activate = true)
+            .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
+            .rememberContentSize(car, 1500, 600, carDensityDpi = 160)
+        val back = DashLayoutStore.fromJson(store.toJson())
+        assertEquals(store, back)
+        assertEquals(180, back.forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.densityDpi)
+        assertEquals(160, back.forHeadUnit(car).carDensityDpi)
+        // Saved before densities: Auto, and the car's density unknown.
+        val old = """{"v":1,"hus":[{"hu":"Mazda Connect","w":1700,"h":640,"layouts":[{"id":"a","name":"A","root":{"t":"l","id":"map","c":"map"}}]}]}"""
+        val oldEntry = DashLayoutStore.fromJson(old).forHeadUnit(car)
+        assertEquals(1, oldEntry.layouts.size)
+        assertTrue(oldEntry.layouts.all { it.densityDpi == null })
+        assertEquals(0, oldEntry.carDensityDpi)
+        // Out of range on disk, or set: clamped.
+        assertEquals(DASH_DENSITY_MAX, back.setLayoutDensity(car, "a", 900).forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+        assertEquals(DASH_DENSITY_MIN, back.setLayoutDensity(car, "a", 20).forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+        assertNull(back.setLayoutDensity(car, "a", null).forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+    }
+
+    @Test
+    fun theDensityIsVehiclesJsonThenTheLayoutThenTheCar() {
+        assertEquals(200, resolveCarDensity(vehicleDpi = 200, layoutDpi = 180, carDpi = 160))
+        assertEquals(180, resolveCarDensity(vehicleDpi = null, layoutDpi = 180, carDpi = 160))
+        assertEquals(160, resolveCarDensity(vehicleDpi = null, layoutDpi = null, carDpi = 160))
+    }
+
+    @Test
+    fun theLayoutsDensityAppliesOnlyWhileItShows() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp }
+        state.dashLayouts = DashLayoutStore().saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), densityDpi = 200), activate = true)
+        assertNull(state.layoutDensityDpi) // the dashboard on Automatic: Auto
+        state.dashboardCustom = true
+        assertEquals(200, state.layoutDensityDpi)
+        state.dashLayouts = state.dashLayouts.selectLayout(car, null)
+        assertNull(state.layoutDensityDpi) // Automatic chosen
+    }
+
+    @Test
+    fun aLayoutWithItsOwnDensityGetsTheAreaScaled() {
+        // Measured 1500 x 600 dp at the car's 160 dpi: at 200 dpi the same pixels are 1200 x 480 dp.
+        val (w, h) = contentSizeAt(1500f, 600f, carDensityDpi = 160, layoutDensityDpi = 200)
+        assertEquals(1200f, w, 0.01f)
+        assertEquals(480f, h, 0.01f)
+        assertEquals(1500f to 600f, contentSizeAt(1500f, 600f, carDensityDpi = 160, layoutDensityDpi = null))
+        assertEquals(1500f to 600f, contentSizeAt(1500f, 600f, carDensityDpi = 0, layoutDensityDpi = 200))
+    }
 }
