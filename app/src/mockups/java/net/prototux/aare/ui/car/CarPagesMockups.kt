@@ -89,7 +89,7 @@ class CarPagesMockups(private val screen: String) {
 
     @Test fun column() = shot()
     @Test fun columnFolded() = shot(folded = ALL)
-    @Test fun row() = shot(layout = CarLayout.FLOATING_ROW, folded = ALL - "weather")
+    @Test fun row() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather"))
     @Test fun rowFolded() = shot(layout = CarLayout.FLOATING_ROW, folded = ALL)
     @Test fun noMap() = shot { launchedMapOnDashboard = false }
     @Test fun noMapFrost() = shot { launchedMapOnDashboard = false; theme = CarThemes.byId("clear_frost").withAccent(CarAccents.byId(null)) }
