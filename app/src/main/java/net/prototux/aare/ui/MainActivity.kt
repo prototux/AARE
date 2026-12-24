@@ -1128,6 +1128,8 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
     var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
+    var layoutPreview by remember { mutableStateOf(settings.dashboardLayoutPreview) }
+    var layoutButton by remember { mutableStateOf(settings.dashboardLayoutButton) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
@@ -1215,6 +1217,14 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
+            // How the car switches between saved layouts (Home on the dashboard, a held knob, the rail's button).
+            Toggle(stringResource(R.string.dash_layout_preview_title), stringResource(R.string.dash_layout_preview_subtitle), layoutPreview) {
+                layoutPreview = it; settings.dashboardLayoutPreview = it
+            }
+            Toggle(stringResource(R.string.dash_layout_button_title), stringResource(R.string.dash_layout_button_subtitle), layoutButton) {
+                layoutButton = it; settings.dashboardLayoutButton = it
+            }
+            Spacer(Modifier.height(8.dp))
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {
