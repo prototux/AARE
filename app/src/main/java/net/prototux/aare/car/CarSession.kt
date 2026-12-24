@@ -264,7 +264,7 @@ class CarSession(
     /** Pauses the music if the car plays it; whether it did. A capture waiting for its restart still counts as feeding the car. */
     private fun pauseWhatFeedsTheCar(): Boolean {
         val restarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        return pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts)
+        return pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts, mayPlayOn = leftToPlayer)
     }
 
     /** Ends this wireless session because the user turned wireless off. */
@@ -711,8 +711,11 @@ class CarSession(
             // pauses the car causes.
             notification.unsolicited && state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY &&
                 quirks?.pauseOnGuidanceOnly != false -> main.post {
-                if (media.playback.value?.playWanted == true) { pausedByCar = true; pausedForGuidance = true }
-                media.pause()
+                if (media.playback.value?.playWanted == true) {
+                    pausedByCar = true
+                    pausedForGuidance = true
+                    media.pause()
+                } else leftToPlayer = true
             }
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
@@ -728,7 +731,10 @@ class CarSession(
                 pausedForCall = (transient && pausedForCall) ||
                     (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall())
                 pausedForGuidance = false
-                media.pause()
+                leftToPlayer = !pausesOnCarLoss(transient, playing)
+                if (!leftToPlayer) media.pause()
+                // Paused by AARE before: the rules above play it again, not the app.
+                else if (!pausedByCar && media.playback.value != null) DiagLog.add("audio focus: the music is paused already, left to its app")
             }
             // Only the car handing focus back resumes: a gain answering our own request means
             // something else is playing now, and the old music must stay paused. Unless it answers
@@ -738,6 +744,7 @@ class CarSession(
             state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN || state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY -> main.post {
                 // The car handed the sound back: no ask after the call (a later loss is a new pause).
                 afterCall.cancel()
+                leftToPlayer = false
                 if (pausedByCar || pausedForCall) {
                     val resume = pausedForCall || resumesAfterCarPause(notification.unsolicited, pausedForGuidance)
                     pausedByCar = false
@@ -766,6 +773,11 @@ class CarSession(
     private var pausedForGuidance = false
     /** Media paused by a focus loss during a call on the phone, to resume once it ends (main thread, Settings.resumeAfterCall). */
     private var pausedForCall = false
+    /**
+     * The car took the sound while the player was paused already, maybe by Android for a call: not
+     * paused again ([pausesOnCarLoss]), so it may play on by itself (main thread).
+     */
+    private var leftToPlayer = false
 
     private fun phoneInCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
 
@@ -2298,6 +2310,14 @@ class CarSession(
          */
         fun defersGainToMic(resume: Boolean, micOpen: Boolean, pausedForRecording: Boolean): Boolean =
             resume && (micOpen || pausedForRecording)
+
+        /**
+         * Whether the car's loss pauses the player. On a call Android takes the sound from it first,
+         * so it is paused when the car says so, and plays on by itself after the call. A pause sent
+         * then counts as the user's: it stays silent after the call. A loss for good (the driver
+         * chose the radio) still pauses it, or it would come back over the radio after a call.
+         */
+        fun pausesOnCarLoss(transient: Boolean, playing: Boolean): Boolean = playing || !transient
 
         /**
          * Picks the best configuration the phone can encode comfortably: the largest one within

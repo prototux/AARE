@@ -2395,3 +2395,17 @@ The first seconds after a start can jam the link while the head unit is still bu
 25 % and those after it 50 %: 50 s from the bottom to the top (`BitrateController`). A jam on the way up means that the link carries no
 more: the steps stay small from there on, as before, until the full bitrate has gone through once. Stepping down is unchanged, and the
 start's bitrate stays the ceiling.
+
+## Music comes back by itself after a call
+
+On a call Android takes the sound from the player first: YouTube Music paused itself, and the car said LOSS_TRANSIENT 0.6 to 1.1 s
+later. AARE then sent it a pause of its own. A player that Android paused plays on when it gets the sound back; one that was told to
+pause doesn't, so the music stayed silent after a call until the driver pressed play. Tried on a Pixel with the sound taken for 4 s:
+without the pause YouTube Music plays again within 0.1 s, also when it is taken again 0.4 s later (a redial); with it, never.
+
+- **A player that is paused already when the car takes the sound for a moment is left alone** (`CarSession.pausesOnCarLoss`), also
+  when the car keeps only navigation voice.
+- **One rule plays it again, never two.** Music AARE paused plays on with the car's gain, or after the call (`pausedByCar`,
+  `pausedForCall`); music it left alone is neither, so only its own app does it.
+- **Two pauses stay:** when the car takes the sound for good (the radio), and when the drive ends during the call, or the music would
+  start on the phone's speaker.
