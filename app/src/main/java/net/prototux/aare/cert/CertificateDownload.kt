@@ -11,8 +11,8 @@ import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
-import java.util.Base64
 import java.util.Date
+import kotlin.io.encoding.Base64
 
 /**
  * Fetches the phone certificate and key extracted from the latest Android Auto app, as published
@@ -70,9 +70,9 @@ object CertificateDownload {
         require(matches) { "the downloaded key doesn't match the certificate" }
     }
 
-    // java.util.Base64 rather than CertificateStore.parsePkcs8 (android.util), so unit tests can run it.
+    // Kotlin's Base64: android.util's (CertificateStore.parsePkcs8) doesn't run in unit tests, and java.util's needs Android 8.
     private fun parseKey(pem: String): PrivateKey {
-        val der = Base64.getMimeDecoder().decode(pem.lines().filter { !it.startsWith("-----") }.joinToString(""))
+        val der = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(pem.lines().filter { !it.startsWith("-----") }.joinToString(""))
         val spec = PKCS8EncodedKeySpec(der)
         return runCatching { KeyFactory.getInstance("RSA").generatePrivate(spec) }
             .getOrElse { KeyFactory.getInstance("EC").generatePrivate(spec) }

@@ -94,6 +94,7 @@ Testing a phone app (all off by default; channels: 1 video, 2 media, 3 guidance,
   --mic-status N         answer microphone requests with status N (default 0)
   --no-audio-focus       never answer audio focus requests
   --no-video-focus       never answer video focus requests, nor give focus at setup
+  --unrestricted         say "no driving restrictions" even while driving
   --ping-ms N            the head unit's own ping interval (default 1000)
   --aac-sink             also list an AAC media sink (listed only: its setup is never answered)
   --unknown-service      also list a generic notification service

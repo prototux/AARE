@@ -42,7 +42,8 @@ class SimTest {
     @Test
     fun channelsAndNumbers() {
         val s = Sim.parse(mapOf("refuse-channel" to "7", "ignore-channel" to "2,3", "video-ack-delay" to "250", "mic-status" to "-1",
-            "ping-ms" to "100", "no-audio-ack" to "true", "no-audio-focus" to "true", "no-video-focus" to "true"))
+            "ping-ms" to "100", "no-audio-ack" to "true", "no-audio-focus" to "true", "no-video-focus" to "true", "unrestricted" to "true"))
+        assertTrue(s.unrestricted)
         assertEquals(setOf(7), s.refuseChannels)
         assertEquals(setOf(2, 3), s.ignoreChannels)
         assertEquals(250L, s.videoAckDelayMs)
