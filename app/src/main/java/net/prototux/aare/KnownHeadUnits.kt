@@ -41,7 +41,8 @@ class KnownHeadUnits(context: Context) {
 
     /** [address]'s "Car quirks" choices: every one [QuirkChoice.AUTOMATIC] unless the user changed it. */
     fun quirks(address: String): QuirkSettings =
-        QuirkSettings.of { QuirkChoice.of(prefs.getString(key(address) + QUIRK + it, null)) }
+        QuirkSettings.of({ QuirkChoice.of(prefs.getString(key(address) + QUIRK + it, null)) },
+            { prefs.getString(key(address) + QUIRK + it, null)?.toIntOrNull() })
 
     fun setQuirks(address: String, quirks: QuirkSettings) {
         if (address.isBlank()) return
@@ -49,6 +50,8 @@ class KnownHeadUnits(context: Context) {
             quirks.byName().forEach { (name, choice) ->
                 if (choice == QuirkChoice.AUTOMATIC) remove(key(address) + QUIRK + name) else putString(key(address) + QUIRK + name, choice.pref)
             }
+            val ask = key(address) + QUIRK + QuirkSettings.ASK_PROJECTION_SECONDS
+            quirks.askProjectionSeconds?.let { putString(ask, it.toString()) } ?: remove(ask)
         }
     }
 

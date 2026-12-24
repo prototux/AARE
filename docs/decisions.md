@@ -153,8 +153,9 @@ left, and the last card can't be hidden.
 - *Map always big* (off by default) is the one exception to the first card getting the big space:
   with it on, the map keeps the big space wherever it is in the order and the other cards fill the
   rest in order, so the music can come first with a big map, as with the old "music first" switch.
-  Its side in the landscape layout follows the order too (first only when the map is first), so a
-  card that comes and goes before it doesn't move it.
+  The map is then drawn first, on the left like the first card without the setting, and listed
+  first in the settings, where it can't be moved; a card that comes and goes doesn't move it. (It
+  used to follow its place in the order, so a map after the music went to the right.)
 
 ### Saved layouts (free placement and sizes, opt in)
 
@@ -192,6 +193,38 @@ screen: several layouts per car, to switch between.
   keeps those layouts for the newer one. Only the user saving a layout in an editor replaces them.
 - The editor works with the knob (every control is `carClickable`; the knob steps through the
   editor's controls only, `CarKnobCapture`) and is closed while driving without Passenger mode.
+
+### Clock styles and custom cards (a public file format)
+
+- The clock card has styles, picked on the phone (*Car screen > Clock and custom cards*): its own
+  plain one, the default, so nothing changes for people who update, and nine bundled designs. The
+  designs are files of the custom card format (`app/src/main/assets/faces`), so they double as
+  examples.
+- A custom card is one JSON file, written by hand on a computer and imported on the phone
+  (`docs/custom-cards.md`): a canvas and its layers, like a smartwatch face. People will write this
+  format, so it is public and versioned: `"aareCard": 1`. A file for a newer version is refused on
+  import, saying so, rather than drawn wrongly. An unknown key is ignored (keys starting with `_` or
+  `$` are notes); an unknown layer type, icon, value or condition makes the file refused, naming it.
+  The version only goes up when a file that is valid today would draw differently.
+- A card can't run code or reach the network: it only reads what the dashboard has already. The
+  weather and the calendar are fetched for it only while a card that shows them is among the
+  dashboard's cards. Limits: 2 MB, 200 layers, pictures shown at 1024 px at most. Pictures are
+  decoded off the main thread, once per design.
+- The files live in the app's own storage (`FaceStore`), not in the settings backup. A card's id is
+  `face:<file id>`, in the automatic card order and in saved layouts alike, so it can be placed
+  anywhere a card of AARE's can. A deleted card's place in a saved layout closes up, as an unknown
+  card's does; importing a file with the same card name replaces the card and keeps its places.
+- A card is drawn inside the slot's own frame like any other (`Card`): the layout's or the card's
+  corners, colour, picture, border and padding. A design's `background` shows only when the slot
+  has no colour or picture of its own, so a layout's look applies to custom cards too. Their values
+  (time, weather, next event, music, car data) come from the same state as AARE's own cards.
+- *Cards without room take turns* (off by default, automatic dashboard only): the cards the screen
+  has no room for share its last place, one at a time, with a swipe and, if chosen, by themselves
+  every few seconds (*Change cards automatically*). The map never takes turns: its surface would be
+  torn down on every change. Saved layouts place every card themselves, so they don't need it.
+- Lines in the automatic card list part the big card, the small one above and those below, as on
+  the usual three-place screen. Below, the first shown takes the place, the others show only in the
+  place of a card with nothing to show, or take turns there with the setting on.
 
 ## Wireless bootstrap and USB: compatibility first
 
@@ -552,6 +585,15 @@ so it's a plain JVM-testable function; `CalendarAgendaCard` calls it with the re
 and still renders a single event exactly as `CalendarCard` always has, so the on-screen look at the
 default setting is unchanged, not just the data behind it.
 
+A calendar card kept on screen when empty (a saved layout's slot without *hide when empty*) is
+the "always show it" choice; there is no setting of its own for that. With nothing in the next
+12 hours it shows the coming week's first event instead (`laterEvents`: `selectAgenda` with
+`weekAhead`, the first day that has one, so a meeting next week doesn't hide today's all-day
+event), and "No events" when there is none. The check for whether the card has something
+(`hasContent`) still looks 12 hours ahead, so a slot set to hide when empty, and the automatic
+dashboard, behave as before. The week is read only while the 12 hours have nothing and the
+dashboard uses the calendar; an agenda (more than one event) already looks a week ahead.
+
 ## Reconnecting a wireless link that dropped
 
 A wireless session that reached the car screen and then failed without a bye-bye from either side
@@ -858,7 +900,23 @@ setPin when AARE's own setPin was refused. The helper can do nothing else.
 - On Android 10 and 11 the option does nothing (AARE uses Shizuku only on 12+), and the log says
   that is why.
 
-## Android 6 and 7 supported (minSdk 23)
+## Android 7 is the oldest supported (minSdk 24)
+
+Maintainer's decision (2026-12-22), replacing the one below: `minSdk` goes from 23 to 24. No car
+session could start on Android 6 (the session itself, the protocol library and the Wi-Fi join all use
+classes Android has from version 7 on), nobody had reported it, and Shizuku and newer Compose
+releases need Android 7 anyway. Phones on Android 6 keep the version they have.
+
+- What crashed or did nothing on Android 7 is fixed: the certificate download, the app list, the
+  root check, dictation, the setup's permission list, and the car picture itself (#433). Answering a
+  call from the car needs Android 8, so the button isn't shown below that.
+- Shizuku's `overrideLibrary` and its provider's switch are gone: its own minimum is 24 too.
+- CI runs lint's `NewApi` check on every pull request (`-Paare.apiCheck`), and only that one: it
+  finds calls the oldest Android doesn't have, which no unit test or newer phone shows. Missing
+  translations don't fail it. It doesn't cover the `aap` module (plain JVM, no Android lint).
+- Nobody has run this on an Android 7 phone yet.
+
+## Android 6 and 7 supported (minSdk 23): superseded, see above
 
 Maintainer's decision: lower `minSdk` from 26 (Android 8) to 23 (Android 6), so AARE installs on
 older phones too. Android 8 stays the better-supported baseline; a one-time notice on the home
@@ -920,13 +978,27 @@ attempted.
 ## Background location, opt-in (#329)
 
 A navigation app hosted by AARE keeps the position with the phone locked only if AARE's
-foreground service has the location type. Since Android 14 a service started from the background
+foreground service has the location type. It takes that type from Android 10 on. Since Android 14 a service started from the background
 (AARE started by the car's USB or Bluetooth) only gets it when the app may use location all the
 time, so AARE declares `ACCESS_BACKGROUND_LOCATION`. Declaring it grants nothing: the user turns it
 on from *Location > Navigation with the phone locked*, which opens AARE's app settings (Android 11
 and later only allow "Allow all the time" there). Without it nothing changes, and the connection
 log says what to turn on when the location type was refused. Tested by a user on a real car with
 the same one-line manifest change (#329).
+## Driving limits also by speed
+
+The limits (keyboard, long lists, parked-only apps, video) went by the car's driving status alone.
+A car that never sends it, or always says "unrestricted", never got them. They now also come on when
+the car is moving by its speed (`car/MovingBySpeed.kt`): the wheels' if the car sends it (from
+0.5 m/s), else the car's GPS, else the phone's (from 1.5 m/s, as GPS drifts). They stay on for 10 s
+after it stops, so the screen doesn't flip in traffic.
+
+- With no speed from anywhere, the car's status decides alone, as before. Assuming "driving" until
+  told otherwise was rejected: it would lock the screen of a parked car that tells nothing.
+- The phone's GPS is only on while the car gives no speed and the limits aren't on already, and only
+  if AARE has the location permission.
+- Passenger mode lifts these limits too.
+
 ## Launched apps while driving: a rule per app
 
 Each launched phone app has a driving rule, stored by package (`launch/DrivingRules.kt`): parked
@@ -1738,6 +1810,28 @@ encodes the car's video in software:
 - Costs more CPU and battery than the hardware encoder; it is a workaround for one kind of car,
   not a default.
 
+## The car always gets a codec config before the first frame
+
+The rule lives in `video/CodecConfigGate` (pure, `CodecConfigGateTest`), one per encoder instance,
+so the cluster's encoder gets it through `VideoEncoder` too. Follow-up to #553.
+
+- **An encoder that emits its config buffer first is left alone**: same calls, same order, same
+  thread.
+- **For one that emits none** (H.264 and H.265) the gate supplies it: from the parameter sets in
+  front of a key frame's first slice, or else from the encoder's output format (`csd-0`, `csd-1`),
+  which also covers `videoHeadersOnce` and a first frame that is not a key frame. The output
+  format's config is used only when it holds every parameter set with start codes; otherwise the
+  gate keeps looking at key frames.
+- **With neither**, the frame goes out as before and the log says so once; later key frames are
+  still tried. The frame itself is never changed.
+- **A config buffer that arrives after the gate supplied one** is sent unless it is byte-identical
+  to the supplied one. Every identical copy is skipped, not only the first, until the encoder
+  sends a different config; from then on all of them pass. The comparison is on bytes: the same
+  parameter sets with another start code length count as different and are sent, as before.
+- VP9 and AV1 pass through untouched.
+- The log lines go where the encoder's other lines go (`SessionAapLog`: logcat, and the in-app
+  log with the verbose protocol log on).
+
 ## A session that ends late leaves the newer session's state
 
 A car session's teardown runs a moment after the session is let go (after its goodbye to the car),
@@ -1834,6 +1928,37 @@ second `onAppCreate`, and the old binder's death ended the new session.
 - Not covered: `onServiceDisconnected` and `onBindingDied` carry no token; they rely on the unbind
   before every new connect. Not verified on a phone.
 
+## Car apps: what a session is told, as pure rules
+
+`CarAppConnection` decided what to tell a hosted app and told it in the same lines: the order of
+the lifecycle and surface calls could only be checked on a phone. The decisions are now functions
+in `host/CarAppSessionRules.kt` (pure, JVM-tested in `CarAppSessionRulesTest`, written from the
+connection's behaviour before it was rewired) that return the steps in order; the connection asks,
+then runs them. The calls to the app, their order and their thread (main) are unchanged.
+
+- **Shown or hidden** (`visibilityCalls`): shown is start, resume, then the surface it holds;
+  hidden is pause, stop, with "surface gone" first for an app listed in
+  `AppQuirks.SURFACE_GONE_WHEN_HIDDEN`, once per surface.
+- **A surface arrives** (`surfaceCalls`): another owner's surface is released first; the same
+  owner's at another size is destroyed before the new one is sent; a hidden app already told its
+  surface is gone keeps the new one until it is shown, and no destroy goes out for the old one; the
+  resize check is scheduled for apps that size their map once, at every surface.
+- **A new map size** (`resizeRestart`): a new session only when the app is ready and the size
+  differs from its session's first.
+- **The app died** (`afterDeath`): ignored when idle or failed; on screen, three reconnects, after
+  1, 2 and 3 s, then given up; the count starts afresh after 60 s up; off screen nothing is counted.
+- The connection keeps its state, its threading and its host binders, and the checks that need a
+  live object (is there a surface callback to call). A step that only changes state (`KEEP_NEW`,
+  `HOLD_UNTIL_SHOWN`) is in the list because its place among the calls matters.
+- Rejected: a full state machine for the session. The four decisions don't share enough state to
+  pay for one, and the handshake and the reply gate already have their own.
+- Not covered: the tests check the steps the rules return, not that the connection runs them; that
+  part is a `when` per step, compiled, not tested. `setVisible`'s own choice (connect again when
+  opened after a stop) stays in the connection. Not verified on a phone.
+- Left for a later step: `MapSizedOnceTest` and `RetriesAfterCrashTest` still test
+  `mapNeedsNewSession` and `retriesAfterCrash`, which now live in `CarAppSessionRules.kt`; they
+  were left untouched here and can be folded into `CarAppSessionRulesTest`.
+
 ## One lease for the shared audio helper, Shizuku or root
 
 The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with
@@ -1866,6 +1991,28 @@ binding handed out, so the service is the generation token.
   the handover's own 8 s, its end), so a joiner waits for it, as it did behind the old lock.
 - Not verified on a phone: the Shizuku rebind after a real helper death.
 
+## Wireless connect: what follows a failed attempt is one pure rule
+
+The catch block of `connectWireless` decided inline what to do after a failed attempt. The rules
+are now `transport/wireless/WirelessRetry` (pure, JVM-tested): `classify` reads the failure once,
+`next` returns the step, and the service only runs it. Nothing changes in what the driver or the
+log sees.
+
+- **The rules, in order:** an adapter's quick first try is redialled at once and counts for
+  nothing; a head unit that restarted its setup is redialled at once, twice per series, then falls
+  through to the next rule; a car that isn't ready yet waits 10 s, then 20 s each time, up to the
+  budget; anything else ends the series, with the VPN text when a VPN was in the way and the raw
+  reason otherwise. With a session already there, nothing is retried.
+- **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
+  in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
+  two redials are ruled out, and then even when the series ends; the session is looked at only by
+  the rule that needs it. Both are passed as functions for that reason. A reconnect
+  (`retryWhenNotReady = false`) keeps the two immediate redials and only loses the waits.
+- **Stays in the service:** the pre-checks, the one connector per series, the counters, the status
+  and log lines, the wait itself and the look at the session after it, and the reconnect job with
+  its own budget (`WirelessReconnect`).
+- `wirelessCarNotReady` and the retry counts stay in `ProjectionService.kt`, where their tests are.
+
 ## Now playing visualizer: a tap on what the car plays, parked only
 
 - **The bars read the PCM AARE sends to the car's media channel** (`CarAudioOut` → `PcmTap`), not a
@@ -1884,6 +2031,40 @@ binding handed out, so the service is the generation token.
   the voice button, the assistant or a car app on the car's mic close it so it doesn't cover them.
 - Rejected: Android's `Visualizer` effect on the phone's output. It sees what the phone plays,
   not what goes to the car (AARE's own players, a capture with the phone muted).
+
+## Car audio: a silent car's capture is planned again when the phone's means change
+
+A car that connected before Shizuku started, before root was granted, or with "Car audio" off
+stayed silent until the next connection: the capture was only planned when the car set up its
+audio channels (and when the screen-capture consent changed).
+
+- **`CaptureReplan.decide` is pure** (`CaptureReplanTest` holds the cases): it says whether to
+  start the capture, and which of the session's failed methods get another try.
+- **Three events, no timer:** `Privileged.state` changing (the session watches it for the drive),
+  the screen-capture consent (`onCaptureConsentChanged`, which already started the media stream
+  and is left as it was), and the "Car audio" and forced-method settings
+  (`Settings.CAR_AUDIO_KEY`, `Settings.CAPTURE_METHOD_KEY`). Teardown removes each. The consent
+  doesn't go through `CaptureReplan`: its hook only notes the consent in the rule's snapshot, so a
+  screen capture that failed after it isn't taken for news by the next event.
+- **The session watches `Privileged` for the whole drive** (`Privileged.watch`): Shizuku's
+  listeners stay registered and `Privileged.state` stays current with no screen open. Only screens
+  read it otherwise.
+- **Only a silent media channel is started:** no stream on it, no restart waiting for it, and not
+  the video player's (also when the player's own stream failed: that stays silent, as before). A
+  restart waiting for a split method counts too: it starts the other channel again. A running stream is never swapped for a better method mid-drive, and its
+  failed methods are left alone too. With a split method the navigation channel follows, as at
+  connection.
+- **Switching "Car audio" off mid-drive doesn't stop the capture** (owner): as before, it applies
+  at the next connection. Only the start direction was added.
+- **A failed method stays excluded** unless something it needs arrived since it failed (Shizuku
+  absent then present; for the mixed method, root or Shizuku): the same phone would refuse it the
+  same way. Forcing a method that failed in this session doesn't bring it back either.
+  Accepted: nothing bounds this per drive. A Shizuku or root that comes and goes gives its method
+  one more try each time it comes back (an event each time, never a timer), and each failure is
+  recorded as usual.
+- **Nothing to plan is silent:** no notice and no log line; one log line when a capture starts,
+  saying what changed. "Car audio" switched on with no method at all therefore shows no notice
+  mid-drive (the car audio page says what is missing).
 
 ## Navigation voice without root: AARE as the phone's voice engine
 
@@ -1910,6 +2091,38 @@ Moving a call to the car's hands-free link as soon as Android lists it (#525) ch
 every car, so it is an opt-in switch (*Move calls to the car*) until reporters confirm it. The
 connection log names the call device by kind only: a car's or a headset's Bluetooth name is often a
 person's name.
+
+## Video watch: asking for the focus again and redrawing a quiet screen, as one pure model
+
+`CarSession` decided two things inside timer callbacks: how often to ask the car again for a video
+focus it didn't answer, and when to redraw a projected screen whose encoder went quiet. Both are
+now `car/VideoWatch` (pure, JVM-tested); the session keeps the timers and does what it returns.
+Nothing changes in what the car, the driver or the log sees.
+
+- **The rules:** 3 s after the video's start, and after each ask, the car is asked again while it
+  has said nothing about the focus, 3 times; the next check gives up, once. Every 500 ms, a
+  projected screen with no frame for more than 1 s is redrawn, at every check until a frame comes;
+  only the first redraw of a stall is logged.
+- **Kept as they were:** the stall count starts again when the projection is shown and at each
+  focus answer (the encoder is paused on the car's own screen). A stall isn't ended by the car
+  taking its screen back, only by a frame, so it isn't logged twice. Times are passed in, as in
+  `FocusRetry`: the frame time is written from the encoder's thread, the rest is the main thread.
+- **Two differences, neither one visible:** the stall check now reads the frame time after the
+  focus instead of before it, so a frame landing in between saves one redraw. The model gives up
+  only once per video start; the session never posted a check after a give-up, so it never
+  repeated one either.
+- **Stays in the session:** the timers, the requests to the channel, the redraw, and what follows a
+  give-up: the channel starts the video anyway for a car with `startVideoOnFocus`, and its answer
+  picks the log line. `StartFocusAsk` (`askProjectionSeconds`) is not folded in: it is already a
+  tested model with its own clock (`uptimeMillis`) and its own timer.
+- **Not here:** telling the driver, and doing more than a redraw about a stall, are later steps.
+  The driver's message is for the session to pick from the result (it needs translated strings),
+  not another log line in the model; counting redraws of one stall would be new state in the model.
+- **Telling the driver (S7b):** when the asks go unanswered, the phone's status (notification and
+  home screen) says the car hasn't shown AARE and to switch to the car's own screen and back, which
+  is what brings the picture on such cars. Only the car's own "projected" answer puts "Projecting
+  to" back: a start made without an answer (`startVideoOnFocus`) doesn't, as the car may still show
+  its own screen. Phone side only, nothing on the wire.
 
 ## Knob areas: turns stay inside an area once the car has tilted
 
@@ -1976,3 +2189,21 @@ Three rules for what the phone plays while connected (`othersToPause` and `talkO
   assistant listening. It plays on 3 s after the mic closes (an assistant's answer starts about
   1.5 s after). Apart from "Pause while an app records", which is for the phone's own apps on the
   phone's mic.
+
+## Bluetooth knob protocol (PR #460)
+
+Knobs for head units without one speak a small protocol of AARE's own, version 1, documented in
+`docs/ble-knob.md` so that other firmware can follow it: service
+`4e179f0f-476c-44d7-befb-715f5bb30b9d`, one notify characteristic
+`c8afb5f6-c58b-4469-9810-add7b2990256`, 4-byte packets (`01 kk kk kk` key down, `03 kk kk kk`
+key up, a 24-bit little-endian key code; `02 dd 00 00` a turn of `dd` signed detents). Not HID: a
+HID knob would also type into the phone's own apps.
+Key codes are Android's, plus the car's own keys past 65535, so a knob's keys go through the same
+path and remapping as the car's (`car_keys_seen`, *Car buttons*); other codes are dropped, a turn
+moves at most 10 detents, and unknown packet kinds are dropped, which leaves room for a version 2.
+AARE takes events only from a bonded knob and only over an encrypted link, checked
+with `BluetoothDevice.getEncryptionStatus()` from Android 16 QPR1 (API 36.1), public, and before
+that `isEncrypted()` (a system API, called by reflection; if it can't be called the events are
+dropped, and the log says so once): Android doesn't encrypt a link to a bonded LE device unless the device asks,
+so a device that copies the knob's address would otherwise get its keys through. The template
+firmware asks for encryption as the phone connects and sends nothing before. See `knob/`.

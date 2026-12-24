@@ -49,7 +49,7 @@ import net.prototux.aare.ui.car.carClickable
 @Composable
 internal fun GridTemplateView(t: GridTemplate) {
     @Suppress("DEPRECATION")
-    val header = headerSpec(t.header, t.title, t.headerAction, t.actionStrip)
+    val header = headerSpec(headerOrNull { t.header }, t.title, t.headerAction, t.actionStrip)
     TemplateScaffold(header, fabActions = t.actions) {
         val list = t.singleList
         when {

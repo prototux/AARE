@@ -29,6 +29,8 @@ data class Sim(
     val micStatus: Int = 0,
     val noAudioFocus: Boolean = false,
     val noVideoFocus: Boolean = false,
+    /** Say "unrestricted" even while driving, as some cars do. */
+    val unrestricted: Boolean = false,
     val pingMs: Long = 1000,
     val aacSink: Boolean = false,
     val unknownService: Boolean = false,
@@ -112,6 +114,7 @@ data class Sim(
                 micStatus = micStatus,
                 noAudioFocus = "no-audio-focus" in o,
                 noVideoFocus = "no-video-focus" in o,
+                unrestricted = "unrestricted" in o,
                 pingMs = pingMs,
                 aacSink = "aac-sink" in o,
                 unknownService = "unknown-service" in o,

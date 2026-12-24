@@ -24,7 +24,9 @@ object Calls {
         runCatching { context.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", number, null), Bundle()) }
     }
 
+    /** TelecomManager.acceptRingingCall is Android 8+: on Android 7 the car's or phone's own buttons do it. */
     fun answer(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         runCatching { context.getSystemService(TelecomManager::class.java).acceptRingingCall() }
     }
 
@@ -34,6 +36,9 @@ object Calls {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         runCatching { context.getSystemService(TelecomManager::class.java).endCall() }
     }
+
+    /** Whether [answer] works on this phone. */
+    val canAnswer: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
     /** Whether [end] works on this phone. */
     val canEnd: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P

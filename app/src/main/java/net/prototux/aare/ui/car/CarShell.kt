@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,11 +61,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -600,10 +603,13 @@ internal fun Dashboard(
             DashCard.VEHICLE.id -> car.hasVehicleData()
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
             DashCard.VISUALIZER.id -> state.nowPlaying?.playing == true && !state.drivingRestricted
-            else -> false
+            // One of the user's cards: while its file is there.
+            else -> FaceCard.of(id)?.let { it.faceId in state.faces } == true
         }
     }
-    val known: (String) -> Boolean = { id -> DashCard.entries.any { it.id == id } }
+    // The user's cards are known while their file is there: a deleted one's place in a saved layout closes up.
+    val known: (String) -> Boolean = { id -> DashCard.byId(id) != null || FaceCard.of(id)?.let { it.faceId in state.faces } == true }
+    val ownCards = remember(state.faces) { state.faces.entries.associate { (id, spec) -> FaceCard(id).id to spec.name } }
     // The whole area, not padded by the caller: a layout's Border can be narrower than [padding], and
     // a card laid out past its parent's edge would be cut short and miss touches there.
     BoxWithConstraints(modifier) {
@@ -655,6 +661,9 @@ internal fun Dashboard(
         // automatic layout draws them exactly as before the editor, a small screen's strip compact.
         val fit = editor != null || tree != automatic
         val strip = !fit && dashboardLayout(w, h, gutter.value) == DashLayout.NARROW && geometry.leaves.size > 1
+        // The automatic dashboard only, with the setting on: the cards with no room take turns in its last place.
+        val turns = if (editor != null || tree != automatic || !state.dashTakeTurns) emptyList()
+            else dashboardTurns(state.dashboardCards.map { it.id }, tree.leaves().map { it.cardId }, hasContent)
         val big = geometry.leaves.maxByOrNull { it.rect.width * it.rect.height }?.leaf?.id
         Box(Modifier.fillMaxSize().onFocusChanged { editor?.dashFocused = it.hasFocus }) {
             // All the cards side by side under one parent, keyed by card, the same with or without the
@@ -683,17 +692,27 @@ internal fun Dashboard(
                             LocalCardBorder provides leaf.borderArgb?.takeIf { leaf.borderDp > 0 }?.let { CardBorder(Color(it), leaf.borderDp.dp) },
                             LocalCardArt provides (if (leaf.showArt && cardTakesArt(leaf.cardId)) leaf.artOpacity / 100f else 0f),
                             LocalCardInset provides cardInsets(corner, card.width, card.height),
+                            LocalOwnCards provides ownCards,
                         ) {
                             // A strip too low for the full card (a small screen's second card) gets the compact one.
                             val compact = if (fit) card.height < 140f else strip && leaf.id != big
-                            if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            if (turns.isNotEmpty() && leaf.cardId == turns.first()) CardStack(
+                                turns, turns,
+                                current = { state.dashTurnCard?.takeIf { it in turns } ?: turns.first() },
+                                onCurrent = { state.dashTurnCard = it },
+                                seconds = state.dashRotateSeconds, modifier = Modifier.fillMaxSize(),
+                            ) { id, m -> DashSlot(id, primaryMap = false, state, actions, navMap, m, compact = compact) }
+                            else if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            // A calendar kept on screen with nothing today: the coming week's first event, else "No events".
+                            else if (leaf.cardId == DashCard.CALENDAR.id && state.laterEvents.isNotEmpty())
+                                Card(Modifier.fillMaxSize()) { CalendarAgendaCard(state.laterEvents, actions::navigateTo, Modifier.fillMaxSize()) }
                             else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
                         }
                         if (editor != null) EditorVeil(editor, leaf, i, card, geometry)
                     }
                 }
             }
-            if (editor != null) EditorOverlay(editor, geometry, ox, pad)
+            if (editor != null) CompositionLocalProvider(LocalOwnCards provides ownCards) { EditorOverlay(editor, geometry, ox, pad) }
         }
     }
 }
@@ -728,8 +747,12 @@ private fun DashSlot(
     modifier: Modifier,
     compact: Boolean,
 ) {
-    when (DashCard.entries.firstOrNull { it.id == cardId }) {
-        null -> Unit
+    when (DashCard.byId(cardId)) {
+        // One of the user's cards (nothing for an id from a later version).
+        null -> FaceCard.of(cardId)?.let { state.faces[it.faceId] }?.let { spec ->
+            val background = !slotHasBackground()
+            Card(modifier) { FaceView(spec, state, Modifier.fillMaxSize(), background) }
+        }
         DashCard.MAP -> if (primaryMap) NavCard(state, actions, navMap, modifier) else Card(modifier, onClick = { state.app(state.activeNavAppId)?.let(actions::openApp) }) {
             Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.dash_layout_map_elsewhere), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
@@ -754,7 +777,7 @@ private fun DashSlot(
             }
         }
         DashCard.TRIP -> TripCard(state, actions, compact, modifier)
-        DashCard.CLOCK -> ClockCard(modifier)
+        DashCard.CLOCK -> ClockCard(state, modifier)
         DashCard.PHONE -> PhoneCard(state, actions, modifier)
         DashCard.SPEED -> SpeedCard(CarData.state.collectAsState().value, modifier)
         DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
@@ -785,15 +808,23 @@ private fun EmptyCard(cardId: String, modifier: Modifier) = Card(modifier) {
         DashCard.TRIP.id -> R.string.dash_trip_none
         DashCard.QUEUE.id -> R.string.dash_queue_empty
         DashCard.CAR.id -> R.string.dash_car_none
+        DashCard.CALENDAR.id -> R.string.dash_no_events
         else -> R.string.common_nothing_to_show
     }
     Column(Modifier.fillMaxSize().padding(cardPadding(12.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        FitText(stringResource(cardLabel(cardId)), MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, minSize = 12.sp)
+        FitText(cardName(cardId), MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, minSize = 12.sp)
         FitText(stringResource(message), MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center, minSize = 11.sp, maxLines = 3)
     }
 }
 
+/**
+ * A dashboard card. On a car with a rotary knob, whenever focus enters the card's area (a tilt,
+ * a turn on a turn-only knob, or focus returning to the dashboard) the card glows for
+ * [CARD_GLOW_MS] (or until the next turn or tilt), then the focus ring on the focused item—or on
+ * the card itself when it's a single clickable item—stays visible. Cards with nothing focusable
+ * stay non-focusable, and touch or D-pad-only head units keep the plain focus ring with no glow.
+ */
 @Composable
 internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val r = LocalCarDimens.current.cardRadius
@@ -805,27 +836,71 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     val image = LocalCardImage.current
     val ownBorder = LocalCardBorder.current
     val picture = remember(image) { image?.let(::BitmapPainter) }
-    Box(
-        modifier
-            // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
-            .rotaryArea()
-            .clip(shape)
-            .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
-            .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
-            .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
-            .carClickable(shape, onClick = onClick)
-            .drawWithContent {
-                drawContent()
-                // Its own line, over the content and under the focus ring (half the stroke is clipped off).
-                if (ownBorder != null) drawOutline(shape.createOutline(size, layoutDirection, this), ownBorder.color, style = Stroke(ownBorder.width.toPx() * 2))
-            },
-    ) {
-        CompositionLocalProvider(LocalCardShape provides null, LocalCardColor provides null, LocalCardImage provides null, LocalCardBorder provides null) {
-            // One branch either way, so dragging the opacity doesn't re-create the card's content.
-            val scheme = MaterialTheme.colorScheme
-            val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }
-            MaterialTheme(colorScheme = cardScheme) {
-                CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { content() }
+    val editing = LocalDashEditing.current
+    var focusState by remember { mutableStateOf(CardFocusState()) }
+    var expiredGlowId by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusState.glowId, CarFocusVisibility.keyInput, editing) {
+        val id = focusState.glowId
+        if (id == 0 || focusState.landedOn < 0) return@LaunchedEffect
+        if (!CarFocusVisibility.keyInput || editing) { expiredGlowId = id; return@LaunchedEffect }
+        delay(CARD_GLOW_MS)
+        expiredGlowId = id
+    }
+    val savedLayout = LocalDashFit.current
+    val glowing by remember(editing, savedLayout) {
+        derivedStateOf {
+            cardShouldGlow(
+                rotary = CarFocusVisibility.rotary,
+                savedLayout = savedLayout,
+                keyInput = CarFocusVisibility.keyInput,
+                editing = editing,
+                fresh = focusState.glowId != expiredGlowId,
+                landedOn = focusState.landedOn,
+                knobMoves = CarFocusVisibility.knobMoves,
+            )
+        }
+    }
+    val glow by animateFloatAsState(if (glowing) 1f else 0f, tween(if (glowing) 120 else 350), label = "cardGlow")
+    val color = MaterialTheme.colorScheme.primary
+    CompositionLocalProvider(LocalCardGlowing provides glowing) {
+        Box(
+            modifier
+                .onFocusChanged {
+                    focusState = nextCardFocusState(
+                        current = focusState,
+                        hasFocus = it.hasFocus,
+                        knobMoves = CarFocusVisibility.knobMoves,
+                        rotary = CarFocusVisibility.rotary,
+                        wrapping = RotaryAreas.wrapping,
+                        editing = editing,
+                    )
+                }
+                // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
+                .rotaryArea()
+                .clip(shape)
+                .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
+                .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
+                .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
+                .carClickable(shape, card = true, onClick = onClick)
+                .drawWithContent {
+                    drawContent()
+                    // Its own line, over the content and under the focus ring (half the stroke is clipped off).
+                    if (ownBorder != null) drawOutline(shape.createOutline(size, layoutDirection, this), ownBorder.color, style = Stroke(ownBorder.width.toPx() * 2))
+                    if (glow > 0f) {
+                        val outline = shape.createOutline(size, layoutDirection, this)
+                        drawOutline(outline, color.copy(alpha = 0.14f * glow))
+                        // Half of the stroke is clipped off: 4 dp inside the card's edge.
+                        drawOutline(outline, color.copy(alpha = glow), style = Stroke(8.dp.toPx()))
+                    }
+                },
+        ) {
+            CompositionLocalProvider(LocalCardShape provides null, LocalCardOutline provides shape, LocalCardColor provides null, LocalCardImage provides null, LocalCardBorder provides null) {
+                // One branch either way, so dragging the opacity doesn't re-create the card's content.
+                val scheme = MaterialTheme.colorScheme
+                val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }
+                MaterialTheme(colorScheme = cardScheme) {
+                    CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { content() }
+                }
             }
         }
     }
@@ -1155,9 +1230,11 @@ internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Mod
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        notice.actions.forEach { (label, run) ->
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp))
+        notice.actions.forEachIndexed { i, (label, run) ->
+            val button = Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp)
+            val icon = notice.actionIcons.getOrNull(i)
+            if (icon != null) Image(icon, null, button.size(32.dp))
+            else Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = button)
         }
         RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { actions.dismissNotice(notice) }
     }
