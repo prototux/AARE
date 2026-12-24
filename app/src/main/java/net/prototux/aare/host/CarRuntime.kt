@@ -76,6 +76,8 @@ import net.prototux.aare.launch.StandalonePlaybackGuard
 import net.prototux.aare.launch.standaloneDisplay
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.player.VideosScreen
+import net.prototux.aare.ui.car.AppListLook
+import net.prototux.aare.ui.car.AppListStyle
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
@@ -487,6 +489,8 @@ class CarRuntime(
         if (!ui.barHideable) ui.barRevealed = false
         ui.dashboardCards = DashCard.parse(settings.dashboardCards)
         ui.dashboardMapBig = settings.dashboardMapBig
+        ui.appListStyle = AppListStyle.byId(settings.appListStyle)
+        ui.appListLook = AppListLook.parse(settings.appListLook)
         ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboardLayouts)
         ui.dashboardCustom = settings.dashboardCustom
         ui.dashTakeTurns = settings.dashboardTakeTurns
@@ -563,7 +567,7 @@ class CarRuntime(
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
-            "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
+            "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen", "app_list_style", "app_list_look" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order", "standalone_driving_rules",

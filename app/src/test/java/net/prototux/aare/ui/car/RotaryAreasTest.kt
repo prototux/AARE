@@ -54,6 +54,16 @@ class RotaryAreasTest {
     }
 
     @Test
+    fun anAreaWithItsOwnWayOutLoopsForAKnobThatOnlyTurns() {
+        assertEquals(true, turnsStayInArea(rotary = true, tilt = false, loops = true))
+        assertEquals(false, turnsStayInArea(rotary = false, tilt = false, loops = true))
+        // The app list has it exactly then.
+        assertEquals(true, listNeedsBack(rotary = true, tilt = false))
+        assertEquals(false, listNeedsBack(rotary = true, tilt = true))
+        assertEquals(false, listNeedsBack(rotary = false, tilt = false))
+    }
+
+    @Test
     fun onlyTheFourDirectionsAreTilts() {
         for (k in 19..22) assertEquals(true, CarFocusVisibility.isTilt(k))
         for (k in listOf(23, 66, 3, 4, 84, 65536)) assertEquals(false, CarFocusVisibility.isTilt(k))
