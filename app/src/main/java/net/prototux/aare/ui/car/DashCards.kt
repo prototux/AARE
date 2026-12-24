@@ -232,9 +232,16 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
 
 // ---------------------------------------------------------------- clock
 
-/** The time, large, in the theme's font, with the date under it. */
+/** The clock: in the style picked on the phone ([CarUiState.clockFace]), else the plain one. */
 @Composable
-internal fun ClockCard(modifier: Modifier) = Card(modifier) {
+internal fun ClockCard(state: CarUiState, modifier: Modifier) {
+    val background = !slotHasBackground()
+    Card(modifier) { state.clockFace?.let { FaceView(it, state, Modifier.fillMaxSize(), background) } ?: PlainClock(Modifier.fillMaxSize()) }
+}
+
+/** The clock card's plain style, the default: the time as big as the card allows, and the date. */
+@Composable
+internal fun PlainClock(modifier: Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -243,7 +250,7 @@ internal fun ClockCard(modifier: Modifier) = Card(modifier) {
         }
     }
     val context = LocalContext.current
-    BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
         val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
         val date = DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd"), now).toString()
         // As big as the card allows, the date growing with it: the time is about 2.6 em wide and
@@ -252,7 +259,9 @@ internal fun ClockCard(modifier: Modifier) = Card(modifier) {
         val size = minOf(maxWidth.value / 2.7f, maxHeight.value / (if (showDate) 1.55f else 1.2f), 260f).coerceAtLeast(20f)
         val dateSize = (size * 0.26f).coerceIn(14f, 44f)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            FitText(time, MaterialTheme.typography.displayLarge.copy(lineHeight = (size * 1.1f).sp), maxSize = size.sp, minSize = 20.sp)
+            // Its colour given, not taken from around it: also drawn outside a card (the phone's preview).
+            FitText(time, MaterialTheme.typography.displayLarge.copy(lineHeight = (size * 1.1f).sp), color = MaterialTheme.colorScheme.onSurface,
+                maxSize = size.sp, minSize = 20.sp)
             if (showDate) FitText(date, MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxSize = dateSize.sp, minSize = 12.sp)
         }
     }
@@ -282,7 +291,9 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
             val small = maxHeight < 150.dp
             if (call != null) {
                 val focus = remember { FocusRequester() }
-                LaunchedEffect(call.ringing, editing) { if (!editing) runCatching { focus.requestFocus() } }
+                LaunchedEffect(call.ringing, editing) {
+                    if (!editing && (call.ringing || state.takeHangUpFocus(call))) runCatching { focus.requestFocus() }
+                }
                 val elapsed by produceState(0L, call.sinceMs, call.ringing) {
                     while (!call.ringing) { value = (System.currentTimeMillis() - call.sinceMs) / 1000; delay(1_000) }
                 }
@@ -298,7 +309,7 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (Calls.canEnd) CallButton(Icons.Rounded.CallEnd, stringResource(if (call.ringing) R.string.phone_action_decline else R.string.phone_action_hang_up),
                             colors.decline, if (call.ringing) Modifier else Modifier.focusRequester(focus)) { actions.endCall() }
-                        if (call.ringing) CallButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), colors.accept, Modifier.focusRequester(focus)) { actions.answerCall() }
+                        if (call.ringing && Calls.canAnswer) CallButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), colors.accept, Modifier.focusRequester(focus)) { actions.answerCall() }
                     }
                 }
                 if (maxWidth > maxHeight * 1.4f) {

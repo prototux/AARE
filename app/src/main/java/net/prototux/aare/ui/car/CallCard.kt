@@ -88,7 +88,7 @@ private fun Ringing(call: CarCall, actions: CarActions, modifier: Modifier) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_decline), LocalCarColors.current.decline) { actions.endCall() }
-            RoundButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), LocalCarColors.current.accept, Modifier.focusRequester(answer)) { actions.answerCall() }
+            if (Calls.canAnswer) RoundButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), LocalCarColors.current.accept, Modifier.focusRequester(answer)) { actions.answerCall() }
         }
     }
 }
@@ -106,7 +106,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
     var barSize by remember { mutableStateOf(IntSize.Zero) }
     // Knob / D-pad: once the call is picked up, focus moves from Answer (gone) to Hang up.
     val hangUp = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { hangUp.requestFocus() } }
+    LaunchedEffect(Unit) { if (state.takeHangUpFocus(call)) runCatching { hangUp.requestFocus() } }
     // The strip hangs from the top centre; the user can drag it anywhere, and it stays put across
     // calls. Clamped so it can never be dragged off the screen. The wrapper fills the screen to
     // measure it; the [modifier] (its alignment in the parent) applies to that wrapper.

@@ -79,8 +79,16 @@ internal fun headerSpec(header: Header?, title: CarText? = null, headerAction: A
     HeaderSpec(
         title = header?.title ?: title,
         start = header?.startHeaderAction ?: headerAction,
-        end = header?.endHeaderActions.orEmpty() + strip?.actions.orEmpty(),
+        // The library keeps a template's strip and its header's end actions in step: the same buttons.
+        end = header?.endHeaderActions.orEmpty().ifEmpty { strip?.actions.orEmpty() },
     )
+
+/**
+ * A template's header, as [read] gets it, or null. Without a Header set, the library's getter
+ * builds one from the deprecated fields and throws when there is neither a title nor a start
+ * action, though a template with only an action strip is allowed.
+ */
+internal fun headerOrNull(read: () -> Header?): Header? = try { read() } catch (_: IllegalStateException) { null }
 
 /**
  * Full-screen frame shared by the non-map templates: header bar, content, and the template's
