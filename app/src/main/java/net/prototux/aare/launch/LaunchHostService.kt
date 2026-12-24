@@ -50,6 +50,7 @@ class LaunchHostService : ILaunchHost.Stub {
     /** The display's size, which touches are kept within. */
     @Volatile private var width = 0
     @Volatile private var height = 0
+    private var dpi = 0
     /** Input with no display to take it was logged, once until the next display. */
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
@@ -90,7 +91,7 @@ class LaunchHostService : ILaunchHost.Stub {
         val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
         val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
-        shown(vd, width, height)
+        shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
         if (keepDisplayAwake) enableKeepAwakeFallback(ctx, displayId)
         if (!launch(ctx, packageName, displayId)) {
@@ -109,7 +110,7 @@ class LaunchHostService : ILaunchHost.Stub {
         val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
         val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
-        shown(vd, width, height)
+        shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
         if (!launchAssistant(ctx, packageName, displayId)) {
             // No empty display: the caller opens the assistant on the phone instead.
@@ -120,27 +121,39 @@ class LaunchHostService : ILaunchHost.Stub {
         return displayId
     }
 
-    override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) {
-        val vd = display ?: return dropped("resize")
-        runCatching { vd.resize(width, height, dpi) }
+    override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean {
+        val vd = display ?: run { dropped("resize"); return false }
+        // A display given a new surface but no new size gets no picture (seen on Android 17) until its
+        // app draws one, which a map that stands still does not: the car's screen would stay black
+        // until a touch. So it is another size for a moment, too little to see.
+        val same = width == this.width && height == this.height && dpi == this.dpi
+        runCatching { vd.resize(width, if (same) height - NUDGE_PX else height, dpi) }
         runCatching { vd.surface = surface }
         this.width = width
         this.height = height
-        relaunchIfGone()
+        this.dpi = dpi
+        val reopened = relaunchIfGone()
         margins.apply(tasksOn(displayId), edgeMargin)
+        if (same) {
+            // Long enough for the window manager to take the first size in, rather than see no change at all.
+            runCatching { Thread.sleep(NUDGE_MS) }
+            runCatching { vd.resize(width, height, dpi) }
+        }
+        return reopened
     }
 
     /**
      * The app is no longer on its display (its own Back closed it, or it was opened on the phone,
      * which moves it there): a screen that shows the display again would stay black, so it is
-     * opened again there.
+     * opened again there. Whether it was gone.
      */
-    private fun relaunchIfGone() {
-        val pkg = launched ?: return
-        val id = displayId.takeIf { it >= 0 } ?: return
-        if (tasksOn(id)?.isEmpty() != true) return
-        val ctx = callerContext() ?: return
+    private fun relaunchIfGone(): Boolean {
+        val pkg = launched ?: return false
+        val id = displayId.takeIf { it >= 0 } ?: return false
+        if (tasksOn(id)?.isEmpty() != true) return false
+        val ctx = callerContext() ?: return false
         Log.i(TAG, "$pkg had left display $id: opened again (${launch(ctx, pkg, id)})")
+        return true
     }
 
     /** The root tasks with an app on display [id]; null when the system doesn't say. */
@@ -183,11 +196,12 @@ class LaunchHostService : ILaunchHost.Stub {
     }
 
     /** [vd] now takes the app and its input, at [w] x [h]. */
-    private fun shown(vd: VirtualDisplay, w: Int, h: Int) {
+    private fun shown(vd: VirtualDisplay, w: Int, h: Int, dpi: Int) {
         display = vd
         displayId = vd.display.displayId
         width = w
         height = h
+        this.dpi = dpi
         droppedLogged = false
     }
 
@@ -543,6 +557,9 @@ class LaunchHostService : ILaunchHost.Stub {
 
     private companion object {
         const val TAG = "AareLaunchHost"
+        /** How much shorter the display is for [NUDGE_MS], to have a picture drawn into a new surface of the same size. */
+        const val NUDGE_PX = 2
+        const val NUDGE_MS = 100L
         const val SOURCE_TOUCHSCREEN = 0x00001002 // InputDevice.SOURCE_TOUCHSCREEN
         const val SOURCE_KEYBOARD = 0x00000101 // InputDevice.SOURCE_KEYBOARD
         const val INJECT_INPUT_EVENT_MODE_ASYNC = 0

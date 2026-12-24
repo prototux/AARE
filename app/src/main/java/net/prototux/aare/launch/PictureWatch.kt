@@ -1,0 +1,72 @@
+package net.prototux.aare.launch
+
+import net.prototux.aare.DiagLog
+import java.util.Locale
+
+/**
+ * Whether a launched app's picture reaches the car's screen, for the connection log: one line per
+ * surface the app's display was given, with how long its first picture took, or that none came and
+ * the driver looked at a black screen. An app that stands still (a parked map) draws nothing by
+ * itself, so [askAgain] is called then, once per surface, to have the picture sent again.
+ *
+ * Main thread. [frameArrived] and [drawn] come with every picture: they cost a check of a flag.
+ */
+internal class PictureWatch(
+    /** The app and where its picture is, as the log says it. */
+    private val name: String,
+    private val clock: () -> Long,
+    private val later: (delayMs: Long, () -> Unit) -> Unit,
+    private val askAgain: () -> Unit,
+    private val log: (String) -> Unit = DiagLog::add,
+) {
+    /** The surface given last whose picture has not been drawn yet. */
+    private class Waiting(val size: String, val since: Long, val asked: String) {
+        var arrived = false
+        var black = false
+    }
+
+    private var waiting: Waiting? = null
+
+    /** The app's display was given a surface of [width] x [height]; [starting] when the app is only being started on it. */
+    fun handed(width: Int, height: Int, starting: Boolean) {
+        val now = Waiting("${width}x$height", clock(), if (starting) "app starting" else "app running")
+        waiting = now
+        later(if (starting) STARTING_MS else RUNNING_MS) { check(now) }
+    }
+
+    /** The display sent a picture. */
+    fun frameArrived() {
+        waiting?.arrived = true
+    }
+
+    /** The view drew what it has: the picture, once one arrived (a view that only changed its size draws too). */
+    fun drawn() {
+        val w = waiting ?: return
+        if (!w.arrived) return
+        waiting = null
+        log("app picture ($name, ${w.size}, ${w.asked}): ${if (w.black) "came at last, after" else "shown after"} ${seconds(w)}")
+    }
+
+    /** The view leaves the screen. */
+    fun gone() {
+        val w = waiting ?: return
+        waiting = null
+        log("app picture ($name, ${w.size}, ${w.asked}): left after ${seconds(w)} without a picture")
+    }
+
+    private fun check(w: Waiting) {
+        if (waiting !== w || w.black) return
+        w.black = true
+        log("app picture ($name, ${w.size}, ${w.asked}): BLACK, ${if (w.arrived) "a picture came but was not drawn" else "no picture"} for ${seconds(w)}, asking for one again")
+        askAgain()
+    }
+
+    private fun seconds(w: Waiting) = String.format(Locale.US, "%.2f s", (clock() - w.since) / 1000.0)
+
+    companion object {
+        /** A running app's picture comes within a few frames; the driver sees black meanwhile. */
+        const val RUNNING_MS = 400L
+        /** An app being started draws when it is ready: Waze takes some seconds. */
+        const val STARTING_MS = 10_000L
+    }
+}

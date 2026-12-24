@@ -48,6 +48,8 @@ class LaunchSessionTest {
         /** A stop waits for it: a helper that hangs. */
         var stopMayEnd: CountDownLatch? = null
         var startResult = 7
+        /** What a resize finds: the app gone from its display. */
+        var leftDisplay = false
 
         private fun note(call: String) { calls += "$name $call" }
 
@@ -72,7 +74,7 @@ class LaunchSessionTest {
         override fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int = start(surface, width, height, dpi, pkg, false)
         override fun keyboardInCar(inCar: Boolean) = note("keyboardInCar $inCar")
         override fun edgeMargin(px: Int) = note("edgeMargin $px")
-        override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) = note("resize ${width}x$height")
+        override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean { note("resize ${width}x$height"); return leftDisplay }
         override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) = note("touch $action@$eventTime")
         override fun key(eventTime: Long, action: Int, keyCode: Int) = note("key $action")
         override fun view(uri: String, pkg: String): Boolean { note("view $uri"); return connected }
@@ -503,6 +505,17 @@ class LaunchSessionTest {
         calls.clear()
         a.show(a.picture(1024, 600), resumeAfterDrive = true)
         assertEquals(listOf("a resize 1024x600"), calls)
+    }
+
+    @Test
+    fun anAppThatHadLeftItsDisplayIsLogged() {
+        val a = Screen("a")
+        a.show(resumeAfterDrive = true)
+        a.show(resumeAfterDrive = true)
+        assertEquals(emptyList<String>(), a.logged)
+        a.helper.leftDisplay = true
+        a.show(resumeAfterDrive = true)
+        assertEquals(listOf("launched app: org.example had left the car's screen, opened there again"), a.logged)
     }
 
     @Test

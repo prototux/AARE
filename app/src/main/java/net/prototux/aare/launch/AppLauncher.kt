@@ -106,7 +106,10 @@ class AppLauncher(private val context: Context, private val key: String, private
     /** Room the app leaves between its controls and the display's edges: see [ILaunchHost.edgeMargin]. */
     override fun edgeMargin(px: Int) { runCatching { host?.edgeMargin(px) }.onFailure { Log.w(TAG, "edgeMargin", it) } }
 
-    override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) { runCatching { host?.resize(surface, width, height, dpi) } }
+    /** Gives the display a new surface or size; whether the app had left it, see [ILaunchHost.resize]. */
+    override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean =
+        runCatching { host?.resize(surface, width, height, dpi) == true }.onFailure { Log.w(TAG, "resize", it) }.getOrDefault(false)
+
     override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
         runCatching { host?.touch(downTime, eventTime, action, x, y, pointerId) }
     }

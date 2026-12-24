@@ -34,10 +34,19 @@ internal class LaunchModel {
         return effects
     }
 
-    /** A surface comes on screen: its number, for the events about it. */
+    /** The surfaces on screen, the latest last. */
+    private val onScreen = ArrayList<Shown>()
+
+    private class Shown(var number: Int, val onBack: (Int) -> Unit)
+
+    /**
+     * A surface comes on screen: its number, for the events about it. [onBack] is called with a new
+     * one when the surface shown over it leaves first: the app's picture is this one's again.
+     */
     @Synchronized
-    fun show(): Int {
+    fun show(onBack: (Int) -> Unit = {}): Int {
         send(LaunchEvent.SurfaceShown)
+        onScreen += Shown(current.surface, onBack)
         return current.surface
     }
 
@@ -48,9 +57,26 @@ internal class LaunchModel {
     @Synchronized
     fun isLatest(number: Int): Boolean = number == current.surface
 
-    /** Surface [number] leaves the screen: nothing, when the next one has taken its place already. */
-    @Synchronized
+    /**
+     * Surface [number] leaves the screen: nothing, when the next one has taken its place already.
+     * One that was still there under it takes the app over again (the driver went back before the
+     * car's fade was over, which keeps the outgoing screen): the app would go on drawing into the
+     * surface that left, and this one stay black.
+     */
     fun hide(number: Int) {
-        if (isLatest(number)) send(LaunchEvent.SurfaceGone)
+        val under = synchronized(this) {
+            val latest = isLatest(number)
+            onScreen.removeAll { it.number == number }
+            if (!latest) return
+            val under = onScreen.lastOrNull()
+            if (under == null) {
+                send(LaunchEvent.SurfaceGone)
+                return
+            }
+            send(LaunchEvent.SurfaceShown)
+            under.number = current.surface
+            under
+        }
+        under.onBack(under.number)
     }
 }

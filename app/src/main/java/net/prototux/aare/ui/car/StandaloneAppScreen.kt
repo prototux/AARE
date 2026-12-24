@@ -2,6 +2,9 @@ package net.prototux.aare.ui.car
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -53,6 +56,7 @@ import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.launch.LaunchSession
 import net.prototux.aare.launch.LaunchedApp
 import net.prototux.aare.launch.Picture
+import net.prototux.aare.launch.PictureWatch
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.media.Placeholder
 import java.util.concurrent.atomic.AtomicInteger
@@ -177,7 +181,7 @@ internal fun StandaloneAppScreen(
 internal fun StandaloneMapCard(runtime: CarRuntime, app: LaunchedApp, packageName: String, modifier: Modifier, onOpen: () -> Unit) {
     KeyboardPlace(runtime, app)
     Box(modifier.background(Color.Black)) {
-        LaunchedAppPane(runtime, app, packageName, resumeAfterDrive = true, edgeMargin = true)
+        LaunchedAppPane(runtime, app, packageName, resumeAfterDrive = true, edgeMargin = true, place = "home")
         LaunchStatus(app.model, packageName)
         if (app.model.phase == LaunchPhase.DIED || app.model.phase == LaunchPhase.FAILED) {
             Box(Modifier.fillMaxSize().carClickable(LocalCardOutline.current ?: RectangleShape, card = LocalCardOutline.current != null, onClick = onOpen))
@@ -195,7 +199,7 @@ internal fun StandaloneOnCard(runtime: CarRuntime, app: LaunchedApp, packageName
     KeyboardPlace(runtime, app)
     BoxWithConstraints(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         if (display == StandaloneDisplay.SHOWN) {
-            LaunchedAppPane(runtime, app, packageName, resumeAfterDrive = true, edgeMargin = navigation, enlarged = (ON_CARD_WIDTH / maxWidth).coerceIn(1f, 2.5f))
+            LaunchedAppPane(runtime, app, packageName, resumeAfterDrive = true, edgeMargin = navigation, enlarged = (ON_CARD_WIDTH / maxWidth).coerceIn(1f, 2.5f), place = "card")
             when (app.model.phase) {
                 LaunchPhase.STARTED -> Unit
                 LaunchPhase.STARTING -> OnCard(stringResource(R.string.standalone_starting), null)
@@ -252,6 +256,7 @@ private fun LaunchedAppPane(
     edgeMargin: Boolean = false,
     /** Laid out this many times larger than it is shown, and then only to look at: touches aren't for it. */
     enlarged: Float? = null,
+    place: String = "full screen",
 ) {
     // At the display's own density, which the app is laid out in.
     val margin = if (edgeMargin) (EDGE_MARGIN.value * runtime.densityDpi / 160).roundToInt() else 0
@@ -262,7 +267,7 @@ private fun LaunchedAppPane(
                 helper.edgeMargin(margin)
                 helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake)
             },
-            resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly, enlarged = enlarged)
+            resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly, enlarged = enlarged, place = place)
     }
     if (enlarged == null) CursorPane(Modifier.fillMaxSize()) { surface() } else surface()
 }
@@ -335,13 +340,11 @@ internal fun LaunchedAppSurface(
     audioOnly: Boolean = false,
     /** Times the display is larger than the view, which then takes no touches; null: as large, and it does. */
     enlarged: Float? = null,
+    /** Where on the car's screen this is, for the connection log. */
+    place: String = "full screen",
 ) {
     // This surface's number: what a view that outlived it sends still belongs to it, not to the next.
     val number = remember(model) { AtomicInteger() }
-    DisposableEffect(model) {
-        number.set(model.show())
-        onDispose { model.hide(number.get()) }
-    }
     val latestStart by rememberUpdatedState(start)
     val latestOnStarted by rememberUpdatedState(onStarted)
     val latestDpi by rememberUpdatedState(dpi)
@@ -354,33 +357,58 @@ internal fun LaunchedAppSurface(
         if (latestEnlarged != 1f) st.setDefaultBufferSize(width, height)
         return Picture(Surface(st), width, height)
     }
+    val shown = remember { arrayOfNulls<AppPictureView>(1) }
+    val watch = remember(model) {
+        val handler = Handler(Looper.getMainLooper())
+        PictureWatch("$packageName, $place", SystemClock::elapsedRealtime, { ms, check -> handler.postDelayed(check, ms) }, askAgain = {
+            // The same surface once more: the helper has the display draw into it.
+            shown[0]?.let { view -> view.surfaceTexture?.let { session.surfaceResized(picture(it, view.width, view.height), latestDpi) } }
+        })
+    }
+    /** Gives the app's display [st], the texture of this surface's view, [w] x [h] on the screen. */
+    fun handOver(st: SurfaceTexture, w: Int, h: Int) {
+        val event = LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly)
+        val picture = picture(st, w, h)
+        watch.handed(picture.width, picture.height, starting = !model.started)
+        session.surfaceAvailable(event, picture, latestDpi,
+            start = { helper, it -> latestStart(helper, it.surface, it.width, it.height) },
+            onStarted = { latestOnStarted(it) })
+    }
+    DisposableEffect(model) {
+        number.set(model.show(onBack = { again ->
+            number.set(again)
+            shown[0]?.let { view -> view.surfaceTexture?.let { handOver(it, view.width, view.height) } }
+        }))
+        onDispose {
+            watch.gone()
+            model.hide(number.get())
+        }
+    }
     val changed = remember { Channel<AppPictureView>(Channel.CONFLATED) }
     LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw(); AppPictures.drawnAt = it } }
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             AppPictureView(ctx).apply {
-                onChange = { changed.trySend(this) }
+                shown[0] = this
+                onChange = { watch.frameArrived(); changed.trySend(this) }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
                     // None from a view on its way out: the app's display is the next one's by then.
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                         if (!model.isLatest(number.get())) return
-                        session.surfaceAvailable(
-                            LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly),
-                            picture(st, w, h), latestDpi,
-                            start = { helper, picture -> latestStart(helper, picture.surface, picture.width, picture.height) },
-                            onStarted = { latestOnStarted(it) },
-                        )
+                        handOver(st, w, h)
                     }
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
                         if (!model.isLatest(number.get())) return
-                        session.surfaceResized(picture(st, w, h), latestDpi)
+                        val picture = picture(st, w, h)
+                        if (model.started) watch.handed(picture.width, picture.height, starting = false)
+                        session.surfaceResized(picture, latestDpi)
                     }
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                         model.send(LaunchEvent.SurfaceDestroyed)
                         return true
                     }
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = watch.drawn()
                 }
             }
         },

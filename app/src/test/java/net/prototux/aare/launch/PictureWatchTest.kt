@@ -1,0 +1,88 @@
+package net.prototux.aare.launch
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PictureWatchTest {
+    private var now = 0L
+    private val checks = ArrayList<Pair<Long, () -> Unit>>()
+    private val logged = ArrayList<String>()
+    private var asked = 0
+    private val watch = PictureWatch("org.example, home", { now }, { ms, check -> checks += (now + ms) to check }, { asked++ }, { logged += it })
+
+    private fun runTo(time: Long) {
+        now = time
+        val due = checks.filter { it.first <= now }
+        checks.removeAll(due)
+        due.forEach { it.second() }
+    }
+
+    @Test
+    fun aPictureInTimeIsOneLine() {
+        watch.handed(800, 480, starting = false)
+        now = 90
+        watch.frameArrived()
+        watch.drawn()
+        // The pictures after it say nothing.
+        watch.frameArrived()
+        watch.drawn()
+        runTo(5_000)
+        assertEquals(listOf("app picture (org.example, home, 800x480, app running): shown after 0.09 s"), logged)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun aBlackScreenIsToldAndAPictureAskedForOnce() {
+        watch.handed(800, 480, starting = false)
+        // The view draws as it is laid out: that is not the app's picture.
+        watch.drawn()
+        runTo(400)
+        assertEquals(listOf("app picture (org.example, home, 800x480, app running): BLACK, no picture for 0.40 s, asking for one again"), logged)
+        assertEquals(1, asked)
+        runTo(700)
+        watch.frameArrived()
+        watch.drawn()
+        assertEquals("app picture (org.example, home, 800x480, app running): came at last, after 0.70 s", logged.last())
+        assertEquals(2, logged.size)
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun aPictureThatCameButWasNotDrawnIsToldApart() {
+        watch.handed(800, 480, starting = false)
+        watch.frameArrived()
+        runTo(400)
+        assertEquals(listOf("app picture (org.example, home, 800x480, app running): BLACK, a picture came but was not drawn for 0.40 s, asking for one again"), logged)
+    }
+
+    @Test
+    fun anAppBeingStartedGetsItsTime() {
+        watch.handed(800, 480, starting = true)
+        runTo(3_000)
+        assertEquals(emptyList<String>(), logged)
+        runTo(10_000)
+        assertEquals(1, logged.size)
+    }
+
+    @Test
+    fun aScreenLeftBeforeItsPictureIsToldAndNotAskedFor() {
+        watch.handed(800, 480, starting = false)
+        now = 200
+        watch.gone()
+        runTo(5_000)
+        assertEquals(listOf("app picture (org.example, home, 800x480, app running): left after 0.20 s without a picture"), logged)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun onlyTheLastSurfaceIsWatched() {
+        watch.handed(800, 480, starting = false)
+        now = 300
+        watch.handed(800, 600, starting = false)
+        runTo(450)
+        assertEquals(emptyList<String>(), logged)
+        watch.frameArrived()
+        watch.drawn()
+        assertEquals(listOf("app picture (org.example, home, 800x600, app running): shown after 0.15 s"), logged)
+    }
+}

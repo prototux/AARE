@@ -2448,3 +2448,27 @@ what a tap does.
 A swipe hides a banner, to a side or up, and takes a line off the notification centre, to a side, with an Undo for five seconds. It does no more than
 that: the message stays unread, and on the phone. A hidden banner is still in the notification centre. How far the finger went decides, not
 how fast (`swipesOff`): a car's touches can come late and all at once.
+
+## A launched app's picture: never a black screen that waits for a touch
+
+A launched navigation app keeps its display while its picture goes from the home screen's map to the full screen and back,
+each with a surface of its own. Two ways left the map black, both seen in a car and then in the simulator:
+
+- **The same size again.** From the app list back to the home screen, the display gets a new surface and no new size. Android 17
+  sends no picture into it until the app draws one, and a map that stands still draws none: black until a touch. The helper makes the
+  display 2 pixels shorter for 100 ms then (`LaunchHostService.resize`), which always brings a picture.
+- **Back before the fade is over.** Home, full screen and home again within the fade: Compose keeps the home screen that was fading
+  out, whose surface was no longer the display's, and the display went on drawing into the one that had left. The surface still there takes
+  the app over now, with a new number (`LaunchModel.hide`).
+
+`PictureWatch` notes each surface in the connection log ("app picture"): how long its first picture took, or that the screen was black, and
+then it asks for the picture once more.
+
+## The connection log tells what was heard
+
+An app can say it plays and be silent: Android 17 mutes one that plays from the background, above all with its battery use set to
+"Restricted". The player's state doesn't show it, only the sound that goes to the car does, so `PlayWatch` compares the two
+("music:" lines) and says whether the phone is locked and the app restricted. AARE changes neither: they are the owner's settings.
+`AfterDrive` follows the phone's sound for five minutes once the car has gone, a line at each change: where it goes, how loud, what plays.
+Apps are named by package, and never what they play. What another Bluetooth device repeats all day is noted once (`DiagLog.addOnce`),
+and each connection begins with a line of its own.

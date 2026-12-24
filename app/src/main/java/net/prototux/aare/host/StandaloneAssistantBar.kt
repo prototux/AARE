@@ -80,7 +80,7 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
                 onStarted = { ok ->
                     if (ok) started = true
                     else { session.release(); runtime.assistantStandaloneFailed(packageName) }
-                })
+                }, place = "assistant bar")
             if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
             Box(
                 Modifier.align(Alignment.TopEnd).size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onClose),
