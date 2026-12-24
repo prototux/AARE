@@ -14,15 +14,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.ScreenOrientation
+import kotlinx.coroutines.delay
+import net.prototux.aare.media.SongRating
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
 import org.junit.Rule
@@ -74,6 +78,8 @@ class BarMockups {
             this.theme = CarThemes.byId(theme)
             layout = CarLayout.FLOATING_ROW
             minimizedCards = setOf("calendar", "weather")
+            minimizeButton = MinimizeButton.HANDLE
+            nowPlaying = nowPlaying?.let { NowPlaying(it.appId, it.title, it.subtitle, it.art, true, it.positionMs, it.durationMs, 0, SongRating.LIKED) }
             if (recent) for (app in apps.take(2)) CarAppEntry(app.id + "-2", app.packageName + ".two", app.label, app.icon, app.kind).let { apps += it; recentAppIds += it.id }
             change()
         }
@@ -81,6 +87,9 @@ class BarMockups {
         paparazzi.gif(ComposeView(paparazzi.context).apply {
             setContent {
                 CompositionLocalProvider(LocalContext provides Charged(LocalContext.current, battery, charging)) {
+                    // Nothing in focus, as on a car's touchscreen.
+                    val focus = LocalFocusManager.current
+                    LaunchedEffect(Unit) { delay(300); focus.clearFocus(force = true) }
                     CarTheme(night = night, theme = state.theme) {
                         CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> Town(night, m) }, navMap = { _, m -> Town(night, m) })
                     }
