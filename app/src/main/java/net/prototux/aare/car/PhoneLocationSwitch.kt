@@ -2,6 +2,7 @@ package net.prototux.aare.car
 
 import android.content.Context
 import android.location.LocationManager
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.Executors
@@ -30,7 +31,8 @@ class PhoneLocationSwitch(private val context: Context) {
 
     /** One after the other, each checking when it runs: an off, then an on right after (a quick reconnect) ends on. */
     private fun switch(on: Boolean, always: Boolean = false, wanted: () -> Boolean = { true }) {
-        if (!Privileged.now(context).locationSwitch) return
+        // The helper that switches it needs Android 12; LocationManager.isLocationEnabled, Android 9.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !Privileged.now(context).locationSwitch) return
         worker.execute {
             val lm = context.getSystemService(LocationManager::class.java) ?: return@execute
             val enabled = lm.isLocationEnabled

@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -459,7 +460,7 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(Modifier.padding(start = inset, top = maxOf(20.dp, inset), end = inset, bottom = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(cardLabel(leaf.cardId)), style = MaterialTheme.typography.titleMedium, color = Color.White,
+            Text(cardName(leaf.cardId), style = MaterialTheme.typography.titleMedium, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
             if (leaf.hideWhenEmpty) {
                 Row(
@@ -644,7 +645,7 @@ private fun ToggleButton(editor: DashEditor, order: Int, label: String, on: Bool
 @Composable
 private fun CardDialog(editor: DashEditor, leaf: DashNode.Leaf, modifier: Modifier) {
     val o = ORDER_DIALOG
-    EditorDialog(stringResource(cardLabel(leaf.cardId)), modifier) {
+    EditorDialog(cardName(leaf.cardId), modifier) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ToolbarButton(stringResource(R.string.dash_layout_change), Icons.Rounded.Edit, Modifier.editorItem(editor, o)) {
                 editor.mode = EditMode.Pick(leaf.id, add = false)
@@ -802,8 +803,8 @@ private fun CardPicker(editor: DashEditor, onPick: (String) -> Unit, onCancel: (
     ) {
         Text(stringResource(R.string.dash_layout_pick_card), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            DashCard.entries.forEachIndexed { i, c ->
-                ToolbarButton(stringResource(cardLabel(c.id)), null, Modifier.editorItem(editor, ORDER_DIALOG + i)) { onPick(c.id) }
+            (DashCard.entries.map { it.id } + LocalOwnCards.current.keys).forEachIndexed { i, id ->
+                ToolbarButton(cardName(id), null, Modifier.editorItem(editor, ORDER_DIALOG + i)) { onPick(id) }
             }
             ToolbarButton(stringResource(R.string.common_cancel), Icons.Rounded.Close, Modifier.editorItem(editor, ORDER_DIALOG + 99), onClick = onCancel)
         }
@@ -846,6 +847,13 @@ internal fun cornerLabel(cornerDp: Int?, unset: Int): String = when {
     cornerDp >= DASH_CORNER_ROUND -> stringResource(R.string.dash_layout_corners_round)
     else -> stringResource(R.string.dash_layout_corners_value, cornerDp)
 }
+
+/** The user's own cards' names by card id (`face:…`), where cards are listed or named ([cardName]). */
+internal val LocalOwnCards = staticCompositionLocalOf<Map<String, String>> { emptyMap() }
+
+/** A card's name: AARE's, translated ([cardLabel]), or one of the user's cards' own ([LocalOwnCards]). */
+@Composable
+internal fun cardName(cardId: String): String = LocalOwnCards.current[cardId] ?: stringResource(cardLabel(cardId))
 
 /** A card type's name, for the editors (an unknown id from a newer version: the generic name). */
 internal fun cardLabel(cardId: String): Int = when (cardId) {

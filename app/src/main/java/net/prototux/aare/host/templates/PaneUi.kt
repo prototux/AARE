@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PaneTemplateView(t: PaneTemplate) {
     @Suppress("DEPRECATION")
-    val header = headerSpec(t.header, t.title, t.headerAction, t.actionStrip)
+    val header = headerSpec(headerOrNull { t.header }, t.title, t.headerAction, t.actionStrip)
     TemplateScaffold(header) { PaneContent(t.pane) }
 }
 

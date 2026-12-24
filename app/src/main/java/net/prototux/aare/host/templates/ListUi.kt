@@ -66,7 +66,7 @@ import net.prototux.aare.ui.car.carClickable
 @Composable
 internal fun ListTemplateView(t: ListTemplate) {
     @Suppress("DEPRECATION")
-    val header = headerSpec(t.header, t.title, t.headerAction, t.actionStrip)
+    val header = headerSpec(headerOrNull { t.header }, t.title, t.headerAction, t.actionStrip)
     TemplateScaffold(header, fabActions = t.actions) {
         if (t.isLoading) {
             LoadingBox()

@@ -32,6 +32,9 @@ import kotlin.math.abs
  * [nativeHeight], the visible area of the car's largest resolution; the same as the stream's when
  * nothing lowered it.
  *
+ * Reports that would spoil a gesture (a garbage position with the lift, a first finger reported as
+ * a second one) are put right first, see [TouchGesture].
+ *
  * Output is clamped to the visible area so a stray report never dispatches off the surface.
  *
  * A [calibration] the user measured for this head unit replaces all of the above.
@@ -60,6 +63,11 @@ class TouchMapper(
     private var srcY = if (visiblePixels) natH else if (touchHeight > 0) touchHeight else visH
 
     private var downTime = 0L
+    private val gesture = TouchGesture()
+
+    /** The farthest raw position to believe, per axis: well past every size the head unit may count in. */
+    private val maxX = 2 * maxOf(declX, natW)
+    private val maxY = 2 * maxOf(declY, natH)
 
     /** The source resolution each axis is mapped from: the declared panel, or the visible area. */
     val panelWidth get() = srcX
@@ -81,10 +89,17 @@ class TouchMapper(
     fun map(e: TouchEvent): MotionEvent? {
         val n = e.pointerDataCount
         if (n == 0) return null
-        if (calibration == null) for (i in 0 until n) observe(e.getPointerData(i).x, e.getPointerData(i).y)
+        val action = gesture.action(e)
+        // A calibrated head unit's raw values can be in any unit: taken as they are.
+        val positions = List(n) { i ->
+            val p = e.getPointerData(i)
+            if (calibration != null) p.x to p.y else gesture.position(p.pointerId, p.x, p.y, maxX, maxY)
+        }
+        gesture.done(e, action, positions)
+        if (calibration == null) for ((x, y) in positions) if (believable(x, y)) observe(x, y)
         val now = SystemClock.uptimeMillis()
         val index = e.actionIndex.coerceIn(0, n - 1)
-        val action = when (e.action) {
+        val motion = when (action) {
             PointerAction.ACTION_DOWN -> { downTime = now; MotionEvent.ACTION_DOWN }
             PointerAction.ACTION_UP -> MotionEvent.ACTION_UP
             PointerAction.ACTION_MOVED -> MotionEvent.ACTION_MOVE
@@ -109,16 +124,18 @@ class TouchMapper(
                     x = clampX((calibration.x(rx, ry) * layout.width).toFloat())
                     y = clampY((calibration.y(rx, ry) * layout.height).toFloat())
                 } else {
-                    x = mapX(p.x)
-                    y = mapY(p.y)
+                    x = mapX(positions[i].first)
+                    y = mapY(positions[i].second)
                 }
                 pressure = 1f
                 size = 1f
             }
         }
-        return MotionEvent.obtain(downTime, now, action, n, props, coords, 0, 0, 1f, 1f, 0, 0,
+        return MotionEvent.obtain(downTime, now, motion, n, props, coords, 0, 0, 1f, 1f, 0, 0,
             InputDevice.SOURCE_TOUCHSCREEN, 0)
     }
+
+    private fun believable(x: Int, y: Int) = TouchGesture.plausible(x, maxX) && TouchGesture.plausible(y, maxY)
 
     private companion object {
         /** The two rectangles share an aspect ratio within ~1%. */
