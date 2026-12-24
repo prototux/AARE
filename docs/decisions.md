@@ -2320,3 +2320,12 @@ The weather, calendar and music cards there, and everywhere in a theme with `ric
 detailed ones (`RichCards`). Such a style starts with the weather among its cards
 (`DashCard.defaultFor`) until the user chooses. The forecast comes with the current weather, in the one
 request to Open-Meteo there was already, for the same rounded place.
+
+## Release builds are shrunk by R8, names kept
+
+AARE uses a small part of Compose's icons, Material and the car app library. Without R8 all of it was in the APK:
+22 MB, now 7, and 60 MB of code, now 8. Measured on a Pixel 9 Pro XL, the first car session after a start: 26 to 56 MB
+less memory, 10 % less CPU right after an update, and the slowest 1 % of the frames 57 instead of 85 ms. What is
+found by name has to be kept in `src/release/keepRules`: helpers started in another process, protobuf's fields
+and the templates car apps send. A new one of these works in a debug build and fails only in a release one. Names are not
+changed (`-dontobfuscate`), so that a stack trace in a report can be read as it is.
