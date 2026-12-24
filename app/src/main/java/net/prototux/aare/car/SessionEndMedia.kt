@@ -5,9 +5,10 @@ import net.prototux.aare.media.MediaHub
 /**
  * Pauses the current playback when the car session ends while its audio was going to the car,
  * as players do when any audio output disappears; otherwise it would fall back to the phone speaker.
+ * [mayPlayOn]: it is paused, but only until a call ends: it would start on the phone's speaker then.
  */
-internal fun pauseIfFeedingCar(media: MediaHub, feedingCar: Boolean) {
-    if (feedingCar && media.playback.value?.playWanted == true) media.pause()
+internal fun pauseIfFeedingCar(media: MediaHub, feedingCar: Boolean, mayPlayOn: Boolean = false) {
+    if (feedingCar && (mayPlayOn || media.playback.value?.playWanted == true)) media.pause()
 }
 
 /**

@@ -54,6 +54,16 @@ class SessionEndMediaTest {
         assertEquals(0, media.pauses)
     }
 
+    /** Leaving the car during a call: the music would start on the phone's speaker when it ends. */
+    @Test
+    fun pausesWhatWaitsForACallToEnd() {
+        val media = FakeMediaHub(info(playing = false))
+        pauseIfFeedingCar(media, feedingCar = true, mayPlayOn = true)
+        assertEquals(1, media.pauses)
+        pauseIfFeedingCar(media, feedingCar = false, mayPlayOn = true)
+        assertEquals(1, media.pauses)
+    }
+
     @Test
     fun doesNothingWithoutPlayback() {
         val media = FakeMediaHub(null)

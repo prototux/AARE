@@ -2532,3 +2532,13 @@ their screens anew when they go from the car's display to the phone's, and they 
 drive, they had a tiny player, tiny tabs and buttons cut in half until closed. For such an app the car's display is made with the
 flag that closes its apps when it goes; its service, and so the music, runs on. Opened on the phone during the drive, it is started
 anew there (`TaskMoves`). Waze doesn't name the density: Android rebuilds it, and it moves to the phone as it is.
+
+## Music comes back by itself after a call
+
+On a call Android takes the sound from the player first: YouTube Music paused itself, and the car said LOSS_TRANSIENT 0.6 to 1.1 s
+later. AARE then sent it a pause of its own. A player that Android paused plays on when it gets the sound back; one that was told to pause
+doesn't, so the music stayed silent after a call until the driver pressed play. Tried on a Pixel with the sound taken for 4 s: without the
+pause YouTube Music plays again within 0.1 s, also when it is taken again 0.4 s later (a redial); with it, never.
+
+So a player that is paused already when the car takes the sound for a moment is left alone (`CarSession.pausesOnCarLoss`). Two pauses stay:
+when the car takes it for good (the radio), and when the drive ends during the call, or the music would start on the phone's speaker.
