@@ -350,6 +350,10 @@
     <string name="dash_rotate_seconds">%1$d δ</string>
     <string name="dash_take_turns_title">Οι κάρτες χωρίς χώρο εναλλάσσονται</string>
     <string name="dash_take_turns_subtitle">Στην τελευταία θέση, μία τη φορά: σύρετε για να τις δείτε</string>
+    <string name="dash_layout_shared_title">Πολλές κάρτες σε αυτή τη θέση</string>
+    <string name="dash_layout_shared_hint">Μία τη φορά: σύρετε για να δείτε τις άλλες</string>
+    <string name="dash_layout_shared_empty">Μια κάρτα χωρίς περιεχόμενο παραχωρεί τη θέση της στην επόμενη.</string>
+    <string name="dash_layout_shared_choose">Επιλογή καρτών</string>
     <string name="dash_no_events">Δεν υπάρχουν συμβάντα</string>
     <string name="faces_page_title">Ρολόι και προσαρμοσμένες κάρτες</string>
     <string name="faces_section_own">Προσαρμοσμένες κάρτες</string>

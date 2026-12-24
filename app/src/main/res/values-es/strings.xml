@@ -131,6 +131,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Las tarjetas sin sitio se turnan</string>
     <string name="dash_take_turns_subtitle">En el último hueco, de una en una: desliza para verlas</string>
+    <string name="dash_layout_shared_title">Varias tarjetas en este hueco</string>
+    <string name="dash_layout_shared_hint">De una en una: desliza para ver las demás</string>
+    <string name="dash_layout_shared_empty">Una tarjeta sin nada que mostrar cede su sitio a la siguiente.</string>
+    <string name="dash_layout_shared_choose">Elegir tarjetas</string>
     <string name="dash_no_events">Sin eventos</string>
     <string name="faces_page_title">Reloj y tarjetas personalizadas</string>
     <string name="faces_section_own">Tarjetas personalizadas</string>

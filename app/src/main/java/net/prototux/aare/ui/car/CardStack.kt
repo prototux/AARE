@@ -115,7 +115,8 @@ internal fun <T : Any> CardStack(
         settle(1, next)
     }
 
-    val shape = RoundedCornerShape(LocalCarDimens.current.cardRadius)
+    // The slot's own corners, in a saved layout that sets them.
+    val shape = LocalCardShape.current ?: RoundedCornerShape(LocalCarDimens.current.cardRadius)
     val previousLabel = stringResource(R.string.dash_stack_previous)
     val nextLabel = stringResource(R.string.dash_stack_next)
     Box(

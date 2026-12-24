@@ -651,7 +651,7 @@ internal fun Dashboard(
         // A card set to hide when empty that always shows a little (the phone, between calls) shrinks to a strip
         // instead. Not in the editor, which shows every card at its size.
         val minimized = if (editor != null) emptySet() else resolved.leaves()
-            .filter { it.hideWhenEmpty && it.cardId in MINIMIZING_CARDS && state.call == null }.mapTo(HashSet()) { it.id }
+            .filter { it.hideWhenEmpty && it.shrinksWhenEmpty && state.call == null }.mapTo(HashSet()) { it.id }
         val tree = minimizeLeaves(resolved, minimized, cw, ch, spacing.gapDp)
         val ox = pad + spacing.inset
         val oy = pad + spacing.inset
@@ -696,13 +696,30 @@ internal fun Dashboard(
                         ) {
                             // A strip too low for the full card (a small screen's second card) gets the compact one.
                             val compact = if (fit) card.height < 140f else strip && leaf.id != big
+                            val shown = leaf.cards.filter(hasContent)
                             if (turns.isNotEmpty() && leaf.cardId == turns.first()) CardStack(
                                 turns, turns,
                                 current = { state.dashTurnCard?.takeIf { it in turns } ?: turns.first() },
                                 onCurrent = { state.dashTurnCard = it },
                                 seconds = state.dashRotateSeconds, modifier = Modifier.fillMaxSize(),
                             ) { id, m -> DashSlot(id, primaryMap = false, state, actions, navMap, m, compact = compact) }
-                            else if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            // A saved layout's slot: its card, or those sharing it that have something to show.
+                            else if (shown.isNotEmpty()) {
+                                // The art goes by the card showing, not by the slot's first.
+                                val slot: @Composable (String, Modifier) -> Unit = { id, m ->
+                                    CompositionLocalProvider(LocalCardArt provides (if (leaf.showArt && cardTakesArt(id)) leaf.artOpacity / 100f else 0f)) {
+                                        DashSlot(id, leaf.id == primaryMap, state, actions, navMap, m, compact = compact)
+                                    }
+                                }
+                                if (shown.size == 1) slot(shown[0], Modifier.fillMaxSize())
+                                else CardStack(
+                                    shown, shown,
+                                    current = { state.dashSlotCards[leaf.id]?.takeIf { it in shown } ?: shown.first() },
+                                    onCurrent = { state.dashSlotCards[leaf.id] = it },
+                                    // Not while editing: the cards would change under the editor's veil.
+                                    seconds = if (editor != null) 0 else leaf.rotateSeconds, modifier = Modifier.fillMaxSize(), card = slot,
+                                )
+                            }
                             // A calendar kept on screen with nothing today: the coming week's first event, else "No events".
                             else if (leaf.cardId == DashCard.CALENDAR.id && state.laterEvents.isNotEmpty())
                                 Card(Modifier.fillMaxSize()) { CalendarAgendaCard(state.laterEvents, actions::navigateTo, Modifier.fillMaxSize()) }
