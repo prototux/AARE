@@ -15,6 +15,8 @@ interface CarAudioSink {
     val started: Boolean
     /** The car's ack window has room for another message. */
     val hasRoom: Boolean
+    /** How long ago the car's last stream on this channel was closed, in ms, whoever fed it; null before the first one was. */
+    val idleMs: Long?
     fun startPlayback()
     fun stopPlayback()
     fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean
@@ -36,6 +38,7 @@ class AudioChannelSink(private val channel: AudioChannel) : CarAudioSink {
     override val config get() = channel.config
     override val started get() = channel.started
     override val hasRoom get() = channel.hasRoom
+    override val idleMs get() = channel.stoppedAtNs?.let { (System.nanoTime() - it) / 1_000_000 }
     override fun startPlayback() = channel.startPlayback()
     override fun stopPlayback() = channel.stopPlayback()
     override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long) = channel.sendPcm(buf, offset, length, timestampUs)

@@ -73,6 +73,7 @@ private const val USAGE = """AARE desktop head unit: a car screen on your deskto
   --time-scale X         drive X times faster than real time (default 1)
   --serial S             adb serial of an emulator, to move its GPS along the route too
   --hu-cert PEM --hu-key PEM   head-unit certificate chain + PKCS#8 key to present (default: one made on first run, kept in ~/.config/aare/headunit)
+  --no-sound             don't play the phone's sound here (the log still says how much a driver would hear)
   --headless DIR         no window: save a PNG of the screen to DIR every few seconds (for tests)
   --script "EV@S ..."    scripted input, seconds after connecting: tap:X,Y  swipe:X1,Y1,X2,Y2  key:CODE  rotate:N
                          dpad:up|down|left|right|center  reverse:SECS  night  day  park  drive
@@ -98,6 +99,8 @@ Testing a phone app (all off by default; channels: 1 video, 2 media, 3 guidance,
   --ignore-channel N[,N...]   never answer the channel open request
   --no-audio-ack         never ack audio data
   --video-ack-delay MS   ack video data MS milliseconds late
+  --slow-restart MS      take music at a sixth of its speed when it starts again within MS milliseconds of
+                         its end, as a Ford SYNC 4 does (3000 is a good value)
   --mic FILE             a sound file (WAV) as the car's microphone, instead of this computer's own
   --mic-status N         answer microphone requests with status N (default 0)
   --no-audio-focus       never answer audio focus requests
@@ -384,7 +387,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                     // Never let a decoder problem take the connection down.
                     runCatching { decoder?.feed(data, offset, length) }.onFailure { println("video: ${it.message}") }
                 }
-                override fun audioStart(stream: AudioStreamType, config: AudioConfiguration) = audio.start(stream, config)
+                override fun audioStart(stream: AudioStreamType, config: AudioConfiguration) { if (!opts.containsKey("no-sound")) audio.start(stream, config) }
                 override fun audio(stream: AudioStreamType, data: ByteArray, offset: Int, length: Int) = audio.write(stream, data, offset, length)
                 override fun audioStop(stream: AudioStreamType) = audio.stop(stream)
                 override fun micOpened() {

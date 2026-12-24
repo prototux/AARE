@@ -2472,3 +2472,31 @@ An app can say it plays and be silent: Android 17 mutes one that plays from the 
 `AfterDrive` follows the phone's sound for five minutes once the car has gone, a line at each change: where it goes, how loud, what plays.
 Apps are named by package, and never what they play. What another Bluetooth device repeats all day is noted once (`DiagLog.addOnce`),
 and each connection begins with a line of its own.
+
+## Music that starts again too soon on a Ford
+
+A Ford F-150 Lightning (SYNC 4, wireless) took some music streams at a sixth of their speed: 3.9 messages acked a second where 23.4
+were due, to the end of the stream, 97 s in one case. Next to nothing is heard then, while the phone sees a stream that runs. In one
+drive's log the four slow streams were the ones that began 0.2 to 2.4 s after the last one had ended; from 5.7 s on all were fine. Two things
+follow, for its rule in vehicles.json (`musicRestSeconds`): the stream stays open through 30 s of silence, not 3, so an ordinary pause opens
+no new one; and a new one waits until 6 s after the last. Prompts never wait: a voice that comes late is of no use, and no slow one was seen.
+
+`SlowTake` finds a car like it without a rule: two windows of 3 s in a row with some acks, but less than half of those due. A stalled Wi-Fi
+link looks different: none for a while, then all at once. The stream is closed then and a new one opened after the rest, three times at most.
+
+The simulator does the same with `--slow-restart 3000`, and prints how much of the music a driver would hear.
+
+## AARE stays connected to the player
+
+Android 17 mutes an app that plays from the background, unless something that may be heard is connected to it. AARE connected to the
+player's media service only to start it, for 10 s, and 5 s after that Android muted it: the first minutes of a drive with the phone in a
+pocket were silent, until another app happened to connect. `PlayerHold` keeps that connection for as long as the car controls that player,
+also while it is paused, and asks nothing over it. That makes the silences go, and with them the streams that start again too soon.
+
+## A launched app's layout stays in the car
+
+An app says in its manifest which changes it sees to itself. YouTube and YouTube Music name the density among them, so Android doesn't build
+their screens anew when they go from the car's display to the phone's, and they don't do it all themselves either: on the phone after a
+drive, they had a tiny player, tiny tabs and buttons cut in half until closed. For such an app the car's display is made with the
+flag that closes its apps when it goes; its service, and so the music, runs on. Opened on the phone during the drive, it is started
+anew there (`TaskMoves`). Waze doesn't name the density: Android rebuilds it, and it moves to the phone as it is.

@@ -79,6 +79,7 @@ import net.prototux.aare.knob.BleKnob
 import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.media.PlayerHold
 import net.prototux.aare.media.PlayWatch
 import net.prototux.aare.media.phoneState
 import net.prototux.aare.media.samePicture
@@ -1538,6 +1539,13 @@ class CarSession(
         startOut(channel, source, method)
     }
 
+    /** The rest this car needs between two music streams (vehicles.json `musicRestSeconds`). */
+    private val musicRestMs get() = (vehicleOverride?.musicRestSeconds ?: 0).coerceIn(0, 30) * 1_000L
+
+    /** The silence that closes a captured stream: with a car that needs a rest after one, music has a longer pause first. */
+    private fun silenceMs(guidance: Boolean) =
+        if (!guidance && musicRestMs > 0) CarAudioOut.RESTING_CAR_SILENCE_MS else CarAudioOut.SILENCE_MS
+
     /** Runs [source] to [channel], replacing what ran there. [method] is null for AARE's voice engine. */
     private fun startOut(channel: AudioChannel, source: PcmSource, method: CaptureMethod?) {
         val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
@@ -1557,8 +1565,8 @@ class CarSession(
         // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
-            silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
-            holdThroughStalls = wireless && method != null, onFailed = { ended ->
+            silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
+            holdThroughStalls = wireless && method != null, restMs = musicRestMs, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -1720,7 +1728,8 @@ class CarSession(
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
-        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = { _ ->
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence,
+            silenceMs = silenceMs(guidance = false), restMs = musicRestMs, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false
@@ -1899,9 +1908,16 @@ class CarSession(
     }
 
     /** The connection log's "music:" lines: what plays, and whether its sound is on its way to the car. */
+    private val playerHold = PlayerHold(context)
+
     private fun startPlayLog() {
         val watch = PlayWatch(SystemClock::elapsedRealtime, { phoneState(context, it) })
-        scope.launch { media.playback.collect { watch.playback(it?.packageName, it?.playing == true, it?.playWanted == true) } }
+        scope.launch {
+            media.playback.collect {
+                playerHold.hold(it?.packageName)
+                watch.playback(it?.packageName, it?.playing == true, it?.playWanted == true)
+            }
+        }
         scope.launch {
             while (true) {
                 delay(1_000)
@@ -1982,6 +1998,7 @@ class CarSession(
             else -> "$playing plays on, its sound didn't go through AARE"
         })
         pauseIfFeedingCar(media, feedingCar)
+        playerHold.release()
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)

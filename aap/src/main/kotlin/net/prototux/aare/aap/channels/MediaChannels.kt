@@ -83,6 +83,9 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         private set
     @Volatile var maxAckGapMs = 0L
         private set
+    /** When the last stream was closed (System.nanoTime); null before the first one was. */
+    @Volatile var stoppedAtNs: Long? = null
+        private set
     /** The head unit's latest playback statistics (MEDIA_STATS), for diagnostics; null until one comes. */
     @Volatile var mediaStats: MediaStats? = null
         private set
@@ -235,6 +238,7 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         previousEchoed = sessionEchoed
         sessionCounter.incrementAndGet()
         send(MediaMsg.STOP, Stop.getDefaultInstance(), dataPriority)
+        stoppedAtNs = System.nanoTime()
     }
 
     /**

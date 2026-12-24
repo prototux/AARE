@@ -26,6 +26,8 @@ data class Sim(
     val ignoreChannels: Set<Int> = emptySet(),
     val noAudioAck: Boolean = false,
     val videoAckDelayMs: Long = 0,
+    /** Music that starts again sooner than this after it ended is taken at a sixth of its speed ([SoundIntake]); 0: never. */
+    val slowRestartMs: Long = 0,
     val micStatus: Int = 0,
     val noAudioFocus: Boolean = false,
     val noVideoFocus: Boolean = false,
@@ -76,6 +78,8 @@ data class Sim(
 
             val videoAckDelayMs = number("video-ack-delay") ?: d.videoAckDelayMs
             require(videoAckDelayMs >= 0) { "--video-ack-delay needs 0 or more milliseconds" }
+            val slowRestartMs = number("slow-restart") ?: d.slowRestartMs
+            require(slowRestartMs >= 0) { "--slow-restart needs 0 or more milliseconds" }
             val pingMs = number("ping-ms") ?: d.pingMs
             require(pingMs > 0) { "--ping-ms needs a positive number of milliseconds" }
             val micStatus = number("mic-status")?.let { n ->
@@ -111,6 +115,7 @@ data class Sim(
                 ignoreChannels = channels("ignore-channel"),
                 noAudioAck = "no-audio-ack" in o,
                 videoAckDelayMs = videoAckDelayMs,
+                slowRestartMs = slowRestartMs,
                 micStatus = micStatus,
                 noAudioFocus = "no-audio-focus" in o,
                 noVideoFocus = "no-video-focus" in o,

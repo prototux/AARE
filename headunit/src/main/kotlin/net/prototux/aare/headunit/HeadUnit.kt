@@ -199,6 +199,8 @@ class HeadUnit(
     @Volatile private var lastFix: Fix? = null
     /** Leave audio DATA unacked (--no-audio-ack; the script's ackoff/ackon switch it). */
     @Volatile var noAudioAck = config.sim.noAudioAck
+    /** How each audio channel's sound is taken. */
+    private val intake = ConcurrentHashMap<Int, SoundIntake>()
 
     var phoneName: String = ""
         private set
@@ -497,7 +499,7 @@ class HeadUnit(
         when (m.id) {
             MediaMsg.SETUP -> {
                 send(m.channel, MediaMsg.CONFIG, Config.newBuilder().setStatus(Config.Status.STATUS_READY)
-                    .setMaxUnacked(if (video) 4 else 8).addConfigurationIndices(0).build())
+                    .setMaxUnacked(if (video) 4 else if (config.sim.slowRestartMs > 0) FORD_AUDIO_WINDOW else 8).addConfigurationIndices(0).build())
                 if (video && !config.sim.noVideoFocus) {
                     // Show the projection as soon as the phone is ready, like openauto.
                     send(m.channel, MediaMsg.VIDEO_FOCUS_NOTIFICATION, VideoFocusNotification.newBuilder()
@@ -509,10 +511,16 @@ class HeadUnit(
                 when (m.channel) {
                     chVideo -> ui.videoStarted(codecSize.second, codecSize.third)
                     chCluster -> ui.clusterStarted(800, 480)
-                    else -> audioConfig(m.channel)?.let { ui.audioStart(stream!!, it) }
+                    else -> audioConfig(m.channel)?.let {
+                        println(intakeOf(m.channel, stream!!).start(now()))
+                        ui.audioStart(stream, it)
+                    }
                 }
             }
-            MediaMsg.STOP -> if (!video) ui.audioStop(stream!!)
+            MediaMsg.STOP -> if (!video) {
+                intake[m.channel]?.stop(now())
+                ui.audioStop(stream!!)
+            }
             MediaMsg.VIDEO_FOCUS_REQUEST -> if (!config.sim.noVideoFocus) {
                 val r = VideoFocusRequestNotification.parseFrom(m.bodyBytes())
                 val mode = if (r.mode == VideoFocusMode.VIDEO_FOCUS_NATIVE) VideoFocusMode.VIDEO_FOCUS_NATIVE else VideoFocusMode.VIDEO_FOCUS_PROJECTED
@@ -530,9 +538,13 @@ class HeadUnit(
                     else -> ui.audio(stream!!, m.body, m.bodyOffset + 8, m.bodyLength - 8)
                 }
                 val ch = m.channel
+                val taking = if (video) null else intake[ch]
+                val taken = taking?.stream
+                val wait = taking?.take(now(), soundMs(ch, m.bodyLength - 8), SoundIntake.isLoud(m.body, m.bodyOffset + 8, m.bodyLength - 8)) ?: 0L
                 val ack = Ack.newBuilder().setSessionId(sessions[ch] ?: 0).setAck(1).build()
                 when {
                     !video && noAudioAck -> Unit
+                    wait > 0 -> later(wait) { if (taking?.stream == taken) send(ch, MediaMsg.ACK, ack) }
                     video && config.sim.videoAckDelayMs > 0 -> later(config.sim.videoAckDelayMs) { send(ch, MediaMsg.ACK, ack) }
                     else -> send(ch, MediaMsg.ACK, ack)
                 }
@@ -606,6 +618,20 @@ class HeadUnit(
         chGuidance -> AudioStreamType.AUDIO_STREAM_GUIDANCE
         chSystem -> AudioStreamType.AUDIO_STREAM_SYSTEM_AUDIO
         else -> null
+    }
+
+    private fun now() = System.nanoTime() / 1_000_000
+
+    /** The length of [bytes] of channel [ch]'s sound, in ms. */
+    private fun soundMs(ch: Int, bytes: Int): Double =
+        audioConfig(ch)?.let { bytes * 1000.0 / (it.samplingRate * it.numberOfChannels * it.numberOfBits / 8) } ?: 0.0
+
+    private fun intakeOf(ch: Int, stream: AudioStreamType): SoundIntake = intake.getOrPut(ch) {
+        val new = SoundIntake(stream.name.removePrefix("AUDIO_STREAM_").lowercase(), if (ch == chMedia) config.sim.slowRestartMs else 0)
+        runCatching {
+            timer.scheduleWithFixedDelay({ new.report(now())?.let(::println) }, SoundIntake.REPORT_MS, SoundIntake.REPORT_MS, TimeUnit.MILLISECONDS)
+        }
+        new
     }
 
     private fun audioConfig(ch: Int): AudioConfiguration? = when (ch) {
@@ -733,6 +759,8 @@ class HeadUnit(
 
     companion object {
         const val KEYCODE_ROTARY = 65536
+        /** The audio window a Ford SYNC 4 asks for. */
+        const val FORD_AUDIO_WINDOW = 40
         val SUPPORTED_KEYS = listOf(3, 4, 5, 6, 19, 20, 21, 22, 23, 84, 85, 87, 88, 126, 127, 65536, 65537, 65538)
 
         /** Channel and control id the script's unknown-channel / unknown-control events use. */
