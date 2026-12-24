@@ -275,11 +275,15 @@ internal class SessionSource(
     // ------------------------------------------------------------- transport
 
     override fun playPause() {
-        if (controller.playbackState?.state in PLAYING_STATES) controller.transportControls.pause()
-        else controller.transportControls.play()
+        val play = controller.playbackState?.state !in PLAYING_STATES
+        scope.logAsked(this, play)
+        if (play) controller.transportControls.play() else controller.transportControls.pause()
     }
 
-    override fun pause() = controller.transportControls.pause()
+    override fun pause() {
+        if (controller.playbackState?.state in PLAYING_STATES) scope.logAsked(this, play = false)
+        controller.transportControls.pause()
+    }
     override fun next() = controller.transportControls.skipToNext()
     override fun previous() = controller.transportControls.skipToPrevious()
     override fun seekTo(positionMs: Long) = controller.transportControls.seekTo(positionMs)

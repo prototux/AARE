@@ -395,6 +395,7 @@ internal class MediaConnection(
      */
     fun play(item: MediaItem) {
         val b = browser ?: return connect()
+        scope.logAsked(this, play = true)
         val legacy = legacyController()
         if (legacy != null) {
             legacy.transportControls.playFromMediaId(item.mediaId, null)
@@ -455,13 +456,13 @@ internal class MediaConnection(
         val s = session
         when {
             s != null -> s.playPause()
-            _status.value is Status.ControlsOnly -> startPlayer()
-            else -> browser?.let { Util.handlePlayPauseButtonAction(it) } ?: connect()
+            _status.value is Status.ControlsOnly -> { scope.logAsked(this, play = true); startPlayer() }
+            else -> browser?.let { scope.logAsked(this, play = Util.shouldShowPlayButton(it)); Util.handlePlayPauseButtonAction(it) } ?: connect()
         }
     }
 
     override fun pause() {
-        session?.pause() ?: browser?.pause()
+        session?.pause() ?: browser?.let { if (!Util.shouldShowPlayButton(it)) scope.logAsked(this, play = false); it.pause() }
     }
 
     override fun next() {

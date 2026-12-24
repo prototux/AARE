@@ -1,6 +1,7 @@
 package net.prototux.aare
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,7 @@ object DiagLog {
     private const val MAX_LINES = 2000
     /** The file is appended to, and cut back to [MAX_LINES] when it outgrows this. */
     private const val MAX_FILE_BYTES = 512 * 1024
+    private const val REPEAT_MS = 6 * 60 * 60_000L
 
     private val _lines = MutableStateFlow<List<String>>(emptyList())
     val lines: StateFlow<List<String>> = _lines
@@ -49,6 +51,21 @@ object DiagLog {
             if (all.size == MAX_LINES && f.length() > MAX_FILE_BYTES) f.writeText(all.joinToString("\n", postfix = "\n"))
             else f.appendText("$stamp  $line\n")
         }
+    }
+
+    private val repeated = HashMap<String, Pair<String, Long>>()
+
+    /**
+     * [add], but not the same [message] about the same [key] again within [REPEAT_MS]: for what
+     * comes over and over (another Bluetooth device in range, all day) and buries a drive's lines.
+     */
+    @Synchronized
+    fun addOnce(key: String, message: String) {
+        val now = SystemClock.elapsedRealtime()
+        val last = repeated[key]
+        if (last != null && last.first == message && now - last.second < REPEAT_MS) return
+        repeated[key] = message to now
+        add(message)
     }
 
     @Synchronized

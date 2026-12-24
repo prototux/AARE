@@ -49,6 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.prototux.aare.Settings
@@ -78,6 +79,8 @@ import net.prototux.aare.knob.BleKnob
 import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.media.PlayWatch
+import net.prototux.aare.media.phoneState
 import net.prototux.aare.media.samePicture
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
@@ -463,6 +466,7 @@ class CarSession(
             net.prototux.aare.notify.CarNotificationListener.removed = { key -> runtime.forget(key) }
             if (settings.resumeMedia) runtime.resumeMedia()
             startPlaybackStatus()
+            startPlayLog()
             phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
             if (settings.pauseWhileRecording) context.getSystemService(android.media.AudioManager::class.java)?.registerAudioRecordingCallback(recordings, main)
             if (settings.callsOnPhoneSpeaker) callSpeaker = CallSpeaker(context).also { it.start() }
@@ -710,8 +714,12 @@ class CarSession(
             }
         }
 
+        private var lastProjected: Boolean? = null
+
         override fun onVideoFocus(projected: Boolean) {
-            DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
+            // The car's answer is in the log already: only what changes.
+            if (projected != lastProjected) DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
+            lastProjected = projected
             main.post {
                 if (projected) logNextKeyFrame = true
                 // Nobody sees the picture while the car shows its own screen (its radio, the reversing
@@ -1890,6 +1898,18 @@ class CarSession(
         }
     }
 
+    /** The connection log's "music:" lines: what plays, and whether its sound is on its way to the car. */
+    private fun startPlayLog() {
+        val watch = PlayWatch(SystemClock::elapsedRealtime, { phoneState(context, it) })
+        scope.launch { media.playback.collect { watch.playback(it?.packageName, it?.playing == true, it?.playWanted == true) } }
+        scope.launch {
+            while (true) {
+                delay(1_000)
+                watch.sound(audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA]?.lastSoundMs)
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ teardown
 
     /** The session ended (main thread): work posted before that and run after must not start anything. */
@@ -1954,7 +1974,14 @@ class CarSession(
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         // A capture waiting for its restart still counts as feeding it.
         val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
+        val feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts
+        val playing = media.playback.value?.takeIf { it.playWanted }?.packageName
+        DiagLog.add("the car's session ends: " + when {
+            playing == null -> "nothing was playing"
+            feedingCar -> "$playing played in the car, pausing it"
+            else -> "$playing plays on, its sound didn't go through AARE"
+        })
+        pauseIfFeedingCar(media, feedingCar)
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)

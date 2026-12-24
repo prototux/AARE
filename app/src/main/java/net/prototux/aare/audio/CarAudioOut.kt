@@ -53,6 +53,10 @@ class CarAudioOut(
         val granted: Boolean
     }
 
+    /** When the source last gave sound rather than silence ([clock]); 0: not yet. */
+    @Volatile var lastSoundMs = 0L
+        private set
+
     @Volatile private var running = false
     private var thread: Thread? = null
     /** Length of one message's audio, in ms (Android Auto's chunk size, see [chunkBytes]). */
@@ -173,7 +177,7 @@ class CarAudioOut(
                 if (got < chunk) continue
                 noteAckMode()
                 val now = clock()
-                if (!isSilent(buf, 10, chunk)) lastSound = now
+                if (!isSilent(buf, 10, chunk)) { lastSound = now; lastSoundMs = now }
                 val ts = clockStartUs + frames * 1_000_000L / rate
                 frames += chunk / (2 * channels)
                 if (!playing && lastSound == now) {

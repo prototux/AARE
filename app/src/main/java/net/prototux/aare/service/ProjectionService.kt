@@ -692,6 +692,8 @@ class ProjectionService : Service() {
         if (kind.watchesBluetooth(peerKey, android.bluetooth.BluetoothAdapter::checkBluetoothAddress)) watchBluetooth(peerKey) else unwatchBluetooth()
         sessionHandshake = wirelessHandshake?.let { peerKey to it }
         val cert = certs.pick(settings.certificateIndex)
+        net.prototux.aare.car.AfterDrive.stop()
+        log("---------- AARE ${net.prototux.aare.BuildConfig.VERSION_NAME}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE} ----------")
         log("connecting ${transport.name} with certificate \"${cert.name}\"")
         acquireWakeLock()
         sessionInfo = SessionInfo(kind, peerKey, startedAt = SystemClock.elapsedRealtime(), certificateName = cert.name, lanOneShot = lanOneShot)
@@ -801,7 +803,9 @@ class ProjectionService : Service() {
                 }
             }
             pinRefusal?.let { log("head unit ${ProtocolTrace.peer(it.peerKey)} showed certificate SHA-256 ${it.fingerprint}") }
-            log("disconnected: $why")
+            val seconds = (SystemClock.elapsedRealtime() - sessionStart) / 1000
+            log("disconnected: $why (after ${seconds / 60} min ${seconds % 60} s)")
+            if (session.reachedHeadUnit) net.prototux.aare.car.AfterDrive.start(this@ProjectionService)
             _state.update { it.copy(connected = false, status = getString(R.string.notif_status_not_connected), video = "", lastError = why.takeIf { r -> "stopped" !in r && "ended" !in r },
                 // A later attempt that fails otherwise (USB retries every few seconds) keeps the Trust button.
                 pendingTrust = pinRefusal ?: it.pendingTrust) }
