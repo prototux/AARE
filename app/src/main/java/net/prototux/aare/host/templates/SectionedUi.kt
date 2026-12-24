@@ -59,7 +59,7 @@ import androidx.annotation.OptIn as AndroidXOptIn
 @AndroidXOptIn(markerClass = [ExperimentalCarApi::class])
 @Composable
 internal fun SectionedItemTemplateView(t: SectionedItemTemplate) {
-    TemplateScaffold(headerSpec(t.header), fabActions = t.actions) {
+    TemplateScaffold(headerSpec(headerOrNull { t.header }), fabActions = t.actions) {
         if (t.isLoading) {
             LoadingBox()
             return@TemplateScaffold

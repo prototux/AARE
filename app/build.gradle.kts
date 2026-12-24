@@ -16,11 +16,11 @@ android {
 
     defaultConfig {
         applicationId = "net.prototux.aare"
-        // Android 6. Newer features need newer Android: notification channels and foreground-
+        // Android 7. Newer features need newer Android: notification channels and foreground-
         // service start (8), car audio by screen capture and the modern Wi-Fi join (10), Shizuku
-        // capture (12); older phones fall back or go without. A one-time notice on Android 6 and 7
+        // capture (12); older phones fall back or go without. A one-time notice on Android 7
         // (MainActivity) lists what's limited there.
-        minSdk = 23
+        minSdk = 24
         targetSdk = 37
         // The released version, raised in the release commit (the release workflow checks that the
         // tag matches): F-Droid builds the tag and reads it from here. versionCode is
@@ -76,6 +76,10 @@ android {
         // a sideloaded app: no Play Store policy checks
         disable += setOf("ProtectedPermissions", "QueryAllPackagesPermission")
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        // CI's check on every pull request (-Paare.apiCheck): only calls the oldest supported
+        // Android doesn't have, which crash there and nowhere else. Everything else lint finds,
+        // missing translations included, waits for the release's own lint.
+        if (providers.gradleProperty("aare.apiCheck").isPresent) checkOnly += "NewApi"
     }
 }
 

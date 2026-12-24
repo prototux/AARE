@@ -23,6 +23,33 @@ class RedactTest {
     }
 
     @Test
+    fun theLogKeepsAUrlsServerAndOnlyHarmlessPaths() {
+        assertEquals("https://discord.com/***", Redact.logUrl("https://discord.com/api/webhooks/123/s3cret"))
+        assertEquals("https://api.telegram.org/***", Redact.logUrl("https://api.telegram.org/bot1:AbC/sendMessage?chat_id=5&text=hi"))
+        assertEquals("https://maker.ifttt.com/***", Redact.logUrl("https://maker.ifttt.com/trigger/gate/with/key/s3cret"))
+        assertEquals("https://ntfy.sh/***", Redact.logUrl("https://ntfy.sh/my-topic"))
+        assertEquals("https://***@ha.local/***", Redact.logUrl("https://jo:pw@ha.local/x"))
+        assertEquals("/***", Redact.logUrl("/local/s3cret"))
+        assertEquals("/***", Redact.logUrl("s3cret/open"))
+        assertEquals("/***", Redact.logUrl("s3cret?u=http://e.org/x"))
+        assertEquals("https://e.org?***", Redact.logUrl("https://e.org?k=1"))
+        assertEquals("https://ha.local/api/services/cover/toggle?***", Redact.logUrl("https://ha.local/api/services/cover/toggle?x=1"))
+        // What helps to find a mistake and tells nobody anything stays.
+        assertEquals("https://ha.local/", Redact.logUrl("https://ha.local/"))
+        assertEquals("/api/states/sensor.t", Redact.logUrl("/api/states/sensor.t"))
+        assertEquals("http://ha.local:8123/api/services/cover/toggle", Redact.logUrl("http://ha.local:8123/api/services/cover/toggle"))
+        assertEquals("https://ha.local/api/webhook/***", Redact.logUrl("https://ha.local/api/webhook/gate-123"))
+    }
+
+    @Test
+    fun aSecretPathIsMaskedInAnErrorMessageToo() {
+        val url = "https://discord.com/api/webhooks/123/s3cret?wait=1"
+        assertEquals("IOException: https://discord.com***", Redact.text("IOException: $url", listOfNotNull(Redact.secretPath(url))))
+        assertEquals(null, Redact.secretPath("https://ha.local/api/states/sensor.t"))
+        assertEquals(null, Redact.secretPath("https://ha.local"))
+    }
+
+    @Test
     fun knownSecretsAreMaskedInFreeText() {
         val msg = Redact.text("connect to broker failed: pw=hunter22 for jo", listOf("hunter22", "", "ab"))
         assertEquals("connect to broker failed: pw=*** for jo", msg)

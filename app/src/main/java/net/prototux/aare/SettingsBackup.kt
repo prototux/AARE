@@ -61,6 +61,9 @@ object SettingsBackup {
         "dashboard_layout_preview" to Type.BOOLEAN, // the layout switch previews each layout
         "dashboard_layout_button" to Type.BOOLEAN, // the rail's layout button
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
+        "dashboard_take_turns" to Type.BOOLEAN,
+        "dashboard_rotate_seconds" to Type.INT,
+        "clock_face" to Type.STRING,
         "dashboard_media_first" to Type.BOOLEAN, // before dashboard_cards, same
         "show_calendar" to Type.BOOLEAN, // before dashboard_cards, same
         "car_theme" to Type.STRING,
@@ -181,6 +184,7 @@ object SettingsBackup {
         "wireless_handshakes", // what worked with each car's adapter, by Bluetooth address
         "car_audio_full_volume_left", // recovery state for an interrupted capture
         "obd_adapter_address", // a Bluetooth device paired with this phone
+        "ble_knob_address", "ble_knob_name", // the same
         "obd_simulated", // debug builds only
         "developer_mode", // writes log files on this phone
         "developer_log_privacy", // the developer log's privacy filter: switched off by hand only, like developer_mode on

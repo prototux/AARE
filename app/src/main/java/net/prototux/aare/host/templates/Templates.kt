@@ -101,7 +101,7 @@ internal fun TemplateContent(template: Template) {
 @Composable
 private fun MediaPlaybackTemplateView(t: MediaPlaybackTemplate) {
     val host = LocalTemplateHost.current
-    TemplateScaffold(headerSpec(t.header)) {
+    TemplateScaffold(headerSpec(headerOrNull { t.header })) {
         Column(
             Modifier.fillMaxSize().padding(32.dp),
             verticalArrangement = Arrangement.Center,
