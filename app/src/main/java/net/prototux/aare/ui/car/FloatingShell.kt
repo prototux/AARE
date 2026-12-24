@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -77,9 +80,10 @@ internal val LocalMapRoom = staticCompositionLocalOf<MapRoom?> { null }
 /**
  * The cards over the map, each with its place, in dp from the screen's corner; and the [room] they and
  * the bar take. [scrolls]: they don't all fit, so they go on past the end of that room. [block]: they
- * lie in lines, one above the other, not in one row or column.
+ * lie in lines, one above the other, not in one row or column. [forAll]: they have a line to minimize them all
+ * together, a row above it ([FOR_ALL]).
  */
-internal data class FloatingPlan(val cards: List<Pair<String, DashRect>>, val room: MapRoom, val scrolls: Boolean = false, val block: Boolean = false)
+internal data class FloatingPlan(val cards: List<Pair<String, DashRect>>, val room: MapRoom, val scrolls: Boolean = false, val block: Boolean = false, val forAll: Boolean = false)
 
 private const val CARD_MIN_HEIGHT = 150f
 private const val CARD_MAX_HEIGHT = 330f
@@ -91,6 +95,8 @@ private const val STRIP_MIN_WIDTH = 200f
 private const val SCROLLED_STRIP_WIDTH = 250f
 /** What a narrow card has on both sides of a button together. */
 private const val NARROW_MARGINS = 20f
+/** What the line for all cards has above a row of them. At the side of a column there is room for it. */
+internal const val FOR_ALL = 16f
 /** A card lower than this has no room for its name over it. */
 private const val TITLED_MIN_HEIGHT = 200f
 /** The least of the map the cards leave free, across and down: a phone app's screen fits it (see launchedMapFits). */
@@ -98,7 +104,7 @@ private const val MAP_MIN = 340f
 /** The width of a video to its height. */
 private const val FILM = 16f / 9
 /** A row's height at most, under an app that leaves it more than the cards need. */
-private const val ROW_MOST = 340f
+private const val ROW_MOST = 300f
 /** The least of an open card in a block, where they share the width by two. */
 private const val BLOCK_CARD_WIDTH = 240f
 private const val BLOCK_CARD_HEIGHT = 140f
@@ -146,10 +152,10 @@ private fun lengths(ids: List<String>, room: Float, gap: Float, scrolled: Float,
  * With all of them minimized the map gets it: the column is a narrow one, the row a low one.
  *
  * One with a [picture] comes before them, in a column a little wider for it. It keeps its shape and
- * can't be minimized. [rowHeight]: of the cards in a row.
+ * can't be minimized. [rowHeight]: of the cards in a row. [forAll]: with a line to minimize them all together.
  */
 internal fun floatingPlan(cards: List<String>, w: Float, h: Float, bar: Float, gap: Float, row: Boolean, small: Set<String> = emptySet(), touch: Float = 76f,
-    picture: PictureCard? = null, rowHeight: Float = ROW_HEIGHT): FloatingPlan {
+    picture: PictureCard? = null, rowHeight: Float = ROW_HEIGHT, forAll: Boolean = false): FloatingPlan {
     val bare = FloatingPlan(emptyList(), MapRoom(0.dp, bar.dp))
     val ids = if (picture == null) cards else listOf(picture.id) + cards
     if (ids.isEmpty()) return bare
@@ -168,9 +174,11 @@ internal fun floatingPlan(cards: List<String>, w: Float, h: Float, bar: Float, g
             weight = { if (strip(it) || it == picture?.id) 0f else if (it == DashCard.MEDIA.id) 1.2f else 1f })
         var top = gap
         val cards = ids.zip(heights) { id, length -> (id to DashRect(w - gap - across, top, across, length)).also { top += length + gap } }
-        return FloatingPlan(cards, bare.room.copy(right = (across + gap).dp), scrolls)
+        return FloatingPlan(cards, bare.room.copy(right = (across + gap).dp), scrolls, forAll = forAll)
     }
     if (h - bar - rowHeight - gap < MAP_MIN || w - 2 * gap < STRIP_MIN_WIDTH) return bare
+    // Rather no line than no cards.
+    val above = if (forAll && h - bar - rowHeight - gap - FOR_ALL >= MAP_MIN) FOR_ALL else 0f
     fun tile(id: String) = !folded && id in small
     val height = if (folded) touch else rowHeight
     val (widths, scrolls) = lengths(ids, w - 2 * gap, gap, if (folded) SCROLLED_STRIP_WIDTH else ROW_CARD_MIN_WIDTH, w,
@@ -178,7 +186,7 @@ internal fun floatingPlan(cards: List<String>, w: Float, h: Float, bar: Float, g
         weight = { if (tile(it) || it == picture?.id) 0f else 1f })
     var left = gap
     val cards = ids.zip(widths) { id, length -> (id to DashRect(left, h - bar - height, length, height)).also { left += length + gap } }
-    return FloatingPlan(cards, bare.room.copy(bottom = (bar + height + gap).dp), scrolls)
+    return FloatingPlan(cards, bare.room.copy(bottom = (bar + height + gap + above).dp), scrolls, forAll = above > 0f)
 }
 
 /**
@@ -243,22 +251,24 @@ internal fun FloatingShell(
     val glass = rememberGlass()
     val dimens = LocalCarDimens.current
     val gap = dimens.gutter
-    val bar = railSize(dimens, state.compactRail) + gap * 2
+    val bar = railSize(dimens, state.compactRail, low = LocalCarTheme.current.onePane) + gap * 2
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier).rotaryWrap()) {
             val area = DpSize(maxWidth, maxHeight)
             ContentArea(state, actions,
                 appContent = { app, m ->
                     if (app.kind != CarAppKind.STANDALONE || state.secondaryAppId != null) appContent(app, m.padding(bottom = bar))
-                    else if (app.isNavigation) BehindGlass(glass, MapRoom(0.dp, bar), app, m) { appContent(app, Modifier.fillMaxSize()) }
+                    else if (app.isNavigation) BehindGlass(glass, MapRoom(0.dp, bar), cards = false, app, m) { appContent(app, Modifier.fillMaxSize()) }
                     else FloatingApp(app, state, actions, appContent, navMap, appOnCard, glass, bar, m)
                 },
                 navMap, Modifier.fillMaxSize(), pageBottom = bar,
                 home = { m -> FloatingHome(state, actions, navMap, appOnCard, glass, bar, m) })
             CompositionLocalProvider(LocalGlass provides glass) {
-                val covered = if (!glass.shown) 0.dp else if (glass.room.right > 0.dp) glass.room.right else if (glass.room.bottom > bar) maxWidth else 0.dp
+                // Over cards it would only dull what lies on them: their own pane has done it ([CardsOnGlass]).
+                val out = gliding(if (glass.shown && (glass.room.right > 0.dp || glass.room.bottom > bar)) 0f else MELT_OUT.value)
+                val melt = if (glass.shown || state.isPage(state.screen)) Melt(side = false, out = out) else null
                 Box(Modifier.align(Alignment.BottomCenter).padding(gap).fillMaxWidth().blocksTouch()
-                    .pane(bar = true, melts = if (glass.shown || state.isPage(state.screen)) Melts.TOP else null, covered = gliding(covered.value)).glass(RoundedCornerShape(dimens.cardRadius), bar = true)) {
+                    .pane(bar = true, melt).glass(RoundedCornerShape(dimens.cardRadius), bar = true)) {
                     Rail(state, actions, horizontal = true, area)
                 }
             }
@@ -271,13 +281,13 @@ internal fun FloatingShell(
 
 /**
  * [content], the map of [app] or none, under the glass: what floats over it shows it blurred, and
- * takes [room] from it. A launched app's screen ends where the cards and the bar begin, and only
+ * takes [room] from it: [cards], or the bar alone. A launched app's screen ends where the cards and the bar begin, and only
  * seems to run on under them ([glassSource]). Told of the room instead, as a phone tells of its
  * bars, Waze moves its buttons, but leaves its search box at the bottom and, on a route, the car's own
  * place in the middle of the whole screen: under a card.
  */
 @Composable
-private fun BehindGlass(glass: Glass, room: MapRoom, app: CarAppEntry?, modifier: Modifier, content: @Composable () -> Unit) {
+private fun BehindGlass(glass: Glass, room: MapRoom, cards: Boolean, app: CarAppEntry?, modifier: Modifier, content: @Composable () -> Unit) {
     val owner = Glass.Owner()
     val launched = app?.kind == CarAppKind.STANDALONE
     DisposableEffect(glass, owner, launched, app == null, room) { glass.show(owner, readable = launched || app == null, room); onDispose { glass.hide(owner) } }
@@ -286,8 +296,19 @@ private fun BehindGlass(glass: Glass, room: MapRoom, app: CarAppEntry?, modifier
     // whole screen part of its own margin goes on under that: Waze draws a blank bar there on a route.
     val below = if (launched) room.bottom - LocalCarDimens.current.gutter - (if (beside == 0.dp) EDGE_MARGIN - CONTROLS_GAP else 0.dp) else 0.dp
     CompositionLocalProvider(LocalMapRoom provides room) {
-        Box(modifier.glassSource(glass, beside, below).padding(end = beside, bottom = below)) { content() }
+        Box(modifier.glassSource(glass, slowToShrink(beside), slowToShrink(below), cards = cards).padding(end = beside, bottom = below)) { content() }
     }
+}
+
+/**
+ * [length], but a shorter one only when the cards are in place. When they fold, an app's screen grows at once, and is black
+ * there until the app has drawn it, Waze 100 to 250 ms later: for that time the glass goes on over it.
+ */
+@Composable
+private fun slowToShrink(length: Dp): Dp {
+    var shown by remember { mutableStateOf(length) }
+    LaunchedEffect(length) { if (length < shown) delay(GLIDE_MS); shown = length }
+    return maxOf(shown, length)
 }
 
 /**
@@ -322,7 +343,7 @@ private fun FloatingApp(
         val owner = Glass.Owner()
         DisposableEffect(glass, owner, plan.room) { glass.show(owner, readable = true, plan.room); onDispose { glass.hide(owner) } }
     }
-    Box(Modifier.fillMaxSize().then(if (shares) Modifier.glassSource(glass, beside, below, reflected = true) else Modifier).padding(end = beside, bottom = below)) {
+    Box(Modifier.fillMaxSize().then(if (shares) Modifier.glassSource(glass, beside, below, other = true) else Modifier).padding(end = beside, bottom = below)) {
         appContent(app, Modifier.fillMaxSize())
     }
     if (shares) CompositionLocalProvider(LocalGlass provides glass, LocalDashFit provides true) {
@@ -395,11 +416,13 @@ private fun FloatingHome(
 ) = BoxWithConstraints(modifier) {
     val gap = LocalCarDimens.current.gutter
     val app = state.sharingApp
-    val plan = floatingPlan(dashboardCards(state), maxWidth.value, maxHeight.value, bar.value, gap.value, state.layout == CarLayout.FLOATING_ROW,
-        state.minimizedCards, LocalCarDimens.current.touchTarget.value, app?.let { PictureCard(APP_CARD, FILM, pictureInset()) })
+    val ids = dashboardCards(state)
+    // One card alone has its own line.
+    val plan = floatingPlan(ids, maxWidth.value, maxHeight.value, bar.value, gap.value, state.layout == CarLayout.FLOATING_ROW,
+        state.minimizedCards, LocalCarDimens.current.touchTarget.value, app?.let { PictureCard(APP_CARD, FILM, pictureInset()) }, forAll = ids.size > 1)
     val nav = state.app(state.activeNavAppId)
     val map = nav?.takeIf { navShowsMap(state, it, maxWidth, maxHeight) }
-    BehindGlass(glass, plan.room, map, Modifier.fillMaxSize()) {
+    BehindGlass(glass, plan.room, cards = plan.cards.isNotEmpty(), map, Modifier.fillMaxSize()) {
         if (map != null) navMap(map, Modifier.fillMaxSize()) else {
             Box(Modifier.fillMaxSize().carBackdrop())
             Wallpaper(state, Modifier.fillMaxSize())
@@ -408,46 +431,97 @@ private fun FloatingHome(
     // Text on the glass fits its card, whatever size the screen gives it.
     CompositionLocalProvider(LocalGlass provides glass, LocalDashFit provides true) {
         // No map to show: the directions, or where to pick a navigation app, on a card in the free part.
-        if (map == null) Box(Modifier.fillMaxSize().padding(start = gap, top = gap, end = plan.room.right + gap, bottom = plan.room.bottom).pane()) { NavCard(state, actions, navMap, Modifier.fillMaxSize()) }
-        CardsOnGlass(state, actions, navMap, plan, bar) { m ->
+        // Then the one pane is one for all of the screen: one for each of the two met in a line.
+        val whole = map == null && LocalCarTheme.current.onePane
+        if (map == null) Box(if (whole) Modifier.fillMaxSize().pane(under = bar) else Modifier) {
+            NavCard(state, actions, navMap, Modifier.fillMaxSize().padding(start = gap, top = gap, end = plan.room.right + gap, bottom = plan.room.bottom))
+        }
+        CardsOnGlass(state, actions, navMap, plan, bar, pane = !whole) { m ->
             if (app != null) PictureOnCard(app.label, m, onOpen = { actions.openApp(app) }, onClose = actions::closeSharingApp) { appOnCard(app, it) }
         }
     }
 }
 
-/** The cards of [plan], and the glass under them where that is one pane. [picture] draws the one with a [PictureCard]. */
+/** The pane under a column of cards: what is sharp of the map is gone where their text and pictures begin. */
+private val COLUMN_MELT = Melt(side = true, into = 20.dp, slowly = 150.dp)
+/** Under a row, whose cards begin further from its edge. */
+private val ROW_MELT = Melt(side = false, into = 36.dp, slowly = 130.dp)
+/** Under another app, which has turned dark by there ([glassSource]). */
+private val APP_MELT = Melt(side = false, slowly = 80.dp)
+
+/** The cards of [plan], and, with a [pane], the glass under them where that is one. [picture] draws the one with a [PictureCard]. */
 @Composable
-private fun BoxScope.CardsOnGlass(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, bar: Dp, picture: @Composable (Modifier) -> Unit) {
+private fun BoxScope.CardsOnGlass(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, bar: Dp, pane: Boolean = true, picture: @Composable (Modifier) -> Unit) {
     // In a column on the right or above the bar: which way a card folds.
     val row = plan.room.right == 0.dp
     // The cards' whole part of the screen, and on under the bar: it stays while they scroll over it.
-    if (plan.cards.isNotEmpty()) Box(if (row) Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(gliding(plan.room.bottom.value)).pane(melts = Melts.TOP, under = bar)
-        else Modifier.align(Alignment.TopEnd).width(gliding(plan.room.right.value)).fillMaxHeight().pane(melts = Melts.SIDE, under = bar))
+    if (pane && plan.cards.isNotEmpty()) {
+        if (row) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(gliding(plan.room.bottom.value)).pane(melt = if (plan.forAll) ROW_MELT else APP_MELT, under = bar))
+        else {
+            Box(Modifier.align(Alignment.TopEnd).width(gliding(plan.room.right.value)).fillMaxHeight().pane(melt = COLUMN_MELT, under = bar))
+            // The bar's, all the way, but under the cards: at its end they have the same colors.
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bar).pane(bar = true, melt = Melt(side = false)))
+        }
+    }
     if (plan.block) BlockOfCards(state, actions, navMap, plan, picture)
-    else FloatingCards(state, actions, navMap, plan, row, picture, Modifier.align(if (row) Alignment.BottomStart else Alignment.TopEnd).padding(bottom = bar))
+    else {
+        val ids = plan.foldable
+        val all = state.minimizedCards.containsAll(ids)
+        fun foldAll() = actions.setMinimizedCards(if (all) broughtBack(ids, state.minimizedCards, state.minimizedBefore) else state.minimizedCards + ids)
+        val cards = Modifier.align(if (row) Alignment.BottomStart else Alignment.TopEnd).padding(bottom = bar)
+        // Down over a row or sideways over a column they all go: a card by itself doesn't get smaller that way.
+        FloatingCards(state, actions, navMap, plan, row, picture, if (plan.forAll) cards.swipesAway(row, expand = all, ::foldAll) else cards)
+        if (plan.forAll) {
+            val gap = LocalCarDimens.current.gutter
+            // Its middle: above the row, or a little within the pane's edge, where cards are apart in the gap before them.
+            if (row) AllCardsLine(true, all, Modifier.align(Alignment.BottomCenter).padding(bottom = gliding(plan.room.bottom.value - gap.value - FOR_ALL / 2 - 24f)), ::foldAll)
+            else Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(end = gliding(plan.room.right.value - (if (gap > 0.dp) gap.value / 2 else 7f) - 24f), bottom = bar), contentAlignment = Alignment.Center) {
+                AllCardsLine(false, all, Modifier, ::foldAll)
+            }
+        }
+    }
 }
+
+/** The cards of this plan that can be minimized: all but an app's picture, or the map's. */
+private val FloatingPlan.foldable: List<String> get() = cards.map { it.first }.filter { it != APP_CARD && it != DashCard.MAP.id }
 
 /** The cards of a [FloatingPlan.block], each in its place, which it glides to when others fold or open. */
 @Composable
 private fun BlockOfCards(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, plan: FloatingPlan, picture: @Composable (Modifier) -> Unit) {
     for ((id, rect) in plan.cards) key(id) {
         val (left, top) = gliding(rect.left) to gliding(rect.top)
-        FloatingCard(id, rect, state, actions, navMap, row = true, picture, Modifier.padding(start = left, top = top).size(gliding(rect.width), gliding(rect.height)))
+        FloatingCard(id, rect, state, actions, navMap, row = true, narrows = false, picture, Modifier.padding(start = left, top = top).size(gliding(rect.width), gliding(rect.height)))
     }
 }
 
-/** Card [id], open or minimized, or the one with a [picture]. [row]: it folds down, towards the bar, not to the side. [onOpened]: a minimized one was opened. */
+/** How a card is laid out: open or [folded], and for which size. */
+private data class CardForm(val folded: Boolean, val width: Dp, val height: Dp) {
+    /** Another size of the same: most of it stays in its place. Minimized, a card is a strip or a narrow one, with nothing in the same place in both. */
+    fun isLike(other: CardForm) = folded == other.folded && (!folded || width > height == other.width > other.height)
+}
+
+/**
+ * Card [id], open or minimized, or the one with a [picture]. [row]: it stands above the bar, not in a column. [narrows]: minimized, it gets narrow, not
+ * low. [swipes]: a swipe towards the screen's edge folds it by itself. [onOpened]: a minimized one was opened.
+ *
+ * Its glass glides to a new size. What is on it is laid out for that size at once, and fades in over how it was, both
+ * cut off by the glass: laid out again for every size in between, the text wrapped and shrank and the parts jumped on the way.
+ */
 @Composable
-private fun FloatingCard(id: String, rect: DashRect, state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, row: Boolean,
-    picture: @Composable (Modifier) -> Unit, modifier: Modifier, onOpened: () -> Unit = {}) {
+private fun FloatingCard(id: String, rect: DashRect, state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, row: Boolean, narrows: Boolean,
+    picture: @Composable (Modifier) -> Unit, modifier: Modifier, swipes: Boolean = true, onOpened: () -> Unit = {}) {
     if (id == APP_CARD || id == DashCard.MAP.id) { Box(modifier.blocksTouch()) { picture(Modifier.fillMaxSize()) }; return }
     val small = id in state.minimizedCards
     fun fold() { actions.setCardMinimized(id, !small); if (small) onOpened() }
-    Box(modifier.blocksTouch().swipesAway(row, expand = small, ::fold)) {
-        AnimatedContent(small, Modifier.fillMaxSize(), transitionSpec = { fadeThrough() }, label = "fold") { folded ->
-            if (folded) MinimizedCard(id, state, actions, row, Modifier.fillMaxSize(), ::fold)
-            else CompositionLocalProvider(LocalCardControl provides cardControl(id, state.minimizeButton, row, rect.height, ::fold)) {
-                DashSlot(id, primaryMap = false, state, actions, navMap, Modifier.fillMaxSize(), compact = false)
+    Box(modifier.blocksTouch().then(if (swipes) Modifier.swipesAway(row, expand = small, ::fold) else Modifier).glass(RoundedCornerShape(LocalCarDimens.current.cardRadius))) {
+        AnimatedContent(CardForm(small, rect.width.dp, rect.height.dp), Modifier.fillMaxSize(),
+            transitionSpec = { if (targetState.isLike(initialState)) reshaped() else fadeThrough() }, label = "fold") { form ->
+            val size = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(form.width, form.height)
+            CompositionLocalProvider(LocalOnCardGlass provides true) {
+                if (form.folded) MinimizedCard(id, state, actions, row, narrows, size, ::fold)
+                else CompositionLocalProvider(LocalCardControl provides cardControl(id, state.minimizeButton, row, narrows, form.height.value, ::fold)) {
+                    DashSlot(id, primaryMap = false, state, actions, navMap, size, compact = false)
+                }
             }
         }
     }
@@ -477,17 +551,21 @@ private fun FloatingCards(state: CarUiState, actions: CarActions, navMap: @Compo
         if (state.call == null || phone < 0 || DashCard.PHONE.id in state.minimizedCards) return@LaunchedEffect
         if (list.layoutInfo.visibleItemsInfo.none { it.index == phone }) list.animateScrollToItem(phone) else list.bringIntoSight(DashCard.PHONE.id)
     }
-    val cards = if (LocalCarTheme.current.onePane && plan.scrolls) modifier.fadesOut(list, row) else modifier
+    // To scroll to more of them, or with all in sight to pass on which one is open.
+    val swiped = modifier.passesOn(row, enabled = !plan.scrolls) { back -> passedOn(plan.foldable, state.minimizedCards, back)?.let(actions::setMinimizedCards) }
+    val cards = if (LocalCarTheme.current.onePane && plan.scrolls) swiped.fadesOut(list, row) else swiped
+    // It comes to rest with a whole card first, not one cut off.
+    val rests = rememberSnapFlingBehavior(list, SnapPosition.Start)
     val card: @Composable (String, DashRect, Modifier) -> Unit = { id, rect, modifier ->
         val length = gliding(if (row) rect.width else rect.height)
-        FloatingCard(id, rect, state, actions, navMap, row, picture, modifier.size(if (row) length else across, if (row) across else length)) { opened = id }
+        FloatingCard(id, rect, state, actions, navMap, row, narrows = row, picture, modifier.size(if (row) length else across, if (row) across else length), swipes = !plan.forAll) { opened = id }
     }
     // A knob brings some of the next card into sight too: only what is there can take its focus.
     CompositionLocalProvider(LocalBringIntoViewSpec provides PeekingAhead) {
         val apart = Arrangement.spacedBy(gap)
-        if (row) LazyRow(cards, list, PaddingValues(horizontal = gap), horizontalArrangement = apart, userScrollEnabled = plan.scrolls, overscrollEffect = null) {
+        if (row) LazyRow(cards, list, PaddingValues(horizontal = gap), horizontalArrangement = apart, flingBehavior = rests, userScrollEnabled = plan.scrolls, overscrollEffect = null) {
             items(plan.cards, { it.first }) { (id, rect) -> card(id, rect, Modifier.animateItem(COMES, null, null)) }
-        } else LazyColumn(cards, list, PaddingValues(start = gap, top = gap, end = gap), verticalArrangement = apart, userScrollEnabled = plan.scrolls, overscrollEffect = null) {
+        } else LazyColumn(cards, list, PaddingValues(start = gap, top = gap, end = gap), verticalArrangement = apart, flingBehavior = rests, userScrollEnabled = plan.scrolls, overscrollEffect = null) {
             items(plan.cards, { it.first }) { (id, rect) -> card(id, rect, Modifier.animateItem(COMES, null, null)) }
         }
     }
@@ -520,8 +598,8 @@ private object PeekingAhead : BringIntoViewSpec {
 
 /** What card [id] is minimized with. */
 @Composable
-private fun cardControl(id: String, button: MinimizeButton, row: Boolean, height: Float, minimize: () -> Unit): CardControl =
-    CardControl(if (button == MinimizeButton.TITLE && height < TITLED_MIN_HEIGHT) MinimizeButton.CORNER else button, cardName(id), row, makesRoom = id in DETAILED_CARDS, minimize)
+private fun cardControl(id: String, button: MinimizeButton, row: Boolean, narrows: Boolean, height: Float, minimize: () -> Unit): CardControl =
+    CardControl(if (button == MinimizeButton.TITLE && height < TITLED_MIN_HEIGHT) MinimizeButton.CORNER else button, cardName(id), row, narrows, makesRoom = id in DETAILED_CARDS, minimize)
 
 /** [length], getting there in a moment when it changes: a card folding and the others taking its room. */
 @Composable

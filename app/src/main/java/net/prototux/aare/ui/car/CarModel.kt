@@ -245,6 +245,8 @@ class CarUiState {
     var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
     /** The cards over the map that are minimized, by id, and the button they have for it. */
     var minimizedCards by mutableStateOf<Set<String>>(emptySet())
+    /** Those that were before that last changed: with all of them minimized, what to go back to. */
+    var minimizedBefore by mutableStateOf<Set<String>>(emptySet())
     var minimizeButton by mutableStateOf(MinimizeButton.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
@@ -391,6 +393,8 @@ interface CarActions {
     fun switchDashLayout(layoutId: String?) {}
     /** Folds card [id] over the map to its small form, or back. */
     fun setCardMinimized(id: String, minimized: Boolean) {}
+    /** The cards over the map that are minimized from now on. */
+    fun setMinimizedCards(ids: Set<String>) {}
     /** Phone apps share the screen with the map and the cards ([CarUiState.sharesScreen]), or have it to themselves. */
     fun setSharesScreen(on: Boolean) {}
     /** Ends the app on the card over the map. */

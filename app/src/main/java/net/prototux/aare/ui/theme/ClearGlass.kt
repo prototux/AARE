@@ -24,6 +24,9 @@ data class ClearGlass(
     /** The brightness (0..1) that [luma] (0..1) comes out with. The shader's own copy: [SHADER]. */
     private fun dimmed(luma: Float) = luma * (curve.first + luma * (curve.second + luma * curve.third))
 
+    /** It dims the map, for light text on it. */
+    val dims: Boolean get() = curve != Triple(1f, 0f, 0f)
+
     /** What [map] looks like through the glass: what the shader and the tint over it draw, for the contrast checks. */
     fun through(map: Color): Color {
         val luma = map.red * 0.2126f + map.green * 0.7152f + map.blue * 0.0722f
@@ -33,6 +36,24 @@ data class ClearGlass(
     }
 
     companion object {
+        /** The lightest that a map is where glass that [dims] it sets in little by little, under text already. A night map is no lighter as it is. */
+        const val SETTING_IN = 0.32f
+
+        /** What [map] looks like there: the shader's own copy is [SETTING_IN_SHADER]. */
+        fun settingIn(map: Color): Color {
+            val k = (SETTING_IN / maxOf(map.red, map.green, map.blue, 0.001f)).coerceAtMost(1f)
+            return Color(map.red * k, map.green * k, map.blue * k)
+        }
+
+        /** [settingIn], for a `RuntimeShader` (Android 13 and later). */
+        const val SETTING_IN_SHADER = """
+            uniform shader map;
+            half4 main(float2 at) {
+                float3 c = map.eval(at).rgb;
+                return half4(half3(c * min(1.0, $SETTING_IN / max(max(c.r, c.g), max(c.b, 0.001)))), 1.0);
+            }
+        """
+
         /** [through] without the tint, for a `RuntimeShader` (Android 13 and later). */
         const val SHADER = """
             uniform shader map;

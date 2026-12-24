@@ -68,7 +68,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -131,6 +134,7 @@ import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarDimens
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.LocalFlowOrigin
 import net.prototux.aare.ui.theme.LocalFlowTime
 import net.prototux.aare.ui.theme.SegmentFont
 import net.prototux.aare.ui.theme.appIconFilter
@@ -156,9 +160,13 @@ fun CarShell(
     modifier: Modifier = Modifier,
     /** The picture of a launched phone app on a card, only to look at ([CarUiState.sharesScreen]). */
     appOnCard: @Composable (CarAppEntry, Modifier) -> Unit = { _, _ -> },
-) = CompositionLocalProvider(LocalFlowTime provides rememberFlowTime(moving = !state.drivingRestricted && state.onCarScreen)) {
+) {
+    val origin = remember { mutableStateOf(Offset.Zero) }
     // Nothing moves by itself while driving, a theme's colors neither.
-    LayoutShell(state, actions, appContent, navMap, appOnCard, overlay, modifier)
+    val time = rememberFlowTime(moving = !state.drivingRestricted && state.onCarScreen)
+    CompositionLocalProvider(LocalFlowTime provides time, LocalFlowOrigin provides origin) {
+        LayoutShell(state, actions, appContent, navMap, appOnCard, overlay, modifier.onGloballyPositioned { origin.value = it.positionInRoot() })
+    }
 }
 
 /** The shell of the layout chosen. */
@@ -209,7 +217,7 @@ private fun LayoutShell(
             }
             OverMap { DashLayoutPicker(state, actions) }
             val hidden = state.barTucked || railHiddenForLayout(state.layoutHidesRail, CarFocusVisibility.touchscreen, CarFocusVisibility.rotary)
-            val rail = if (hidden) 0.dp else railSize(LocalCarDimens.current, state.compactRail)
+            val rail = if (hidden) 0.dp else railSize(LocalCarDimens.current, state.compactRail, low = (portrait || state.railBottom) && LocalCarTheme.current.onePane)
             CompositionLocalProvider(LocalBarRoom provides barRoom(rail, bottom = portrait || state.railBottom, onRight = state.railOnRight)) {
                 overlay(Modifier.align(Alignment.BottomCenter))
             }
@@ -395,8 +403,10 @@ internal fun Modifier.onTouched(onTouch: () -> Unit): Modifier = pointerInput(Un
  */
 @Composable
 internal fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
-    // The "dark bar" setting: night colors for the rail even when the rest is in day colors.
-    if (state.darkBar && !state.night) {
+    // The "dark bar" setting: night colors for the rail even when the rest is in day colors. A theme as dark by
+    // day has them: its own backdrop again would only be a band across the glass, or the page, it goes on from.
+    val theme = LocalCarTheme.current
+    if (state.darkBar && !state.night && theme.day != theme.night) {
         // carBackdrop: a glass theme's rail is transparent, over its night backdrop here, not the day one.
         CarTheme(night = true) { Box(Modifier.carBackdrop()) { RailContent(state, actions, horizontal, area) } }
     } else {
@@ -404,8 +414,15 @@ internal fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, a
     }
 }
 
-/** How wide the rail is, or how high along the bottom. */
-internal fun railSize(d: CarDimens, compact: Boolean): Dp = if (compact) minOf(d.railWidth, d.touchTarget + 4.dp) else d.railWidth
+/**
+ * How wide the rail is, or how high along the bottom. [low]: along the bottom as one piece with the cards, where nothing
+ * around its buttons needs any room. They are lower than a full touch target then, but as wide, at the screen's very end.
+ */
+internal fun railSize(d: CarDimens, compact: Boolean, low: Boolean = false): Dp = when {
+    low -> d.railWidth * if (compact) 7 / 12f else 2 / 3f
+    compact -> minOf(d.railWidth, d.touchTarget + 4.dp)
+    else -> d.railWidth
+}
 
 /** What a side rail has room for besides the clock, bell, menu and mic, from [sideRailFit]. */
 internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val settings: Boolean, val phone: Boolean = true)
@@ -454,11 +471,12 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     // room. The touch target never shrinks: 76 dp is the car-safety floor (glance and tap while
     // driving), so only what is drawn inside it, the gaps and the rail's margin around it get smaller.
     val compact = state.compactRail
-    val scale = if (compact) 0.78f else 1f
+    val low = horizontal && LocalCarTheme.current.onePane
+    val scale = (if (compact) 0.78f else 1f) * if (low) (if (compact) 0.94f else 0.84f) else 1f
     val touch = d.touchTarget
     val iconSize = d.iconSize * scale
     val logoSize = 48.dp * scale
-    val railSize = railSize(d, compact)
+    val railSize = railSize(d, compact, low)
     val outerPadding = if (compact) 10.dp else 16.dp
     val appSpacing = if (compact) 6.dp else 8.dp
     val appGap = (state.railSpacing ?: railGapDp(compact, horizontal)).dp
@@ -920,6 +938,9 @@ internal val LocalDashEditing = staticCompositionLocalOf { false }
  */
 internal val LocalDashFit = staticCompositionLocalOf { false }
 
+/** The card here lies on glass of its own size already: it draws none itself (see FloatingCard). */
+internal val LocalOnCardGlass = staticCompositionLocalOf { false }
+
 /**
  * A card with nothing to show now (no event, no notification): in the layout editor, so it can be
  * moved; and on a saved layout where every card is empty, so the dashboard isn't blank.
@@ -1005,7 +1026,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                 .rotaryArea()
                 .clip(shape)
                 .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
-                .let { if (glass) it.glass(shape) else it.background(own ?: MaterialTheme.colorScheme.surfaceContainer) }
+                .let { if (glass && LocalOnCardGlass.current) it else if (glass) it.glass(shape) else it.background(own ?: MaterialTheme.colorScheme.surfaceContainer) }
                 .let { if (border > 0.dp && ownBorder == null && !glass) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
                 .carClickable(shape, card = true, onClick = onClick)
                 .drawWithContent {

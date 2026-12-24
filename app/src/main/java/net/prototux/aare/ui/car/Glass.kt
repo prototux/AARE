@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.CompositingStrategy as LayerStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -54,6 +55,7 @@ import net.prototux.aare.ui.theme.CardGradient
 import net.prototux.aare.ui.theme.ClearGlass
 import net.prototux.aare.ui.theme.GlassLook
 import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.LocalFlowOrigin
 import net.prototux.aare.ui.theme.LocalFlowTime
 import net.prototux.aare.ui.theme.glassLook
 import net.prototux.aare.ui.theme.onePane
@@ -70,10 +72,12 @@ import kotlin.math.round
  * cards over it are tinted glass without the blur.
  *
  * The blur is the costly part, and the map moves all the time. So there is one for all the cards, of a
- * picture [GLASS_SCALE] times smaller each way: the [map], [frosted], and that as clear glass colors it
- * ([colored]). Drawn large again it looks the same, a blur having no detail to lose.
+ * picture [GLASS_SCALE] times smaller each way: the [map], [frosted]. Where the glass of cards sets in, the map isn't
+ * blurred at once: a [soft] picture of it, a little blurred, turns into that one. Both together are what is [behind], also as clear glass
+ * colors it ([colored]), or first only no lighter than text on it allows ([settingIn]). Drawn large again it looks the same, a blur having no detail to lose.
  */
-internal class Glass(internal val map: GraphicsLayer, internal val frosted: GraphicsLayer, internal val colored: GraphicsLayer) {
+internal class Glass(internal val map: GraphicsLayer, internal val soft: GraphicsLayer, internal val frosted: GraphicsLayer, internal val behind: GraphicsLayer,
+    internal val colored: GraphicsLayer, internal val settingIn: GraphicsLayer) {
     var origin by mutableStateOf(Offset.Zero)
     private var owner by mutableStateOf<Owner?>(null)
     /** Something is behind the glass now: a map, not an app's page. */
@@ -103,8 +107,8 @@ internal val LocalGlass = staticCompositionLocalOf<Glass?> { null }
 
 @Composable
 internal fun rememberGlass(): Glass {
-    val (map, frosted, colored) = List(3) { rememberGraphicsLayer() }
-    return remember { Glass(map, frosted, colored) }
+    val layers = List(6) { rememberGraphicsLayer() }
+    return remember { Glass(layers[0], layers[1], layers[2], layers[3], layers[4], layers[5]) }
 }
 
 /**
@@ -116,62 +120,138 @@ internal fun rememberGlass(): Glass {
  * run on under them. Only that much of it, as a launched app keeps its buttons out of its margin: a
  * mirror image of the whole showed them in the gaps, like buttons hidden under the cards.
  *
- * Any other app has no such margin: a player's line along its edge would be drawn out to a broad band.
- * That one is [reflected] as it is.
+ * Any [other] app has no such margin. Its buttons, mirrored, were ghosts of themselves right under them; so of
+ * that one it is the very edge alone that goes on, and turns into the theme's own dark over [MELT_OUT]: a
+ * player's line along the edge would else be drawn out to a broad band.
+ *
+ * Under [cards] on the one pane it gets out of focus little by little, over [FOCUS]; under the bar alone at once.
  */
 @Composable
-internal fun Modifier.glassSource(glass: Glass, beside: Dp, below: Dp, reflected: Boolean = false): Modifier {
+internal fun Modifier.glassSource(glass: Glass, beside: Dp, below: Dp, other: Boolean = false, cards: Boolean = true): Modifier {
     val clear = glassLook()?.clear
+    val dark = backdropColor()
+    val slowly = cards && !other && LocalCarTheme.current.onePane
     val radius = with(LocalDensity.current) { (if (clear != null) CLEAR_BLUR else GLASS_BLUR).toPx() } / GLASS_SCALE
     val blur = remember(radius) { blurEffect(radius) }
+    val little = with(LocalDensity.current) { SOFT_BLUR.toPx() } / BEHIND_SCALE
+    val softly = remember(little) { blurEffect(little) }
     val color = remember(clear) { if (clear != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) colorEffect(clear) else null }
+    val settingIn = remember(color != null) { if (color != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) settingInEffect() else null }
     return onGloballyPositioned { glass.origin = it.positionInRoot() }.graphicsLayer { }.drawWithContent {
         // Over the picture's last row, which may be half a pixel.
         val right = if (beside > 0.dp) floor(size.width - beside.toPx()) - 1f else size.width
         val bottom = if (below > 0.dp) floor(size.height - below.toPx()) - 1f else size.height
-        val (acrossBy, downBy) = if (reflected) 1f to 1f else size.width / STRIP_SOURCE.toPx() to size.height / STRIP_SOURCE.toPx()
+        val source = (if (other) EDGE_SOURCE else STRIP_SOURCE).toPx()
+        val (acrossBy, downBy) = size.width / source to size.height / source
+        // What is blurred into it from this side of the edge: no button there either.
+        val near = if (other) radius * GLASS_SCALE * 3 else 0f
+        // Dp have no size in pixels while a layer is recorded.
+        val out = MELT_OUT.toPx()
+        val focus = FOCUS.toPx() / BEHIND_SCALE
+        val margin = STRIP_SOURCE.toPx() / BEHIND_SCALE
         glass.map.record { this@drawWithContent.drawContent() }
         fun DrawScope.drawnOutSideways() {
             clipRect(right = right, bottom = bottom) { drawLayer(glass.map) }
-            if (right < size.width) clipRect(left = right, bottom = bottom) { scale(-acrossBy, 1f, Offset(right, 0f)) { drawLayer(glass.map) } }
+            if (right == size.width) return
+            if (other) clipRect(left = right - near, right = right, bottom = bottom) { scale(acrossBy, 1f, Offset(right, 0f)) { drawLayer(glass.map) } }
+            clipRect(left = right, bottom = bottom) {
+                scale(-acrossBy, 1f, Offset(right, 0f)) { drawLayer(glass.map) }
+                if (other) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, dark), right, right + out))
+            }
         }
         val whole = size
-        val small = IntSize(ceil(size.width / GLASS_SCALE).toInt(), ceil(size.height / GLASS_SCALE).toInt())
-        glass.frosted.renderEffect = blur
-        glass.frosted.record(size = small) {
+        fun small(by: Float) = IntSize(ceil(size.width / by).toInt(), ceil(size.height / by).toInt())
+        fun DrawScope.drawnOut() {
             // To its very edge, which the blur would else darken: a fraction of a pixel wider than to scale.
             scale(size.width / whole.width, size.height / whole.height, Offset.Zero) {
                 inset(0f, 0f, size.width - whole.width, size.height - whole.height) {
                     drawnOutSideways()
-                    if (bottom < size.height) clipRect(top = bottom) { scale(1f, -downBy, Offset(0f, bottom)) { drawnOutSideways() } }
+                    if (bottom < size.height) {
+                        if (other) clipRect(top = bottom - near, bottom = bottom) { scale(1f, downBy, Offset(0f, bottom)) { drawnOutSideways() } }
+                        clipRect(top = bottom) {
+                            scale(1f, -downBy, Offset(0f, bottom)) { drawnOutSideways() }
+                            if (other) drawRect(Brush.verticalGradient(listOf(Color.Transparent, dark), bottom, bottom + out))
+                        }
+                    }
                 }
+            }
+        }
+        glass.frosted.renderEffect = blur
+        glass.frosted.record(size = small(GLASS_SCALE)) { drawnOut() }
+        val focuses = slowly && (right < size.width || bottom < size.height)
+        if (focuses) {
+            glass.soft.compositingStrategy = LayerStrategy.Offscreen
+            glass.soft.renderEffect = softly
+            glass.soft.record(size = small(BEHIND_SCALE)) { drawnOut() }
+        }
+        glass.behind.compositingStrategy = LayerStrategy.Offscreen
+        glass.behind.record(size = small(BEHIND_SCALE)) {
+            scale(GLASS_SCALE / BEHIND_SCALE, Offset.Zero) { drawLayer(glass.frosted) }
+            if (focuses) {
+                drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+                drawLayer(glass.soft)
+                val less = Array(6) { val t = it / 5f; t to Color.Black.copy(alpha = 1 - t * t * (3 - 2 * t)) }
+                val (x, y) = right / BEHIND_SCALE to bottom / BEHIND_SCALE
+                if (right < whole.width) drawRect(Brush.horizontalGradient(*less, startX = x, endX = x + focus), blendMode = BlendMode.DstIn)
+                // Beside a column there is the bar alone.
+                if (bottom < whole.height) drawRect(if (right < whole.width) Brush.verticalGradient(*less, startY = y - margin, endY = y) else Brush.verticalGradient(*less, startY = y, endY = y + focus), blendMode = BlendMode.DstIn)
+                drawContext.canvas.restore()
             }
         }
         if (color != null) {
             glass.colored.renderEffect = color
-            glass.colored.record(size = small) { drawLayer(glass.frosted) }
+            glass.colored.record(size = small(BEHIND_SCALE)) { drawLayer(glass.behind) }
+            glass.settingIn.renderEffect = settingIn
+            glass.settingIn.record(size = small(BEHIND_SCALE)) { drawLayer(glass.behind) }
         }
         clipRect(right = right, bottom = bottom) { drawLayer(glass.map) }
         // Between the cards, where they are apart, and where the one pane sets in.
-        if (right < size.width) clipRect(left = right, bottom = bottom) { drawEnlarged(glass.frosted) }
-        if (bottom < size.height) clipRect(top = bottom) { drawEnlarged(glass.frosted) }
+        if (right < size.width) clipRect(left = right, bottom = bottom) { drawEnlarged(glass.behind) }
+        if (bottom < size.height) clipRect(top = bottom) { drawEnlarged(glass.behind) }
+        // It gets there little by little, over its margin: a pane that sets in slowly would show where it ends.
+        if (!other) {
+            val far = STRIP_SOURCE.toPx()
+            val inward = listOf(Color.Transparent, Color.Black)
+            if (right < size.width) drawFrostedTowards(glass, Rect(right - far, 0f, right, bottom), Brush.horizontalGradient(inward, right - far, right))
+            if (bottom < size.height) drawFrostedTowards(glass, Rect(0f, bottom - far, size.width, bottom), Brush.verticalGradient(inward, bottom - far, bottom))
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) Snapshot.withoutReadObservation { glass.picture++ }
     }
 }
 
 /** How much smaller the blurred picture is than what it is of. More would let thin roads flicker as they move. */
 private const val GLASS_SCALE = 4f
+/** The same of what is made of it: finer, for the part that is in focus still. */
+private const val BEHIND_SCALE = 2f
+/** How far under the cards the map gets out of focus. */
+private val FOCUS = 60.dp
+/** The blur it starts with there: without, thin roads and cut off names went on as sharp lines. */
+private val SOFT_BLUR = 2.dp
 
-private fun DrawScope.drawEnlarged(layer: GraphicsLayer) = scale(GLASS_SCALE, Offset.Zero) { drawLayer(layer) }
+/** What is behind the glass over the sharp picture in [part], as much of it as [mask] lets through. */
+private fun DrawScope.drawFrostedTowards(glass: Glass, part: Rect, mask: Brush) {
+    drawContext.canvas.saveLayer(part, Paint())
+    clipRect(part.left, part.top, part.right, part.bottom) { drawEnlarged(glass.behind) }
+    drawRect(mask, part.topLeft, part.size, blendMode = BlendMode.DstIn)
+    drawContext.canvas.restore()
+}
+
+private fun DrawScope.drawEnlarged(layer: GraphicsLayer) = scale(BEHIND_SCALE, Offset.Zero) { drawLayer(layer) }
 
 /** The theme's glass over a map: its own tint, or its card color, translucent just enough for the map to show. */
 @Composable
 internal fun glassTint(): Color {
-    val theme = LocalCarTheme.current
     val scheme = MaterialTheme.colorScheme
     glassLook()?.let { return it.tint }
-    val behind = (if (scheme == theme.night) theme.nightBackdrop else theme.dayBackdrop).firstOrNull() ?: scheme.background
-    return scheme.surfaceContainer.compositeOver(behind).copy(alpha = GLASS_ALPHA)
+    return scheme.surfaceContainer.compositeOver(backdropColor()).copy(alpha = GLASS_ALPHA)
+}
+
+/** The theme's background: a glass theme's scheme has a transparent one. */
+@Composable
+private fun backdropColor(): Color {
+    val theme = LocalCarTheme.current
+    val scheme = MaterialTheme.colorScheme
+    return (if (scheme == theme.night) theme.nightBackdrop else theme.dayBackdrop).firstOrNull() ?: scheme.background
 }
 
 private const val GLASS_ALPHA = 0.86f
@@ -183,6 +263,8 @@ private val GLASS_BLUR = 24.dp
 private val CLEAR_BLUR = 8.dp
 /** What goes on under the cards: the map in a launched app's margin, short of the shadows of its buttons. */
 private val STRIP_SOURCE = EDGE_MARGIN - 4.dp
+/** What goes on of any other app. */
+private val EDGE_SOURCE = 2.dp
 
 /** Null before Android 12, which can't blur. */
 private fun blurEffect(radius: Float) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BlurEffect(radius, radius, TileMode.Clamp) else null
@@ -197,6 +279,10 @@ private fun colorEffect(glass: ClearGlass): RenderEffect {
     }
     return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "map").asComposeRenderEffect()
 }
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun settingInEffect(): RenderEffect =
+    android.graphics.RenderEffect.createRuntimeShaderEffect(RuntimeShader(ClearGlass.SETTING_IN_SHADER), "map").asComposeRenderEffect()
 
 /** The [light] of a pane or a card, from [center] on, gone at [reach] from there: an oval, as wide and high as what it is in. */
 private fun DrawScope.drawLight(light: CardGradient, color: Color?, center: Offset, reach: Size) {
@@ -223,30 +309,39 @@ internal fun Modifier.glow(color: Color?): Modifier {
 internal fun Modifier.glass(shape: Shape, bar: Boolean = false): Modifier = if (LocalCarTheme.current.onePane) clip(shape) else frosted(shape, bar)
 
 /**
- * The side of a pane where it sets in without an edge: it reaches [MELT_OUT] over what is beside it, which is
- * seen through it at first, then less and less. Where the pane itself begins it is all glass: an app's
- * picture or a page ends there, and nothing of that end may be seen.
+ * How a pane sets in without an edge, on its left [side] or else at its top: it reaches [out] over what is
+ * beside it, which is seen through it at first, then less and less, until [into] the pane nothing of it is. Over
+ * a map that is nearly up to the text on it; at once under the bar, where a page ends, or a list of Waze's:
+ * nothing may be seen of its cut off line.
+ *
+ * That is not yet all of the glass where it dims a map: until [slowly] it is the blurred map still, only no lighter than
+ * the text on it allows ([ClearGlass.settingIn]), that turns into the glass with all its colors.
  */
-internal enum class Melts { SIDE, TOP }
+internal data class Melt(val side: Boolean, val into: Dp = 0.dp, val slowly: Dp = 0.dp, val out: Dp = MELT_OUT) {
+    /** Nothing before [from], all of it past [end]: slow at both ends, or a line shows where it begins; slower at the first over what is [sharp]. */
+    fun brush(from: Float, end: Float, sharp: Boolean): Brush {
+        val stops = Array(11) { val t = it / 10f; t to Color.Black.copy(alpha = (t * t * (3 - 2 * t)).pow(if (sharp) 1.3f else 1f)) }
+        return if (side) Brush.horizontalGradient(*stops, startX = from, endX = end) else Brush.verticalGradient(*stops, startY = from, endY = end)
+    }
+
+    /** The first [length] pixels of [whole], from its left or its top. */
+    fun begin(whole: Rect, length: Float) = if (side) Rect(whole.left, whole.top, whole.left + length, whole.bottom) else Rect(whole.left, whole.top, whole.right, whole.top + length)
+}
 
 /** Thin still where a launched app's buttons are ([EDGE_MARGIN]). */
 internal val MELT_OUT = 28.dp
 
-/** From nothing to all of it, slow at both ends, slower at the first: neither shows where it begins. */
-private val MELT = (0..10).map { val t = it / 10f; t to Color.Black.copy(alpha = (t * t * (3 - 2 * t)).pow(1.3f)) }.toTypedArray()
-
 /**
  * The one pane under all the cards, or, as [bar], its part under the bar, where its light has faded. Nothing
  * in themes whose cards have their own. It goes on [under] the bar for so much of its height: where both
- * [melts] into the map, in the corner between them, it is round and soft then. Along its last [covered]
- * the bar has cards above it, and no map to melt into: it would only dull what lies on them.
+ * [melt] into the map, in the corner between them, it is round and soft then.
  */
 @Composable
-internal fun Modifier.pane(bar: Boolean = false, melts: Melts? = null, under: Dp = 0.dp, covered: Dp = 0.dp): Modifier =
-    if (LocalCarTheme.current.onePane) frosted(RectangleShape, bar, melts, under, covered) else this
+internal fun Modifier.pane(bar: Boolean = false, melt: Melt? = null, under: Dp = 0.dp): Modifier =
+    if (LocalCarTheme.current.onePane) frosted(RectangleShape, bar, melt, under) else this
 
 @Composable
-private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melts: Melts? = null, under: Dp = 0.dp, covered: Dp = 0.dp): Modifier {
+private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melt: Melt? = null, under: Dp = 0.dp): Modifier {
     val glass = LocalGlass.current
     val theme = LocalCarTheme.current
     val look = glassLook()
@@ -256,28 +351,43 @@ private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melts: Melts? =
     val light = look?.gradient
     val flow = look?.flow?.let { rememberFlowPainter(it) }
     val time = LocalFlowTime.current
+    val begins = LocalFlowOrigin.current
     // The bar has them faint, for its icons, and the one pane above it gets there.
     val calms = theme.onePane
     var at by remember { mutableStateOf(Offset.Zero) }
-    return onGloballyPositioned { at = it.positionInRoot() }.graphicsLayer { }.then(if (melts == null) Modifier.clip(shape) else Modifier).drawWithContent {
+    return onGloballyPositioned { at = it.positionInRoot() }.graphicsLayer { }.then(if (melt == null) Modifier.clip(shape) else Modifier).drawWithContent {
         // Whole pixels, or the row of half ones it would begin with shows as a line.
-        val far = if (melts == null) Offset.Zero else round(MELT_OUT.toPx()).let { if (melts == Melts.SIDE) Offset(it, 0f) else Offset(0f, it) }
+        val far = if (melt == null) Offset.Zero else round(melt.out.toPx()).let { if (melt.side) Offset(it, 0f) else Offset(0f, it) }
         val whole = Rect(-far.x, -far.y, size.width, size.height)
         val end = size.height - under.toPx()
-        if (melts != null) drawContext.canvas.saveLayer(whole, Paint())
+        // On the map, not on a page of the same screen or under Android 13; and by no more than there is of the pane, short of the bar.
+        val slowly = if (melt == null || clear?.dims != true) 0f else round(minOf(melt.slowly.toPx(), if (melt.side) size.width else end))
+        fun DrawScope.behind(layer: GraphicsLayer) {
+            val here = at - far
+            translate(glass!!.origin.x - here.x, glass.origin.y - here.y) { drawEnlarged(layer) }
+        }
+        fun DrawScope.itself() {
+            if (glass != null && glass.shown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                glass.picture
+                behind(if (clear != null) glass.colored else glass.behind)
+            }
+            drawRect(tint)
+            if (flow != null) with(flow) {
+                val origin = begins.value
+                draw(at - far - origin, time.value, calm = if (!calms) Float.MAX_VALUE else (at - origin).y + if (bar) 0f else end)
+            }
+        }
+        if (melt != null) drawContext.canvas.saveLayer(whole, Paint())
         inset(-far.x, -far.y, 0f, 0f) {
-            clipRect {
-                val here = at - far
-                if (glass != null && glass.shown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    glass.picture
-                    translate(glass.origin.x - here.x, glass.origin.y - here.y) { drawEnlarged(if (clear != null) glass.colored else glass.frosted) }
-                }
-                drawRect(tint)
-                if (flow != null) with(flow) {
-                    // From where the map begins: a car's margins don't shift them.
-                    val origin = glass?.origin ?: Offset.Zero
-                    draw(here - origin, time.value, calm = if (!calms) Float.MAX_VALUE else (at - origin).y + if (bar) 0f else end)
-                }
+            if (melt == null || slowly <= 0f) clipRect { itself() } else {
+                val all = Rect(Offset.Zero, size)
+                val first = melt.begin(all, far.x + far.y + slowly)
+                clipRect(if (melt.side) first.right else 0f, if (melt.side) 0f else first.bottom) { itself() }
+                clipRect(first.left, first.top, first.right, first.bottom) { behind(glass!!.settingIn) }
+                drawContext.canvas.saveLayer(first, Paint())
+                clipRect(first.left, first.top, first.right, first.bottom) { itself() }
+                drawRect(melt.brush(0f, far.x + far.y + slowly, sharp = false), first.topLeft, first.size, blendMode = BlendMode.DstIn)
+                drawContext.canvas.restore()
             }
         }
         if (light != null) clipRect(whole.left, whole.top, whole.right, whole.bottom) {
@@ -288,10 +398,10 @@ private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melts: Melts? =
                 drawRect(Brush.verticalGradient(listOf(Color.Transparent, dark), endY = end), whole.topLeft, whole.size)
             }
         }
-        if (melts != null) {
-            if (melts == Melts.SIDE) drawRect(Brush.horizontalGradient(*MELT, startX = -far.x, endX = 0f), whole.topLeft, Size(far.x, whole.height), blendMode = BlendMode.DstIn)
-            else drawRect(Brush.verticalGradient(*MELT, startY = -far.y, endY = 0f), whole.topLeft, Size(whole.width, far.y), blendMode = BlendMode.DstIn)
-            if (covered > 0.dp) round(size.width - covered.toPx()).let { drawRect(Color.Black, Offset(it, -far.y), Size(size.width - it, far.y), blendMode = BlendMode.Clear) }
+        if (melt != null) {
+            val into = melt.into.toPx()
+            val first = melt.begin(whole, far.x + far.y + into)
+            drawRect(melt.brush(-far.x - far.y, into, sharp = true), first.topLeft, first.size, blendMode = BlendMode.DstIn)
             drawContext.canvas.restore()
         }
         if (edge) drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), endY = size.height * 0.45f))

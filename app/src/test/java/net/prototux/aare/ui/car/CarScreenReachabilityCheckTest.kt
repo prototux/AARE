@@ -76,6 +76,11 @@ class CarScreenReachabilityCheckTest {
         ),
         Allowed(
             "src/main/java/net/prototux/aare/ui/car/CarFocus.kt",
+            "carFocusHighlight(shape, card).clickable(enabled = enabled, interactionSource = presses, indication = null, onClick = onClick)",
+            "carClickable's own variant without a light on a press: a wide button behind a short line.",
+        ),
+        Allowed(
+            "src/main/java/net/prototux/aare/ui/car/CarFocus.kt",
             ".combinedClickable(enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, interactionSource = presses, onClick = onClick)",
             "carClickable's own long-press variant (the rail's 'open beside').",
         ),

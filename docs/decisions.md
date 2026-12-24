@@ -2277,13 +2277,37 @@ there are more.
   - Their letters are small capitals of Roboto Mono (regular weight only, 72 kB, all its scripts; others fall back to
     the phone's font), and their icons are thin: Material Symbols of weight 300, by the name of the icon they stand in for
     (`thin`). An app's white icon, or one it tints too light for white, is drawn in the button's ink (`CarIconView`'s `on`).
-  - The bar's soft upper edge keeps off the cards (`pane`'s `covered`): it lay over their last 28 dp, which showed as a
-    shadow on a white button.
-- **The one pane has no edge to the map** (`Melts`): it sets in over 28 dp of it, from nothing to all of the glass.
+  - The bar's soft upper edge keeps off the cards: it lay over their last 28 dp, which showed as a shadow on a white
+    button. Beside a column it is drawn under them (`CardsOnGlass`), all the way across, so that the corner has it too.
+  - With the "dark bar" setting the bar has no backdrop of its own in a theme that is as dark by day: the same colors
+    again, fainter, were a band with a sharp upper edge across the one pane.
+  All of it counts from where the visible screen begins (`LocalFlowOrigin`), a page, a strip on it and the bar alike, so that
+  the colors go on from one to the next.
+- **The one pane has no edge to the map** (`Melt`): it sets in over 28 dp of it, from nothing to all of the glass.
   A straight edge with a shadow, as it was, looked like a window laid over the map. The fade is slow at its ends, or
-  a line shows where it begins. It is all glass where a launched app's picture ends, or a page of AARE's: at three
-  quarters, the roads were seen to stop there. The cards' pane goes on under the bar, which makes the corner
-  between the two round.
+  a line shows where it begins. The cards' pane goes on under the bar, which makes the corner between the two round.
+  - Those 28 dp alone still looked like an edge, only a soft one, and moved further into the pane it was the same edge
+    there: what one sees is the map getting dark and colored, so all of that has to take longer. It does now, over 150 dp
+    of a column and 130 of a row, on under the text (`Melt.slowly`). White text can't wait that long on a white map. So
+    where the text begins (`Melt.into`: 20 dp, 36 in a row), the blurred map is toned down to 32 % at most
+    (`ClearGlass.settingIn`, checked in `GlassThemeTest`). A night map isn't lighter anyway, and goes on as it is.
+    White glass by day has dark text, which would need the opposite, and keeps the short one.
+  - A launched map's picture ends where the pane begins, and the roads were seen to stop there through half of the
+    glass. So its last 12 dp, where it has no buttons, turn into the blurred strip that goes on from it (`glassSource`).
+  - The blur sets in slowly too, over 60 dp under the cards (`FOCUS`). All at once, the map looked cut off where it began.
+    It starts as a light blur of 2 dp: with none, thin roads and cut off names went on into the text as sharp lines.
+    What is made of the blurred map is half the screen's size for it (`BEHIND_SCALE`), the blur itself still a quarter.
+  - The bar is all glass at once where it begins. A page of AARE's ends there, which has no such strip, or Waze's list,
+    whose cut off line was drawn out into the bar as white streaks.
+  - Under any other app its lowest 28 dp were mirrored there. YouTube's buttons showed as blurred ghosts right below
+    themselves. Now only its very edge (2 dp) is drawn out, and turns into the theme's dark until the pane begins. The
+    blur is kept from bringing the buttons back in: before it, the edge covers the app's own side of it as well.
+- **The bar is lower in one piece with the cards**: 64 dp instead of 96, 56 instead of 80 where it is compact (`railSize`). As a part of the
+  same glass its height was empty space around the buttons. They are a sixth smaller. What is saved goes to the map or the app above
+  (`ROW_MOST`), not to the cards.
+- **Without a map it is one pane for the whole screen** (`FloatingHome`'s `whole`). The "Where to?" part and the cards each had
+  their own then, with a hard line where they met. It is seen until a launched map is there, such as Waze after the phone
+  was restarted, as long as Shizuku doesn't run.
 - **Now playing has the cover on top on a nearly square screen too** (`coverOnTop`). A bar and the page's header make the Lightning's
   a little wider than high, which counted as landscape: the cover took two thirds of the width, and the title and the
   progress shared the strip left beside it. Now the progress runs across the screen above the buttons, a finger high, with
@@ -2317,11 +2341,27 @@ there are more.
   with dark text by day, gray at night, when a white screen would dazzle. Another accent changes the
   accent alone, as on any theme.
 - **Every card can be minimized** (`MinimizedCards`), by a button or a swipe, also while driving: it is one
-  touch, and leaves less on the screen. The swipe is the way the cards don't scroll: in a column towards the
-  screen's edge, in the row down, and back to open it again. In a column a minimized card is a strip and the
+  touch, and leaves less on the screen. In a column a minimized card is a strip and the
   others get its height; with all of them minimized the column gets narrow and the map wider. In the
   row it's the other way round. The state is kept (`Settings.minimizedCards`). The button is a setting: an
   arrow in the corner, the card's name with an arrow, or a handle.
+  - **A line is on the edge that moves**: at the side of each card in the row, which gets narrow, on top of each in a
+    column, which gets low; and one for all of them together over the row or at the side of the column. That one, or a
+    swipe towards the screen's edge anywhere on the cards, minimizes them all, and the way back brings back those that
+    were open before (`minimizedBefore`), not every one. First it was a button with arrows over the cards, and each had
+    its line on top: two kinds of controls right above each other. One card alone has no line for all, and neither
+    have the cards beside a big phone app, where a swipe folds the one it is on: a film on the F-150 Lightning gets no
+    larger by it.
+  - **Along the cards a swipe scrolls** when there are more than fit, and comes to rest with a whole card first.
+    When all are in sight there is nothing to scroll to: it folds the open one and opens the next (`passedOn`).
+  - **What is on a card doesn't move while it folds.** It was laid out again for each size on the way: the text
+    wrapped and shrank, the hours went one by one, and a card halfway was a strip for a moment. Now only the glass
+    glides; the content is laid out once, for the size to come, and fades in over how it was (`CardForm`).
+  - **Lines and pictures are level**, whatever the card shows, and a card's line stays where it is when it folds. Open
+    cards had it on top and minimized ones at the side, and each narrow card spread its parts over the height by their
+    own sizes (`Tile`).
+  - Waze draws 100 to 250 ms later in the room it gets, which was black for that time: the glass goes on
+    over it until then (`slowToShrink`).
 - **A launched phone app can share the screen with the map** (`Settings.appsShareScreen`, off at first; a
   button in the bar changes it while such an app is open). One of the two is big, the other goes on in a card,
   first among the others, and a tap on it swaps them. The cards go where a 16:9 film in the app stays largest

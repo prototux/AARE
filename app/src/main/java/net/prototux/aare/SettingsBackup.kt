@@ -59,6 +59,7 @@ object SettingsBackup {
         "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
         "dashboard_minimized" to Type.STRING,
+        "dashboard_minimized_before" to Type.STRING,
         "minimize_button" to Type.STRING,
         "apps_share_screen" to Type.BOOLEAN,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above

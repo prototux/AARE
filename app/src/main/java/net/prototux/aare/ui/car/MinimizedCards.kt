@@ -2,12 +2,15 @@ package net.prototux.aare.ui.car
 
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,11 +43,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -56,11 +62,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.labelAgenda
@@ -68,7 +77,9 @@ import net.prototux.aare.ui.theme.ButtonIcon
 
 /*
  * Cards over the map fold away, each to a strip with what matters now, and the whole column to a
- * narrow one once every card in it is folded.
+ * narrow one once every card in it is folded. A line at their edge does that with all of them at once.
+ *
+ * A line is always on the edge that moves: at the side of a card that gets narrow, on top of one that gets low.
  */
 
 /** The cards made for the glass over a map (RichCards): they leave room for the button to minimize them. */
@@ -80,7 +91,7 @@ enum class MinimizeButton(val id: String, @StringRes val label: Int) {
     CORNER("corner", R.string.minimize_button_corner),
     /** The card's name over it with the arrow at its end; all of that line is the button. */
     TITLE("title", R.string.minimize_button_title),
-    /** A short line in the middle of the upper edge, like the one that pulls up a phone's sheets. */
+    /** A short line in the middle of the edge that moves, like the one that pulls up a phone's sheets. */
     HANDLE("handle", R.string.minimize_button_handle);
 
     companion object {
@@ -91,9 +102,10 @@ enum class MinimizeButton(val id: String, @StringRes val label: Int) {
 
 /**
  * What the card here draws to be minimized with, and what that does. [row]: it stands above the bar,
- * not in a column. [makesRoom]: its content keeps clear of the button; another card's is moved down.
+ * not in a column. [narrows]: minimized, it gets narrow, not low. [makesRoom]: its content keeps clear of the
+ * button; another card's is moved away from it.
  */
-internal class CardControl(val button: MinimizeButton, val title: String, val row: Boolean, val makesRoom: Boolean, val minimize: () -> Unit)
+internal class CardControl(val button: MinimizeButton, val title: String, val row: Boolean, val narrows: Boolean, val makesRoom: Boolean, val minimize: () -> Unit)
 
 /** Set around a card that can be minimized; null: it can't. */
 internal val LocalCardControl = staticCompositionLocalOf<CardControl?> { null }
@@ -112,9 +124,22 @@ private const val RIGHT = 270f
 private fun Arrow(to: Float, modifier: Modifier = Modifier) =
     ButtonIcon(Icons.Rounded.ExpandMore, null, MaterialTheme.colorScheme.onSurfaceVariant, modifier.size(26.dp).rotate(to))
 
+/**
+ * The button behind something much smaller, which is what gives under the finger ([springs] with the same
+ * [presses]): a light on all of the button's room would be a box in the middle of the map.
+ */
 @Composable
-private fun Handle(modifier: Modifier) =
-    Box(modifier.size(44.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), CircleShape))
+private fun Modifier.wideButton(presses: MutableInteractionSource, label: String, onClick: () -> Unit) =
+    carClickable(CircleShape, presses = presses, lights = false, onClick = onClick).semantics { contentDescription = label }
+
+/** Of every card, open or minimized, in the same place: at the [side] where it begins, or on top. */
+@Composable
+private fun BoxScope.Handle(side: Boolean, modifier: Modifier = Modifier) =
+    Line(upright = side, (if (side) Modifier.align(Alignment.CenterStart).padding(start = 5.dp) else Modifier.align(Alignment.TopCenter).padding(top = 7.dp)).then(modifier))
+
+@Composable
+private fun Line(upright: Boolean, modifier: Modifier) =
+    Box(modifier.size(if (upright) DpSize(4.dp, 44.dp) else DpSize(44.dp, 4.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), CircleShape))
 
 /** A card's [content] with its button to minimize it, if it has one ([LocalCardControl]). */
 @Composable
@@ -125,12 +150,13 @@ internal fun CardWithControl(content: @Composable () -> Unit) {
     // What is drawn is small; the finger has more.
     fun Modifier.button() = carClickable(CircleShape, onClick = control.minimize).semantics { contentDescription = label }
     Box(Modifier.fillMaxSize()) {
-        val below = if (control.makesRoom) 0.dp else when (control.button) {
+        val side = control.button == MinimizeButton.HANDLE && control.narrows
+        val away = if (control.makesRoom) 0.dp else when (control.button) {
             MinimizeButton.CORNER -> 16.dp
             MinimizeButton.TITLE -> 28.dp
             MinimizeButton.HANDLE -> 8.dp
         }
-        Box(Modifier.fillMaxSize().padding(top = below), propagateMinConstraints = true) { content() }
+        Box(Modifier.fillMaxSize().then(if (side) Modifier.padding(start = away) else Modifier.padding(top = away)), propagateMinConstraints = true) { content() }
         when (control.button) {
             MinimizeButton.CORNER -> Box(Modifier.align(Alignment.TopEnd).size(64.dp).button()) {
                 Arrow(to, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp))
@@ -139,19 +165,52 @@ internal fun CardWithControl(content: @Composable () -> Unit) {
                 Text(control.title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium.copy(fontSize = 16.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Arrow(to)
             }
-            MinimizeButton.HANDLE -> Box(Modifier.align(Alignment.TopCenter).size(120.dp, 48.dp).button()) {
-                Handle(Modifier.align(Alignment.TopCenter).padding(top = 7.dp))
+            MinimizeButton.HANDLE -> {
+                val presses = remember { MutableInteractionSource() }
+                Box((if (side) Modifier.align(Alignment.CenterStart).size(48.dp, 120.dp) else Modifier.align(Alignment.TopCenter).size(120.dp, 48.dp)).wideButton(presses, label, control.minimize)) {
+                    Handle(side, Modifier.springs(presses))
+                }
             }
         }
     }
+}
+
+/**
+ * The line for all the cards together, on the edge of theirs that moves when they are all minimized: over a [row], at
+ * the side of a column. It brings them back too, once [all] are minimized. The finger has some of the map beside it as well.
+ */
+@Composable
+internal fun AllCardsLine(row: Boolean, all: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val label = stringResource(if (all) R.string.cards_expand_all else R.string.cards_minimize_all)
+    val presses = remember { MutableInteractionSource() }
+    val room = if (row) DpSize(120.dp, 48.dp) else DpSize(48.dp, 120.dp)
+    Box(modifier.size(room).swipesAway(row, expand = all, onClick).wideButton(presses, label, onClick), contentAlignment = Alignment.Center) { Line(upright = !row, Modifier.springs(presses)) }
+}
+
+/** What stays minimized when all of [ids] are brought back from [small]: what was [before], or nothing if they all were then too. */
+internal fun broughtBack(ids: List<String>, small: Set<String>, before: Set<String>): Set<String> =
+    small - ids.toSet() + if (before.containsAll(ids)) emptySet() else before.intersect(ids.toSet())
+
+/**
+ * What is minimized after a swipe along [ids], which are all in sight: the first open one folds, and the next
+ * after it that is minimized opens. [back]: from the other end. Null: there is none to open that way.
+ */
+internal fun passedOn(ids: List<String>, small: Set<String>, back: Boolean): Set<String>? {
+    val ahead = (if (back) ids.reversed() else ids).dropWhile { it in small }
+    val next = ahead.firstOrNull { it in small } ?: return null
+    return small - next + ahead.first()
 }
 
 /** How far the title over a card moves its content down; the card's own padding leaves the rest of its room. */
 @Composable
 internal fun titleRoom(): Dp = if (LocalCardControl.current?.button == MinimizeButton.TITLE) 22.dp else 0.dp
 
+/** What the line at the side of a card moves its content away from there; the card's own padding leaves the rest of its room. */
+@Composable
+internal fun sideRoom(): Dp = LocalCardControl.current.let { if (it?.button == MinimizeButton.HANDLE && it.narrows) 6.dp else 0.dp }
+
 /**
- * A swipe over the card towards the screen's edge minimizes it, or with [expand] one away from there
+ * A swipe here towards the screen's edge minimizes what is here, or with [expand] one away from there
  * brings it back. The other way the cards scroll: a column's edge is at the side, a [row]'s at the bottom.
  */
 @Composable
@@ -164,11 +223,29 @@ internal fun Modifier.swipesAway(row: Boolean, expand: Boolean, onSwipe: () -> U
 }
 
 /**
- * Card [id] minimized: a strip across, or a narrow card where it's higher than wide. A press
- * anywhere but on the music's own buttons brings the card back.
+ * A swipe along the [row] or the column of cards while there is nothing to scroll to ([enabled]). They give a
+ * little under the finger and spring back, so that it's felt also where nothing comes of it.
  */
 @Composable
-internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, row: Boolean, modifier: Modifier, onExpand: () -> Unit) {
+internal fun Modifier.passesOn(row: Boolean, enabled: Boolean, onSwipe: (back: Boolean) -> Unit): Modifier {
+    val mirrored = row && LocalLayoutDirection.current == LayoutDirection.Rtl
+    val (least, give) = with(LocalDensity.current) { 36.dp.toPx() to 20.dp.toPx() }
+    val scope = rememberCoroutineScope()
+    val pulled = remember { Animatable(0f) }
+    var moved by remember { mutableFloatStateOf(0f) }
+    val state = rememberDraggableState { moved += it; scope.launch { pulled.snapTo((moved * 0.3f).coerceIn(-give, give)) } }
+    return draggable(state, if (row) Orientation.Horizontal else Orientation.Vertical, enabled, onDragStarted = { moved = 0f }, onDragStopped = {
+        if (abs(moved) > least) onSwipe((moved > 0f) != mirrored)
+        scope.launch { pulled.animateTo(0f, gliding()) }
+    }).graphicsLayer { if (row) translationX = pulled.value else translationY = pulled.value }
+}
+
+/**
+ * Card [id] minimized: a strip across, or a narrow card where it's higher than wide. A press
+ * anywhere but on the music's own buttons brings the card back. [narrows]: open cards beside it have their line at the side.
+ */
+@Composable
+internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, row: Boolean, narrows: Boolean, modifier: Modifier, onExpand: () -> Unit) {
     val expand = stringResource(R.string.card_expand)
     Card(modifier.semantics { contentDescription = expand }, onClick = onExpand) {
         if (id == DashCard.MEDIA.id) MediaBackground(state.nowPlaying)
@@ -179,10 +256,10 @@ internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, r
         // One without a small form of its own says the most important thing it has to.
         val brief = brief(id, state)
         BoxWithConstraints(Modifier.fillMaxSize().glow(glow)) {
-            val height = maxHeight
             val handle = state.minimizeButton == MinimizeButton.HANDLE
+            if (handle) Handle(side = narrows)
             if (maxWidth > maxHeight) {
-                Row(Modifier.fillMaxSize().padding(start = 14.dp, end = if (handle) 14.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxSize().padding(start = if (handle && narrows) 20.dp else 14.dp, top = if (handle && !narrows) 4.dp else 0.dp, end = if (handle) 14.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     when (id) {
                         DashCard.WEATHER.id -> WeatherStrip(state, Modifier.weight(1f))
                         DashCard.CALENDAR.id -> CalendarStrip(state, Modifier.weight(1f))
@@ -191,22 +268,18 @@ internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, r
                     }
                     if (!handle) Arrow(if (row) UP else DOWN)
                 }
-                // Where the open cards have it: at the lower edge it would double the next card's.
-                if (handle) Handle(Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
             } else {
-                Column(Modifier.fillMaxSize().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!handle) Arrow(if (row) RIGHT else LEFT)
-                    Column(Modifier.weight(1f), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
-                        when (id) {
-                            DashCard.WEATHER.id -> WeatherTile(state, height)
-                            DashCard.CALENDAR.id -> CalendarTile(state, height)
-                            DashCard.MEDIA.id -> MediaTile(state, actions, height)
-                            else -> if (brief != null) BriefTile(brief, height) else Picture(id, state, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp))
-                        }
+                if (!handle) Arrow(if (row) RIGHT else LEFT, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                val under = if (!handle) 32.dp else if (narrows) 0.dp else 14.dp
+                val height = maxHeight - under
+                Box(Modifier.fillMaxSize().padding(start = if (handle && narrows) 6.dp else 0.dp, top = under)) {
+                    when (id) {
+                        DashCard.WEATHER.id -> WeatherTile(state, height)
+                        DashCard.CALENDAR.id -> CalendarTile(state, height)
+                        DashCard.MEDIA.id -> MediaTile(state, actions, height)
+                        else -> if (brief != null) BriefTile(brief, height) else Picture(id, state, Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, bottom = 10.dp))
                     }
                 }
-                // It opens to the side.
-                if (handle) Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(4.dp, 44.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), CircleShape))
             }
         }
     }
@@ -289,26 +362,29 @@ private fun BriefStrip(brief: Brief, modifier: Modifier) = Row(modifier, vertica
 }
 
 @Composable
-private fun BriefTile(brief: Brief, height: Dp) {
+private fun BriefTile(brief: Brief, height: Dp) = Tile(height, picture = { brief.icon(52.dp) }) {
     val scheme = MaterialTheme.colorScheme
-    brief.icon(52.dp)
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (brief.number) FitText(brief.short, TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light), color = scheme.onSurface, minSize = 18.sp, textAlign = TextAlign.Center)
         else Text(brief.short, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 20.sp), color = scheme.onSurface,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (brief.label != null) Text(brief.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, lineHeight = 17.sp), color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center, maxLines = if (height >= 190.dp) 2 else 1, overflow = TextOverflow.Ellipsis)
+            textAlign = TextAlign.Center, maxLines = if (height >= TALL_TILE) 2 else 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 // ---------------------------------------------------------------- strips
+
+/** The picture a strip begins with: as wide in each, so that their words begin on one line, one strip under another. */
+@Composable
+private fun StripPicture(content: @Composable () -> Unit) = Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { content() }
 
 @Composable
 private fun WeatherStrip(state: CarUiState, modifier: Modifier) {
     val weather = state.weather ?: return
     val sky = Sky.of(weather.code)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        SkyArt(sky, weather.day, Modifier.size(48.dp))
+        StripPicture { SkyArt(sky, weather.day, Modifier.size(48.dp)) }
         Text("${weather.temperature}°", Modifier.padding(horizontal = 12.dp), style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
         FitText(stringResource(sky.label), MaterialTheme.typography.labelLarge, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 14.sp)
     }
@@ -320,7 +396,7 @@ private fun CalendarStrip(state: CarUiState, modifier: Modifier) {
     val next = nextOnAgenda(state, now)
     val scheme = MaterialTheme.colorScheme
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        DateLeaf(now, 54.dp)
+        StripPicture { DateLeaf(now, 54.dp) }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             if (next != null) FitText(listOfNotNull(eventWhen(next, LocalContext.current, short = true), startsIn(next.event, now)).joinToString(" · "),
                 MaterialTheme.typography.labelMedium.copy(fontSize = 16.sp), color = scheme.primary, minSize = 13.sp)
@@ -335,7 +411,7 @@ private fun MediaStrip(state: CarUiState, actions: CarActions, modifier: Modifie
     val np = state.nowPlaying
     val scheme = MaterialTheme.colorScheme
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Art(np, 48)
+        StripPicture { Art(np, 48) }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
             Text(np?.title ?: state.app(state.activeMediaAppId)?.label ?: stringResource(R.string.media_fallback_label),
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp), color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -353,23 +429,40 @@ private fun PlayPause(state: CarUiState, actions: CarActions) =
 
 // ---------------------------------------------------------------- narrow cards
 
+/** One as high as this has room for more than its picture and what goes with it. */
+private val TALL_TILE = 190.dp
+
+/**
+ * A narrow card in the [height] under its button: a [picture], what goes [with] it, and in a tall one [more]. Each
+ * has the same place in all of them, whatever its own size: side by side they are on one line.
+ */
+@Composable
+private fun Tile(height: Dp, picture: @Composable () -> Unit, more: (@Composable () -> Unit)? = null, with: @Composable () -> Unit) {
+    val tall = height >= TALL_TILE
+    Column(Modifier.fillMaxSize().padding(top = if (tall) 14.dp else ((height - TILE_PICTURE - TILE_WITH) / 2).coerceAtLeast(0.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.height(TILE_PICTURE), contentAlignment = Alignment.Center) { picture() }
+        Box(Modifier.heightIn(min = TILE_WITH), contentAlignment = Alignment.Center) { with() }
+        if (tall && more != null) more()
+    }
+}
+
+private val TILE_PICTURE = 72.dp
+private val TILE_WITH = 64.dp
+
 @Composable
 private fun WeatherTile(state: CarUiState, height: Dp) {
     val weather = state.weather ?: return
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        SkyArt(Sky.of(weather.code), weather.day, Modifier.size(56.dp))
-        Text("${weather.temperature}°", style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light), color = scheme.onSurface, maxLines = 1)
-    }
-    val hours = forecastShown(weather.hours, ((height - 160.dp) / 26.dp).toInt().coerceIn(0, 3))
-    if (hours.isNotEmpty()) Column {
-        hours.forEach { hour ->
+    Tile(height, picture = { SkyArt(Sky.of(weather.code), weather.day, Modifier.size(64.dp)) }, more = {
+        forecastShown(weather.hours, ((height - 156.dp) / 26.dp).toInt().coerceIn(0, 4)).forEach { hour ->
             Row(Modifier.width(74.dp).height(26.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(hourLabel(hour.startMs, context), style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp), color = scheme.onSurfaceVariant, maxLines = 1)
                 Text("${hour.temperature}°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 17.sp), color = scheme.onSurface, maxLines = 1)
             }
         }
+    }) {
+        Text("${weather.temperature}°", style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light), color = scheme.onSurface, maxLines = 1)
     }
 }
 
@@ -378,20 +471,19 @@ private fun CalendarTile(state: CarUiState, height: Dp) {
     val now = minuteNow()
     val next = nextOnAgenda(state, now)
     val scheme = MaterialTheme.colorScheme
-    DateLeaf(now, 72.dp)
-    if (next != null) Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        FitText(eventWhen(next, LocalContext.current, short = true), MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), color = scheme.primary, minSize = 13.sp, textAlign = TextAlign.Center)
-        if (height >= 200.dp) Text(next.event.title, style = MaterialTheme.typography.labelMedium.copy(fontSize = 16.sp, lineHeight = 19.sp), color = scheme.onSurface,
+    Tile(height, picture = { DateLeaf(now, 68.dp) }, more = {
+        if (next != null) Text(next.event.title, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 16.sp, lineHeight = 19.sp), color = scheme.onSurface,
             textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }) {
+        if (next != null) FitText(eventWhen(next, LocalContext.current, short = true), MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), Modifier.padding(horizontal = 8.dp),
+            color = scheme.primary, minSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
-private fun MediaTile(state: CarUiState, actions: CarActions, height: Dp) {
-    Art(state.nowPlaying, 60)
-    PlayPause(state, actions)
-    if (height >= 240.dp) RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false, size = 64.dp) { actions.mediaNext() }
-}
+private fun MediaTile(state: CarUiState, actions: CarActions, height: Dp) = Tile(height, picture = { Art(state.nowPlaying, 64) }, more = {
+    if (height >= 220.dp) RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false, size = 64.dp) { actions.mediaNext() }
+}) { PlayPause(state, actions) }
 
 /** The event the small calendar shows: the first one still ahead today, else the first there is. */
 private fun nextOnAgenda(state: CarUiState, now: Long) =

@@ -41,12 +41,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.ui.rememberPrivileged
 import net.prototux.aare.media.AppBadge
 import net.prototux.aare.media.MediaApp
+import net.prototux.aare.ui.theme.onePane
 
 /** What a media app's screen shows: AARE's player, the app's own screen (its video), or the cover art. */
 internal enum class MediaVideoView { PLAYER, VIDEO, ART }
@@ -125,7 +127,8 @@ private fun CoverArt(np: NowPlaying?, app: MediaApp, @StringRes why: Int, modifi
 @Composable
 private fun ControlBar(np: NowPlaying?, app: MediaApp, actions: CarActions, video: Boolean, onFullScreen: () -> Unit, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 8.dp),
+        // Where the cards and the bar are one pane, this lies right above it: nothing of its own sets the two apart.
+        Modifier.fillMaxWidth().then(if (LocalCarTheme.current.onePane) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer)).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppBadge(app, 40)

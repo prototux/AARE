@@ -347,8 +347,15 @@ class Settings(context: Context) {
 
     /** The cards over the map that are minimized, ids from `DashCard`. */
     var minimizedCards: Set<String>
-        get() = prefs.getString("dashboard_minimized", null)?.split(',')?.filterTo(LinkedHashSet()) { it.isNotBlank() }.orEmpty()
+        get() = prefs.getString("dashboard_minimized", null).toIds()
         set(v) = prefs.edit { putString("dashboard_minimized", v.joinToString(",")) }
+
+    /** Those that were before that last changed: what the button for all of them goes back to. */
+    var minimizedBefore: Set<String>
+        get() = prefs.getString("dashboard_minimized_before", null).toIds()
+        set(v) = prefs.edit { putString("dashboard_minimized_before", v.joinToString(",")) }
+
+    private fun String?.toIds(): Set<String> = this?.split(',')?.filterTo(LinkedHashSet()) { it.isNotBlank() }.orEmpty()
 
     /** With cards over the map, a phone app shares the screen with both: big, or on a card itself. */
     var appsShareScreen: Boolean

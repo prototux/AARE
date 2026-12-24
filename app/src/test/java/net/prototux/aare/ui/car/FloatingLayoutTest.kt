@@ -123,6 +123,44 @@ class FloatingLayoutTest {
         }
     }
 
+    /** The line to minimize them all has a part of its own above a row, of the room it takes from the map; beside a column it needs none. */
+    @Test fun theLineForAllHasItsOwnRoom() {
+        for ((w, h) in screens) for (gap in listOf(0f, 12f)) for (row in listOf(false, true)) for (small in listOf(emptySet(), setOf("weather"), ids.toSet())) {
+            val plan = floatingPlan(ids.take(3), w, h, bar, gap, row, small, forAll = true)
+            if (plan.cards.isEmpty()) continue
+            val top = plan.cards.minOf { it.second.top }
+            if (plan.room.right > 0.dp) assertEquals(gap, top, 0.01f)
+            else assertEquals(plan.room.bottom.value, h - top + gap + if (plan.forAll) FOR_ALL else 0f, 0.01f)
+            assertTrue("$w x $h", launchedMapFits(w.dp - plan.room.right, h.dp - plan.room.bottom))
+        }
+        assertTrue(floatingPlan(ids.take(3), 901f, 934f, 96f, 0f, row = true, forAll = true).forAll)
+        assertEquals("no cards are given up for it", floatingPlan(ids, 768f, 1360f, bar, gap, true).cards.size, floatingPlan(ids, 768f, 1360f, bar, gap, true, forAll = true).cards.size)
+    }
+
+    /** All minimized, then back: those open before are open again, or all if none was. */
+    @Test fun whatWasOpenComesBack() {
+        val three = ids.take(3)
+        val small = setOf("calendar", "media", "clock")
+        assertEquals(small, broughtBack(three, small + three, before = small))
+        assertEquals(setOf("clock"), broughtBack(three, small + three, before = small + three))
+        assertEquals(emptySet<String>(), broughtBack(three, three.toSet(), before = emptySet()))
+    }
+
+    /** A swipe along cards that all fit: the next one opens as the first folds, up to the last one. */
+    @Test fun aSwipePassesOnWhichIsOpen() {
+        val three = ids.take(3)
+        val weather = setOf("calendar", "media")
+        val calendar = setOf("weather", "media")
+        val media = setOf("weather", "calendar")
+        assertEquals(calendar, passedOn(three, weather, back = false))
+        assertEquals(media, passedOn(three, calendar, back = false))
+        assertEquals(null, passedOn(three, media, back = false))
+        assertEquals(calendar, passedOn(three, media, back = true))
+        assertEquals(null, passedOn(three, weather, back = true))
+        assertEquals("two stay open", setOf("weather"), passedOn(three, setOf("media"), back = false))
+        for (small in listOf(emptySet(), three.toSet())) for (back in listOf(false, true)) assertEquals(null, passedOn(three, small, back))
+    }
+
     /** A phone app laid out upright doesn't move for a column beside it. */
     @Test fun aTallScreenGetsTheRow() {
         val plan = floatingPlan(ids, 768f, 1360f, bar, gap, row = false)

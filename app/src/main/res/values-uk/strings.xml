@@ -134,6 +134,8 @@
     <string name="dash_take_turns_subtitle">На останньому місці, по одній: проведіть, щоб побачити їх</string>
     <string name="card_minimize">Згорнути</string>
     <string name="card_expand">Розгорнути</string>
+    <string name="cards_minimize_all">Згорнути всі віджети</string>
+    <string name="cards_expand_all">Повернути віджети</string>
     <string name="minimize_button_choice">Кнопка згортання віджетів</string>
     <string name="minimize_button_corner">Стрілка в кутку</string>
     <string name="minimize_button_title">Назва зі стрілкою</string>

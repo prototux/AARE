@@ -374,6 +374,8 @@
     <string name="dash_take_turns_subtitle">In the last place, one at a time: swipe to see them</string>
     <string name="card_minimize">Minimize</string>
     <string name="card_expand">Expand</string>
+    <string name="cards_minimize_all">Minimize all widgets</string>
+    <string name="cards_expand_all">Bring widgets back</string>
     <string name="minimize_button_choice">Button to minimize widgets</string>
     <string name="minimize_button_corner">Arrow in the corner</string>
     <string name="minimize_button_title">Name with an arrow</string>

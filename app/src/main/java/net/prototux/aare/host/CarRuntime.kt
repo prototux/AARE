@@ -496,6 +496,7 @@ class CarRuntime(
         if (!ui.barHideable) ui.barRevealed = false
         ui.dashboardCards = DashCard.parse(settings.dashboardCards)
         ui.minimizedCards = settings.minimizedCards
+        ui.minimizedBefore = settings.minimizedBefore
         ui.minimizeButton = MinimizeButton.byId(settings.minimizeButton)
         val shares = settings.appsShareScreen && ui.layout.floats
         if (shares != ui.sharesScreen) {
@@ -1149,8 +1150,11 @@ class CarRuntime(
             settings.barButtonPosition = x to y
             ui.barButtonPosition = settings.barButtonPosition
         }
-        override fun setCardMinimized(id: String, minimized: Boolean) {
-            settings.minimizedCards = if (minimized) settings.minimizedCards + id else settings.minimizedCards - id
+        override fun setCardMinimized(id: String, minimized: Boolean) = setMinimizedCards(if (minimized) settings.minimizedCards + id else settings.minimizedCards - id)
+        override fun setMinimizedCards(ids: Set<String>) {
+            settings.minimizedBefore = settings.minimizedCards
+            settings.minimizedCards = ids
+            ui.minimizedBefore = settings.minimizedBefore
             ui.minimizedCards = settings.minimizedCards
         }
         override fun setSharesScreen(on: Boolean) {

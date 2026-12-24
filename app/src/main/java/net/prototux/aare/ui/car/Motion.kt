@@ -44,6 +44,9 @@ internal const val GLIDE_MS = 300L
 /** One thing in place of another: that is gone before this one comes, so that the two are never read through each other. */
 internal fun fadeThrough() = ContentTransform(fadeIn(tween(200, delayMillis = 70)), fadeOut(tween(90)), sizeTransform = null)
 
+/** The same thing laid out for another size, over how it was: what is in the same place in both stays there, and seems not to change. */
+internal fun reshaped() = ContentTransform(fadeIn(tween(180)), fadeOut(tween(160, delayMillis = 50)), sizeTransform = null)
+
 /**
  * One screen in place of another. A page of AARE's own ([page]) comes up a little as it fades in. A map or an
  * app only fades: it may be a surface of its own, which wouldn't move along.

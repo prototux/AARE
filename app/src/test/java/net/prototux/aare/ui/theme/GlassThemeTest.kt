@@ -50,12 +50,13 @@ class GlassThemeTest {
 
     /**
      * Its glass can lie over any map, a white one by day or a black one by night, painted or clear: the
-     * text on it stays readable, also where a gradient or a flowing color is strongest, whatever the sky or the cover.
+     * text on it stays readable, also where a gradient or a flowing color is strongest, whatever the sky or the
+     * cover, and where the pane sets in little by little (`Melt.slowly`).
      */
     @Test fun textOnGlassIsReadableOverAnyMap() {
         val cards = Sky.entries.flatMap { listOf(it.glow(day = true), it.glow(day = false)) } + maps + null
         val failed = buildSet {
-            for ((name, look, scheme) in looks) for (map in maps) for (pane in listOf(look.tint.compositeOver(map), look.clear!!.through(map))) {
+            for ((name, look, scheme) in looks) for (map in maps) for (pane in listOf(look.tint.compositeOver(map), look.clear!!.through(map)) + if (look.clear!!.dims) listOf(ClearGlass.settingIn(map)) else emptyList()) {
                 val corners = look.gradient?.let { g ->
                     // The pane's own light, or its dark lower end, and a card's light on that.
                     val lit = listOf(pane, g.of(null).copy(alpha = g.strength).compositeOver(pane), Color.Black.copy(alpha = g.shade).compositeOver(pane))

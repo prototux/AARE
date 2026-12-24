@@ -8,8 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -28,6 +31,8 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
@@ -108,6 +113,12 @@ data class ColorFlow(val one: Color, val two: Color, val rim: Color) {
 
 /** How far the colors of a [ColorFlow] have moved. Read it only while drawing: it changes all the time. */
 val LocalFlowTime = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf(0f) }
+
+/**
+ * Where the visible screen begins, in the whole picture sent to the car, whose margins it doesn't show. All that
+ * draws a [ColorFlow] counts from there, or the colors of a page and of the bar under it don't meet.
+ */
+val LocalFlowOrigin = staticCompositionLocalOf<State<Offset>> { mutableStateOf(Offset.Zero) }
 
 /**
  * The time for [LocalFlowTime] in seconds, going on while [moving], in a theme with such colors. A blob takes
@@ -208,12 +219,14 @@ fun rememberFlowPainter(flow: ColorFlow): FlowPainter {
 @Composable
 internal fun Modifier.flowBackdrop(flow: ColorFlow, ink: List<Color>): Modifier {
     val time = LocalFlowTime.current
+    val origin = LocalFlowOrigin.current
     val painter = rememberFlowPainter(flow)
-    return drawWithCache {
+    var at by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { at = it.positionInRoot() }.drawWithCache {
         val under = Brush.linearGradient(ink)
         onDrawBehind {
             drawRect(under)
-            with(painter) { draw(Offset.Zero, time.value, strength = 0.62f) }
+            with(painter) { draw(at - origin.value, time.value, strength = 0.62f) }
         }
     }
 }
