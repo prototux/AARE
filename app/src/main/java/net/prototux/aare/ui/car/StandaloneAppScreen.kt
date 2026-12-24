@@ -358,22 +358,25 @@ internal fun LaunchedAppSurface(
         return Picture(Surface(st), width, height)
     }
     val shown = remember { arrayOfNulls<AppPictureView>(1) }
+    /** Opens the app on a new display, into the surface it has now. */
+    val startOver = remember(model) { arrayOf({}) }
     val watch = remember(model) {
         val handler = Handler(Looper.getMainLooper())
         PictureWatch("$packageName, $place", SystemClock::elapsedRealtime, { ms, check -> handler.postDelayed(check, ms) }, askAgain = {
             // The same surface once more: the helper has the display draw into it.
             shown[0]?.let { view -> view.surfaceTexture?.let { session.surfaceResized(picture(it, view.width, view.height), latestDpi) } }
-        })
+        }, startOver = { startOver[0]() })
     }
-    /** Gives the app's display [st], the texture of this surface's view, [w] x [h] on the screen. */
-    fun handOver(st: SurfaceTexture, w: Int, h: Int) {
-        val event = LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly)
+    /** Gives the app's display [st], the texture of this surface's view, [w] x [h] on the screen. With [anew], a new display, whatever the app does. */
+    fun handOver(st: SurfaceTexture, w: Int, h: Int, anew: Boolean = false) {
+        val event = LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive && !anew, latestAudioOnly && !anew)
         val picture = picture(st, w, h)
-        watch.handed(picture.width, picture.height, starting = !model.started)
+        watch.handed(picture.width, picture.height, starting = anew || !model.started)
         session.surfaceAvailable(event, picture, latestDpi,
             start = { helper, it -> latestStart(helper, it.surface, it.width, it.height) },
             onStarted = { latestOnStarted(it) })
     }
+    startOver[0] = { shown[0]?.let { view -> view.surfaceTexture?.let { if (model.isLatest(number.get())) handOver(it, view.width, view.height, anew = true) } } }
     DisposableEffect(model) {
         number.set(model.show(onBack = { again ->
             number.set(again)

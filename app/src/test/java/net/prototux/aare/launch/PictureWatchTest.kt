@@ -8,7 +8,8 @@ class PictureWatchTest {
     private val checks = ArrayList<Pair<Long, () -> Unit>>()
     private val logged = ArrayList<String>()
     private var asked = 0
-    private val watch = PictureWatch("org.example, home", { now }, { ms, check -> checks += (now + ms) to check }, { asked++ }, { logged += it })
+    private var startedOver = 0
+    private val watch = PictureWatch("org.example, home", { now }, { ms, check -> checks += (now + ms) to check }, { asked++ }, { startedOver++ }, { logged += it })
 
     private fun runTo(time: Long) {
         now = time
@@ -48,11 +49,47 @@ class PictureWatchTest {
     }
 
     @Test
+    fun aScreenThatStaysBlackGetsANewDisplayOnce() {
+        watch.handed(800, 480, starting = false)
+        runTo(400)
+        assertEquals(0, startedOver)
+        runTo(3_400)
+        assertEquals(1, startedOver)
+        assertEquals("app picture (org.example, home, 800x480, app running): still BLACK after 3.40 s, opening the app on a new display", logged.last())
+        // The new one is black too: not over and over.
+        watch.handed(800, 480, starting = true)
+        runTo(13_400)
+        runTo(16_400)
+        assertEquals(1, startedOver)
+        // Once a picture was seen, the next black screen gets its try again.
+        watch.frameArrived()
+        watch.drawn()
+        watch.handed(800, 600, starting = false)
+        runTo(16_800)
+        runTo(19_800)
+        assertEquals(2, startedOver)
+    }
+
+    @Test
+    fun aPictureAskedForAgainThatComesKeepsTheDisplay() {
+        watch.handed(800, 480, starting = false)
+        runTo(400)
+        now = 900
+        watch.frameArrived()
+        watch.drawn()
+        runTo(5_000)
+        assertEquals(0, startedOver)
+    }
+
+    @Test
     fun aPictureThatCameButWasNotDrawnIsToldApart() {
         watch.handed(800, 480, starting = false)
         watch.frameArrived()
         runTo(400)
         assertEquals(listOf("app picture (org.example, home, 800x480, app running): BLACK, a picture came but was not drawn for 0.40 s, asking for one again"), logged)
+        // The display works: it is not made anew.
+        runTo(5_000)
+        assertEquals(0, startedOver)
     }
 
     @Test

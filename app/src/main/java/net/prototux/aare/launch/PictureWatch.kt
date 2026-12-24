@@ -7,7 +7,9 @@ import java.util.Locale
  * Whether a launched app's picture reaches the car's screen, for the connection log: one line per
  * surface the app's display was given, with how long its first picture took, or that none came and
  * the driver looked at a black screen. An app that stands still (a parked map) draws nothing by
- * itself, so [askAgain] is called then, once per surface, to have the picture sent again.
+ * itself, so [askAgain] is called then, once per surface, to have the picture sent again. If that
+ * brings none either, something is wrong with the display itself: [startOver] opens the app on a
+ * new one, once until a picture is seen.
  *
  * Main thread. [frameArrived] and [drawn] come with every picture: they cost a check of a flag.
  */
@@ -17,6 +19,7 @@ internal class PictureWatch(
     private val clock: () -> Long,
     private val later: (delayMs: Long, () -> Unit) -> Unit,
     private val askAgain: () -> Unit,
+    private val startOver: () -> Unit,
     private val log: (String) -> Unit = DiagLog::add,
 ) {
     /** The surface given last whose picture has not been drawn yet. */
@@ -26,6 +29,7 @@ internal class PictureWatch(
     }
 
     private var waiting: Waiting? = null
+    private var startedOver = false
 
     /** The app's display was given a surface of [width] x [height]; [starting] when the app is only being started on it. */
     fun handed(width: Int, height: Int, starting: Boolean) {
@@ -44,6 +48,7 @@ internal class PictureWatch(
         val w = waiting ?: return
         if (!w.arrived) return
         waiting = null
+        startedOver = false
         log("app picture ($name, ${w.size}, ${w.asked}): ${if (w.black) "came at last, after" else "shown after"} ${seconds(w)}")
     }
 
@@ -59,6 +64,13 @@ internal class PictureWatch(
         w.black = true
         log("app picture ($name, ${w.size}, ${w.asked}): BLACK, ${if (w.arrived) "a picture came but was not drawn" else "no picture"} for ${seconds(w)}, asking for one again")
         askAgain()
+        later(GIVE_UP_MS) {
+            // One that came and was not drawn is not the display's fault.
+            if (waiting !== w || w.arrived || startedOver) return@later
+            startedOver = true
+            log("app picture ($name, ${w.size}, ${w.asked}): still BLACK after ${seconds(w)}, opening the app on a new display")
+            startOver()
+        }
     }
 
     private fun seconds(w: Waiting) = String.format(Locale.US, "%.2f s", (clock() - w.since) / 1000.0)
@@ -68,5 +80,7 @@ internal class PictureWatch(
         const val RUNNING_MS = 400L
         /** An app being started draws when it is ready: Waze takes some seconds. */
         const val STARTING_MS = 10_000L
+        /** How long the picture asked for again may take: a display that works sends it within a few frames. */
+        const val GIVE_UP_MS = 3_000L
     }
 }
