@@ -19,8 +19,11 @@ interface ILaunchHost {
      */
     int start(in Surface surface, int width, int height, int dpi, String packageName, boolean keepDisplayAwake) = 1;
 
-    /** The car screen's surface changed size (new [surface]/size). */
-    void resize(in Surface surface, int width, int height, int dpi) = 2;
+    /**
+     * The car screen's surface changed, or its size did. True when the app was no longer on the
+     * display, and was opened there again.
+     */
+    boolean resize(in Surface surface, int width, int height, int dpi) = 2;
 
     /** Inject a touch (MotionEvent) at car-screen coordinates into the launched app's display. */
     void touch(long downTime, long eventTime, int action, float x, float y, int pointerId) = 3;

@@ -1,6 +1,10 @@
 package net.prototux.aare.ui.car
 
+import android.content.Context
 import android.graphics.SurfaceTexture
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -43,6 +47,7 @@ import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.launch.LaunchSession
 import net.prototux.aare.launch.Picture
+import net.prototux.aare.launch.PictureWatch
 import net.prototux.aare.media.Placeholder
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -179,6 +184,17 @@ private fun failureText(failure: LaunchFailure?) = when (failure) {
     LaunchFailure.NOT_STARTED, null -> R.string.standalone_failed_not_started
 }
 
+/** Shows an app's picture, and tells of each new one as it comes, before it is drawn. */
+private class AppPictureView(context: Context) : TextureView(context) {
+    /** Null while the view is being made, when it already asks to be drawn. */
+    var onChange: (() -> Unit)? = null
+
+    override fun invalidate() {
+        onChange?.invoke()
+        super.invalidate()
+    }
+}
+
 /**
  * A launched app's picture and touches: a [TextureView] whose surface [start] hands to the helper
  * (once [session] connected it, on its worker), and the car's touches forwarded to the app's
@@ -203,24 +219,40 @@ internal fun LaunchedAppSurface(
     /** Hand a new surface to the app already running on its display instead of starting it again. */
     resumeAfterDrive: Boolean = false,
     audioOnly: Boolean = false,
+    /** Where on the car's screen this is, for the connection log. */
+    place: String = "app screen",
 ) {
     // This surface's number: what a view that outlived it sends still belongs to it, not to the next.
     val number = remember(model) { AtomicInteger() }
-    DisposableEffect(model) {
-        number.set(model.show())
-        onDispose { model.send(LaunchEvent.SurfaceGone) }
-    }
     val latestStart by rememberUpdatedState(start)
     val latestOnStarted by rememberUpdatedState(onStarted)
     val latestDpi by rememberUpdatedState(dpi)
     val latestResumeAfterDrive by rememberUpdatedState(resumeAfterDrive)
     val latestAudioOnly by rememberUpdatedState(audioOnly)
+    val shown = remember { arrayOfNulls<AppPictureView>(1) }
+    val watch = remember(model) {
+        val handler = Handler(Looper.getMainLooper())
+        PictureWatch("$packageName, $place", SystemClock::elapsedRealtime, { ms, check -> handler.postDelayed(check, ms) }, askAgain = {
+            // The same surface once more: the helper has the display draw into it.
+            shown[0]?.let { view -> view.surfaceTexture?.let { session.surfaceResized(Picture(Surface(it), view.width, view.height), latestDpi) } }
+        })
+    }
+    DisposableEffect(model) {
+        number.set(model.show())
+        onDispose {
+            watch.gone()
+            model.send(LaunchEvent.SurfaceGone)
+        }
+    }
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
-            TextureView(ctx).apply {
+            AppPictureView(ctx).apply {
+                shown[0] = this
+                onChange = { watch.frameArrived() }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        watch.handed(w, h, starting = !model.started)
                         session.surfaceAvailable(
                             LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly),
                             Picture(Surface(st), w, h), latestDpi,
@@ -229,13 +261,14 @@ internal fun LaunchedAppSurface(
                         )
                     }
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                        if (model.started) watch.handed(w, h, starting = false)
                         session.surfaceResized(Picture(Surface(st), w, h), latestDpi)
                     }
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                         model.send(LaunchEvent.SurfaceDestroyed)
                         return true
                     }
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = watch.drawn()
                 }
             }
         },

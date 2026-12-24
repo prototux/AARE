@@ -832,6 +832,20 @@ order per app are the ones of before.
   while the old stop hangs. Not checked on a phone: the timing against a real helper,
   and that releasing a replaced `Surface` leaves the display's picture alone.
 
+## A launched app's picture: never a black screen that waits for a touch
+
+A media app's video stays on its display through a drive, and gets a new surface when its screen comes back. Two things left
+that screen black (found in #650, in a car and then in the simulator):
+
+- **The same size again.** The display gets a new surface and no new size. Android 17 sends no picture into it until the app draws
+  one, and an app that stands still draws none: black until a touch. The helper makes the display 2 pixels shorter for 100 ms then
+  (`LaunchHostService.resize`), which always brings a picture.
+- **The app had gone.** Its own Back closed it, or it was opened on the phone during the drive, which moves it there. It is opened
+  again on the car's display (`LaunchHostService.relaunchIfGone`).
+
+`PictureWatch` notes each surface in the connection log ("app picture"): how long its first picture took, or that the screen was black, and
+then it asks for the picture once more.
+
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper

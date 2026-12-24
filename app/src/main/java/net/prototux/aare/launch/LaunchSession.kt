@@ -18,7 +18,8 @@ interface LaunchHelper {
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int
     fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int
     fun keyboardInCar(inCar: Boolean)
-    fun resize(surface: Surface, width: Int, height: Int, dpi: Int)
+    /** Whether the app had left its display, and was opened there again. */
+    fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean
     fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
     fun key(eventTime: Long, action: Int, keyCode: Int)
     fun view(uri: String, pkg: String): Boolean
@@ -158,7 +159,9 @@ internal class LaunchSession(
     }
 
     private fun resize(picture: Picture, dpi: Int) {
-        handOver(picture) { helper.resize(picture.surface, picture.width, picture.height, dpi) }
+        handOver(picture) {
+            if (helper.resize(picture.surface, picture.width, picture.height, dpi)) log("launched app: $packageName had left the car's screen, opened there again")
+        }
     }
 
     /** Queues [call], which gives the helper [picture]'s surface: the one before it is released then, not earlier. */
