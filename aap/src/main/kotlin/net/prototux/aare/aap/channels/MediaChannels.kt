@@ -81,7 +81,13 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         private set
     @Volatile var streamAcks = 0
         private set
+    /** Messages of this stream those acks were for: some head units ack several at once. */
+    @Volatile var streamTaken = 0
+        private set
     @Volatile var maxAckGapMs = 0L
+        private set
+    /** When the last stream was closed (System.nanoTime); null before the first one was. */
+    @Volatile var stoppedAtNs: Long? = null
         private set
     /** The head unit's latest playback statistics (MEDIA_STATS), for diagnostics; null until one comes. */
     @Volatile var mediaStats: MediaStats? = null
@@ -121,6 +127,7 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
                 // Acks are back: let the car pace us again (its window is its flow control).
                 if (ackless) { ackless = false; unacked.set(0) }
                 val n = ackedCount(ack)
+                streamTaken += n
                 // Never go negative: some head units ack frames sent before a restart.
                 unacked.updateAndGet { maxOf(0, it - n) }
                 onAcked()
@@ -218,7 +225,7 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         unacked.set(0)
         sinceAck.set(0)
         lastAckNs = System.nanoTime()
-        streamSent = 0; streamAcks = 0; maxAckGapMs = 0
+        streamSent = 0; streamAcks = 0; streamTaken = 0; maxAckGapMs = 0
         val start = Start.newBuilder().setSessionId(mediaSession).setConfigurationIndex(configIndex)
         if (dropsOverflow) {
             start.setAckMode(ACK_MODE_DROP_OVERFLOW).setMediaOptions(startMediaOptions())
@@ -235,6 +242,7 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         previousEchoed = sessionEchoed
         sessionCounter.incrementAndGet()
         send(MediaMsg.STOP, Stop.getDefaultInstance(), dataPriority)
+        stoppedAtNs = System.nanoTime()
     }
 
     /**

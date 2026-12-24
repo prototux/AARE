@@ -2348,3 +2348,18 @@ spared: while the car gets sound, AARE plays near-silence of its own (`UnlockFre
   on the car's screen plays as AARE. The near-silence is below the level that opens or holds a stream.
 - Rejected: asking users to exempt AARE from battery optimisation. The pauses came with AARE's battery
   use set to Unrestricted too.
+
+## Music that starts again too soon on a Ford
+
+A Ford F-150 Lightning (SYNC 4, wireless) took some music streams at a sixth of their speed: 3.9 messages acked a second where 23.4
+were due, to the end of the stream, 97 s in one case. Next to nothing is heard then, while the phone sees a stream that runs. In one
+drive's log the four slow streams were the ones that began 0.2 to 2.4 s after the last one had ended; from 5.7 s on all were fine. Two things
+follow, for its rule in vehicles.json (`musicRestSeconds`): the stream stays open through 30 s of silence, not 3, so an ordinary pause opens
+no new one; and a new one waits until 6 s after the last. Prompts never wait: a voice that comes late is of no use, and no slow one was seen.
+
+- **Only with the rule.** Every other car gets its streams as before. `SlowTake` notices a car that does the same without one (two windows
+  of 3 s in a row with some messages acked, but less than half of those due; a stalled Wi-Fi link acks none for a while, then all at once)
+  and writes a line to the connection log, which is what a new rule needs.
+- Rejected: closing such a stream by itself and opening a new one after the rest. A slow Wi-Fi link can look the same, and its music would
+  stop for 6 s at a time.
+- The simulator does the same with `--slow-restart 3000`, and prints how much of the music a driver would hear.
