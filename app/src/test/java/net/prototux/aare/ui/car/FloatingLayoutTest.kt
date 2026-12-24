@@ -137,6 +137,10 @@ class FloatingLayoutTest {
             assertTrue("$w x $h", launchedMapFits(w.dp - plan.room.right, h.dp - plan.room.bottom))
         }
         assertTrue(floatingPlan(ids.take(3), 901f, 934f, 96f, 0f, row = true, forAll = true).forAll)
+        // A theme without lines gives the room to the map, and a swipe still minimizes them all.
+        val bare = floatingPlan(ids.take(3), 901f, 934f, bar, gap, row = true, forAll = true, line = 0f)
+        assertTrue(bare.forAll)
+        assertEquals(floatingPlan(ids.take(3), 901f, 934f, bar, gap, row = true).room, bare.room)
         assertEquals("no cards are given up for it", floatingPlan(ids, 768f, 1360f, bar, gap, true).cards.size, floatingPlan(ids, 768f, 1360f, bar, gap, true, forAll = true).cards.size)
     }
 

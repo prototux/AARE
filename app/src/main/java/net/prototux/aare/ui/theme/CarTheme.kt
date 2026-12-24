@@ -157,7 +157,7 @@ data class CarThemeSpec(
      */
     val dayBackdrop: List<Color> = emptyList(),
     val nightBackdrop: List<Color> = emptyList(),
-    /** The glass of the cards over a live map; null: made from the theme's card color. */
+    /** The glass of the cards over a live map; null: they are plain, in the theme's card color. */
     val nightGlass: GlassLook? = null,
     val dayGlass: GlassLook? = null,
     /** The whole theme anew for some accents, by their id, where a new accent alone wouldn't suit it (`withAccent`). */
@@ -171,6 +171,12 @@ data class CarThemeSpec(
  * that almost touch, or have a line between them, look like pieces for no reason.
  */
 val CarThemeSpec.onePane: Boolean get() = dimens.gutter == 0.dp
+
+/**
+ * Its cards over a map are glass that shows it: the clear styles. Those of any other theme are plain there, on its own
+ * background, as on its other layouts.
+ */
+val CarThemeSpec.glassy: Boolean get() = nightGlass != null
 
 /**
  * This theme with its cards and the bar [on] one pane, or each on its own; null: as the theme has it.

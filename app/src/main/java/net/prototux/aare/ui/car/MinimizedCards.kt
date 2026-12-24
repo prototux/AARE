@@ -76,6 +76,7 @@ import net.prototux.aare.car.CarData
 import net.prototux.aare.car.labelAgenda
 import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.CarThemeSpec
+import net.prototux.aare.ui.theme.glassy
 
 /*
  * Cards over the map fold away, each to a strip with what matters now, and the whole column to a
@@ -100,7 +101,7 @@ enum class MinimizeButton(val id: String, @StringRes val label: Int) {
      * What a card of [theme] has if this is chosen. The lines are for the clear glass alone, where nothing else parts the
      * cards: between cards with an edge of their own, one more line in the gap looked like a mistake.
      */
-    fun on(theme: CarThemeSpec): MinimizeButton = if (this == HANDLE && theme.nightGlass == null) DEFAULT else this
+    fun on(theme: CarThemeSpec): MinimizeButton = if (this == HANDLE && !theme.glassy) DEFAULT else this
 
     companion object {
         val DEFAULT = CORNER

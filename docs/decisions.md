@@ -2210,13 +2210,17 @@ firmware asks for encryption as the phone connects and sends nothing before. See
 ## Cards over the map: the floating layouts
 
 "Over map: side" and "Over map: bottom" (`CarLayout.FLOATING`, `FLOATING_ROW`, drawn by `FloatingShell`)
-put the map across the whole screen with the bar and the dashboard's cards on it as frosted glass, as
+put the map across the whole screen with the bar and the dashboard's cards on it, in the clear styles as glass, as
 the redesigned Android Auto does. They are layouts, so every theme has them; the Clear frost,
 Clear gradient and Color flow styles start with the side one. The layout editor is off: `floatingPlan` places the cards,
 and a tall screen gets the row in place of the column. All the chosen cards are there: more than fit
 scroll, the column up and down, the row sideways, and the room ends within a card, which shows that
 there are more.
 
+- **Only the clear styles are glass there** (`CarThemeSpec.glassy`). At first every theme was: its cards let the blurred map through, and
+  in the gaps between them there was that blur alone, a smear around cards that have an edge of their own. In the other themes the
+  cards are plain now, on the theme's own background, a gap from where a launched map ends, as on their other layouts. A hosted
+  app's map, which does go on under the cards, is sharp in the gaps. What follows on the blur is about the clear styles.
 - **The blur is real for what Compose draws**, a launched app's TextureView included: the map is drawn
   into a layer, and a quarter-size picture of that is blurred once for all the panes, which each draw
   their part of it enlarged (`Glass`). Each pane blurring the map at full size, as it first was, took
@@ -2367,7 +2371,7 @@ there are more.
     has a dark edge there, to be seen on a light map.
   - **Only the clear styles have these lines** (`MinimizeButton.on`). The cards of any other theme have an edge of their own, and one more line in
     the gap between them looked like a mistake. With the handle chosen they have the usual arrow in the corner, and the setting doesn't
-    offer it. The line for all of them stays over a row, but not at the side of a column: a swipe does it there.
+    offer it. There is no line for all of them either: a swipe does it, and the map gets the line's room above a row.
   - **Along the cards a swipe scrolls** when there are more than fit, and comes to rest with a whole card first.
     When all are in sight there is nothing to scroll to: it opens the next one, and two stay open where they have the room
     (`passedOn`, `fitsTwo`). It used to fold the open one for it, so that by swiping there was never more than one.

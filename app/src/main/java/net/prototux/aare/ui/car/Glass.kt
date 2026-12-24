@@ -58,6 +58,7 @@ import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.LocalFlowOrigin
 import net.prototux.aare.ui.theme.LocalFlowTime
 import net.prototux.aare.ui.theme.glassLook
+import net.prototux.aare.ui.theme.glassy
 import net.prototux.aare.ui.theme.onePane
 import net.prototux.aare.ui.theme.rememberFlowPainter
 import kotlin.math.ceil
@@ -66,7 +67,7 @@ import kotlin.math.pow
 import kotlin.math.round
 
 /**
- * What lies behind the glass of the cards: the picture [glassSource] draws, kept blurred so a card over
+ * What lies behind the glass of the cards, in a theme with such ([glassy]): the picture [glassSource] draws, kept blurred so a card over
  * it can draw its own part of that ([glass]). It works on what Compose draws itself, a launched
  * app's TextureView included. A hosted app's map is a SurfaceView, a hole in the window: the
  * cards over it are tinted glass without the blur.
@@ -131,7 +132,7 @@ internal fun Modifier.glassSource(glass: Glass, beside: Dp, below: Dp, other: Bo
     val clear = glassLook()?.clear
     val dark = backdropColor()
     val slowly = cards && !other && LocalCarTheme.current.onePane
-    val radius = with(LocalDensity.current) { (if (clear != null) CLEAR_BLUR else GLASS_BLUR).toPx() } / GLASS_SCALE
+    val radius = with(LocalDensity.current) { CLEAR_BLUR.toPx() } / GLASS_SCALE
     val blur = remember(radius) { blurEffect(radius) }
     val little = with(LocalDensity.current) { SOFT_BLUR.toPx() } / BEHIND_SCALE
     val softly = remember(little) { blurEffect(little) }
@@ -238,12 +239,12 @@ private fun DrawScope.drawFrostedTowards(glass: Glass, part: Rect, mask: Brush) 
 
 private fun DrawScope.drawEnlarged(layer: GraphicsLayer) = scale(BEHIND_SCALE, Offset.Zero) { drawLayer(layer) }
 
-/** The theme's glass over a map: its own tint, or its card color, translucent just enough for the map to show. */
+/** What a card over a map is made of: the tint of the theme's glass, or its card color where it has none. */
 @Composable
 internal fun glassTint(): Color {
     val scheme = MaterialTheme.colorScheme
     glassLook()?.let { return it.tint }
-    return scheme.surfaceContainer.compositeOver(backdropColor()).copy(alpha = GLASS_ALPHA)
+    return scheme.surfaceContainer.compositeOver(backdropColor())
 }
 
 /** The theme's background: a glass theme's scheme has a transparent one. */
@@ -254,8 +255,6 @@ internal fun backdropColor(): Color {
     return (if (scheme == theme.night) theme.nightBackdrop else theme.dayBackdrop).firstOrNull() ?: scheme.background
 }
 
-private const val GLASS_ALPHA = 0.86f
-private val GLASS_BLUR = 24.dp
 /**
  * Clear glass shows the map: less of a blur. Measured, even none at all costs the same, so the look
  * decides: from 4 dp down the roads, drawn out sideways, are sharp lines that strike the text through.
@@ -367,7 +366,7 @@ private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melt: Melt? = n
             translate(glass!!.origin.x - here.x, glass.origin.y - here.y) { drawEnlarged(layer) }
         }
         fun DrawScope.itself() {
-            if (glass != null && glass.shown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (look != null && glass != null && glass.shown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 glass.picture
                 behind(if (clear != null) glass.colored else glass.behind)
             }
