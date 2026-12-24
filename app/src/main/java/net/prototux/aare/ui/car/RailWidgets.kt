@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Weather
@@ -84,8 +87,9 @@ internal fun outsideTemperatureLabel(celsius: Float, fahrenheit: Boolean): Strin
  */
 @Composable
 internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: PhoneStatusInfo?, horizontal: Boolean, spacing: Dp) {
-    val car by CarData.state.collectAsState()
-    val carTemperature = car.environment?.value?.temperatureC
+    // Only the temperature: the car's other sensors report many times a second.
+    val carTemperature by remember { CarData.state.map { it.environment?.value?.temperatureC }.distinctUntilChanged() }
+        .collectAsState(CarData.state.value.environment?.value?.temperatureC)
     val content: @Composable () -> Unit = {
         widgets.forDisplay(carHasTemperature = carTemperature != null).forEach { widget ->
             when (widget) {

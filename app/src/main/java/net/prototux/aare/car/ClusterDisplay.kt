@@ -52,8 +52,9 @@ class ClusterDisplay(private val context: Context, private val runtime: CarRunti
 
     override fun onVideoFocus(projected: Boolean) {
         main.post {
+            encoder?.let { display?.setSurface(if (projected) it.inputSurface else null) }
             encoder?.setSuspended(!projected)
-            if (projected) encoder?.requestKeyFrame()
+            if (projected) { encoder?.requestKeyFrame(); display?.invalidate() }
         }
     }
 

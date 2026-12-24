@@ -78,6 +78,7 @@ import net.prototux.aare.knob.BleKnob
 import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.media.samePicture
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.ui.car.homePressed
@@ -712,6 +713,10 @@ class CarSession(
             DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
             main.post {
                 if (projected) logNextKeyFrame = true
+                // Nobody sees the picture while the car shows its own screen (its radio, the reversing
+                // camera): without a surface the display is off and nothing is drawn, not only not sent.
+                runtime.ui.onCarScreen = projected
+                encoder?.let { display?.setSurface(if (projected) it.inputSurface else null) }
                 encoder?.setSuspended(!projected)
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
                 videoWatch.frameAt(SystemClock.elapsedRealtime())
@@ -1000,6 +1005,7 @@ class CarSession(
         if (display != null) logVideo()
         display?.release(); display = null
         encoder?.stop(); encoder = null
+        runtime.ui.onCarScreen = true
     }
 
     // ------------------------------------------------------------------ input
@@ -1851,7 +1857,7 @@ class CarSession(
                 // PNG must be made once per cover, not on every play, pause or seek (it's slower
                 // to encode than JPEG, which is no longer accepted here).
                 val track = listOf(p.title, p.artist, p.album, p.durationMs)
-                if (track != lastTrack || !sameArt(lastArt, p.art)) {
+                if (track != lastTrack || !samePicture(lastArt, p.art)) {
                     lastTrack = track
                     lastArt = p.art
                     val meta = fillMediaMetadata(MediaPlaybackMetadata.newBuilder(), p)
@@ -1866,9 +1872,6 @@ class CarSession(
             }
         }
     }
-
-    private fun sameArt(a: Bitmap?, b: Bitmap?): Boolean = a === b ||
-        (a != null && b != null && a.width == b.width && a.height == b.height && runCatching { a.sameAs(b) }.getOrDefault(false))
 
     // ------------------------------------------------------------------ teardown
 

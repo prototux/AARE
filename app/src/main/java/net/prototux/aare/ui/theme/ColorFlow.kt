@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import net.prototux.aare.video.AppPictures
+import net.prototux.aare.video.CAR_FPS
 
 /**
  * Colors that rise and sink through dark glass like the wax of a lava lamp: slow blobs that stretch, meet,
@@ -109,7 +111,7 @@ val LocalFlowTime = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf
 
 /**
  * The time for [LocalFlowTime] in seconds, going on while [moving], in a theme with such colors. A blob takes
- * the better part of a minute from the bottom to the top, a little with each frame.
+ * the better part of a minute from the bottom to the top, a pixel at a time ([FlowPace]).
  */
 @Composable
 fun rememberFlowTime(moving: Boolean): State<Float> {
@@ -118,13 +120,33 @@ fun rememberFlowTime(moving: Boolean): State<Float> {
     val runs = moving && glassLook()?.flow != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
     LaunchedEffect(runs) {
         if (!runs) return@LaunchedEffect
-        var last = withFrameNanos { it }
+        val pace = FlowPace(withFrameNanos { it })
         while (true) {
             // By the frame's own time, so that a late one doesn't make them jerk; after a pause they go on from where they were.
-            withFrameNanos { time.floatValue += ((it - last) / 1e9f).coerceIn(0f, 0.1f); last = it }
+            withFrameNanos { time.floatValue += (pace.step(it, AppPictures.drawnAt) / 1e9f).coerceIn(0f, 0.1f) }
         }
     }
     return time
+}
+
+/**
+ * When the colors move on: 30 times a second, not in each of the car's 60 frames. They go less than a pixel at a
+ * time, but all that lies on them is drawn and sent again with them, the whole screen. An app's map comes about
+ * as often, so they move in the same frames as its pictures: in turns the two would make it 60 again.
+ */
+internal class FlowPace(private var last: Long) {
+    /** How long to move on by in the frame of time [at], 0 for not in this one. An app's picture was last drawn in that of [pictureAt]. */
+    fun step(at: Long, pictureAt: Long): Long {
+        val since = at - last
+        val turns = at - pictureAt in FRAME / 2..FRAME * 3 / 2
+        if (since < FRAME * 3 / 2 || turns && since < FRAME * 5 / 2) return 0
+        last = at
+        return since
+    }
+
+    private companion object {
+        const val FRAME = 1_000_000_000L / CAR_FPS
+    }
 }
 
 /** Draws a [ColorFlow] in one place; take it from [rememberFlowPainter]. */

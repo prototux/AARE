@@ -62,6 +62,12 @@ internal class CarFrameClock(private val phone: MonotonicFrameClock, private val
     }
 }
 
+/** The pictures of launched apps in the UI. Main thread. */
+internal object AppPictures {
+    /** The time of the UI's frame that last had a new one (nanoseconds). */
+    var drawnAt = 0L
+}
+
 /**
  * Which beats of the phone's screen are the UI's own: at 120 Hz every other one, at 60 and 90 Hz all of them. An
  * app's map in it is drawn when that has a new picture, so the UI moves on in the same frames, or the two of

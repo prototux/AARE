@@ -155,7 +155,7 @@ fun CarShell(
     modifier: Modifier = Modifier,
     /** The picture of a launched phone app on a card, only to look at ([CarUiState.sharesScreen]). */
     appOnCard: @Composable (CarAppEntry, Modifier) -> Unit = { _, _ -> },
-) = CompositionLocalProvider(LocalFlowTime provides rememberFlowTime(moving = !state.drivingRestricted)) {
+) = CompositionLocalProvider(LocalFlowTime provides rememberFlowTime(moving = !state.drivingRestricted && state.onCarScreen)) {
     // Nothing moves by itself while driving, a theme's colors neither.
     LayoutShell(state, actions, appContent, navMap, appOnCard, overlay, modifier)
 }
@@ -675,7 +675,9 @@ internal fun rememberDashContent(state: CarUiState): (String) -> Boolean {
     // Whether the OBD2 adapter is reading (the car card), without redrawing the dashboard on every reading.
     val obdReading by remember { net.prototux.aare.obdapp.ObdApp.snapshot.map { it.readings != null }.distinctUntilChanged() }
         .collectAsState(net.prototux.aare.obdapp.ObdApp.snapshot.value.readings != null)
-    val car by CarData.state.collectAsState()
+    // Whether the car reports these, without redrawing the dashboard on every sample of its sensors.
+    val hasSpeed by remember { CarData.state.map { it.speed != null }.distinctUntilChanged() }.collectAsState(CarData.state.value.speed != null)
+    val hasVehicleData by remember { CarData.state.map { it.hasVehicleData() }.distinctUntilChanged() }.collectAsState(CarData.state.value.hasVehicleData())
     // The map and the music always have something to show (a "where to?", "nothing playing").
     return { id ->
         when (id) {
@@ -687,8 +689,8 @@ internal fun rememberDashContent(state: CarUiState): (String) -> Boolean {
             DashCard.CAR.id -> obdReading
             DashCard.TRIP.id -> state.guiding()
             DashCard.CLOCK.id, DashCard.PHONE.id -> true
-            DashCard.SPEED.id -> car.speed != null
-            DashCard.VEHICLE.id -> car.hasVehicleData()
+            DashCard.SPEED.id -> hasSpeed
+            DashCard.VEHICLE.id -> hasVehicleData
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
             DashCard.VISUALIZER.id -> state.nowPlaying?.playing == true && !state.drivingRestricted
             // One of the user's cards: while its file is there.

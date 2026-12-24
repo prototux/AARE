@@ -326,6 +326,8 @@ internal class HeadUnitNetwork(
         val ssid = c.ssid
         val wantBssid = if (matchBssid) c.bssid else null
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        // On no Wi-Fi at all, as usual on the road: nothing to look for, and the request goes out at once.
+        if (!onWifi()) return null
         val found = CompletableFuture<Network>()
         val listen = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -364,6 +366,12 @@ internal class HeadUnitNetwork(
         callback = cb
         return joined(lp)
     }
+
+    /** Whether the phone is on any Wi-Fi; true when that can't be told. */
+    @Suppress("DEPRECATION") // allNetworks: what replaces it is the callback this saves waiting for
+    private fun onWifi(): Boolean = runCatching {
+        connectivity.allNetworks.any { connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+    }.getOrDefault(true)
 
     private fun onExistingLost(n: Network, found: CompletableFuture<Network>) {
         if (n != network || !found.isDone) return

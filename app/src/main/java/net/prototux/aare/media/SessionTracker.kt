@@ -121,6 +121,10 @@ internal class SessionTracker(
     }
 }
 
+/** Whether [a] and [b] show the same: a platform session's cover is a new Bitmap at every reading. */
+internal fun samePicture(a: Bitmap?, b: Bitmap?): Boolean = a === b ||
+    (a != null && b != null && a.width == b.width && a.height == b.height && runCatching { a.sameAs(b) }.getOrDefault(false))
+
 /** One platform media session, as a [PlaybackSource]. */
 internal class SessionSource(
     private val context: Context,
@@ -143,6 +147,7 @@ internal class SessionSource(
 
     private var artKey: String? = null
     private var artBitmap: Bitmap? = null
+    private var givenBitmap: Bitmap? = null
     private var artJob: Job? = null
 
     private val callback = object : MediaController.Callback() {
@@ -239,9 +244,15 @@ internal class SessionSource(
         }
     }
 
-    /** Metadata bitmaps are already scaled down by the system; URIs are loaded in the background. */
+    /**
+     * Metadata bitmaps are already scaled down by the system; URIs are loaded in the background. The system hands
+     * out a new copy of the bitmap each time, on every play, pause and seek: the one shown stays while the picture
+     * is the same, or the car's screen would cut, shrink and upload it again.
+     */
     private fun artFor(md: MediaMetadata): Bitmap? {
-        BITMAP_KEYS.firstNotNullOfOrNull { md.getBitmap(it) }?.let { return it }
+        BITMAP_KEYS.firstNotNullOfOrNull { md.getBitmap(it) }?.let { new ->
+            return (givenBitmap?.takeIf { samePicture(it, new) } ?: new).also { givenBitmap = it }
+        }
         val uri = URI_KEYS.firstNotNullOfOrNull { md.getString(it)?.takeIf(String::isNotBlank) }?.let(Uri::parse)
         val key = ArtLoader.artKey(uri, null, packageName, MediaKeys.ART_SIZE_PX)
         if (key == artKey) return artBitmap

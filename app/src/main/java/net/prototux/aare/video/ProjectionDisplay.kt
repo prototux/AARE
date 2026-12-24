@@ -70,9 +70,9 @@ class ProjectionDisplay(
         presentation = p
     }
 
-    /** Swaps the target surface (e.g. after the encoder restarted). */
+    /** Swaps the target surface (e.g. after the encoder restarted); with none the display is off and draws nothing. */
     fun setSurface(surface: Surface?) {
-        display.surface = surface
+        if (display.surface !== surface) display.surface = surface
     }
 
     /** Forces a redraw of the presentation window so a new buffer is produced for the encoder. */

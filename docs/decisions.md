@@ -2247,6 +2247,11 @@ there are more.
     8 to 9 ms of the GPU per frame, and 4 of 100 frames were late. Painted at a quarter of the size, and only
     when it has moved (`FlowPainter`), the GPU takes 2 to 3 ms, moving or not, and 0.1 of 100 are late at most
     (Pixel 9 Pro XL, release build, Waze moving, the phone's screen on at 120 Hz).
+  - **The colors move 30 times a second**, the rest of the screen up to 60 (`FlowPace`). A step is less than a pixel, but all of the
+    screen lies on them and was drawn, encoded and sent 60 times a second for it. In turns with a map's 30 pictures it would
+    still be 60, so they move in the frames those are drawn in. On the same phone AARE, the system's compositor and the encoder
+    together took 75 % of a core before and 62 % with it, and as each frame gets more of the data, the picture is 1.6 dB
+    closer to what the phone drew.
   - **Its buttons are its own** (`ButtonLook`): solid white with deep indigo letters
     (an accent has the deep tone of its mix), or bare, white on the colors. Solid is what stands by itself or is
     chosen: play, the microphone, the app grid, the app that is open, a page's one action, the picked one of several;
@@ -2320,6 +2325,14 @@ The weather, calendar and music cards there, and everywhere in a theme with `ric
 detailed ones (`RichCards`). Such a style starts with the weather among its cards
 (`DashCard.defaultFor`) until the user chooses. The forecast comes with the current weather, in the one
 request to Open-Meteo there was already, for the same rounded place.
+
+## Nothing is drawn while the car shows its own screen
+
+The encoder was suspended then (the car's radio, the reversing camera), but the car screen went on being drawn for
+nobody: 49 % of a core for AARE alone on a Pixel 9 Pro XL, now 7 %. The virtual display loses its surface for that
+time, which turns it off (`ProjectionDisplay.setSurface`), and a theme's colors stand still (`CarUiState.onCarScreen`). A launched navigation app
+keeps running on its own display, as its voice has to. The first frame after the return is there about 80 ms
+after the car asks for it, 56 ms before.
 
 ## Release builds are shrunk by R8, names kept
 

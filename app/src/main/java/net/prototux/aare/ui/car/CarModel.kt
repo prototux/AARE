@@ -141,6 +141,8 @@ class CarUiState {
     var activeMediaAppId by mutableStateOf<String?>(null)
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
+    /** The car shows AARE now, not its own screen (its radio, the reversing camera). */
+    var onCarScreen by mutableStateOf(true)
     var headUnitName by mutableStateOf("")
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */

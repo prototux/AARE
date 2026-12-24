@@ -58,6 +58,7 @@ import net.prototux.aare.media.Placeholder
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.channels.Channel
 import kotlin.math.roundToInt
+import net.prototux.aare.video.AppPictures
 
 /**
  * Hosts an ordinary phone app on the car screen (NewPipe, an emulator, a browser app…). A
@@ -354,7 +355,7 @@ internal fun LaunchedAppSurface(
         return Picture(Surface(st), width, height)
     }
     val changed = remember { Channel<AppPictureView>(Channel.CONFLATED) }
-    LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw() } }
+    LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw(); AppPictures.drawnAt = it } }
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             AppPictureView(ctx).apply {
