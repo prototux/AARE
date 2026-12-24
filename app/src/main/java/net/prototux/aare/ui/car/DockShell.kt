@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.runtime.CompositionLocalProvider
 import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
@@ -101,12 +102,16 @@ internal fun DockShell(
                 }
             }
             OverMap { DashLayoutPicker(state, actions) }
-            overlay(Modifier.align(Alignment.BottomCenter))
+            CompositionLocalProvider(LocalBarRoom provides barRoom(if (state.barTucked) 0.dp else DOCK_SIZE, bottom = portrait, onRight = state.driverOnRight)) {
+                overlay(Modifier.align(Alignment.BottomCenter))
+            }
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
         }
     }
 }
+
+private val DOCK_SIZE = 96.dp
 
 @Composable
 private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = false) = CarTheme(night = true) {
@@ -119,7 +124,8 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         val (idle, onIdle) = buttonColors(solid = true, scheme.secondaryContainer, scheme.onSecondaryContainer)
         // Where it is white already, the other way round while it listens.
         val (on, onOn) = LocalCarTheme.current.buttons?.let { it.ink to it.fill } ?: (scheme.primary to scheme.onPrimary)
-        Box(Modifier.size(52.dp).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> on; else -> idle })
+        val pulse = rememberVoicePulse(if (state.listensInApp) Voice.LISTENS else Voice.QUIET)
+        Box(Modifier.size(52.dp).voiceRings(pulse, if (stop) scheme.error else on, core = 1f).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> on; else -> idle })
             .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
             if (stop) ButtonIcon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
             else ButtonIcon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) onOn else onIdle)
@@ -140,7 +146,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     if (horizontal) {
         Row(
             // carBackdrop: a glass theme's dock is transparent, over its night backdrop (the dock is always night).
-            Modifier.fillMaxWidth().height(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
+            Modifier.fillMaxWidth().height(DOCK_SIZE).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { if (state.chrome.clock) Clock(); PhoneStatusIcons(state.chrome) }
@@ -154,7 +160,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         return@CarTheme
     }
     Column(
-        Modifier.fillMaxHeight().width(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
+        Modifier.fillMaxHeight().width(DOCK_SIZE).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.chrome.clock) Clock()

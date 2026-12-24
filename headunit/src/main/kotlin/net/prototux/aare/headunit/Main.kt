@@ -98,6 +98,7 @@ Testing a phone app (all off by default; channels: 1 video, 2 media, 3 guidance,
   --ignore-channel N[,N...]   never answer the channel open request
   --no-audio-ack         never ack audio data
   --video-ack-delay MS   ack video data MS milliseconds late
+  --mic FILE             a sound file (WAV) as the car's microphone, instead of this computer's own
   --mic-status N         answer microphone requests with status N (default 0)
   --no-audio-focus       never answer audio focus requests
   --no-video-focus       never answer video focus requests, nor give focus at setup
@@ -386,8 +387,8 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                 override fun audio(stream: AudioStreamType, data: ByteArray, offset: Int, length: Int) = audio.write(stream, data, offset, length)
                 override fun audioStop(stream: AudioStreamType) = audio.stop(stream)
                 override fun micOpened() {
-                    mic = Microphone { b, n -> hu?.micData(b, n) }.also { it.open() }
-                    ui { status.text = "🎤 Listening (your microphone is the car's)" }
+                    mic = Microphone(opts["mic"]?.let(::File)) { b, n -> hu?.micData(b, n) }.also { it.open() }
+                    ui { status.text = "🎤 Listening (${if ("mic" in opts) "the sound file" else "your microphone"} is the car's)" }
                 }
                 override fun micClosed() { mic?.close(); mic = null; ui { status.text = "Connected to ${hu?.phoneName}" } }
                 override fun navigation(text: String) = ui { nav.text = html(text) }

@@ -70,13 +70,7 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
     }
 
     val d = LocalCarDimens.current
-    val ui = runtime.ui
-    val outer = when {
-        ui.railBottom -> Modifier.padding(bottom = d.railWidth + 12.dp, start = 12.dp, end = 12.dp)
-        ui.railOnRight -> Modifier.padding(end = d.railWidth + 12.dp, start = 12.dp, bottom = 12.dp)
-        else -> Modifier.padding(start = d.railWidth + 12.dp, end = 12.dp, bottom = 12.dp)
-    }
-    Box(modifier.then(outer).rotaryArea(floating = true)) {
+    Box(modifier.assistantBarPlace().rotaryArea(floating = true)) {
         Box(
             Modifier.widthIn(max = 960.dp).fillMaxWidth().height(420.dp)
                 .clip(MaterialTheme.shapes.large).background(Color.Black),

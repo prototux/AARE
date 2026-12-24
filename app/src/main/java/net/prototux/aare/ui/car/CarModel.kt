@@ -195,6 +195,8 @@ class CarUiState {
     val voiceButtonIsStop: Boolean
         get() = assistantStopStyle == Settings.ASSISTANT_STOP_VOICE_BUTTON &&
             (listening || assistantAppId != null || assistantStandalonePkg != null || phoneAssistant != null)
+    /** A car app listens without the assistant's bar over it: only the voice button can show it. */
+    val listensInApp: Boolean get() = listening && assistantAppId == null && phoneAssistant == null
     /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
     var phoneGuidance by mutableStateOf<PhoneGuidance?>(null)
     /** Right-hand drive: the rail goes to the right, next to the driver. */

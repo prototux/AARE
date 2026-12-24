@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.theme.CarDimens
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import net.prototux.aare.host.templates.CarFormat
@@ -78,18 +80,22 @@ internal fun ClassicShell(
                     BottomBar(state, actions)
                 }
             }
-            overlay(Modifier.align(Alignment.BottomCenter))
+            CompositionLocalProvider(LocalBarRoom provides barRoom(if (state.barTucked) 0.dp else bottomBarHeight(LocalCarDimens.current), bottom = true)) {
+                overlay(Modifier.align(Alignment.BottomCenter))
+            }
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
         }
     }
 }
 
+private fun bottomBarHeight(d: CarDimens) = d.touchTarget + 8.dp
+
 @Composable
 private fun BottomBar(state: CarUiState, actions: CarActions) {
     val d = LocalCarDimens.current
     Row(
-        Modifier.fillMaxWidth().height(d.touchTarget + 8.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp).rotaryArea(),
+        Modifier.fillMaxWidth().height(bottomBarHeight(d)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp).rotaryArea(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -100,7 +106,7 @@ private fun BottomBar(state: CarUiState, actions: CarActions) {
         }
         Box(Modifier.weight(1f)) { ActivityPill(state, actions) }
         NotificationBell(state) { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
-        MicButton(state.listening, stop = state.voiceButtonIsStop) { actions.assistant() }
+        MicButton(state.listening, stop = state.voiceButtonIsStop, rings = state.listensInApp) { actions.assistant() }
     }
 }
 

@@ -1506,7 +1506,7 @@ class CarRuntime(
                         } else if (standalonePkg != null) {
                             StandaloneAssistantBar(standalonePkg, this, mod, onClose = { ui.assistantStandalonePkg = null })
                         } else if (onPhone != null) {
-                            PhoneAssistantBar(onPhone, this, mod, onStop = phoneAssistant::stop,
+                            PhoneAssistantBar(onPhone, mod, onStop = phoneAssistant::stop,
                                 bigStop = ui.assistantStopStyle != Settings.ASSISTANT_STOP_VOICE_BUTTON)
                         }
                     } },

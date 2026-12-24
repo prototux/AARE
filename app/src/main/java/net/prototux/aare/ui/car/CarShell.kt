@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -207,11 +208,25 @@ private fun LayoutShell(
                 }
             }
             OverMap { DashLayoutPicker(state, actions) }
-            overlay(Modifier.align(Alignment.BottomCenter))
+            val hidden = state.barTucked || railHiddenForLayout(state.layoutHidesRail, CarFocusVisibility.touchscreen, CarFocusVisibility.rotary)
+            val rail = if (hidden) 0.dp else railSize(LocalCarDimens.current, state.compactRail)
+            CompositionLocalProvider(LocalBarRoom provides barRoom(rail, bottom = portrait || state.railBottom, onRight = state.railOnRight)) {
+                overlay(Modifier.align(Alignment.BottomCenter))
+            }
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
         }
     }
+}
+
+/** What a layout's bar takes from the edges of the screen: the assistant's bar floats beside it, not over it. */
+internal val LocalBarRoom = compositionLocalOf { PaddingValues(0.dp) }
+
+/** A bar of [size] along the bottom, or down one side. */
+internal fun barRoom(size: Dp, bottom: Boolean, onRight: Boolean = false): PaddingValues = when {
+    bottom -> PaddingValues(bottom = size)
+    onRight -> PaddingValues(end = size)
+    else -> PaddingValues(start = size)
 }
 
 /** The screen's content: the dashboard (or, with [launcherHome], the app grid as the home screen), the app grid or an app. */
@@ -475,7 +490,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             else RailButton(Icons.Rounded.SpaceDashboard, stringResource(R.string.app_with_map_and_cards), false, touch, iconSize) { actions.setSharesScreen(true) }
         }
     }
-    val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
+    val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop, rings = state.listensInApp) { actions.assistant() } }
     val bell = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
     // Floating, it is on a pane of glass already.
     val container = when {
@@ -637,6 +652,8 @@ internal fun MicButton(
     size: Dp = LocalCarDimens.current.touchTarget, iconSize: Dp = LocalCarDimens.current.iconSize,
     /** The assistant is on and this button stops it (Settings.assistantStopStyle): red, with a stop icon. */
     stop: Boolean = false,
+    /** Rings go out from it with the voice: nothing else on the screen shows that it is heard. */
+    rings: Boolean = false,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -658,7 +675,8 @@ internal fun MicButton(
     }
     val presses = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(size).clip(theme.controlShape).railFill(bg).carClickable(theme.controlShape, presses = presses, onClick = onClick),
+        Modifier.size(size).voiceRings(rememberVoicePulse(if (rings) Voice.LISTENS else Voice.QUIET), if (stop) scheme.error else own?.fill ?: scheme.primary, core = RAIL_DISC)
+            .clip(theme.controlShape).railFill(bg).carClickable(theme.controlShape, presses = presses, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val drawn = Modifier.springs(presses).size(iconSize)

@@ -2349,3 +2349,17 @@ less memory, 10 % less CPU right after an update, and the slowest 1 % of the fra
 found by name has to be kept in `src/release/keepRules`: helpers started in another process, protobuf's fields
 and the templates car apps send. A new one of these works in a debug build and fails only in a release one. Names are not
 changed (`-dontobfuscate`), so that a stack trace in a report can be read as it is.
+
+## The assistant's light
+
+An assistant that listens shows it as Android Auto's does: a light on the lower edge of its bar, in the theme's
+colors, that breathes while it waits and gets wider and brighter with the voice, and rings around its icon
+(`AssistantLight.kt`). It is calmer while the assistant speaks. Where a car app listens without the bar,
+the voice button has the rings. It moves while driving, which nothing else does by itself: the driver has asked for it, it is
+over in seconds, and it says "speak now" without having to be read. With animations turned off on the phone it is
+there and stands still.
+
+How loud the voice is comes from the microphone's sound that goes through AARE anyway (`VoiceLevel`, one number, nothing is
+kept), measured over the noise of the car, which would otherwise be a voice all the time at 130 km/h. When the
+assistant listens to the phone's own microphone AARE can't hear it, and the light only breathes. The simulator
+plays a sound file as the car's microphone (`--mic FILE`), so that this can be tried without talking to it.
