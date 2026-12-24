@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -419,8 +420,9 @@ internal fun DateLeaf(now: Long, height: Dp = LEAF_HEIGHT) {
 // ---------------------------------------------------------------- music
 
 /**
- * The music, its color or its cover, faint, behind. A card with the height for it has the cover on top, as wide as
- * the card ([coverHeight]), another one has it small beside the title; a low one leaves the progress bar out.
+ * The music, its color or its cover, faint, behind. A wide card has the cover at its end, as high as the card
+ * ([sideCover]), one with the height for it on top, as wide as the card ([coverHeight]), another one small beside
+ * the title; a low one of those leaves the progress bar out.
  */
 @Composable
 internal fun RichMediaCard(state: CarUiState, actions: CarActions, modifier: Modifier) {
@@ -428,39 +430,93 @@ internal fun RichMediaCard(state: CarUiState, actions: CarActions, modifier: Mod
     val media = state.app(np?.appId ?: state.activeMediaAppId)
     Card(modifier, onClick = { media?.let(actions::openApp) ?: actions.openLauncher() }) {
         MediaBackground(np)
-        BoxWithConstraints(Modifier.fillMaxSize().padding(start = sideRoom(), top = titleRoom()).padding(cardPad(16.dp))) {
-            // Under the button in the corner, if there is one.
-            val top = if (cornerRoom() > 0.dp) 22.dp else 0.dp
-            val ratio = np?.art?.let { it.width.toFloat() / it.height } ?: FILM_COVER
-            val cover = coverHeight(maxWidth.value, (maxHeight - top).value, ratio, LocalCarDimens.current.touchTarget.value)
-            if (cover != null) { TallMedia(np, media, actions, maxWidth, cover.dp, Modifier.padding(top = top)); return@BoxWithConstraints }
-            val low = maxHeight < 190.dp
-            val art: Dp = if (low) 54.dp else minOf(maxHeight * 0.38f, maxWidth * 0.32f, 104.dp)
-            Column(Modifier.fillMaxSize(), verticalArrangement = Together) {
-                Row(Modifier.padding(end = cornerRoom()), verticalAlignment = Alignment.CenterVertically) {
-                    Box {
-                        Turning(np, SONG) { Art(it, art, if (np?.art == null || low) art else art / ratio.coerceIn(1f, FILM_COVER)) }
-                        // Which app plays, on the cover's corner: the title has the width.
-                        if (media != null && !low) Box(Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp)) { AppIcon(media, 28) }
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Turning(np, SONG, Modifier.weight(1f)) { song -> Column {
-                        val title = song?.title ?: media?.label ?: stringResource(R.string.media_fallback_label)
-                        // A second line is for more words, not for the end of the one there is.
-                        FitText(title, MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface, minSize = 17.sp, maxLines = if (low || ' ' !in title) 1 else 2)
-                        FitText(song?.subtitle ?: stringResource(R.string.media_nothing_playing), MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 14.sp)
-                    } }
-                }
-                if (np != null && np.durationMs > 0 && !low) TrackProgress(np)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    MediaButtons(np, actions, skips = mediaSkipsFit(this@BoxWithConstraints.maxWidth, LocalCarDimens.current.touchTarget))
-                }
-            }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(start = sideRoom(), top = titleRoom())) {
+            val edge = cardPad(10.dp)
+            val start = cardPad(16.dp)
+            val end = edge + cornerRoom()
+            val room = DpSize(maxWidth - start - end - COVER_GAP, maxHeight - edge * 2)
+            val ratio = np?.art?.let { it.width.toFloat() / it.height }
+            // In a row above the bar, the progress between the name and full-size buttons touched both.
+            val button = LocalCarDimens.current.touchTarget.let { if (room.height < 190.dp) minOf(it, LOW_BUTTON) else it }
+            // Like and dislike before a larger cover.
+            val withThumbs = if (np?.rating == null) null else sideCover(room, ratio ?: 1f, button * 5)
+            val cover = withThumbs ?: sideCover(room, ratio ?: 1f, button * 3)
+            if (cover != null) WideMedia(np, media, actions, cover, thumbs = withThumbs != null, button, Modifier.padding(start = start, top = edge, end = end, bottom = edge))
+            else NarrowMedia(np, media, actions, ratio ?: FILM_COVER, DpSize(maxWidth - start * 2, maxHeight - start * 2), Modifier.padding(start))
         }
     }
 }
+
+/** The music on a card too narrow for a cover beside the buttons. [room]: what [modifier] leaves of the card. */
+@Composable
+private fun NarrowMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarActions, ratio: Float, room: DpSize, modifier: Modifier) {
+    // Under the button in the corner, if there is one.
+    val top = if (cornerRoom() > 0.dp) 22.dp else 0.dp
+    val cover = coverHeight(room.width.value, (room.height - top).value, ratio, LocalCarDimens.current.touchTarget.value)
+    if (cover != null) return TallMedia(np, media, actions, room.width, cover.dp, modifier.padding(top = top))
+    val low = room.height < 190.dp
+    val art: Dp = if (low) 54.dp else minOf(room.height * 0.38f, room.width * 0.32f, 104.dp)
+    Column(modifier.fillMaxSize(), verticalArrangement = Together) {
+        Row(Modifier.padding(end = cornerRoom()), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                Turning(np, SONG) { Art(it, art, if (np?.art == null || low) art else art / ratio.coerceIn(1f, FILM_COVER)) }
+                // Which app plays, on the cover's corner: the title has the width.
+                if (media != null && !low) Box(Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp)) { AppIcon(media, 28) }
+            }
+            Spacer(Modifier.width(14.dp))
+            Turning(np, SONG, Modifier.weight(1f)) { song -> Column {
+                val title = song?.title ?: media?.label ?: stringResource(R.string.media_fallback_label)
+                // A second line is for more words, not for the end of the one there is.
+                FitText(title, MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface, minSize = 17.sp, maxLines = if (low || ' ' !in title) 1 else 2)
+                FitText(song?.subtitle ?: stringResource(R.string.media_nothing_playing), MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 14.sp)
+            } }
+        }
+        if (np != null && np.durationMs > 0 && !low) TrackProgress(np)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            MediaButtons(np, actions, skips = mediaSkipsFit(room.width, LocalCarDimens.current.touchTarget))
+        }
+    }
+}
+
+/** The music on a wide card: its name, how far it is and the buttons, and at the end the [cover]. */
+@Composable
+private fun WideMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarActions, cover: DpSize, thumbs: Boolean, button: Dp, modifier: Modifier) =
+    Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(COVER_GAP), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Together) {
+            Turning(np, SONG) { song -> Column {
+                FitText(song?.title ?: media?.label ?: stringResource(R.string.media_fallback_label), MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, minSize = 18.sp)
+                FitText(song?.subtitle ?: stringResource(R.string.media_nothing_playing), MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 14.sp)
+            } }
+            if (np != null && np.durationMs > 0) TrackProgress(np)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                MediaButtons(np, actions, thumbs = thumbs, size = button)
+            }
+        }
+        Box {
+            Turning(np, SONG) { Art(it, cover.width, cover.height) }
+            if (media != null) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { AppIcon(media, 32) }
+        }
+    }
+
+/**
+ * The size of a cover of [ratio] (width by height) in a [room] where the name and the buttons beside it need
+ * [controls] of the width: as high as the room if it can be, a film's cut at its sides first, but no more than to a
+ * square. Null if there is no room for one much larger than beside the title.
+ */
+internal fun sideCover(room: DpSize, ratio: Float, controls: Dp): DpSize? {
+    val width = minOf(room.height * ratio.coerceIn(1f, FILM_COVER), room.width - controls)
+    return if (width < SIDE_COVER_MIN) null else DpSize(width, minOf(width, room.height))
+}
+
+private val SIDE_COVER_MIN = 96.dp
+
+/** The buttons of a wide card that is no higher than the row above the bar. */
+private val LOW_BUTTON = 68.dp
+
+/** Between the buttons and the cover at the end of a wide card. */
+private val COVER_GAP = 16.dp
 
 /** What makes it another song; its cover may come a moment after its name. */
 private val SONG: (NowPlaying?) -> Any? = { it?.title to (it?.art != null) }

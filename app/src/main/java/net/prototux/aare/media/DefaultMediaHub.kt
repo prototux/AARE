@@ -135,6 +135,10 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         target()?.pause()
     }
 
+    override fun rate(rating: SongRating) {
+        _current.value?.rate(rating)
+    }
+
     override fun skipTo(id: Long) {
         val entry = _queue.value.firstOrNull { it.id == id } ?: return
         _current.value?.skipTo(entry)

@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
@@ -52,6 +54,8 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -107,6 +111,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -126,6 +132,7 @@ import net.prototux.aare.host.templates.CarKeyboard
 import net.prototux.aare.host.templates.CarTextField
 import net.prototux.aare.host.templates.KeyboardMode
 import net.prototux.aare.host.templates.KeyboardSink
+import net.prototux.aare.media.SongRating
 import kotlin.math.roundToInt
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.buttonColors
@@ -1286,12 +1293,31 @@ internal fun Art(np: NowPlaying?, width: Dp, height: Dp) {
     }
 }
 
+/** Each [size] across. With [thumbs], like and dislike are at the ends, for a player that takes them ([NowPlaying.rating]). */
 @Composable
-internal fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean = true) {
-    if (skips) RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
-    RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true) { actions.mediaPlayPause() }
-    if (skips) RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false) { actions.mediaNext() }
+internal fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean = true, thumbs: Boolean = false, size: Dp = LocalCarDimens.current.touchTarget) {
+    // Shown as asked at once: the player says so itself a moment later, or not at all.
+    var asked by remember(np?.title, np?.subtitle, np?.rating) { mutableStateOf<SongRating?>(null) }
+    LaunchedEffect(asked) {
+        delay(RATING_MS)
+        asked = null
+    }
+    val rating = (asked ?: np?.rating).takeIf { thumbs }
+    /** The button for [to], filled when the song has it. */
+    val thumb: @Composable (SongRating, Int, ImageVector, ImageVector) -> Unit = { to, label, on, off ->
+        if (rating != null) Box(Modifier.semantics(mergeDescendants = true) { selected = rating == to }) {
+            RoundIcon(if (rating == to) on else off, stringResource(label), filled = false, size = size) { rating.pressed(to).let { asked = it; actions.mediaRate(it) } }
+        }
+    }
+    thumb(SongRating.LIKED, R.string.media_action_like, Icons.Rounded.ThumbUp, Icons.Outlined.ThumbUp)
+    if (skips) RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false, size = size) { actions.mediaPrevious() }
+    RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true, size = size) { actions.mediaPlayPause() }
+    if (skips) RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false, size = size) { actions.mediaNext() }
+    thumb(SongRating.DISLIKED, R.string.media_action_dislike, Icons.Rounded.ThumbDown, Icons.Outlined.ThumbDown)
 }
+
+/** How long a rating stands as asked for without a word from the player. */
+private const val RATING_MS = 3_000L
 
 /** Whether previous, play/pause and next all fit across [width] at full touch size [touch]; else only play/pause shows. */
 internal fun mediaSkipsFit(width: Dp, touch: Dp): Boolean = width >= touch * 3

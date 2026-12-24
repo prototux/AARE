@@ -61,6 +61,7 @@ import net.prototux.aare.media.NowPlayingView
 import net.prototux.aare.media.PlaybackInfo
 import net.prototux.aare.media.PlaybackSource
 import net.prototux.aare.media.QueueEntry
+import net.prototux.aare.media.SongRating
 import net.prototux.aare.media.SourceState
 import net.prototux.aare.ui.theme.CarAccents
 import net.prototux.aare.ui.theme.CarTheme
@@ -191,6 +192,7 @@ private class Track(now: SourceState) : PlaybackSource {
     override fun previous() = Unit
     override fun seekTo(positionMs: Long) = Unit
     override fun skipTo(entry: QueueEntry) = Unit
+    override fun rate(rating: SongRating) = Unit
 }
 
 /** A navigation app's map: a town that doesn't exist, with streets, a park, a river and a route. */

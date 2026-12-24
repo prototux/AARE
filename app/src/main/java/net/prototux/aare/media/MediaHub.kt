@@ -14,6 +14,14 @@ data class MediaApp(
     val icon: Bitmap?,
 )
 
+/** What the listener thinks of a song, as the player keeps it. */
+enum class SongRating {
+    NONE, LIKED, DISLIKED;
+
+    /** What pressing the button for [button] makes of it: the button pressed once more takes it back. */
+    fun pressed(button: SongRating): SongRating = if (this == button) NONE else button
+}
+
 /** What is playing, from whichever media app is active. */
 data class PlaybackInfo(
     val packageName: String,
@@ -31,6 +39,8 @@ data class PlaybackInfo(
      * or resume must go by this one, as [MediaHub.playPause] pauses a player that is buffering.
      */
     val playWanted: Boolean = playing,
+    /** Null when the player takes no likes and dislikes from other apps, or not for this. */
+    val rating: SongRating? = null,
 )
 
 /** One track of the playing app's queue. */
@@ -72,6 +82,9 @@ interface MediaHub {
     fun next()
     fun previous()
     fun pause()
+
+    /** Likes or dislikes what [playback] follows, or takes that back. */
+    fun rate(rating: SongRating) {}
 
     /**
      * Full-screen UI for an app: browse tree (list/grid per content style), search, now playing.

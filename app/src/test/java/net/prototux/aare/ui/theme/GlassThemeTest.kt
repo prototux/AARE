@@ -2,7 +2,9 @@ package net.prototux.aare.ui.theme
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -123,6 +125,9 @@ class GlassThemeTest {
         assertTrue(back !== Icons.AutoMirrored.Rounded.ArrowBack && back.autoMirror && back === Icons.AutoMirrored.Rounded.ArrowBack.thin())
         assertTrue(Icons.Rounded.Pause.thin() !== Icons.Rounded.Pause)
         assertTrue(Icons.Rounded.Umbrella.thin() === Icons.Rounded.Umbrella)
+        // A like that is on is filled, one that isn't an outline, in thin lines too.
+        assertTrue(THIN_PATHS.getValue("ThumbUp") != THIN_PATHS.getValue("Outlined.ThumbUp") && THIN_PATHS.getValue("ThumbDown") != THIN_PATHS.getValue("Outlined.ThumbDown"))
+        assertTrue(Icons.Rounded.ThumbUp.thin() !== Icons.Outlined.ThumbUp.thin())
     }
 
     /** The strong color of a mostly gray cover is the one it gives; what is see-through doesn't count. */

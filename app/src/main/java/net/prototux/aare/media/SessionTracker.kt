@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
+import android.media.Rating
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -125,6 +126,13 @@ internal class SessionTracker(
 internal fun samePicture(a: Bitmap?, b: Bitmap?): Boolean = a === b ||
     (a != null && b != null && a.width == b.width && a.height == b.height && runCatching { a.sameAs(b) }.getOrDefault(false))
 
+/** A session's [rating] of its song. Null unless it is a thumb up or down: stars and a heart have no dislike. */
+internal fun songRating(rating: Rating?): SongRating? = when {
+    rating?.ratingStyle != Rating.RATING_THUMB_UP_DOWN -> null
+    !rating.isRated -> SongRating.NONE
+    else -> if (rating.isThumbUp) SongRating.LIKED else SongRating.DISLIKED
+}
+
 /** One platform media session, as a [PlaybackSource]. */
 internal class SessionSource(
     private val context: Context,
@@ -195,6 +203,7 @@ internal class SessionSource(
                 // PlaybackState samples its position at lastPositionUpdateTime (elapsedRealtime)
                 sampledAtMs = ps?.lastPositionUpdateTime?.takeIf { t -> t > 0 } ?: SystemClock.elapsedRealtime(),
                 playWanted = st in PLAYING_STATES,
+                rating = if (actions and PlaybackState.ACTION_SET_RATING != 0L) songRating(it.getRating(MediaMetadata.METADATA_KEY_USER_RATING)) else null,
             )
         }
         // STATE_ERROR is fatal. Non-fatal errors ("sign in to see your library") keep the state and
@@ -288,6 +297,8 @@ internal class SessionSource(
     override fun previous() = controller.transportControls.skipToPrevious()
     override fun seekTo(positionMs: Long) = controller.transportControls.seekTo(positionMs)
     override fun skipTo(entry: QueueEntry) = controller.transportControls.skipToQueueItem(entry.id)
+    override fun rate(rating: SongRating) = controller.transportControls.setRating(
+        if (rating == SongRating.NONE) Rating.newUnratedRating(Rating.RATING_THUMB_UP_DOWN) else Rating.newThumbRating(rating == SongRating.LIKED))
 
     companion object {
         private const val MAX_ACTIONS = 4

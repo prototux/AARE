@@ -19,6 +19,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.ThumbRating
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -481,6 +482,10 @@ internal class MediaConnection(
         session?.skipTo(entry) ?: browser?.seekToDefaultPosition(entry.id.toInt())
     }
 
+    override fun rate(rating: SongRating) {
+        session?.rate(rating) ?: browser?.setRating(if (rating == SongRating.NONE) ThumbRating() else ThumbRating(rating == SongRating.LIKED))
+    }
+
     // ------------------------------------------------------------- state
 
     private val playerListener = object : Player.Listener {
@@ -564,6 +569,9 @@ internal class MediaConnection(
             durationMs = b.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0,
             sampledAtMs = SystemClock.elapsedRealtime(),
             playWanted = playWanted,
+            rating = (md.userRating as? ThumbRating)?.takeIf { b.isSessionCommandAvailable(SessionCommand.COMMAND_CODE_SESSION_SET_RATING) }?.let {
+                if (!it.isRated) SongRating.NONE else if (it.isThumbsUp) SongRating.LIKED else SongRating.DISLIKED
+            },
         )
         val error = b.playerError?.let { e ->
             val (label, intent) = errorAction(e.extras)

@@ -66,6 +66,7 @@ import net.prototux.aare.home.HomeAction
 import net.prototux.aare.home.HomeHub
 import net.prototux.aare.car.LightSensorFeed
 import net.prototux.aare.media.MediaHub
+import net.prototux.aare.media.SongRating
 import net.prototux.aare.media.startingMediaApp
 import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
@@ -671,7 +672,7 @@ class CarRuntime(
                 val art = p?.art?.let { art -> cover?.takeIf { it.first === art }?.second ?: withContext(Dispatchers.Default) { withoutBars(art) }.also { cover = art to it } }
                 ui.nowPlaying = p?.let {
                     NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" · "),
-                        art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs)
+                        art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs, it.rating)
                 }
                 if (p != null && ui.activeMediaAppId == null) ui.activeMediaAppId = ui.app(mediaId(p.packageName))?.id
             }
@@ -1129,6 +1130,7 @@ class CarRuntime(
         override fun mediaPlayPause() = media.playPause()
         override fun mediaNext() = media.next()
         override fun mediaPrevious() = media.previous()
+        override fun mediaRate(rating: SongRating) = media.rate(rating)
         override fun mediaSkipTo(track: QueueTrack) = media.skipTo(track.id)
         override fun openVisualizer(app: CarAppEntry) {
             openApp(app)

@@ -15,6 +15,7 @@ import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
 import net.prototux.aare.host.PhoneAssistantShown
+import net.prototux.aare.media.SongRating
 import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FaceSpec
 import net.prototux.aare.notify.PhoneGuidance
@@ -51,6 +52,8 @@ class NowPlaying(
     val positionMs: Long,
     val durationMs: Long,
     val updatedAtMs: Long,
+    /** Null when the player takes no likes and dislikes. */
+    val rating: SongRating? = null,
 )
 
 /** A track of the playing app's queue, for the dashboard's queue card. */
@@ -369,6 +372,8 @@ interface CarActions {
     fun mediaPlayPause()
     fun mediaNext()
     fun mediaPrevious()
+    /** Likes or dislikes what plays, or takes that back. */
+    fun mediaRate(rating: SongRating) {}
     fun dismissNotice(notice: CarNotice)
     fun answerCall()
     fun endCall()

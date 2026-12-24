@@ -1113,6 +1113,8 @@
     <string name="media_action_previous">Previous</string>
     <string name="media_action_play_pause">Play/pause</string>
     <string name="media_action_next">Next</string>
+    <string name="media_action_like">Like</string>
+    <string name="media_action_dislike">Dislike</string>
     <string name="media_playing_from">Playing from %1$s</string>
     <string name="media_connecting_to">Connecting to %1$s</string>
     <string name="media_queue_title">Queue</string>

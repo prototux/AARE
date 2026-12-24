@@ -478,6 +478,8 @@
     <string name="media_action_previous">Попередній</string>
     <string name="media_action_play_pause">Відтворити/пауза</string>
     <string name="media_action_next">Наступний</string>
+    <string name="media_action_like">Подобається</string>
+    <string name="media_action_dislike">Не подобається</string>
     <string name="media_playing_from">Відтворюється з %1$s</string>
     <string name="media_connecting_to">З\'єднання з %1$s</string>
     <string name="media_queue_title">Черга</string>

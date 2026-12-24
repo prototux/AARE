@@ -2378,6 +2378,13 @@ there are more.
   together instead of spreading over the height. YouTube's covers are 4:3 or square with a 16:9 film between
   black bars: cut to a square they lost their sides and kept the bars, so the bars go first (`withoutBars`).
   A text of two lines gets smaller rather than end a line inside a word (`WholeWords`).
+- **On a wide card the cover is at the end, as high as the card** (`sideCover`): the music in the row above the bar with the others minimized
+  had 700 dp and a cover as small as the minimized card's. A film's is cut at its sides, to a square at most, before the buttons lose
+  their room. Beside one more open card it is smaller, and with three open there is no room for it.
+- **Like and dislike on the wide card** use Android's own rating of a song (`setRating`, `METADATA_KEY_USER_RATING`), not a player's extra buttons,
+  which have other names in each. They show for a player that says it takes them and rates by thumbs, as YouTube Music does; a heart or
+  stars have no dislike. The thumb fills at once and follows what the player says after that (`MediaButtons`). A dislike
+  makes YouTube Music go on to the next song, about a second later.
 - **The weather is asked for again after half a minute** as long as there is none: right after connecting
   the phone may not say where it is, and the next look was five minutes later.
 
