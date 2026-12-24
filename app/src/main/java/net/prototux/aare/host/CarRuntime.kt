@@ -799,20 +799,23 @@ class CarRuntime(
         var lastWeather = 0L
         while (true) {
             val now = System.currentTimeMillis()
-            // For the bar's clock or the dashboard's weather card.
-            if (!weatherWanted()) ui.weather = null
-            else if (now - lastWeather > 30 * 60_000) {
+            // For the bar's clock or the dashboard's weather card. While nothing shows it, it isn't
+            // fetched, but the last one is kept: switching to a layout without the card and back
+            // showed "nothing to show" until the next fetch, up to 30 minutes later.
+            if (weatherWanted() && now - lastWeather > 30 * 60_000) {
                 val where = carLocation ?: DashboardInfo.phoneLocation(context)
                 if (where != null) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.weather(where) }?.let { ui.weather = it; lastWeather = now }
                 }
             }
-            ui.nextEvents = if (calendarWanted())
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) } else emptyList()
+            // The same for the calendar: the last events stay while no layout shows them.
+            if (calendarWanted())
+                ui.nextEvents = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) }
             // Nothing in the next 12 hours: a week ahead, for a card kept on screen when empty. An
             // agenda (more than one event) already looks a week ahead.
-            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1 || !ui.dashboardUses(DashCard.CALENDAR)) emptyList()
-                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, 1, weekAhead = true) }
+            if (ui.dashboardUses(DashCard.CALENDAR))
+                ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1) emptyList()
+                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, 1, weekAhead = true) }
             // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
             val uses = { weatherWanted() to calendarWanted() }
             val before = uses()
