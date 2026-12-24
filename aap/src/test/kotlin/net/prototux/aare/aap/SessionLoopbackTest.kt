@@ -298,6 +298,34 @@ open class SessionLoopbackTest {
         )
     }
 
+    /** The same for video, which holds its frames back while the window is full: the picture must not freeze for good. */
+    @Test
+    fun videoRecoversWhenHeadUnitStopsAcking() {
+        assertTrue(running.await(10, TimeUnit.SECONDS))
+        assertTrue(hu.firstVideoFrame.await(5, TimeUnit.SECONDS))
+        val video = video!!
+        video.ackStallMs = 600 // the real 2 s would make this test slow
+
+        // Acks held back for a moment: the car is slowing us down, so the frames wait for it.
+        hu.ackVideo = false
+        Thread.sleep(250)
+        assertFalse("a short ack hold must keep the car pacing the stream", video.ackless)
+        val held = hu.videoFrames.get()
+        Thread.sleep(150)
+        assertEquals("nothing goes out past a full window", held, hu.videoFrames.get())
+
+        // None for longer than that: frames flow again.
+        val until = System.currentTimeMillis() + 5000
+        while (hu.videoFrames.get() < held + 10 && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue("frames should flow again without acks (got ${hu.videoFrames.get()}, was $held)", hu.videoFrames.get() >= held + 10)
+        assertTrue(video.ackless)
+
+        // And the car paces them again once it acks.
+        hu.ackVideo = true
+        while (video.ackless && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertFalse("acks coming back turn pacing back on", video.ackless)
+    }
+
     /**
      * Acks are checked against the media session only once the head unit has acked with the
      * running session's id (ids compared modulo 256); before that every ack counts. An ack is for

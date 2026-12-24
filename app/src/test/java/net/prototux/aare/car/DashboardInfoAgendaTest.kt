@@ -99,4 +99,17 @@ class DashboardInfoAgendaTest {
         assertEquals(listOf("Today"), selectAgenda(rows, 5, nowTokyo, tokyo).map { it.title })
         assertEquals(AgendaDay.Today, labelAgenda(selectAgenda(rows, 5, nowTokyo, tokyo), nowTokyo, tokyo).single().day)
     }
+
+    @Test
+    fun aCardShownAlwaysLooksAtTheFirstDayThatHasAnEvent() {
+        val rows = listOf(timed("Fri 8h", 12, 8), allDay("Thu all day", 11), timed("Thu 9h", 11, 9))
+        assertEquals(listOf("Thu 9h"), selectAgenda(rows, 1, now, zone, weekAhead = true).map { it.title })
+        // A meeting next week doesn't hide today's all-day event.
+        val far = listOf(timed("Tue 8h", 16, 8), allDay("Wed all day", 10))
+        assertEquals(listOf("Wed all day"), selectAgenda(far, 1, now, zone, weekAhead = true).map { it.title })
+        // Within 12 hours, the next timed event still comes first, as without it.
+        val soon = listOf(allDay("Wed all day", 10), timed("Wed 18h", 10, 18))
+        assertEquals(listOf("Wed 18h"), selectAgenda(soon, 1, now, zone, weekAhead = true).map { it.title })
+        assertEquals(listOf("Wed 18h"), selectAgenda(soon, 1, now, zone).map { it.title })
+    }
 }

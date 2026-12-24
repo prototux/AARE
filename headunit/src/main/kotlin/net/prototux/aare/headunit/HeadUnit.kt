@@ -377,7 +377,7 @@ class HeadUnit(
     private fun sendDrivingStatus() {
         if (SensorType.SENSOR_DRIVING_STATUS_DATA !in sensorsWanted) return
         // 31 = no video, keyboard, voice-free text, config, long messages: what a moving car reports.
-        sendBatch(SensorBatch.newBuilder().addDrivingStatusData(DrivingStatusData.newBuilder().setStatus(if (driving) 31 else 0)))
+        sendBatch(SensorBatch.newBuilder().addDrivingStatusData(DrivingStatusData.newBuilder().setStatus(if (driving && !config.sim.unrestricted) 31 else 0)))
         if (SensorType.SENSOR_PARKING_BRAKE in sensorsWanted) sendBatch(SensorBatch.newBuilder().addParkingBrakeData(ParkingBrakeData.newBuilder().setParkingBrake(!driving)))
         if (SensorType.SENSOR_GEAR in sensorsWanted) sendBatch(SensorBatch.newBuilder().addGearData(GearData.newBuilder().setGear(if (driving) Gear.GEAR_DRIVE else Gear.GEAR_PARK)))
     }
