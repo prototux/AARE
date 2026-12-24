@@ -39,6 +39,14 @@ class SessionEndMediaTest {
         assertEquals(1, media.pauses)
     }
 
+    /** Still loading when the car goes: it would start playing on the phone's speaker a moment later. */
+    @Test
+    fun pausesWhatIsStillBuffering() {
+        val media = FakeMediaHub(info(playing = false).copy(playWanted = true))
+        pauseIfFeedingCar(media, feedingCar = true)
+        assertEquals(1, media.pauses)
+    }
+
     @Test
     fun doesNothingWhenNotPlaying() {
         val media = FakeMediaHub(info(playing = false))

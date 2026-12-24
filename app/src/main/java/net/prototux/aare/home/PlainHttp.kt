@@ -29,7 +29,7 @@ internal object PlainHttp {
     private const val MAX_HEADERS = 100
 
     /** Sends the request to [address] (on [url]'s port) and reads the reply. Blocking. */
-    fun exchange(address: InetAddress, url: URL, method: String, headers: List<Header>, body: ByteArray, timeoutMs: Int, maxBody: Int): Reply =
+    fun exchange(address: InetAddress, url: URL, method: String, headers: List<Header>, body: ByteArray, timeoutMs: Int, maxBody: Int, needBody: Boolean = true): Reply =
         Socket().use { s ->
             s.connect(InetSocketAddress(address, if (url.port >= 0) url.port else url.defaultPort), timeoutMs)
             s.soTimeout = timeoutMs
@@ -37,7 +37,7 @@ internal object PlainHttp {
             out.write(head(url, method, headers, body.size).encodeToByteArray())
             out.write(body)
             out.flush()
-            readReply(BufferedInputStream(s.getInputStream()), method, maxBody)
+            readReply(BufferedInputStream(s.getInputStream()), method, maxBody, needBody)
         }
 
     /** The request line and headers, ending with the blank line. Throws on a line break in any of them. */
@@ -56,8 +56,11 @@ internal object PlainHttp {
         return lines.joinToString("\r\n", postfix = "\r\n\r\n")
     }
 
-    /** The status, the Location header and the (capped) body of a reply to [method]. */
-    fun readReply(input: InputStream, method: String, maxBody: Int): Reply {
+    /**
+     * The status, the Location header and the (capped) body of a reply to [method]. Without
+     * [needBody] a body that is too big, broken or cut short is left out: the status stands.
+     */
+    fun readReply(input: InputStream, method: String, maxBody: Int, needBody: Boolean = true): Reply {
         while (true) {
             val status = readLine(input) ?: throw IOException("no reply")
             val code = STATUS.matchEntire(status)?.groupValues?.get(1)?.toInt() ?: throw IOException("not an HTTP reply")
@@ -71,18 +74,25 @@ internal object PlainHttp {
             }
             // 100 Continue and the other interim replies come before the real one.
             if (code in 100..199) continue
-            val body = when {
-                method == "HEAD" || code == 204 || code == 304 -> ""
-                headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true -> readChunked(input, maxBody)
-                headers["content-length"] != null -> {
-                    val n = headers["content-length"]?.toLongOrNull()?.takeIf { it >= 0 } ?: throw IOException("bad Content-Length")
-                    if (n > maxBody) throw IOException("reply over ${maxBody / 1024} KiB")
-                    String(readExactly(input, n.toInt()), Charsets.UTF_8)
-                }
-                else -> HomeHttp.readCapped(input, maxBody)
+            val body = try {
+                readBody(input, method, code, headers, maxBody)
+            } catch (e: IOException) {
+                if (needBody) throw e
+                ""
             }
             return Reply(code, headers["location"], body)
         }
+    }
+
+    private fun readBody(input: InputStream, method: String, code: Int, headers: Map<String, String>, maxBody: Int): String = when {
+        method == "HEAD" || code == 204 || code == 304 -> ""
+        headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true -> readChunked(input, maxBody)
+        headers["content-length"] != null -> {
+            val n = headers["content-length"]?.toLongOrNull()?.takeIf { it >= 0 } ?: throw IOException("bad Content-Length")
+            if (n > maxBody) throw IOException("reply over ${maxBody / 1024} KiB")
+            String(readExactly(input, n.toInt()), Charsets.UTF_8)
+        }
+        else -> HomeHttp.readCapped(input, maxBody)
     }
 
     private fun readChunked(input: InputStream, maxBody: Int): String {

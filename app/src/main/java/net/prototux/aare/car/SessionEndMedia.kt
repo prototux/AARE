@@ -7,7 +7,7 @@ import net.prototux.aare.media.MediaHub
  * as players do when any audio output disappears; otherwise it would fall back to the phone speaker.
  */
 internal fun pauseIfFeedingCar(media: MediaHub, feedingCar: Boolean): Boolean {
-    if (!feedingCar || media.playback.value?.playing != true) return false
+    if (!feedingCar || media.playback.value?.playWanted != true) return false
     media.pause()
     return true
 }

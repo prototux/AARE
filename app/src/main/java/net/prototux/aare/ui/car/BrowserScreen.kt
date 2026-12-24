@@ -2,14 +2,17 @@ package net.prototux.aare.ui.car
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.os.Build
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import net.prototux.aare.ui.theme.OverMap
+import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.host.CarRuntime
@@ -83,9 +87,18 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
     // The keyboard for the page's focused text field, or null (#148).
     var pageField by remember { mutableStateOf<KeyboardMode?>(null) }
     var blockedUrl by remember { mutableStateOf<String?>(null) }
+    // The page's own process died (a heavy page, or the phone low on memory) and took the WebView
+    // with it: nothing is loaded until the user opens a page again, which makes a new WebView.
+    var stopped by remember { mutableStateOf(false) }
+    var firstUrl by remember { mutableStateOf(home) }
 
     fun openUrl(url: String) {
-        if (isPlainHttpUrl(url)) {
+        if (stopped && !isPlainHttpUrl(url)) {
+            blockedUrl = null
+            currentUrl = url
+            firstUrl = url
+            stopped = false
+        } else if (isPlainHttpUrl(url)) {
             blockedUrl = url
             currentUrl = url
             pageField = null
@@ -151,14 +164,16 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
         Column(Modifier.fillMaxSize()) {
             // Toolbar
             Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 6.dp, vertical = 6.dp),
+                // Its own knob pane: a tilt goes between the bar, the page and the rail.
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 6.dp, vertical = 6.dp).rotaryArea(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ToolButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back), canBack || canDismissBlocked()) { navigateBack() }
                 ToolButton(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.browser_forward), canForward) { blockedUrl = null; web?.goForward() }
                 ToolButton(Icons.Rounded.Refresh, stringResource(R.string.browser_reload)) {
                     val u = blockedUrl
-                    if (u != null && (web?.url.isNullOrBlank() || isPlainHttpUrl(web?.url))) openUrl(u)
+                    if (stopped) openUrl(currentUrl)
+                    else if (u != null && (web?.url.isNullOrBlank() || isPlainHttpUrl(web?.url))) openUrl(u)
                     else { blockedUrl = null; web?.reload() }
                 }
                 CarTextField(
@@ -174,7 +189,9 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
             }
             // The page; on a car with a knob and no touch, a cursor stands in for the finger.
             CursorPane(Modifier.fillMaxWidth().weight(1f)) {
-                AndroidView(
+                if (stopped) {
+                    Placeholder(stringResource(R.string.browser_page_stopped), loading = false, icon = Icons.Rounded.Refresh)
+                } else AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
@@ -211,6 +228,19 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                                     return null
                                 }
 
+                                // Without this Android ends all of AARE, and the drive's session with it.
+                                @RequiresApi(Build.VERSION_CODES.O)
+                                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                                    DiagLog.add("browser: the page's process ended (${if (detail.didCrash()) "crashed" else "killed by Android"})")
+                                    if (web === view) {
+                                        web = null
+                                        canBack = false; canForward = false
+                                        pageField = null
+                                        stopped = true
+                                    }
+                                    return true
+                                }
+
                                 override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                                     if (!isPlainHttpUrl(url)) blockedUrl = null
                                     url?.let { currentUrl = it }
@@ -234,7 +264,7 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                                 false
                             }
                             web = this
-                            openUrl(home)
+                            openUrl(firstUrl)
                         }
                     },
                     onRelease = { it.destroy() },
