@@ -3,9 +3,11 @@ package net.prototux.aare.launch
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.net.Uri
@@ -15,6 +17,7 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.PowerManager
 import android.util.Log
+import android.view.Display
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -56,6 +59,7 @@ class LaunchHostService : ILaunchHost.Stub {
     @Volatile private var keyboardInCar = false
     @Volatile private var edgeMargin = 0
     private val margins = EdgeMargins()
+    private val moves = TaskMoves(::taskMoved)
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
     /** The app [start] opened on the display. Null for an assistant, which closes when it is done. */
     @Volatile private var launched: String? = null
@@ -90,7 +94,7 @@ class LaunchHostService : ILaunchHost.Stub {
         stop()
         val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
+        val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
         if (keepDisplayAwake) enableKeepAwakeFallback(ctx, displayId)
@@ -102,6 +106,7 @@ class LaunchHostService : ILaunchHost.Stub {
         }
         launched = packageName
         margins.apply(tasksOn(displayId), edgeMargin)
+        moves.start()
         return displayId
     }
 
@@ -109,7 +114,7 @@ class LaunchHostService : ILaunchHost.Stub {
         stop()
         val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
+        val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
         if (!launchAssistant(ctx, packageName, displayId)) {
@@ -154,6 +159,31 @@ class LaunchHostService : ILaunchHost.Stub {
         val ctx = callerContext() ?: return false
         Log.i(TAG, "$pkg had left display $id: opened again (${launch(ctx, pkg, id)})")
         return true
+    }
+
+    /**
+     * Whether [pkg] keeps the layout it was started with when it comes to a display of another
+     * density: it says it sees to that itself, so Android doesn't build its screen anew, and then it
+     * doesn't all the way. YouTube and YouTube Music do, and were on the phone with the car's tiny
+     * player and cut-off buttons after a drive. Such an app is closed with the car's display
+     * ([createDisplay]), and opened anew when it goes to the phone earlier ([taskMoved]). Its
+     * service, and so what it plays, goes on. The others (Waze) move to the phone as they are.
+     */
+    private fun keepsLayout(ctx: Context, pkg: String): Boolean = runCatching {
+        val main = ctx.packageManager.getLaunchIntentForPackage(pkg)?.component ?: return false
+        seesToDensity(ctx.packageManager.getActivityInfo(main, 0).configChanges)
+    }.getOrDefault(false)
+
+    /** Task [task] is on [display] now: the launched app's, opened on the phone during the drive, may need the phone's layout. */
+    private fun taskMoved(task: Int, display: Int) {
+        val pkg = launched ?: return
+        if (display != Display.DEFAULT_DISPLAY || this.display == null) return
+        runCatching {
+            val info = rootTasks().firstOrNull { it.javaClass.getField("taskId").getInt(it) == task } ?: return
+            if ((info.javaClass.getField("topActivity").get(info) as? ComponentName)?.packageName != pkg) return
+            val ctx = callerContext() ?: return
+            if (keepsLayout(ctx, pkg)) Log.i(TAG, "$pkg went to the phone: opened anew there, for the phone's layout (${launch(ctx, pkg, display)})")
+        }.onFailure { Log.w(TAG, "task $task moved to the phone: ${(it.cause ?: it).message}") }
     }
 
     /** The root tasks with an app on display [id]; null when the system doesn't say. */
@@ -263,6 +293,7 @@ class LaunchHostService : ILaunchHost.Stub {
         receiverContext = null
         displayWakeLock?.let { lock -> runCatching { if (lock.isHeld) lock.release() } }
         displayWakeLock = null
+        moves.stop()
         margins.clear()
         display?.let { focusPhone(displayId); runCatching { it.release() } }
         display = null
@@ -332,13 +363,17 @@ class LaunchHostService : ILaunchHost.Stub {
         }.apply { name = "AARE-display-wakeup"; isDaemon = true }.start()
     }
 
-    /** Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it. */
-    private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
+    /**
+     * Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it.
+     * With [closeApps], the apps on it are closed when it goes; else they go to the phone's screen, behind what is there.
+     */
+    private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, closeApps: Boolean): VirtualDisplay? {
         val dm = displayManager(ctx) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
         for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
-            val vd = runCatching { dm.createAppDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, flags) }
+            val all = if (closeApps) flags or FLAG_DESTROY_CONTENT_ON_REMOVAL else flags
+            val vd = runCatching { dm.createAppDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, all) }
                 .onFailure { Log.w(TAG, "createVirtualDisplay(flags=$flags) failed: ${it.message}") }
                 .getOrNull()
             if (vd != null) return vd
@@ -550,7 +585,7 @@ class LaunchHostService : ILaunchHost.Stub {
                 "Landroid/app/ProfilerInfo;", "Landroid/hardware/input/InputManager;", "Landroid/hardware/input/InputManagerGlobal;",
                 "Landroid/hardware/display/DisplayManager;", "Landroid/os/PowerManager;",
                 "Landroid/view/MotionEvent;", "Landroid/view/KeyEvent;",
-                "Landroid/os/ServiceManager;", "Landroid/view/IWindowManager", "Landroid/app/ActivityTaskManager", "Landroid/app/IActivityTaskManager", "Landroid/app/TaskInfo;",
+                "Landroid/os/ServiceManager;", "Landroid/view/IWindowManager", "Landroid/app/ActivityTaskManager", "Landroid/app/IActivityTaskManager", "Landroid/app/TaskInfo;", "Landroid/app/ITaskStackListener",
             )
         }
     }
@@ -571,12 +606,16 @@ class LaunchHostService : ILaunchHost.Stub {
         const val FLAG_PUBLIC = 1 shl 0
         const val FLAG_PRESENTATION = 1 shl 1
         const val FLAG_OWN_CONTENT_ONLY = 1 shl 3 // without it an empty public display mirrors the phone's screen
+        const val FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 shl 8 // hidden, API 28+
         const val FLAG_TRUSTED = 1 shl 10 // hidden, API 29+
         const val FLAG_OWN_DISPLAY_GROUP = 1 shl 11 // hidden, API 31+
         const val FLAG_ALWAYS_UNLOCKED = 1 shl 12 // hidden, API 30+
         const val FULL_FLAGS = FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY or FLAG_TRUSTED or FLAG_OWN_DISPLAY_GROUP or FLAG_ALWAYS_UNLOCKED
     }
 }
+
+/** Whether an activity that handles [configChanges] itself is not built anew by Android on a display of another density. */
+internal fun seesToDensity(configChanges: Int): Boolean = configChanges and ActivityInfo.CONFIG_DENSITY != 0
 
 /** How the launch helper names itself to system services. */
 internal enum class CallerIdentity {
