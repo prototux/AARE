@@ -899,6 +899,18 @@ internal fun resolveCardCorner(leafCornerDp: Int?, layoutCornerDp: Int?): Int? =
 internal val LAYOUT_CORNER_STEPS: List<Int?> = listOf(null, 0, 8, 16, 24, 32, DASH_CORNER_MAX)
 internal val CARD_CORNER_STEPS: List<Int?> = LAYOUT_CORNER_STEPS + DASH_CORNER_ROUND
 
+/**
+ * One step of [steps] [up] or down from [current]: up from the last (or down from the first) wraps
+ * through null, the theme's (a layout) or the layout's (a card). A value set on the phone between two
+ * steps goes to the nearest one that way.
+ */
+internal fun stepCorner(steps: List<Int?>, current: Int?, up: Boolean): Int? {
+    val values = steps.filterNotNull()
+    if (up) return nextCornerStep(steps, current)
+    if (current == null) return values.last()
+    return values.lastOrNull { it < current }
+}
+
 /** The step after [current] in [steps], back to the first after the last; a value set on the phone goes to the next step up. */
 internal fun nextCornerStep(steps: List<Int?>, current: Int?): Int? {
     if (current == null) return steps.getOrNull(1)
