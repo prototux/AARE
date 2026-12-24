@@ -101,7 +101,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         // one connection at a time; the old app keeps playing and shows up through the tracker
         c?.release()
         ui = null
-        _connection.value = MediaConnection(context, scope, app, art).also { it.connect() }
+        _connection.value = MediaConnection(context, scope, app, art, tracker).also { it.connect() }
     }
 
     override suspend fun awaitConnection(timeoutMs: Long): Boolean {
@@ -116,6 +116,11 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     override fun playPause() {
         target()?.playPause()
+    }
+
+    override fun playSelected() {
+        val c = _connection.value ?: return playPause()
+        if (c.state.value.info?.playWanted != true) c.playPause()
     }
 
     override fun next() {
@@ -136,8 +141,8 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     @Composable
-    override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
-        MediaAppScreen(this, app, driving, modifier, onShowVideo)
+    override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?, onOpenApp: (() -> Unit)?) =
+        MediaAppScreen(this, app, driving, modifier, onShowVideo, onOpenApp)
 
     internal val settings = net.prototux.aare.Settings(this.context)
 
@@ -180,6 +185,12 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 }
 
-/** True once [status] is [MediaConnection.Status.Ready]; false if it fails first or stays connecting for [timeoutMs]. */
+/**
+ * True once [status] is [MediaConnection.Status.Ready], or [MediaConnection.Status.ControlsOnly], which plays too;
+ * false if it fails first or stays connecting for [timeoutMs].
+ */
 internal suspend fun awaitSettled(status: Flow<MediaConnection.Status>, timeoutMs: Long): Boolean =
-    withTimeoutOrNull(timeoutMs) { status.firstOrNull { it !is MediaConnection.Status.Connecting } } is MediaConnection.Status.Ready
+    when (withTimeoutOrNull(timeoutMs) { status.firstOrNull { it !is MediaConnection.Status.Connecting } }) {
+        is MediaConnection.Status.Ready, MediaConnection.Status.ControlsOnly -> true
+        else -> false
+    }

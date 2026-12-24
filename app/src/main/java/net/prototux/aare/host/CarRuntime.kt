@@ -65,7 +65,7 @@ import net.prototux.aare.home.HomeAction
 import net.prototux.aare.home.HomeHub
 import net.prototux.aare.car.LightSensorFeed
 import net.prototux.aare.media.MediaHub
-import net.prototux.aare.media.pickDefaultMediaApp
+import net.prototux.aare.media.startingMediaApp
 import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
@@ -671,7 +671,7 @@ class CarRuntime(
                     NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" · "),
                         art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs)
                 }
-                if (p != null && ui.activeMediaAppId == null) ui.activeMediaAppId = mediaId(p.packageName)
+                if (p != null && ui.activeMediaAppId == null) ui.activeMediaAppId = ui.app(mediaId(p.packageName))?.id
             }
         }
     }
@@ -812,14 +812,8 @@ class CarRuntime(
             ui.activeNavAppId = (nav.firstOrNull { it.packageName == settings.lastNavApp } ?: nav.singleOrNull())?.id
         }
         if (ui.activeMediaAppId == null) {
-            val mediaEntries = entries.filter { it.kind == CarAppKind.MEDIA }
-            val lastPicked = mediaEntries.firstOrNull { it.packageName == settings.lastMediaApp }
-            // Only when the user never chose one and nothing is already playing: don't fight the
-            // "what's playing" pick (set elsewhere as playback starts) or override a real choice.
-            val fallback = if (lastPicked == null && settings.lastMediaApp == null && media.playback.value == null)
-                pickDefaultMediaApp(mediaEntries.map { it.packageName })?.let { pkg -> mediaEntries.firstOrNull { it.packageName == pkg } }
-            else null
-            ui.activeMediaAppId = (lastPicked ?: fallback)?.id
+            val installed = entries.filter { it.kind == CarAppKind.MEDIA }.map { it.packageName }
+            ui.activeMediaAppId = startingMediaApp(installed, media.playback.value?.packageName, settings.lastMediaApp)?.let(::mediaId)
         }
     }
 
@@ -973,7 +967,7 @@ class CarRuntime(
                 DiagLog.add(line)
                 return@launch
             }
-            if (media.playback.value?.playWanted != true) media.playPause()
+            if (media.playback.value?.playWanted != true) media.playSelected()
         }
     }
 

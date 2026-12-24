@@ -1118,10 +1118,16 @@
     <string name="media_action_search">Search</string>
     <string name="media_action_browse">Browse</string>
     <string name="media_action_show_video">Show video</string>
+    <!-- %1$s: a music app that opens its library to Android Auto only, such as YouTube Music -->
+    <string name="media_no_library">%1$s doesn\'t share its library</string>
+    <string name="media_no_library_controls">You can still play and skip its music from here.</string>
+    <string name="media_no_library_open_app">You can still play and skip its music from here. To search or choose a playlist, open the app on this screen while parked.</string>
+    <string name="media_action_open_app">Open %1$s</string>
     <string name="media_video_close">Back to the player</string>
     <string name="media_video_full_screen">Full screen</string>
     <string name="media_video_exit_full_screen">Exit full screen</string>
     <string name="media_video_paused_driving">Video paused while driving; the sound goes on.</string>
+    <string name="media_app_paused_driving">%1$s comes back when you park; the music goes on.</string>
     <string name="media_now_playing_label">Now playing</string>
     <string name="media_nothing_here">Nothing here</string>
     <string name="media_couldnt_load_more">Couldn\'t load more</string>

@@ -1,13 +1,19 @@
 package net.prototux.aare.media
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.media.browse.MediaBrowser as FwBrowser
 import android.media.session.MediaController as FwController
 import android.os.Bundle
+import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.service.media.MediaBrowserService
 import android.util.Log
+import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -40,7 +46,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
@@ -48,6 +57,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 
 /**
@@ -66,12 +76,19 @@ internal class MediaConnection(
     parent: CoroutineScope,
     val app: MediaApp,
     private val art: ArtLoader,
+    private val sessions: SessionTracker,
 ) : PlaybackSource {
 
     sealed interface Status {
         data object Connecting : Status
         data class Ready(val root: MediaItem, val hints: StyleHints, val searchSupported: Boolean) : Status
         data class Failed(val error: MediaError) : Status
+
+        /**
+         * The app turned us away: it opens its library to Android Auto alone (YouTube Music, Spotify). It is
+         * played and controlled through the [session] it shares with the whole phone; there is nothing to browse.
+         */
+        data object ControlsOnly : Status
     }
 
     override val key = "browser:${app.packageName}"
@@ -107,6 +124,10 @@ internal class MediaConnection(
     /** Told the parent id when the app says the children of a [watch]ed node changed. */
     var childrenChanged: ((String) -> Unit)? = null
 
+    /** The app's own media session, followed in its place while [Status.ControlsOnly]; null when it has none now. */
+    private var session: SessionSource? = null
+    private var sessionJob: Job? = null
+
     private var connectJob: Job? = null
     private var reconnects = 0
     private var released = false
@@ -121,6 +142,8 @@ internal class MediaConnection(
     /** Connects if not connected or connecting; safe to call often. */
     fun connect() {
         if (released || connectJob?.isActive == true || browser?.isConnected == true) return
+        // Asked again only when it has no player: that wakes it, and it comes back with one.
+        if (_status.value is Status.ControlsOnly && session != null) return
         connectJob = scope.launch { doConnect() }
     }
 
@@ -164,6 +187,12 @@ internal class MediaConnection(
             // SecurityException: the app rejected us (caller validation); not worth retrying alone
             Log.w(TAG, "connect ${app.packageName} failed: $e")
             MediaController.releaseFuture(future)
+            if (e is SecurityException && sessions.available.value) {
+                DiagLog.add("media: ${app.label} opens its library to Android Auto only; controlled through its session")
+                _status.value = Status.ControlsOnly
+                if (sessionJob == null) sessionJob = scope.launch { followSession() }
+                return
+            }
             fail(context.getString(if (e is SecurityException) R.string.media_error_refused else R.string.media_error_connect, app.label))
             return
         }
@@ -176,6 +205,53 @@ internal class MediaConnection(
         watched.forEach { subscribe(b, it) }
         updateState()
         loadRoot(b)
+    }
+
+    /** [state] is the app's own session's, whichever it has: a restarted app comes with a new one. */
+    private suspend fun followSession() {
+        sessions.sources.map { list -> list.firstOrNull { it.packageName == packageName } }.distinctUntilChanged().collectLatest { s ->
+            session = s
+            if (s == null) _state.value = SourceState() else s.state.collect { _state.value = it }
+        }
+    }
+
+    /**
+     * The app has no player to control: a press of play, for it alone, as a headset sends. It starts
+     * and goes on with what it last played. Its media service is held meanwhile: Android refuses a
+     * background app starting to play, unless one that may do so itself (this one, projecting) is
+     * bound to it.
+     */
+    private fun startPlayer() {
+        val press = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName)
+        val receiver = context.packageManager.queryBroadcastReceivers(press, 0).firstOrNull()?.activityInfo
+        if (receiver == null) {
+            DiagLog.add("media: ${app.label} has no player running, and takes no play button")
+            return
+        }
+        press.component = ComponentName(receiver.packageName, receiver.name)
+        var pressed = false
+        fun send() {
+            if (pressed) return
+            pressed = true
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                context.sendBroadcast(Intent(press).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY)))
+            }
+        }
+        val hold = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) = send()
+            override fun onNullBinding(name: ComponentName?) = send()
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        val service = Intent(MediaBrowserService.SERVICE_INTERFACE).setComponent(app.service)
+        val held = runCatching { context.bindService(service, hold, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
+        if (!held) send()
+        scope.launch {
+            try {
+                delay(START_HOLD_MS)
+            } finally {
+                runCatching { context.unbindService(hold) }
+            }
+        }
     }
 
     private suspend fun loadRoot(b: MediaBrowser) {
@@ -376,27 +452,32 @@ internal class MediaConnection(
     // ------------------------------------------------------------- transport (PlaybackSource)
 
     override fun playPause() {
-        browser?.let { Util.handlePlayPauseButtonAction(it) } ?: connect()
+        val s = session
+        when {
+            s != null -> s.playPause()
+            _status.value is Status.ControlsOnly -> startPlayer()
+            else -> browser?.let { Util.handlePlayPauseButtonAction(it) } ?: connect()
+        }
     }
 
     override fun pause() {
-        browser?.pause()
+        session?.pause() ?: browser?.pause()
     }
 
     override fun next() {
-        browser?.seekToNext()
+        session?.next() ?: browser?.seekToNext()
     }
 
     override fun previous() {
-        browser?.seekToPrevious()
+        session?.previous() ?: browser?.seekToPrevious()
     }
 
     override fun seekTo(positionMs: Long) {
-        browser?.seekTo(positionMs)
+        session?.seekTo(positionMs) ?: browser?.seekTo(positionMs)
     }
 
     override fun skipTo(entry: QueueEntry) {
-        browser?.seekToDefaultPosition(entry.id.toInt())
+        session?.skipTo(entry) ?: browser?.seekToDefaultPosition(entry.id.toInt())
     }
 
     // ------------------------------------------------------------- state
@@ -581,6 +662,9 @@ internal class MediaConnection(
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val SEARCH_NOTIFY_TIMEOUT_MS = 3_000L
         private const val NOTICE_MS = 10_000L
+
+        /** How long the app is held for its player to start (see [startPlayer]). */
+        private const val START_HOLD_MS = 10_000L
         private const val MAX_RECONNECTS = 5
         private const val MAX_ACTIONS = 4
         private const val MAX_QUEUE = 200

@@ -85,7 +85,7 @@ import net.prototux.aare.ui.car.carClickable
  * opens it on the whole screen (parked, or in passenger mode: [driving] is false then).
  */
 @Composable
-internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, driving: Boolean, floatingBar: Boolean = false, setView: (MediaView) -> Unit) {
+internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, driving: Boolean, floatingBar: Boolean = false, canBrowse: Boolean = true, setView: (MediaView) -> Unit) {
     // On a car with a knob, play/pause takes the focus when the track info is there, unless the knob
     // has moved since this opened (a few tries: the button comes in a frame or two later).
     val enteredAtMove = remember { CarFocusVisibility.knobMoves }
@@ -107,7 +107,8 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
     if (info == null) {
         // right after a tap the app needs a moment to resolve the item: wait before saying "nothing"
         var waited by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
+        var tries by remember { mutableIntStateOf(0) }
+        LaunchedEffect(tries) {
             delay(4_000)
             waited = true
         }
@@ -116,7 +117,8 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
             Placeholder(if (waited) stringResource(R.string.media_nothing_playing) else stringResource(R.string.media_starting), loading = !waited && state.error == null,
                 modifier = Modifier.weight(1f), icon = Icons.Rounded.MusicNote)
             if (waited) {
-                Pill(stringResource(R.string.media_action_browse), selected = true, onClick = { setView(MediaView.BROWSE) }, icon = Icons.Rounded.LibraryMusic)
+                if (canBrowse) Pill(stringResource(R.string.media_action_browse), selected = true, onClick = { setView(MediaView.BROWSE) }, icon = Icons.Rounded.LibraryMusic)
+                else Pill(stringResource(R.string.media_action_play), selected = true, onClick = { waited = false; tries++; source.playPause() }, icon = Icons.Rounded.PlayArrow)
                 Spacer(Modifier.height(32.dp))
             }
         }

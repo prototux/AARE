@@ -2377,3 +2377,18 @@ How loud the voice is comes from the microphone's sound that goes through AARE a
 kept), measured over the noise of the car, which would otherwise be a voice all the time at 130 km/h. When the
 assistant listens to the phone's own microphone AARE can't hear it, and the light only breathes. The simulator
 plays a sound file as the car's microphone (`--mic FILE`), so that this can be tried without talking to it.
+
+## Media apps that open to Android Auto only
+
+YouTube Music refuses AARE's media browser (`SecurityException: Session rejected the connection request.`): it keeps a
+list of the callers it knows. The screen was an error with a Retry that could not help. What the app shares with the whole phone, its
+media session, is still there with notification access, so AARE plays it through that one
+(`MediaConnection.Status.ControlsOnly`): cover, play, skip, like, shuffle and the queue. Its lists can't be shown; the app itself opens on the
+car screen for them, while parked, as other phone apps do.
+
+- **Starting it from nothing.** An app that isn't running has no active session, and Android refuses it to start playing
+  in the background when it only gets a play button. It may when an app that could do so itself is bound to it, so AARE holds its
+  media service for the ten seconds around the press (`startPlayer`). No Shizuku is needed for it.
+- **No search.** The session says it plays from a search, but YouTube Music answers AARE's with an error ("Requested entity was not found"),
+  with or without the usual extras. The app's own search is the way.
+- **The bar's music button** passes over a player that isn't a media app here, such as a paused YouTube video (`startingMediaApp`).

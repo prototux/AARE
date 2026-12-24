@@ -23,7 +23,7 @@ class SessionEndMediaTest {
         override fun previous() {}
         override fun pause() { pauses++ }
         @Composable
-        override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) {}
+        override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?, onOpenApp: (() -> Unit)?) {}
         override fun release() {}
     }
 
