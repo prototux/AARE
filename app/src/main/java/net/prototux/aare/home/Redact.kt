@@ -3,7 +3,8 @@ package net.prototux.aare.home
 /**
  * Keeps secrets out of the connection log, which users copy into bug reports: header values that
  * carry credentials, passwords and tokens in URLs, and webhook ids (anyone who knows one can call
- * the webhook).
+ * the webhook). Many services (Discord, Telegram, IFTTT, ntfy…) put the credential anywhere in the
+ * path, so in the log a URL keeps its host only ([logUrl]).
  */
 object Redact {
     const val MASK = "***"
@@ -35,6 +36,35 @@ object Redact {
         }
         return u
     }
+
+    /**
+     * [url] for the log: the server, and the path only when it is one known to hold no secret (a
+     * Home Assistant entity or service). A query or fragment goes too: it may hold anything.
+     */
+    fun logUrl(url: String): String {
+        val u = url(url)
+        val (server, rest) = split(u)
+        val path = rest.substringBefore('#').substringBefore('?')
+        return server + when {
+            !SAFE_PATH.matches(path) -> "/$MASK"
+            path.length < rest.length -> "$path?$MASK"
+            else -> path
+        }
+    }
+
+    /** What of [url] must not turn up in the log inside an error message either: its path and query, or null if they are harmless. */
+    fun secretPath(url: String): String? = split(url.trim()).second.takeUnless(SAFE_PATH::matches)
+
+    /** The server ("" for an address relative to the base URL) and what follows it. */
+    private fun split(url: String): Pair<String, String> {
+        // Only a scheme at the very start: a query can quote another URL.
+        val scheme = SCHEME.find(url)?.value?.length
+        val from = if (scheme == null) 0 else url.indexOfAny(charArrayOf('/', '?', '#'), scheme).let { if (it < 0) url.length else it }
+        return url.substring(0, from) to url.substring(from)
+    }
+
+    private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
+    private val SAFE_PATH = Regex("/?|/api/(states|services)/[A-Za-z0-9_./-]+|/api/webhook/\\*{3}")
 
     /** Webhook ids (`/api/webhook/<id>`) anywhere in [text] masked. */
     fun webhooks(text: String): String = text.replace(WEBHOOK, "$1$MASK")

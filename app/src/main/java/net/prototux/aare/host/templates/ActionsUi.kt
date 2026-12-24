@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.carClickable
 
@@ -59,6 +60,9 @@ internal enum class ActionLook {
 
     /** ListTemplate/GridTemplate floating actions. */
     Fab,
+
+    /** An alert's buttons: tonal, as the card already has the colour of [Button]. */
+    Alert,
 }
 
 /** Pan-mode state of the enclosing map template, for Action.PAN buttons. */
@@ -71,7 +75,8 @@ internal val LocalPanControl = compositionLocalOf<PanControl?> { null }
  * PAN toggles the map's pan mode, everything else sends its OnClickDelegate (parked-only aware).
  * [fill] lets a titled action share a row's width; [forcePrimary] draws it filled regardless of
  * FLAG_PRIMARY (the route preview's Navigate button). With [countdownMillis] (the row's
- * [RowCountdown]) the button fills up over that time, then clicks itself.
+ * [RowCountdown]) the button fills up over that time, then clicks itself. [afterClick] runs after
+ * the action's own click (an alert closes).
  */
 @Composable
 internal fun ActionView(
@@ -81,6 +86,7 @@ internal fun ActionView(
     fill: Boolean = false,
     forcePrimary: Boolean = false,
     countdownMillis: Long? = null,
+    afterClick: (() -> Unit)? = null,
 ) {
     val host = LocalTemplateHost.current
     val pan = LocalPanControl.current
@@ -92,8 +98,9 @@ internal fun ActionView(
         return
     }
     if (action.type == Action.TYPE_PAN && pan == null) return // no map here: nothing to pan
-    // On a touchscreen a drag pans the map: the button only stays to leave pan mode.
-    if (action.type == Action.TYPE_PAN && host.touchscreen && pan?.active != true) return
+    // On a touchscreen a drag pans the map: the button only stays to leave pan mode. Not on a car with a
+    // knob (shown from its first turn): many cars don't take touches while moving, and a knob driver needs it.
+    if (action.type == Action.TYPE_PAN && host.touchscreen && !CarFocusVisibility.rotary && pan?.active != true) return
     if (!action.isDrawn()) return
 
     var vector: ImageVector? = null
@@ -135,20 +142,22 @@ internal fun ActionView(
         look == ActionLook.Header && !titled -> Color.Transparent to scheme.onSurface
         look == ActionLook.Fab -> scheme.primaryContainer to scheme.onPrimaryContainer
         look == ActionLook.Button -> scheme.surfaceContainerHighest to scheme.onSurface
+        look == ActionLook.Alert -> scheme.secondaryContainer to scheme.onSecondaryContainer
         look == ActionLook.MapStrip -> scheme.surfaceContainerHigh to scheme.onSurface
         else -> scheme.surfaceContainerHigh to scheme.onSurface
     }
     val height: Dp = when (look) {
         ActionLook.Header, ActionLook.Strip -> if (titled) 64.dp else d.touchTarget
         ActionLook.MapStrip -> if (titled) 64.dp else 68.dp
-        ActionLook.Button, ActionLook.Fab -> d.touchTarget
+        ActionLook.Button, ActionLook.Fab, ActionLook.Alert -> d.touchTarget
     }
     val minWidth = when {
         look == ActionLook.Button && titled -> 160.dp
         else -> height
     }
     val hasIcon = vec != null || icon != null
-    val fire = onClick
+    val click = onClick
+    val fire: (() -> Unit)? = if (click != null && afterClick != null) ({ click(); afterClick() }) else click
     val countdown = if (countdownMillis != null && fire != null && action.isEnabled) {
         actionCountdown(listOf(action.type, label.plain(), countdownMillis), countdownMillis, fire)
     } else {
@@ -161,9 +170,9 @@ internal fun ActionView(
         minWidth = minWidth,
         elevated = look == ActionLook.MapStrip || look == ActionLook.Fab,
         enabled = action.isEnabled,
-        onClick = onClick,
+        onClick = fire,
         modifier = modifier,
-        horizontalPadding = if (titled) (if (look == ActionLook.Button) 28.dp else 20.dp) else 0.dp,
+        horizontalPadding = if (titled) (if (look == ActionLook.Button || look == ActionLook.Alert) 28.dp else 20.dp) else 0.dp,
         countdown = countdown,
         countdownColor = fg.copy(alpha = 0.24f),
     ) {
