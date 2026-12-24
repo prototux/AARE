@@ -85,6 +85,11 @@ data class VehicleOverride(
     val startVideoOnFocus: Boolean? = null,
     /** The car's media key (65537) also asks the car for its screen (AARE's default: it only opens the media app). */
     val focusOnMediaKey: Boolean? = null,
+    /**
+     * Play near-silence on the phone while the car gets sound, so the phone doesn't pause AARE at an
+     * unlock (AARE's default: on Samsung phones, see [net.prototux.aare.audio.UnlockFreezeGuard]).
+     */
+    val keepAwakeSound: Boolean? = null,
 ) {
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
@@ -118,6 +123,7 @@ data class VehicleOverride(
         askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
+        keepAwakeSound = keepAwakeSound ?: base.keepAwakeSound,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -135,6 +141,7 @@ data class VehicleOverride(
         "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "startVideoOnFocus" to startVideoOnFocus,
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
+        "keepAwakeSound" to keepAwakeSound,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -302,6 +309,7 @@ data class QuirkSettings(
     /** How long to ask for the projection at connection ([VehicleOverride.askProjectionSeconds]): null is Automatic, 0 is Off. */
     val askProjectionSeconds: Int? = null,
     val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val keepAwakeSound: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]); [askProjectionSeconds] is stored apart, as a number. */
     fun byName(): Map<String, QuirkChoice> = mapOf(
@@ -311,6 +319,7 @@ data class QuirkSettings(
         "ask_again_when_refused" to askAgainWhenRefused, "wireless" to wireless, "changing_wifi" to changingWifi,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
         "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
+        "keep_awake_sound" to keepAwakeSound,
     )
 
     companion object {
@@ -331,6 +340,7 @@ data class QuirkSettings(
             changingWifi = choice("changing_wifi"), forceElectric = choice("force_electric"),
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
             videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
+            keepAwakeSound = choice("keep_awake_sound"),
         )
     }
 }
@@ -424,6 +434,7 @@ object VehicleOverrides {
             videoHeadersOnce = forced(quirks.videoHeadersOnce, base.videoHeadersOnce),
             askProjectionSeconds = quirks.askProjectionSeconds ?: base.askProjectionSeconds,
             startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
+            keepAwakeSound = forced(quirks.keepAwakeSound, base.keepAwakeSound),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
     }
@@ -525,6 +536,7 @@ object VehicleOverrides {
                 changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"), startVideoOnFocus = bool(a, "startVideoOnFocus"),
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
+                keepAwakeSound = bool(a, "keepAwakeSound"),
             ),
             optIn = r.optBoolean("optIn", false),
         )

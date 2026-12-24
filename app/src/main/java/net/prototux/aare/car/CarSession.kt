@@ -234,6 +234,7 @@ class CarSession(
         runtime.start()
         settings.registerListener(carKeyPrefsListener)
         watchCaptureMeans()
+        pauseWatch.start()
         listener.onStatus(this, context.getString(R.string.notif_status_connecting_to, transport.name))
     }
 
@@ -341,6 +342,7 @@ class CarSession(
             if (quirks?.exitToCar == false) runtime.exitToCar = null
             runtime.exitLabel = ExitLabel.of(quirks?.exitLabel, response.displayName, id.make, carFixes = quirks?.builtInFixes == true)
             runtime.refreshApps()
+            if (!closed && (quirks?.keepAwakeSound ?: net.prototux.aare.audio.UnlockFreezeGuard.byDefault())) unlockFreezeGuard.start()
         }
         val channels = ArrayList<ServiceChannel>()
         // Input services are resolved after the loop, once the main display id is known: a car with
@@ -1541,7 +1543,7 @@ class CarSession(
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
-            holdThroughStalls = wireless && method != null, onFailed = { ended ->
+            holdThroughStalls = wireless && method != null, onPlayingChanged = carSoundChanged, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -1646,6 +1648,13 @@ class CarSession(
 
     private val phoneMute = PhoneMute(context)
 
+    /** Keeps the phone from pausing AARE while the car gets sound (vehicles.json keepAwakeSound; main thread). */
+    private val unlockFreezeGuard = net.prototux.aare.audio.UnlockFreezeGuard(main) { audioOuts.values.any { it.isPlaying } }
+    /** Logs the pauses that happen anyway, on any phone. */
+    private val pauseWatch = PauseWatch { audioOuts.values.any { it.isPlaying } }
+    /** A stream to the car opened or closed: from its own thread. */
+    private val carSoundChanged: () -> Unit = { main.post { unlockFreezeGuard.soundChanged() } }
+
     /**
      * Screen-capture audio leaves the phone playing too: keep its media volume at 0 while the car
      * gets the copy (the copy is taken before the volume). Main thread.
@@ -1710,7 +1719,7 @@ class CarSession(
                     DiagLog.add("car video: the player's sound stream stopped")
                 }
             }
-        })
+        }, onPlayingChanged = carSoundChanged)
         audioOuts[channel.streamType] = out.also { it.start() }
         updatePhoneMute()
     }
@@ -1961,6 +1970,8 @@ class CarSession(
         pendingRestarts.values.forEach { main.removeCallbacks(it.task) }; pendingRestarts.clear()
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         readyAudio.clear(); audioMethods.clear()
+        unlockFreezeGuard.stop()
+        pauseWatch.stop()
         phoneMute.set(false)
         playerHasMedia = false
         if (CarPlayerAudio.listener === playerAudioListener) { CarPlayerAudio.listener = null; CarPlayerAudio.mediaFormat = null }
