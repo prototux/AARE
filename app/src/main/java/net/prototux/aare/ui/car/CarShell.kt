@@ -423,13 +423,17 @@ internal fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, a
 
 /**
  * How wide the rail is, or how high along the bottom. [low]: along the bottom as one piece with the cards, where nothing
- * around its buttons needs any room. They are lower than a full touch target then, but as wide, at the screen's very end.
+ * around its buttons needs any room. They are lower than a full touch target then, but as wide, and stand [LOW_BAR_FOOT] above
+ * the screen's end: right at it they looked cut off.
  */
 internal fun railSize(d: CarDimens, compact: Boolean, low: Boolean = false): Dp = when {
-    low -> d.railWidth * if (compact) 7 / 12f else 2 / 3f
+    low -> d.railWidth * (if (compact) 7 / 12f else 2 / 3f) + LOW_BAR_FOOT
     compact -> minOf(d.railWidth, d.touchTarget + 4.dp)
     else -> d.railWidth
 }
+
+/** What a low bar leaves free under its buttons. */
+private val LOW_BAR_FOOT = 12.dp
 
 /**
  * The recent apps a bar along the bottom has [room] for beside its [fixed] ones, of [recent], and how far apart they all
@@ -494,7 +498,8 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val iconSize = d.iconSize * scale
     val railSize = railSize(d, compact, low)
     // A low bar's apps are nearly as high as it is, like the voice button's disc beside them.
-    val logoSize = if (low) railSize - 12.dp else 48.dp * scale
+    val foot = if (low) LOW_BAR_FOOT else 0.dp
+    val logoSize = if (low) railSize - foot - 12.dp else 48.dp * scale
     val outerPadding = if (compact) 10.dp else 16.dp
     val appSpacing = if (compact) 6.dp else 8.dp
     val appGap = (state.railSpacing ?: railGapDp(compact, horizontal)).dp
@@ -543,7 +548,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     }
     if (horizontal) {
         Row(
-            Modifier.fillMaxWidth().height(railSize).background(container).padding(horizontal = outerPadding).rotaryArea(),
+            Modifier.fillMaxWidth().height(railSize).background(container).padding(start = outerPadding, end = outerPadding, bottom = foot).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {

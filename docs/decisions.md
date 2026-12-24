@@ -2305,6 +2305,7 @@ there are more.
 - **The bar is lower in one piece with the cards**: 64 dp instead of 96, 56 instead of 80 where it is compact (`railSize`). As a part of the
   same glass its height was empty space around the buttons. They are a sixth smaller. What is saved goes to the map or the app above
   (`ROW_MOST`), not to the cards.
+- **The low bar stands 12 dp above the screen's end** (`LOW_BAR_FOOT`), on the same glass, which goes on to the edge. Right at it, its buttons looked cut off in the car.
 - **The low bar's apps fill it**: 52 dp of its 64 (44 of 56 where it is compact), as large as the voice button's disc beside them. They
   had shrunk with the buttons to 40, and were the smallest things to aim for on the bar. The touch target is as wide as before.
 - **What the phone reports is larger along the bottom** (`StatusSize.LARGE`: battery, weather, Wi-Fi, signal, bell). A side rail,
