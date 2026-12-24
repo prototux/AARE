@@ -1,8 +1,11 @@
 # The Xposed host-shims module
 
 `xposed/` is an optional, standalone [libxposed](https://github.com/libxposed) module for rooted
-phones. It is a separate APK, built with `./gradlew :xposed:assembleRelease`, installed and enabled
-in an Xposed manager (LSPosed/Vector). The AARE app does not depend on it and never loads it.
+phones. It is a separate APK, installed and enabled in an Xposed manager (LSPosed/Vector). The AARE
+app does not depend on it and never loads it.
+
+This page explains how the hooks work. To install the module, or to add an app that refuses AARE,
+start with [xposed/README.md](../xposed/README.md).
 
 It exists so a user who already runs LSPosed can let AARE stand in for Google's Android Auto host
 with hooks, instead of the Magisk privileged-app module or a per-session consent tap. It adds no new
@@ -16,7 +19,7 @@ is AARE).
 
 ### In each scoped client app
 
-Two kinds of app refuse a non-Google host, each hooked by its own gate.
+Three kinds of app refuse a non-Google host, each through its own check.
 
 - **Waze and other Car App Library apps — `HostValidator.isValidHost(HostInfo)` → true for AARE.**
   These apps check the host's package name *and* signing certificate against an allowlist; AARE's
@@ -29,8 +32,7 @@ Two kinds of app refuse a non-Google host, each hooked by its own gate.
   on every projection transaction. The hook returns *granted* only when the IPC caller is AARE's uid
   and only for that permission, so Maps accepts AARE as its projection host. Every other caller and
   permission is unaffected. This hook only clears the permission wall; AARE must also implement the
-  `ICarProjection` host side (a separate piece of work in the app itself).
-
+  `ICarProjection` host side (see [maps-projection.md](maps-projection.md)).
 - **Media apps that only serve Android Auto — `MediaBrowserService.onGetRoot` + uid→package.** An
   app like Spotify or VRadio exposes a `MediaBrowserService` and, in `onGetRoot`, returns a browsable
   root only to Android Auto: by package name (VRadio checks the caller equals
@@ -52,10 +54,21 @@ Two kinds of app refuse a non-Google host, each hooked by its own gate.
   original parser unchanged, so a bug is a no-op rather than a broken media browser. With this,
   Spotify needs no Android Auto installed.
 
+### Apps in the scope
+
 A client app is only hooked if the module is enabled for it in the Xposed manager. The shipped
-`scope.list` covers `system` and the apps known to gate on Android Auto — Google Maps and Waze,
-the template nav apps 2GIS, Yandex Maps and EasyPark, and the media apps Spotify, VRadio, YouTube
-Music, SoundCloud and Tidal; add other apps there yourself if a specific one rejects AARE's host.
+[`scope.list`](../xposed/src/main/resources/META-INF/xposed/scope.list) covers `system` (for the
+hooks below) and these apps:
+
+| Kind | Apps |
+| --- | --- |
+| Google Maps | Google Maps |
+| Template apps | Waze, 2GIS, Yandex Maps, EasyPark |
+| Media apps | Spotify, VRadio, YouTube Music, SoundCloud, Tidal |
+
+Being listed means the app is known to check for Android Auto, not that every version of it works:
+see [Status and risks](#status-and-risks). For another app, follow
+[Add an app](../xposed/README.md#add-an-app).
 
 ### In system_server
 
@@ -73,6 +86,18 @@ class/method shapes and skips the hook if none match, rather than risking a boot
 
 ## Status and risks
 
-New, and **not yet verified on a device**. The in-app hooks depend on `androidx.car.app` internals
-(the `HostInfo.mPackageName` field); the system hooks depend on AOSP internals that vary by version.
-The PR is a starting point for testing, not a finished feature, and is kept out of the release build.
+What users have reported on real phones, with the module as of 1.6.0:
+
+- **Waze** works. One user with microG instead of Google's services said the module didn't work for
+  them ([#335](https://github.com/prototux/AARE/pull/335)).
+- **Spotify and YouTube Music** still refused AARE on one phone: their builds rename the classes the
+  hooks look for. The causes and possible fixes are in
+  [#593](https://github.com/prototux/AARE/issues/593).
+- **Google Maps** isn't offered on the car screen yet: that part is missing in AARE, not in the module
+  ([#300](https://github.com/prototux/AARE/issues/300)).
+
+The other apps and the system hooks have no report yet.
+
+The hooks depend on names inside `androidx.car.app`, the apps and Android itself, so an update of any
+of them can break one. A hook that can't find its target is skipped, and says so in the Xposed
+manager's log. The module is kept out of the releases: build it yourself.

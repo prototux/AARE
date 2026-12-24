@@ -76,7 +76,7 @@ Design choices:
   audio. The permission hook is best-effort and skips unknown system_server shapes rather than
   risking a boot loop.
 
-Status: unverified on a device; the PR is a starting point. Open question for the owner: whether to
+Status: see [xposed.md](xposed.md#status-and-risks). Open question for the owner: whether to
 ship it as a release artifact later, or keep it build-it-yourself.
 
 ## Car screen themes and layouts
@@ -978,13 +978,27 @@ attempted.
 ## Background location, opt-in (#329)
 
 A navigation app hosted by AARE keeps the position with the phone locked only if AARE's
-foreground service has the location type. Since Android 14 a service started from the background
+foreground service has the location type. It takes that type from Android 10 on. Since Android 14 a service started from the background
 (AARE started by the car's USB or Bluetooth) only gets it when the app may use location all the
 time, so AARE declares `ACCESS_BACKGROUND_LOCATION`. Declaring it grants nothing: the user turns it
 on from *Location > Navigation with the phone locked*, which opens AARE's app settings (Android 11
 and later only allow "Allow all the time" there). Without it nothing changes, and the connection
 log says what to turn on when the location type was refused. Tested by a user on a real car with
 the same one-line manifest change (#329).
+## Driving limits also by speed
+
+The limits (keyboard, long lists, parked-only apps, video) went by the car's driving status alone.
+A car that never sends it, or always says "unrestricted", never got them. They now also come on when
+the car is moving by its speed (`car/MovingBySpeed.kt`): the wheels' if the car sends it (from
+0.5 m/s), else the car's GPS, else the phone's (from 1.5 m/s, as GPS drifts). They stay on for 10 s
+after it stops, so the screen doesn't flip in traffic.
+
+- With no speed from anywhere, the car's status decides alone, as before. Assuming "driving" until
+  told otherwise was rejected: it would lock the screen of a parked car that tells nothing.
+- The phone's GPS is only on while the car gives no speed and the limits aren't on already, and only
+  if AARE has the location permission.
+- Passenger mode lifts these limits too.
+
 ## Launched apps while driving: a rule per app
 
 Each launched phone app has a driving rule, stored by package (`launch/DrivingRules.kt`): parked

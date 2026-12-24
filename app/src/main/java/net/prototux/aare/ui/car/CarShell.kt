@@ -1396,8 +1396,10 @@ internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Mod
         }
         notice.actions.forEachIndexed { i, (label, run) ->
             val (bg, fg) = buttonColors(solid = i == 0, Color.Transparent, MaterialTheme.colorScheme.primary)
-            ButtonText(label, MaterialTheme.typography.labelLarge, fg,
-                Modifier.clip(MaterialTheme.shapes.medium).background(bg).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp))
+            val button = Modifier.clip(MaterialTheme.shapes.medium).background(bg).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp)
+            val icon = notice.actionIcons.getOrNull(i)
+            if (icon != null) Image(icon, null, button.size(32.dp))
+            else ButtonText(label, MaterialTheme.typography.labelLarge, fg, button)
         }
         RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { actions.dismissNotice(notice) }
     }

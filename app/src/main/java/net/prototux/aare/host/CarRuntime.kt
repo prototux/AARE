@@ -381,7 +381,8 @@ class CarRuntime(
         val actions = alert.actions.take(2).map { action ->
             (action.title?.toString() ?: context.getString(R.string.common_ok)) to { app.alertAction(alert, action) }
         }
-        val n = CarNotice("n${++noticeSeq}", alert.title.toString(), alert.subtitle?.toString().orEmpty(), app.info.icon, actions)
+        val n = CarNotice("n${++noticeSeq}", alert.title.toString(), alert.subtitle?.toString().orEmpty(), app.info.icon, actions,
+            actionIcons = alert.actions.take(2).map { a -> if (a.title != null) null else a.icon?.let { icons.load(it, 96, app.info.packageName) } })
         ui.notices.add(n)
         alertNotices[app] = n
         main.postDelayed({
@@ -441,6 +442,17 @@ class CarRuntime(
         applyScreenSettings()
     }
 
+    /** The car is moving by its speed, whatever it says itself: see [net.prototux.aare.car.MovingBySpeed]. */
+    private var carMoving = false
+
+    fun carMoving(moving: Boolean) {
+        carMoving = moving
+        applyScreenSettings()
+    }
+
+    /** Whether a speed would change anything: the limits aren't on already, nor lifted by passenger mode. */
+    val speedDecidesLimits: Boolean get() = !carDriving && !settings.ignoreDriving
+
     /** The car's day/night signal changed. */
     fun carNightMode(night: Boolean) {
         carNight = night
@@ -464,7 +476,7 @@ class CarRuntime(
         }
         val position = settings.railPosition
         // Passenger mode lifts the driving restrictions (keyboard, list lengths, phone screen).
-        val restricted = carDriving && !settings.ignoreDriving
+        val restricted = (carDriving || carMoving) && !settings.ignoreDriving
         val changed = ui.drivingRestricted != restricted
         ui.drivingRestricted = restricted
         // A phone assistant shown through the launcher is parked only, like other launched apps.
@@ -961,7 +973,7 @@ class CarRuntime(
                 DiagLog.add(line)
                 return@launch
             }
-            if (media.playback.value?.playing != true) media.playPause()
+            if (media.playback.value?.playWanted != true) media.playPause()
         }
     }
 

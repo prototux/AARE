@@ -65,6 +65,9 @@ internal enum class ActionLook {
 
     /** ListTemplate/GridTemplate floating actions. */
     Fab,
+
+    /** An alert's buttons: tonal, as the card already has the colour of [Button]. */
+    Alert,
 }
 
 /** Pan-mode state of the enclosing map template, for Action.PAN buttons. */
@@ -78,7 +81,7 @@ internal val LocalPanControl = compositionLocalOf<PanControl?> { null }
  * [fill] lets a titled action share a row's width; [forcePrimary] draws it filled regardless of
  * FLAG_PRIMARY (the route preview's Navigate button). With [countdownMillis] (the row's
  * [RowCountdown]) the button fills up over that time, then clicks itself. [beside]: next to it is the
- * row's primary one.
+ * row's primary one. [afterClick] runs after the action's own click (an alert closes).
  */
 @Composable
 internal fun ActionView(
@@ -89,6 +92,7 @@ internal fun ActionView(
     forcePrimary: Boolean = false,
     countdownMillis: Long? = null,
     beside: Boolean = false,
+    afterClick: (() -> Unit)? = null,
 ) {
     val host = LocalTemplateHost.current
     val pan = LocalPanControl.current
@@ -144,6 +148,7 @@ internal fun ActionView(
         look == ActionLook.Header && !titled -> Color.Transparent to scheme.onSurface
         look == ActionLook.Fab -> scheme.primaryContainer to scheme.onPrimaryContainer
         look == ActionLook.Button -> scheme.surfaceContainerHighest to scheme.onSurface
+        look == ActionLook.Alert -> scheme.secondaryContainer to scheme.onSecondaryContainer
         look == ActionLook.MapStrip -> scheme.surfaceContainerHigh to scheme.onSurface
         else -> scheme.surfaceContainerHigh to scheme.onSurface
     }.let { (fill, ink) ->
@@ -153,14 +158,15 @@ internal fun ActionView(
     val height: Dp = when (look) {
         ActionLook.Header, ActionLook.Strip -> if (titled) 64.dp else d.touchTarget
         ActionLook.MapStrip -> if (titled) 64.dp else 68.dp
-        ActionLook.Button, ActionLook.Fab -> d.touchTarget
+        ActionLook.Button, ActionLook.Fab, ActionLook.Alert -> d.touchTarget
     }
     val minWidth = when {
         look == ActionLook.Button && titled -> 160.dp
         else -> height
     }
     val hasIcon = vec != null || icon != null
-    val fire = onClick
+    val click = onClick
+    val fire: (() -> Unit)? = if (click != null && afterClick != null) ({ click(); afterClick() }) else click
     val countdown = if (countdownMillis != null && fire != null && action.isEnabled) {
         actionCountdown(listOf(action.type, label.plain(), countdownMillis), countdownMillis, fire)
     } else {
@@ -173,9 +179,9 @@ internal fun ActionView(
         minWidth = minWidth,
         elevated = look == ActionLook.MapStrip || look == ActionLook.Fab,
         enabled = action.isEnabled,
-        onClick = onClick,
+        onClick = fire,
         modifier = modifier,
-        horizontalPadding = if (titled) (if (look == ActionLook.Button) 28.dp else 20.dp) else 0.dp,
+        horizontalPadding = if (titled) (if (look == ActionLook.Button || look == ActionLook.Alert) 28.dp else 20.dp) else 0.dp,
         countdown = countdown,
         countdownColor = fg.copy(alpha = 0.24f),
         shape = LocalCarTheme.current.controlShape.let { if (titled) buttonShape(it) else it },

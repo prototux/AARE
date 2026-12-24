@@ -931,7 +931,8 @@ class ProjectionService : Service() {
         // location type (Android Auto's host has it). Without it their location requests go inactive
         // once the phone locks: the map stops following the car, or stays black when the app was
         // never opened on the phone. Needs AARE's own location permission (already used for car GPS).
-        val location = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        // The location type is from Android 10, unlike the microphone one.
+        val location = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
         val micType = if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0

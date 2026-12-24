@@ -453,6 +453,7 @@ class CarSession(
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
             drivingMode.start()
+            moving.start()
             startBleKnob()
             locationSwitch.start(settings.locationOnInCar)
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
@@ -553,7 +554,7 @@ class CarSession(
             return@Runnable
         }
         // Already playing (the driver pressed play), or the car's focus loss paused it and its focus answer brings it back.
-        if (!pausedByCar && media.playback.value?.playing != true) media.playPause()
+        if (!pausedByCar && media.playback.value?.playWanted != true) media.playPause()
     }
 
     /**
@@ -572,7 +573,7 @@ class CarSession(
             if (recordingPause.onRecording(recording, SystemClock.uptimeMillis()) == MicTakeover.Action.OPEN) {
                 runtime.voiceStarted()
                 main.removeCallbacks(resumeAfterRecording)
-                if (!pausedForRecording && media.playback.value?.playing == true) {
+                if (!pausedForRecording && media.playback.value?.playWanted == true) {
                     pausedForRecording = true
                     speakerAtRecordingPause = mediaOnPhoneSpeaker(context.getSystemService(android.media.AudioManager::class.java))
                 }
@@ -599,13 +600,13 @@ class CarSession(
             // pauses the car causes.
             notification.unsolicited && state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY &&
                 quirks?.pauseOnGuidanceOnly != false -> main.post {
-                if (media.playback.value?.playing == true) { pausedByCar = true; pausedForGuidance = true }
+                if (media.playback.value?.playWanted == true) { pausedByCar = true; pausedForGuidance = true }
                 media.pause()
             }
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
             notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
-                val playing = media.playback.value?.playing == true
+                val playing = media.playback.value?.playWanted == true
                 pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
@@ -626,7 +627,7 @@ class CarSession(
                     pausedForCall = false
                     pausedForGuidance = false
                     // Still recording (voice typing): the recording ending plays it instead.
-                    if (resume && !pausedForRecording && media.playback.value?.playing != true) media.playPause()
+                    if (resume && !pausedForRecording && media.playback.value?.playWanted != true) media.playPause()
                 }
             }
         }
@@ -1211,7 +1212,7 @@ class CarSession(
             // would take the microphone from the call. No call: the assistant, as before.
             KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST -> if (!down && !callKey()) runtime.assistant()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) media.playPause()
-            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && runtime.ui.nowPlaying?.playing != true) media.playPause()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && media.playback.value?.playWanted != true) media.playPause()
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) { pausedForRecording = false; media.pause() }
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) media.next()
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) media.previous()
@@ -1300,6 +1301,16 @@ class CarSession(
     /** The phone's location on when connected and off afterwards, each if chosen. */
     private val locationSwitch = PhoneLocationSwitch(context)
 
+    /** The driving limits by speed, for cars that don't say they're being driven. */
+    private val moving = MovingWatch(context, wanted = { runtime.speedDecidesLimits }) { now ->
+        if (now && runtime.speedDecidesLimits && !movingLogged) {
+            movingLogged = true
+            DiagLog.add("driving limits: on by speed, the car doesn't say it's being driven")
+        }
+        runtime.carMoving(now)
+    }
+    private var movingLogged = false
+
     private val sensorListener = object : SensorChannel.Listener {
         override fun onSensors(batch: SensorBatch) {
             CarData.update(batch) // every sensor, for car apps and the assistant
@@ -1337,6 +1348,12 @@ class CarSession(
             }
             batch.drivingStatusDataList.lastOrNull()?.let { d ->
                 main.post { runtime.carDriving(d.status != 0) }
+            }
+            val wheels = batch.speedDataList.lastOrNull()?.let { it.speedE3 / 1e3f }
+            val carGps = batch.locationDataList.lastOrNull()?.takeIf { it.hasSpeedE3() }?.let { it.speedE3 / 1e3f }
+            if (wheels != null || carGps != null) main.post {
+                wheels?.let { moving.reading(MovingBySpeed.Source.WHEELS, it) }
+                carGps?.let { moving.reading(MovingBySpeed.Source.CAR_GPS, it) }
             }
         }
     }
@@ -1961,6 +1978,7 @@ class CarSession(
         locationFeed.close()
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
         drivingMode.stop()
+        moving.stop()
         cluster?.stop()
         context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
         main.removeCallbacks(recordingDone)

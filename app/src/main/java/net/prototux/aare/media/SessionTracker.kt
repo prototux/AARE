@@ -194,6 +194,7 @@ internal class SessionSource(
                 durationMs = it.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0),
                 // PlaybackState samples its position at lastPositionUpdateTime (elapsedRealtime)
                 sampledAtMs = ps?.lastPositionUpdateTime?.takeIf { t -> t > 0 } ?: SystemClock.elapsedRealtime(),
+                playWanted = st in PLAYING_STATES,
             )
         }
         // STATE_ERROR is fatal. Non-fatal errors ("sign in to see your library") keep the state and
