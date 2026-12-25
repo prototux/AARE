@@ -1,7 +1,10 @@
 package net.prototux.aare.headunit
 
+import aap_protobuf.service.sensorsource.message.FuelTypeOuterClass.FuelType
+import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarPresetsTest {
@@ -35,5 +38,17 @@ class CarPresetsTest {
         val panel = d.channelsList.first { it.hasInputSourceService() }.inputSourceService.getTouchscreen(0)
         assertEquals(1200, panel.width)
         assertEquals(1244, panel.height)
+    }
+
+    /** What a 2024 F-150 Lightning lists: few sensors, its battery among them. */
+    @Test
+    fun theFordIsElectric() {
+        assertTrue("electric" in CarPresets.apply(mapOf("car" to "ford-15.5")))
+        val sensors = DiscoveryGoldenTest.headUnit(HeadUnit.Options(electric = true)).discovery()
+            .channelsList.first { it.hasSensorSourceService() }.sensorSourceService
+        assertEquals(listOf(FuelType.FUEL_TYPE_ELECTRIC), sensors.supportedFuelTypesList)
+        assertEquals(setOf(SensorType.SENSOR_LOCATION, SensorType.SENSOR_SPEED, SensorType.SENSOR_FUEL, SensorType.SENSOR_PARKING_BRAKE,
+            SensorType.SENSOR_GEAR, SensorType.SENSOR_NIGHT_MODE, SensorType.SENSOR_DRIVING_STATUS_DATA, SensorType.SENSOR_GPS_SATELLITE_DATA,
+            SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA, SensorType.SENSOR_TRAILER_DATA), sensors.sensorsList.map { it.sensorType }.toSet())
     }
 }

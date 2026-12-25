@@ -8,6 +8,8 @@ import android.util.Log
 import net.prototux.aare.DiagLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.EnumMap
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -46,10 +48,29 @@ object CarData {
     data class EnergyModel(
         val batteryWh: Int?, val capacityWh: Int?, val hvacOn: Boolean?,
         val outsideTemperatureC: Float?, val batteryTemperatureC: Float?,
+        val massKg: Int? = null, val maxChargeW: Int? = null, val heatPump: Boolean? = null,
+        /** While plugged in: seconds until the charge is done. */
+        val chargeDoneInSeconds: Int? = null,
+        val warmUp: WarmUpPlan? = null,
     ) {
         val batteryPercent: Float? get() =
             if (batteryWh != null && capacityWh != null && capacityWh > 0) 100f * batteryWh / capacityWh else null
+
+        /** For the connection log: what the car gives, and what it leaves out. */
+        fun summary(): String = "${kwh(batteryWh)} of ${kwh(capacityWh)} kWh, battery ${celsius(batteryTemperatureC)}, " +
+            "outside ${celsius(outsideTemperatureC)}, climate ${hvacOn?.let { if (it) "on" else "off" } ?: "not given"}, " +
+            "charges at up to ${kwh(maxChargeW)} kW, warm-up plan ${warmUp ?: "not given"}"
+
+        private fun kwh(wh: Int?) = wh?.let { "%.1f".format(Locale.ROOT, it / 1000f) } ?: "?"
+        private fun celsius(c: Float?) = c?.let { "%.1f °C".format(Locale.ROOT, it) } ?: "not given"
     }
+
+    /** How the car says it warms its battery before fast charging. */
+    data class WarmUpPlan(
+        val powerW: Int?, /** Below this level it doesn't. */ val minimumWh: Int?,
+        /** The battery temperature it aims for, by the charger's power in W. */
+        val targetsC: List<Pair<Int, Float>>,
+    )
 
     data class State(
         /** False until a car is connected; values below are then all null. */
@@ -90,6 +111,9 @@ object CarData {
     ) {
         fun has(type: SensorType) = type in advertised
 
+        /** Runs on a battery it charges: says so, or describes that battery. */
+        val electric: Boolean get() = FUEL_ELECTRIC in fuelTypes || has(SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA)
+
         /** GEAR_PARK is 101, GEAR_REVERSE 102, GEAR_DRIVE 100, numbers are manual gears. */
         val gearName: String? get() = gear?.value?.let {
             when (it) { 0 -> "neutral"; 100 -> "drive"; 101 -> "park"; 102 -> "reverse"; else -> "gear $it" }
@@ -114,6 +138,8 @@ object CarData {
     private val lock = Any()
     /** Batch fields AARE has no use for that this car was already logged as sending. */
     private val loggedUnused = HashSet<String>()
+    /** How many batches held each kind, for the connection log when the car goes. */
+    private val received = EnumMap<Kind, Int>(Kind::class.java)
     /** Whoever last called [discovered]: a quick reconnect's teardown must not [reset] a car the new session already found. */
     private var owner: Any? = null
 
@@ -130,6 +156,7 @@ object CarData {
         synchronized(lock) {
             this.owner = owner
             loggedUnused.clear()
+            received.clear()
             _state.value = State(
                 connected = true,
                 identity = Identity(hu.make.ifEmpty { response.make }, hu.model.ifEmpty { response.model },
@@ -184,6 +211,8 @@ object CarData {
         synchronized(lock) {
             if (owner != null && this.owner !== owner) return
             this.owner = null
+            if (received.isNotEmpty()) DiagLog.add("car data received: " + received.entries.joinToString { "${it.key} ${it.value}" })
+            received.clear()
             _state.value = State()
         }
     }
@@ -258,25 +287,41 @@ object CarData {
                 s = s.copy(satellites = Timed(Satellites(g.numberInUse, if (g.hasNumberInView()) g.numberInView else null), now)); changed += Kind.GPS_SATELLITES
             }
             batch.tollCardDataList.lastOrNull()?.let { s = s.copy(tollCardPresent = Timed(it.isCardPresent, now)); changed += Kind.TOLL_CARD }
-            batch.vehicleEnergyModelDataList.lastOrNull()?.takeIf { it.hasVehicleInfo() }?.vehicleInfo?.let { v ->
-                s = s.copy(energyModel = Timed(EnergyModel(
-                    if (v.hasBatteryLevelWh()) v.batteryLevelWh.value else null,
-                    if (v.hasBatteryCapacityWh()) v.batteryCapacityWh.value else null,
-                    if (v.hasHvacStatus() && v.hvacStatus != VehicleEnergyModelData.HvacStatus.UNKNOWN_HVAC_STATUS)
-                        v.hvacStatus == VehicleEnergyModelData.HvacStatus.ON_HVAC_STATUS else null,
-                    if (v.hasExternalTempCelsius()) v.externalTempCelsius else null,
-                    if (v.hasBatteryTempCelsius()) v.batteryTempCelsius else null,
-                ), now)); changed += Kind.ENERGY_MODEL
+            batch.vehicleEnergyModelDataList.lastOrNull()?.takeIf { it.hasVehicleInfo() }?.let { m ->
+                val model = energyModel(m)
+                if (s.energyModel == null) DiagLog.add("car battery: ${model.summary()}")
+                s = s.copy(energyModel = Timed(model, now)); changed += Kind.ENERGY_MODEL
             }
             // Nothing in AARE (nor in the Car App Library) takes these: say once that the car sends them.
             if (batch.trailerDataCount > 0) logUnused("trailer data")
             batch.rawVehicleEnergyModelDataList.lastOrNull()?.let { logUnused("raw energy model (${it.data.size()} bytes)", "raw energy model") }
             batch.rawEvTripSettingsDataList.lastOrNull()?.let { logUnused("raw EV trip settings (${it.data.size()} bytes)", "raw EV trip settings") }
+            for (kind in changed) received[kind] = (received[kind] ?: 0) + 1
             _state.value = s
             s
         }
         if (changed.isNotEmpty()) for (l in listeners) runCatching { l.onCarData(next, changed) }
         return changed
+    }
+
+    private fun energyModel(m: VehicleEnergyModelData): EnergyModel {
+        val v = m.vehicleInfo
+        return EnergyModel(
+            if (v.hasBatteryLevelWh()) v.batteryLevelWh.value else null,
+            if (v.hasBatteryCapacityWh()) v.batteryCapacityWh.value else null,
+            if (v.hasHvacStatus() && v.hvacStatus != VehicleEnergyModelData.HvacStatus.UNKNOWN_HVAC_STATUS)
+                v.hvacStatus == VehicleEnergyModelData.HvacStatus.ON_HVAC_STATUS else null,
+            if (v.hasExternalTempCelsius()) v.externalTempCelsius else null,
+            if (v.hasBatteryTempCelsius()) v.batteryTempCelsius else null,
+            massKg = if (v.hasMassKg()) v.massKg.value else null,
+            maxChargeW = if (v.hasMaxChargingRateWatts()) v.maxChargingRateWatts else null,
+            heatPump = if (v.hasHeatPump()) v.heatPump else null,
+            chargeDoneInSeconds = if (m.currentChargingTime.hasRemainingSeconds()) m.currentChargingTime.remainingSeconds.value else null,
+            warmUp = if (m.hasBatteryPreconditioning()) m.batteryPreconditioning.let { p ->
+                WarmUpPlan(if (p.hasPowerWatts()) p.powerWatts else null, if (p.hasMinimumLevelWh()) p.minimumLevelWh else null,
+                    p.targetsList.map { it.chargerWatts to it.batteryTempCelsius })
+            } else null,
+        )
     }
 
     /** Called under [lock]. */

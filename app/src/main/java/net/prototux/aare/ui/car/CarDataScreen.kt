@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.car.BatteryWarmUp
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.DtcCodes
 import net.prototux.aare.obd.ObdReader
@@ -53,7 +54,9 @@ internal fun CarDataScreen(modifier: Modifier) {
         }
         return
     }
+    val warmUp by BatteryWarmUp.current.collectAsState()
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        warmUp?.let { item { BatteryWarmUpRow(it) } }
         items(rows) { (label, value) ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
@@ -90,6 +93,7 @@ private fun carDataLines(car: CarData.State, proj: ProjectionService.State): Lis
     add(stringResource(R.string.car_data_odometer), car.odometer?.let { o -> stringResource(R.string.unit_km_value, "%.0f".format(o.value.km)) + (o.value.tripKm?.let { " · " + stringResource(R.string.car_data_trip_km, "%.0f".format(it)) } ?: "") })
     add(stringResource(R.string.car_data_fuel), car.fuel?.let { f ->
         listOfNotNull(f.value.levelPercent?.let { "$it%" }, f.value.rangeKm?.let { stringResource(R.string.unit_km_value, "$it") }, if (f.value.low == true) stringResource(R.string.car_data_low) else null).joinToString(" · ").ifBlank { null } })
+    rows += energyLines(car.energyModel?.value)
     add(stringResource(R.string.car_data_compass), car.compass?.let { "%.0f°".format(it.value.bearingDeg) })
     add(stringResource(R.string.car_data_satellites), car.satellites?.let { s -> "${s.value.inUse}" + (s.value.inView?.let { " / $it" } ?: "") })
     add(stringResource(R.string.car_data_environment), car.environment?.let { e ->
@@ -130,6 +134,29 @@ internal fun dtcText(bytes: ByteArray?): String? {
     }
     if (bytes == null || !hasCodes) return null
     return DtcCodes.describeAll(context, bytes, catalogue).joinToString("\n")
+}
+
+/** (label, value) for an electric car's battery, shared by the car screen and the phone's Car data page: only what the car gives. */
+@Composable
+internal fun energyLines(m: CarData.EnergyModel?): List<Pair<String, String>> {
+    if (m == null) return emptyList()
+    val on = stringResource(R.string.car_data_on); val off = stringResource(R.string.car_data_off)
+    val rows = ArrayList<Pair<String, String>>()
+    fun add(label: String, value: String?) { if (value != null) rows += label to value }
+    add(stringResource(R.string.dash_vehicle_battery), listOfNotNull(m.batteryWh, m.capacityWh).joinToString(" / ") { "%.1f".format(it / 1000f) }
+        .takeIf { it.isNotEmpty() }?.let { "$it kWh" + (m.batteryPercent?.let { p -> " · %.0f%%".format(p) } ?: "") })
+    add(stringResource(R.string.car_data_battery_temperature), m.batteryTemperatureC?.let { "%.1f °C".format(it) })
+    add(stringResource(R.string.dash_vehicle_outside), m.outsideTemperatureC?.let { "%.1f °C".format(it) })
+    add(stringResource(R.string.car_data_climate), m.hvacOn?.let { if (it) on else off })
+    // The car sends an empty time while it isn't plugged in.
+    add(stringResource(R.string.car_data_charge_done), m.chargeDoneInSeconds?.takeIf { it > 0 }?.let { stringResource(R.string.unit_min_value, "${(it + 59) / 60}") })
+    add(stringResource(R.string.car_data_max_charging), m.maxChargeW?.let { "%.0f kW".format(it / 1000f) })
+    add(stringResource(R.string.car_data_warm_up_plan), m.warmUp?.let { p ->
+        (listOfNotNull(p.powerW?.let { "%.1f kW".format(it / 1000f) }) + p.targetsC.map { (w, c) -> "%.0f °C → %.0f kW".format(c, w / 1000f) })
+            .joinToString(" · ").ifEmpty { null } })
+    add(stringResource(R.string.car_data_heat_pump), m.heatPump?.let { stringResource(if (it) R.string.car_data_yes else R.string.car_data_no) })
+    add(stringResource(R.string.car_data_weight), m.massKg?.let { stringResource(R.string.unit_kg_value, "$it") })
+    return rows
 }
 
 private fun xyz(v: CarData.Vector3): String? =

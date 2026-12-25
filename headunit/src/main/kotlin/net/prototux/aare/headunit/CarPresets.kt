@@ -4,11 +4,12 @@ package net.prototux.aare.headunit
 internal object CarPresets {
     /**
      * Ford's 15.5" portrait SYNC 4A screen, from a Mustang Mach-E's connection log (#74, #85, #105).
-     * The F-150 Lightning (Lariat, Platinum, Flash) is assumed to be the same: nobody measured one yet.
+     * A 2024 F-150 Lightning (SYNC 4.0, protocol 1.6) showed the same screen; its sensors are [FakeCar]'s electric ones.
      */
     private val FORD_15_5 = mapOf(
         "res" to "1920x1080", "margins" to "878x0", "dpi" to "185", "touch-panel" to "1200x1244",
         "make" to "Ford", "model" to "F-150 Lightning", "hu-make" to "Ford", "hu-model" to "SYNC 4A", "name" to "F-150 Lightning",
+        "electric" to "true",
     )
 
     private val ALL = mapOf("ford-15.5" to FORD_15_5)

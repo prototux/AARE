@@ -56,6 +56,8 @@ import aap_protobuf.service.mediaplayback.message.MediaPlaybackStatusOuterClass.
 import aap_protobuf.service.navigationstatus.NavigationStatusServiceOuterClass.NavigationStatusService
 import aap_protobuf.service.navigationstatus.message.NavigationNextTurnDistanceEventOuterClass.NavigationNextTurnDistanceEvent
 import aap_protobuf.service.navigationstatus.message.NavigationNextTurnEventOuterClass.NavigationNextTurnEvent
+import aap_protobuf.service.navigationstatus.message.NavigationDestinationOuterClass.NavigationDestination
+import aap_protobuf.service.navigationstatus.message.NavigationStateOuterClass.NavigationState
 import aap_protobuf.service.navigationstatus.message.NavigationStatusOuterClass.NavigationStatus
 import aap_protobuf.service.phonestatus.message.PhoneStatusInputOuterClass.PhoneStatusInput
 import aap_protobuf.service.sensorsource.SensorSourceServiceOuterClass.SensorSourceService
@@ -70,6 +72,7 @@ import aap_protobuf.service.sensorsource.message.SensorOuterClass.Sensor
 import aap_protobuf.service.sensorsource.message.SensorRequestOuterClass.SensorRequest
 import aap_protobuf.service.sensorsource.message.SensorResponseOuterClass.SensorResponse
 import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
+import aap_protobuf.service.sensorsource.message.VehicleEnergyModelDataOuterClass.VehicleEnergyModelData
 import aap_protobuf.service.sensorsource.message.SpeedDataOuterClass.SpeedData
 import aap_protobuf.service.wifiprojection.WifiProjectionServiceOuterClass.WifiProjectionService
 import aap_protobuf.service.wifiprojection.message.AccessPointTypeOuterClass.AccessPointType
@@ -89,6 +92,7 @@ import net.prototux.aare.aap.MediaMsg
 import net.prototux.aare.aap.MediaPlaybackMsg
 import net.prototux.aare.aap.NavStatusMsg
 import net.prototux.aare.aap.PhoneIdentity
+import net.prototux.aare.aap.ProtocolTrace
 import net.prototux.aare.aap.PhoneStatusMsg
 import net.prototux.aare.aap.SensorMsg
 import net.prototux.aare.aap.Transport
@@ -131,6 +135,8 @@ class HeadUnit(
          * so the phone drives the UI entirely from keys and rotary detents.
          */
         val noTouch: Boolean = false,
+        /** An electric car: a battery instead of a fuel tank, and an F-150 Lightning's sensors. */
+        val electric: Boolean = false,
         /** Test-harness identity, faults and discovery variants (all off by default). */
         val sim: Sim = Sim(),
     )
@@ -188,8 +194,10 @@ class HeadUnit(
 
     private val sessions = ConcurrentHashMap<Int, Int>()
     private val sensorsWanted = ConcurrentHashMap.newKeySet<SensorType>()
-    /** Fake RPM, odometer, fuel, doors, tyres... for the phone's car data (FakeCar.SENSORS). */
-    private val fakeCar = FakeCar()
+    /** Fake RPM, odometer, fuel, doors, tyres... for the phone's car data (FakeCar.sensors). */
+    private val fakeCar = FakeCar(config.electric, config.sim.energyModel?.let { VehicleEnergyModelData.parseFrom(it.readBytes()) })
+    /** Added to, as the phone may connect again. */
+    private val record = config.sim.record?.let { java.io.FileOutputStream(it, true).bufferedWriter() }
     private val micSession = AtomicInteger(0)
     @Volatile private var micOpen = false
     @Volatile var night = false
@@ -407,7 +415,31 @@ class HeadUnit(
 
     // ------------------------------------------------------------------ incoming
 
+    /** The channel's name as [ProtocolTrace] knows it; null for the control channel. */
+    private fun nameOf(channel: Int): String? = when (channel) {
+        0 -> null
+        chVideo, chCluster -> "video"
+        chMedia, chGuidance, chSystem, chAac -> "audio"
+        chMic -> "mic"
+        chInput -> "input"
+        chSensors -> "sensors"
+        chNav -> "navstatus"
+        chPlayback -> "playback"
+        else -> "channel"
+    }
+
+    private fun record(m: AapMessage) {
+        val out = record ?: return
+        val name = nameOf(m.channel)
+        if (!ProtocolTrace.recorded(name, m.id)) return
+        val body = m.bodyBytes()
+        out.write("${java.time.LocalTime.now()} ${name ?: "control"}#${m.channel} ${ProtocolTrace.name(name, m.id)} 0x${m.id.toString(16)} ${body.size} bytes: ")
+        out.write(body.joinToString("") { "%02x".format(it) } + "\n")
+        out.flush()
+    }
+
     private fun handle(m: AapMessage) {
+        record(m)
         if (m.channel == 0 && !m.control) return control(m)
         if (m.control && m.id == ControlMsg.CHANNEL_OPEN_REQUEST) {
             if (m.channel in config.sim.ignoreChannels) return
@@ -568,20 +600,29 @@ class HeadUnit(
     }
 
     private fun sensorRequest(r: SensorRequest) {
+        if (r.type !in SENSORS && r.type !in fakeCar.sensors) {
+            send(chSensors, SensorMsg.RESPONSE, SensorResponse.newBuilder().setStatus(MessageStatus.STATUS_INVALID_SENSOR).build())
+            return
+        }
         sensorsWanted += r.type
         send(chSensors, SensorMsg.RESPONSE, SensorResponse.newBuilder().setStatus(MessageStatus.STATUS_SUCCESS).build())
         when (r.type) {
             SensorType.SENSOR_NIGHT_MODE -> setNight(night)
             SensorType.SENSOR_DRIVING_STATUS_DATA, SensorType.SENSOR_GEAR, SensorType.SENSOR_PARKING_BRAKE -> sendDrivingStatus()
             SensorType.SENSOR_LOCATION -> lastFix?.let { location(it) }
-            in FakeCar.SENSORS -> fakeCar.start(timer) { if (tlsUp) fakeCar.batch(sensorsWanted, lastFix, driving, night)?.let(::sendBatch) }
+            in fakeCar.sensors -> fakeCar.start(timer) { if (tlsUp) fakeCar.batch(sensorsWanted, lastFix, driving, night)?.let(::sendBatch) }
             else -> Unit
         }
     }
 
     private fun navigation(m: AapMessage) {
         when (m.id) {
-            NavStatusMsg.STATUS -> ui.navigation("Navigation: ${NavigationStatus.parseFrom(m.bodyBytes()).status.name.lowercase()}")
+            NavStatusMsg.STATUS -> {
+                val status = NavigationStatus.parseFrom(m.bodyBytes()).status
+                if (status == NavigationStatus.NavigationStatusEnum.INACTIVE) chargerAhead(null)
+                ui.navigation("Navigation: ${status.name.lowercase()}")
+            }
+            NavStatusMsg.STATE -> chargerAhead(NavigationState.parseFrom(m.bodyBytes()).destinationsList.firstOrNull()?.takeIf { it.hasChargingStationDetails() })
             NavStatusMsg.TURN_EVENT -> {
                 val t = NavigationNextTurnEvent.parseFrom(m.bodyBytes())
                 lastTurn = "${t.event.name.lowercase().replace('_', ' ')} ${if (t.turnSide != NavigationNextTurnEvent.TurnSide.UNSPECIFIED) t.turnSide.name.lowercase() else ""} onto ${t.road}".trim()
@@ -593,6 +634,14 @@ class HeadUnit(
                 ui.navigation(listOf(lastDistance, lastTurn).filter { it.isNotEmpty() }.joinToString(": "))
             }
         }
+    }
+
+    /** The next stop is a charger (or not any more, null): like a real car, only a fast one warms the battery. */
+    private fun chargerAhead(stop: NavigationDestination?) {
+        val fast = stop != null && stop.chargingStationDetails.maxRatedPowerWatts >= 50_000
+        if (fast == fakeCar.chargerAhead) return
+        fakeCar.chargerAhead = fast
+        println(if (stop != null && fast) "charger ahead: ${stop.address}, ${stop.chargingStationDetails.maxRatedPowerWatts / 1000} kW: warming the battery" else "no charger ahead")
     }
 
     private var lastTurn = ""
@@ -704,9 +753,9 @@ class HeadUnit(
                             .setWidth(config.touchPanel?.first ?: config.width).setHeight(config.touchPanel?.second ?: config.height))
                 }))
             .addChannels(Service.newBuilder().setId(chSensors).setSensorSourceService(SensorSourceService.newBuilder().apply {
-                for (t in listOf(SensorType.SENSOR_DRIVING_STATUS_DATA, SensorType.SENSOR_NIGHT_MODE, SensorType.SENSOR_LOCATION,
-                    SensorType.SENSOR_SPEED, SensorType.SENSOR_GEAR, SensorType.SENSOR_PARKING_BRAKE) + FakeCar.SENSORS) addSensors(Sensor.newBuilder().setSensorType(t))
-                addAllSupportedFuelTypes(FakeCar.FUEL_TYPES)
+                for (t in SENSORS + fakeCar.sensors) addSensors(Sensor.newBuilder().setSensorType(t))
+                addAllSupportedFuelTypes(fakeCar.fuelTypes)
+                addAllSupportedEvConnectorTypes(fakeCar.connectors)
             }))
             .addChannels(Service.newBuilder().setId(chNav).setNavigationStatusService(NavigationStatusService.newBuilder()
                 .setMinimumIntervalMs(500).setType(NavigationStatusService.InstrumentClusterType.ENUM)))
@@ -758,6 +807,10 @@ class HeadUnit(
     }
 
     companion object {
+        /** What every simulated car has; [FakeCar.sensors] come on top. */
+        private val SENSORS = listOf(SensorType.SENSOR_DRIVING_STATUS_DATA, SensorType.SENSOR_NIGHT_MODE, SensorType.SENSOR_LOCATION,
+            SensorType.SENSOR_SPEED, SensorType.SENSOR_GEAR, SensorType.SENSOR_PARKING_BRAKE)
+
         const val KEYCODE_ROTARY = 65536
         /** The audio window a Ford SYNC 4 asks for. */
         const val FORD_AUDIO_WINDOW = 40

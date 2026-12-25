@@ -2570,3 +2570,40 @@ pause YouTube Music plays again within 0.1 s, also when it is taken again 0.4 s 
 
 So a player that is paused already when the car takes the sound for a moment is left alone (`CarSession.pausesOnCarLoss`). Two pauses stay:
 when the car takes it for good (the radio), and when the drive ends during the call, or the music would start on the phone's speaker.
+
+## Warming an electric car's battery
+
+Android Auto has no message that asks a car to warm its battery. A car does it by itself on the way to a fast charger, and learns of
+that charger from the navigation. Owners of an F-150 Lightning saw the battery heater start within seconds of adding a charger to the
+Google Maps route and stop when it was removed.
+
+What Google Maps says was recorded from the official Android Auto (18.3, Maps 26.50) connected to the desktop head unit, which stood in
+for the truck: `--car ford-15.5` with a Lightning's own energy model (`--energy-model`), `--record`, and `--hu-cert` with a certificate the
+official app accepts. Maps asks for the energy model (sensor 23) as it opens and from then on shows the charge left at every place. While
+a route is only looked at it sends nothing. From Start on, in this order:
+
+- NAV_FOCUS_REQUEST projected, then NAVIGATION_STATUS active;
+- every second NAVIGATION_STATE (0x8006) and NAVIGATION_CURRENT_POSITION (0x8007), also when nothing changed;
+- in the state one step (DEPART, the same text as `road` and as `cue`) and the destinations; a charger among them has
+  `charging_station_details`: the charge to leave with in Wh, the charger's power in W, the charging time in s;
+- in the position the distance, arrival time and seconds to the next stop only, and "0" m to the step while the car stands.
+
+A charger that is where the route ends had the charge on arrival and -1 for the time: 67473 Wh, 160000 W, -1 with the battery at 74%;
+17575 Wh, 160000 W, -1 at 20%. A long route had its planned stops one after the other, 48967 Wh, 90000 W, 1258 s and 67466 Wh, 360000 W,
+2056 s, and then the destination without details. At the end: status inactive, nav focus native. No other message goes with a charger:
+the energy forecast (0x8008) is for protocol 5.1 and later, and Maps counted none sent.
+
+"Warm up the battery" (`BatteryWarmUp`) says the same, field by field, for a charger where the route ends: 350 kW, 20 km and 15 minutes
+away, every second, never nearer. The running guidance keeps its turns; only the next stop's distance is the made-up one. The switch shows
+for an electric car on protocol 1.6 or later. It ends by itself after 45 minutes or below 15% of charge, as the heater runs from the
+battery, and it is never on by itself. Whether the car warms is up to the car, and it doesn't say: the connection log gets the battery's
+temperature and charge every 20 s for two minutes and then every two minutes, from a car that gives them, and the recording below has the
+car's own messages before and after.
+
+## A recording of what the car sends
+
+The connection log names what a car offers and leaves out the values, because people post it. To learn what a car really gives (the F-150
+Lightning sends an energy model with dozens of values, and trailer data nobody has described), "Record the car's data" (`CarRecorder`)
+writes the messages themselves to files. They hold the car's position, so they stay on the phone, and what is secret or about people
+(Wi-Fi, Bluetooth, calls, what plays) is written without its content. The first connection of a recording also asks for the sensors the
+car doesn't list. Only the first: should a car end the session over such a request, the next connection doesn't repeat it.

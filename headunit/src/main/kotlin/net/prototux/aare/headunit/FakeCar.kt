@@ -5,6 +5,7 @@ import aap_protobuf.service.sensorsource.message.CompassDataOuterClass.CompassDa
 import aap_protobuf.service.sensorsource.message.DeadReckoningDataOuterClass.DeadReckoningData
 import aap_protobuf.service.sensorsource.message.DoorDataOuterClass.DoorData
 import aap_protobuf.service.sensorsource.message.EnvironmentDataOuterClass.EnvironmentData
+import aap_protobuf.service.sensorsource.message.EvConnectorTypeOuterClass.EvConnectorType
 import aap_protobuf.service.sensorsource.message.FuelDataOuterClass.FuelData
 import aap_protobuf.service.sensorsource.message.FuelTypeOuterClass.FuelType
 import aap_protobuf.service.sensorsource.message.GpsSatelliteOuterClass.GpsSatelliteData
@@ -20,6 +21,7 @@ import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
 import aap_protobuf.service.sensorsource.message.TirePressureDataOuterClass.TirePressureData
 import aap_protobuf.service.sensorsource.message.TollCardDataOuterClass.TollCardData
 import aap_protobuf.service.sensorsource.message.TurnIndicatorStateOuterClass.TurnIndicatorState
+import aap_protobuf.service.sensorsource.message.VehicleEnergyModelDataOuterClass.VehicleEnergyModelData
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,12 +29,26 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * A plausible petrol car behind the desktop head unit's sensors, so the phone side (car apps'
+ * A plausible car, petrol or [electric], behind the desktop head unit's sensors, so the phone side (car apps'
  * CarInfo/CarSensors, the assistant) can be tried without a car: engine speed, odometer and fuel
  * that follow the simulated drive, weather, climate, doors, lights, tyres, motion sensors.
  * One rear tyre is a little flat and the driver's door opens when parked, to exercise warnings.
+ * The electric one has the sensors of a Ford F-150 Lightning, and a cold battery that it warms
+ * (much faster than a real one) while the phone names a fast charger as the next stop.
  */
-class FakeCar {
+class FakeCar(
+    private val electric: Boolean = false,
+    /** A real car's energy model to send instead of the small one made up here. */
+    private val energyModel: VehicleEnergyModelData? = null,
+) {
+    /** Advertised on top of the head unit's basic sensors. */
+    val sensors: List<SensorType> = if (electric) ELECTRIC_SENSORS else SENSORS
+    val fuelTypes: List<FuelType> = listOf(if (electric) FuelType.FUEL_TYPE_ELECTRIC else FuelType.FUEL_TYPE_UNLEADED)
+    /** What a US electric car takes: slow J1772, fast CCS1. Route planners look for chargers by it. */
+    val connectors: List<EvConnectorType> = if (electric) listOf(EvConnectorType.EV_CONNECTOR_TYPE_J1772, EvConnectorType.EV_CONNECTOR_TYPE_COMBO_1) else emptyList()
+    /** The phone's route has a fast charger next. */
+    @Volatile var chargerAhead = false
+    private var batteryC = -2.0
     private val started = AtomicBoolean(false)
     private var odometerKm = 48_213.4
     private var tripKm = 0.0
@@ -114,13 +130,23 @@ class FakeCar {
                 .addAllWheelSpeedE3(List(4) { (speed * 1e3).toInt() }))
         }
         if (want(SensorType.SENSOR_GPS_SATELLITE_DATA)) b.addGpsSatelliteData(GpsSatelliteData.newBuilder().setNumberInUse(9).setNumberInView(14))
+        if (want(SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA)) {
+            if (chargerAhead) batteryC = (batteryC + 0.1 * dt).coerceAtMost(18.0)
+            b.addVehicleEnergyModelData(energyModel ?: VehicleEnergyModelData.newBuilder().setVehicleInfo(VehicleEnergyModelData.VehicleInfo.newBuilder()
+                .setMassKg(int(3175)).setBatteryLevelWh(int((fuelPercent / 100 * BATTERY_WH).toInt())).setBatteryCapacityWh(int(BATTERY_WH))
+                .setExternalTempCelsius(-5f).setBatteryTempCelsius(batteryC.toFloat())).build())
+        }
         if (want(SensorType.SENSOR_PASSENGER_DATA)) b.addPassengerData(PassengerData.newBuilder().setPassengerPresent(false))
         if (want(SensorType.SENSOR_TOLL_CARD)) b.addTollCardData(TollCardData.newBuilder().setIsCardPresent(true))
         return b.takeIf { it.build().serializedSize > 0 }
     }
 
-    companion object {
-        /** Advertised on top of the head unit's basic sensors. */
+    private fun int(value: Int) = VehicleEnergyModelData.Int32Value.newBuilder().setValue(value)
+
+    private companion object {
+        const val BATTERY_WH = 92_403
+        val ELECTRIC_SENSORS = listOf(SensorType.SENSOR_FUEL, SensorType.SENSOR_GPS_SATELLITE_DATA,
+            SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA, SensorType.SENSOR_TRAILER_DATA)
         val SENSORS = listOf(
             SensorType.SENSOR_COMPASS, SensorType.SENSOR_RPM, SensorType.SENSOR_ODOMETER, SensorType.SENSOR_FUEL,
             SensorType.SENSOR_ENVIRONMENT_DATA, SensorType.SENSOR_HVAC_DATA, SensorType.SENSOR_DEAD_RECKONING_DATA,
@@ -128,6 +154,5 @@ class FakeCar {
             SensorType.SENSOR_TIRE_PRESSURE_DATA, SensorType.SENSOR_ACCELEROMETER_DATA, SensorType.SENSOR_GYROSCOPE_DATA,
             SensorType.SENSOR_GPS_SATELLITE_DATA, SensorType.SENSOR_TOLL_CARD,
         )
-        val FUEL_TYPES = listOf(FuelType.FUEL_TYPE_UNLEADED)
     }
 }

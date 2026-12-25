@@ -149,8 +149,10 @@ import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.root.Root
 import net.prototux.aare.audio.CarMicForApps
+import net.prototux.aare.car.BatteryWarmUp
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.CarKeyAction
+import net.prototux.aare.car.CarRecorder
 import net.prototux.aare.car.carKeyLabelRes
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
@@ -2044,12 +2046,24 @@ private fun CarDataCard() {
     val ctx = LocalContext.current
     val settings = remember { Settings(ctx) }
     var inCar by remember { mutableStateOf(settings.carDataApp) }
+    var record by remember { mutableStateOf(settings.recordCarData) }
+    val warmUp by BatteryWarmUp.current.collectAsState()
     var obdOn by remember { mutableStateOf(settings.obdAdapter) }
     var obdFake by remember { mutableStateOf(settings.obdSimulated) }
     val obdStatus by net.prototux.aare.obd.ObdReader.status.collectAsState()
     val obd by net.prototux.aare.obd.ObdReader.readings.collectAsState()
     Section(stringResource(R.string.setup_page_car_data_title)) {
+        warmUp?.let { w ->
+            val on by w.on.collectAsState()
+            Toggle(stringResource(R.string.battery_warm_up_title), stringResource(R.string.battery_warm_up_subtitle), on) { w.set(it) }
+        }
         Toggle(stringResource(R.string.car_data_show_in_car_title), stringResource(R.string.car_data_show_in_car_subtitle), inCar) { inCar = it; settings.carDataApp = it }
+        Toggle(stringResource(R.string.car_data_record_title), stringResource(R.string.car_data_record_subtitle), record) {
+            record = it; settings.recordCarData = it
+            if (!it) CarRecorder.deleteAll(ctx)
+        }
+        if (record) Text(CarRecorder.folderPath(ctx), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Takes effect at the next connection (the reader runs with the car session).
         Toggle(stringResource(R.string.obd_adapter_title), stringResource(R.string.obd_adapter_subtitle), obdOn) { obdOn = it; settings.obdAdapter = it }
         if (obdOn) {
@@ -2104,6 +2118,7 @@ private fun CarDataCard() {
         DataRow(stringResource(R.string.car_data_fuel), car.fuel?.let { f ->
             listOfNotNull(f.value.levelPercent?.let { "$it%" }, f.value.rangeKm?.let { "$it km" }, if (f.value.low == true) stringResource(R.string.car_data_low) else null)
                 .joinToString(" · ").ifBlank { null } })
+        net.prototux.aare.ui.car.energyLines(car.energyModel?.value).forEach { (label, value) -> DataRow(label, value) }
         DataRow(stringResource(R.string.car_data_compass), car.compass?.let { "%.0f°".format(it.value.bearingDeg) })
         DataRow(stringResource(R.string.car_data_satellites), car.satellites?.let { s -> "${s.value.inUse}" + (s.value.inView?.let { " / $it" } ?: "") })
         DataRow(stringResource(R.string.car_data_environment), car.environment?.let { e ->

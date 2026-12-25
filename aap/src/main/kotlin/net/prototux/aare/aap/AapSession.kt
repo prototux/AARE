@@ -67,10 +67,21 @@ class SessionOptions(
      * matches what they asked for.
      */
     val echoHeadUnitVersion: Boolean = false,
+    /** Sees every message sent and received that [ProtocolTrace.recorded] names, to record what a car sends; null: nobody does. */
+    val tap: MessageTap? = null,
 ) {
     init {
         require(pins == null || peerKey != null) { "peerKey is required with pins" }
     }
+}
+
+/** Gets the messages of a session as they are sent and received ([SessionOptions.tap]). */
+fun interface MessageTap {
+    /**
+     * [channel] is the channel's name, null for a control message (also one about channel
+     * [channelId]). [body] is the message without its id. Called on the session's threads: return at once.
+     */
+    fun onMessage(received: Boolean, channel: String?, channelId: Int, id: Int, body: ByteArray)
 }
 
 /**
@@ -283,8 +294,19 @@ class AapSession(
     fun sendRaw(channel: Int, plain: ByteArray, length: Int = plain.size, control: Boolean = false,
                 encrypted: Boolean = true, priority: Int = Priority.CONTROL, onSent: (() -> Unit)? = null) {
         if (closed.get()) return
-        if (!control && length >= 2) trace("tx", channel, ((plain[0].toInt() and 0xff) shl 8) or (plain[1].toInt() and 0xff))
+        if (length >= 2) {
+            val id = ((plain[0].toInt() and 0xff) shl 8) or (plain[1].toInt() and 0xff)
+            if (!control) trace("tx", channel, id)
+            tap(received = false, channel, control, id) { plain.copyOfRange(2, length) }
+        }
         queue.offer(Outgoing(priority, seq.incrementAndGet(), channel, control, encrypted, plain, length, onSent))
+    }
+
+    /** Shows [SessionOptions.tap] a message it wants; [body] is only copied for one. */
+    private inline fun tap(received: Boolean, channel: Int, control: Boolean, id: Int, body: () -> ByteArray) {
+        val tap = options.tap ?: return
+        val name = if (control || channel == 0) null else channels[channel]?.name ?: "unknown"
+        if (ProtocolTrace.recorded(name, id)) tap.onMessage(received, name, channel, id, body())
     }
 
     /** The last messages [trace] showed as sent, for a head unit's "unexpected message" answer. */
@@ -388,6 +410,7 @@ class AapSession(
             }
             log.w("head unit sent its service discovery response in the clear, taking it")
         }
+        tap(received = true, msg.channel, msg.control, msg.id) { msg.bodyBytes() }
         if (msg.channel == 0 && !msg.control) {
             try {
                 handleControl(msg)

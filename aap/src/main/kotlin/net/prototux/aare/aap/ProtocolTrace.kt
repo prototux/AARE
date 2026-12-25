@@ -24,6 +24,16 @@ object ProtocolTrace {
         else -> true
     }
 
+    /**
+     * Whether a recording of the session ([MessageTap]) gets message [id]: all of them but sound and
+     * picture data and their acks, pings and the TLS handshake.
+     */
+    fun recorded(channelName: String?, id: Int): Boolean = when {
+        channelName == null -> id != ControlMsg.PING_REQUEST && id != ControlMsg.PING_RESPONSE && id != ControlMsg.ENCAPSULATED_SSL
+        isMedia(channelName) -> id !in MEDIA_FLOW
+        else -> true
+    }
+
     /** [text] with every Bluetooth or Wi-Fi hardware address replaced by xx:xx:xx:xx:xx:xx. */
     fun masked(text: String): String = text.replace(MAC, "xx:xx:xx:xx:xx:xx")
 

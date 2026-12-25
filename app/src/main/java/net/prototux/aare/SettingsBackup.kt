@@ -191,6 +191,7 @@ object SettingsBackup {
         "obd_simulated", // debug builds only
         "developer_mode", // writes log files on this phone
         "developer_log_privacy", // the developer log's privacy filter: switched off by hand only, like developer_mode on
+        "record_car_data", "unlisted_sensors_asked", // files on this phone with where it drove: by hand only too
         "home_actions", // home-automation entities: personal, and tied to the servers that stay out
         "jellyfin_server", "jellyfin_user_id", "jellyfin_user_name", "jellyfin_token", // Jellyfin server address and sign-in credentials
         "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too

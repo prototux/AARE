@@ -31,6 +31,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("verbose_protocol_log", false)
         set(v) = prefs.edit { putBoolean("verbose_protocol_log", v) }
 
+    /** Write every message the car sends to files on the phone (see [net.prototux.aare.car.CarRecorder]); off deletes them. */
+    var recordCarData: Boolean
+        get() = prefs.getBoolean("record_car_data", false)
+        set(v) = prefs.edit { putBoolean("record_car_data", v); remove("unlisted_sensors_asked") }
+
+    /** This recording has already asked a car for the sensors it doesn't list. */
+    var unlistedSensorsAsked: Boolean
+        get() = prefs.getBoolean("unlisted_sensors_asked", false)
+        set(v) = prefs.edit { putBoolean("unlisted_sensors_asked", v) }
+
     /** Copy everything AARE logs to text files (see [net.prototux.aare.devlog.DevLog]); off deletes them. */
     var developerMode: Boolean
         get() = prefs.getBoolean("developer_mode", false)

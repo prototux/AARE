@@ -37,6 +37,17 @@ class ProtocolTraceTest {
         assertTrue(ProtocolTrace.shown("bluetooth", BluetoothMsg.PAIRING_RESPONSE))
     }
 
+    @Test fun aRecordingGetsAllButStreamsPingsAndTheHandshake() {
+        assertTrue(ProtocolTrace.recorded("sensors", SensorMsg.BATCH))
+        assertTrue(ProtocolTrace.recorded("navstatus", NavStatusMsg.CURRENT_POSITION))
+        assertTrue(ProtocolTrace.recorded(null, ControlMsg.SERVICE_DISCOVERY_RESPONSE))
+        assertTrue(ProtocolTrace.recorded("video", MediaMsg.START))
+        assertFalse(ProtocolTrace.recorded("video", MediaMsg.DATA))
+        assertFalse(ProtocolTrace.recorded("mic", MediaMsg.DATA))
+        assertFalse(ProtocolTrace.recorded(null, ControlMsg.PING_REQUEST))
+        assertFalse(ProtocolTrace.recorded(null, ControlMsg.ENCAPSULATED_SSL))
+    }
+
     @Test fun namesAreReadable() {
         assertEquals("BATTERY_STATUS", ProtocolTrace.name(null, ControlMsg.BATTERY_STATUS_NOTIFICATION))
         assertEquals("VIDEO_FOCUS_REQUEST", ProtocolTrace.name("video", MediaMsg.VIDEO_FOCUS_REQUEST))

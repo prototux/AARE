@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import net.prototux.aare.car.BatteryWarmUp
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.NowPlayingVisuals
 import net.prototux.aare.faces.FaceStore
@@ -89,6 +90,7 @@ internal fun CarSettingsScreen(
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { FaceCard(f.id).id to it.name } }.toMap() }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
+    val warmUp by BatteryWarmUp.current.collectAsState()
     var visuals by remember { mutableStateOf(false) }
     if (visuals) {
         // The car's Back comes here first (BackHandlers), then the settings app.
@@ -102,6 +104,7 @@ internal fun CarSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item { Text(stringResource(R.string.setup_app_entry_settings), style = MaterialTheme.typography.headlineSmall) }
+        warmUp?.let { item { BatteryWarmUpRow(it) } }
         item {
             Choice(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
                 theme = it; settings.carTheme = it
@@ -312,6 +315,13 @@ private fun CarSelect(title: String, options: List<Pair<String, String>>, select
             }
         }
     }
+}
+
+/** Has the car warm its battery for fast charging, for an electric car that can be told. */
+@Composable
+internal fun BatteryWarmUpRow(warmUp: BatteryWarmUp) {
+    val on by warmUp.on.collectAsState()
+    SwitchRow(stringResource(R.string.battery_warm_up_title), on) { warmUp.set(it) }
 }
 
 @Composable

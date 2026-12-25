@@ -3,6 +3,7 @@ package net.prototux.aare.car
 import aap_protobuf.service.media.video.message.VideoFocusModeOuterClass.VideoFocusMode
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
+import aap_protobuf.service.control.message.NavFocusNotificationOuterClass.NavFocusNotification
 import aap_protobuf.service.control.message.NavFocusTypeOuterClass.NavFocusType
 import aap_protobuf.service.control.message.ServiceDiscoveryResponseOuterClass.ServiceDiscoveryResponse
 import aap_protobuf.service.control.message.DriverPositionOuterClass.DriverPosition
@@ -18,7 +19,11 @@ import aap_protobuf.service.media.sink.message.VideoConfigurationOuterClass.Vide
 import aap_protobuf.service.media.sink.message.VideoFrameRateTypeOuterClass.VideoFrameRateType
 import aap_protobuf.service.mediaplayback.message.MediaPlaybackMetadataOuterClass.MediaPlaybackMetadata
 import aap_protobuf.service.mediaplayback.message.MediaPlaybackStatusOuterClass.MediaPlaybackStatus
+import aap_protobuf.service.navigationstatus.message.NavigationDistanceOuterClass.NavigationDistance
 import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
+import aap_protobuf.service.sensorsource.message.SensorErrorOuterClass.SensorError
+import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
+import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import aap_protobuf.service.ServiceOuterClass.Service
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
@@ -121,7 +126,11 @@ import net.prototux.aare.video.BitrateController
 import net.prototux.aare.video.ProjectionDisplay
 import net.prototux.aare.video.VideoCodecKind
 import net.prototux.aare.video.VideoEncoder
+import net.prototux.aare.ui.car.usesMiles
 import java.io.ByteArrayOutputStream
+import java.text.DateFormat
+import java.util.Date
+import java.util.EnumSet
 
 /**
  * One connection to a head unit, on the phone: AAP on one side, the car runtime (UI, hosted
@@ -159,11 +168,13 @@ class CarSession(
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val runtime = CarRuntime(context, scope, settings, media, ownsMedia = false, phoneScreenAllowed = mirror)
+    /** Writes down all the car sends (Settings.recordCarData); null when off. */
+    private val recorder = if (settings.recordCarData) CarRecorder.create(context) else null
     private val aap = AapSession(transport, identity, PhoneDescription(
         deviceName = deviceName(), label = "Android", instanceId = settings.instanceId,
         smallIcon = icon(32), mediumIcon = icon(64), largeIcon = icon(128),
     ), this, net.prototux.aare.SessionAapLog.also { it.verbose = settings.verboseProtocolLog }, SessionOptions(sendPings = wireless, pins = PinnedHeadUnits(context), peerKey = peerKey, trustOnFirstUse = trustOnFirstUse,
-        clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion))
+        clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion, tap = recorder))
 
     private var video: VideoChannel? = null
     private var mic: MicrophoneChannel? = null
@@ -229,11 +240,11 @@ class CarSession(
         runtime.onDrivingRestricted = { calibration.onDrivingChanged() }
         runtime.phoneAssistantMic = { on -> main.post { phoneAssistantMic(on) } }
         runtime.onTrip = { _, trip ->
-            guidanceChanged(hosted = true, guiding = trip != null)
+            guidanceChanged(Guide.HOSTED_APP, trip != null)
             navBridge?.update(trip)
         }
         runtime.onPhoneGuidance = { g ->
-            guidanceChanged(hosted = false, guiding = g != null)
+            guidanceChanged(Guide.PHONE_APP, g != null)
             navBridge?.updatePhone(g)
         }
         runtime.start()
@@ -392,7 +403,15 @@ class CarSession(
                 }
                 s.hasMediaSourceService() -> mic = MicrophoneChannel(s, micListener, sendSetup = quirks?.micSetup ?: true).also { channels += it }
                 s.hasInputSourceService() -> inputServices += s
-                s.hasSensorSourceService() -> channels += SensorChannel(s, sensorListener)
+                s.hasSensorSourceService() -> {
+                    // Once per recording: a car that ends the session over it isn't asked again at the reconnect.
+                    val askUnlisted = recorder != null && !settings.unlistedSensorsAsked
+                    if (askUnlisted) {
+                        settings.unlistedSensorsAsked = true
+                        DiagLog.add("recording the car's data: asking for the sensors it doesn't list too")
+                    }
+                    channels += SensorChannel(s, sensorListener, askUnlisted)
+                }
                 s.hasNavigationStatusService() -> navStatus = NavigationStatusChannel(s).also { channels += it }
                 s.hasMediaPlaybackService() -> playback = MediaPlaybackChannel(s).also { channels += it }
                 s.hasPhoneStatusService() -> phoneStatus = net.prototux.aare.aap.channels.PhoneStatusChannel(s) { phoneBridge?.onInput(it) }.also { channels += it }
@@ -456,6 +475,8 @@ class CarSession(
             navBridge?.updatePhone(runtime.ui.phoneGuidance)
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
+            if (navStatus?.modern == true && CarData.state.value.electric)
+                BatteryWarmUp.current.value = BatteryWarmUp(scope, ::announceCharger).also { batteryWarmUp = it }
             drivingMode.start()
             moving.start()
             startBleKnob()
@@ -593,6 +614,10 @@ class CarSession(
         val at = recordingPause.nextTick()
         if (at >= 0) main.postAtTime(recordingDone, at)
     }
+
+    /** Which navigation the car shows: its own, or the phone's. */
+    override fun onNavFocus(session: AapSession, notification: NavFocusNotification) =
+        DiagLog.add("car navigation focus: ${notification.focusType.name.removePrefix("NAV_FOCUS_")}")
 
     override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) {
         val quirks = vehicleOverride
@@ -1330,6 +1355,15 @@ class CarSession(
     private var movingLogged = false
 
     private val sensorListener = object : SensorChannel.Listener {
+        override fun onSensorAnswer(type: SensorType, status: MessageStatus, listed: Boolean) {
+            // The usual answers aren't worth a line: a listed sensor given, one that isn't refused.
+            if ((status == MessageStatus.STATUS_SUCCESS) == listed) return
+            DiagLog.add("car sensor ${type.name.removePrefix("SENSOR_")}: ${status.name.removePrefix("STATUS_")}" + if (listed) "" else ", though it isn't listed")
+        }
+
+        override fun onSensorError(error: SensorError) =
+            DiagLog.add("car sensor ${error.sensorType.name.removePrefix("SENSOR_")}: ${error.sensorErrorType.name}")
+
         override fun onSensors(batch: SensorBatch) {
             CarData.update(batch) // every sensor, for car apps and the assistant
             // "Use the car's GPS" off: car apps keep the phone's GPS too. A change mid-drive is pushed below.
@@ -1837,8 +1871,8 @@ class CarSession(
     private val turnIcons = TurnIcons()
     // Guarded by navLock: trips, phone guidance and onRunning come from different threads.
     private val navLock = Any()
-    private var hostedGuiding = false
-    private var phoneGuiding = false
+    private enum class Guide { HOSTED_APP, PHONE_APP, BATTERY_WARM_UP }
+    private val guiding = EnumSet.noneOf(Guide::class.java)
     /**
      * A route started and the car wasn't asked for projected nav focus yet. Once per route: a
      * driver who switched to the car's own navigation mid-route isn't overridden at every update,
@@ -1848,13 +1882,34 @@ class CarSession(
     /** The car was asked for projected nav focus and hasn't been given it back yet. */
     private var navFocusProjected = false
 
-    /** A hosted app's trip or a phone app's guidance started, changed or ended. */
-    private fun guidanceChanged(hosted: Boolean, guiding: Boolean) {
+    private var batteryWarmUp: BatteryWarmUp? = null
+
+    /** Names a fast charger as the next stop to the car, or takes it back ([BatteryWarmUp]). */
+    private fun announceCharger(on: Boolean) {
+        guidanceChanged(Guide.BATTERY_WARM_UP, on)
+        navBridge?.chargingStop(if (on) fastCharger() else null)
+    }
+
+    /** The made-up charger: near enough for a car to start warming now, and never nearer. */
+    private fun fastCharger(): NavStatusBridge.ChargingStop {
+        val miles = usesMiles()
+        val battery = CarData.state.value.energyModel?.value
+        return NavStatusBridge.ChargingStop(
+            name = context.getString(R.string.battery_warm_up_stop), text = context.getString(R.string.battery_warm_up_step),
+            departureWh = battery?.run { batteryWh?.minus(TRIP_WH)?.coerceAtLeast(1) ?: capacityWh?.div(2) } ?: 50_000, chargerW = 350_000,
+            distance = NavigationDistance.newBuilder().setMeters(20_000).setDisplayValue(if (miles) "12" else "20")
+                .setDisplayUnits(if (miles) NavigationDistance.DistanceUnits.MILES else NavigationDistance.DistanceUnits.KILOMETERS).build(),
+            seconds = 15 * 60, arrival = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + 15 * 60_000L)),
+        )
+    }
+
+    /** [guide] started, changed or ended its guidance. */
+    private fun guidanceChanged(guide: Guide, on: Boolean) {
         val handBack: Boolean
         synchronized(navLock) {
-            val was = hostedGuiding || phoneGuiding
-            if (hosted) hostedGuiding = guiding else phoneGuiding = guiding
-            val now = hostedGuiding || phoneGuiding
+            val was = guiding.isNotEmpty()
+            if (on) guiding += guide else guiding -= guide
+            val now = guiding.isNotEmpty()
             if (now && !was) navFocusPending = true
             else if (!now) navFocusPending = false
             // When projected navigation stops, give nav focus back to the
@@ -1990,6 +2045,8 @@ class CarSession(
         net.prototux.aare.ui.car.CarFocusVisibility.tilt = false
         net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = true
         CaptureStatus.clear(owner = this)
+        batteryWarmUp?.let { it.stop("the car's session ends"); BatteryWarmUp.current.compareAndSet(it, null) }
+        recorder?.close()
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
         bleKnob?.stop(); bleKnob = null
@@ -2092,6 +2149,8 @@ class CarSession(
 
     companion object {
         private const val TAG = "AareSession"
+        /** What a truck uses for the 20 km to [fastCharger]'s stop: Google Maps names the charge left on arrival. */
+        private const val TRIP_WH = 7_000
         /** The keys that start, stop or skip media, which [onKey] ignores until there is a car screen. */
         private val MEDIA_KEYS = setOf(
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY,

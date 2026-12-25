@@ -3,6 +3,7 @@ package net.prototux.aare.car
 import aap_protobuf.service.navigationstatus.message.NavigationCueOuterClass.NavigationCue
 import aap_protobuf.service.navigationstatus.message.NavigationCurrentPositionOuterClass.NavigationCurrentPosition
 import aap_protobuf.service.navigationstatus.message.NavigationDestinationDistanceOuterClass.NavigationDestinationDistance
+import aap_protobuf.service.navigationstatus.message.NavigationDestinationOuterClass.ChargingStationDetails
 import aap_protobuf.service.navigationstatus.message.NavigationDestinationOuterClass.NavigationDestination
 import aap_protobuf.service.navigationstatus.message.NavigationDistanceOuterClass.NavigationDistance
 import aap_protobuf.service.navigationstatus.message.NavigationLaneOuterClass.NavigationLane
@@ -48,6 +49,78 @@ class NavStatusBridge(
     /** The hosted app has sent steps: only then is a loading trip a reroute, not the first route. */
     private var hostedSteps = false
     private var phone: PhoneGuidance? = null
+    /** The guidance the car got last; null when there is none, or it's being worked out again. */
+    private var last: Guidance? = null
+    private var chargingStop: ChargingStop? = null
+
+    private class Guidance(
+        val state: NavigationState, val position: NavigationCurrentPosition,
+        val turn: NavigationNextTurnEvent, val distance: NavigationNextTurnDistanceEvent?,
+    )
+
+    /** A fast charger to name as the route's next stop: an electric car warms its battery for it. */
+    data class ChargingStop(
+        /** What the car may show: the stop's name, and the text of the step when nothing else guides. */
+        val name: String, val text: String,
+        /** The charge to leave the charger with: for a route that ends there, the charge it arrives with. */
+        val departureWh: Int, val chargerW: Int,
+        val distance: NavigationDistance, val seconds: Int, val arrival: String,
+    )
+
+    /**
+     * Names [stop] as the next stop from now on, before those of the running guidance or alone when
+     * there is none; null takes it back. Again with the same one repeats it, with the last guidance.
+     */
+    fun chargingStop(stop: ChargingStop?) {
+        val had = chargingStop != null
+        chargingStop = stop
+        // Rerouting: the car waits for the new route, which will carry the stop.
+        if (rerouting || stop == null && !had) return
+        runCatching { last?.let(::publish) ?: ended() }.onFailure { Log.w(TAG, "charging stop not sent", it) }
+    }
+
+    private fun publish(g: Guidance) {
+        last = g
+        val stop = chargingStop
+        if (stop == null) channel.update(g.state, g.position, g.turn, g.distance)
+        else channel.update(withStop(g.state, stop), withStop(g.position, stop), g.turn, g.distance)
+    }
+
+    /** Nothing guides (any more): the charging stop alone, or no navigation at all. */
+    private fun ended() {
+        last = null
+        val stop = chargingStop
+        if (stop != null) {
+            activate()
+            // The step as Google Maps sends it before the drive begins: its text twice, as road and as cue,
+            // and right here, only the stop is a distance away.
+            val step = NavigationStep.newBuilder().setCue(NavigationCue.newBuilder().addAlternateText(stop.text))
+                .setRoad(NavigationRoad.newBuilder().setName(stop.text))
+                .setManeuver(NavigationManeuver.newBuilder().setType(NavigationManeuver.NavigationType.DEPART))
+            val toStep = NavigationStepDistance.newBuilder().setDistance(NavigationDistance.newBuilder()
+                .setDisplayValue("0").setDisplayUnits(NavigationDistance.DistanceUnits.METERS))
+            channel.update(withStop(NavigationState.newBuilder().addSteps(step).build(), stop),
+                withStop(NavigationCurrentPosition.newBuilder().setStepDistance(toStep).build(), stop), null, null)
+        } else if (active) {
+            active = false
+            rerouting = false
+            channel.status(NavigationStatus.NavigationStatusEnum.INACTIVE)
+        }
+    }
+
+    private fun withStop(state: NavigationState, stop: ChargingStop): NavigationState = state.toBuilder().clearDestinations()
+        .addDestinations(NavigationDestination.newBuilder().setAddress(stop.name).setChargingStationDetails(ChargingStationDetails.newBuilder()
+            .setMinDepartureEnergyWh(stop.departureWh).setMaxRatedPowerWatts(stop.chargerW)
+            // As Google Maps says it for a charger that is where the route ends.
+            .setEstimatedChargingTimeSeconds(-1)))
+        .addAllDestinations(state.destinationsList).build()
+
+    /** The one distance a car gets is the next stop's. */
+    private fun withStop(position: NavigationCurrentPosition, stop: ChargingStop): NavigationCurrentPosition = position.toBuilder()
+        .clearDestinationDistances()
+        .addDestinationDistances(NavigationDestinationDistance.newBuilder().setDistance(stop.distance)
+            .setTimeToArrivalSeconds(stop.seconds.toLong()).setEstimatedTimeAtArrival(stop.arrival))
+        .build()
 
     /**
      * Never throws: this runs on the main thread from the navigation app's callbacks, and a bad
@@ -71,6 +144,7 @@ class NavStatusBridge(
             }
             if (!rerouting) {
                 rerouting = true
+                last = null
                 channel.status(NavigationStatus.NavigationStatusEnum.REROUTING)
             }
             return
@@ -79,11 +153,7 @@ class NavStatusBridge(
             hosted = false
             hostedSteps = false
             if (phone != null) { sendPhone(phone!!); return }
-            if (active) {
-                active = false
-                rerouting = false
-                channel.status(NavigationStatus.NavigationStatusEnum.INACTIVE)
-            }
+            ended()
             return
         }
         hosted = true
@@ -132,7 +202,7 @@ class NavStatusBridge(
                     ?: NavigationNextTurnDistanceEvent.DistanceUnits.UNKNOWN_DISTANCE_UNIT)
                 .build()
         }
-        channel.update(state.build(), position.build(), turn.build(), distance)
+        publish(Guidance(state.build(), position.build(), turn.build(), distance))
     }
 
     /**
@@ -143,12 +213,7 @@ class NavStatusBridge(
         phone = g
         if (hosted) return
         runCatching {
-            if (g != null) sendPhone(g)
-            else if (active) {
-                active = false
-                rerouting = false
-                channel.status(NavigationStatus.NavigationStatusEnum.INACTIVE)
-            }
+            if (g != null) sendPhone(g) else ended()
         }.onFailure { Log.w(TAG, "phone guidance not sent", it) }
     }
 
@@ -182,7 +247,7 @@ class NavStatusBridge(
                     ?: NavigationNextTurnDistanceEvent.DistanceUnits.UNKNOWN_DISTANCE_UNIT)
                 .build()
         }
-        channel.update(state.build(), position.build(), turn.build(), distance)
+        publish(Guidance(state.build(), position.build(), turn.build(), distance))
     }
 
     /**

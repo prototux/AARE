@@ -67,6 +67,8 @@ private const val USAGE = """AARE desktop head unit: a car screen on your deskto
   --fps60                ask for 60 fps
   --rhd                  right-hand drive
   --cluster              also offer an 800x480 instrument-cluster display (shown in a second window)
+  --electric             an electric car: a battery that warms while a fast charger is the route's next stop, and
+                         the few sensors of an F-150 Lightning (--car ford-15.5 is one)
   --no-touch             present as a rotary/D-pad-only unit with no touchscreen (like a Mazda commander)
   --route NAME|FILE      simulated drive (default paris-marseille); "none" to disable
   --speed KMH            cruising speed on open road (default 130)
@@ -75,7 +77,8 @@ private const val USAGE = """AARE desktop head unit: a car screen on your deskto
   --hu-cert PEM --hu-key PEM   head-unit certificate chain + PKCS#8 key to present (default: one made on first run, kept in ~/.config/aare/headunit)
   --no-sound             don't play the phone's sound here (the log still says how much a driver would hear)
   --headless DIR         no window: save a PNG of the screen to DIR every few seconds (for tests)
-  --script "EV@S ..."    scripted input, seconds after connecting: tap:X,Y  swipe:X1,Y1,X2,Y2  key:CODE  rotate:N
+  --script "EV@S ..."    scripted input, seconds after connecting ("-": from standard input, an EV per line, at once):
+                         tap:X,Y  swipe:X1,Y1,X2,Y2  key:CODE  rotate:N
                          dpad:up|down|left|right|center  reverse:SECS  night  day  park  drive
                          film:SECS (headless: every frame as film-MS.jpg, by the script's clock)
                          test events: bye  longkey:CODE  plaintext  unknown-channel  unknown-control
@@ -108,6 +111,8 @@ Testing a phone app (all off by default; channels: 1 video, 2 media, 3 guidance,
   --unrestricted         say "no driving restrictions" even while driving
   --ping-ms N            the head unit's own ping interval (default 1000)
   --aac-sink             also list an AAC media sink (listed only: its setup is never answered)
+  --energy-model FILE    an electric car's own energy model (a VehicleEnergyModelData message), sent as it is
+  --record FILE          add every message of the phone but sound, picture and pings to FILE, in hex
   --unknown-service      also list a generic notification service
   --video-codec C        h264 (default), h265 or vp9: the only codec the video sink offers (the offer
                          only: the window still decodes H.264 only)
@@ -217,6 +222,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
         rightHandDrive = opts.containsKey("rhd"),
         cluster = opts.containsKey("cluster"),
         noTouch = opts.containsKey("no-touch"),
+        electric = opts.containsKey("electric"),
         name = opts["name"] ?: HeadUnit.Options().name,
         sim = sim,
     )
@@ -435,63 +441,80 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
         println("snapshot $name  status=${status.text}  nav=${nav.text}  playing=${playing.text}")
     }
 
-    /** --script "tap:640,360@10 key:4@15": input relative to the connection. */
+    /** --script "tap:640,360@10 key:4@15": input relative to the connection; "-" takes it from the keyboard, a line per event, at once. */
     fun scheduleScript(unit: HeadUnit) {
         val script = opts["script"] ?: return
         scriptFrom = System.currentTimeMillis()
+        if (script == "-") {
+            typed
+            return
+        }
         for (ev in script.split(' ').filter { it.contains('@') }) {
             val (what, at) = ev.split('@')
             thread(isDaemon = true) {
                 Thread.sleep((at.toDouble() * 1000).toLong())
-                if (hu !== unit) return@thread
-                println("script: $what")
-                when {
-                    what.startsWith("tap:") -> what.removePrefix("tap:").split(',').let { (x, y) ->
-                        unit.touch(PointerAction.ACTION_DOWN, x.toInt(), y.toInt()); Thread.sleep(60)
-                        unit.touch(PointerAction.ACTION_UP, x.toInt(), y.toInt())
-                    }
-                    // swipe:x1,y1,x2,y2: a finger over 300 ms
-                    what.startsWith("swipe:") -> what.removePrefix("swipe:").split(',').map { it.toInt() }.let { (x1, y1, x2, y2) ->
-                        unit.touch(PointerAction.ACTION_DOWN, x1, y1)
-                        for (i in 1..15) { Thread.sleep(20); unit.touch(PointerAction.ACTION_MOVED, x1 + (x2 - x1) * i / 15, y1 + (y2 - y1) * i / 15) }
-                        unit.touch(PointerAction.ACTION_UP, x2, y2)
-                    }
-                    what.startsWith("key:") -> unit.pressKey(what.removePrefix("key:").toInt())
-                    what.startsWith("rotate:") -> unit.rotate(what.removePrefix("rotate:").toInt())
-                    what.startsWith("dpad:") -> unit.pressKey(when (what.removePrefix("dpad:")) {
-                        "up" -> 19; "down" -> 20; "left" -> 21; "right" -> 22; "center", "centre", "ok" -> 23
-                        else -> return@thread
-                    })
-                    what.startsWith("film:") -> filmUntil = System.currentTimeMillis() + (what.removePrefix("film:").toDouble() * 1000).toLong()
-                    what == "night" -> unit.setNight(true).also { night = true }
-                    what == "day" -> unit.setNight(false).also { night = false }
-                    what == "park" -> unit.setDriving(false).also { driving = false }
-                    what == "drive" -> unit.setDriving(true).also { driving = true }
-                    what.startsWith("reverse:") -> unit.reverse(what.removePrefix("reverse:").toDouble())
-                    what == "bye" -> unit.byeBye()
-                    what.startsWith("longkey:") -> what.removePrefix("longkey:").toIntOrNull()?.let {
-                        unit.key(it, true, longPress = true); unit.key(it, false, longPress = true)
-                    } ?: println("script: bad key in $what")
-                    what == "plaintext" -> unit.plaintextFrame()
-                    what == "unknown-channel" -> unit.unknownChannelFrame()
-                    what == "unknown-control" -> unit.unknownControl()
-                    what == "navfocus" -> unit.navFocus()
-                    what == "open-ch0" -> unit.openResponseOnControl()
-                    what.startsWith("garbage:") -> unit.channelId(what.removePrefix("garbage:"))?.let(unit::garbage) ?: println("script: bad channel in $what")
-                    what.startsWith("badctl:") -> unit.channelId(what.removePrefix("badctl:"))?.let(unit::badControl) ?: println("script: bad channel in $what")
-                    what == "phoneinput" -> unit.phoneInput()
-                    what == "uiconfig" -> unit.uiConfig()
-                    what.startsWith("audiofocus:") -> Sim.AUDIO_FOCUS_STATES[what.removePrefix("audiofocus:")]?.let(unit::audioFocus)
-                        ?: println("script: bad focus state in $what")
-                    what.startsWith("videofocus:") -> when (what.removePrefix("videofocus:")) {
-                        "native" -> unit.videoFocus(VideoFocusMode.VIDEO_FOCUS_NATIVE)
-                        "projected" -> unit.videoFocus(VideoFocusMode.VIDEO_FOCUS_PROJECTED)
-                        else -> println("script: bad focus in $what")
-                    }
-                    what == "ackoff" -> unit.noAudioAck = true
-                    what == "ackon" -> unit.noAudioAck = false
-                }
+                if (hu === unit) runEvent(unit, what)
             }
+        }
+    }
+
+    /** Reads the events of "--script -", one reader for all connections. */
+    private val typed: Thread by lazy {
+        thread(isDaemon = true) {
+            generateSequence(::readlnOrNull).map { it.trim() }.filter { it.isNotEmpty() }.forEach { what ->
+                val unit = hu ?: return@forEach println("script: no phone connected, $what is dropped")
+                runCatching { runEvent(unit, what) }.onFailure { println("script: bad $what") }
+            }
+        }
+    }
+
+    private fun runEvent(unit: HeadUnit, what: String) {
+        println("script: $what")
+        when {
+            what.startsWith("tap:") -> what.removePrefix("tap:").split(',').let { (x, y) ->
+                unit.touch(PointerAction.ACTION_DOWN, x.toInt(), y.toInt()); Thread.sleep(60)
+                unit.touch(PointerAction.ACTION_UP, x.toInt(), y.toInt())
+            }
+            // swipe:x1,y1,x2,y2: a finger over 300 ms
+            what.startsWith("swipe:") -> what.removePrefix("swipe:").split(',').map { it.toInt() }.let { (x1, y1, x2, y2) ->
+                unit.touch(PointerAction.ACTION_DOWN, x1, y1)
+                for (i in 1..15) { Thread.sleep(20); unit.touch(PointerAction.ACTION_MOVED, x1 + (x2 - x1) * i / 15, y1 + (y2 - y1) * i / 15) }
+                unit.touch(PointerAction.ACTION_UP, x2, y2)
+            }
+            what.startsWith("key:") -> unit.pressKey(what.removePrefix("key:").toInt())
+            what.startsWith("rotate:") -> unit.rotate(what.removePrefix("rotate:").toInt())
+            what.startsWith("dpad:") -> unit.pressKey(when (what.removePrefix("dpad:")) {
+                "up" -> 19; "down" -> 20; "left" -> 21; "right" -> 22; "center", "centre", "ok" -> 23
+                else -> return
+            })
+            what.startsWith("film:") -> filmUntil = System.currentTimeMillis() + (what.removePrefix("film:").toDouble() * 1000).toLong()
+            what == "night" -> unit.setNight(true).also { night = true }
+            what == "day" -> unit.setNight(false).also { night = false }
+            what == "park" -> unit.setDriving(false).also { driving = false }
+            what == "drive" -> unit.setDriving(true).also { driving = true }
+            what.startsWith("reverse:") -> unit.reverse(what.removePrefix("reverse:").toDouble())
+            what == "bye" -> unit.byeBye()
+            what.startsWith("longkey:") -> what.removePrefix("longkey:").toIntOrNull()?.let {
+                unit.key(it, true, longPress = true); unit.key(it, false, longPress = true)
+            } ?: println("script: bad key in $what")
+            what == "plaintext" -> unit.plaintextFrame()
+            what == "unknown-channel" -> unit.unknownChannelFrame()
+            what == "unknown-control" -> unit.unknownControl()
+            what == "navfocus" -> unit.navFocus()
+            what == "open-ch0" -> unit.openResponseOnControl()
+            what.startsWith("garbage:") -> unit.channelId(what.removePrefix("garbage:"))?.let(unit::garbage) ?: println("script: bad channel in $what")
+            what.startsWith("badctl:") -> unit.channelId(what.removePrefix("badctl:"))?.let(unit::badControl) ?: println("script: bad channel in $what")
+            what == "phoneinput" -> unit.phoneInput()
+            what == "uiconfig" -> unit.uiConfig()
+            what.startsWith("audiofocus:") -> Sim.AUDIO_FOCUS_STATES[what.removePrefix("audiofocus:")]?.let(unit::audioFocus)
+                ?: println("script: bad focus state in $what")
+            what.startsWith("videofocus:") -> when (what.removePrefix("videofocus:")) {
+                "native" -> unit.videoFocus(VideoFocusMode.VIDEO_FOCUS_NATIVE)
+                "projected" -> unit.videoFocus(VideoFocusMode.VIDEO_FOCUS_PROJECTED)
+                else -> println("script: bad focus in $what")
+            }
+            what == "ackoff" -> unit.noAudioAck = true
+            what == "ackon" -> unit.noAudioAck = false
         }
     }
 

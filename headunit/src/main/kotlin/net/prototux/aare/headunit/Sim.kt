@@ -3,6 +3,7 @@ package net.prototux.aare.headunit
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
 import aap_protobuf.service.media.shared.message.MediaCodecTypeOuterClass.MediaCodecType
 import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
+import java.io.File
 
 /**
  * Test-harness settings: the car's identity strings, faults and discovery variants, to drive a
@@ -38,6 +39,10 @@ data class Sim(
     val unknownService: Boolean = false,
     val videoCodec: MediaCodecType = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP,
     val wifiProjection: WifiProjection? = null,
+    /** An electric car's own energy model (a VEHICLE_ENERGY_MODEL_DATA message), sent as it is instead of [FakeCar]'s small one. */
+    val energyModel: File? = null,
+    /** Every message of the phone but sound, picture and pings goes to this file, in hex. */
+    val record: File? = null,
 ) {
     enum class Fault(val arg: String) {
         CLOSE_AFTER_VERSION("close-after-version"),
@@ -125,6 +130,8 @@ data class Sim(
                 unknownService = "unknown-service" in o,
                 videoCodec = videoCodec,
                 wifiProjection = wifi,
+                energyModel = o["energy-model"]?.let(::File)?.also { require(it.isFile) { "--energy-model $it: no such file" } },
+                record = o["record"]?.let(::File),
             )
         }
     }
