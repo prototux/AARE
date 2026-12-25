@@ -47,7 +47,8 @@ enum class RailWidget(
     CLOCK("clock"),
     TEMPERATURE("temperature"),
     BATTERY("battery"),
-    WEATHER("weather");
+    WEATHER("weather"),
+    CAR_BATTERY("car_battery");
 
     companion object {
         /** The widgets of a saved list of ids, in order: unknown ids dropped, each widget once. */
@@ -73,11 +74,24 @@ internal fun List<RailWidget>.forDisplay(carHasTemperature: Boolean): List<RailW
     if (!carHasTemperature && RailWidget.WEATHER in this) this - RailWidget.TEMPERATURE else this
 
 /**
- * The car's outside temperature for the rail, in the unit the dashboard's weather uses: the car
- * reports Celsius (AAP's Environment sensor carries no display unit), so it follows the phone's
+ * This with the car battery's place filled: an electric car may not give its battery's temperature
+ * ([given]), and then the clock is there, once. A battery that is being warmed up ([warming]) always shows.
+ */
+internal fun List<RailWidget>.withCarBattery(given: Boolean, warming: Boolean): List<RailWidget> {
+    val shown = when {
+        given || RailWidget.CAR_BATTERY !in this -> this
+        RailWidget.CLOCK in this -> this - RailWidget.CAR_BATTERY
+        else -> map { if (it == RailWidget.CAR_BATTERY) RailWidget.CLOCK else it }
+    }
+    return if (warming && RailWidget.CAR_BATTERY !in shown) listOf(RailWidget.CAR_BATTERY) + shown else shown
+}
+
+/**
+ * A temperature the car gives, for the rail, in the unit the dashboard's weather uses: the car
+ * reports Celsius (AAP's sensors carry no display unit), so it follows the phone's
  * locale like the fetched weather does ([usesFahrenheit]), and matches its "°" / "°F" style.
  */
-internal fun outsideTemperatureLabel(celsius: Float, fahrenheit: Boolean): String =
+internal fun temperatureLabel(celsius: Float, fahrenheit: Boolean): String =
     if (fahrenheit) "${(celsius * 9 / 5 + 32).roundToInt()}°F" else "${celsius.roundToInt()}°"
 
 /**
@@ -97,6 +111,7 @@ internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: Ph
                 RailWidget.TEMPERATURE -> OutsideTemperatureWidget(carTemperature, weather, size)
                 RailWidget.BATTERY -> phone?.let { BatteryGauge(it.battery, it.charging, size.battery) }
                 RailWidget.WEATHER -> WeatherChip(weather, size)
+                RailWidget.CAR_BATTERY -> CarBatteryChip(carBatteryTemperature(), batteryWarmingUp(), size)
             }
         }
     }
@@ -113,7 +128,7 @@ internal fun OutsideTemperatureWidget(carTemperature: Float?, weather: Weather?,
     if (carTemperature != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Thermostat, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size.weather))
-            Text(outsideTemperatureLabel(carTemperature, usesFahrenheit()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(temperatureLabel(carTemperature, usesFahrenheit()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
     } else {
         WeatherChip(weather, size)
@@ -124,7 +139,10 @@ internal fun OutsideTemperatureWidget(carTemperature: Float?, weather: Weather?,
 @Composable
 internal fun RailWidgetsEditor(order: List<RailWidget>, rowHeight: Dp, onChange: (List<RailWidget>) -> Unit) =
     OrderEditor(stringResource(R.string.rail_widgets_title), stringResource(R.string.rail_widgets_hint), order, RailWidget.entries, rowHeight, onChange) {
-        Text(stringResource(it.label), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(it.label), style = MaterialTheme.typography.bodyLarge)
+            if (it == RailWidget.CAR_BATTERY) Text(stringResource(R.string.rail_widget_car_battery_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 
 /**
@@ -167,4 +185,5 @@ private val RailWidget.label: Int
         RailWidget.TEMPERATURE -> R.string.rail_widget_temperature
         RailWidget.BATTERY -> R.string.rail_widget_battery
         RailWidget.WEATHER -> R.string.rail_widget_weather
+        RailWidget.CAR_BATTERY -> R.string.rail_widget_car_battery
     }

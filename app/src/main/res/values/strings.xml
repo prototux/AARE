@@ -502,6 +502,8 @@
     <string name="rail_widget_temperature">Outside temperature</string>
     <string name="rail_widget_battery">Phone battery</string>
     <string name="rail_widget_weather">Weather</string>
+    <string name="rail_widget_car_battery">Car battery temperature</string>
+    <string name="rail_widget_car_battery_hint">From an electric car. If yours doesn\'t send it, the clock is here instead.</string>
     <string name="dash_layout_personalize">Personalize layout</string>
     <string name="dash_layout_personalize_hint">Resize, add, remove and swap the dashboard\'s cards, saved for this car</string>
     <string name="dash_layout_personalize_parked">When parked, or with Passenger mode on</string>
@@ -1477,6 +1479,7 @@
     <string name="panel_banners">Message banners</string>
     <string name="panel_apps_beside">Apps beside map</string>
     <string name="panel_passenger">Passenger mode</string>
+    <string name="panel_warm_up_too_low">The battery is too low for this now</string>
     <string name="panel_refused">The phone doesn\'t allow this now</string>
     <string name="panel_note_warm_up">Shows with an electric car that takes a charging stop from the phone</string>
     <string name="panel_note_dnd">Needs Do Not Disturb access for AARE in the phone\'s settings</string>

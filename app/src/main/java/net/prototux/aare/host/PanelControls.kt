@@ -41,23 +41,19 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.BatteryWarmUp
-import net.prototux.aare.car.CarData
-import net.prototux.aare.car.usesFahrenheit
 import net.prototux.aare.media.Pill
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.CarAppKind
+import net.prototux.aare.ui.car.carBatteryTemperature
 import net.prototux.aare.ui.car.HOME_BUTTON
 import net.prototux.aare.ui.car.NotificationsScreen
 import net.prototux.aare.ui.car.PanelButton
 import net.prototux.aare.ui.car.PanelButtonsEditor
 import net.prototux.aare.ui.car.PanelTile
-import net.prototux.aare.ui.car.outsideTemperatureLabel
 import net.prototux.aare.ui.car.panelChoice
 import net.prototux.aare.ui.car.panelOrder
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -196,8 +192,11 @@ private fun tile(button: PanelButton, runtime: CarRuntime, phone: PhoneControls)
     return when (button) {
         PanelButton.WARM_UP -> BatteryWarmUp.current.collectAsState().value?.let { warmUp ->
             val on by warmUp.on.collectAsState()
-            val temperature by remember { CarData.state.map { it.energyModel?.value?.batteryTemperatureC }.distinctUntilChanged() }.collectAsState(CarData.state.value.energyModel?.value?.batteryTemperatureC)
-            switch(on, temperature?.let { outsideTemperatureLabel(it, usesFahrenheit()) }, warmUp::set)
+            val tooLow = stringResource(R.string.panel_warm_up_too_low)
+            switch(on, carBatteryTemperature()) {
+                warmUp.set(it)
+                if (it && !warmUp.on.value) runtime.notice(label, tooLow)
+            }
         }
         PanelButton.CAR_SCREEN -> app(CarAppKind.EXIT)
         PanelButton.CAR_DATA -> app(CarAppKind.CAR_DATA)

@@ -542,7 +542,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     // One poll of the phone's status for the whole rail: its battery widget and network icons share it.
     val phoneStatus = rememberPhoneStatus()
     // What the head unit draws itself (its clock, signal or battery) is left out of the rail.
-    val railWidgets = state.railWidgets.filter {
+    val railWidgets = state.railWidgets.withCarBattery(given = carBatteryTemperature() != null, warming = batteryWarmingUp()).filter {
         when (it) { RailWidget.CLOCK -> state.chrome.clock; RailWidget.BATTERY -> state.chrome.battery; else -> true }
     }
     if (horizontal) {
@@ -577,8 +577,8 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             Modifier.fillMaxHeight().width(railSize).background(container).padding(vertical = outerPadding).rotaryArea(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Short on room: only the clock stays, the rest (and the network icons) give up their place.
-            val widgets = if (fit.status) railWidgets else railWidgets.filter { it == RailWidget.CLOCK }
+            // Short on room: only the clock stays, or the car's battery in its place; the rest (and the network icons) give up their place.
+            val widgets = if (fit.status) railWidgets else railWidgets.filter { it == RailWidget.CLOCK || it == RailWidget.CAR_BATTERY }
             RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = false, spacing = 6.dp)
             if (fit.status) {
                 Spacer(Modifier.height(4.dp))

@@ -150,6 +150,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { if (state.chrome.clock) Clock(); PhoneStatusIcons(state.chrome) }
+            WarmUpSign(Modifier.padding(start = 12.dp))
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
@@ -166,6 +167,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         if (state.chrome.clock) Clock()
         PhoneStatusIcons(state.chrome)
         WeatherChip(state.weather.takeIf { state.weatherInBar })
+        WarmUpSign(Modifier.padding(top = 6.dp))
         // Only the apps are weighted: on a short screen they scroll, and voice and home keep their size.
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -25,7 +26,13 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.ScreenOrientation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import net.prototux.aare.car.BatteryWarmUp
+import net.prototux.aare.car.CarData
 import net.prototux.aare.media.SongRating
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
@@ -49,6 +56,37 @@ class BarMockups {
     @Test fun wide() = wide { railBottom = true }
     @Test fun side() = wide { railBottom = false }
     @Test fun dock() = wide { layout = CarLayout.DOCK }
+
+    @Test fun carBattery() = electric(8f)
+    @Test fun carBatteryWarming() = electric(8f, warming = true)
+    /** A car that doesn't give the temperature: the clock is in its place. */
+    @Test fun carBatteryUnknown() = electric(null)
+    @Test fun carBatteryUnknownWarming() = electric(null, warming = true)
+    @Test fun carBatteryAuto() = electric(8f, warming = true, theme = "android_auto")
+    @Test fun carBatteryDay() = electric(8f, warming = true, theme = "aare", night = false) { layout = CarLayout.TASKBAR }
+    @Test fun carBatterySide() = electric(8f, warming = true, wide = true, theme = "aare") { layout = CarLayout.TASKBAR; railBottom = false }
+    @Test fun carBatteryDock() = electric(8f, warming = true, wide = true, theme = "aare") { layout = CarLayout.DOCK }
+    @Test fun carBatteryClassic() = electric(null, warming = true, wide = true, theme = "aare") { layout = CarLayout.CLASSIC }
+
+    /** An electric car, its battery's temperature chosen instead of the clock. */
+    private fun electric(celsius: Float?, warming: Boolean = false, wide: Boolean = false, theme: String = "color_flow", night: Boolean = true, change: CarUiState.() -> Unit = {}) {
+        val car = CarData.javaClass.getDeclaredField("_state").apply { isAccessible = true }.get(CarData) as MutableStateFlow<CarData.State>
+        car.value = CarData.State(connected = true, energyModel = CarData.Timed(CarData.EnergyModel(59_000, 92_400, null, -5f, celsius), 0))
+        val scope = CoroutineScope(Job())
+        BatteryWarmUp.current.value = BatteryWarmUp(scope, { }, log = { }).also { it.set(warming) }
+        if (wide) paparazzi.unsafeUpdateConfig(screen(1280, 720, 160))
+        try { shot(64, theme = theme, night = night) { railWidgets = listOf(RailWidget.BATTERY, RailWidget.CAR_BATTERY, RailWidget.WEATHER); change() } }
+        finally { scope.cancel(); BatteryWarmUp.current.value = null; car.value = CarData.State() }
+    }
+
+    /** The choice of what the bar shows. */
+    @Test fun choice() = paparazzi.snapshot {
+        CarTheme(night = true, theme = CarThemes.byId("aare")) {
+            Surface(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(24.dp)) { RailWidgetsEditor(listOf(RailWidget.BATTERY, RailWidget.CAR_BATTERY, RailWidget.WEATHER), 56.dp) { } }
+            }
+        }
+    }
 
     private fun wide(change: CarUiState.() -> Unit) {
         paparazzi.unsafeUpdateConfig(screen(1280, 720, 160))

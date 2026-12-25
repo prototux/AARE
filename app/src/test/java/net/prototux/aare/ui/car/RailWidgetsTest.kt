@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import net.prototux.aare.ui.car.RailWidget.BATTERY
+import net.prototux.aare.ui.car.RailWidget.CAR_BATTERY
 import net.prototux.aare.ui.car.RailWidget.CLOCK
 import net.prototux.aare.ui.car.RailWidget.TEMPERATURE
 import net.prototux.aare.ui.car.RailWidget.WEATHER
@@ -50,10 +51,27 @@ class RailWidgetsTest {
     }
 
     @Test
-    fun outsideTemperatureFollowsTheLocaleUnit() {
-        assertEquals("21°", outsideTemperatureLabel(21.4f, fahrenheit = false))
-        assertEquals("71°F", outsideTemperatureLabel(21.4f, fahrenheit = true))
-        assertEquals("-5°", outsideTemperatureLabel(-4.6f, fahrenheit = false))
+    fun theClockIsWhereTheCarBatteryWouldBeUntilTheCarGivesIt() {
+        val chosen = listOf(CAR_BATTERY, BATTERY)
+        assertEquals(chosen, chosen.withCarBattery(given = true, warming = false))
+        assertEquals(listOf(CLOCK, BATTERY), chosen.withCarBattery(given = false, warming = false))
+        // The clock once, where the user has it.
+        assertEquals(listOf(BATTERY, CLOCK), listOf(CAR_BATTERY, BATTERY, CLOCK).withCarBattery(given = false, warming = false))
+    }
+
+    @Test
+    fun aBatteryBeingWarmedUpAlwaysShows() {
+        assertEquals(listOf(CAR_BATTERY, CLOCK), listOf(CLOCK).withCarBattery(given = true, warming = true))
+        assertEquals(listOf(CAR_BATTERY, CLOCK, BATTERY), listOf(CAR_BATTERY, BATTERY).withCarBattery(given = false, warming = true))
+        assertEquals(listOf(BATTERY, CAR_BATTERY), listOf(BATTERY, CAR_BATTERY).withCarBattery(given = true, warming = true))
+        assertEquals(listOf(CLOCK), listOf(CLOCK).withCarBattery(given = true, warming = false))
+    }
+
+    @Test
+    fun temperaturesFollowTheLocaleUnit() {
+        assertEquals("21°", temperatureLabel(21.4f, fahrenheit = false))
+        assertEquals("71°F", temperatureLabel(21.4f, fahrenheit = true))
+        assertEquals("-5°", temperatureLabel(-4.6f, fahrenheit = false))
         assertTrue(usesFahrenheit(Locale.US))
         assertFalse(usesFahrenheit(Locale.FRANCE))
     }

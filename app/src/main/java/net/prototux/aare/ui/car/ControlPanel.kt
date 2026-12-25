@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
@@ -97,7 +96,7 @@ enum class PanelButton(
     val id: String,
     val group: PanelGroup, @StringRes val label: Int, val icon: ImageVector,
 ) {
-    WARM_UP("warm_up", PanelGroup.CAR, R.string.panel_warm_up, Icons.Rounded.BatteryChargingFull),
+    WARM_UP("warm_up", PanelGroup.CAR, R.string.panel_warm_up, WarmCarBattery),
     CAR_SCREEN("car_screen", PanelGroup.CAR, R.string.dash_menu_exit_to_car, Icons.Rounded.DirectionsCar),
     CAR_DATA("car_data", PanelGroup.CAR, R.string.car_data_app_label, Icons.Rounded.Speed),
     RINGER("ringer", PanelGroup.PHONE, R.string.panel_ringer, Icons.AutoMirrored.Rounded.VolumeUp),

@@ -69,6 +69,7 @@ internal fun ClassicShell(
                 Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (state.chrome.clock) Clock()
                     Spacer(Modifier.weight(1f))
+                    WarmUpSign(Modifier.padding(end = 10.dp))
                     PhoneStatusIcons(state.chrome)
                 }
                 ContentArea(state, actions, appContent, navMap, Modifier.weight(1f).fillMaxWidth(), launcherHome = true)

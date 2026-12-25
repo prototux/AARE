@@ -2600,6 +2600,15 @@ battery, and it is never on by itself. Whether the car warms is up to the car, a
 temperature and charge every 20 s for two minutes and then every two minutes, from a car that gives them, and the recording below has the
 car's own messages before and after.
 
+As long as it is on, the bar has an amber badge (`CarBatteryChip`), in every layout and whatever the user chose for the bar: it takes energy
+for up to 45 minutes, and the panel with its button is closed again by then. The badge glows three times as it starts and then stands still:
+an animation without an end would have the whole picture drawn, encoded and sent for as long. It has no flame, which on a battery reads as
+a fault. It says that warming was asked for, not that the car does it.
+
+The battery's temperature can be in the bar by itself too ("Car battery temperature" among the bar's widgets, say in the clock's place). It
+is a field of the energy model that a car may leave out, and the one captured from an F-150 Lightning does. So without it the clock is there
+instead (`withCarBattery`): whoever took the clock out for it isn't left with neither.
+
 ## A recording of what the car sends
 
 The connection log names what a car offers and leaves out the values, because people post it. To learn what a car really gives (the F-150
