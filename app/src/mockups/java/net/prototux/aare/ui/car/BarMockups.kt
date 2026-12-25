@@ -98,7 +98,7 @@ class BarMockups {
         }, end = 1_000, fps = 5)
     }
 
-    private class Charged(base: Context, private val percent: Int, private val charging: Boolean) : ContextWrapper(base) {
+    internal class Charged(base: Context, private val percent: Int, private val charging: Boolean) : ContextWrapper(base) {
         override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter?): Intent =
             Intent().putExtra(BatteryManager.EXTRA_LEVEL, percent).putExtra(BatteryManager.EXTRA_SCALE, 100).putExtra(BatteryManager.EXTRA_PLUGGED, if (charging) 1 else 0)
     }

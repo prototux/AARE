@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddCircleOutline
@@ -33,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,15 +52,18 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.ScreenOrientation
 import kotlinx.coroutines.flow.MutableStateFlow
+import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.media.DefaultMediaHub
 import net.prototux.aare.media.NowPlayingView
+import net.prototux.aare.media.Pill
 import net.prototux.aare.media.PlaybackInfo
 import net.prototux.aare.media.PlaybackSource
 import net.prototux.aare.media.QueueEntry
@@ -66,6 +72,7 @@ import net.prototux.aare.media.SourceState
 import net.prototux.aare.ui.theme.CarAccents
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.withAccent
 import net.prototux.aare.ui.theme.withOnePane
 import org.junit.Rule
@@ -85,6 +92,7 @@ class CarPagesMockups(private val screen: String) {
             else DeviceConfig.PIXEL_5.copy(screenWidth = 1920, screenHeight = 1080, density = Density.HIGH, orientation = ScreenOrientation.LANDSCAPE, softButtons = false),
         theme = "android:Theme.Material.NoActionBar",
         maxPercentDifference = 0.1,
+        useDeviceResolution = true,
     )
 
     @Test fun column() = shot()
@@ -98,13 +106,20 @@ class CarPagesMockups(private val screen: String) {
     @Test fun nowPlaying() = shot(page = "music", app = { Music(it) })
     @Test fun phoneApp() = shot(page = "video", folded = ALL - "weather", app = { VideoApp(it) })
     @Test fun message() = shot { notices += message("sam", "Sam", "Running ten minutes late, can you order for me? A flat white, and one of those cinnamon rolls", 0) }
-    @Test fun notifications() = shot(page = "notifications") {
+    @Test fun notifications() = shot(page = "notifications") { messages() }
+    @Test fun panel() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true }
+    @Test fun panelQuiet() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { panelOpen = true }
+    @Test fun panelAuto() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true; theme = CarThemes.byId("android_auto").withAccent(CarAccents.byId(null)) }
+    @Test fun panelFrost() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true; theme = CarThemes.byId("clear_frost").withAccent(CarAccents.byId(null)) }
+    @Test fun panelChoice() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather"), choosing = true) { panelOpen = true }
+
+    private fun CarUiState.messages() {
         history += message("sam", "Sam", "Running ten minutes late, can you order for me? A flat white, and one of those cinnamon rolls", 2)
         history += message("mia", "Mia Keller", "The parcel is at the neighbours'", 14)
         history += message("climbing", "Climbing group", "Leo: who drives on Saturday?", 47)
     }
 
-    private fun shot(layout: CarLayout = CarLayout.FLOATING, folded: Set<String> = emptySet(), page: String? = null, app: (@Composable (Modifier) -> Unit)? = null, more: CarUiState.() -> Unit = { }) {
+    private fun shot(layout: CarLayout = CarLayout.FLOATING, folded: Set<String> = emptySet(), page: String? = null, app: (@Composable (Modifier) -> Unit)? = null, choosing: Boolean = false, more: CarUiState.() -> Unit = { }) {
         val state = MinimizeMockups.state().apply {
             night = true
             theme = CarThemes.byId("color_flow").withAccent(CarAccents.byId(null))
@@ -119,10 +134,12 @@ class CarPagesMockups(private val screen: String) {
             more()
         }
         paparazzi.snapshot {
-            CarTheme(night = true, theme = state.theme) {
-                CarShell(state, MinimizeMockups.Companion.Still, appContent = { _, m -> if (app != null) app(m) else NotificationsScreen(state, m) },
-                    navMap = { _, m -> Town(true, m) }, appOnCard = { a, m -> if (a.isNavigation) Town(true, m) else VideoApp(m) })
-            }
+            CompositionLocalProvider(LocalContext provides BarMockups.Charged(LocalContext.current, 64, false)) { CarTheme(night = true, theme = state.theme) {
+                val actions = MinimizeMockups.Companion.Still
+                CarShell(state, actions, appContent = { _, m -> if (app != null) app(m) else NotificationsScreen(state, actions, panelTiles(), m) { } },
+                    navMap = { _, m -> Town(true, m) }, appOnCard = { a, m -> if (a.isNavigation) Town(true, m) else VideoApp(m) },
+                    overlay = { m -> ControlPanel(state, m) { if (choosing) Choice(it) else NotificationsScreen(state, actions, panelTiles(), it) { } } })
+            } }
         }
     }
 }
@@ -154,6 +171,28 @@ private fun face(name: String): Bitmap = Bitmap.createBitmap(112, 112, Bitmap.Co
 private fun message(key: String, from: String, text: String, minutesAgo: Int) = CarNotice(key, from, text, face(from),
     listOf(NoticeAction("Read aloud", Icons.Rounded.RecordVoiceOver) { }, NoticeAction("Mark as read", Icons.Rounded.DoneAll) { }),
     timeMs = System.currentTimeMillis() - minutesAgo * 60_000L, message = true)
+
+/** The control panel's usual buttons and a home's action, in an electric car whose battery is being warmed. */
+@Composable
+internal fun panelTiles(): List<PanelTile> = PanelButton.DEFAULT.map { b ->
+    val on = when (b) {
+        PanelButton.WARM_UP, PanelButton.RINGER, PanelButton.BANNERS -> true
+        PanelButton.DO_NOT_DISTURB, PanelButton.READ_ALOUD -> false
+        else -> null
+    }
+    PanelTile(b.id, stringResource(b.label), b.icon, on, when (b) { PanelButton.WARM_UP -> "8°"; PanelButton.COLORS -> stringResource(R.string.setup_choice_colors_auto); else -> null }) { }
+} + PanelTile(HOME_BUTTON + "garage", "Garage door", Icons.Rounded.Home) { }
+
+/** The panel while its buttons are chosen. */
+@Composable
+private fun Choice(modifier: Modifier) = Column(modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 16.dp)) {
+    val home = listOf(HomeButton("garage", "Garage door", confirm = true, onCard = true, running = false))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.panel_edit), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+        Pill(stringResource(R.string.dash_layout_done), selected = false, single = true, onClick = { })
+    }
+    PanelButtonsEditor(panelOrder(null, home), home, LocalCarDimens.current.touchTarget, { null }) { }
+}
 
 /** The player's page with a track of its own. */
 @Composable
