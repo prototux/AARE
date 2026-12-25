@@ -34,12 +34,12 @@ class Settings(context: Context) {
     /** Write every message the car sends to files on the phone (see [net.prototux.aare.car.CarRecorder]); off deletes them. */
     var recordCarData: Boolean
         get() = prefs.getBoolean("record_car_data", false)
-        set(v) = prefs.edit { putBoolean("record_car_data", v); remove("unlisted_sensors_asked") }
+        set(v) = prefs.edit { putBoolean("record_car_data", v); remove("unlisted_sensors_asked_of") }
 
-    /** This recording has already asked a car for the sensors it doesn't list. */
-    var unlistedSensorsAsked: Boolean
-        get() = prefs.getBoolean("unlisted_sensors_asked", false)
-        set(v) = prefs.edit { putBoolean("unlisted_sensors_asked", v) }
+    /** The cars (make, model and head unit) that this recording has already asked for the sensors they don't list. */
+    var unlistedSensorsAskedOf: Set<String>
+        get() = prefs.getStringSet("unlisted_sensors_asked_of", null).orEmpty()
+        set(v) = prefs.edit { putStringSet("unlisted_sensors_asked_of", v) }
 
     /** Copy everything AARE logs to text files (see [net.prototux.aare.devlog.DevLog]); off deletes them. */
     var developerMode: Boolean

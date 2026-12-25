@@ -2615,7 +2615,7 @@ The connection log names what a car offers and leaves out the values, because pe
 Lightning sends an energy model with dozens of values, and trailer data nobody has described), "Record the car's data" (`CarRecorder`)
 writes the messages themselves to files. They hold the car's position, so they stay on the phone, and what is secret or about people
 (Wi-Fi, Bluetooth, calls, what plays) is written without its content. The first connection of a recording also asks for the sensors the
-car doesn't list. Only the first: should a car end the session over such a request, the next connection doesn't repeat it.
+car doesn't list. Only the first of each car: should one end the session over such a request, the next connection doesn't repeat it.
 
 ## The panel behind the bell
 

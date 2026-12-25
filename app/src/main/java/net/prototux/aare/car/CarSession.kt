@@ -404,10 +404,12 @@ class CarSession(
                 s.hasMediaSourceService() -> mic = MicrophoneChannel(s, micListener, sendSetup = quirks?.micSetup ?: true).also { channels += it }
                 s.hasInputSourceService() -> inputServices += s
                 s.hasSensorSourceService() -> {
-                    // Once per recording: a car that ends the session over it isn't asked again at the reconnect.
-                    val askUnlisted = recorder != null && !settings.unlistedSensorsAsked
+                    // Once per recording and car: one that ends the session over it isn't asked again at the reconnect.
+                    val asked = settings.unlistedSensorsAskedOf
+                    val thisCar = response.headunitInfo.run { "$make $model, $headUnitMake $headUnitModel" }
+                    val askUnlisted = recorder != null && thisCar !in asked
                     if (askUnlisted) {
-                        settings.unlistedSensorsAsked = true
+                        settings.unlistedSensorsAskedOf = asked + thisCar
                         DiagLog.add("recording the car's data: asking for the sensors it doesn't list too")
                     }
                     channels += SensorChannel(s, sensorListener, askUnlisted)
