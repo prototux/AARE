@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -83,6 +84,10 @@ internal fun WarmUpSign(modifier: Modifier = Modifier) {
 /** Amber with dark on it: read by day and by night, and neither the green of charging nor the red of a low battery. */
 private val WARM = Color(0xFFFFB74D)
 private val WARM_INK = Color(0xFF2B1700)
+
+/** The same as a line or an icon on the theme's own ground, darker where that is light. */
+@Composable
+internal fun warmColor(): Color = if (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f) WARM else Color(0xFF9A5B00)
 
 /** A car's battery: a box with two poles, not to be taken for the phone's. */
 internal val CarBattery: ImageVector by lazy {

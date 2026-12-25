@@ -108,11 +108,16 @@ object CarData {
         /** Raw OBD-II trouble codes, as the car sends them. */
         val diagnostics: Timed<ByteArray>? = null,
         val energyModel: Timed<EnergyModel>? = null,
+        /** Worked out from the levels the energy model gave ([EnergyMeter]). */
+        val energyUse: EnergyUse? = null,
     ) {
         fun has(type: SensorType) = type in advertised
 
         /** Runs on a battery it charges: says so, or describes that battery. */
         val electric: Boolean get() = FUEL_ELECTRIC in fuelTypes || has(SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA)
+
+        /** How full an electric car's battery is, as the car's own gauge has it where it sends that. */
+        val batteryPercent: Float? get() = fuel?.value?.levelPercent?.takeIf { electric }?.toFloat() ?: energyModel?.value?.batteryPercent
 
         /** GEAR_PARK is 101, GEAR_REVERSE 102, GEAR_DRIVE 100, numbers are manual gears. */
         val gearName: String? get() = gear?.value?.let {
@@ -140,6 +145,7 @@ object CarData {
     private val loggedUnused = HashSet<String>()
     /** How many batches held each kind, for the connection log when the car goes. */
     private val received = EnumMap<Kind, Int>(Kind::class.java)
+    private var meter = EnergyMeter()
     /** Whoever last called [discovered]: a quick reconnect's teardown must not [reset] a car the new session already found. */
     private var owner: Any? = null
 
@@ -157,6 +163,7 @@ object CarData {
             this.owner = owner
             loggedUnused.clear()
             received.clear()
+            meter = EnergyMeter()
             _state.value = State(
                 connected = true,
                 identity = Identity(hu.make.ifEmpty { response.make }, hu.model.ifEmpty { response.model },
@@ -232,6 +239,7 @@ object CarData {
             batch.speedDataList.lastOrNull()?.let { v ->
                 s = s.copy(speed = Timed(Speed(v.speedE3 / 1e3f, if (v.hasCruiseEngaged()) v.cruiseEngaged else null,
                     if (v.hasCruiseSetSpeed()) v.cruiseSetSpeed else null), now)); changed += Kind.SPEED
+                meter.speed(v.speedE3 / 1e3f, now)
             }
             batch.rpmDataList.lastOrNull()?.let { s = s.copy(rpm = Timed(it.rpmE3 / 1e3f, now)); changed += Kind.RPM }
             batch.odometerDataList.lastOrNull()?.let { o ->
@@ -290,7 +298,8 @@ object CarData {
             batch.vehicleEnergyModelDataList.lastOrNull()?.takeIf { it.hasVehicleInfo() }?.let { m ->
                 val model = energyModel(m)
                 if (s.energyModel == null) DiagLog.add("car battery: ${model.summary()}")
-                s = s.copy(energyModel = Timed(model, now)); changed += Kind.ENERGY_MODEL
+                model.batteryWh?.let { meter.level(it, now) }
+                s = s.copy(energyModel = Timed(model, now), energyUse = meter.use(now)); changed += Kind.ENERGY_MODEL
             }
             // Nothing in AARE (nor in the Car App Library) takes these: say once that the car sends them.
             if (batch.trailerDataCount > 0) logUnused("trailer data")

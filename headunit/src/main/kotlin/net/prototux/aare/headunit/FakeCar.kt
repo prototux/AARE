@@ -76,7 +76,9 @@ class FakeCar(
         lastBearing = bearing
         val km = speed * dt / 1000
         odometerKm += km; tripKm += km
-        fuelPercent = (fuelPercent - km * 0.12).coerceAtLeast(3.0) // 6 l/100 km from a 50 l tank
+        // 6 l/100 km from a 50 l tank; 25 kWh/100 km from a battery, and the climate's 1.5 kW also while it stands.
+        val used = if (electric) (km * 250 + dt * 1500 / 3600) / BATTERY_WH * 100 else km * 0.12
+        fuelPercent = (fuelPercent - used).coerceAtLeast(3.0)
         cabinC += (21.0 - cabinC) * 0.02 * dt
         val wave = sin(now / 600_000.0 * 2 * PI) // slow drift over ten minutes
 

@@ -94,11 +94,6 @@ internal val LocalDashCardHooks = staticCompositionLocalOf { DashCardHooks() }
 /** Miles and mph for these countries (the ones that drive in miles), km and km/h elsewhere. */
 internal fun usesMiles(locale: Locale = Locale.getDefault()): Boolean = locale.country in setOf("US", "GB", "LR", "MM")
 
-/** The car's vehicle data the "Car health" card can show: none of it on a car that doesn't send it. */
-internal fun CarData.State.hasVehicleData(): Boolean =
-    fuel != null || odometer != null || environment?.value?.temperatureC != null || tirePressuresKpa != null ||
-        doors != null || gearName != null || hvac != null || energyModel?.value?.batteryPercent != null
-
 /** The navigation app is guiding (its own trip, or Google Maps / Waze on the phone). */
 internal fun CarUiState.guiding(): Boolean = trip?.steps?.isNotEmpty() == true || phoneGuidance != null
 
@@ -428,56 +423,6 @@ internal fun VisualizerCard(state: CarUiState, actions: CarActions, modifier: Mo
             Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.TopStart) {
                 Text(np.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- vehicle
-
-/** What the car reports about itself (fuel, range, odometer, tyres, doors…), as name and value: only what it sends. */
-@Composable
-internal fun vehicleRows(car: CarData.State): List<Pair<String, String>> {
-    val miles = usesMiles()
-    fun dist(km: Float) = if (miles) "%.0f mi".format(km * 0.621371f) else "%.0f km".format(km)
-    fun temp(c: Float) = if (miles) "%.0f °F".format(c * 9 / 5 + 32) else "%.0f °C".format(c)
-    return buildList {
-        car.fuel?.value?.let { f ->
-            listOfNotNull(f.levelPercent?.let { "$it%" }, f.rangeKm?.let { dist(it.toFloat()) }).joinToString(" · ").takeIf { it.isNotEmpty() }
-                ?.let { add(stringResource(R.string.car_data_fuel) to it + if (f.low == true) " · " + stringResource(R.string.car_data_low) else "") }
-        }
-        car.energyModel?.value?.batteryPercent?.let { add(stringResource(R.string.dash_vehicle_battery) to "%.0f%%".format(it)) }
-        car.odometer?.value?.let { o -> add(stringResource(R.string.car_data_odometer) to dist(o.km)) }
-        car.environment?.value?.temperatureC?.let { add(stringResource(R.string.dash_vehicle_outside) to temp(it)) }
-        car.hvac?.value?.currentC?.let { add(stringResource(R.string.car_data_climate) to temp(it)) }
-        car.gearName?.let { add(stringResource(R.string.car_data_gear) to it) }
-        car.tirePressuresKpa?.value?.let { t ->
-            add(stringResource(R.string.car_data_tyres) to t.joinToString(" · ") { if (miles) "%.0f".format(it * 0.145038f) else "%.0f".format(it) } + if (miles) " psi" else " kPa")
-        }
-        car.doors?.value?.let { d ->
-            val open = d.hoodOpen == true || d.trunkOpen == true || d.doorsOpen.any { it }
-            add(stringResource(R.string.car_data_doors) to stringResource(if (open) R.string.dash_vehicle_open else R.string.car_data_closed))
-        }
-    }
-}
-
-@Composable
-internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier) {
-    val rows = vehicleRows(car)
-    if (rows.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.dash_vehicle_none), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    } else {
-        // A low card has no room for all a car may send: the rest is there to scroll to.
-        val scroll = rememberScrollState()
-        Column(Modifier.fillMaxSize().fadesOut(scroll, row = false).verticalScroll(scroll).padding(cardPadding(16.dp)), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-            rows.forEach { (label, value) ->
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    FitText(value, MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), minSize = 12.sp, textAlign = TextAlign.End)
-                }
             }
         }
     }

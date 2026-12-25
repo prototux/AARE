@@ -415,9 +415,9 @@ private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melt: Melt? = n
  * What scrolls in [list] fades at an end where it goes on: on one pane there is no edge there for it to
  * go under, and text cut off in the middle of the glass looks broken.
  */
-internal fun Modifier.fadesOut(list: ScrollableState, row: Boolean): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+internal fun Modifier.fadesOut(list: ScrollableState, row: Boolean, fade: Dp = FADE): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
-    val far = FADE.toPx()
+    val far = fade.toPx()
     val (before, after) = if (row && layoutDirection == LayoutDirection.Rtl) list.canScrollForward to list.canScrollBackward else list.canScrollBackward to list.canScrollForward
     val inward = listOf(Color.Transparent, Color.Black)
     if (row) {

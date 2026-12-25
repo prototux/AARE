@@ -65,6 +65,9 @@ internal fun CarSettingsScreen(
     layoutEditorAllowed: Boolean = false,
     /** The Personalize layout row shows at all: not in the Classic look, which has no dashboard. */
     layoutEditorShown: Boolean = true,
+    /** Opened from the car info card, for what that shows; [onCarInfoDone] goes back to it. */
+    carInfoFirst: Boolean = false,
+    onCarInfoDone: () -> Unit = {},
     onPersonalizeLayout: () -> Unit = {},
 ) {
     var theme by remember { mutableStateOf(settings.carTheme) }
@@ -92,6 +95,16 @@ internal fun CarSettingsScreen(
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     val warmUp by BatteryWarmUp.current.collectAsState()
     var visuals by remember { mutableStateOf(false) }
+    var carInfo by remember { mutableStateOf(CarInfo.parse(settings.carInfo)) }
+    var choosing by remember { mutableStateOf(false) }
+    if (carInfoFirst || choosing) {
+        BackHandler { if (choosing) choosing = false else onCarInfoDone() }
+        LazyColumn(modifier.background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text(stringResource(R.string.dash_card_vehicle), style = MaterialTheme.typography.headlineSmall) }
+            item { CarInfoEditor(carInfo, settings.obdAdapter, LocalCarDimens.current.touchTarget) { carInfo = it; settings.carInfo = it.map(CarInfo::id) } }
+        }
+        return
+    }
     if (visuals) {
         // The car's Back comes here first (BackHandlers), then the settings app.
         BackHandler { visuals = false }
@@ -143,6 +156,7 @@ internal fun CarSettingsScreen(
                 cards = it; settings.dashboardCards = it.map(DashItem::id)
             }
         }
+        item { EntryRow(stringResource(R.string.car_info_entry), carInfoNames(carInfo)) { choosing = true } }
         if (CarLayout.byId(layoutId).floats) item {
             val style = CarThemes.byId(themeId)
             Choice(stringResource(R.string.minimize_button_choice), MinimizeButton.entries.filter { it.on(style) == it }.map { it.id to stringResource(it.label) }, MinimizeButton.byId(minimizeButton).on(style).id) {

@@ -388,8 +388,13 @@ private fun brief(id: String, state: CarUiState): Brief? {
         }
         DashCard.CAR -> iconBrief(Icons.Rounded.DirectionsCar, net.prototux.aare.obdapp.ObdApp.snapshot.collectAsState().value.readings?.speed?.let { "%.0f".format(it) } ?: "–",
             stringResource(R.string.unit_kmh), number = true)
-        DashCard.VEHICLE -> vehicleRows(CarData.state.collectAsState().value).firstOrNull().let { row ->
-            iconBrief(Icons.Rounded.DirectionsCar, row?.second ?: name, row?.first, short = (row?.second ?: name).substringBefore(" · "))
+        DashCard.VEHICLE -> carReadings(state.carInfo).let { all ->
+            val first = all.firstOrNull() ?: return@let iconBrief(Icons.Rounded.DirectionsCar, name, null)
+            // The first is large, and tells by its icon what it is; the next two are beside it.
+            val more = all.drop(1).filter { it.value.length <= 8 }.take(2).joinToString(" · ") { it.full }
+            Brief(first.full, more.ifEmpty { first.label }, number = first.value.length <= 5, short = first.full) { size ->
+                Icon(iconOf(first), first.label, Modifier.size(size * 0.72f), tint = toneColor(first.tone) ?: MaterialTheme.colorScheme.primary)
+            }
         }
         DashCard.TRIP -> currentTurn(state).let { turn ->
             Brief(turn?.distance ?: turn?.road ?: stringResource(R.string.dash_trip_none), turn?.road?.takeIf { turn.distance != null }, number = false) { size -> TurnArrow(state, size.value.toInt()) }

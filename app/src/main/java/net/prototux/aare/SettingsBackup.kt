@@ -111,6 +111,7 @@ object SettingsBackup {
         "rail_apps" to Type.STRING,
         "compact_rail" to Type.BOOLEAN,
         "rail_widgets" to Type.STRING,
+        "car_info" to Type.STRING,
         "panel_buttons" to Type.STRING,
         "split_screen" to Type.BOOLEAN,
         "car_text_size" to Type.STRING,

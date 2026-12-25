@@ -186,7 +186,7 @@ class CarUiState {
     }
     /** Lets go of what [clearHistory] and [hide] kept, once the undo is no longer offered. */
     fun discardCleared() { cleared = emptyList(); order = emptyList() }
-    /** The control panel is up: the user's buttons and the notifications, over the screen ([ControlPanel]). */
+    /** The control panel is up over the screen ([ControlPanel]): the user's buttons, or the notifications. */
     var panelOpen by mutableStateOf(false)
     /** Which of the two it shows. */
     var panelTab by mutableStateOf(PanelTab.CONTROLS)
@@ -244,6 +244,10 @@ class CarUiState {
     var barRevealed by mutableStateOf(false)
     /** The rail's status widgets, in order (a setting). */
     var railWidgets by mutableStateOf(RailWidget.DEFAULT)
+    /** What the car info card shows, in order (a setting). */
+    var carInfo by mutableStateOf(CarInfo.DEFAULT)
+    /** The settings open at the choice of it, from the card. */
+    var choosingCarInfo by mutableStateOf(false)
     /** The rail's chosen apps, in order (a setting; empty = the rail's built-in set). */
     var railApps by mutableStateOf<List<String>>(emptyList())
     /** A narrower rail: smaller icons, tighter spacing (a setting). */
@@ -414,6 +418,8 @@ interface CarActions {
     fun setMinimizedCards(ids: Set<String>) {}
     /** Phone apps share the screen with the map and the cards ([CarUiState.sharesScreen]), or have it to themselves. */
     fun setSharesScreen(on: Boolean) {}
+    /** The settings, at what the car info card shows ([CarUiState.carInfo]). */
+    fun chooseCarInfo() {}
     /** Ends the app on the card over the map. */
     fun closeSharingApp() {}
     /** Play this track of [CarUiState.mediaQueue]. */

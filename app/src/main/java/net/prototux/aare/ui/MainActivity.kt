@@ -117,6 +117,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,11 +182,14 @@ import net.prototux.aare.setup.ShizukuSetup
 import net.prototux.aare.setup.ShizukuSetupClient
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.HandshakeChoice
+import net.prototux.aare.ui.car.CarInfo
+import net.prototux.aare.ui.car.CarInfoEditor
 import net.prototux.aare.ui.car.CarLayout
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
 import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.DashboardCardsEditor
+import net.prototux.aare.ui.car.carInfoNames
 import net.prototux.aare.host.panelNote
 import net.prototux.aare.ui.car.PanelButtonsEditor
 import net.prototux.aare.ui.car.buttons
@@ -1263,6 +1267,16 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.dash_settings_card_options_title), style = MaterialTheme.typography.titleMedium)
+            var carInfo by remember { mutableStateOf(CarInfo.parse(settings.carInfo)) }
+            var carInfoOpen by rememberSaveable { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { carInfoOpen = !carInfoOpen }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.car_info_entry), style = MaterialTheme.typography.bodyLarge)
+                    if (!carInfoOpen) Text(carInfoNames(carInfo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(if (carInfoOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (carInfoOpen) CarInfoEditor(carInfo, settings.obdAdapter, 48.dp) { carInfo = it; settings.carInfo = it.map(CarInfo::id) }
             Row(Modifier.fillMaxWidth().clickable(onClick = openFaces).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.faces_page_title), style = MaterialTheme.typography.bodyLarge)

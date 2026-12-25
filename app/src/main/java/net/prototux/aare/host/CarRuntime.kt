@@ -89,6 +89,7 @@ import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.HISTORY_MAX
+import net.prototux.aare.ui.car.CarInfo
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarCall
 import net.prototux.aare.ui.car.CarLayout
@@ -524,6 +525,7 @@ class CarRuntime(
         ui.weatherInBar = settings.showWeather
         ui.chrome = CarChrome.shown(settings.carChrome, headUnitChrome)
         ui.railWidgets = RailWidget.parse(settings.railWidgets)
+        ui.carInfo = CarInfo.parse(settings.carInfo)
         ui.railApps = settings.railApps
         ui.compactRail = settings.compactRail
         ui.railSpacing = settings.railSpacing
@@ -589,7 +591,7 @@ class CarRuntime(
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "style_one_pane", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_minimized", "minimize_button", "apps_share_screen", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
-            "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
+            "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "car_info", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order", "standalone_driving_rules",
@@ -1127,13 +1129,15 @@ class CarRuntime(
             // From the app that shares the screen with the map, first to the map with that app on a card.
             val changesPlaces = app.isNavigationLike() && ui.secondaryAppId == null && ui.sharingApp?.let { ui.screen == CarScreen.App(it.id) } == true
             start(app)
+            ui.choosingCarInfo = false
             if (changesPlaces) goHome() else showApp(app.id)
             ui.recentAppIds.remove(app.id)
             ui.recentAppIds.add(0, app.id)
             while (ui.recentAppIds.size > 6) ui.recentAppIds.removeAt(ui.recentAppIds.lastIndex)
         }
 
-        override fun goHome() { ui.panelOpen = false; ui.secondaryAppId = null; ui.screen = CarScreen.Dashboard }
+        override fun goHome() { ui.panelOpen = false; ui.secondaryAppId = null; ui.choosingCarInfo = false; ui.screen = CarScreen.Dashboard }
+        override fun chooseCarInfo() { ui.apps.firstOrNull { it.kind == CarAppKind.SETTINGS }?.let { openApp(it); ui.choosingCarInfo = true } }
         override fun openLauncher() { ui.panelOpen = false; ui.secondaryAppId = null; ui.screen = CarScreen.Launcher }
         override fun togglePanel() { if (ui.panelOpen) ui.panelOpen = false else ui.openPanel() }
         override fun assistant() { this@CarRuntime.assistant() }
@@ -1486,7 +1490,8 @@ class CarRuntime(
                             CarAppKind.OBD -> net.prototux.aare.ui.car.obd.ObdAppScreen(mod, ui.drivingRestricted, location = { carLocation })
                             CarAppKind.PHONE -> PhoneScreen(this, mod)
                             CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC && !ui.layout.floats,
-                                layoutEditorShown = ui.layout != CarLayout.CLASSIC && !ui.layout.floats) {
+                                layoutEditorShown = ui.layout != CarLayout.CLASSIC && !ui.layout.floats,
+                                carInfoFirst = ui.choosingCarInfo, onCarInfoDone = actions::goHome) {
                                 // Personalizing means using the layouts: switch the dashboard to them.
                                 if (!settings.dashboardCustom) settings.dashboardCustom = true
                                 ui.dashboardCustom = true

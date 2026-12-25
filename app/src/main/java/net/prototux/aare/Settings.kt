@@ -898,6 +898,11 @@ class Settings(context: Context) {
         get() = prefs.getString("panel_buttons", null)?.split('\n')?.filter { it.isNotBlank() }
         set(v) = prefs.edit { putString("panel_buttons", v?.joinToString("\n")) }
 
+    /** What the car info card shows, in order: ids from `CarInfo` (ui.car); null until the user chooses. */
+    var carInfo: List<String>?
+        get() = prefs.getString("car_info", null)?.split(',')?.filter { it.isNotBlank() }
+        set(v) = prefs.edit { putString("car_info", v?.joinToString(",")) }
+
     /** The car launcher's order: app keys (package names, or the built-in apps' ids), first first. */
     var appOrder: List<String>
         get() = prefs.getString("app_order", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()

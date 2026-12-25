@@ -738,7 +738,7 @@ internal fun rememberDashContent(state: CarUiState): (String) -> Boolean {
         .collectAsState(net.prototux.aare.obdapp.ObdApp.snapshot.value.readings != null)
     // Whether the car reports these, without redrawing the dashboard on every sample of its sensors.
     val hasSpeed by remember { CarData.state.map { it.speed != null }.distinctUntilChanged() }.collectAsState(CarData.state.value.speed != null)
-    val hasVehicleData by remember { CarData.state.map { it.hasVehicleData() }.distinctUntilChanged() }.collectAsState(CarData.state.value.hasVehicleData())
+    val hasCarInfo = carInfoGiven(state.carInfo)
     // The map and the music always have something to show (a "where to?", "nothing playing").
     return { id ->
         when (id) {
@@ -751,7 +751,7 @@ internal fun rememberDashContent(state: CarUiState): (String) -> Boolean {
             DashCard.TRIP.id -> state.guiding()
             DashCard.CLOCK.id, DashCard.PHONE.id -> true
             DashCard.SPEED.id -> hasSpeed
-            DashCard.VEHICLE.id -> hasVehicleData
+            DashCard.VEHICLE.id -> hasCarInfo
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
             DashCard.VISUALIZER.id -> state.nowPlaying?.playing == true && !state.drivingRestricted
             // One of the user's cards: while its file is there.
@@ -947,7 +947,7 @@ internal fun DashSlot(
         DashCard.CLOCK -> ClockCard(state, modifier)
         DashCard.PHONE -> PhoneCard(state, actions, modifier)
         DashCard.SPEED -> SpeedCard(CarData.state.collectAsState().value, modifier)
-        DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
+        DashCard.VEHICLE -> CarInfoCard(state.carInfo, modifier, onChoose = actions::chooseCarInfo.takeUnless { state.drivingRestricted })
         DashCard.QUEUE -> QueueCard(state, actions, modifier)
         DashCard.VISUALIZER -> VisualizerCard(state, actions, modifier)
     }

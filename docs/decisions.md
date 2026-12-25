@@ -139,7 +139,7 @@ stand-in for the navigation app's map. `tools/mockups.sh` renders them and copie
 
 The dashboard is an ordered list of cards (`DashCard`: map, music, next calendar event, latest
 notification, weather, smart home, the OBD2 car card, the next turn and arrival, clock, phone,
-speed, car health and music queue), each shown or hidden and moved up or down in the settings, in
+speed, car info and music queue), each shown or hidden and moved up or down in the settings, in
 the car and on the phone. By default the screen shape decides the arrangement
 (`dashboardSlots`, now also written as `defaultDashLayout`), and the order only decides which card
 goes where: the first gets the big space, the others fill what is left (3 cards at most; 2 on small
@@ -2640,3 +2640,16 @@ A launched app got the first finger only, so a map in it could be zoomed with it
 the car reports into Android's touch events with all fingers in each, and the helper gets them as they are (`ILaunchHost.touch`): a finger's
 id stays its own while it is down, and what isn't a valid sequence is dropped in `HelperInput`, since the helper runs with the shell's
 rights. Whether a car reports a second finger at all is up to the car: the connection log says so once, with the first touch of several.
+
+## The car info card
+
+"Car health" listed a fixed handful of values as rows of text. It is "Car info" now (`CarInfo`): everything Android Auto has a sensor for and
+the OBD2 adapter reads, each with an icon, of which the user chooses what is shown and in what order, on the car's screen (a tap on the
+card while parked, or the settings) or on the phone. What the car doesn't send takes no room, so the usual set can hold an electric car's
+values and a petrol car's at once. The choice says of each what it stands at, or that the car hasn't sent it. The picture is drawn again at
+most twice a second: some sensors report far more often, and each time the car gets a new frame.
+
+No car sends the power it uses. `EnergyMeter` works it out from the energy that is left in the battery, over the last 20 seconds, and the
+consumption from that and the speed. It counts from one change of the level to another, never from in between: a level that is given in
+steps of 100 Wh would else read as nothing, and then as a jump. Energy that comes back on the road counts against the drive; what comes in
+while standing is a charger's and doesn't. Below 2 km the consumption isn't shown, it would only be the start's.
