@@ -186,6 +186,11 @@ import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
 import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.DashboardCardsEditor
+import net.prototux.aare.host.panelNote
+import net.prototux.aare.ui.car.PanelButtonsEditor
+import net.prototux.aare.ui.car.buttons
+import net.prototux.aare.ui.car.panelChoice
+import net.prototux.aare.ui.car.panelOrder
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.RailWidgetsEditor
 import net.prototux.aare.ui.car.StyleChoices
@@ -1203,6 +1208,10 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             }
             Spacer(Modifier.height(12.dp))
             RailWidgetsEditor(railWidgets, 48.dp) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
+            Spacer(Modifier.height(12.dp))
+            val home = remember { net.prototux.aare.home.HomeStore(ctx).load().let { if (it.enabled) it.buttons() else emptyList() } }
+            var panelButtons by remember { mutableStateOf(panelOrder(settings.panelButtons, home)) }
+            PanelButtonsEditor(panelButtons, home, 48.dp, { panelNote(it, settings) }, stringResource(R.string.panel_buttons_title)) { panelButtons = it; settings.panelButtons = panelChoice(it, home) }
             Spacer(Modifier.height(12.dp))
             val sizeOptions = listOf(
                 CarTextSize.DEFAULT.id to stringResource(R.string.setup_choice_size_default),

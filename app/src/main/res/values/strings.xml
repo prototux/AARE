@@ -1461,4 +1461,24 @@
     <string name="visualizer_art_background">Album art in the background</string>
     <string name="visualizer_art_background_subtitle">The album art, faded, behind now playing and the full-screen visualizer.</string>
     <string name="setup_switch_visualizer_full_screen">Full-screen visualizer (while moving, needs Passenger mode)</string>
+    <string name="panel_edit">Choose buttons</string>
+    <string name="panel_buttons_title">Buttons behind the bell</string>
+    <string name="panel_buttons_hint">Over the notifications, in this order. Smart home buttons you add in AARE on the phone are here too.</string>
+    <string name="panel_group_car">Car</string>
+    <string name="panel_group_phone">Phone</string>
+    <string name="panel_warm_up">Warm up battery</string>
+    <string name="panel_ringer">Ringer</string>
+    <string name="panel_ringer_vibrates">Vibrates</string>
+    <string name="panel_ringer_silent">Silent</string>
+    <string name="panel_dnd">Do Not Disturb</string>
+    <string name="panel_dnd_from_phone">The phone turned this on: turn it off there</string>
+    <string name="panel_flashlight">Flashlight</string>
+    <string name="panel_read_aloud">Read aloud</string>
+    <string name="panel_banners">Message banners</string>
+    <string name="panel_apps_beside">Apps beside map</string>
+    <string name="panel_passenger">Passenger mode</string>
+    <string name="panel_refused">The phone doesn\'t allow this now</string>
+    <string name="panel_note_warm_up">Shows with an electric car that takes a charging stop from the phone</string>
+    <string name="panel_note_dnd">Needs Do Not Disturb access for AARE in the phone\'s settings</string>
+    <string name="panel_note_car_data">Needs the Car data app, see Car data in AARE on the phone</string>
 </resources>

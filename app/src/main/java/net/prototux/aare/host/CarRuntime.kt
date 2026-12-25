@@ -34,6 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -107,7 +111,8 @@ import net.prototux.aare.ui.car.HomeButton
 import net.prototux.aare.ui.car.HomeScreen
 import net.prototux.aare.ui.car.HomeTileUi
 import net.prototux.aare.ui.car.HomeUi
-import net.prototux.aare.ui.car.NotificationsScreen
+import net.prototux.aare.ui.car.ControlPanel
+import net.prototux.aare.ui.car.buttons
 import net.prototux.aare.ui.car.NowPlaying
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.orderKey
@@ -861,7 +866,7 @@ class CarRuntime(
             var hadContent = HomeHub.config.value.hasContent
             combine(HomeHub.config, HomeHub.values, HomeHub.running) { c, v, r -> Triple(c, v, r) }.collect { (c, values, busy) ->
                 ui.home = if (!c.enabled) HomeUi() else HomeUi(
-                    buttons = c.actions.map { HomeButton(it.id, it.name.ifBlank { "?" }, it.confirm, it.onCard, it.id in busy) },
+                    buttons = c.buttons(busy),
                     tiles = c.tiles.map { t -> values[t.id].let { HomeTileUi(t.id, t.name, it?.text, t.unit, it?.failed == true) } },
                 )
                 if (c.hasContent != hadContent) { hadContent = c.hasContent; refreshApps() }
@@ -1049,7 +1054,7 @@ class CarRuntime(
     fun remember(title: String, text: String, icon: Bitmap?, actions: List<NoticeAction>, source: String? = null, open: (() -> Unit)? = null) {
         ui.history.add(0, CarNotice("h${++noticeSeq}", title, text, icon, actions, message = source != null, source = source, open = open))
         while (ui.history.size > HISTORY_MAX) ui.history.removeAt(ui.history.lastIndex)
-        if ((ui.screen as? CarScreen.App)?.appId != NOTIFICATIONS_ID) ui.unseen++
+        if (!ui.panelOpen && (ui.screen as? CarScreen.App)?.appId != NOTIFICATIONS_ID) ui.unseen++
     }
 
     /** The phone notification [source] was read or removed: drop its entries from the notification centre. */
@@ -1073,6 +1078,7 @@ class CarRuntime(
      * one (the phone during a call, say) just takes the focus there (see [openInPanes]).
      */
     private fun showApp(appId: String) {
+        ui.panelOpen = false
         val panes = openInPanes(appId, (ui.screen as? CarScreen.App)?.appId, ui.secondaryAppId)
         ui.screen = CarScreen.App(panes.primary)
         ui.secondaryAppId = panes.secondary
@@ -1124,8 +1130,10 @@ class CarRuntime(
             while (ui.recentAppIds.size > 6) ui.recentAppIds.removeAt(ui.recentAppIds.lastIndex)
         }
 
-        override fun goHome() { ui.secondaryAppId = null; ui.screen = CarScreen.Dashboard }
-        override fun openLauncher() { ui.secondaryAppId = null; ui.screen = CarScreen.Launcher }
+        override fun goHome() { ui.panelOpen = false; ui.secondaryAppId = null; ui.screen = CarScreen.Dashboard }
+        override fun openLauncher() { ui.panelOpen = false; ui.secondaryAppId = null; ui.screen = CarScreen.Launcher }
+        // On the notifications' own page there is nothing more to show.
+        override fun togglePanel() { ui.panelOpen = !ui.panelOpen && ui.screen != CarScreen.App(NOTIFICATIONS_ID) }
         override fun assistant() { this@CarRuntime.assistant() }
         override fun mediaPlayPause() = media.playPause()
         override fun mediaNext() = media.next()
@@ -1483,7 +1491,7 @@ class CarRuntime(
                                 ui.editingLayout = true
                                 ui.screen = CarScreen.Dashboard
                             }
-                            CarAppKind.NOTIFICATIONS -> NotificationsScreen(ui, mod)
+                            CarAppKind.NOTIFICATIONS -> PanelPage(this, mod.background(MaterialTheme.colorScheme.background).fillMaxSize().padding(top = 16.dp))
                             else -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod) }
                         }
                     },
@@ -1505,6 +1513,7 @@ class CarRuntime(
                     overlay = { mod ->
                         FullScreenAfterVoiceEffect()
                         if (media.fullScreen) MediaFullScreen(mod)
+                        ControlPanel(ui, mod) { PanelPage(this, it) }
                         OverMap {
                         val entry = ui.app(ui.assistantAppId)
                         val conn = entry?.let { shownConnection(it.id) }

@@ -890,6 +890,14 @@ class Settings(context: Context) {
         get() = prefs.getString("rail_widgets", null)?.split(',')?.filter { it.isNotBlank() } ?: listOf("clock", "battery", "weather")
         set(v) = prefs.edit { putString("rail_widgets", v.joinToString(",")) }
 
+    /**
+     * The control panel's buttons, in order: ids from `PanelButton` (ui.car), and "home:" with a home
+     * action's own; null until the user changes them.
+     */
+    var panelButtons: List<String>?
+        get() = prefs.getString("panel_buttons", null)?.split('\n')?.filter { it.isNotBlank() }
+        set(v) = prefs.edit { putString("panel_buttons", v?.joinToString("\n")) }
+
     /** The car launcher's order: app keys (package names, or the built-in apps' ids), first first. */
     var appOrder: List<String>
         get() = prefs.getString("app_order", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()

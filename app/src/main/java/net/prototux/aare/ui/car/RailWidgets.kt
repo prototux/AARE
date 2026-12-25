@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -57,10 +58,10 @@ enum class RailWidget(
     }
 }
 
-/** This order with [widget] shown (added at the end) or hidden. */
-internal fun List<RailWidget>.withWidget(widget: RailWidget, shown: Boolean): List<RailWidget> = when {
-    shown -> if (widget in this) this else this + widget
-    else -> this - widget
+/** This order with [item] shown (added at the end) or hidden. */
+internal fun <T> List<T>.with(item: T, shown: Boolean): List<T> = when {
+    shown -> if (item in this) this else this + item
+    else -> this - item
 }
 
 /**
@@ -119,26 +120,33 @@ internal fun OutsideTemperatureWidget(carTemperature: Float?, weather: Weather?,
     }
 }
 
+/** The rail's status widgets, for the car's and the phone's settings. */
+@Composable
+internal fun RailWidgetsEditor(order: List<RailWidget>, rowHeight: Dp, onChange: (List<RailWidget>) -> Unit) =
+    OrderEditor(stringResource(R.string.rail_widgets_title), stringResource(R.string.rail_widgets_hint), order, RailWidget.entries, rowHeight, onChange) {
+        Text(stringResource(it.label), style = MaterialTheme.typography.bodyLarge)
+    }
+
 /**
- * The rail's status widgets, for the car's and the phone's settings: each shown or hidden, and the
- * shown ones moved up or down. Mirrors DashboardCardsEditor, for the dashboard's own cards.
+ * [all] there is, each shown or hidden, and the shown ones, which come first, moved up or down in their
+ * [order]. Mirrors DashboardCardsEditor, for the dashboard's own cards.
  */
 @Composable
-internal fun RailWidgetsEditor(order: List<RailWidget>, rowHeight: Dp, onChange: (List<RailWidget>) -> Unit) {
+internal fun <T> OrderEditor(title: String?, hint: String, order: List<T>, all: List<T>, rowHeight: Dp, onChange: (List<T>) -> Unit, name: @Composable RowScope.(T) -> Unit) {
     Column {
-        Text(stringResource(R.string.rail_widgets_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.rail_widgets_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        (order + RailWidget.entries.filter { it !in order }).forEach { widget ->
-            val i = order.indexOf(widget)
+        if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        (order + all.filter { it !in order }).forEach { item ->
+            val i = order.indexOf(item)
             val shown = i >= 0
             Row(Modifier.fillMaxWidth().heightIn(min = rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).heightIn(min = rowHeight).carClickable(RectangleShape) { onChange(order.withWidget(widget, !shown)) },
+                    Modifier.weight(1f).heightIn(min = rowHeight).carClickable(RectangleShape) { onChange(order.with(item, !shown)) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = shown, onCheckedChange = null)
                     Spacer(Modifier.width(12.dp))
-                    Text(stringResource(widget.label), style = MaterialTheme.typography.bodyLarge)
+                    name(item)
                 }
                 if (shown) {
                     IconButton(onClick = { onChange(order.movedBy(i, -1)) }, enabled = i > 0, modifier = Modifier.size(rowHeight)) {

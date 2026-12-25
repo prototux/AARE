@@ -2607,3 +2607,19 @@ Lightning sends an energy model with dozens of values, and trailer data nobody h
 writes the messages themselves to files. They hold the car's position, so they stay on the phone, and what is secret or about people
 (Wi-Fi, Bluetooth, calls, what plays) is written without its content. The first connection of a recording also asks for the sensors the
 car doesn't list. Only the first: should a car end the session over such a request, the next connection doesn't repeat it.
+
+## The panel behind the bell
+
+The bell opened the notifications as a page of their own, in place of the map. Now it brings up a panel from the bar (`ControlPanel`): the
+user's buttons, and the same notifications under them. The map goes on above it, and a launched navigation app keeps its picture, as
+nothing about it changes. The bell again, a tap beside the panel, its line, a swipe down on that or Back put it away; going to another
+screen does too. The Notifications app in the grid still is a page, with the same content.
+
+A button is an entry of `PanelButton` and what it does (`host/PanelControls.kt`); each of the user's home actions is one as well. The user
+chooses and sorts them in the panel or on the phone (`Settings.panelButtons`, null as long as it is the usual set, so that this gets what
+later versions add). A button that could do nothing now is left out rather than shown grey: the battery warm-up without an electric car that
+takes a charging stop, Do Not Disturb without the access to it. Passenger mode is there to be chosen, but not in the usual set: it lifts
+the driving restrictions. Choosing isn't possible while they apply.
+
+What Android Auto gives no message for can't be a button: climate, locks, one pedal drive. A car would have to offer the car control
+service, and the F-150 Lightning doesn't.

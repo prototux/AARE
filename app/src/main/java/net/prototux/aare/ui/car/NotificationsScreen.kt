@@ -1,11 +1,13 @@
 package net.prototux.aare.ui.car
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
@@ -43,15 +45,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.media.Pill
-import net.prototux.aare.media.Placeholder
 import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.buttonColors
 
-/** The notification centre: the latest messages, newest first, with their actions. A swipe takes one off the list, and no more. */
+/**
+ * The user's buttons ([tiles]) and under them the notification centre: the latest messages, newest first,
+ * with their actions. A swipe takes one off the list, and no more. [onEdit] chooses the buttons.
+ */
 @Composable
-internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
+internal fun NotificationsScreen(ui: CarUiState, actions: CarActions, tiles: List<PanelTile>, modifier: Modifier, onEdit: (() -> Unit)?) {
     LaunchedEffect(Unit) { ui.unseen = 0 }
     // After Clear all or a swipe, what is gone can be brought back for a few seconds instead of asking first.
     // How many times in a row: the seconds begin anew with each.
@@ -60,31 +64,40 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
     LaunchedEffect(undone) { if (undone > 0) { delay(UNDO_MS); undone = 0; ui.discardCleared() } }
     DisposableEffect(Unit) { onDispose { ui.discardCleared() } }
     val restore = { ui.restoreHistory(); undone = 0 }
-    Box(modifier.background(MaterialTheme.colorScheme.background)) {
-        if (ui.history.isEmpty()) Placeholder(stringResource(R.string.notif_empty), loading = false, icon = Icons.Rounded.Notifications)
-        else History(ui, onHide = { ui.hide(it); undone++ }, onClear = { ui.clearHistory(); undone++ })
+    // A home action's question.
+    val asked = remember { mutableStateOf<HomeButton?>(null) }
+    BoxWithConstraints(modifier) {
+        val width = maxWidth - SIDES * 2
+        History(ui, onHide = { ui.hide(it); undone++ }, onClear = { ui.clearHistory(); undone++ }) {
+            PanelTiles(tiles, width, onEdit) { tile -> if (tile.asks != null) asked.value = tile.asks else tile.run() }
+        }
         // Not in the list's first line: a message further down may be the one swiped away.
         if (undo) UndoButton(restore, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+        ConfirmOverlay(asked, actions, Modifier.matchParentSize())
     }
 }
 
+private val SIDES = 24.dp
+
 @Composable
-private fun History(ui: CarUiState, onHide: (CarNotice) -> Unit, onClear: () -> Unit) {
+private fun History(ui: CarUiState, onHide: (CarNotice) -> Unit, onClear: () -> Unit, buttons: @Composable () -> Unit) {
     val driving = ui.drivingRestricted
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = SIDES, end = SIDES, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.notif_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                Pill(stringResource(R.string.notif_clear_all), selected = false, single = true, onClick = onClear)
+        item(key = "buttons") { buttons() }
+        item(key = "title") {
+            Row(Modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(if (ui.history.isEmpty()) R.string.notif_empty else R.string.notif_title), modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge, color = if (ui.history.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                if (ui.history.isNotEmpty()) Pill(stringResource(R.string.notif_clear_all), selected = false, single = true, onClick = onClear)
             }
         }
         items(ui.history, key = { it.key }) { n ->
             Row(Modifier.animateItem().fillMaxWidth().swipesOff { onHide(n) }.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
-                .carClickable(MaterialTheme.shapes.medium, onClick = n.open).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                .carClickable(MaterialTheme.shapes.medium, onClick = n.open?.let { open -> { ui.panelOpen = false; open() } }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val icon = n.icon
                 if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(44.dp).clip(CircleShape))
                 else Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer))

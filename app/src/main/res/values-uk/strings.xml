@@ -1030,4 +1030,24 @@
     <string name="calibration_car_target">Торкніться центру цілі %1$d</string>
     <string name="calibration_car_target_retry">Торкніться цілі %1$d ще раз</string>
     <string name="calibration_car_verify">Торкніться зеленої цілі, щоб зберегти калібрування (%1$d с)</string>
+    <string name="panel_edit">Вибрати кнопки</string>
+    <string name="panel_buttons_title">Кнопки за дзвіночком</string>
+    <string name="panel_buttons_hint">Над сповіщеннями, у цьому порядку. Тут є й кнопки розумного дому, додані в AARE на телефоні.</string>
+    <string name="panel_group_car">Авто</string>
+    <string name="panel_group_phone">Телефон</string>
+    <string name="panel_warm_up">Прогріти батарею</string>
+    <string name="panel_ringer">Дзвінок</string>
+    <string name="panel_ringer_vibrates">Вібрація</string>
+    <string name="panel_ringer_silent">Без звуку</string>
+    <string name="panel_dnd">Не турбувати</string>
+    <string name="panel_dnd_from_phone">Це ввімкнув сам телефон: вимкніть на ньому</string>
+    <string name="panel_flashlight">Ліхтарик</string>
+    <string name="panel_read_aloud">Читати вголос</string>
+    <string name="panel_banners">Банери повідомлень</string>
+    <string name="panel_apps_beside">Застосунки біля карти</string>
+    <string name="panel_passenger">Режим пасажира</string>
+    <string name="panel_refused">Телефон зараз цього не дозволяє</string>
+    <string name="panel_note_warm_up">Зʼявляється з електромобілем, що приймає зупинку на зарядці від телефона</string>
+    <string name="panel_note_dnd">Потрібен доступ AARE до режиму «Не турбувати» в налаштуваннях телефона</string>
+    <string name="panel_note_car_data">Потрібен застосунок «Дані авто», див. «Дані авто» в AARE на телефоні</string>
 </resources>

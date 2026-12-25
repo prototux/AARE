@@ -94,7 +94,7 @@ internal fun HomeCard(home: HomeUi, actions: CarActions, compact: Boolean, onOpe
                 }
             }
         }
-        ConfirmOverlay(confirming, actions)
+        ConfirmOverlay(confirming, actions, Modifier.fillMaxSize())
     }
 }
 
@@ -130,7 +130,7 @@ internal fun HomeScreen(home: HomeUi, actions: CarActions, modifier: Modifier) {
                 }
             }
         }
-        ConfirmOverlay(confirming, actions)
+        ConfirmOverlay(confirming, actions, Modifier.fillMaxSize())
     }
 }
 
@@ -175,7 +175,7 @@ private fun HomeTileView(t: HomeTileUi, modifier: Modifier) {
 
 /** "Open the garage?" over the card or the screen, for actions marked to confirm. */
 @Composable
-private fun ConfirmOverlay(confirming: androidx.compose.runtime.MutableState<HomeButton?>, actions: CarActions) {
+internal fun ConfirmOverlay(confirming: androidx.compose.runtime.MutableState<HomeButton?>, actions: CarActions, modifier: Modifier) {
     val b by confirming
     val button = b ?: return
     var done by remember(button.id) { mutableStateOf(false) }
@@ -184,7 +184,7 @@ private fun ConfirmOverlay(confirming: androidx.compose.runtime.MutableState<Hom
     LaunchedEffect(button.id) { runCatching { cancel.requestFocus() } }
     BackHandler { confirming.value = null }
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(enabled = false) {}.padding(16.dp),
+        modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(enabled = false) {}.padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

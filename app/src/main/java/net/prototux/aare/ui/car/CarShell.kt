@@ -268,14 +268,14 @@ internal fun ContentArea(
     var contentFocused by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current.inputMode
     LaunchedEffect(state.screen) { runCatching { focusEntry.requestFocus() } }
-    LaunchedEffect(inputMode) { if (!contentFocused) runCatching { focusEntry.requestFocus() } }
+    LaunchedEffect(inputMode) { if (!contentFocused && !state.panelOpen) runCatching { focusEntry.requestFocus() } }
     // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
     // or a banner: some area holds it then), put it back. Not while the layout picker is open: it
-    // sits over the screen outside any area and keeps the knob to itself.
-    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen) {
-        if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen) return@LaunchedEffect
+    // sits over the screen outside any area and keeps the knob to itself. Nor behind the control panel.
+    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen, state.panelOpen) {
+        if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen || state.panelOpen) return@LaunchedEffect
         delay(FOCUS_LOST_GRACE_MS)
         if (RotaryAreas.focused() == null) {
             val ok = runCatching { focusEntry.requestFocus() }.getOrDefault(false)
@@ -532,7 +532,6 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
         }
     }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop, rings = state.listensInApp) { actions.assistant() } }
-    val bell = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
     // Floating, it is on a pane of glass already.
     val container = when {
         LocalGlass.current != null -> Color.Transparent
@@ -560,7 +559,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             val status: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = true, spacing = 10.dp, size = large)
                 if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus, large)
-                NotificationBell(state, large) { bell() }
+                NotificationBell(state, large, actions::togglePanel)
             } }
             if (state.driverOnRight) status() else driverEnd()
             BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -585,7 +584,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
                 Spacer(Modifier.height(4.dp))
                 if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus)
             }
-            NotificationBell(state) { bell() }
+            NotificationBell(state, onClick = actions::togglePanel)
             // The apps are the only weighted child, so they are measured last and are the part that
             // gives up space: menu and mic (the only way home on touch-only units) keep their size.
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

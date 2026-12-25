@@ -249,6 +249,14 @@ internal fun AllCardsLine(row: Boolean, all: Boolean, modifier: Modifier, onClic
     Box(modifier.size(room).swipesAway(row, expand = all, onClick).wideButton(presses, label, onClick), contentAlignment = Alignment.Center) { Line(upright = !row, Modifier.springs(presses)) }
 }
 
+/** The same on top of a panel that came up from the bar: a tap, or a swipe down, puts it away. */
+@Composable
+internal fun PanelLine(onClose: () -> Unit) {
+    val label = stringResource(R.string.common_close)
+    val presses = remember { MutableInteractionSource() }
+    Box(Modifier.size(160.dp, 32.dp).swipesAway(row = true, expand = false, onClose).wideButton(presses, label, onClose), contentAlignment = Alignment.Center) { Line(upright = false, Modifier.springs(presses)) }
+}
+
 /** What stays minimized when all of [ids] are brought back from [small]: what was [before], or nothing if they all were then too. */
 internal fun broughtBack(ids: List<String>, small: Set<String>, before: Set<String>): Set<String> =
     small - ids.toSet() + if (before.containsAll(ids)) emptySet() else before.intersect(ids.toSet())

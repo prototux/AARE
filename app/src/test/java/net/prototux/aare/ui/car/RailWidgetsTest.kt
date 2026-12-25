@@ -19,15 +19,15 @@ class RailWidgetsTest {
 
     @Test
     fun showingAddsAtTheEndAndHidingRemoves() {
-        assertEquals(listOf(CLOCK, WEATHER), listOf(CLOCK).withWidget(WEATHER, true))
-        assertEquals(listOf(CLOCK, WEATHER), listOf(CLOCK, WEATHER).withWidget(WEATHER, true)) // already shown: unchanged
-        assertEquals(listOf(CLOCK), listOf(CLOCK, WEATHER).withWidget(WEATHER, false))
+        assertEquals(listOf(CLOCK, WEATHER), listOf(CLOCK).with(WEATHER, true))
+        assertEquals(listOf(CLOCK, WEATHER), listOf(CLOCK, WEATHER).with(WEATHER, true)) // already shown: unchanged
+        assertEquals(listOf(CLOCK), listOf(CLOCK, WEATHER).with(WEATHER, false))
     }
 
     @Test
     fun everyWidgetCanBeHiddenUnlikeDashboardCards() {
         // Unlike DashCard, a rail widget isn't the only thing filling the space: an empty list is fine.
-        assertEquals(emptyList<RailWidget>(), listOf(CLOCK).withWidget(CLOCK, false))
+        assertEquals(emptyList<RailWidget>(), listOf(CLOCK).with(CLOCK, false))
     }
 
     @Test

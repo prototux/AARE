@@ -186,6 +186,8 @@ class CarUiState {
     }
     /** Lets go of what [clearHistory] and [hide] kept, once the undo is no longer offered. */
     fun discardCleared() { cleared = emptyList(); order = emptyList() }
+    /** The control panel is up: the user's buttons and the notifications, over the screen ([ControlPanel]). */
+    var panelOpen by mutableStateOf(false)
     /** Notifications not seen in the notification centre yet. */
     var unseen by mutableStateOf(0)
     /** The dashboard's wallpaper: a built-in name, or "custom" with [wallpaperImage]. */
@@ -351,6 +353,10 @@ data class HomeUi(val buttons: List<HomeButton> = emptyList(), val tiles: List<H
 @Immutable
 data class HomeButton(val id: String, val label: String, val confirm: Boolean, val onCard: Boolean, val running: Boolean)
 
+/** The buttons of the home's actions, those of [busy] being sent now. */
+internal fun net.prototux.aare.home.HomeConfig.buttons(busy: Set<String> = emptySet()): List<HomeButton> =
+    actions.map { HomeButton(it.id, it.name.ifBlank { "?" }, it.confirm, it.onCard, it.id in busy) }
+
 /** One value: [value] null while unknown; [failed] when the last update didn't work. */
 @Immutable
 data class HomeTileUi(val id: String, val label: String, val value: String?, val unit: String, val failed: Boolean)
@@ -368,6 +374,8 @@ interface CarActions {
     fun openApp(app: CarAppEntry)
     fun goHome()
     fun openLauncher()
+    /** The bell: the control panel with the notifications comes up, or goes away again. */
+    fun togglePanel() {}
     fun assistant()
     fun mediaPlayPause()
     fun mediaNext()
