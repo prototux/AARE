@@ -43,12 +43,19 @@ class CarInfoMockups {
     private fun drive(battery: Float? = null, left: Int = 68_400, watts: Float = 21_600f, done: Int? = null, speed: Float = 20f) = CarData.State(connected = true,
         speed = timed(CarData.Speed(speed, null, null)), gear = timed(if (speed > 0) 100 else 101), parkingBrake = timed(speed == 0f), satellites = timed(CarData.Satellites(14, 19)),
         energyModel = timed(CarData.EnergyModel(left, 92_400, null, 6f, battery, massKg = 3_130, maxChargeW = 150_000, chargeDoneInSeconds = done)),
-        energyUse = EnergyUse(watts, 7_600, 31_000f), fuelTypes = listOf(10)).let { it.copy(fuel = timed(CarData.Fuel((left / 924f).toInt(), (left / 240f).toInt(), false))) }
+        energyUse = EnergyUse(watts, 7_600, 31_000f, stepWh = 460), fuelTypes = listOf(10)).let { it.copy(fuel = timed(CarData.Fuel((left / 924f).toInt(), (left / 240f).toInt(), false))) }
+
+    /** Just switched on: it gives its range, and doesn't know its battery's level yet. */
+    private val awaited = drive().let { it.copy(energyUse = null, energyModel = timed(CarData.EnergyModel(null, 92_400, null, null, null)), fuel = timed(CarData.Fuel(null, 285, false))) }
 
     private val more = CarInfo.DEFAULT + listOf(CarInfo.SPEED, CarInfo.GEAR, CarInfo.SATELLITES, CarInfo.WEIGHT, CarInfo.MAX_CHARGING, CarInfo.PARKING_BRAKE)
 
     @Test fun row() = shot(drive(battery = 18f))
     @Test fun rowPlain() = shot(drive())
+    @Test fun rowAwaited() = shot(awaited)
+    @Test fun rowAwaitedHalf() = shot(awaited, others = listOf(DashCard.CLOCK), foldOthers = false)
+    @Test fun rowAwaitedFolded() = shot(awaited, folded = true)
+    @Test fun columnAwaited() = shot(awaited, row = false)
     @Test fun rowMore() = shot(drive(battery = 18f), infos = more)
     @Test fun rowAlone() = shot(drive(battery = 18f), others = emptyList())
     @Test fun rowCharging() = shot(drive(battery = 31f, watts = -142_000f, done = 1_500, speed = 0f), theme = "clear_frost", accent = null)

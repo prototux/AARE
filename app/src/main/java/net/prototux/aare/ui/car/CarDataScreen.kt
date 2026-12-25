@@ -143,8 +143,9 @@ internal fun energyLines(m: CarData.EnergyModel?): List<Pair<String, String>> {
     val on = stringResource(R.string.car_data_on); val off = stringResource(R.string.car_data_off)
     val rows = ArrayList<Pair<String, String>>()
     fun add(label: String, value: String?) { if (value != null) rows += label to value }
-    add(stringResource(R.string.dash_vehicle_battery), listOfNotNull(m.batteryWh, m.capacityWh).joinToString(" / ") { "%.1f".format(it / 1000f) }
-        .takeIf { it.isNotEmpty() }?.let { "$it kWh" + (m.batteryPercent?.let { p -> " · %.0f%%".format(p) } ?: "") })
+    fun kwh(wh: Int?) = wh?.let { "%.1f kWh".format(it / 1000f) }
+    add(stringResource(R.string.dash_vehicle_battery), kwh(m.batteryWh)?.let { it + (m.batteryPercent?.let { p -> " · %.0f%%".format(p) } ?: "") })
+    add(stringResource(R.string.car_data_when_full), kwh(m.capacityWh))
     add(stringResource(R.string.car_data_battery_temperature), m.batteryTemperatureC?.let { "%.1f °C".format(it) })
     add(stringResource(R.string.dash_vehicle_outside), m.outsideTemperatureC?.let { "%.1f °C".format(it) })
     add(stringResource(R.string.car_data_climate), m.hvacOn?.let { if (it) on else off })

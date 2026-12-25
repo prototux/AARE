@@ -26,6 +26,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -40,6 +41,8 @@ class FakeCar(
     private val electric: Boolean = false,
     /** A real car's energy model to send instead of the small one made up here. */
     private val energyModel: VehicleEnergyModelData? = null,
+    /** 0, or how many seconds an electric car takes to learn its battery's level, as a Lightning does. */
+    private val batteryAfterS: Int = 0,
 ) {
     /** Advertised on top of the head unit's basic sensors. */
     val sensors: List<SensorType> = if (electric) ELECTRIC_SENSORS else SENSORS
@@ -55,6 +58,7 @@ class FakeCar(
     private var fuelPercent = 64.0
     private var cabinC = 27.0
     private var lastTickMs = 0L
+    private var seconds = 0.0
     private var lastSpeed = 0.0
     private var lastBearing: Double? = null
 
@@ -68,6 +72,8 @@ class FakeCar(
         val now = System.currentTimeMillis()
         val dt = if (lastTickMs == 0L) 1.0 else ((now - lastTickMs) / 1000.0).coerceIn(0.1, 5.0)
         lastTickMs = now
+        seconds += dt
+        val batteryKnown = !electric || seconds >= batteryAfterS
         val speed = if (driving) fix?.speed ?: 0.0 else 0.0
         val accel = (speed - lastSpeed) / dt
         lastSpeed = speed
@@ -91,7 +97,9 @@ class FakeCar(
         if (want(SensorType.SENSOR_ODOMETER)) b.addOdometerData(OdometerData.newBuilder().setKmsE1((odometerKm * 10).toInt()).setTripKmsE1((tripKm * 10).toInt()))
         if (want(SensorType.SENSOR_FUEL)) {
             // range: km (see CarData.Fuel on the phone side).
-            b.addFuelData(FuelData.newBuilder().setFuelLevel(fuelPercent.toInt()).setRange((fuelPercent * 50 / 100 / 6 * 100).toInt())
+            // The range comes before the level.
+            val range = if (batteryKnown || seconds >= batteryAfterS * 0.6) (fuelPercent * 50 / 100 / 6 * 100).toInt() else 0
+            b.addFuelData(FuelData.newBuilder().setFuelLevel(if (batteryKnown) fuelPercent.toInt() else 0).setRange(range)
                 .setLowFuelWarning(fuelPercent < 10))
         }
         if (want(SensorType.SENSOR_ENVIRONMENT_DATA)) {
@@ -134,9 +142,15 @@ class FakeCar(
         if (want(SensorType.SENSOR_GPS_SATELLITE_DATA)) b.addGpsSatelliteData(GpsSatelliteData.newBuilder().setNumberInUse(9).setNumberInView(14))
         if (want(SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA)) {
             if (chargerAhead) batteryC = (batteryC + 0.1 * dt).coerceAtMost(18.0)
+            // To half a percent, and no value for one that isn't known.
+            val level = when {
+                batteryKnown -> int(((fuelPercent * 2).roundToInt() * BATTERY_WH / 200.0).roundToInt())
+                seconds < 8 -> int(BATTERY_WH * 94 / 100)
+                else -> VehicleEnergyModelData.Int32Value.newBuilder()
+            }
             b.addVehicleEnergyModelData(energyModel ?: VehicleEnergyModelData.newBuilder().setVehicleInfo(VehicleEnergyModelData.VehicleInfo.newBuilder()
-                .setMassKg(int(3175)).setBatteryLevelWh(int((fuelPercent / 100 * BATTERY_WH).toInt())).setBatteryCapacityWh(int(BATTERY_WH))
-                .setExternalTempCelsius(-5f).setBatteryTempCelsius(batteryC.toFloat())).build())
+                .setMassKg(int(3175)).setBatteryLevelWh(level).setBatteryCapacityWh(int(BATTERY_WH))
+                .setExternalTempCelsius(-5f).apply { if (batteryAfterS == 0) batteryTempCelsius = batteryC.toFloat() }).build())
         }
         if (want(SensorType.SENSOR_PASSENGER_DATA)) b.addPassengerData(PassengerData.newBuilder().setPassengerPresent(false))
         if (want(SensorType.SENSOR_TOLL_CARD)) b.addTollCardData(TollCardData.newBuilder().setIsCardPresent(true))

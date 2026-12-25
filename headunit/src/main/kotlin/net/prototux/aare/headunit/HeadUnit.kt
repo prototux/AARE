@@ -195,7 +195,7 @@ class HeadUnit(
     private val sessions = ConcurrentHashMap<Int, Int>()
     private val sensorsWanted = ConcurrentHashMap.newKeySet<SensorType>()
     /** Fake RPM, odometer, fuel, doors, tyres... for the phone's car data (FakeCar.sensors). */
-    private val fakeCar = FakeCar(config.electric, config.sim.energyModel?.let { VehicleEnergyModelData.parseFrom(it.readBytes()) })
+    private val fakeCar = FakeCar(config.electric, config.sim.energyModel?.let { VehicleEnergyModelData.parseFrom(it.readBytes()) }, config.sim.batteryAfterS)
     /** Added to, as the phone may connect again. */
     private val record = config.sim.record?.let { java.io.FileOutputStream(it, true).bufferedWriter() }
     private val micSession = AtomicInteger(0)

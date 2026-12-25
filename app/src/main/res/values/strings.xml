@@ -97,6 +97,7 @@
     <string name="car_data_show_in_car_subtitle">Add a diagnostics app in the car for this live data</string>
     <string name="car_data_record_title">Record the car\'s data</string>
     <string name="car_data_record_subtitle">Writes everything the car sends to AARE to files on this phone, from the next connection on. They hold where you drove, so AARE never shares them. Turning this off deletes them.</string>
+    <string name="car_data_when_full">Battery when full, says the car</string>
     <string name="car_data_battery_temperature">Battery temperature</string>
     <string name="car_data_max_charging">Fastest charging</string>
     <string name="car_data_charge_done">Charge done in</string>
@@ -502,7 +503,8 @@
     <string name="car_info_worked_out">Worked out from the battery\'s level while you drive</string>
     <string name="car_info_range">Range</string>
     <string name="car_info_energy">Energy left</string>
-    <string name="car_info_energy_of">left of %1$s</string>
+    <string name="car_info_awaited">Waiting for the car</string>
+    <string name="car_info_power_average">On average</string>
     <string name="car_info_power">Power used</string>
     <string name="car_info_power_in">Charging with</string>
     <string name="car_info_warming">Warming up</string>

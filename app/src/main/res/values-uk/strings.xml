@@ -183,7 +183,8 @@
     <string name="car_info_worked_out">Обчислюється за рівнем батареї під час поїздки</string>
     <string name="car_info_range">Запас ходу</string>
     <string name="car_info_energy">Залишок енергії</string>
-    <string name="car_info_energy_of">залишилося з %1$s</string>
+    <string name="car_info_awaited">Чекаємо на авто</string>
+    <string name="car_info_power_average">У середньому</string>
     <string name="car_info_power">Споживання зараз</string>
     <string name="car_info_power_in">Заряджається з</string>
     <string name="car_info_warming">Прогрівається</string>
@@ -688,6 +689,7 @@
     <string name="car_data_show_in_car_subtitle">Додайте діагностичний застосунок в автомобілі для цих даних у реальному часі</string>
     <string name="car_data_record_title">Записувати дані авто</string>
     <string name="car_data_record_subtitle">Записує все, що авто надсилає в AARE, у файли на цьому телефоні, починаючи з наступного підключення. У них видно, де ви їздили, тому AARE ніколи нікому їх не передає. Вимкнення видаляє ці файли.</string>
+    <string name="car_data_when_full">Повна батарея, за даними авто</string>
     <string name="car_data_battery_temperature">Температура батареї</string>
     <string name="car_data_max_charging">Найшвидша зарядка</string>
     <string name="car_data_charge_done">Зарядка завершиться через</string>

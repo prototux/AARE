@@ -2606,7 +2606,7 @@ an animation without an end would have the whole picture drawn, encoded and sent
 a fault. It says that warming was asked for, not that the car does it.
 
 The battery's temperature can be in the bar by itself too ("Car battery temperature" among the bar's widgets, say in the clock's place). It
-is a field of the energy model that a car may leave out, and the one captured from an F-150 Lightning does. So without it the clock is there
+is a field of the energy model that a car may leave out, and an F-150 Lightning does, on the road too. So without it the clock is there
 instead (`withCarBattery`): whoever took the clock out for it isn't left with neither.
 
 ## A recording of what the car sends
@@ -2639,7 +2639,8 @@ service, and the F-150 Lightning doesn't.
 A launched app got the first finger only, so a map in it could be zoomed with its buttons and not with two fingers. `Fingers` now turns what
 the car reports into Android's touch events with all fingers in each, and the helper gets them as they are (`ILaunchHost.touch`): a finger's
 id stays its own while it is down, and what isn't a valid sequence is dropped in `HelperInput`, since the helper runs with the shell's
-rights. Whether a car reports a second finger at all is up to the car: the connection log says so once, with the first touch of several.
+rights. Whether a car reports a second finger at all is up to the car (an F-150 Lightning's SYNC 4 does): the connection log says so once,
+with the first touch of several.
 
 ## The car info card
 
@@ -2653,3 +2654,21 @@ No car sends the power it uses. `EnergyMeter` works it out from the energy that 
 consumption from that and the speed. It counts from one change of the level to another, never from in between: a level that is given in
 steps of 100 Wh would else read as nothing, and then as a jump. Energy that comes back on the road counts against the drive; what comes in
 while standing is a charger's and doesn't. Below 2 km the consumption isn't shown, it would only be the start's.
+
+## What a car doesn't know yet
+
+A recorded drive of an F-150 Lightning showed that a car may say things it doesn't know. It answers the first request with a stand-in, a
+battery at 94%. Seven seconds later the level has no value, and the gauge (sensor 6) says 0% and 0 km without its low battery warning. The
+range came after 80 seconds and the level after 130, a minute after it drove off. When it is switched off it says 87 °C outside, the byte
+254 for "unknown". Taken at their word these gave a card with an empty battery, 39 kWh used in 20 km, a warm-up that refused to start and
+car apps that were told of 0%. So `CarData` leaves out what can't be meant: nothing left without the warning, a level without a value, a
+temperature no battery or air has, and the first energy model's level until a different one or 15 seconds have borne it out (the same again
+may be the stand-in repeated). The card says "–%" and that it waits for the car. An older value would be there at once, but be wrong after
+every charge.
+
+The Lightning also knows its level only to half a percent, and sends that as Wh of what a full battery holds just then, 112 kWh of the
+131 it was sold with on a day of 4 °C. The level wavers by a step and climbs by several in the first minutes on the road. Counted in Wh over
+20 seconds that was charging at 100 kW and more while driving. `EnergyMeter` tells such a car by its levels, which are all whole half
+percents, and counts in those: a step back is ignored, a climb on the road isn't charging, and the use is counted from the highest level.
+The power is then the average over the last few steps, some minutes, called so on the card, and goes down while no step comes. What is left
+is shown without "of 112 kWh", which reads as the battery's size. The simulator does all of this with `--battery-after SECS`.

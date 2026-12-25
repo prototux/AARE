@@ -1,7 +1,6 @@
 package net.prototux.aare.ui.car
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,12 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
@@ -55,7 +52,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -156,7 +152,7 @@ internal data class CarUnits(val miles: Boolean, val american: Boolean) {
 internal fun interface Words { fun of(@StringRes id: Int, vararg with: Any): String }
 
 /** How a reading stands out from the others. */
-internal enum class Tone { PLAIN, CHARGING, WARM, LOW }
+internal enum class Tone { PLAIN, CHARGING, WARM, LOW, /** The car will say, but hasn't yet. */ AWAITED }
 
 /** One [info] as the car has it now. */
 @Immutable
@@ -164,8 +160,8 @@ internal data class CarReading(
     val info: CarInfo, val value: String, val unit: String? = null,
     /** What it is, where [CarInfo.label] can say more now. */
     val label: String,
-    /** Of something that runs out, from 0 to 1. */
-    val level: Float? = null,
+    /** How full the battery or the tank is: the one that stands large on the card. */
+    val main: Boolean = false,
     val tone: Tone = Tone.PLAIN,
 ) {
     /** The value with its unit; a degree or percent sign is part of the value. */
@@ -174,8 +170,8 @@ internal data class CarReading(
 
 /** This as [car] and the adapter ([obd]) tell it now; null: they don't. [warming]: AARE has the car warm its battery. */
 internal fun CarInfo.read(car: CarData.State, obd: ObdReadings?, warming: Boolean, units: CarUnits, words: Words): CarReading? {
-    fun of(value: String, @StringRes unit: Int? = null, label: String = words.of(this.label), level: Float? = null, tone: Tone = Tone.PLAIN) =
-        CarReading(this, value, unit?.let { words.of(it) }, label, level, tone)
+    fun of(value: String, @StringRes unit: Int? = null, label: String = words.of(this.label), main: Boolean = false, tone: Tone = Tone.PLAIN) =
+        CarReading(this, value, unit?.let { words.of(it) }, label, main, tone)
     fun number(v: Float) = if (abs(v) < 9.95f) "%.1f".format(v) else "%.0f".format(v)
     fun way(km: Float) = of("%,.0f".format(if (units.miles) km * MILES else km), if (units.miles) R.string.unit_mi else R.string.unit_km)
     fun degrees(c: Float) = temperatureLabel(c, units.american)
@@ -183,18 +179,19 @@ internal fun CarInfo.read(car: CarData.State, obd: ObdReadings?, warming: Boolea
     fun onOff(b: Boolean) = words.of(if (b) R.string.car_data_on else R.string.car_data_off).capital()
     val battery = car.energyModel?.value
     val power = car.energyUse?.powerW
-    val charging = (battery?.chargeDoneInSeconds ?: 0) > 0 || power != null && power < 0 && (car.speed?.value?.metersPerSecond ?: 0f) < 0.5f
+    // Below 0 in reverse.
+    val speed = car.speed?.value?.metersPerSecond?.let { abs(it) }
+    val charging = (battery?.chargeDoneInSeconds ?: 0) > 0 || power != null && power < 0 && (speed ?: 0f) < 0.5f
     return when (this) {
         CarInfo.BATTERY -> car.batteryPercent?.let {
-            of("%.0f%%".format(it), level = it / 100, tone = if (charging) Tone.CHARGING else if (it <= LOW_PERCENT) Tone.LOW else Tone.PLAIN)
-        }
+            of("%.0f%%".format(it), main = true, tone = if (charging) Tone.CHARGING else if (it <= LOW_PERCENT) Tone.LOW else Tone.PLAIN)
+        } ?: if (car.batteryAwaited) of("–%", label = words.of(R.string.car_info_awaited), main = true, tone = Tone.AWAITED) else null
         CarInfo.RANGE -> (car.fuel?.value?.rangeKm?.toFloat())?.let { way(it).copy(tone = if (car.fuel.value.low == true) Tone.LOW else Tone.PLAIN) }
-        CarInfo.ENERGY -> battery?.batteryWh?.let { left ->
-            of("%.1f".format(left / 1000f), R.string.unit_kwh, battery.capacityWh?.let { words.of(R.string.car_info_energy_of, "%.1f".format(it / 1000f)) } ?: words.of(label))
-        }
+        // Not of how much: what a car counts as full goes with the cold and its age, and isn't the battery's size.
+        CarInfo.ENERGY -> battery?.batteryWh?.let { of("%.1f".format(it / 1000f), R.string.unit_kwh) }
         CarInfo.POWER -> power?.let {
             if (it < -50) of(number(-it / 1000), R.string.unit_kw, words.of(R.string.car_info_power_in), tone = Tone.CHARGING)
-            else of(number(maxOf(it, 0f) / 1000), R.string.unit_kw)
+            else of(number(maxOf(it, 0f) / 1000), R.string.unit_kw, words.of(if (car.energyUse.stepWh > 0) R.string.car_info_power_average else label))
         }
         CarInfo.BATTERY_TEMPERATURE -> {
             // Short beside its icon, a battery's: there is little room on the card.
@@ -212,7 +209,7 @@ internal fun CarInfo.read(car: CarData.State, obd: ObdReadings?, warming: Boolea
         CarInfo.CHARGE_DONE -> battery?.chargeDoneInSeconds?.takeIf { it > 0 }?.let { s -> CarFormat.duration(s.toLong())?.let { of(it, tone = Tone.CHARGING) } }
         CarInfo.MAX_CHARGING -> battery?.maxChargeW?.let { of(number(it / 1000f), R.string.unit_kw) }
         CarInfo.FUEL -> (car.fuel?.value?.levelPercent?.toFloat()?.takeIf { !car.electric } ?: obd?.fuel)?.let {
-            of("%.0f%%".format(it), level = it / 100, tone = if (car.fuel?.value?.low == true || it <= LOW_PERCENT) Tone.LOW else Tone.PLAIN)
+            of("%.0f%%".format(it), main = true, tone = if (car.fuel?.value?.low == true || it <= LOW_PERCENT) Tone.LOW else Tone.PLAIN)
         }
         CarInfo.OUTSIDE -> (car.environment?.value?.temperatureC ?: battery?.outsideTemperatureC ?: obd?.outside)?.let {
             of(degrees(it), label = words.of(label) + if ((car.environment?.value?.rain ?: 0) > 0) ", " + words.of(R.string.car_data_rain) else "")
@@ -222,7 +219,7 @@ internal fun CarInfo.read(car: CarData.State, obd: ObdReadings?, warming: Boolea
             hvac?.currentC?.let { of(degrees(it), label = hvac.targetC?.let { to -> words.of(R.string.car_info_cabin_set, degrees(to)) } ?: words.of(R.string.car_info_cabin)) }
                 ?: hvac?.targetC?.let { of(degrees(it)) } ?: battery?.hvacOn?.let { of(onOff(it)) }
         }
-        CarInfo.SPEED -> (car.speed?.value?.metersPerSecond?.let { it * 3.6f } ?: obd?.speed)?.let {
+        CarInfo.SPEED -> (speed?.let { it * 3.6f } ?: obd?.speed)?.let {
             of("%.0f".format(if (units.miles) it * MILES else it), if (units.miles) R.string.dash_speed_mph else R.string.dash_speed_kmh)
         }
         CarInfo.CRUISE -> car.speed?.value?.cruiseSetSpeed?.let { of("$it") }
@@ -301,7 +298,7 @@ private const val REFRESH_MS = 500L
 // ---------------------------------------------------------------- the card
 
 /**
- * The [infos] the car gives. The first with a level, the battery's or the tank's, is large, with its range and energy
+ * The [infos] the car gives. How full the battery or the tank is stands large, with its range and energy
  * beside it; the others are under it, or beside it on a low card. [onChoose]: a tap opens the choice of them.
  */
 @Composable
@@ -314,7 +311,7 @@ internal fun CarInfoCard(infos: List<CarInfo>, modifier: Modifier, onChoose: (()
         return@Card
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = titleRoom()).padding(cardPad(16.dp))) {
-        val main = all.firstOrNull { it.level != null }
+        val main = all.firstOrNull { it.main }
         val beside = if (main == null) emptyList() else all.filter { it.info == CarInfo.RANGE || it.info == CarInfo.ENERGY }.take(if (maxWidth >= 320.dp) 2 else 1)
         val rest = all - beside.toSet() - setOfNotNull(main)
         val low = maxHeight < 200.dp
@@ -330,25 +327,21 @@ internal fun CarInfoCard(infos: List<CarInfo>, modifier: Modifier, onChoose: (()
     }
 }
 
-/** How full it is, large and as a bar, and what that is good for ([beside]). */
+/** How full it is, large, and what that is good for ([beside]). While the car hasn't said it yet, that. */
 @Composable
 private fun Main(main: CarReading, beside: List<CarReading>, modifier: Modifier = Modifier, small: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    val color = toneColor(main.tone) ?: scheme.primary
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            FitText(main.value, TextStyle(fontSize = if (small) 38.sp else 54.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp), Modifier.weight(1f), color = scheme.onSurface, minSize = 30.sp)
-            beside.forEach { reading ->
-                Column(Modifier.padding(start = 22.dp, bottom = if (small) 2.dp else 7.dp), horizontalAlignment = Alignment.End) {
-                    Value(reading, if (small) 19 else 22)
-                    Label(reading.label)
-                }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        val style = TextStyle(fontSize = if (small) 44.sp else 64.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp)
+        if (main.tone == Tone.AWAITED) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(main.value, style = style, color = scheme.onSurfaceVariant, maxLines = 1)
+            Label(main.label, Modifier.padding(start = 14.dp), lines = 2)
+        } else FitText(main.value, style, Modifier.weight(1f), color = toneColor(main.tone) ?: scheme.onSurface, minSize = 30.sp)
+        beside.forEach { reading ->
+            Column(Modifier.padding(start = 22.dp, bottom = if (small) 4.dp else 9.dp), horizontalAlignment = Alignment.End) {
+                Value(reading, if (small) 19 else 22)
+                Label(reading.label)
             }
-        }
-        Spacer(Modifier.height(if (small) 3.dp else 6.dp))
-        val shape = RoundedCornerShape(3.dp)
-        Box(Modifier.fillMaxWidth().height(if (small) 7.dp else 10.dp).clip(shape).background(scheme.onSurface.copy(alpha = 0.16f))) {
-            Box(Modifier.fillMaxWidth((main.level ?: 0f).coerceIn(0.02f, 1f)).fillMaxHeight().clip(shape).background(color))
         }
     }
 }
@@ -391,15 +384,15 @@ private fun Value(reading: CarReading, sp: Int) {
 }
 
 @Composable
-private fun Label(text: String) =
-    Text(text, style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp, lineHeight = 19.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Label(text: String, modifier: Modifier = Modifier, lines: Int = 1) =
+    Text(text, modifier, style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp, lineHeight = 19.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis)
 
 internal fun iconOf(reading: CarReading): ImageVector = if (reading.tone == Tone.WARM && reading.info == CarInfo.BATTERY_TEMPERATURE) WarmCarBattery else reading.info.icon
 
 /** The color of what stands out; null: it doesn't. */
 @Composable
 internal fun toneColor(tone: Tone): Color? = when (tone) {
-    Tone.PLAIN -> null
+    Tone.PLAIN, Tone.AWAITED -> null
     Tone.CHARGING -> batteryColors(BatteryLook.CHARGING, MaterialTheme.colorScheme.onSurface).edge
     Tone.LOW -> batteryColors(BatteryLook.LOW, MaterialTheme.colorScheme.onSurface).edge
     Tone.WARM -> warmColor()

@@ -113,6 +113,8 @@ Testing a phone app (all off by default; channels: 1 video, 2 media, 3 guidance,
   --ping-ms N            the head unit's own ping interval (default 1000)
   --aac-sink             also list an AAC media sink (listed only: its setup is never answered)
   --energy-model FILE    an electric car's own energy model (a VehicleEnergyModelData message), sent as it is
+  --battery-after SECS   an electric car that learns its battery's level only after SECS, as a Ford F-150 Lightning
+                         does: a nearly full battery at first, then 0% and no level, until it knows; and no temperature
   --record FILE          add every message of the phone but sound, picture and pings to FILE, in hex
   --unknown-service      also list a generic notification service
   --video-codec C        h264 (default), h265 or vp9: the only codec the video sink offers (the offer

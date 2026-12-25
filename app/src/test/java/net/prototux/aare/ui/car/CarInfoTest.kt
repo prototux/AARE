@@ -34,10 +34,16 @@ class CarInfoTest {
     @Test fun theBatteryAndWhatIsLeftInIt() {
         val car = CarData.State(energyModel = now(model()))
         assertEquals("74%", CarInfo.BATTERY.of(car)!!.full)
-        assertEquals(0.74f, CarInfo.BATTERY.of(car)!!.level!!, 0.001f)
-        assertEquals("68.4", CarInfo.ENERGY.of(car)!!.value)
-        assertEquals("of 92.4", CarInfo.ENERGY.of(car)!!.label)
+        assertTrue(CarInfo.BATTERY.of(car)!!.main)
+        assertEquals("68.4" to "energy", CarInfo.ENERGY.of(car)!!.run { value to label })
         assertTrue(CarInfo.DEFAULT.anyGiven(car, null))
+    }
+
+    @Test fun aBatteryTheCarHasNotToldYetIsNotEmpty() {
+        val car = CarData.State(fuel = now(CarData.Fuel(null, 340, false)), fuelTypes = listOf(10))
+        assertEquals(Triple("–%", "awaited", Tone.AWAITED), CarInfo.BATTERY.of(car)!!.run { Triple(value, label, tone) })
+        assertEquals("340", CarInfo.RANGE.of(car)!!.value)
+        assertNull("a petrol car has none", CarInfo.BATTERY.of(car.copy(fuelTypes = listOf(1))))
     }
 
     @Test fun aLowBatteryAndACharging() {
@@ -55,6 +61,7 @@ class CarInfoTest {
         assertEquals("0.0", at(-20f)!!.value)
         assertEquals("142" to "power in", at(-142_000f)!!.run { value to label })
         assertEquals(Tone.CHARGING, at(-142_000f)!!.tone)
+        assertEquals("from a level in large steps", "average", CarInfo.POWER.of(CarData.State(energyUse = EnergyUse(18_200f, 0, 0f, stepWh = 560)))!!.label)
     }
 
     @Test fun theConsumptionInTheCountrysWay() {
@@ -62,6 +69,7 @@ class CarInfoTest {
         assertEquals("25.0", CarInfo.CONSUMPTION.of(car)!!.value)
         assertEquals("2.5", CarInfo.CONSUMPTION.of(car, american)!!.value)
         assertNull("too short", CarInfo.CONSUMPTION.of(CarData.State(energyUse = EnergyUse(null, 100, 500f))))
+        assertNull("too few steps", CarInfo.CONSUMPTION.of(CarData.State(energyUse = EnergyUse(null, 2_240, 8_000f, stepWh = 560))))
     }
 
     @Test fun theBatterysTemperatureAndItsWarmUp() {
@@ -98,7 +106,8 @@ class CarInfoTest {
     }
 
     private companion object {
-        val NAMES = mapOf(R.string.car_info_power to "power", R.string.car_info_power_in to "power in", R.string.car_info_energy_of to "of",
+        val NAMES = mapOf(R.string.car_info_power to "power", R.string.car_info_power_in to "power in", R.string.car_info_energy to "energy",
+            R.string.car_info_awaited to "awaited", R.string.car_info_power_average to "average",
             R.string.car_info_warming to "warming", R.string.dash_vehicle_battery to "battery", R.string.car_data_on to "on")
     }
 }

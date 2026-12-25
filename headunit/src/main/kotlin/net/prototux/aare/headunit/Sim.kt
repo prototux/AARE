@@ -41,6 +41,8 @@ data class Sim(
     val wifiProjection: WifiProjection? = null,
     /** An electric car's own energy model (a VEHICLE_ENERGY_MODEL_DATA message), sent as it is instead of [FakeCar]'s small one. */
     val energyModel: File? = null,
+    /** How long after the first request an electric car learns its battery's level; until then it says what a Lightning does. */
+    val batteryAfterS: Int = 0,
     /** Every message of the phone but sound, picture and pings goes to this file, in hex. */
     val record: File? = null,
 ) {
@@ -131,6 +133,7 @@ data class Sim(
                 videoCodec = videoCodec,
                 wifiProjection = wifi,
                 energyModel = o["energy-model"]?.let(::File)?.also { require(it.isFile) { "--energy-model $it: no such file" } },
+                batteryAfterS = o["battery-after"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
                 record = o["record"]?.let(::File),
             )
         }
