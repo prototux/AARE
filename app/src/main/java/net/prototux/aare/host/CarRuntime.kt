@@ -96,6 +96,8 @@ import net.prototux.aare.ui.car.CarNotice
 import net.prototux.aare.ui.car.CarPane
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarSettingsScreen
+import net.prototux.aare.ui.car.NotificationsPage
+import net.prototux.aare.ui.car.PanelTab
 import net.prototux.aare.ui.car.CarShell
 import net.prototux.aare.ui.car.DashCardHooks
 import net.prototux.aare.ui.car.QueueTrack
@@ -1054,7 +1056,8 @@ class CarRuntime(
     fun remember(title: String, text: String, icon: Bitmap?, actions: List<NoticeAction>, source: String? = null, open: (() -> Unit)? = null) {
         ui.history.add(0, CarNotice("h${++noticeSeq}", title, text, icon, actions, message = source != null, source = source, open = open))
         while (ui.history.size > HISTORY_MAX) ui.history.removeAt(ui.history.lastIndex)
-        if (!ui.panelOpen && (ui.screen as? CarScreen.App)?.appId != NOTIFICATIONS_ID) ui.unseen++
+        val seen = if (ui.panelOpen) ui.panelTab == PanelTab.NOTIFICATIONS else ui.screen == CarScreen.App(NOTIFICATIONS_ID)
+        if (!seen) ui.unseen++
     }
 
     /** The phone notification [source] was read or removed: drop its entries from the notification centre. */
@@ -1132,8 +1135,7 @@ class CarRuntime(
 
         override fun goHome() { ui.panelOpen = false; ui.secondaryAppId = null; ui.screen = CarScreen.Dashboard }
         override fun openLauncher() { ui.panelOpen = false; ui.secondaryAppId = null; ui.screen = CarScreen.Launcher }
-        // On the notifications' own page there is nothing more to show.
-        override fun togglePanel() { ui.panelOpen = !ui.panelOpen && ui.screen != CarScreen.App(NOTIFICATIONS_ID) }
+        override fun togglePanel() { if (ui.panelOpen) ui.panelOpen = false else ui.openPanel() }
         override fun assistant() { this@CarRuntime.assistant() }
         override fun mediaPlayPause() = media.playPause()
         override fun mediaNext() = media.next()
@@ -1491,7 +1493,7 @@ class CarRuntime(
                                 ui.editingLayout = true
                                 ui.screen = CarScreen.Dashboard
                             }
-                            CarAppKind.NOTIFICATIONS -> PanelPage(this, mod.background(MaterialTheme.colorScheme.background).fillMaxSize().padding(top = 16.dp))
+                            CarAppKind.NOTIFICATIONS -> NotificationsPage(ui, mod.background(MaterialTheme.colorScheme.background).fillMaxSize())
                             else -> shownConnection(app.id)?.let { CarAppScreen(it, this, mod) }
                         }
                     },

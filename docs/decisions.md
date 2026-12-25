@@ -2619,8 +2619,9 @@ car doesn't list. Only the first: should a car end the session over such a reque
 
 ## The panel behind the bell
 
-The bell opened the notifications as a page of their own, in place of the map. Now it brings up a panel from the bar (`ControlPanel`): the
-user's buttons, and the same notifications under them. The map goes on above it, and a launched navigation app keeps its picture, as
+The bell opened the notifications as a page of their own, in place of the map. Now it brings up a panel from the bar (`ControlPanel`) with
+two tabs: the user's buttons, and the same notifications. It opens at the notifications if there are new ones, which is what the bell's
+number says, else at the buttons; both tabs are of one height, so that nothing moves under the finger. The map goes on above it, and a launched navigation app keeps its picture, as
 nothing about it changes. The bell again, a tap beside the panel, its line, a swipe down on that or Back put it away; going to another
 screen does too. The Notifications app in the grid still is a page, with the same content.
 

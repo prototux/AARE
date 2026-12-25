@@ -80,7 +80,7 @@ class ButtonMockups {
     @Test fun frostMap() = shot("clear_frost") { Map() }
     @Test fun flowMessage() = shot { RenderTemplate(message(), Host, Modifier.fillMaxSize()) }
     @Test fun frostMessage() = shot("clear_frost") { RenderTemplate(message(), Host, Modifier.fillMaxSize()) }
-    @Test fun flowNotifications() = shot { NotificationsScreen(notified(), MinimizeMockups.Companion.Still, panelTiles(), Modifier.fillMaxSize()) { } }
+    @Test fun flowNotifications() = shot { NotificationsPage(notified(), Modifier.fillMaxSize()) }
 
     private fun shot(theme: String = "color_flow", accent: String? = null, content: @Composable () -> Unit) = paparazzi.snapshot {
         CarTheme(night = true, theme = CarThemes.byId(theme).withAccent(CarAccents.byId(accent))) {

@@ -188,6 +188,10 @@ class CarUiState {
     fun discardCleared() { cleared = emptyList(); order = emptyList() }
     /** The control panel is up: the user's buttons and the notifications, over the screen ([ControlPanel]). */
     var panelOpen by mutableStateOf(false)
+    /** Which of the two it shows. */
+    var panelTab by mutableStateOf(PanelTab.CONTROLS)
+    /** The panel comes up: with the notifications if there are new ones, which the bell counts, else with the buttons. */
+    fun openPanel() { panelTab = if (unseen > 0) PanelTab.NOTIFICATIONS else PanelTab.CONTROLS; panelOpen = true }
     /** Notifications not seen in the notification centre yet. */
     var unseen by mutableStateOf(0)
     /** The dashboard's wallpaper: a built-in name, or "custom" with [wallpaperImage]. */

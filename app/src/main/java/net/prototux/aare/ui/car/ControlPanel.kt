@@ -2,6 +2,7 @@ package net.prototux.aare.ui.car
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -10,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,21 +29,29 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +76,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -80,10 +94,15 @@ import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.onePane
 
 /*
- * The control panel behind the bell: buttons for the car, the phone, AARE and the home on top, the
- * notifications under them. Which buttons, and their order, is the user's choice. A new one is an
+ * The control panel behind the bell, with two tabs: buttons for the car, the phone, AARE and the home, and
+ * the notifications. Which buttons, and their order, is the user's choice. A new one is an
  * entry of PanelButton and what it does (host/PanelControls.kt).
  */
+
+/** The panel's tabs. */
+enum class PanelTab(@StringRes val label: Int, val icon: ImageVector) {
+    CONTROLS(R.string.panel_tab_controls, Icons.Rounded.Tune), NOTIFICATIONS(R.string.notif_title, Icons.Rounded.Notifications)
+}
 
 /** What a button of the panel is for. */
 enum class PanelGroup(@StringRes val label: Int) {
@@ -196,38 +215,104 @@ private fun bellAtEnd(ui: CarUiState): Boolean = if (ui.layout == CarLayout.TASK
 /** On a wide screen the panel doesn't take all of it. */
 private val PANEL_WIDTH = 720.dp
 
-/** [tiles] side by side, as many as fit [width]; [onEdit]'s pencil, unless it is null, after the last one. */
+/**
+ * The panel's two tabs and the one that is open: the user's buttons ([tiles]), or the notifications. Both are as
+ * high, so that nothing moves under the finger from one to the other. [onEdit] chooses the buttons; null: not now.
+ */
 @Composable
-internal fun PanelTiles(tiles: List<PanelTile>, width: Dp, onEdit: (() -> Unit)?, onTap: (PanelTile) -> Unit) {
-    val edit = onEdit?.let { PanelTile(EDIT, stringResource(R.string.panel_edit), Icons.Rounded.Edit, run = it) }
-    val perRow = (width / TILE_WIDTH).toInt().coerceIn(2, 6)
-    Column(verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-        (tiles + listOfNotNull(edit)).chunked(perRow).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-                row.forEach { tile ->
-                    Tile(tile, Modifier.weight(1f), plain = tile === edit) { if (tile === edit) tile.run() else onTap(tile) }
+internal fun PanelContent(ui: CarUiState, actions: CarActions, tiles: List<PanelTile>, modifier: Modifier, onEdit: (() -> Unit)?) {
+    val removed = rememberRemoved(ui)
+    // A home action's question.
+    val asked = remember { mutableStateOf<HomeButton?>(null) }
+    BoxWithConstraints(modifier) {
+        val perRow = ((maxWidth - SIDES * 2) / TILE_WIDTH).toInt().coerceIn(2, 6)
+        val rows = (tiles.size + perRow - 1) / perRow
+        val page = maxOf(tileHeight() * rows + TILE_GAP * (rows - 1), PAGE_HEIGHT) + PAGE_END
+        Column {
+            Row(Modifier.fillMaxWidth().padding(start = SIDES, end = SIDES - 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                PanelTabs(ui.panelTab, ui.unseen, Modifier.weight(1f)) { ui.panelTab = it }
+                Spacer(Modifier.width(8.dp))
+                // What there is to do with all of the tab. Its place stays, so that the tabs do too.
+                Box(Modifier.size(LocalCarDimens.current.touchTarget)) {
+                    when (ui.panelTab) {
+                        PanelTab.CONTROLS -> onEdit?.let { TabAction(Icons.Rounded.Edit, stringResource(R.string.panel_edit), it) }
+                        PanelTab.NOTIFICATIONS -> if (ui.history.isNotEmpty()) TabAction(Icons.Rounded.DeleteSweep, stringResource(R.string.notif_clear_all), removed::all)
+                    }
                 }
+            }
+            AnimatedContent(ui.panelTab, Modifier.fillMaxWidth().weight(1f, fill = false).height(page), transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }, label = "tab") { tab ->
+                when (tab) {
+                    PanelTab.CONTROLS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = SIDES, end = SIDES, bottom = PAGE_END)) {
+                        PanelTiles(tiles, perRow) { tile -> if (tile.asks != null) asked.value = tile.asks else tile.run() }
+                    }
+                    PanelTab.NOTIFICATIONS -> Notifications(ui, removed, Modifier.fillMaxSize())
+                }
+            }
+        }
+        ConfirmOverlay(asked, actions, Modifier.matchParentSize())
+    }
+}
+
+/** At least so much of a tab, or a few buttons would leave the notifications no room. */
+private val PAGE_HEIGHT = 300.dp
+private val PAGE_END = 16.dp
+
+/** [unseen] notifications are counted on their tab while the other one is open. */
+@Composable
+private fun PanelTabs(open: PanelTab, unseen: Int, modifier: Modifier, onOpen: (PanelTab) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier.height(LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.large).background(scheme.surfaceContainer).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        PanelTab.entries.forEach { tab ->
+            val here = tab == open
+            val (bg, fg) = if (here) buttonColors(solid = true, scheme.primaryContainer, scheme.onPrimaryContainer) else Color.Transparent to scheme.onSurfaceVariant
+            val shape = MaterialTheme.shapes.medium
+            Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(animateColorAsState(bg, tween(160), label = "tab").value)
+                .carClickable(shape) { onOpen(tab) }.semantics { role = Role.Tab; selected = here }.padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                ButtonIcon(tab.icon, null, tint = fg, modifier = Modifier.size(24.dp))
+                ButtonText(stringResource(tab.label), MaterialTheme.typography.titleSmall, fg, Modifier.weight(1f, fill = false))
+                if (tab == PanelTab.NOTIFICATIONS && !here && unseen > 0) Badge { Text(if (unseen > 9) stringResource(R.string.notif_unseen_overflow) else "$unseen") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabAction(icon: ImageVector, label: String, onClick: () -> Unit) =
+    Box(Modifier.fillMaxSize().clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
+        ButtonIcon(icon, label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(ICON))
+    }
+
+/** [tiles] side by side, [perRow] of them. */
+@Composable
+private fun PanelTiles(tiles: List<PanelTile>, perRow: Int, onTap: (PanelTile) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+        tiles.chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+                row.forEach { tile -> Tile(tile, Modifier.weight(1f)) { onTap(tile) } }
                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
-/** [plain]: no button of the user's, but the one that chooses them. */
 @Composable
-private fun Tile(tile: PanelTile, modifier: Modifier, plain: Boolean, onClick: () -> Unit) {
+private fun tileHeight(): Dp = LocalCarDimens.current.touchTarget * 1.42f
+
+@Composable
+private fun Tile(tile: PanelTile, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
     val lit = buttonColors(solid = true, scheme.primaryContainer, scheme.onPrimaryContainer)
     val (bg, fg) = when {
         tile.on == true -> lit
-        plain -> Color.Transparent to scheme.onSurfaceVariant
         else -> scheme.surfaceContainer to scheme.onSurface
     }
     val fill by animateColorAsState(bg, tween(160), label = "tile")
     val ink by animateColorAsState(fg, tween(160), label = "tile ink")
     Column(
-        modifier.height(LocalCarDimens.current.touchTarget * 1.42f).clip(shape).background(fill)
+        modifier.height(tileHeight()).clip(shape).background(fill)
             .carClickable(shape, enabled = !tile.busy, onClick = onClick)
             .semantics { tile.on?.let { toggleableState = ToggleableState(it) } }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -242,7 +327,6 @@ private fun Tile(tile: PanelTile, modifier: Modifier, plain: Boolean, onClick: (
     }
 }
 
-private const val EDIT = "edit"
 private val ICON = 28.dp
 private val TILE_GAP = 10.dp
 

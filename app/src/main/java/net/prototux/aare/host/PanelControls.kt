@@ -50,15 +50,15 @@ import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.carBatteryTemperature
 import net.prototux.aare.ui.car.HOME_BUTTON
-import net.prototux.aare.ui.car.NotificationsScreen
 import net.prototux.aare.ui.car.PanelButton
 import net.prototux.aare.ui.car.PanelButtonsEditor
+import net.prototux.aare.ui.car.PanelContent
 import net.prototux.aare.ui.car.PanelTile
 import net.prototux.aare.ui.car.panelChoice
 import net.prototux.aare.ui.car.panelOrder
 import net.prototux.aare.ui.theme.LocalCarDimens
 
-/** What is in the control panel, and on the notifications' own page: the buttons and the notifications, or the choice of the buttons. */
+/** What is in the control panel: its two tabs, or the choice of the buttons. */
 @Composable
 internal fun PanelPage(runtime: CarRuntime, modifier: Modifier) {
     val ui = runtime.ui
@@ -66,7 +66,7 @@ internal fun PanelPage(runtime: CarRuntime, modifier: Modifier) {
     var choosing by remember { mutableStateOf(false) }
     // A list to read and sort: not on the road.
     if (!choosing || ui.drivingRestricted) {
-        NotificationsScreen(ui, runtime.actions, panelTiles(runtime, controls), modifier, onEdit = if (ui.drivingRestricted) null else ({ choosing = true }))
+        PanelContent(ui, runtime.actions, panelTiles(runtime, controls), modifier, onEdit = if (ui.drivingRestricted) null else ({ choosing = true }))
         return
     }
     BackHandler { choosing = false }

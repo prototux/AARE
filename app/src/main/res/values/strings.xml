@@ -1465,7 +1465,8 @@
     <string name="setup_switch_visualizer_full_screen">Full-screen visualizer (while moving, needs Passenger mode)</string>
     <string name="panel_edit">Choose buttons</string>
     <string name="panel_buttons_title">Buttons behind the bell</string>
-    <string name="panel_buttons_hint">Over the notifications, in this order. Smart home buttons you add in AARE on the phone are here too.</string>
+    <string name="panel_tab_controls">Controls</string>
+    <string name="panel_buttons_hint">On the Controls tab, in this order. Smart home buttons you add in AARE on the phone are here too.</string>
     <string name="panel_group_car">Car</string>
     <string name="panel_group_phone">Phone</string>
     <string name="panel_warm_up">Warm up battery</string>

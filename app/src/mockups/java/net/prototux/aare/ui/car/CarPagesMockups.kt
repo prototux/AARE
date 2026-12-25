@@ -107,7 +107,9 @@ class CarPagesMockups(private val screen: String) {
     @Test fun phoneApp() = shot(page = "video", folded = ALL - "weather", app = { VideoApp(it) })
     @Test fun message() = shot { notices += message("sam", "Sam", "Running ten minutes late, can you order for me? A flat white, and one of those cinnamon rolls", 0) }
     @Test fun notifications() = shot(page = "notifications") { messages() }
-    @Test fun panel() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true }
+    @Test fun panel() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); unseen = 3; panelOpen = true }
+    @Test fun panelNotifications() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true; panelTab = PanelTab.NOTIFICATIONS }
+    @Test fun panelNoNotifications() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { panelOpen = true; panelTab = PanelTab.NOTIFICATIONS }
     @Test fun panelQuiet() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { panelOpen = true }
     @Test fun panelAuto() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true; theme = CarThemes.byId("android_auto").withAccent(CarAccents.byId(null)) }
     @Test fun panelFrost() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true; theme = CarThemes.byId("clear_frost").withAccent(CarAccents.byId(null)) }
@@ -136,9 +138,9 @@ class CarPagesMockups(private val screen: String) {
         paparazzi.snapshot {
             CompositionLocalProvider(LocalContext provides BarMockups.Charged(LocalContext.current, 64, false)) { CarTheme(night = true, theme = state.theme) {
                 val actions = MinimizeMockups.Companion.Still
-                CarShell(state, actions, appContent = { _, m -> if (app != null) app(m) else NotificationsScreen(state, actions, panelTiles(), m) { } },
+                CarShell(state, actions, appContent = { _, m -> if (app != null) app(m) else NotificationsPage(state, m) },
                     navMap = { _, m -> Town(true, m) }, appOnCard = { a, m -> if (a.isNavigation) Town(true, m) else VideoApp(m) },
-                    overlay = { m -> ControlPanel(state, m) { if (choosing) Choice(it) else NotificationsScreen(state, actions, panelTiles(), it) { } } })
+                    overlay = { m -> ControlPanel(state, m) { if (choosing) Choice(it) else PanelContent(state, actions, panelTiles(), it) { } } })
             } }
         }
     }

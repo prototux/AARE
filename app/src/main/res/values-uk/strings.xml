@@ -1034,7 +1034,8 @@
     <string name="calibration_car_verify">Торкніться зеленої цілі, щоб зберегти калібрування (%1$d с)</string>
     <string name="panel_edit">Вибрати кнопки</string>
     <string name="panel_buttons_title">Кнопки за дзвіночком</string>
-    <string name="panel_buttons_hint">Над сповіщеннями, у цьому порядку. Тут є й кнопки розумного дому, додані в AARE на телефоні.</string>
+    <string name="panel_tab_controls">Керування</string>
+    <string name="panel_buttons_hint">На вкладці «Керування», у цьому порядку. Тут є й кнопки розумного дому, додані в AARE на телефоні.</string>
     <string name="panel_group_car">Авто</string>
     <string name="panel_group_phone">Телефон</string>
     <string name="panel_warm_up">Прогріти батарею</string>

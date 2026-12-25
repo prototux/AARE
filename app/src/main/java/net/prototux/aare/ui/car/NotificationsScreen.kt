@@ -1,13 +1,12 @@
 package net.prototux.aare.ui.car
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,51 +50,67 @@ import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.buttonColors
 
-/**
- * The user's buttons ([tiles]) and under them the notification centre: the latest messages, newest first,
- * with their actions. A swipe takes one off the list, and no more. [onEdit] chooses the buttons.
- */
+/** The notifications as a page of their own, from the app grid or their card: their name and Clear all over them. */
 @Composable
-internal fun NotificationsScreen(ui: CarUiState, actions: CarActions, tiles: List<PanelTile>, modifier: Modifier, onEdit: (() -> Unit)?) {
-    LaunchedEffect(Unit) { ui.unseen = 0 }
-    // After Clear all or a swipe, what is gone can be brought back for a few seconds instead of asking first.
-    // How many times in a row: the seconds begin anew with each.
-    var undone by remember { mutableIntStateOf(0) }
-    val undo = undone > 0
-    LaunchedEffect(undone) { if (undone > 0) { delay(UNDO_MS); undone = 0; ui.discardCleared() } }
-    DisposableEffect(Unit) { onDispose { ui.discardCleared() } }
-    val restore = { ui.restoreHistory(); undone = 0 }
-    // A home action's question.
-    val asked = remember { mutableStateOf<HomeButton?>(null) }
-    BoxWithConstraints(modifier) {
-        val width = maxWidth - SIDES * 2
-        History(ui, onHide = { ui.hide(it); undone++ }, onClear = { ui.clearHistory(); undone++ }) {
-            PanelTiles(tiles, width, onEdit) { tile -> if (tile.asks != null) asked.value = tile.asks else tile.run() }
+internal fun NotificationsPage(ui: CarUiState, modifier: Modifier) {
+    val removed = rememberRemoved(ui)
+    Column(modifier) {
+        Row(Modifier.heightIn(min = 88.dp).padding(horizontal = SIDES), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.notif_title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            if (ui.history.isNotEmpty()) Pill(stringResource(R.string.notif_clear_all), selected = false, single = true, onClick = removed::all)
         }
-        // Not in the list's first line: a message further down may be the one swiped away.
-        if (undo) UndoButton(restore, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
-        ConfirmOverlay(asked, actions, Modifier.matchParentSize())
+        Notifications(ui, removed, Modifier.fillMaxWidth().weight(1f))
     }
 }
 
-private val SIDES = 24.dp
+/** What was taken off the list, all of it or one by one, for as long as it can be brought back. */
+@Stable
+internal class Removed(private val ui: CarUiState) {
+    /** How many times in a row: the seconds begin anew with each. */
+    var times by mutableIntStateOf(0)
+        private set
+    fun all() { ui.clearHistory(); times++ }
+    fun one(notice: CarNotice) { ui.hide(notice); times++ }
+    fun bringBack() { ui.restoreHistory(); times = 0 }
+    fun letGo() { ui.discardCleared(); times = 0 }
+}
+
+/** After Clear all or a swipe, what is gone can be brought back for a few seconds instead of asking first. */
+@Composable
+internal fun rememberRemoved(ui: CarUiState): Removed {
+    val removed = remember(ui) { Removed(ui) }
+    LaunchedEffect(removed.times) { if (removed.times > 0) { delay(UNDO_MS); removed.letGo() } }
+    DisposableEffect(removed) { onDispose { removed.letGo() } }
+    return removed
+}
+
+/**
+ * The notification centre: the latest messages, newest first, with their actions. They count as seen
+ * once they are here. A swipe takes one off the list, and no more.
+ */
+@Composable
+internal fun Notifications(ui: CarUiState, removed: Removed, modifier: Modifier) {
+    LaunchedEffect(Unit) { ui.unseen = 0 }
+    Box(modifier) {
+        if (ui.history.isEmpty()) Text(stringResource(R.string.notif_empty), Modifier.align(Alignment.Center).padding(SIDES),
+            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        History(ui, removed::one)
+        // Not in the list's first line: a message further down may be the one swiped away.
+        if (removed.times > 0) UndoButton(removed::bringBack, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+    }
+}
+
+/** On both sides of what is in the panel and on the page. */
+internal val SIDES = 24.dp
 
 @Composable
-private fun History(ui: CarUiState, onHide: (CarNotice) -> Unit, onClear: () -> Unit, buttons: @Composable () -> Unit) {
+private fun History(ui: CarUiState, onHide: (CarNotice) -> Unit) {
     val driving = ui.drivingRestricted
     LazyColumn(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = SIDES, end = SIDES, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(key = "buttons") { buttons() }
-        item(key = "title") {
-            Row(Modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(if (ui.history.isEmpty()) R.string.notif_empty else R.string.notif_title), modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge, color = if (ui.history.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                if (ui.history.isNotEmpty()) Pill(stringResource(R.string.notif_clear_all), selected = false, single = true, onClick = onClear)
-            }
-        }
         items(ui.history, key = { it.key }) { n ->
             Row(Modifier.animateItem().fillMaxWidth().swipesOff { onHide(n) }.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
                 .carClickable(MaterialTheme.shapes.medium, onClick = n.open?.let { open -> { ui.panelOpen = false; open() } }).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
