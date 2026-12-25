@@ -21,7 +21,7 @@ interface LaunchHelper {
     fun edgeMargin(px: Int)
     /** Whether the app had left its display, and was opened there again. */
     fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean
-    fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
+    fun touch(downTime: Long, eventTime: Long, action: Int, fingers: List<Finger>)
     fun key(eventTime: Long, action: Int, keyCode: Int)
     fun view(uri: String, pkg: String): Boolean
     /** Gives up a [connect] that waits, which returns false now, as those after it do. A bound helper stays. Does not block. */
@@ -126,8 +126,8 @@ internal class LaunchSession(
         if (LaunchEffect.DestinationLost in send(LaunchEvent.ViewResult(opened))) onDestinationLost()
     }
 
-    fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
-        input(HelperCall.Touch(downTime, eventTime, action, x, y, pointerId))
+    fun touch(downTime: Long, eventTime: Long, action: Int, fingers: List<Finger>) {
+        input(HelperCall.Touch(downTime, eventTime, action, fingers))
     }
 
     fun key(eventTime: Long, action: Int, keyCode: Int) {
@@ -198,7 +198,7 @@ internal class LaunchSession(
     private fun next() {
         val call = synchronized(lock) { waiting.first().also { waiting = waiting.drop(1) } }
         when (call) {
-            is HelperCall.Touch -> helper.touch(call.downTime, call.eventTime, call.action, call.x, call.y, call.pointerId)
+            is HelperCall.Touch -> helper.touch(call.downTime, call.eventTime, call.action, call.fingers)
             is HelperCall.Key -> helper.key(call.eventTime, call.action, call.keyCode)
             is HelperCall.Step -> call.run()
         }

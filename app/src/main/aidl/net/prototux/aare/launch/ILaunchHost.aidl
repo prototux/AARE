@@ -25,9 +25,6 @@ interface ILaunchHost {
      */
     boolean resize(in Surface surface, int width, int height, int dpi) = 2;
 
-    /** Inject a touch (MotionEvent) at car-screen coordinates into the launched app's display. */
-    void touch(long downTime, long eventTime, int action, float x, float y, int pointerId) = 3;
-
     /** Inject a key (e.g. Back) into the launched app's display. */
     void key(long eventTime, int action, int keyCode) = 4;
 
@@ -84,6 +81,13 @@ interface ILaunchHost {
      * of its own. For the display [start] creates next, and the current one. Default: 0, none.
      */
     void edgeMargin(int px) = 19;
+
+    /**
+     * Inject a touch (MotionEvent) into the launched app's display: [action] with the index of the
+     * finger it is about, and every finger down with its id, [xs] and [ys] on the display. (3 was
+     * one finger's touch.)
+     */
+    void touch(long downTime, long eventTime, int action, in int[] ids, in float[] xs, in float[] ys) = 20;
 
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;

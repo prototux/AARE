@@ -251,11 +251,15 @@ class HeadUnit(
     // ------------------------------------------------------------------ input
 
     /** A touch in video coordinates; [action] is a PointerAction. */
-    fun touch(action: PointerAction, x: Int, y: Int) {
+    fun touch(action: PointerAction, x: Int, y: Int) = touch(action, 0, listOf(x to y))
+
+    /** All the [fingers] on the screen now; [action] is about the one at [index]. */
+    fun touch(action: PointerAction, index: Int, fingers: List<Pair<Int, Int>>) {
         if (!tlsUp) return
         send(chInput, InputMsg.INPUT_REPORT, InputReport.newBuilder().setTimestamp(System.nanoTime() / 1000)
-            .setTouchEvent(TouchEvent.newBuilder().setAction(action).setActionIndex(0)
-                .addPointerData(TouchEvent.Pointer.newBuilder().setX(x.coerceAtLeast(0)).setY(y.coerceAtLeast(0)).setPointerId(0)))
+            .setTouchEvent(TouchEvent.newBuilder().setAction(action).setActionIndex(index).addAllPointerData(fingers.mapIndexed { id, (x, y) ->
+                TouchEvent.Pointer.newBuilder().setX(x.coerceAtLeast(0)).setY(y.coerceAtLeast(0)).setPointerId(id).build()
+            }))
             .build())
     }
 

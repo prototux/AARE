@@ -75,7 +75,7 @@ class LaunchSessionTest {
         override fun keyboardInCar(inCar: Boolean) = note("keyboardInCar $inCar")
         override fun edgeMargin(px: Int) = note("edgeMargin $px")
         override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean { note("resize ${width}x$height"); return leftDisplay }
-        override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) = note("touch $action@$eventTime")
+        override fun touch(downTime: Long, eventTime: Long, action: Int, fingers: List<Finger>) = note("touch $action@$eventTime")
         override fun key(eventTime: Long, action: Int, keyCode: Int) = note("key $action")
         override fun view(uri: String, pkg: String): Boolean { note("view $uri"); return connected }
         override fun abandonConnect() {
@@ -129,8 +129,8 @@ class LaunchSessionTest {
         }
 
         fun tap(at: Long) {
-            session.touch(at, at, MotionEvent.ACTION_DOWN, 1f, 1f, 0)
-            session.touch(at, at + 1, MotionEvent.ACTION_UP, 1f, 1f, 0)
+            session.touch(at, at, MotionEvent.ACTION_DOWN, listOf(Finger(0, 1f, 1f)))
+            session.touch(at, at + 1, MotionEvent.ACTION_UP, listOf(Finger(0, 1f, 1f)))
         }
     }
 
@@ -263,11 +263,11 @@ class LaunchSessionTest {
         queue.run()
         calls.clear()
         a.session.keyboardInCar(true)
-        a.session.touch(100, 100, MotionEvent.ACTION_DOWN, 0f, 0f, 0)
-        for (t in 101L..105L) a.session.touch(100, t, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
+        a.session.touch(100, 100, MotionEvent.ACTION_DOWN, listOf(Finger(0, 0f, 0f)))
+        for (t in 101L..105L) a.session.touch(100, t, MotionEvent.ACTION_MOVE, listOf(Finger(0, 0f, 0f)))
         a.session.key(106, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
-        a.session.touch(100, 107, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
-        a.session.touch(100, 108, MotionEvent.ACTION_UP, 0f, 0f, 0)
+        a.session.touch(100, 107, MotionEvent.ACTION_MOVE, listOf(Finger(0, 0f, 0f)))
+        a.session.touch(100, 108, MotionEvent.ACTION_UP, listOf(Finger(0, 0f, 0f)))
         queue.run()
         assertEquals(
             listOf("a keyboardInCar true", "a touch 0@100", "a touch 2@105", "a key 0", "a touch 2@107", "a touch 1@108"),
@@ -280,7 +280,7 @@ class LaunchSessionTest {
         val a = Screen("a")
         a.show()
         calls.clear()
-        for (t in 101L..103L) a.session.touch(100, t, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
+        for (t in 101L..103L) a.session.touch(100, t, MotionEvent.ACTION_MOVE, listOf(Finger(0, 0f, 0f)))
         assertEquals(listOf("a touch 2@101", "a touch 2@102", "a touch 2@103"), calls)
     }
 

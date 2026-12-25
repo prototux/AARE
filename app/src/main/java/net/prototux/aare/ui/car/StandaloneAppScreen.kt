@@ -6,12 +6,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -33,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,6 +47,7 @@ import net.prototux.aare.R
 import net.prototux.aare.host.Assistants
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.launch.Fingers
 import net.prototux.aare.launch.LaunchEffect
 import net.prototux.aare.launch.LaunchEvent
 import net.prototux.aare.launch.LaunchFailure
@@ -429,24 +428,17 @@ internal fun LaunchedAppSurface(
         },
         modifier = held.over(modifier, LocalPictureReach.current),
     )
-    // Forward the car's touches to the launched app's display (single pointer for now).
-    if (enlarged == null) Box(modifier.pointerInput(packageName) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val t0 = down.uptimeMillis
-            session.touch(t0, t0, MotionEvent.ACTION_DOWN, down.position.x, down.position.y, 0)
-            down.consume()
-            while (true) {
-                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                if (change.pressed) {
-                    session.touch(t0, change.uptimeMillis, MotionEvent.ACTION_MOVE, change.position.x, change.position.y, 0)
-                } else {
-                    session.touch(t0, change.uptimeMillis, MotionEvent.ACTION_UP, change.position.x, change.position.y, 0)
-                    change.consume()
-                    break
+    // The car's touches go to the launched app's display, all the fingers: a map is zoomed with two.
+    if (enlarged == null) Box(modifier.pointerInput(session) {
+        val fingers = Fingers(session::touch)
+        try {
+            awaitPointerEventScope {
+                while (true) {
+                    val changes = awaitPointerEvent().changes
+                    val reports = changes.map { Fingers.Report(it.id.value, it.position.x, it.position.y, it.pressed, it.changedToDownIgnoreConsumed()) }
+                    if (fingers.take(changes.first().uptimeMillis, reports)) changes.forEach { it.consume() }
                 }
-                change.consume()
             }
-        }
+        } finally { fingers.cancel(SystemClock.uptimeMillis()) }
     })
 }

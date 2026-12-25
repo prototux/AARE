@@ -29,13 +29,30 @@ class HelperInputTest {
         assertFalse(HelperInput.key(-1, 4, max))
     }
 
+    private fun touch(action: Int, vararg at: Pair<Float, Float>, ids: IntArray = IntArray(at.size) { it }) =
+        HelperInput.touch(action, ids, FloatArray(at.size) { at[it].first }, FloatArray(at.size) { at[it].second })
+
     @Test fun touches() {
-        for (action in 0..3) assertTrue(HelperInput.touch(action, 10f, 20f))
-        assertTrue(HelperInput.touch(2, -5f, 5000f)) // out of the view: kept on the display, below
-        assertFalse(HelperInput.touch(5, 10f, 20f)) // a second finger: AARE sends one
-        assertFalse(HelperInput.touch(-1, 10f, 20f))
-        assertFalse(HelperInput.touch(0, Float.NaN, 20f))
-        assertFalse(HelperInput.touch(0, 10f, Float.POSITIVE_INFINITY))
+        for (action in 0..3) assertTrue(touch(action, 10f to 20f))
+        assertTrue(touch(2, -5f to 5000f)) // out of the view: kept on the display, below
+        assertFalse(touch(5, 10f to 20f)) // another finger, but there is only one
+        assertFalse(touch(-1, 10f to 20f))
+        assertFalse(touch(0, Float.NaN to 20f))
+        assertFalse(touch(0, 10f to Float.POSITIVE_INFINITY))
+        assertFalse(touch(2))
+    }
+
+    @Test fun touchesOfSeveralFingers() {
+        val two = arrayOf(10f to 20f, 30f to 40f)
+        for (action in listOf(2, 3, 5, 6, 5 or (1 shl 8), 6 or (1 shl 8))) assertTrue("$action", touch(action, *two))
+        assertFalse(touch(0, *two)) // the first finger's down has no other in it
+        assertFalse(touch(5 or (2 shl 8), *two)) // about a third one
+        assertFalse(touch(2 or (1 shl 8), *two))
+        assertFalse(touch(2, *two, ids = intArrayOf(3, 3)))
+        assertFalse(touch(2, *two, ids = intArrayOf(0, 32)))
+        assertFalse(touch(2, 10f to 20f, 30f to Float.NaN))
+        assertFalse(HelperInput.touch(2, intArrayOf(0, 1), floatArrayOf(1f), floatArrayOf(1f, 2f)))
+        assertFalse(touch(2, *Array(11) { 1f to 1f }))
     }
 
     @Test fun touchesStayOnTheDisplay() {

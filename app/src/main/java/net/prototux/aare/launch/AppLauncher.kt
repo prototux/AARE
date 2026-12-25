@@ -110,8 +110,9 @@ class AppLauncher(private val context: Context, private val key: String, private
     override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean =
         runCatching { host?.resize(surface, width, height, dpi) == true }.onFailure { Log.w(TAG, "resize", it) }.getOrDefault(false)
 
-    override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
-        runCatching { host?.touch(downTime, eventTime, action, x, y, pointerId) }
+    override fun touch(downTime: Long, eventTime: Long, action: Int, fingers: List<Finger>) {
+        val n = fingers.size
+        runCatching { host?.touch(downTime, eventTime, action, IntArray(n) { fingers[it].id }, FloatArray(n) { fingers[it].x }, FloatArray(n) { fingers[it].y }) }
     }
     override fun key(eventTime: Long, action: Int, keyCode: Int) { runCatching { host?.key(eventTime, action, keyCode) } }
 

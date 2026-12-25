@@ -1023,6 +1023,8 @@ class CarSession(
     @Volatile private var logNextKeyFrame = false
     private var videoReports = 0
     @Volatile private var touches = 0
+    /** The car's screen tells of more than one finger, as a pinch needs. */
+    private var severalFingers = false
 
     /** Verbose log: how the car takes the video, more often right after it gave its screen. Main thread. */
     private val videoReport = object : Runnable {
@@ -1118,6 +1120,7 @@ class CarSession(
                 calibration.onTouchFromReader(report.touchEvent)
             } else if (report.hasTouchEvent()) {
                 if (touches++ == 0) net.prototux.aare.SessionAapLog.i("first touch from the car")
+                if (!severalFingers && report.touchEvent.pointerDataCount > 1) { severalFingers = true; net.prototux.aare.SessionAapLog.i("first touch with ${report.touchEvent.pointerDataCount} fingers from the car") }
                 val ev = touch?.map(report.touchEvent) ?: return
                 display?.dispatchTouch(ev)
             }

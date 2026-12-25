@@ -222,16 +222,16 @@ class LaunchHostService : ILaunchHost.Stub {
         return (atm.javaClass.getMethod("getAllRootTaskInfos").invoke(atm) as List<*>).filterNotNull()
     }
 
-    override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
+    override fun touch(downTime: Long, eventTime: Long, action: Int, ids: IntArray?, xs: FloatArray?, ys: FloatArray?) {
         // No display of ours: an event without one would reach the phone's own screen.
         val target = displayId.takeIf { display != null && it >= 0 } ?: return dropped("touch")
-        if (!HelperInput.touch(action, x, y)) { Log.w(TAG, "refused touch $action at $x,$y"); return }
-        // A finger, as the phone's own screen reports one: Compose apps ignore a tap of unknown tool type.
-        val props = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
-        val coords = MotionEvent.PointerCoords().apply {
-            this.x = HelperInput.onDisplay(x, width); this.y = HelperInput.onDisplay(y, height); pressure = 1f; size = 1f
+        if (ids == null || xs == null || ys == null || !HelperInput.touch(action, ids, xs, ys)) { Log.w(TAG, "refused touch $action of ${ids?.size} fingers"); return }
+        // Fingers, as the phone's own screen reports them: Compose apps ignore a tap of unknown tool type.
+        val props = Array(ids.size) { i -> MotionEvent.PointerProperties().apply { id = ids[i]; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = Array(ids.size) { i ->
+            MotionEvent.PointerCoords().apply { x = HelperInput.onDisplay(xs[i], width); y = HelperInput.onDisplay(ys[i], height); pressure = 1f; size = 1f }
         }
-        val ev = MotionEvent.obtain(downTime, eventTime, action, 1, arrayOf(props), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, SOURCE_TOUCHSCREEN, 0)
+        val ev = MotionEvent.obtain(downTime, eventTime, action, ids.size, props, coords, 0, 0, 1f, 1f, 0, 0, SOURCE_TOUCHSCREEN, 0)
         if (setDisplayId(ev, target)) inject(ev) else dropped("touch, as it can't be sent to display $target")
         ev.recycle()
     }

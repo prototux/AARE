@@ -78,7 +78,8 @@ private const val USAGE = """AARE desktop head unit: a car screen on your deskto
   --no-sound             don't play the phone's sound here (the log still says how much a driver would hear)
   --headless DIR         no window: save a PNG of the screen to DIR every few seconds (for tests)
   --script "EV@S ..."    scripted input, seconds after connecting ("-": from standard input, an EV per line, at once):
-                         tap:X,Y  swipe:X1,Y1,X2,Y2  key:CODE  rotate:N
+                         tap:X,Y  swipe:X1,Y1,X2,Y2  pinch:X,Y,FROM,TO (two fingers, FROM pixels apart to TO)
+                         key:CODE  rotate:N
                          dpad:up|down|left|right|center  reverse:SECS  night  day  park  drive
                          film:SECS (headless: every frame as film-MS.jpg, by the script's clock)
                          test events: bye  longkey:CODE  plaintext  unknown-channel  unknown-control
@@ -480,6 +481,15 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                 unit.touch(PointerAction.ACTION_DOWN, x1, y1)
                 for (i in 1..15) { Thread.sleep(20); unit.touch(PointerAction.ACTION_MOVED, x1 + (x2 - x1) * i / 15, y1 + (y2 - y1) * i / 15) }
                 unit.touch(PointerAction.ACTION_UP, x2, y2)
+            }
+            // pinch:x,y,from,to: two fingers side by side around a point, that far apart at first and at last, over 500 ms
+            what.startsWith("pinch:") -> what.removePrefix("pinch:").split(',').map { it.toInt() }.let { (x, y, from, to) ->
+                fun apart(d: Int) = listOf(x - d / 2 to y, x + d / 2 to y)
+                unit.touch(PointerAction.ACTION_DOWN, 0, apart(from).take(1))
+                unit.touch(PointerAction.ACTION_POINTER_DOWN, 1, apart(from))
+                for (i in 1..25) { Thread.sleep(20); unit.touch(PointerAction.ACTION_MOVED, 0, apart(from + (to - from) * i / 25)) }
+                unit.touch(PointerAction.ACTION_POINTER_UP, 1, apart(to))
+                unit.touch(PointerAction.ACTION_UP, 0, apart(to).take(1))
             }
             what.startsWith("key:") -> unit.pressKey(what.removePrefix("key:").toInt())
             what.startsWith("rotate:") -> unit.rotate(what.removePrefix("rotate:").toInt())

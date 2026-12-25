@@ -1681,7 +1681,7 @@ unchanged.
 - **No input without a display.** The launcher dropped nothing: a touch or key with no virtual
   display went to the phone's own screen. It is now dropped, logged once until the next display.
 - **Only what AARE sends** (`privileged/HelperInput`, tested): installed packages of the usual name
-  form for start, the assistant and view; real key codes; one finger's down, move, up or cancel,
+  form for start, the assistant and view; real key codes; up to ten fingers' down, move, up or cancel,
   kept on the display (a drag leaving the car's view goes on along its edge); for the audio policy,
   only the media and guidance usages (`CaptureMethods`), never a call's; PCM of 8 to 192 kHz, mono or
   stereo.
@@ -2623,3 +2623,10 @@ the driving restrictions. Choosing isn't possible while they apply.
 
 What Android Auto gives no message for can't be a button: climate, locks, one pedal drive. A car would have to offer the car control
 service, and the F-150 Lightning doesn't.
+
+## A launched app gets every finger
+
+A launched app got the first finger only, so a map in it could be zoomed with its buttons and not with two fingers. `Fingers` now turns what
+the car reports into Android's touch events with all fingers in each, and the helper gets them as they are (`ILaunchHost.touch`): a finger's
+id stays its own while it is down, and what isn't a valid sequence is dropped in `HelperInput`, since the helper runs with the shell's
+rights. Whether a car reports a second finger at all is up to the car: the connection log says so once, with the first touch of several.

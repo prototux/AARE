@@ -13,15 +13,29 @@ object HelperInput {
     /** Whether [name] has the form of an Android package name (whether it is installed is the helper's to ask). */
     fun packageName(name: String?): Boolean = name != null && PACKAGE_NAME.matches(name)
 
-    // KeyEvent.ACTION_DOWN, ACTION_UP; MotionEvent.ACTION_DOWN, ACTION_UP, ACTION_MOVE, ACTION_CANCEL
+    // KeyEvent.ACTION_DOWN, ACTION_UP
     private val KEY_ACTIONS = setOf(0, 1)
-    private val TOUCH_ACTIONS = setOf(0, 1, 2, 3)
+    private const val MAX_FINGERS = 10
 
     /** A key press or release of a real key: 1 (KEYCODE_UNKNOWN is 0) up to [maxKeyCode] (KeyEvent.getMaxKeyCode). */
     fun key(action: Int, keyCode: Int, maxKeyCode: Int): Boolean = action in KEY_ACTIONS && keyCode in 1..maxKeyCode
 
-    /** One finger's down, move, up or cancel, at finite coordinates. */
-    fun touch(action: Int, x: Float, y: Float): Boolean = action in TOUCH_ACTIONS && x.isFinite() && y.isFinite()
+    /**
+     * A touch of up to [MAX_FINGERS] fingers, each with an id of its own and finite coordinates: the only one's down
+     * or up, one of several's (its index is in the action, as in a MotionEvent's), or all of theirs moved or cancelled.
+     */
+    fun touch(action: Int, ids: IntArray, xs: FloatArray, ys: FloatArray): Boolean {
+        val n = ids.size
+        if (n !in 1..MAX_FINGERS || xs.size != n || ys.size != n) return false
+        if (ids.any { it !in 0..31 } || ids.toSet().size != n || !(xs + ys).all { it.isFinite() }) return false
+        val index = action ushr 8
+        return when (action and 0xff) {
+            0, 1 -> n == 1 && index == 0 // MotionEvent.ACTION_DOWN, ACTION_UP
+            2, 3 -> index == 0 // ACTION_MOVE, ACTION_CANCEL
+            5, 6 -> n > 1 && index < n // ACTION_POINTER_DOWN, ACTION_POINTER_UP
+            else -> false
+        }
+    }
 
     /** A margin along a display's edges: from none to 200 pixels, which leaves an app room on any car's screen. */
     fun edgeMargin(px: Int): Boolean = px in 0..200
