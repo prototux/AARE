@@ -2266,11 +2266,23 @@ there are more.
     8 to 9 ms of the GPU per frame, and 4 of 100 frames were late. Painted at a quarter of the size, and only
     when it has moved (`FlowPainter`), the GPU takes 2 to 3 ms, moving or not, and 0.1 of 100 are late at most
     (Pixel 9 Pro XL, release build, Waze moving, the phone's screen on at 120 Hz).
-  - **The colors move 30 times a second**, the rest of the screen up to 60 (`FlowPace`). A step is less than a pixel, but all of the
-    screen lies on them and was drawn, encoded and sent 60 times a second for it. In turns with a map's 30 pictures it would
-    still be 60, so they move in the frames those are drawn in. On the same phone AARE, the system's compositor and the encoder
-    together took 75 % of a core before and 62 % with it, and as each frame gets more of the data, the picture is 1.6 dB
-    closer to what the phone drew.
+  - **The colors move 30 times a second at most**, the rest of the screen up to 60 (`FlowPace`). A step is less than a pixel, but all of the
+    screen lies on them and is drawn, encoded and sent again for it. So where an app's map or film is on the screen they move in the very
+    frames that is drawn in (`AppPictures.watchers`), and have none of their own.
+  - **Left alone they come to rest.** Where nothing else moves, on the app list or with Google Maps on a car that stands, they were all
+    the work there was. Now they have frames of their own for 20 seconds after a touch or a key only, slow down over two seconds, and get
+    going as gently with the next one. In three recorded drives the screen had been left alone for longer than that 62 to 85 % of the time. On a phone that Android slows down
+    for its heat (thermal status "moderate" and up) they rest at once, also over a map.
+    AARE, the system's compositor, the encoder and the map app together, of one core, left alone on a Pixel 9 Pro XL with its screen off:
+
+    | On the screen | before | now | frames a second to the car |
+    | --- | --- | --- | --- |
+    | the app list, Waze behind it | 151 % | 78 % | 40, now 3 |
+    | Google Maps, standing | 122 % | 75 % | 31, now 10 |
+    | Waze, standing | 141 % | 120 % | 33, now 22 |
+
+    They don't rest while a finger moves a map or a list: that had its 60 frames, none late, with them moving or not.
+    Alone they went 40 times a second by mistake: at 120 Hz three beats of the phone's screen are exactly the 25 ms that were taken for enough.
   - **Its buttons are its own** (`ButtonLook`): solid white with deep indigo letters
     (an accent has the deep tone of its mix), or bare, white on the colors. Solid is what stands by itself or is
     chosen: play, the microphone, the app grid, the app that is open, a page's one action, the picked one of several;

@@ -64,8 +64,10 @@ internal class CarFrameClock(private val phone: MonotonicFrameClock, private val
 
 /** The pictures of launched apps in the UI. Main thread. */
 internal object AppPictures {
-    /** The time of the UI's frame that last had a new one (nanoseconds). */
-    var drawnAt = 0L
+    /** Told in the very frame of the UI in which one is drawn, with its time (nanoseconds): what moves by itself moves along then. */
+    val watchers = mutableSetOf<(Long) -> Unit>()
+
+    fun drawn(at: Long) = watchers.toList().forEach { it(at) }
 }
 
 /**

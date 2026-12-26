@@ -147,7 +147,8 @@ import net.prototux.aare.ui.theme.SegmentFont
 import net.prototux.aare.ui.theme.appIconFilter
 import net.prototux.aare.ui.theme.glassLook
 import net.prototux.aare.ui.theme.onePane
-import net.prototux.aare.ui.theme.rememberFlowTime
+import net.prototux.aare.ui.theme.rememberFlowMotion
+import net.prototux.aare.ui.theme.stirs
 
 /**
  * Root of the car screen: a rail on the driver's side and the content area.
@@ -170,9 +171,9 @@ fun CarShell(
 ) {
     val origin = remember { mutableStateOf(Offset.Zero) }
     // Nothing moves by itself while driving, a theme's colors neither.
-    val time = rememberFlowTime(moving = !state.drivingRestricted && state.onCarScreen)
-    CompositionLocalProvider(LocalFlowTime provides time, LocalFlowOrigin provides origin) {
-        LayoutShell(state, actions, appContent, navMap, appOnCard, overlay, modifier.onGloballyPositioned { origin.value = it.positionInRoot() })
+    val motion = rememberFlowMotion(moving = !state.drivingRestricted && state.onCarScreen)
+    CompositionLocalProvider(LocalFlowTime provides motion.time, LocalFlowOrigin provides origin) {
+        LayoutShell(state, actions, appContent, navMap, appOnCard, overlay, modifier.stirs(motion).onGloballyPositioned { origin.value = it.positionInRoot() })
     }
 }
 

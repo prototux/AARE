@@ -398,7 +398,7 @@ internal fun LaunchedAppSurface(
     val scope = rememberCoroutineScope()
     val held = remember(model) { HeldPicture(scope) }
     val changed = remember { Channel<AppPictureView>(Channel.CONFLATED) }
-    LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw(); AppPictures.drawnAt = it } }
+    LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw(); AppPictures.drawn(it) } }
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             AppPictureView(ctx).apply {

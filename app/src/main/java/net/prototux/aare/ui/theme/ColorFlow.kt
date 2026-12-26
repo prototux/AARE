@@ -3,10 +3,12 @@ package net.prototux.aare.ui.theme
 import android.animation.ValueAnimator
 import android.graphics.RuntimeShader
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -31,11 +33,16 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 import net.prototux.aare.video.AppPictures
 import net.prototux.aare.video.CAR_FPS
 
@@ -120,43 +127,115 @@ val LocalFlowTime = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf
  */
 val LocalFlowOrigin = staticCompositionLocalOf<State<Offset>> { mutableStateOf(Offset.Zero) }
 
+/** The time for [LocalFlowTime] in seconds, and what it goes by; take it from [rememberFlowMotion]. */
+@Stable
+class FlowMotion internal constructor() {
+    internal val seconds = mutableFloatStateOf(0f)
+    internal val pace = FlowPace(System.nanoTime())
+    val time: State<Float> get() = seconds
+
+    internal fun go(by: Float) { if (by > 0f) seconds.floatValue += by }
+}
+
 /**
- * The time for [LocalFlowTime] in seconds, going on while [moving], in a theme with such colors. A blob takes
- * the better part of a minute from the bottom to the top, a pixel at a time ([FlowPace]).
+ * The colors' way, going on while [moving], in a theme with such colors. A blob takes the better part
+ * of a minute from the bottom to the top, a pixel at a time ([FlowPace]).
  */
 @Composable
-fun rememberFlowTime(moving: Boolean): State<Float> {
-    val time = remember { mutableFloatStateOf(0f) }
+fun rememberFlowMotion(moving: Boolean): FlowMotion {
+    val motion = remember { FlowMotion() }
+    val power = LocalContext.current.getSystemService(PowerManager::class.java)
     // Not on a phone with animations turned off either.
     val runs = moving && glassLook()?.flow != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
     LaunchedEffect(runs) {
         if (!runs) return@LaunchedEffect
-        val pace = FlowPace(withFrameNanos { it })
-        while (true) {
-            // By the frame's own time, so that a late one doesn't make them jerk; after a pause they go on from where they were.
-            withFrameNanos { time.floatValue += (pace.step(it, AppPictures.drawnAt) / 1e9f).coerceIn(0f, 0.1f) }
+        val pace = motion.pace
+        pace.touched(System.nanoTime())
+        val watcher = { at: Long -> motion.go(pace.picture(at)) }
+        val heat: AutoCloseable? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && power != null) Heat(power) { pace.hot = it } else null
+        AppPictures.watchers += watcher
+        try {
+            while (true) if (pace.runs(System.nanoTime())) withFrameNanos { motion.go(pace.frame(it)) } else delay(200)
+        } finally {
+            AppPictures.watchers -= watcher
+            heat?.close()
         }
     }
-    return time
+    return motion
+}
+
+/** The colors move for a while after each touch and key in here. */
+fun Modifier.stirs(motion: FlowMotion): Modifier = onPreviewKeyEvent { motion.pace.touched(System.nanoTime()); false }.pointerInput(motion) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial)
+            motion.pace.touched(System.nanoTime())
+        }
+    }
+}
+
+/** Tells [onChange], now and then, whether the phone is so hot that Android slows it down for it; never, where Android refuses to say (it throws then). */
+@RequiresApi(Build.VERSION_CODES.Q)
+private class Heat(private val power: PowerManager, private val onChange: (Boolean) -> Unit) : PowerManager.OnThermalStatusChangedListener, AutoCloseable {
+    init {
+        runCatching {
+            onThermalStatusChanged(power.currentThermalStatus)
+            power.addThermalStatusListener(this)
+        }
+    }
+
+    override fun onThermalStatusChanged(status: Int) = onChange(status >= PowerManager.THERMAL_STATUS_MODERATE)
+    override fun close() { runCatching { power.removeThermalStatusListener(this) } }
 }
 
 /**
- * When the colors move on: 30 times a second, not in each of the car's 60 frames. They go less than a pixel at a
- * time, but all that lies on them is drawn and sent again with them, the whole screen. An app's map comes about
- * as often, so they move in the same frames as its pictures: in turns the two would make it 60 again.
+ * When the colors move on, and how far. They go less than a pixel at a time, but all that lies on them is drawn
+ * and sent again with them, the whole screen. So they do it 30 times a second at most, and
+ *  - in the frames in which an app's map or film is drawn, where that comes at all ([picture]): it costs little there;
+ *  - in frames of their own ([frame]) only for [AWAKE] after a touch. Then nobody is looking, and they come to rest;
+ *  - on a [hot] phone not at all.
+ * They slow down to a stop and get going again just as gently. Times are in nanoseconds, distances in seconds.
  */
 internal class FlowPace(private var last: Long) {
-    /** How long to move on by in the frame of time [at], 0 for not in this one. An app's picture was last drawn in that of [pictureAt]. */
-    fun step(at: Long, pictureAt: Long): Long {
-        val since = at - last
-        val turns = at - pictureAt in FRAME / 2..FRAME * 3 / 2
-        if (since < FRAME * 3 / 2 || turns && since < FRAME * 5 / 2) return 0
-        last = at
-        return since
+    var hot = false
+    private var touchedAt = last
+    private var pictureAt = last - LIVELY
+    /** From 0, at rest, to 1. */
+    private var speed = 1f
+
+    fun touched(at: Long) { touchedAt = at }
+
+    private fun awake(at: Long) = !hot && at - touchedAt < AWAKE
+    private fun lively(at: Long) = !hot && at - pictureAt < LIVELY
+
+    /** Whether they need frames of their own now: until they rest, unless pictures take them along. */
+    fun runs(at: Long): Boolean = awake(at) || !lively(at) && speed > 0f
+
+    /** How far to go in the frame of time [at], which is there for them; 0: not in this one. Pictures that come often have theirs. */
+    fun frame(at: Long): Float = if (at - last < FRAME * 7 / 4 || at - pictureAt < FRAME * 5 / 2) 0f else step(at)
+
+    /** The same in one in which an app's picture is drawn. */
+    fun picture(at: Long): Float {
+        pictureAt = at
+        return if (at - last < FRAME * 5 / 4) 0f else step(at)
     }
 
-    private companion object {
+    /** By the frames' own time, so that a late one doesn't make them jerk; after a pause they go on from where they were. */
+    private fun step(at: Long): Float {
+        val since = (at - last).coerceAtMost(FRAME * 6)
+        last = at
+        val change = since.toFloat() / EASE
+        speed = (if (awake(at) || lively(at)) speed + change else speed - change).coerceIn(0f, 1f)
+        return since / 1e9f * speed
+    }
+
+    internal companion object {
         const val FRAME = 1_000_000_000L / CAR_FPS
+        const val AWAKE = 20_000_000_000L
+        /** So long after an app's picture there may be another one soon. */
+        const val LIVELY = 250_000_000L
+        /** From full speed to none. */
+        const val EASE = 2_000_000_000L
     }
 }
 
