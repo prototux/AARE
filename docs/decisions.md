@@ -2409,3 +2409,17 @@ without the pause YouTube Music plays again within 0.1 s, also when it is taken 
   `pausedForCall`); music it left alone is neither, so only its own app does it.
 - **Two pauses stay:** when the car takes the sound for good (the radio), and when the drive ends during the call, or the music would
   start on the phone's speaker.
+
+## Helpers end with their last user
+
+A helper process of Shizuku's was found on a phone two days after AARE had started it, with that day's code: the sound helper was only
+unbound, never removed, and Shizuku ends such a one only while AARE is bound to it. Each update of AARE went on talking to the old one.
+
+- **Every helper is removed when it is let go** (`ShizukuHelper`). The sound's stays five seconds longer (`HelperLease.lingerMs`), for the
+  capture that fails over and the car that comes right back. The first one of a new AARE ends what an older one left (`endLeftOver`).
+- **Each binding has a tag of its own.** That was why the helper used to be left running: Shizuku's client keeps one connection per tag
+  until the process is gone, and a bind right after a removal joined the connection of the one on its way out and never heard from the new one.
+  The keys of launched apps still name their helpers' processes and order their calls.
+- **Who comes later owns it.** A session can end after the next one has begun, and then took the next one's sound stream with it
+  (`StreamOwners`), turned the phone's volume back up (`PhoneMute.mutedBy`) or missed that its Wi-Fi was already gone (`HeadUnitNetwork.Loss`).
+- Not verified here on a phone; the contributor ran it with a Pixel and Shizuku.

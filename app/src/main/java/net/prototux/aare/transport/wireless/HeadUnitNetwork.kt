@@ -59,8 +59,8 @@ internal class HeadUnitNetwork(
         private set
     @Volatile var ssid: String? = null
         private set
-    /** Called (on a ConnectivityManager thread) when the joined network goes away. */
-    @Volatile var onLost: (() -> Unit)? = null
+    /** The joined network going away, reported on a ConnectivityManager thread. */
+    val loss = Loss()
 
     private var callback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var pending: CompletableFuture<JoinResult>? = null
@@ -129,6 +129,7 @@ internal class HeadUnitNetwork(
             override fun onAvailable(n: Network) {
                 log.i("wireless: the car's Wi-Fi available as $n")
                 network = n
+                loss.undone()
                 connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
             }
 
@@ -150,11 +151,7 @@ internal class HeadUnitNetwork(
             override fun onLost(n: Network) {
                 if (n != network) return
                 log.w("wireless: lost the head unit's network")
-                if (!result.isDone) {
-                    network = null
-                } else {
-                    onLost?.invoke()
-                }
+                if (result.isDone) loss.lost() else network = null
             }
         }
         callback = cb
@@ -235,6 +232,7 @@ internal class HeadUnitNetwork(
             override fun onAvailable(n: Network) {
                 if (!ours()) return
                 network = n
+                loss.undone()
                 connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
             }
 
@@ -246,7 +244,7 @@ internal class HeadUnitNetwork(
             override fun onLost(n: Network) {
                 if (n != network) return
                 log.w("wireless: lost the head unit's network")
-                if (result.isDone) onLost?.invoke() else network = null
+                if (result.isDone) loss.lost() else network = null
             }
         }
         callback = cb
@@ -374,7 +372,7 @@ internal class HeadUnitNetwork(
     private fun onExistingLost(n: Network, found: CompletableFuture<Network>) {
         if (n != network || !found.isDone) return
         log.w("wireless: lost the head unit's network")
-        onLost?.invoke()
+        loss.lost()
     }
 
     private fun joined(lp: LinkProperties): JoinResult.Joined {
@@ -397,6 +395,27 @@ internal class HeadUnitNetwork(
         const val VISIBLE_WAIT_MS = 10_000L
         const val VISIBLE_POLL_MS = 300L
         const val SCAN_EVERY_MS = 3_500L
+    }
+}
+
+/** Something that may be lost before anybody can be told: who asks to be told after that hears at once. */
+internal class Loss {
+    @Volatile var happened = false
+        private set
+    private var tell: (() -> Unit)? = null
+
+    /** [action] is run when it is lost, at once if it is already. */
+    fun then(action: () -> Unit) {
+        val now = synchronized(this) { tell = action; happened }
+        if (now) action()
+    }
+
+    /** It is back, before anybody asked. */
+    fun undone() = synchronized(this) { happened = false }
+
+    fun lost() {
+        val action = synchronized(this) { happened = true; tell }
+        action?.invoke()
     }
 }
 
