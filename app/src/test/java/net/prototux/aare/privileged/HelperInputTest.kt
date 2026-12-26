@@ -99,4 +99,17 @@ class HelperInputTest {
         assertFalse(HelperInput.edgeMargin(-1))
         assertFalse(HelperInput.edgeMargin(201))
     }
+
+    @Test fun onlyTheCarsKeyboardIsTurnedOnOrOff() {
+        val own = net.prototux.aare.BuildConfig.APPLICATION_ID
+        assertTrue(HelperInput.carInputMethod("$own/.launch.CarInputMethod"))
+        assertFalse(HelperInput.carInputMethod("com.touchtype.swiftkey/com.touchtype.KeyboardService"))
+        assertFalse(HelperInput.carInputMethod(own))
+        assertFalse(HelperInput.carInputMethod(null))
+        // The user's own, to give the phone back.
+        assertTrue(HelperInput.component("com.touchtype.swiftkey/com.touchtype.KeyboardService"))
+        assertTrue(HelperInput.component("com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"))
+        for (bad in listOf(null, "", "com.example", "com.example/", "/.Class", "com.example/.A;id", "com.example/.A b", "--user/0", "com.example/.A/.B"))
+            assertFalse("$bad", HelperInput.component(bad))
+    }
 }

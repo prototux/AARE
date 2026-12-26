@@ -40,6 +40,8 @@ class CarAppEntry(
      * a phone navigation app launched on the car screen ([CarAppKind.STANDALONE]).
      */
     val isNavigation: Boolean = kind == CarAppKind.NAVIGATION,
+    /** Launched ([CarAppKind.STANDALONE]) as its own Android Auto screen, made for driving: not a phone app's ([net.prototux.aare.host.projected.ProjectedApps]). */
+    val projected: Boolean = false,
 )
 
 @Stable

@@ -2534,7 +2534,7 @@ opened, that is made to show over the lock screen or to turn the screen on. What
 stays with it. Calling apps that set this only while they run are not recognized; their screen stays in the car.
 
 Not done: a display that never takes the focus (`OWN_FOCUS` with `STEAL_TOP_FOCUS_DISABLED`). Android then opens these screens on the phone
-by itself, but the car's on-screen keyboard no longer comes up in the app: no search in Waze.
+by itself, but an app there gets no keyboard any more, AARE's neither: no search in Waze.
 
 ## The connection log tells what was heard
 
@@ -2684,3 +2684,70 @@ The Lightning also knows its level only to half a percent, and sends that as Wh 
 percents, and counts in those: a step back is ignored, a climb on the road isn't charging, and the use is counted from the highest level.
 The power is then the average over the last few steps, some minutes, called so on the card, and goes down while no step comes. What is left
 is shown without "of 112 kWh", which reads as the battery's size. The simulator does all of this with `--battery-after SECS`.
+
+## Google Maps with its Android Auto screen
+
+Google Maps was only there as a phone app, or as its next turn. Its phone app in the car isn't a car app: its buttons are small, and it
+is tall or wide as the phone thinks. Maps has a real car screen, in a protocol of its own ([maps-projection.md](maps-projection.md)), and
+serves it to a caller with a permission that the shell has. So with Shizuku or root AARE lists Maps with the car's own apps, without a
+phone's badge, and shows that screen. It is no mirrored picture and no display of its own: Maps draws into AARE's surface.
+
+It is a launched app in every other respect (`LaunchedApp` with a `LaunchHelper` of another kind, `ProjectedLauncher`): it can be the map
+behind the cards, be on a card beside another app, and keeps its picture when the layout changes. What it has more than a phone app is
+that it can be told what is covered. Behind the glass it fills the whole screen, and its controls and the middle of its map stay out from
+under the cards, also while they fold. Where it is shown twice, as when the full screen closes over the dashboard, the newer place says
+what is covered. The older one, on its way out, did, and Maps ran its lists on under the cards.
+
+The keyboard Maps asks for is AARE's, above the bar, and it follows AARE's rule for typing while driving
+([below](#the-cars-keyboard-in-every-app)). If it is put away Maps has to be told, or it never asks again.
+
+Maps loads a part of this screen from the code of the Android Auto app, and ends at once on a phone that has only the stub it was sold with.
+AARE doesn't offer the screen there (`ProjectedApps.androidAutoIsThere`); it did at first, and Android said that Maps keeps stopping.
+
+A user who has chosen Maps in the list of phone apps keeps the phone app. If the Android Auto screen doesn't start, AARE says so and logs
+why. It doesn't open the phone app in its place: that is another app in all but name, and nobody would learn that something is broken.
+
+The next turn isn't shown over other apps or in the car's cluster while Maps guides on this screen. Maps posts no notification then, and
+tells its turns to the Android Auto app only.
+
+## The car's keyboard in every app
+
+A tap on the search field of Waze, on the car's screen, did nothing in a drive. SwiftKey and Gboard did answer it, and typed if told to, but
+Android hides the window of every keyboard on every display while the phone is locked (`DisplayPolicy.shouldImeBeHiddenByKeyguard`), and in a
+drive it is. So AARE is an input method itself (`CarInputMethod`), one without a window: it learns from Android which field is typed in, the
+car's screen draws AARE's own keyboard for it (`CarKeyboard`, with what the field wants: `FieldKeys`), and what is tapped there goes into the
+app by the input method's connection. It works in launched apps, and the same keys come up for Google Maps' Android Auto screen, car apps'
+searches and sign-ins, replies, the media search, the app list and web pages. AARE's rule for typing while driving holds for all of them.
+
+- **It takes the place of the user's keyboard, and gives it back.** Android has one keyboard for all displays, and only the shell or root may
+  change it, so the helper does (`cmd input_method`, for this one input method only). It is taken at the first touch in a launched app, not
+  when one is opened: a map that is only looked at leaves the phone its own. It is given back when the last launched app closes or the car is
+  gone, and AARE's is switched off then. A field on the phone itself gets the user's keyboard at once, and the next touch in the car takes it
+  again. All this holds after a crash of AARE too: whoever asks for a keyboard on the phone gets the saved one.
+- **Android starts a keyboard for the field that has the focus**, and at a touch in the car this is still the phone's for a moment. Taken for
+  such a touch, AARE's keyboard gave way to the phone's at once and the car got none. It waits a second now, and looks again.
+- **A keyboard being let go of can't name its successor**: Android ignores `switchInputMethod` from it. So the user's keyboard stays saved
+  until the helper has put it back. Forgotten too early, it left the phone with AARE's, which has no keys to see.
+- The app isn't made smaller for the keys: Waze and YouTube lay themselves out anew then, for half a second, and lose the field. Its picture is
+  raised instead, by as much as the cursor would be behind the keys (`AppField.lift`, by `CursorAnchorInfo`). A web page is scrolled.
+- **An app that got another size may have no field left**, as YouTube's search from full screen to beside the map, and Android still says that
+  its keyboard is shown. The keys would type into nothing, so they go (`onStartInputView`), and a tap on the field brings them back.
+- **The languages are the phone's**, and those of its keyboards, changed with the globe key, which is there from two on
+  (`KeyboardLanguages`, 27 layouts). The last one used is remembered. Letters with accents are behind a long press. A field for an address or a
+  password begins with Latin letters, numbers and phone numbers have a pad. Japanese, Chinese and Korean are missing: they need a dictionary
+  to turn what is typed into words.
+- **The size is that of the place it gets.** It takes half of the height at most. Where that is little the row of digits goes first, as they
+  are on the second page too, and then the keys get smaller. On an ultra-wide screen they don't get wider than a finger needs. A tap
+  between two keys is for the nearer one.
+- A long text in a field shows its end while it is typed. It wrapped, and what was typed last was on a line nobody saw.
+
+Rejected: key events (`input text`), which have no letters but Latin ones; the clipboard, which would lose what the user has in it; an
+accessibility service, which Android warns of, and rightly; and asking the user to unlock the phone.
+
+Two things that came up with it:
+
+- **Each screen has its own picture for the glass** (`Glass.Owner`). When Waze went from the dashboard to the full screen both drew into one
+  picture during the cross-fade. If the one on its way out drew last, the new one stayed black until the app drew again, and Waze's list of
+  recent places never does by itself.
+- **A page that ends with buttons says so** (`ButtonsAtTheEnd`). The bar's glass runs out softly over the end of a page, which is right for a
+  list, and made the last row of keys look dirty.

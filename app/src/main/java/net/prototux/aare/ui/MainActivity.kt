@@ -172,6 +172,8 @@ import net.prototux.aare.host.PhoneApp
 import net.prototux.aare.host.UnsupportedCarApp
 import net.prototux.aare.launch.StandaloneDrivingRule
 import net.prototux.aare.launch.effectiveDrivingRule
+import net.prototux.aare.host.projected.ProjectedApp
+import net.prototux.aare.host.projected.ProjectedApps
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.permissions.SetupChecklist
@@ -1429,7 +1431,9 @@ internal fun Choices(title: String, options: List<Pair<String, String>>, selecte
 // ---------------------------------------------------------------- apps
 
 /** Everything the car's launcher lists, as it groups it. */
-private class LauncherLists(val carApps: List<CarAppInfo>, val media: List<PhoneApp>, val messaging: List<PhoneApp>, val launched: List<LaunchableApp>)
+private class LauncherLists(val carApps: List<CarAppInfo>, val media: List<PhoneApp>, val messaging: List<PhoneApp>, val launched: List<LaunchableApp>,
+    /** Google Maps' own Android Auto screen, unless its phone app is among the [launched]. */
+    val projected: List<ProjectedApp>)
 
 @Composable
 private fun AppsCard(settings: Settings) {
@@ -1470,7 +1474,8 @@ private fun AppsCard(settings: Settings) {
             // Every pick, also one whose package has a native entry: launcherCandidates keeps it
             // when that entry is hidden, as the car does (CarRuntime.inAppList).
             val launched = if (settings.standaloneApps && launcher) settings.standaloneAppPackages else emptySet()
-            LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched })
+            LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched },
+                projected = if (launcher) ProjectedApps.installed(ctx).filter { it.packageName !in launched } else emptyList())
         }
     }
     fun toggle(pkg: String, visible: Boolean) {
@@ -1486,7 +1491,7 @@ private fun AppsCard(settings: Settings) {
                 return@Section
             }
             AppGroup(stringResource(R.string.setup_app_group_nav))
-            if (l.carApps.isEmpty()) Text(stringResource(R.string.setup_app_list_no_nav), style = MaterialTheme.typography.bodyMedium)
+            if (l.carApps.isEmpty() && l.projected.isEmpty()) Text(stringResource(R.string.setup_app_list_no_nav), style = MaterialTheme.typography.bodyMedium)
             val navigationKind = stringResource(R.string.setup_app_kind_navigation)
             val genericKind = stringResource(R.string.setup_app_kind_generic)
             l.carApps.forEach { app ->
@@ -1494,6 +1499,7 @@ private fun AppsCard(settings: Settings) {
                     else app.categories.firstOrNull()?.substringAfterLast('.')?.lowercase()?.replaceFirstChar { it.uppercase() } ?: genericKind
                 AppRow(app.icon, app.label, kind, app.packageName !in hidden) { toggle(app.packageName, it) }
             }
+            l.projected.forEach { app -> AppRow(app.icon, app.label, navigationKind, app.packageName !in hidden) { toggle(app.packageName, it) } }
             if (l.media.isNotEmpty()) {
                 AppGroup(stringResource(R.string.setup_app_group_media))
                 val mediaKind = stringResource(R.string.setup_app_kind_media)
@@ -1534,7 +1540,7 @@ private fun AppsCard(settings: Settings) {
         if (l != null) RailAppsSection(settings, l, hidden, phoneScreen, browser, videos)
         StandaloneAppsSection(settings, ctx)
         val unsupported by produceState(emptyList<UnsupportedCarApp>(), l) {
-            if (l != null) value = withContext(Dispatchers.IO) { AndroidAutoApps.unsupported(ctx, l.carApps.map { it.packageName }) }
+            if (l != null) value = withContext(Dispatchers.IO) { AndroidAutoApps.unsupported(ctx, l.carApps.map { it.packageName } + l.projected.map { it.packageName }) }
         }
         if (unsupported.isNotEmpty()) {
             Section(stringResource(R.string.setup_section_unsupported_apps)) {
@@ -1644,6 +1650,7 @@ private fun launcherCandidates(l: LauncherLists, hidden: Set<String>, phoneScree
     val homeApp = remember { HomeStore(ctx).load().hasContent }
     val native = buildList {
         l.carApps.forEach { add(Triple(it.packageName, it.label, it.icon)) }
+        l.projected.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.media.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.messaging.forEach { add(Triple(it.packageName, it.label, it.icon)) }
     }.filter { it.first !in hidden }
@@ -1748,6 +1755,7 @@ private fun AppGroup(title: String) {
 private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Context) {
     var enabled by remember { mutableStateOf(settings.standaloneApps) }
     var keepAwake by remember { mutableStateOf(settings.standaloneKeepScreenAwake) }
+    var carKeyboard by remember { mutableStateOf(settings.carKeyboard) }
     var mediaVideo by remember { mutableStateOf(settings.mediaVideo) }
     var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
     var rules by remember { mutableStateOf(settings.standaloneDrivingRules) }
@@ -1769,6 +1777,9 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
                 keepAwake,
             ) {
                 keepAwake = it; settings.standaloneKeepScreenAwake = it
+            }
+            Toggle(stringResource(R.string.standalone_keyboard_title), stringResource(R.string.standalone_keyboard_subtitle), carKeyboard) {
+                carKeyboard = it; settings.carKeyboard = it
             }
             Toggle(stringResource(R.string.standalone_media_video_title), stringResource(R.string.standalone_media_video_subtitle), mediaVideo) {
                 mediaVideo = it; settings.mediaVideo = it

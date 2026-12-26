@@ -133,4 +133,16 @@ class NavigationIntentsTest {
             "google.navigation:q=Lyon&mode=d",
         )) assertTrue(url, isWazeRequest(waze(view, url), false))
     }
+
+    /** Every form a place comes in, as the one Google Maps' Android Auto screen takes. */
+    @Test
+    fun placesForGoogleMaps() {
+        assertEquals("google.navigation:q=45.76,4.83", googleNavigationOf("geo:45.76,4.83"))
+        assertEquals("google.navigation:q=45.76,4.83", googleNavigationOf("geo:0,0?q=45.76,4.83"))
+        assertEquals("google.navigation:q=10%20Main%20Street", googleNavigationOf("geo:0,0?q=10%20Main%20Street"))
+        assertEquals("google.navigation:q=Lyon+Part+Dieu", googleNavigationOf("https://www.google.com/maps/dir/?daddr=Lyon Part Dieu"))
+        assertEquals("google.navigation:q=Lyon&mode=d", googleNavigationOf("google.navigation:q=Lyon&mode=d"))
+        assertEquals("geo:0,0", googleNavigationOf("geo:0,0"))
+        assertEquals("https://example.com/", googleNavigationOf("https://example.com/"))
+    }
 }

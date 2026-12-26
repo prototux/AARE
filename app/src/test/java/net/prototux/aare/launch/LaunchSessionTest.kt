@@ -78,6 +78,9 @@ class LaunchSessionTest {
         override fun touch(downTime: Long, eventTime: Long, action: Int, fingers: List<Finger>) = note("touch $action@$eventTime")
         override fun key(eventTime: Long, action: Int, keyCode: Int) = note("key $action")
         override fun view(uri: String, pkg: String): Boolean { note("view $uri"); return connected }
+        override fun covered(right: Int, bottom: Int) = note("covered $right,$bottom")
+        override fun night(on: Boolean) = note("night $on")
+        override fun type(typing: Typing) = note("type $typing")
         override fun abandonConnect() {
             synchronized(this) {
                 abandoned = true
@@ -155,8 +158,22 @@ class LaunchSessionTest {
         a.model.hide(card)
         assertEquals(listOf("a resize 1042x969"), calls)
         assertTrue(a.model.started)
-        LaunchedApp(a.model, a.session).run { release(); release() }
+        LaunchedApp(a.model, a.session, AppField()).run { release(); release() }
         assertEquals(listOf("a resize 1042x969", "a stop", "a unbind"), calls)
+    }
+
+    /** An Android Auto screen is told what covers it and of the night before there is anything to start, so it starts that way. */
+    @Test
+    fun whatAScreenIsToldBeforeItsStartComesBeforeIt() {
+        val a = Screen("a")
+        a.session.covered(320, 90)
+        a.session.night(true)
+        a.show()
+        a.session.type(Typing.Text("q"))
+        a.session.type(Typing.Backspace)
+        a.session.covered(0, 90)
+        assertEquals(listOf("a covered 320,90", "a night true", "a connect a", "a keyboardInCar true", "a start 800x480",
+            "a type Text(text=q)", "a type Backspace", "a covered 0,90"), calls)
     }
 
     @Test

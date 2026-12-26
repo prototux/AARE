@@ -1,5 +1,6 @@
 package net.prototux.aare.privileged
 
+import net.prototux.aare.BuildConfig
 import net.prototux.aare.audio.AudioPolicyCapture
 import net.prototux.aare.audio.CaptureMethods
 
@@ -12,6 +13,15 @@ object HelperInput {
 
     /** Whether [name] has the form of an Android package name (whether it is installed is the helper's to ask). */
     fun packageName(name: String?): Boolean = name != null && PACKAGE_NAME.matches(name)
+
+    private val CLASS_NAME = Regex("\\.?[A-Za-z][A-Za-z0-9_$]*(\\.[A-Za-z0-9_$]+)*")
+
+    /** Whether [name] has the form of a component's name, "package/class". */
+    fun component(name: String?): Boolean =
+        name != null && '/' in name && packageName(name.substringBefore('/')) && CLASS_NAME.matches(name.substringAfter('/'))
+
+    /** The only keyboard a helper turns on or off: AARE's own. */
+    fun carInputMethod(id: String?): Boolean = component(id) && id!!.substringBefore('/') == BuildConfig.APPLICATION_ID
 
     // KeyEvent.ACTION_DOWN, ACTION_UP
     private val KEY_ACTIONS = setOf(0, 1)

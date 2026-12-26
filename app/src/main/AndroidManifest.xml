@@ -237,6 +237,21 @@
                 android:resource="@xml/mirror_touch_service" />
         </service>
 
+        <!-- Types into the phone apps on the car's screen, what is tapped on AARE's keyboard there. The helper
+             turns it on for as long as such an app is used, then the user's own keyboard is back. -->
+        <service
+            android:name=".launch.CarInputMethod"
+            android:exported="true"
+            android:label="@string/car_input_method"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/car_input_method" />
+        </service>
+
         <!-- A paired head unit with wireless Android Auto connected over Bluetooth. No
              android:permission: both actions are protected system broadcasts, and BLUETOOTH_CONNECT
              does not exist below API 31, so requiring it of the sender blocked delivery on 8-11. -->

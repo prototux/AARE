@@ -33,6 +33,16 @@ class LaunchedNavigationTest {
         assertEquals(emptySet<String>(), state.launchedToKeep)
     }
 
+    /** Google Maps' Android Auto screen is a map under the cards like Waze's, never a card itself. */
+    @Test
+    fun anAndroidAutoScreenIsTheCarsNavigationToo() {
+        val screen = CarAppEntry("s:maps", "com.google.android.apps.maps", "Maps", null, CarAppKind.STANDALONE, isNavigation = true, projected = true)
+        val state = CarUiState().apply { apps.add(screen); layout = CarLayout.FLOATING; activeNavAppId = screen.id }
+        assertEquals(true, state.keeps(screen))
+        assertEquals(false, state.canShare(screen))
+        assertEquals(setOf("com.google.android.apps.maps"), state.launchedToKeep)
+    }
+
     /** Its rule changed or it was taken off the car screen on the phone. */
     @Test
     fun oneThatIsNoNavigationAppAnyMoreEnds() {

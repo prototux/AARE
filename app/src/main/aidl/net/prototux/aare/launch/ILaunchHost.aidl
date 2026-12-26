@@ -89,6 +89,19 @@ interface ILaunchHost {
      */
     void touch(long downTime, long eventTime, int action, in int[] ids, in float[] xs, in float[] ys) = 20;
 
+    /**
+     * [service], an app's projection service (Google Maps' Android Auto screen) that AARE bound, as the
+     * shell or root may call it: AARE's calls to the answer reach the app as this helper's. Null for any
+     * other binder.
+     */
+    IBinder projection(IBinder service) = 21;
+
+    /**
+     * AARE's input method [id] is turned on and becomes the phone's keyboard ([before] null), or [before] is again
+     * and AARE's is off. Only one of AARE's own is taken for [id]. Whether the phone did it.
+     */
+    boolean inputMethod(String id, String before) = 22;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }

@@ -478,6 +478,11 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                 unit.touch(PointerAction.ACTION_DOWN, x.toInt(), y.toInt()); Thread.sleep(60)
                 unit.touch(PointerAction.ACTION_UP, x.toInt(), y.toInt())
             }
+            // hold:x,y,ms: a finger that stays so long
+            what.startsWith("hold:") -> what.removePrefix("hold:").split(',').map { it.toInt() }.let { (x, y, ms) ->
+                unit.touch(PointerAction.ACTION_DOWN, x, y); Thread.sleep(ms.toLong())
+                unit.touch(PointerAction.ACTION_UP, x, y)
+            }
             // swipe:x1,y1,x2,y2: a finger over 300 ms
             what.startsWith("swipe:") -> what.removePrefix("swipe:").split(',').map { it.toInt() }.let { (x1, y1, x2, y2) ->
                 unit.touch(PointerAction.ACTION_DOWN, x1, y1)

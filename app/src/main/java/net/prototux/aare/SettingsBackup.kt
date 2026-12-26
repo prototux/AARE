@@ -104,6 +104,8 @@ object SettingsBackup {
         "auto_reply_text" to Type.STRING,
         "read_messages" to Type.BOOLEAN,
         "voice_reply" to Type.BOOLEAN,
+        "car_keyboard" to Type.BOOLEAN,
+        "keyboard_language" to Type.STRING,
         "last_nav" to Type.STRING,
         "last_media" to Type.STRING,
         "app_order" to Type.STRING,
@@ -185,6 +187,7 @@ object SettingsBackup {
         "phone_bt_address", // this phone's own Bluetooth address
         "known_cars", // cars this phone connected to, with times
         "last_head_unit", // the last car connected
+        "phone_keyboard", // this phone's own, while AARE's takes its place
         "car_keys_seen", // the keys this phone's cars sent
         "wireless_handshakes", // what worked with each car's adapter, by Bluetooth address
         "car_audio_full_volume_left", // recovery state for an interrupted capture

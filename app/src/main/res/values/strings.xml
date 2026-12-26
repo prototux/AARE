@@ -947,6 +947,8 @@
     <string name="standalone_toggle_subtitle">Pick the apps below, and for each what it may do while driving.</string>
     <string name="standalone_keep_awake_title">No-sleep mode for standalone apps</string>
     <string name="standalone_keep_awake_subtitle">Keeps the physical phone screen awake while an app is open. On affected Android 17 phones, virtual displays stop when the phone screen is off. Uses more battery.</string>
+    <string name="standalone_keyboard_title">AARE\'s keyboard in standalone apps</string>
+    <string name="standalone_keyboard_subtitle">Type in them with the car\'s keyboard, in your phone\'s languages. Without it they use the phone\'s own, which only shows in the car while the phone is unlocked. The phone gets its own back as soon as you type there</string>
     <string name="standalone_need_root">Needs root or Shizuku. Set one up in Audio settings, then come back.</string>
     <string name="standalone_not_native">Not an Android Auto app · parked use</string>
     <string name="standalone_starting">Starting…</string>
@@ -1282,6 +1284,9 @@
     <!-- kbd: on-screen car keyboard -->
     <string name="kbd_symbols_label">\?123</string>
     <string name="kbd_letters_label">ABC</string>
+    <string name="kbd_language">Next language</string>
+    <!-- Name of AARE's entry in the phone's list of keyboards. It only works for apps on the car's screen. -->
+    <string name="car_input_method">AARE (apps in the car)</string>
 
     <!-- search: media search view -->
     <string name="search_parked_only">Search is available when parked</string>

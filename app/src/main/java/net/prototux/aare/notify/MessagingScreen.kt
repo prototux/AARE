@@ -64,6 +64,7 @@ import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.AppIcon
+import net.prototux.aare.ui.car.ButtonsAtTheEnd
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.carClickable
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -198,6 +199,7 @@ private fun ConversationView(c: Conversation, driving: Boolean, voiceReply: Bool
                 }
             }
         }
+        ButtonsAtTheEnd()
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill(stringResource(R.string.msg_action_read_aloud), selected = true, icon = Icons.Rounded.RecordVoiceOver, onClick = { listener?.readAloud(c) })
             c.markRead?.let { pi -> Pill(stringResource(R.string.msg_action_mark_read), selected = false, icon = Icons.Rounded.DoneAll, onClick = { listener?.markRead(c.key, pi) ?: runCatching { pi.send() }; onMarkedRead() }) }
@@ -221,10 +223,10 @@ private fun ReplyView(c: Conversation, onSent: (Boolean) -> Unit, onCancel: () -
             override fun hide() = onCancel()
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        CarTextField(draft, stringResource(R.string.msg_reply_hint, c.title), editing = true, onFocus = {}, onClear = { draft = "" }, leadingIcon = null)
+    Column(Modifier.fillMaxSize()) {
+        CarTextField(draft, stringResource(R.string.msg_reply_hint, c.title), editing = true, onFocus = {}, onClear = { draft = "" }, Modifier.padding(horizontal = 24.dp), leadingIcon = null)
         Spacer(Modifier.weight(1f))
-        CarKeyboard(KeyboardMode.Text, sink, Icons.AutoMirrored.Rounded.Send, Modifier.padding(bottom = 8.dp))
+        CarKeyboard(KeyboardMode.Text, sink, Icons.AutoMirrored.Rounded.Send)
     }
 }
 
@@ -322,6 +324,7 @@ private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) 
                 VoiceReplyStep.Unavailable -> Placeholder(stringResource(R.string.msg_voice_reply_unavailable), loading = false, icon = Icons.Rounded.Mic)
             }
         }
+        ButtonsAtTheEnd()
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val s = step
             if (s is VoiceReplyStep.Confirm) Pill(stringResource(R.string.msg_voice_reply_send), selected = true, icon = Icons.AutoMirrored.Rounded.Send,

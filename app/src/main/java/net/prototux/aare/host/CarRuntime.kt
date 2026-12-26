@@ -56,6 +56,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.prototux.aare.car.CarData
+import net.prototux.aare.host.projected.ProjectedApp
+import net.prototux.aare.host.projected.ProjectedApps
+import net.prototux.aare.host.projected.ProjectedCarInfo
+import net.prototux.aare.launch.StandaloneDrivingRule
 import net.prototux.aare.ui.car.NoticeAction
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.DiagLog
@@ -227,38 +232,11 @@ class CarRuntime(
 
     override fun startCarApp(from: CarAppConnection, intent: Intent) {
         val action = intent.action
-        // CarContext.startCarApp's documented phone call. Like Android Auto, the host places it for any car app
-        // (they use ACTION_DIAL precisely because they don't hold CALL_PHONE). Vanity letters (1-800-FLOWERS) become
-        // digits, then only ASCII digits and '+' are kept, so spacing doesn't count toward the length cap. A '*' or
-        // '#' makes it a USSD/MMI code ("**21*...#" call forwarding), not a number: refused, as stripping them would
-        // dial a different number.
-        if ((action == Intent.ACTION_DIAL || action == Intent.ACTION_CALL) && intent.data?.scheme == "tel") {
-            val raw = PhoneNumberUtils.convertKeypadLettersToDigits(
-                intent.data?.schemeSpecificPart.orEmpty().substringBefore(',').substringBefore(';'),
-            )
-            // An unescaped '#' starts the URI's fragment, so it isn't in the scheme-specific part: check that too.
-            val code = raw.any { it == '*' || it == '#' } || intent.data?.encodedFragment != null
-            val number = if (code) "" else raw.filter { it in '0'..'9' || it == '+' }.take(20)
+        if (isCall(intent)) {
             val id = idOf(from)
             // Car apps stay connected in the background, and AARE hosts any car app (not only Play-approved
             // ones): only the app on screen, or in the assistant bar, calls straight away; any other is asked.
-            val onScreen = id != null && (shows(id) || ui.assistantAppId == id)
-            when {
-                code -> {
-                    notice(context.getString(R.string.notif_not_calling_title), context.getString(R.string.notif_not_calling_text, from.info.label))
-                    if (onScreen) showApp(PHONE_ID)
-                }
-                number.isBlank() -> if (onScreen) showApp(PHONE_ID)
-                onScreen -> {
-                    Calls.place(context, number)
-                    notice(context.getString(R.string.notif_calling_title, number), context.getString(R.string.notif_asked_by, from.info.label))
-                    showApp(PHONE_ID)
-                }
-                else -> notice(context.getString(R.string.notif_call_confirm_title, number), context.getString(R.string.notif_asked_by, from.info.label), durationMs = 10_000, actions = listOf(NoticeAction(context.getString(R.string.common_call)) {
-                    Calls.place(context, number)
-                    showApp(PHONE_ID)
-                }))
-            }
+            call(intent, from.info.label, onScreen = id != null && (shows(id) || ui.assistantAppId == id))
             return
         }
         val isNavigate = action == CarContext.ACTION_NAVIGATE || isNavigationData(intent.dataString)
@@ -266,9 +244,9 @@ class CarRuntime(
         // otherwise any app could hand another a crafted intent and take over the screen. A navigation intent
         // naming another app goes to the driver's navigation app instead.
         val own = intent.component?.takeIf { it.packageName == from.info.packageName }
-        // A phone navigation app on the car screen takes the place it understands, a geo: URI.
+        // A phone navigation app on the car screen takes the place it understands, a geo: URI. Google Maps' own screen, any.
         val standaloneNav = ui.app(ui.activeNavAppId)?.takeIf { it.kind == CarAppKind.STANDALONE && it.isNavigation }
-        if (own == null && isNavigate && standaloneNav != null && intent.data?.scheme == "geo") {
+        if (own == null && isNavigate && standaloneNav != null && (intent.data?.scheme == "geo" || standaloneNav.projected && isNavigationData(intent.dataString))) {
             viewStandalone(standaloneNav, intent.data.toString())
             return
         }
@@ -284,6 +262,51 @@ class CarRuntime(
         }
         target.connect(if (isNavigate) navigationIntent(intent, target, forNavigationApp = own == null) else intent)
         show(target)
+    }
+
+    /**
+     * CarContext.startCarApp's documented phone call. Like Android Auto, the host places it for any car app
+     * (they use ACTION_DIAL precisely because they don't hold CALL_PHONE).
+     */
+    private fun isCall(intent: Intent) = (intent.action == Intent.ACTION_DIAL || intent.action == Intent.ACTION_CALL) && intent.data?.scheme == "tel"
+
+    /**
+     * Calls the number of [intent] ([isCall]) for the app [label]: at once when it is [onScreen], else asked first.
+     *
+     * Vanity letters (1-800-FLOWERS) become digits, then only ASCII digits and '+' are kept, so spacing doesn't count
+     * toward the length cap. A '*' or '#' makes it a USSD/MMI code ("**21*...#" call forwarding), not a number: refused,
+     * as stripping them would dial a different number.
+     */
+    private fun call(intent: Intent, label: String, onScreen: Boolean) {
+        val raw = PhoneNumberUtils.convertKeypadLettersToDigits(
+            intent.data?.schemeSpecificPart.orEmpty().substringBefore(',').substringBefore(';'),
+        )
+        // An unescaped '#' starts the URI's fragment, so it isn't in the scheme-specific part: check that too.
+        val code = raw.any { it == '*' || it == '#' } || intent.data?.encodedFragment != null
+        val number = if (code) "" else raw.filter { it in '0'..'9' || it == '+' }.take(20)
+        when {
+            code -> {
+                notice(context.getString(R.string.notif_not_calling_title), context.getString(R.string.notif_not_calling_text, label))
+                if (onScreen) showApp(PHONE_ID)
+            }
+            number.isBlank() -> if (onScreen) showApp(PHONE_ID)
+            onScreen -> {
+                Calls.place(context, number)
+                notice(context.getString(R.string.notif_calling_title, number), context.getString(R.string.notif_asked_by, label))
+                showApp(PHONE_ID)
+            }
+            else -> notice(context.getString(R.string.notif_call_confirm_title, number), context.getString(R.string.notif_asked_by, label), durationMs = 10_000, actions = listOf(NoticeAction(context.getString(R.string.common_call)) {
+                Calls.place(context, number)
+                showApp(PHONE_ID)
+            }))
+        }
+    }
+
+    /** The launched Android Auto screen of [app] wants something opened that isn't its own: a place's phone number. */
+    private fun openFor(app: ProjectedApp, intent: Intent) {
+        val id = standaloneId(app.packageName)
+        if (isCall(intent)) call(intent, app.label, onScreen = shows(id) || ui.screen == CarScreen.Dashboard && ui.activeNavAppId == id)
+        else DiagLog.add("projected app: ${app.packageName} wants ${intent.action} opened${intent.component?.let { " in ${it.packageName}" }.orEmpty()}; not done")
     }
 
     /**
@@ -718,25 +741,28 @@ class CarRuntime(
      * its sound is allowed while driving, through the car's media screen.
      */
     private fun parkedOnlyPackages(): Set<String> {
-        val rules = settings.standaloneDrivingRules
         val hostedMedia = ui.apps.filter { it.kind == CarAppKind.MEDIA }.mapTo(HashSet()) { it.packageName }
         return ui.apps.filter {
             it.kind == CarAppKind.STANDALONE && it.packageName !in hostedMedia &&
-                standaloneDisplay(rules[it.packageName], drivingRestricted = true, navigation = it.isNavigation) == StandaloneDisplay.PAUSED
+                display(it, drivingRestricted = true) == StandaloneDisplay.PAUSED
         }.mapTo(HashSet()) { it.packageName }
     }
+
+    /** How the launched [app] is shown, parked or not. Its own Android Auto screen is made for the road: no rule of the user's is needed. */
+    private fun display(app: CarAppEntry, drivingRestricted: Boolean = ui.drivingRestricted): StandaloneDisplay =
+        standaloneDisplay(if (app.projected) StandaloneDrivingRule.NAVIGATION else settings.standaloneDrivingRules[app.packageName], drivingRestricted, app.isNavigation)
 
     /** Rescans car apps (package manager work and icons on a background thread). */
     fun refreshApps() {
         scope.launch {
-            val (found, messaging) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                CarAppCatalog.query(context) to AndroidAutoApps.messagingApps(context)
+            val (found, messaging, projected) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                Triple(CarAppCatalog.query(context), AndroidAutoApps.messagingApps(context), ProjectedApps.installed(context))
             }
-            applyApps(found, messaging)
+            applyApps(found, messaging, projected)
         }
     }
 
-    private fun applyApps(found: List<CarAppInfo>, messaging: List<PhoneApp>) {
+    private fun applyApps(found: List<CarAppInfo>, messaging: List<PhoneApp>, projected: List<ProjectedApp>) {
         val hidden = settings.hiddenApps
         val assistantPkg = assistantPackage()
         carApps.clear()
@@ -783,6 +809,11 @@ class CarRuntime(
                     isNavigation = isStandaloneNavigation(rules[pkg], isNavigationApp(info)))
             }
         }
+        // Google Maps' own Android Auto screen. Not where the user picked its phone app instead, just above.
+        if (Privileged.now(context).appLauncher) for (app in projected) {
+            if (app.packageName in hidden || entries.any { it.packageName == app.packageName }) continue
+            entries += CarAppEntry(standaloneId(app.packageName), app.packageName, app.label, app.icon, CarAppKind.STANDALONE, isNavigation = true, projected = true)
+        }
         if (settings.browser) {
             entries += CarAppEntry(BROWSER_ID, context.packageName, context.getString(R.string.browser_app_label), builtinIcon(R.drawable.ic_car_browser), CarAppKind.BROWSER)
         }
@@ -821,7 +852,8 @@ class CarRuntime(
         if (ui.activeNavAppId == null) {
             // A hosted app first when the same package is also launched as a phone app.
             val nav = entries.filter { it.isNavigation && it.id !in finished }.sortedBy { it.kind != CarAppKind.NAVIGATION }
-            ui.activeNavAppId = (nav.firstOrNull { it.packageName == settings.lastNavApp } ?: nav.singleOrNull())?.id
+            // Google Maps is on nearly every phone: that alone doesn't make another one app of several.
+            ui.activeNavAppId = (nav.firstOrNull { it.packageName == settings.lastNavApp } ?: nav.singleOrNull { !it.projected } ?: nav.singleOrNull())?.id
         }
         if (ui.activeMediaAppId == null) {
             val installed = entries.filter { it.kind == CarAppKind.MEDIA }.map { it.packageName }
@@ -918,6 +950,10 @@ class CarRuntime(
     fun noticeNoNavigation() =
         notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_no_app_text))
 
+    /** An app wants a keyboard, which is for a parked car alone. */
+    fun noticeTypingWhenParked() =
+        notice(context.getString(R.string.notif_parked_only_title), context.getString(R.string.search_parked_only))
+
     /** A launched navigation app on screen didn't take the place it was sent. */
     fun noticeDestinationNotOpened() =
         notice(context.getString(R.string.notif_navigation_title), context.getString(R.string.notif_navigation_not_opened_text))
@@ -935,9 +971,20 @@ class CarRuntime(
     private val launchedApps = HashMap<String, LaunchedApp>()
 
     /** [packageName]'s running app, made by the first screen to show it. See [CarUiState.launchedToKeep] for how long it lasts. */
-    private fun launchedApp(packageName: String): LaunchedApp = launchedApps.getOrPut(packageName) {
-        LaunchedApp.open(context, AppLauncher.appKey(packageName), packageName, ::noticeDestinationNotOpened)
+    private fun launchedApp(entry: CarAppEntry): LaunchedApp {
+        val pkg = entry.packageName
+        // The user changed which of an app's screens it is, on the phone.
+        launchedApps[pkg]?.takeIf { it.projected != entry.projected }?.let { it.release(); launchedApps -= pkg }
+        return launchedApps.getOrPut(pkg) {
+            val key = AppLauncher.appKey(pkg)
+            val app = if (entry.projected) ProjectedApps.find(context, pkg) else null
+            if (app == null) LaunchedApp.open(context, key, pkg, ::noticeDestinationNotOpened)
+            else LaunchedApp.open(context, key, app, carInfo(), onOpen = { openFor(app, it) }, ::noticeDestinationNotOpened)
+        }
     }
+
+    /** The car as it told of itself, for an Android Auto screen. */
+    private fun carInfo() = CarData.state.value.identity.let { ProjectedCarInfo(it?.make.orEmpty(), it?.model.orEmpty(), it?.year?.toString().orEmpty()) }
 
     /** Opens the launched phone app [entry] full screen and has it open [uri] there. */
     private fun viewStandalone(entry: CarAppEntry, uri: String) {
@@ -1474,14 +1521,13 @@ class CarRuntime(
                             CarAppKind.PHONE_SCREEN -> MirrorScreen(this, ui.drivingRestricted, mod)
                             CarAppKind.STANDALONE -> {
                                 // isNavigation: a navigation app with the navigation rule, shown while driving.
-                                val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
-                                    ui.drivingRestricted, navigation = app.isNavigation)
+                                val shown = display(app)
                                 // Parked only also means its sound stops: see playbackGuard.
                                 StandaloneAppScreen(this, shown != StandaloneDisplay.SHOWN, app.packageName, mod,
                                     audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
                                     // Back from its card, or from a drive, it goes on where it was.
                                     resumeAfterDrive = app.isNavigation || ui.sharesScreen,
-                                    kept = if (ui.keeps(app)) launchedApp(app.packageName) else null, navigation = app.isNavigation)
+                                    kept = if (ui.keeps(app)) launchedApp(app) else null, navigation = app.isNavigation)
                             }
                             CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
                             CarAppKind.CAR_DATA -> CarDataScreen(mod)
@@ -1505,7 +1551,7 @@ class CarRuntime(
                     navMap = { app, mod ->
                         val info = carApps[app.id]
                         if (app.kind == CarAppKind.STANDALONE) {
-                            StandaloneMapCard(this, launchedApp(app.packageName), app.packageName, mod) { actions.openApp(app) }
+                            StandaloneMapCard(this, launchedApp(app), app.packageName, mod) { actions.openApp(app) }
                         } else if (info != null && !AppQuirks.dashboardNavigationSupported(info.packageName, info.versionCode)) {
                             CarAppLauncherCard(info, mod) { actions.openApp(app) }
                         } else {
@@ -1513,8 +1559,7 @@ class CarRuntime(
                         }
                     },
                     appOnCard = { app, mod ->
-                        StandaloneOnCard(this, launchedApp(app.packageName), app.packageName, app.isNavigation,
-                            standaloneDisplay(settings.standaloneDrivingRules[app.packageName], ui.drivingRestricted, app.isNavigation), mod)
+                        StandaloneOnCard(this, launchedApp(app), app.packageName, app.isNavigation, display(app), mod)
                     },
                     // The assistant bar can sit over a navigation app's map: solid in a glass theme.
                     overlay = { mod ->

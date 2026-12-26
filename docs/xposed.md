@@ -31,8 +31,9 @@ Three kinds of app refuse a non-Google host, each through its own check.
   binding host holds `CAPTURE_VIDEO_OUTPUT` — a `signature` permission an ordinary app can't hold —
   on every projection transaction. The hook returns *granted* only when the IPC caller is AARE's uid
   and only for that permission, so Maps accepts AARE as its projection host. Every other caller and
-  permission is unaffected. This hook only clears the permission wall; AARE must also implement the
-  `ICarProjection` host side (see [maps-projection.md](maps-projection.md)).
+  permission is unaffected. AARE doesn't need this hook any more: with Shizuku or root it reaches Maps
+  through its privileged helper, which holds the permission (see
+  [maps-projection.md](maps-projection.md)).
 - **Media apps that only serve Android Auto — `MediaBrowserService.onGetRoot` + uid→package.** An
   app like Spotify or VRadio exposes a `MediaBrowserService` and, in `onGetRoot`, returns a browsable
   root only to Android Auto: by package name (VRadio checks the caller equals
@@ -93,8 +94,8 @@ What users have reported on real phones, with the module as of 1.6.0:
 - **Spotify and YouTube Music** still refused AARE on one phone: their builds rename the classes the
   hooks look for. The causes and possible fixes are in
   [#593](https://github.com/prototux/AARE/issues/593).
-- **Google Maps** isn't offered on the car screen yet: that part is missing in AARE, not in the module
-  ([#300](https://github.com/prototux/AARE/issues/300)).
+- **Google Maps** doesn't need the module: AARE shows its Android Auto screen with Shizuku or root
+  ([maps-projection.md](maps-projection.md)).
 
 The other apps and the system hooks have no report yet.
 

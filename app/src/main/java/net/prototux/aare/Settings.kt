@@ -584,6 +584,24 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("standalone_apps", false)
         set(v) = prefs.edit { putBoolean("standalone_apps", v) }
 
+    /**
+     * Typing into standalone apps on the car's own keyboard ([net.prototux.aare.launch.CarInputMethod]), which is the
+     * phone's while they are used. Off: with the phone's own, which Android shows in the car only while it is unlocked.
+     */
+    var carKeyboard: Boolean
+        get() = prefs.getBoolean("car_keyboard", true)
+        set(v) = prefs.edit { putBoolean("car_keyboard", v) }
+
+    /** The user's own keyboard (an input method's id) while AARE's is in its place; null: it is in use. */
+    var phoneKeyboard: String?
+        get() = prefs.getString("phone_keyboard", null)
+        set(v) = prefs.edit { putString("phone_keyboard", v) }
+
+    /** The languages of the car's keyboard change with a key: the last one used. */
+    var keyboardLanguage: String?
+        get() = prefs.getString("keyboard_language", null)
+        set(v) = prefs.edit { putString("keyboard_language", v) }
+
     /** Keep standalone apps active when Android links their display to the phone display. */
     var standaloneKeepScreenAwake: Boolean
         get() = prefs.getBoolean("standalone_keep_screen_awake", false)

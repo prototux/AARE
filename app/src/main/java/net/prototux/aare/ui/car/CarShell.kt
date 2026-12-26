@@ -1202,7 +1202,7 @@ fun AppIcon(app: CarAppEntry, sizeDp: Int) {
         }
         // A corner badge marks an ordinary phone app (not an Android Auto one), so a NewPipe that
         // appears both as its car app and as a launched phone app is told apart at a glance.
-        if (app.kind == CarAppKind.STANDALONE) {
+        if (app.kind == CarAppKind.STANDALONE && !app.projected) {
             Box(
                 Modifier.size((sizeDp * 0.36f).dp).clip(CircleShape)
                     .background(MaterialTheme.colorScheme.tertiary)
@@ -1382,17 +1382,6 @@ internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             leadingIcon = Icons.Rounded.Search,
         )
-        if (keyboard) {
-            val sink = remember {
-                object : KeyboardSink {
-                    override fun type(text: String) { query += text }
-                    override fun backspace() { if (query.isNotEmpty()) query = query.dropLast(1) }
-                    override fun submit() { keyboardWanted = false }
-                    override fun hide() { keyboardWanted = false }
-                }
-            }
-            CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search)
-        }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             modifier = Modifier.weight(1f),
@@ -1414,6 +1403,18 @@ internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier
                     Text(app.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+        // At the bottom, where every other keyboard is.
+        if (keyboard) {
+            val sink = remember {
+                object : KeyboardSink {
+                    override fun type(text: String) { query += text }
+                    override fun backspace() { if (query.isNotEmpty()) query = query.dropLast(1) }
+                    override fun submit() { keyboardWanted = false }
+                    override fun hide() { keyboardWanted = false }
+                }
+            }
+            CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search)
         }
     }
 }

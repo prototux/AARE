@@ -22,8 +22,10 @@ import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import net.prototux.aare.host.projected.ProjectionRelay
 import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.privileged.HelperInput
+import net.prototux.aare.privileged.runFixed
 import net.prototux.aare.privileged.PrivilegedCommand
 import net.prototux.aare.privileged.HiddenApi
 import net.prototux.aare.BuildConfig
@@ -299,9 +301,18 @@ class LaunchHostService : ILaunchHost.Stub {
         Log.i(TAG, "focus on display $next before display $id goes")
     }.onFailure { Log.w(TAG, "focus hand-back failed: ${(it.cause ?: it).message}") }
 
+    override fun projection(service: IBinder?): IBinder? = service?.let { ProjectionRelay.of(it, appUid) }
+
     override fun keyboardInCar(inCar: Boolean) {
         keyboardInCar = inCar
         displayId.takeIf { display != null && it >= 0 }?.let { keyboard(it, inCar) }
+    }
+
+    override fun inputMethod(id: String?, before: String?): Boolean {
+        if (!HelperInput.carInputMethod(id) || before != null && !HelperInput.component(before)) { Log.w(TAG, "refused the keyboard $id, $before"); return false }
+        fun ime(vararg args: String) = runFixed(listOf("cmd", "input_method", "ime") + args, IME_TIMEOUT_MS).also { if (!it.ok) Log.w(TAG, "${args[0]} keyboard ${args[1]}: ${it.outcome} ${it.output}") }.ok
+        if (before == null) return ime("enable", id!!) && ime("set", id)
+        return ime("set", before).also { ime("disable", id!!) }
     }
 
     override fun edgeMargin(px: Int) {
@@ -637,6 +648,7 @@ class LaunchHostService : ILaunchHost.Stub {
         const val NUDGE_PX = 2
         const val NUDGE_MS = 100L
         const val SOURCE_TOUCHSCREEN = 0x00001002 // InputDevice.SOURCE_TOUCHSCREEN
+        const val IME_TIMEOUT_MS = 3_000L
         const val SOURCE_KEYBOARD = 0x00000101 // InputDevice.SOURCE_KEYBOARD
         const val INJECT_INPUT_EVENT_MODE_ASYNC = 0
         const val DISPLAY_IME_POLICY_LOCAL = 0 // WindowManager.DISPLAY_IME_POLICY_LOCAL, hidden

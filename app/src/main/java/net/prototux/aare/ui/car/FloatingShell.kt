@@ -39,9 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -79,7 +81,7 @@ import net.prototux.aare.ui.theme.onePane
  */
 internal data class MapRoom(val right: Dp, val bottom: Dp)
 
-/** Set where a map lies under floating cards or the floating bar; null: the map has its place to itself. */
+/** Set where a map lies under floating cards or the floating bar: how much of its own place that takes; null: none of it. */
 internal val LocalMapRoom = staticCompositionLocalOf<MapRoom?> { null }
 
 /**
@@ -238,6 +240,19 @@ internal fun planAround(cards: List<String>, w: Float, h: Float, bar: Float, gap
 /** The cards over the map: the dashboard's but the map, which is behind them. */
 internal fun floatingCards(cards: List<DashItem>): List<DashItem> = cards - DashCard.MAP
 
+/** How many [ButtonsAtTheEnd] there are on the car's screen. */
+private val LocalButtonsAtTheEnd = staticCompositionLocalOf<MutableIntState?> { null }
+
+/** This page ends with buttons, or a keyboard: the bar's glass doesn't run out softly over them, as it does over a list. */
+@Composable
+internal fun ButtonsAtTheEnd() {
+    val buttons = LocalButtonsAtTheEnd.current ?: return
+    DisposableEffect(buttons) {
+        buttons.intValue++
+        onDispose { buttons.intValue-- }
+    }
+}
+
 /**
  * The map across the whole screen with the bar and the cards floating over it as glass, as the
  * redesigned Android Auto has it. Everything but the home screen keeps clear of the bar; a launched
@@ -256,23 +271,25 @@ internal fun FloatingShell(
     modifier: Modifier = Modifier,
 ) {
     val glass = rememberGlass()
+    val buttons = remember { mutableIntStateOf(0) }
     val dimens = LocalCarDimens.current
     val gap = dimens.gutter
     val bar = railSize(dimens, state.compactRail, low = LocalCarTheme.current.onePane) + gap * 2
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier).rotaryWrap()) {
             val area = DpSize(maxWidth, maxHeight)
-            ContentArea(state, actions,
+            CompositionLocalProvider(LocalButtonsAtTheEnd provides buttons) { ContentArea(state, actions,
                 appContent = { app, m ->
                     if (app.kind != CarAppKind.STANDALONE || state.secondaryAppId != null) appContent(app, m.padding(bottom = bar))
                     else if (app.isNavigation) BehindGlass(glass, MapRoom(0.dp, bar), cards = false, app, m) { appContent(app, Modifier.fillMaxSize()) }
                     else FloatingApp(app, state, actions, appContent, navMap, appOnCard, glass, bar, m)
                 },
                 navMap, Modifier.fillMaxSize(), pageBottom = bar,
-                home = { m -> FloatingHome(state, actions, navMap, appOnCard, glass, bar, m) })
+                home = { m -> FloatingHome(state, actions, navMap, appOnCard, glass, bar, m) }) }
             CompositionLocalProvider(LocalGlass provides glass) {
-                // Over cards it would only dull what lies on them: their own pane has done it ([CardsOnGlass]).
-                val out = gliding(if (glass.shown && (glass.room.right > 0.dp || glass.room.bottom > bar)) 0f else MELT_OUT.value)
+                // Over cards it would only dull what lies on them: their own pane has done it ([CardsOnGlass]). And so with buttons.
+                val hard = buttons.intValue > 0 || glass.shown && (glass.room.right > 0.dp || glass.room.bottom > bar)
+                val out = gliding(if (hard) 0f else MELT_OUT.value)
                 val melt = if (glass.shown || state.isPage(state.screen)) Melt(side = false, out = out) else null
                 Box(Modifier.align(Alignment.BottomCenter).padding(gap).fillMaxWidth().blocksTouch()
                     .pane(bar = true, melt).glass(RoundedCornerShape(dimens.cardRadius), bar = true)) {
@@ -291,17 +308,20 @@ internal fun FloatingShell(
  * takes [room] from it: [cards], or the bar alone. A launched app's screen ends where the cards and the bar begin, and only
  * seems to run on under them ([glassSource]). Told of the room instead, as a phone tells of its
  * bars, Waze moves its buttons, but leaves its search box at the bottom and, on a route, the car's own
- * place in the middle of the whole screen: under a card.
+ * place in the middle of the whole screen: under a card. Google Maps' Android Auto screen does take
+ * it all in ([CarAppEntry.projected]): it goes on under them, as a hosted app's does.
  *
  * In a theme without glass ([glassy]) nothing goes on there: the cards lie on its own background, a gap from the picture.
  */
 @Composable
 private fun BehindGlass(glass: Glass, room: MapRoom, cards: Boolean, app: CarAppEntry?, modifier: Modifier, content: @Composable () -> Unit) {
     val owner = Glass.Owner()
-    val launched = app?.kind == CarAppKind.STANDALONE
+    val launched = app?.kind == CarAppKind.STANDALONE && !app.projected
+    // A hosted app's map alone can't be read back.
+    val readable = app == null || app.kind == CarAppKind.STANDALONE
     val glassy = LocalCarTheme.current.glassy
     val gap = LocalCarDimens.current.gutter
-    DisposableEffect(glass, owner, launched, app == null, room) { glass.show(owner, readable = launched || app == null, room); onDispose { glass.hide(owner) } }
+    DisposableEffect(glass, owner, readable, room) { glass.show(owner, readable, room); onDispose { glass.hide(owner) } }
     val beside = if (!launched || room.right == 0.dp) 0.dp else if (glassy) room.right else room.right + gap
     // The picture ends along the upper edge of what floats there, not at the gap over it. Across the
     // whole screen part of its own margin goes on under that: Waze draws a blank bar there on a route.
@@ -309,8 +329,10 @@ private fun BehindGlass(glass: Glass, room: MapRoom, cards: Boolean, app: CarApp
     val below = if (launched) room.bottom - (if (glassy) gap else 0.dp) - under else 0.dp
     // The app gets its new size at once; what is seen of it goes along with the cards' edge.
     val (besideNow, belowNow) = key(launched) { gliding(beside.value) to gliding(below.value) }
-    CompositionLocalProvider(LocalMapRoom provides room, LocalPictureReach provides rememberReach(beside - besideNow, below - belowNow)) {
-        val behind = if (glassy) Modifier.glassSource(glass, besideNow, belowNow, cards = cards)
+    // Of a launched app there is only its edge under them.
+    val over = if (launched) MapRoom((room.right - beside).coerceAtLeast(0.dp), room.bottom - below) else room
+    CompositionLocalProvider(LocalMapRoom provides over, LocalPictureReach provides rememberReach(beside - besideNow, below - belowNow)) {
+        val behind = if (glassy) Modifier.glassSource(glass, owner, besideNow, belowNow, cards = cards)
             else Modifier.endsAt(besideNow, if (launched) room.bottom - below + belowNow else 0.dp)
         Box(modifier.then(behind).padding(end = beside, bottom = below)) { content() }
     }
@@ -353,13 +375,13 @@ private fun FloatingApp(
     // Glass goes on beside the cards; a plain background there needs the gap that they have everywhere else.
     val beside = if (plan.room.right > 0.dp) plan.room.right + melt + (if (theme.glassy) 0.dp else LocalCarDimens.current.gutter) else 0.dp
     val below = if (shares) plan.room.bottom + melt else bar
-    if (shares) {
-        val owner = Glass.Owner()
+    val owner = if (shares) Glass.Owner() else null
+    if (owner != null) {
         DisposableEffect(glass, owner, plan.room) { glass.show(owner, readable = true, plan.room); onDispose { glass.hide(owner) } }
     }
     val (besideNow, belowNow) = key(shares) { gliding(beside.value) to gliding(below.value) }
     CompositionLocalProvider(LocalPictureReach provides rememberReach(beside - besideNow, below - belowNow)) {
-        Box(Modifier.fillMaxSize().then(if (shares && theme.glassy) Modifier.glassSource(glass, besideNow, belowNow, other = true) else Modifier).padding(end = beside, bottom = below)) {
+        Box(Modifier.fillMaxSize().then(if (owner != null && theme.glassy) Modifier.glassSource(glass, owner, besideNow, belowNow, other = true) else Modifier).padding(end = beside, bottom = below)) {
             appContent(app, Modifier.fillMaxSize())
         }
     }
@@ -419,7 +441,7 @@ private fun PictureButton(icon: ImageVector, label: String?, modifier: Modifier,
 }
 
 /** A finger here is not for the map under it, also where there is no button. */
-private fun Modifier.blocksTouch(): Modifier = pointerInput(Unit) { }
+internal fun Modifier.blocksTouch(): Modifier = pointerInput(Unit) { }
 
 @Composable
 private fun FloatingHome(

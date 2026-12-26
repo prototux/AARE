@@ -24,17 +24,21 @@ class PageInputTest {
 
     @Test
     fun fieldKindPicksTheKeyboard() {
-        assertEquals(KeyboardMode.Text, PageInput.keyboardFor("text"))
-        assertEquals(KeyboardMode.Email, PageInput.keyboardFor("email"))
-        assertEquals(KeyboardMode.Number, PageInput.keyboardFor("number"))
-        assertEquals(KeyboardMode.Phone, PageInput.keyboardFor("tel"))
+        assertEquals(KeyboardMode.Text, PageInput.keyboardFor("text")?.mode)
+        assertEquals(KeyboardMode.Email, PageInput.keyboardFor("email")?.mode)
+        assertEquals(KeyboardMode.Web, PageInput.keyboardFor("url")?.mode)
+        assertEquals(KeyboardMode.Number, PageInput.keyboardFor("number")?.mode)
+        assertEquals(KeyboardMode.Phone, PageInput.keyboardFor("tel")?.mode)
+        // A password is in Latin letters whatever the driver's language.
+        assertEquals(true, PageInput.keyboardFor("password")?.latin)
+        assertEquals(false, PageInput.keyboardFor("text")?.latin)
         assertNull(PageInput.keyboardFor(""))
     }
 
     /** evaluateJavascript hands back the result JSON-encoded, or "null". */
     @Test
     fun evaluateResultIsUnquoted() {
-        assertEquals(KeyboardMode.Text, PageInput.keyboardFor(PageInput.unquote("\"text\"")))
+        assertEquals(KeyboardMode.Text, PageInput.keyboardFor(PageInput.unquote("\"text\""))?.mode)
         assertNull(PageInput.keyboardFor(PageInput.unquote("null")))
         assertNull(PageInput.keyboardFor(PageInput.unquote(null)))
     }

@@ -55,7 +55,10 @@ import kotlinx.coroutines.withContext
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.media.CarKeyboard
+import net.prototux.aare.host.templates.CarKeyboard
+import net.prototux.aare.host.templates.CarTextField
+import net.prototux.aare.host.templates.KeyboardMode
+import net.prototux.aare.host.templates.KeyboardSink
 import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.ui.car.carClickable
@@ -191,31 +194,21 @@ private fun SearchChannels(client: JellyfinClient, starred: Map<String, Boolean>
     var searched by remember { mutableStateOf(LiveTvMemory.query.takeIf { it.isNotBlank() }) }
     fun set(q: String) { query = q; LiveTvMemory.query = q }
     Column(Modifier.fillMaxSize()) {
-        val shape = RoundedCornerShape(percent = 50)
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(LocalCarDimens.current.touchTarget).clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh).carClickable(shape) { typing = true }.padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Search, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(12.dp))
-            Text(query.ifEmpty { stringResource(R.string.live_tv_search_hint) }, style = MaterialTheme.typography.titleMedium,
-                color = if (query.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        val s = searched
+        val keyboard = typing || s == null
+        CarTextField(query, stringResource(R.string.live_tv_search_hint), editing = keyboard, onFocus = { typing = true }, onClear = { set(""); typing = true },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            val s = searched
-            if (typing || s == null) {
-                CarKeyboard(
-                    onText = { set(query + it) },
-                    onBackspace = { set(query.dropLast(1)) },
-                    onClear = { set("") },
-                    onSearch = { searched = query.trim(); typing = false },
-                    searchEnabled = query.isNotBlank(),
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+            if (keyboard) {
+                val sink = object : KeyboardSink {
+                    override fun type(text: String) = set(query + text)
+                    override fun backspace() = set(query.dropLast(1))
+                    override fun submit() { searched = query.trim(); typing = false }
+                    override fun hide() { typing = false }
+                }
+                CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search, Modifier.align(Alignment.BottomCenter), keyHeight = 76.dp, share = 1f, submitEnabled = query.isNotBlank())
             } else {
-                LoadedChannels(s, stringResource(R.string.live_tv_no_results, s), starred, onStar, onPlay) { client.searchChannels(s, SEARCH_LIMIT) }
+                LoadedChannels(s!!, stringResource(R.string.live_tv_no_results, s), starred, onStar, onPlay) { client.searchChannels(s, SEARCH_LIMIT) }
             }
         }
     }

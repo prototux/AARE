@@ -1,7 +1,5 @@
 package net.prototux.aare.host
 
-import net.prototux.aare.ui.car.rotaryArea
-import net.prototux.aare.ui.car.carClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,17 +25,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
+import net.prototux.aare.launch.AppField
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.LaunchEffect
 import net.prototux.aare.launch.LaunchEvent
 import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchSession
+import net.prototux.aare.launch.Typing
 import net.prototux.aare.media.Placeholder
+import net.prototux.aare.ui.car.FieldKeyboard
 import net.prototux.aare.ui.car.LaunchedAppSurface
+import net.prototux.aare.ui.car.aboveKeyboard
+import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.rotaryArea
 import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 
@@ -55,11 +61,13 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
     // The model only runs the surface's steps here: its own "started" is not read. The bar's is
     // the one that counts, as a failed start releases the helper and gives up.
     val model = remember(packageName) { LaunchModel() }
+    val field = remember(packageName) { AppField() }
     val session = remember(packageName) {
         // Died while open: as when it couldn't start, the assistant opens on the phone instead
         // (the bar then closes, and its release lets the dead helper go).
         LaunchSession.open(context, AppLauncher.KEY_ASSISTANT, packageName, model::send,
-            onHelperDied = { runtime.assistantStandaloneFailed(packageName) })
+            onHelperDied = { runtime.assistantStandaloneFailed(packageName) },
+            helper = { onDeath -> AppLauncher(context, AppLauncher.KEY_ASSISTANT, field, onDeath) })
     }
     var started by remember(packageName) { mutableStateOf(false) }
 
@@ -75,12 +83,16 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
             Modifier.widthIn(max = 960.dp).fillMaxWidth().height(420.dp)
                 .clip(MaterialTheme.shapes.large).background(Color.Black),
         ) {
-            LaunchedAppSurface(model, session, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
+            var keyboardHeight by remember { mutableIntStateOf(0) }
+            val keys = field.keys
+            LaunchedAppSurface(model, session, packageName, runtime.densityDpi, Modifier.aboveKeyboard(field, if (keys != null) keyboardHeight else 0).fillMaxSize(),
                 start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.startAssistant(surface, w, h, runtime.densityDpi, packageName) },
                 onStarted = { ok ->
                     if (ok) started = true
                     else { session.release(); runtime.assistantStandaloneFailed(packageName) }
                 }, place = "assistant bar")
+            if (keys != null) FieldKeyboard(session, keys, closesOnEnter = false, onHide = { session.type(Typing.Stop) },
+                Modifier.align(Alignment.BottomCenter).onSizeChanged { keyboardHeight = it.height })
             if (!started) Placeholder(stringResource(R.string.standalone_starting), loading = true)
             Box(
                 Modifier.align(Alignment.TopEnd).size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onClose),
