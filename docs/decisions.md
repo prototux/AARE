@@ -2371,3 +2371,19 @@ no new one; and a new one waits until 6 s after the last. Prompts never wait: a 
 - Rejected: closing such a stream by itself and opening a new one after the rest. A slow Wi-Fi link can look the same, and its music would
   stop for 6 s at a time.
 - The simulator does the same with `--slow-restart 3000`, and prints how much of the music a driver would hear.
+
+## Video and sound wait for a link that stands still
+
+The car's acks bound what is on its way, but not every car's do: a Ford SYNC 4 allows 4096 pictures without one, and some cars
+are never waited for. When the cable or the Wi-Fi stood still for a moment, everything made meanwhile piled up in front of it and
+went through late, before the next touch could be seen.
+
+- **What is handed to the link and not written yet counts too:** four pictures, then eight more wait as before, then the backlog is dropped
+  and a whole picture comes first. Sound has forty chunks, over a second and a half.
+- **A link that keeps up never gets there:** a write takes a few ms, and over Wi-Fi the socket's own buffer (512 kB) comes first. A car with
+  a window of four pictures or less, or 36 chunks of sound or less, had the tighter bound already.
+- **It can't stop for good:** the count goes down with every write, whatever the car answers, and each write sends what waits. A write
+  that never ends is a dead link, which the pings and the transport notice; the next session has its own channels.
+- **Nothing slow on the thread that reads from the car:** the encoder is asked for a whole picture outside of the channel's lock, and the
+  phone's position is set on a thread of its own. The car's pings waited for both. A session that fails notes when the car last pinged
+  and how long the longest answer took.
