@@ -2787,3 +2787,13 @@ unbound, never removed, and Shizuku ends such a one only while AARE is bound to 
   until the process is gone, and a bind right after a removal joined the connection of the one on its way out and never heard from the new one.
 - **Who comes later owns it.** A session can end after the next one has begun, and then took the next one's sound stream with it
   (`StreamOwners`), turned the phone's volume back up (`PhoneMute.mutedBy`) or missed that its Wi-Fi was already gone (`HeadUnitNetwork.Loss`).
+
+## Video waits for a link that stands still
+
+The acknowledgements of the car are to keep a phone from sending more than it can take. The Ford allows 4096 pictures without one, which
+is a minute: when the cable stalled, pictures piled up, and all of them had to go through before the next touch could be seen. So what is
+handed to the link and not written yet counts too: four pictures (`VideoChannel.MAX_UNWRITTEN`), then none until the link takes them, and
+a whole picture first. Sound has forty blocks, over a second.
+
+A connection that fails notes how long ago the car last asked for a sign of life, and how long the longest answer took: whether the car
+went away or the phone was late.

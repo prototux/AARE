@@ -63,6 +63,15 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
     @Volatile private var previousEchoed = false
     protected val unacked = AtomicInteger(0)
     /**
+     * DATA messages handed to the session and not on the wire yet. The ack window alone doesn't
+     * bound them: a head unit that isn't waited for, or with a window of thousands (a Ford SYNC 4),
+     * would have a link that stands still for a moment pile up everything made meanwhile, and get
+     * it all late afterwards.
+     */
+    private val unwritten = AtomicInteger(0)
+    /** The most [unwritten] messages before new ones are held back. */
+    protected abstract val maxUnwritten: Int
+    /**
      * Some head units don't ack (newer protocol versions), and some ack for a while then go quiet
      * mid-stream. Either way we eventually stop counting acks rather than stall the stream; an ack
      * arriving later turns counting back on. A [dropsOverflow] stream is ackless from its START.
@@ -281,7 +290,13 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
     }
 
     /** Whether the in-flight window has room for one more message. */
-    protected fun canSend() = ackless || unacked.get() < maxUnacked
+    protected fun windowOpen() = ackless || unacked.get() < maxUnacked
+
+    /** Whether the link takes what it is given: not too much of this stream still waits to be written. */
+    protected fun linkKeepsUp() = unwritten.get() < maxUnwritten
+
+    /** A message is on the wire, so there may be room for the next (writer thread). */
+    protected open fun onWritten() {}
 
     /**
      * Sends a DATA message. [buf] must have 10 bytes of headroom before [offset] (id + timestamp),
@@ -298,7 +313,12 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         noteAttempt()
         if (ackless) unacked.set(0)
         val plain = if (start == 0) buf else buf.copyOfRange(start, offset + length)
-        session.sendRaw(id, plain, length + 10, priority = priority, onSent = onSent)
+        unwritten.incrementAndGet()
+        session.sendRaw(id, plain, length + 10, priority = priority) {
+            unwritten.decrementAndGet()
+            onSent?.invoke()
+            onWritten()
+        }
     }
 
     protected fun sendCodecConfigData(data: ByteArray, offset: Int, length: Int, priority: Int) {
@@ -413,6 +433,7 @@ class VideoChannel(
 
     override val openPriority = 0
     override val dataPriority = Priority.VIDEO
+    override val maxUnwritten get() = MAX_UNWRITTEN
     override val dropsOverflow: Boolean get() = allowDropOverflow && session.headUnitAtLeast(6, 0)
     override fun startMediaOptions() = StartMediaOptions.video()
 
@@ -615,12 +636,19 @@ class VideoChannel(
      */
     fun sendFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit) {
         if (!started || !focused) { recycle(buf); return }
+        // Outside the lock: asking the encoder for a key frame is a call to Android, and the reader
+        // thread takes the lock for every ack.
+        if (queueFrame(buf, offset, length, ptsUs, keyFrame, recycle)) listener.onKeyFrameNeeded()
+    }
+
+    /** Queues a frame or drops it; true when the backlog was dropped with it, so a key frame has to follow. */
+    private fun queueFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit): Boolean {
         synchronized(lock) {
             checkAckStall()
             if (needKeyFrame && !keyFrame) {
                 droppedFrames++
                 recycle(buf)
-                return
+                return false
             }
             if (keyFrame) {
                 // A key frame supersedes everything still waiting.
@@ -632,11 +660,11 @@ class VideoChannel(
                 recycle(buf); droppedFrames++
                 congestionDrops++; pendingFrames = 0
                 needKeyFrame = true
-                listener.onKeyFrameNeeded()
-                return
+                return true
             }
             pending.addLast(Pending(buf, offset, length, ptsUs, keyFrame, recycle))
             pump()
+            return false
         }
     }
 
@@ -646,7 +674,7 @@ class VideoChannel(
      */
     private fun checkAckStall() {
         when {
-            canSend() -> windowFullSinceNs = 0
+            windowOpen() -> windowFullSinceNs = 0
             windowFullSinceNs == 0L -> windowFullSinceNs = System.nanoTime()
             giveUpOnAcks(windowFullSinceNs) -> session.log.i("$name: no ack for $ackStallMs ms with $maxUnacked in flight, no longer waiting for them")
         }
@@ -664,8 +692,13 @@ class VideoChannel(
         }
     }
 
+    /** Frames held back while the link stood still go as soon as it moves again, not with the next frame. */
+    override fun onWritten() {
+        if (pendingFrames > 0) synchronized(lock) { pump() }
+    }
+
     private fun pump() {
-        while (pending.isNotEmpty() && canSend()) {
+        while (pending.isNotEmpty() && windowOpen() && linkKeepsUp()) {
             val p = pending.removeFirst()
             val t = System.nanoTime()
             if (ackless) sentAt.clear() else sentAt.addLast(t)
@@ -692,6 +725,8 @@ class VideoChannel(
     companion object {
         /** About a quarter second at 30 fps: more than that and we're just adding latency. */
         const val MAX_PENDING = 8
+        /** Frames handed to the link and not written yet: more only wait there, out of reach of [MAX_PENDING]'s drop. */
+        const val MAX_UNWRITTEN = 4
         /** How long a WAIT Config waits for a READY one before the stream starts anyway. */
         const val WAIT_CONFIG_START_MS = 500L
         /** The longest a UI config reply waits for a frame with the new layout. */
@@ -720,6 +755,7 @@ class AudioChannel(
 
     val streamType: AudioStreamType = service.mediaSinkService.audioType
     override val dataPriority = Priority.AUDIO
+    override val maxUnwritten get() = MAX_UNWRITTEN
     override val dropsOverflow: Boolean get() = allowDropOverflow && session.headUnitAtLeast(5, 0)
     override fun startMediaOptions() = StartMediaOptions.audio(streamType, session.headUnitVersion?.first ?: 0)
     /** Underflows the car reported on this stream (0x800B). */
@@ -753,15 +789,16 @@ class AudioChannel(
     /** Closes the session (call after a short silence, so the head unit can restore its own audio). */
     fun stopPlayback() = stopStream()
 
+    /** Whether [sendPcm] would send a chunk now rather than drop it. */
+    val hasRoom: Boolean get() = started && linkKeepsUp() && (ackless || unacked.get() < maxUnacked + SLACK)
+
     /**
      * Sends a PCM chunk (10 bytes of headroom before [offset]). Returns false, dropping the chunk,
-     * when the head unit is too far behind: audio must stay in real time.
+     * when the head unit or the link to it is too far behind: audio must stay in real time.
      */
-    /** Whether [sendPcm] would send a chunk now rather than drop it. */
-    val hasRoom: Boolean get() = started && (ackless || unacked.get() < maxUnacked + SLACK)
-
     fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
         if (!started) return false
+        if (!linkKeepsUp()) { droppedChunks++; return false }
         if (!ackless && unacked.get() >= maxUnacked + SLACK) { droppedChunks++; noteAttempt(); return false }
         sendData(buf, offset, length, timestampUs, Priority.AUDIO)
         return true
@@ -770,6 +807,11 @@ class AudioChannel(
     companion object {
         /** Head units ack audio in bursts; allow a little beyond the window before dropping. */
         const val SLACK = 4
+        /**
+         * Chunks handed to the link and not written yet, over a second of sound: a stream's start
+         * (silence, then all that waited for the car's focus) goes out in one burst below it.
+         */
+        const val MAX_UNWRITTEN = 40
 
         /**
          * The audio configuration played on a stream: the head unit's preferred one when its

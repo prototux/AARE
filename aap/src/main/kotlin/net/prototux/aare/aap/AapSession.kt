@@ -228,6 +228,9 @@ class AapSession(
     @Volatile private var lastOutboundMs = now()
     @Volatile private var writingSinceMs = -1L
     @Volatile private var slowestWriteMs = 0L
+    /** The car's pings: when the last one came (-1: none yet) and the longest one waited until its answer was written. */
+    @Volatile private var carPingMs = -1L
+    @Volatile private var slowestPongMs = 0L
     /**
      * Silence that means the link is dead. Only applied once the head unit has shown it takes part
      * in keep-alives (some never answer the phone's pings); USB unplugs are caught by I/O errors.
@@ -508,7 +511,11 @@ class AapSession(
             ControlMsg.PING_REQUEST -> {
                 pingEvidence = true
                 val req = PingRequest.parseFrom(msg.bodyBytes())
-                sendControl(ControlMsg.PING_RESPONSE, PingResponse.newBuilder().setTimestamp(req.timestamp).build())
+                val asked = now()
+                carPingMs = asked
+                sendRaw(0, AapMessage.plaintext(ControlMsg.PING_RESPONSE, PingResponse.newBuilder().setTimestamp(req.timestamp).build().toByteArray())) {
+                    slowestPongMs = maxOf(slowestPongMs, now() - asked)
+                }
             }
             ControlMsg.PING_RESPONSE -> {
                 pingEvidence = true
@@ -782,7 +789,7 @@ class AapSession(
         // After the phone's bye-bye, whatever the head unit does next (hang up, or answer before
         // TLS, which the pre-discovery check refuses) is the end the phone asked for.
         if (byeByeSent) { close("stopped by phone", null); return }
-        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size)})", error)
+        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", error)
         close(reason, error ?: AapException(reason))
     }
 
@@ -860,11 +867,13 @@ class AapSession(
          * The link's last moments, for a failed session's log line: tells a link that died while
          * idle from one that died while a write was stuck or the queue was backing up.
          */
-        internal fun linkStats(nowMs: Long, lastInMs: Long, lastOutMs: Long, writingSinceMs: Long, slowestWriteMs: Long, queued: Int): String =
+        internal fun linkStats(nowMs: Long, lastInMs: Long, lastOutMs: Long, writingSinceMs: Long, slowestWriteMs: Long, queued: Int,
+                               carPingMs: Long = -1, slowestPongMs: Long = 0): String =
             buildString {
                 append("last in ${nowMs - lastInMs} ms ago, last out ${nowMs - lastOutMs} ms ago")
                 if (writingSinceMs >= 0) append(", a write blocked for ${nowMs - writingSinceMs} ms")
                 append(", slowest write ${slowestWriteMs} ms, $queued queued")
+                if (carPingMs >= 0) append(", the car's last ping ${nowMs - carPingMs} ms ago, answered in $slowestPongMs ms at worst")
             }
 
         fun describe(r: ServiceDiscoveryResponse): String {
