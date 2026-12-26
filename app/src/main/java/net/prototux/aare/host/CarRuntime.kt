@@ -524,6 +524,7 @@ class CarRuntime(
         ui.layout = CarLayout.byId(settings.carLayoutId)
         ui.textScale = CarTextSize.byId(settings.carTextSize).fontScale
         ui.controlScale = CarControlSize.byId(settings.carControlSize).scale
+        ui.colorsMusicDelayMs = settings.visualizerDelayMs.takeIf { settings.colorsToMusic }
         ui.darkBar = settings.darkBar
         ui.hideBar = settings.hideBar
         ui.barButtonPosition = settings.barButtonPosition
@@ -616,7 +617,7 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "style_one_pane", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_minimized", "minimize_button", "apps_share_screen", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
+            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "style_one_pane", "style_colors_to_music", "visualizer_delay_ms", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_minimized", "minimize_button", "apps_share_screen", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "car_info", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.

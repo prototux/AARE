@@ -178,6 +178,9 @@ val CarThemeSpec.onePane: Boolean get() = dimens.gutter == 0.dp
  */
 val CarThemeSpec.glassy: Boolean get() = nightGlass != null
 
+/** Colors move in its glass ([ColorFlow]). */
+val CarThemeSpec.flows: Boolean get() = nightGlass?.flow != null
+
 /**
  * This theme with its cards and the bar [on] one pane, or each on its own; null: as the theme has it.
  * One made with a single pane has no sizes for the other: small corners and gaps, but such as show.

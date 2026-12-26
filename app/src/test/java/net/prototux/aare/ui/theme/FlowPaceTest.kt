@@ -97,6 +97,30 @@ class FlowPaceTest {
     }
 
     @Test
+    fun musicMovesThemFurtherInNoMoreFrames() {
+        val quiet = rates(10) { it % 2 == 1 }
+        pace.music = { FlowPace.withMusic(playing = 1f, push = 1f) }
+        val loud = rates(10) { it % 2 == 1 }
+        assertEquals(quiet.drawn, loud.drawn, 0f)
+        assertEquals(quiet.steps, loud.steps, 0f)
+        assertEquals(4f, loud.moved / quiet.moved, 0.05f)
+    }
+
+    @Test
+    fun musicNeitherKeepsThemAwakeNorWakesThem() {
+        pace.music = { FlowPace.withMusic(playing = 1f, push = 1f) }
+        leftAlone()
+        assertFalse(pace.runs(now))
+        assertEquals(0f, rates(60).drawn, 0f)
+    }
+
+    @Test
+    fun withoutMusicTheyGoAsUsualAndSlowerWhereItIsCalm() {
+        assertEquals(1f, FlowPace.withMusic(playing = 0f, push = 0f), 0f)
+        assertEquals(FlowPace.CALM, FlowPace.withMusic(playing = 1f, push = 0f), 0f)
+    }
+
+    @Test
     fun onAHotPhoneTheyRestWhateverHappens() {
         pace.hot = true
         rates(3) { it % 2 == 1 }

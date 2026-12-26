@@ -51,6 +51,7 @@ import net.prototux.aare.media.Pill
 import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.flows
 import net.prototux.aare.ui.theme.onePane
 
 /**
@@ -76,6 +77,7 @@ internal fun CarSettingsScreen(
     var layoutId by remember { mutableStateOf(settings.carLayoutId) }
     var accent by remember { mutableStateOf(settings.carAccent) }
     var onePane by remember { mutableStateOf(settings.onePane) }
+    var colorsToMusic by remember { mutableStateOf(settings.colorsToMusic) }
     var banners by remember { mutableStateOf(settings.messageBanners) }
     var aloud by remember { mutableStateOf(settings.readMessagesAloud) }
     var audio by remember { mutableStateOf(settings.carAudio) }
@@ -144,6 +146,9 @@ internal fun CarSettingsScreen(
         item {
             val own = CarThemes.byId(themeId).onePane
             SwitchRow(stringResource(R.string.setup_switch_one_pane), onePane ?: own) { on -> onePane = on.takeIf { it != own }; settings.onePane = onePane }
+        }
+        if (CarThemes.byId(themeId).flows) item {
+            SwitchRow(stringResource(R.string.setup_switch_colors_to_music), colorsToMusic) { colorsToMusic = it; settings.colorsToMusic = it }
         }
         item { SwitchRow(stringResource(R.string.setup_switch_dark_bar), darkBar) { darkBar = it; settings.darkBar = it } }
         item { SwitchRow(stringResource(R.string.setup_switch_hide_bar), hideBar) { hideBar = it; settings.hideBar = it } }

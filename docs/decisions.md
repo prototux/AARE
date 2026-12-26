@@ -2291,6 +2291,24 @@ there are more.
 
     They don't rest while a finger moves a map or a list: that had its 60 frames, none late, with them moving or not.
     Alone they went 40 times a second by mistake: at 120 Hz three beats of the phone's screen are exactly the 25 ms that were taken for enough.
+  - **They go with the music** (`MusicBeat`, "Colors move to the music", on by default): half as fast as usual where it is
+    calm, up to four times as fast on a beat, and soon back. It is the visualizer's tap on what the
+    car plays, with its delay. A beat is when the low notes swell against what is usual in this song, so that a quiet one has it
+    too. No spectrum and no tempo: the lowest notes of the last few hundredths of a second are all it takes.
+    - **It changes how far they go in a frame, never how many frames there are.** It neither wakes them nor keeps them awake: a
+      song on the app list would otherwise cost what the rest saved, all the time. It listens only in the frames in which they move.
+    - Phone sound that doesn't go through AARE (Bluetooth, car audio off) can't be heard here. They go as usual then.
+    - Measured with a drum at 120 a minute playing, three sessions before and four after on a Pixel 9 Pro XL. The differences are smaller than between two sessions of one build:
+
+      | | over Waze, before | now | app list just touched, before | now |
+      | --- | --- | --- | --- | --- |
+      | frames a second to the car | 30 | 30 | 30 | 30 |
+      | AARE, million cycles a second | 550 | 542 | 526 | 540 |
+      | GPU | 123 mW | 124 mW | 92 mW | 95 mW |
+      | whole phone but its modem | 1,245 mW | 1,261 mW | 1,223 mW | 1,250 mW |
+      | video to the car | 7.7 Mb/s | 7.8 Mb/s | 6.8 Mb/s | 6.9 Mb/s |
+
+      Dragging the map: 60 frames a second and 0 late ones of 738 (before: 1 of 721). Left alone on the app list, with the music on: 3 to 4 frames a second, as before.
   - **Its buttons are its own** (`ButtonLook`): solid white with deep indigo letters
     (an accent has the deep tone of its mix), or bare, white on the colors. Solid is what stands by itself or is
     chosen: play, the app that is open, a page's one action, the picked one of several;

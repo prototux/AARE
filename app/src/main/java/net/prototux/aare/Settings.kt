@@ -263,6 +263,11 @@ class Settings(context: Context) {
         get() = if (prefs.contains("style_one_pane")) prefs.getBoolean("style_one_pane", false) else null
         set(v) = prefs.edit { if (v == null) remove("style_one_pane") else putBoolean("style_one_pane", v) }
 
+    /** A theme's moving colors go with the beat of the music (`MusicBeat`). */
+    var colorsToMusic: Boolean
+        get() = prefs.getBoolean("style_colors_to_music", true)
+        set(v) = prefs.edit { putBoolean("style_colors_to_music", v) }
+
     /**
      * Passenger mode: ignore the car's "driving" signal, so a passenger can type a destination or
      * browse long lists while moving. The driver must not use the screen then.

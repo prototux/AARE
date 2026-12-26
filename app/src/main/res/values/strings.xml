@@ -742,6 +742,8 @@
     <string name="accent_white">White</string>
     <string name="setup_switch_one_pane">Widgets and bar in one piece</string>
     <string name="setup_toggle_one_pane_subtitle">Square, with nothing between them. Off: each on its own, with round corners.</string>
+    <string name="setup_switch_colors_to_music">Colors move to the music</string>
+    <string name="setup_toggle_colors_to_music_subtitle">Faster on each beat, slower where it is calm. Needs the phone\'s sound in the car through AARE.</string>
     <string name="setup_switch_dark_bar">Dark bar, even with day colors</string>
     <string name="setup_switch_hide_bar">Hide the bar behind a button (when parked, or in Passenger mode)</string>
     <string name="bar_reveal">Show the bar</string>

@@ -50,6 +50,7 @@ object SettingsBackup {
         "car_style" to Type.STRING, // before style_theme/style_layout, same
         "style_accent" to Type.STRING,
         "style_one_pane" to Type.BOOLEAN,
+        "style_colors_to_music" to Type.BOOLEAN,
         "show_weather" to Type.BOOLEAN,
         "wallpaper" to Type.STRING,
         "dark_bar" to Type.BOOLEAN,

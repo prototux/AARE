@@ -175,7 +175,7 @@ fun CarShell(
 ) {
     val origin = remember { mutableStateOf(Offset.Zero) }
     // Nothing moves by itself while driving, a theme's colors neither.
-    val motion = rememberFlowMotion(moving = !state.drivingRestricted && state.onCarScreen)
+    val motion = rememberFlowMotion(moving = !state.drivingRestricted && state.onCarScreen, state.colorsMusicDelayMs)
     // The list of apps opens with its icons ready.
     val icon = with(LocalDensity.current) { LIST_ICON.dp.roundToPx() }
     val listed = state.launcherApps

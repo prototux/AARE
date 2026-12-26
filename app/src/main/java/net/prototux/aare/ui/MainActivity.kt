@@ -211,6 +211,7 @@ import net.prototux.aare.ui.car.withKey
 import net.prototux.aare.ui.theme.CarTextSize
 import net.prototux.aare.ui.theme.PhoneTheme
 import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.flows
 import net.prototux.aare.ui.theme.onePane
 import rikka.shizuku.Shizuku
 
@@ -1128,6 +1129,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var layoutId by remember { mutableStateOf(settings.carLayoutId) }
     var accent by remember { mutableStateOf(settings.carAccent) }
     var onePane by remember { mutableStateOf(settings.onePane) }
+    var colorsToMusic by remember { mutableStateOf(settings.colorsToMusic) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var chrome by remember { mutableStateOf(settings.carChrome) }
     var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
@@ -1203,6 +1205,9 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             val ownPane = CarThemes.byId(themeId).onePane
             Toggle(stringResource(R.string.setup_switch_one_pane), stringResource(R.string.setup_toggle_one_pane_subtitle), onePane ?: ownPane) { on ->
                 onePane = on.takeIf { it != ownPane }; settings.onePane = onePane
+            }
+            if (CarThemes.byId(themeId).flows) Toggle(stringResource(R.string.setup_switch_colors_to_music), stringResource(R.string.setup_toggle_colors_to_music_subtitle), colorsToMusic) {
+                colorsToMusic = it; settings.colorsToMusic = it
             }
             Toggle(stringResource(R.string.setup_toggle_dark_bar_title), stringResource(R.string.setup_toggle_dark_bar_subtitle), darkBar) { darkBar = it; settings.darkBar = it }
             Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }

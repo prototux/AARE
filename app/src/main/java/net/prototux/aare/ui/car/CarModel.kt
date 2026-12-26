@@ -238,6 +238,8 @@ class CarUiState {
     var driverOnRight by mutableStateOf(false)
     /** The rail stays dark even with day colors (a setting). */
     var darkBar by mutableStateOf(false)
+    /** How late a theme's moving colors follow the music, in ms, as the visualizer does; null: they don't (a setting). */
+    var colorsMusicDelayMs by mutableStateOf<Int?>(null)
     /** The bar hides behind a button that brings it back for a few seconds (a setting, off by default), see [barTucked]. */
     var hideBar by mutableStateOf(false)
     /** Where the user dragged that button, as fractions of the room it moves in (a setting); null: next to the bar. */

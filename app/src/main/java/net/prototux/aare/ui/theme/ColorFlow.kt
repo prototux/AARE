@@ -4,8 +4,10 @@ import android.animation.ValueAnimator
 import android.graphics.RuntimeShader
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -43,6 +46,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 import kotlinx.coroutines.delay
+import net.prototux.aare.audio.MusicBeat
+import net.prototux.aare.audio.PcmTap
 import net.prototux.aare.video.AppPictures
 import net.prototux.aare.video.CAR_FPS
 
@@ -139,10 +144,11 @@ class FlowMotion internal constructor() {
 
 /**
  * The colors' way, going on while [moving], in a theme with such colors. A blob takes the better part
- * of a minute from the bottom to the top, a pixel at a time ([FlowPace]).
+ * of a minute from the bottom to the top, a pixel at a time ([FlowPace]). With the music the car plays, [musicDelayMs]
+ * late, unless that is null, they go slower where it is calm and faster on each beat.
  */
 @Composable
-fun rememberFlowMotion(moving: Boolean): FlowMotion {
+fun rememberFlowMotion(moving: Boolean, musicDelayMs: Int? = null): FlowMotion {
     val motion = remember { FlowMotion() }
     val power = LocalContext.current.getSystemService(PowerManager::class.java)
     // Not on a phone with animations turned off either.
@@ -160,6 +166,19 @@ fun rememberFlowMotion(moving: Boolean): FlowMotion {
             AppPictures.watchers -= watcher
             heat?.close()
         }
+    }
+    val follows = runs && musicDelayMs != null
+    val late by rememberUpdatedState(musicDelayMs ?: 0)
+    DisposableEffect(follows) {
+        if (follows) {
+            val beat = MusicBeat()
+            PcmTap.listen()
+            motion.pace.music = { seconds ->
+                beat.hear(PcmTap.ring, SystemClock.elapsedRealtime(), late, seconds)
+                FlowPace.withMusic(beat.playing, beat.push)
+            }
+        }
+        onDispose { if (follows) { motion.pace.music = null; PcmTap.release() } }
     }
     return motion
 }
@@ -194,10 +213,13 @@ private class Heat(private val power: PowerManager, private val onChange: (Boole
  *  - in the frames in which an app's map or film is drawn, where that comes at all ([picture]): it costs little there;
  *  - in frames of their own ([frame]) only for [AWAKE] after a touch. Then nobody is looking, and they come to rest;
  *  - on a [hot] phone not at all.
- * They slow down to a stop and get going again just as gently. Times are in nanoseconds, distances in seconds.
+ * They slow down to a stop and get going again just as gently. The [music] changes how far they go in such a frame,
+ * never how many there are: it neither wakes them nor keeps them awake. Times are in nanoseconds, distances in seconds.
  */
 internal class FlowPace(private var last: Long) {
     var hot = false
+    /** Asked in each frame in which they move, with the seconds since the last: how many times as far as usual they go; null: as usual. */
+    var music: ((Float) -> Float)? = null
     private var touchedAt = last
     private var pictureAt = last - LIVELY
     /** From 0, at rest, to 1. */
@@ -226,7 +248,8 @@ internal class FlowPace(private var last: Long) {
         last = at
         val change = since.toFloat() / EASE
         speed = (if (awake(at) || lively(at)) speed + change else speed - change).coerceIn(0f, 1f)
-        return since / 1e9f * speed
+        val seconds = since / 1e9f
+        return seconds * speed * (music?.invoke(seconds) ?: 1f)
     }
 
     internal companion object {
@@ -236,6 +259,12 @@ internal class FlowPace(private var last: Long) {
         const val LIVELY = 250_000_000L
         /** From full speed to none. */
         const val EASE = 2_000_000_000L
+        /** How many times as fast as without music: in it, but between two beats, and more on a strong one. */
+        const val CALM = 0.5f
+        const val PUSH = 3.5f
+
+        /** That speed for a beat of [push] in music that is [playing], both from 0 to 1. */
+        fun withMusic(playing: Float, push: Float): Float = 1f + (CALM - 1f) * playing + PUSH * push
     }
 }
 
