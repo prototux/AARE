@@ -72,6 +72,42 @@ class HelperLeaseTest {
         assertEquals(0, l.userCount)
     }
 
+    /** A lease that keeps its helper for a while, and what it does when that is over, in [over]. */
+    private fun lingering(over: MutableList<() -> Unit>, vararg made: () -> FakeTransport) = HelperLease<Unit, FakeService>(
+        newBinding = { val t = made[minOf(transports.size, made.size - 1)](); transports += t; HelperBinding(t) },
+        timeoutMs = 100, lingerMs = 5_000, later = { _, action -> over += action },
+    )
+
+    @Test fun aHelperKeptForAWhileIsThereForTheNextUser() {
+        val over = mutableListOf<() -> Unit>()
+        val l = lingering(over, answering("a"), answering("b"))
+        val s = l.acquire(Unit)!!
+        l.release(s)
+        assertEquals("not yet", 0, transports[0].unbinds.get())
+        assertSame("the same one", s, l.acquire(Unit))
+        over.removeAt(0)()
+        assertEquals("in use again", 0, transports[0].unbinds.get())
+        l.release(s)
+        l.acquire(Unit); l.release(s)
+        over.removeAt(0)()
+        assertEquals("a user came and went since", 0, transports[0].unbinds.get())
+        over.removeAt(0)()
+        assertEquals(1, transports[0].unbinds.get())
+        assertEquals("b", l.acquire(Unit)!!.name)
+    }
+
+    @Test fun aHelperThatNeverCameIsNotKept() {
+        val over = mutableListOf<() -> Unit>()
+        val l = lingering(over, { FakeTransport() })
+        assertNull(l.acquire(Unit))
+        assertEquals(1, transports[0].unbinds.get())
+        assertTrue(over.isEmpty())
+    }
+
+    @Test fun eachBindingHasATagOfItsOwn() {
+        assertEquals(100, List(100) { ShizukuHelper.newTag() }.toSet().size)
+    }
+
     @Test fun acquireAfterTheLastReleaseBindsAgain() {
         val l = lease(answering("a"), answering("b"))
         l.release(l.acquire(Unit)!!)

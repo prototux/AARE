@@ -1,5 +1,7 @@
 package net.prototux.aare.privileged
 
+import kotlin.concurrent.thread
+
 /**
  * One privileged helper shared by several users: the first [acquire] binds it, the last [release]
  * lets it go. A helper that died is replaced at the next [acquire], whatever its users still hold:
@@ -9,18 +11,25 @@ package net.prototux.aare.privileged
  * [available] says whether the helper may be started at all. [onFailed] is told, for the log, of
  * each acquire its binding gave no helper: it didn't start or answer in time, or it started and
  * went (died, or was replaced) before it could be handed out.
+ *
+ * With [lingerMs], the helper stays for so long after its last user, for the one that comes right
+ * after: a capture that fails over, a car that reconnects. [later] runs an action after a delay.
  */
 class HelperLease<A, T : Any>(
     private val newBinding: (A) -> HelperBinding<T>,
     private val timeoutMs: Long,
     private val available: (A) -> Boolean = { true },
     private val onFailed: (HelperBinding<T>) -> Unit = {},
+    private val lingerMs: Long = 0,
+    private val later: (delayMs: Long, () -> Unit) -> Unit = { ms, action -> thread(isDaemon = true, name = "aare-helper-linger") { Thread.sleep(ms); action() } },
 ) {
     private val lock = Any()
     private var users = 0
     private var binding: HelperBinding<T>? = null
     /** The helper the binding handed out, kept after it dies so its users' releases still count. */
     private var service: T? = null
+    /** Counts the times the helper was left without users, so that only the last one's linger ends it. */
+    private var idles = 0
 
     /** How many users hold (or wait for) the current helper. */
     internal val userCount: Int get() = synchronized(lock) { users }
@@ -44,7 +53,7 @@ class HelperLease<A, T : Any>(
 
     /** Done with [service], as [acquire] gave it: a helper started since doesn't count it. */
     fun release(service: T) = synchronized(lock) {
-        if (service === this.service) dropUser()
+        if (service === this.service && dropUser()) letGoLater()
     }
 
     private fun liveBinding(): HelperBinding<T>? = binding?.takeUnless {
@@ -71,11 +80,19 @@ class HelperLease<A, T : Any>(
 
     /** A wait on [b] that gave no helper: its user goes, unless a newer binding took over the count. */
     private fun giveUp(b: HelperBinding<T>) = synchronized(lock) {
-        if (binding === b) dropUser()
+        if (binding === b && dropUser()) letGo()
     }
 
-    private fun dropUser() {
-        if (users == 0 || --users > 0) return
+    /** Whether that was the last one. */
+    private fun dropUser(): Boolean = users > 0 && --users == 0
+
+    private fun letGoLater() {
+        if (lingerMs == 0L) return letGo()
+        val idle = ++idles
+        later(lingerMs) { synchronized(lock) { if (users == 0 && idle == idles) letGo() } }
+    }
+
+    private fun letGo() {
         binding?.release()
         binding = null
         service = null

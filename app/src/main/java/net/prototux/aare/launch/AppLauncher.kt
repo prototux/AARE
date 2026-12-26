@@ -22,12 +22,11 @@ import net.prototux.aare.root.RootHandover
  * it's available, else root (the [LaunchMain] app_process helper, which hands its binder back by
  * a broadcast only this start's token opens, see [RootHandover]). One instance per launched app.
  *
- * One helper per [key]: Shizuku tells user services apart by their tag only, so two launchers with
- * the same key would share one helper, its display, and its end when one releases it. Hence a key
- * per launched app ([appKey]) and per media app's video ([videoKey]), as two of their screens are
- * live at once when the car goes from one to the other; [KEY_ASSISTANT] for the assistant bar,
- * which can open over a launched app, and [KEY_COMMAND] for the one-off fixed commands ([command]).
- * Root starts a process per launcher whatever the key.
+ * Each launcher has a helper of its own. The [key] says whose: it names the helper's process, and
+ * its calls wait for each other ([HelperQueues]). There is one per launched app ([appKey]) and per media
+ * app's video ([videoKey]), as two of their screens are live at once when the car goes from one to
+ * the other; [KEY_ASSISTANT] for the assistant bar, which can open over a launched app, and
+ * [KEY_COMMAND] for the one-off fixed commands ([command]).
  *
  * [onDeath] is called (on a binder thread) when the helper dies while connected, not after
  * [release]: the display is gone and every call fails. [connect] again starts a new one.
@@ -64,7 +63,7 @@ internal class AppLauncher(
             if (abandoned) return false
             binding?.takeIf { it.currentState.let { s -> s == HelperBinding.State.BINDING || s == HelperBinding.State.BOUND } }
                 ?: run {
-                    // Released, dead or never made: a new helper (the old one is let go first, as it shares the tag).
+                    // Released, dead or never made: a new helper.
                     binding?.release()
                     newBinding().also { binding = it }
                 }
@@ -76,8 +75,7 @@ internal class AppLauncher(
 
     private fun newBinding(): HelperBinding<ILaunchHost> {
         val transport: HelperTransport<ILaunchHost> = if (Privileged.now(context).launcherShizuku) {
-            val name = helperName(key)
-            ShizukuHelper(ShizukuHelper.args(context, LaunchHostService::class.java, name, tag = name), ILaunchHost.Stub::asInterface, remove = true)
+            ShizukuHelper(ShizukuHelper.args(context, LaunchHostService::class.java, helperName(key)), ILaunchHost.Stub::asInterface)
         } else {
             RootHelper(context, LaunchMain::class.java.name, LaunchMain.ACTION_HOST, listOf(context.packageName), ILaunchHost.Stub::asInterface)
         }
@@ -126,8 +124,10 @@ internal class AppLauncher(
 
     /** The app's text fields are the car's from now on, on display [id]. */
     private fun shown(id: Int) {
-        notShown()
-        if (field == null || id < 0) return
+        val last = notShown()
+        if (field == null) return
+        // A start that failed: the app has no display any more to type on.
+        if (id < 0) { if (last) PhoneKeyboard.giveBack(context, setKeyboard); return }
         displayId = id
         CarInputMethod.apps[id] = field
     }
@@ -207,8 +207,11 @@ internal class AppLauncher(
 
     /** [release]'s first half alone, for a caller that bounds its wait ([LaunchSession]): a helper that hangs keeps this waiting. */
     override fun stop() {
-        if (displayId >= 0 && notShown()) PhoneKeyboard.giveBack(context, setKeyboard)
+        val last = field != null && notShown()
+        // First, as who waits for this doesn't wait for ever: it gives the phone its focus back, and
+        // nothing else does. The keyboard comes back by itself, at the next field on the phone.
         runCatching { host?.stop() }
+        if (last) PhoneKeyboard.giveBack(context, setKeyboard)
     }
 
     /** [release]'s second half alone: lets the helper go, its display stopped or not. Idempotent, any thread. */
@@ -219,11 +222,11 @@ internal class AppLauncher(
     companion object {
         private const val TAG = "AareAppLauncher"
         private val main = Handler(Looper.getMainLooper())
-        /** The assistant bar's: it opens over a launched app, whose display a shared helper would close. */
+        /** The assistant bar's: it opens over a launched app. */
         const val KEY_ASSISTANT = "assistant"
         /** The phone location switch's. */
         const val KEY_LOCATION = "location"
-        /** The one-off fixed commands' ([command]): never a helper that hosts a display. */
+        /** The one-off fixed commands' ([command]). */
         const val KEY_COMMAND = "command"
 
         /** The key of the launched app [pkg]'s helper. */
@@ -231,7 +234,7 @@ internal class AppLauncher(
         /** The key of the helper that shows the media app [pkg]'s video: not its launched screen's, which can be open beside it. */
         fun videoKey(pkg: String) = "video:$pkg"
 
-        /** One fixed command at a time: two would share the [KEY_COMMAND] helper, and the first release would end it. */
+        /** One fixed command at a time, in the order asked: each starts a process. */
         private val commandLock = Any()
 
         /**
@@ -262,10 +265,10 @@ internal class AppLauncher(
         internal const val HASH_LENGTH = 9
 
         /**
-         * The name of [key]'s helper, as its Shizuku tag and its process name's suffix: letters,
+         * The name of [key]'s helper, its process name's suffix: letters,
          * digits and underscores only. A key that is already one is its own name. Any other gets
          * a short hash of the whole key after it, as replacing alone would give a.b_c and a_b.c
-         * one name, and so one helper. Distinct among the keys in use: the fixed plain ones and
+         * one name. Distinct among the keys in use: the fixed plain ones and
          * those of [appKey] and [videoKey], not a plain key written to look like a hashed name.
          */
         internal fun helperName(key: String): String {

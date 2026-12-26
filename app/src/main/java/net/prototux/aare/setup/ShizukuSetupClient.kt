@@ -76,7 +76,7 @@ class ShizukuSetupClient(context: Context) {
     private fun <T> withHelper(block: (IShellSetup) -> T): T? {
         if (!Privileged.now(context).setupGrants) return null
         val args = ShizukuHelper.args(context, ShellSetupService::class.java, "setup")
-        val binding = HelperBinding(ShizukuHelper(args, IShellSetup.Stub::asInterface, remove = true))
+        val binding = HelperBinding(ShizukuHelper(args, IShellSetup.Stub::asInterface))
         try {
             val s = binding.connect(8_000)
             if (s == null) {
