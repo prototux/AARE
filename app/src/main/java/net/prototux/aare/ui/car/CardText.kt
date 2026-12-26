@@ -1,13 +1,17 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -35,6 +39,27 @@ internal fun FitText(
     Text(text, modifier, color = color, style = style.copy(lineHeight = TextUnit.Unspecified), maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         textAlign = textAlign, autoSize = if (maxLines > 1) WholeWords(minSize, max) else TextAutoSize.StepBased(minFontSize = minSize, maxFontSize = max, stepSize = 1.sp))
 }
+
+/** As many of [parts], from the first on, as fit whole into [maxLines]: of the next one, cut off after its first digit, nobody can tell a thing. */
+@Composable
+internal fun WholeParts(parts: List<String>, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified, minSize: TextUnit = style.fontSize, maxLines: Int = 1, textAlign: TextAlign? = null) {
+    BoxWithConstraints(modifier, contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
+        val measurer = rememberTextMeasurer()
+        val room = parts.map(::widest)
+        val count = remember(room, constraints.maxWidth, style, minSize, maxLines) {
+            val small = style.copy(fontSize = minSize, lineHeight = TextUnit.Unspecified)
+            (room.size downTo 2).firstOrNull { !measurer.measure(room.take(it).joinToString(PART), small, softWrap = maxLines > 1, maxLines = maxLines, constraints = Constraints(maxWidth = constraints.maxWidth)).hasVisualOverflow } ?: 1
+        }
+        FitText(parts.take(count).joinToString(PART), style, color = color, minSize = minSize, maxLines = maxLines, textAlign = textAlign)
+    }
+}
+
+private const val PART = " · "
+
+/** [text] with its numbers as wide as they get, so that the next part doesn't come and go with a digit more or less. */
+internal fun widest(text: String): String = NUMBER.replace(text) { "0".repeat(maxOf(it.groupValues[1].length, 3)) + it.groupValues[2] }
+
+private val NUMBER = Regex("([-\u2212]?\\d+)([.,]\\d+)?")
 
 /** The largest size at which all of the text fits with its words in one piece, else the one nearest [min] that keeps them so. */
 private data class WholeWords(private val min: TextUnit, private val max: TextUnit) : TextAutoSize {

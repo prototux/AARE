@@ -356,7 +356,7 @@ internal fun MinimizedCard(id: String, state: CarUiState, actions: CarActions, r
 // ---------------------------------------------------------------- what the other cards say
 
 /** A card in short: one [value] and what it is ([label]), with a picture. [number]: large, and the label beside it. */
-private class Brief(val value: String, val label: String?, val number: Boolean, /** On a narrow card. */ val short: String = value, val icon: @Composable (Dp) -> Unit)
+private class Brief(val value: String, val label: String?, val number: Boolean, /** On a narrow card. */ val short: String = value, /** Instead of the label, those that fit. */ val parts: List<String> = listOfNotNull(label), val icon: @Composable (Dp) -> Unit)
 
 private fun iconBrief(icon: ImageVector, value: String, label: String?, number: Boolean = false, short: String = value) =
     Brief(value, label, number, short) { size -> Icon(icon, null, Modifier.size(size * 0.72f), tint = MaterialTheme.colorScheme.primary) }
@@ -389,8 +389,8 @@ private fun brief(id: String, state: CarUiState): Brief? {
         DashCard.VEHICLE -> carReadings(state.carInfo).let { all ->
             val first = all.firstOrNull() ?: return@let iconBrief(Icons.Rounded.DirectionsCar, name, null)
             // The first is large, and tells by its icon what it is; the next two are beside it.
-            val more = all.drop(1).filter { it.value.length <= 8 }.take(2).joinToString(" · ") { it.full }
-            Brief(first.full, more.ifEmpty { first.label }, number = first.value.length <= 5, short = first.full) { size ->
+            val more = all.drop(1).filter { it.value.length <= 8 }.take(2).map { it.full }
+            Brief(first.full, first.label, number = first.value.length <= 5, short = first.full, parts = more.ifEmpty { listOf(first.label) }) { size ->
                 Icon(iconOf(first), first.label, Modifier.size(size * 0.72f), tint = toneColor(first.tone) ?: MaterialTheme.colorScheme.primary)
             }
         }
@@ -425,10 +425,10 @@ private fun BriefStrip(brief: Brief, modifier: Modifier) = Row(modifier, vertica
     Box(Modifier.widthIn(min = 4.dp), contentAlignment = Alignment.Center) { brief.icon(44.dp) }
     if (brief.number) {
         Text(brief.value, Modifier.padding(horizontal = 12.dp), style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light), color = scheme.onSurface, maxLines = 1)
-        if (brief.label != null) FitText(brief.label, MaterialTheme.typography.labelLarge, Modifier.weight(1f), color = scheme.onSurfaceVariant, minSize = 13.sp)
+        if (brief.parts.isNotEmpty()) WholeParts(brief.parts, MaterialTheme.typography.labelLarge, Modifier.weight(1f), color = scheme.onSurfaceVariant, minSize = 13.sp)
     } else Column(Modifier.weight(1f).padding(start = 12.dp)) {
         Text(brief.value, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 24.sp), color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (brief.label != null) Text(brief.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp, lineHeight = 19.sp), color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (brief.parts.isNotEmpty()) WholeParts(brief.parts, MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp), color = scheme.onSurfaceVariant)
     }
 }
 
@@ -439,8 +439,8 @@ private fun BriefTile(brief: Brief, height: Dp) = Tile(height, picture = { brief
         if (brief.number) FitText(brief.short, TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Light), color = scheme.onSurface, minSize = 18.sp, textAlign = TextAlign.Center)
         else Text(brief.short, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 20.sp), color = scheme.onSurface,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (brief.label != null) Text(brief.label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, lineHeight = 17.sp), color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center, maxLines = if (height >= TALL_TILE) 2 else 1, overflow = TextOverflow.Ellipsis)
+        if (brief.parts.isNotEmpty()) WholeParts(brief.parts, MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp), color = scheme.onSurfaceVariant,
+            maxLines = if (height >= TALL_TILE) 2 else 1, textAlign = TextAlign.Center)
     }
 }
 
