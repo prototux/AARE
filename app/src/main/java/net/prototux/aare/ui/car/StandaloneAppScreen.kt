@@ -44,16 +44,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -79,6 +83,7 @@ import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.launch.LaunchSession
 import net.prototux.aare.launch.LaunchedApp
+import net.prototux.aare.launch.MapDetail
 import net.prototux.aare.launch.Picture
 import net.prototux.aare.launch.PictureWatch
 import net.prototux.aare.launch.StandaloneDisplay
@@ -362,21 +367,22 @@ private fun LaunchedAppPane(
         // Not from the place it's leaving, which would have the last word when the keyboard goes there.
         val newest = app.places.lastOrNull() === here
         LaunchedEffect(app, newest, right, bottom, keyboardHeight) {
-            if (newest) app.session.covered(right, maxOf(bottom, keyboardHeight))
+            if (newest) app.session.covered((right * app.detail).roundToInt(), (maxOf(bottom, keyboardHeight) * app.detail).roundToInt())
         }
         val night = runtime.ui.night
         LaunchedEffect(app, night) { app.session.night(night) }
     }
-    // At the display's own density, which the app is laid out in.
-    val margin = if (edgeMargin) (EDGE_MARGIN.value * runtime.densityDpi / 160).roundToInt() else 0
+    // The display's own density, which the app is laid out in: finer, but nothing on it is larger or smaller.
+    val dpi = (runtime.densityDpi * app.detail).roundToInt()
+    val margin = if (edgeMargin) (EDGE_MARGIN.value * dpi / 160).roundToInt() else 0
     val surface: @Composable () -> Unit = {
-        LaunchedAppSurface(app.model, app.session, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
+        LaunchedAppSurface(app.model, app.session, packageName, dpi, Modifier.fillMaxSize(),
             start = { helper, surface, w, h ->
                 helper.keyboardInCar(!runtime.ui.drivingRestricted)
                 helper.edgeMargin(margin)
-                helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake)
+                helper.start(surface, w, h, dpi, packageName, runtime.settings.standaloneKeepScreenAwake)
             },
-            resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly, enlarged = enlarged, place = place)
+            resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly, detail = app.detail, enlarged = enlarged, place = place)
     }
     if (enlarged == null) CursorPane(modifier.fillMaxSize()) { surface() } else surface()
 }
@@ -430,6 +436,20 @@ private class AppPictureView(context: Context) : TextureView(context) {
     fun redraw() = super.invalidate()
 }
 
+/** Laid out [step] times larger than it is shown, and drawn that large first ([MapDetail.step]). */
+private fun Modifier.shrunk(step: Float): Modifier = if (step == 1f) this else layout { measurable, constraints ->
+    val (width, height) = constraints.maxWidth to constraints.maxHeight
+    val large = measurable.measure(Constraints.fixed((width * step).roundToInt(), (height * step).roundToInt()))
+    layout(width, height) {
+        large.placeWithLayer(0, 0) {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = width.toFloat() / large.width
+            scaleY = height.toFloat() / large.height
+            compositingStrategy = CompositingStrategy.Offscreen
+        }
+    }
+}
+
 /**
  * A launched app's picture and touches: a [TextureView] whose surface [start] hands to the helper
  * (once [session] connected it, on its worker), and the car's touches forwarded to the app's
@@ -445,7 +465,7 @@ internal fun LaunchedAppSurface(
     model: LaunchModel,
     session: LaunchSession,
     packageName: String,
-    /** The car screen's density, for the display. */
+    /** The display's density: the car screen's, times [detail]. */
     dpi: Int,
     modifier: Modifier,
     /** Creates the display into the surface (width, height) and launches the app: its id, or a [net.prototux.aare.launch.LaunchCode]. On the session's worker. */
@@ -454,6 +474,8 @@ internal fun LaunchedAppSurface(
     /** Hand a new surface to the app already running on its display instead of starting it again. */
     resumeAfterDrive: Boolean = false,
     audioOnly: Boolean = false,
+    /** The display's pixels for one of the car's screen ([LaunchedApp.detail]). */
+    detail: Float = 1f,
     /** Times the display is larger than the view, which then takes no touches; null: as large, and it does. */
     enlarged: Float? = null,
     /** Where on the car's screen this is, for the connection log. */
@@ -466,11 +488,13 @@ internal fun LaunchedAppSurface(
     val latestDpi by rememberUpdatedState(dpi)
     val latestResumeAfterDrive by rememberUpdatedState(resumeAfterDrive)
     val latestAudioOnly by rememberUpdatedState(audioOnly)
-    val latestEnlarged by rememberUpdatedState(enlarged ?: 1f)
+    val latestScale by rememberUpdatedState((enlarged ?: 1f) * detail)
+    val latestStep by rememberUpdatedState(MapDetail.step((enlarged ?: 1f) * detail))
     /** The display's picture for a view of [w] x [h]. The view draws it to its own size, whatever that of the picture. */
     fun picture(st: SurfaceTexture, w: Int, h: Int): Picture {
-        val (width, height) = (w * latestEnlarged).roundToInt() to (h * latestEnlarged).roundToInt()
-        if (latestEnlarged != 1f) st.setDefaultBufferSize(width, height)
+        val times = latestScale / latestStep
+        val (width, height) = (w * times).roundToInt() to (h * times).roundToInt()
+        if (times != 1f) st.setDefaultBufferSize(width, height)
         return Picture(Surface(st), width, height)
     }
     val shown = remember { arrayOfNulls<AppPictureView>(1) }
@@ -512,7 +536,7 @@ internal fun LaunchedAppSurface(
             AppPictureView(ctx).apply {
                 shown[0] = this
                 onChange = { watch.frameArrived(); changed.trySend(this) }
-                beforeResize = { w, h -> if (model.started) held.hold { getBitmap(w, h)?.asImageBitmap() } }
+                beforeResize = { w, h -> if (model.started) held.hold { getBitmap((w / latestStep).roundToInt(), (h / latestStep).roundToInt())?.asImageBitmap() } }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
                     // None from a view on its way out: the app's display is the next one's by then.
@@ -534,16 +558,16 @@ internal fun LaunchedAppSurface(
                 }
             }
         },
-        modifier = held.over(modifier, LocalPictureReach.current),
+        modifier = held.over(modifier, LocalPictureReach.current).shrunk(MapDetail.step((enlarged ?: 1f) * detail)),
     )
     // The car's touches go to the launched app's display, all the fingers: a map is zoomed with two.
-    if (enlarged == null) Box(modifier.pointerInput(session) {
+    if (enlarged == null) Box(modifier.pointerInput(session, detail) {
         val fingers = Fingers(session::touch)
         try {
             awaitPointerEventScope {
                 while (true) {
                     val changes = awaitPointerEvent().changes
-                    val reports = changes.map { Fingers.Report(it.id.value, it.position.x, it.position.y, it.pressed, it.changedToDownIgnoreConsumed()) }
+                    val reports = changes.map { Fingers.Report(it.id.value, it.position.x * detail, it.position.y * detail, it.pressed, it.changedToDownIgnoreConsumed()) }
                     if (fingers.take(changes.first().uptimeMillis, reports)) changes.forEach { it.consume() }
                 }
             }

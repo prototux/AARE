@@ -65,6 +65,13 @@ class AppFieldTest {
     }
 
     @Test
+    fun aMapDrawnFinerGoesUpAsFar() {
+        val field = AppField(detail = 2f)
+        field.cursor = 1800f
+        assertEquals(374, field.lift(height = 1000, covered = 450, margin = 24))
+    }
+
+    @Test
     fun thePhoneGetsTheUsersKeyboardBack() {
         val ours = "net.prototux.aare/.launch.CarInputMethod"
         assertEquals("a/.A", PhoneKeyboard.before(saved = "a/.A", now = ours, ours = ours))

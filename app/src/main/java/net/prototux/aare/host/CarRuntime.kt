@@ -1,6 +1,8 @@
 package net.prototux.aare.host
 
 import kotlinx.coroutines.flow.first
+import android.view.Display
+import android.hardware.display.DisplayManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -83,6 +85,7 @@ import net.prototux.aare.notify.MessagingScreen
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.launch.LaunchedApp
+import net.prototux.aare.launch.MapDetail
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.launch.isStandaloneNavigation
@@ -978,10 +981,17 @@ class CarRuntime(
         return launchedApps.getOrPut(pkg) {
             val key = AppLauncher.appKey(pkg)
             val app = if (entry.projected) ProjectedApps.find(context, pkg) else null
-            if (app == null) LaunchedApp.open(context, key, pkg, ::noticeDestinationNotOpened)
-            else LaunchedApp.open(context, key, app, carInfo(), onOpen = { openFor(app, it) }, ::noticeDestinationNotOpened)
+            val detail = if (entry.isNavigation && settings.smoothMaps) MapDetail.of(carPixels(), phonePixels()) else 1f
+            if (app == null) LaunchedApp.open(context, key, pkg, detail, ::noticeDestinationNotOpened)
+            else LaunchedApp.open(context, key, app, carInfo(), detail, onOpen = { openFor(app, it) }, ::noticeDestinationNotOpened)
         }
     }
+
+    private fun carPixels(): Long = (screenWidthDp.toLong() * densityDpi / 160) * (screenHeightDp.toLong() * densityDpi / 160)
+
+    /** Of the phone's screen at its finest, which may be set to less. */
+    private fun phonePixels(): Long =
+        context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.supportedModes?.maxOfOrNull { it.physicalWidth.toLong() * it.physicalHeight } ?: 0
 
     /** The car as it told of itself, for an Android Auto screen. */
     private fun carInfo() = CarData.state.value.identity.let { ProjectedCarInfo(it?.make.orEmpty(), it?.model.orEmpty(), it?.year?.toString().orEmpty()) }

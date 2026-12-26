@@ -592,6 +592,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("car_keyboard", true)
         set(v) = prefs.edit { putBoolean("car_keyboard", v) }
 
+    /** Launched maps are drawn finer than the car's screen, for smooth edges ([net.prototux.aare.launch.MapDetail]). For those opened from now on. */
+    var smoothMaps: Boolean
+        get() = prefs.getBoolean("smooth_maps", true)
+        set(v) = prefs.edit { putBoolean("smooth_maps", v) }
+
     /** The user's own keyboard (an input method's id) while AARE's is in its place; null: it is in use. */
     var phoneKeyboard: String?
         get() = prefs.getString("phone_keyboard", null)

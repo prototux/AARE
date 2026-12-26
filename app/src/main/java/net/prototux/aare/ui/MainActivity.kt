@@ -1756,6 +1756,7 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
     var enabled by remember { mutableStateOf(settings.standaloneApps) }
     var keepAwake by remember { mutableStateOf(settings.standaloneKeepScreenAwake) }
     var carKeyboard by remember { mutableStateOf(settings.carKeyboard) }
+    var smoothMaps by remember { mutableStateOf(settings.smoothMaps) }
     var mediaVideo by remember { mutableStateOf(settings.mediaVideo) }
     var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
     var rules by remember { mutableStateOf(settings.standaloneDrivingRules) }
@@ -1780,6 +1781,9 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
             }
             Toggle(stringResource(R.string.standalone_keyboard_title), stringResource(R.string.standalone_keyboard_subtitle), carKeyboard) {
                 carKeyboard = it; settings.carKeyboard = it
+            }
+            Toggle(stringResource(R.string.standalone_smooth_maps_title), stringResource(R.string.standalone_smooth_maps_subtitle), smoothMaps) {
+                smoothMaps = it; settings.smoothMaps = it
             }
             Toggle(stringResource(R.string.standalone_media_video_title), stringResource(R.string.standalone_media_video_subtitle), mediaVideo) {
                 mediaVideo = it; settings.mediaVideo = it

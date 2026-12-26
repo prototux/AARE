@@ -949,6 +949,8 @@
     <string name="standalone_keep_awake_subtitle">Keeps the physical phone screen awake while an app is open. On affected Android 17 phones, virtual displays stop when the phone screen is off. Uses more battery.</string>
     <string name="standalone_keyboard_title">AARE\'s keyboard in standalone apps</string>
     <string name="standalone_keyboard_subtitle">Type in them with the car\'s keyboard, in your phone\'s languages. Without it they use the phone\'s own, which only shows in the car while the phone is unlocked. The phone gets its own back as soon as you type there</string>
+    <string name="standalone_smooth_maps_title">Smooth maps</string>
+    <string name="standalone_smooth_maps_subtitle">Waze and Google Maps are drawn finer than the car\'s screen, for road edges without steps. Takes a little more of the phone\'s graphics. A change shows the next time the map is opened in the car</string>
     <string name="standalone_need_root">Needs root or Shizuku. Set one up in Audio settings, then come back.</string>
     <string name="standalone_not_native">Not an Android Auto app · parked use</string>
     <string name="standalone_starting">Starting…</string>

@@ -2751,3 +2751,25 @@ Two things that came up with it:
   recent places never does by itself.
 - **A page that ends with buttons says so** (`ButtonsAtTheEnd`). The bar's glass runs out softly over the end of a page, which is right for a
   list, and made the last row of keys look dirty.
+
+## Launched maps are drawn finer than the car's screen
+
+Waze draws its map without antialiasing. On a phone's tiny pixels nobody sees it, but on a car's screen every road and the car itself had
+steps along their edges. The video wasn't to blame: at 8 Mb/s and 60 fps a map being dragged comes through clean, so the bitrate stayed.
+And a head unit's largest video is what it is, 1042x1080 on a Lightning.
+
+So a launched navigation app gets a display with twice the pixels each way, at twice the density: its layout stays the same, and the view that
+shows it averages 2 by 2 pixels into one (`LaunchedApp.detail`, `MapDetail`). More would gain nothing, as four are all that one step
+averages. Everything counted in the display's pixels is multiplied: touches, the margin at the edges, what is covered, the keyboard's cursor.
+
+- **What it costs** on a Pixel 9 Pro XL, by its own power meters while the map is dragged: Waze's drawing takes 270 mW of the GPU, up from
+  170, and Google Maps' 190 up from 140. The processor does as much as before, and the 60 fps stay.
+- **Not on every phone and car.** The map may have a quarter more pixels than the phone's own screen, which is what its graphics are made
+  for. Past that it is 1.5 times, or none (`MapDetail.of`). It can be turned off ("Smooth maps").
+- **The same for as long as the app runs.** Waze is built anew by Android when its display's density changes.
+- **A card over the map shrinks it by more than two**, as the app is laid out larger there, and pixels were skipped: thin roads had gaps, before
+  this too. It is drawn at half its size first, and that to the card's (`shrunk`).
+- Only for maps. Other apps have smooth text and pictures by themselves, and a video would only cost more.
+
+Rejected: Android's own switch for it, `debug.egl.force_msaa`, which costs next to nothing. Waze's map stays black with it, and it is
+one switch for all apps of the phone.

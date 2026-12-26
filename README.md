@@ -31,6 +31,8 @@ Services, no account.
   car's Bluetooth.
 - **A keyboard made for the car:** in the search of Google Maps and Waze, in phone apps, web pages and
   replies, also while the phone is locked. It has your phone's languages, and fits every screen.
+- **Smooth maps:** Waze and Google Maps are drawn finer than the car's screen, so roads have clean
+  edges instead of steps.
 - **And more, when parked:** the phone's own screen in the car, a web browser, ordinary phone apps
   (with root or Shizuku), and the car's live data (speed, fuel, temperatures…).
 

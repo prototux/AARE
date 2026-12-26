@@ -10,8 +10,9 @@ import net.prototux.aare.host.templates.KeyboardMode
 
 /**
  * The text field of an app on the car's screen that wants a keyboard, for the screen to show one. Main thread.
+ * The app's display is [detail] times as fine as the car's screen.
  */
-internal class AppField {
+internal class AppField(private val detail: Float = 1f) {
     /** The keys it wants; null: no field does now. */
     var keys by mutableStateOf<FieldKeys?>(null)
 
@@ -19,11 +20,11 @@ internal class AppField {
     var cursor by mutableStateOf<Float?>(null)
 
     /**
-     * So far the app's picture goes up, in pixels, for the cursor to be [margin] above the lowest [covered] of its
+     * So far the app's picture goes up, in pixels of the car's screen, for the cursor to be [margin] above the lowest [covered] of its
      * [height]: Android tells no app about this keyboard, so none makes room by itself.
      */
     fun lift(height: Int, covered: Int, margin: Int): Int {
-        val bottom = cursor ?: return 0
+        val bottom = (cursor ?: return 0) / detail
         return (bottom + margin - (height - covered)).roundToInt().coerceIn(0, covered.coerceAtLeast(0))
     }
 }

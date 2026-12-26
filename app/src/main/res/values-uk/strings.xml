@@ -602,6 +602,8 @@
     <string name="standalone_keep_awake_subtitle">Не дає фізичному екрану телефону вимикатися, поки застосунок відкрито. На вразливих телефонах з Android 17 віртуальні дисплеї зупиняються, коли екран телефону вимкнено. Витрачає більше заряду батареї.</string>
     <string name="standalone_keyboard_title">Клавіатура AARE в окремих застосунках</string>
     <string name="standalone_keyboard_subtitle">Друкуйте в них автомобільною клавіатурою мовами вашого телефона. Без неї працює клавіатура телефона, яку видно в авто лише коли телефон розблоковано. На телефоні ваша клавіатура повертається, щойно ви почнете друкувати там</string>
+    <string name="standalone_smooth_maps_title">Згладжені карти</string>
+    <string name="standalone_smooth_maps_subtitle">Waze і Google Maps малюються детальніше, ніж екран авто, тож краї доріг без сходинок. Трохи більше навантажує графіку телефона. Зміна діє, коли карта наступного разу відкриється в авто</string>
     <string name="standalone_need_root">Потрібен root або Shizuku. Налаштуйте одне з них на сторінці Звук в автомобілі, а потім поверніться.</string>
     <string name="standalone_not_native">Не застосунок Android Auto · використання під час паркування</string>
     <string name="standalone_starting">Запуск…</string>

@@ -105,6 +105,7 @@ object SettingsBackup {
         "read_messages" to Type.BOOLEAN,
         "voice_reply" to Type.BOOLEAN,
         "car_keyboard" to Type.BOOLEAN,
+        "smooth_maps" to Type.BOOLEAN,
         "keyboard_language" to Type.STRING,
         "last_nav" to Type.STRING,
         "last_media" to Type.STRING,
