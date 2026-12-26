@@ -8,6 +8,8 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import net.prototux.aare.permissions.Capability
 
 /**
@@ -30,13 +32,28 @@ class PhoneLocationFeed(context: Context) {
         warn = { message, cause -> Log.w(TAG, message, cause) },
     )
 
-    /** A new car fix (any thread). */
-    fun push(car: Location) = feed.push(car)
+    /**
+     * The fixes come on the thread that reads from the car, and Android can take its time with one:
+     * the car's pings would wait meanwhile. So they are given to it from here, the newest only.
+     */
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "aare-location").apply { isDaemon = true } }
+    private val next = AtomicReference<(() -> Unit)?>()
 
-    fun stop() = feed.stop()
+    private fun later(what: () -> Unit) {
+        // Refused once closed: a fix on the session's way out.
+        if (next.getAndSet(what) == null) runCatching { worker.execute { next.getAndSet(null)?.invoke() } }
+    }
+
+    /** A new car fix (any thread). */
+    fun push(car: Location) = later { feed.push(car) }
+
+    fun stop() = later { feed.stop() }
 
     /** The session is over: [stop], and later fixes are ignored. */
-    fun close() = feed.close()
+    fun close() {
+        worker.shutdown()
+        feed.close()
+    }
 
     companion object {
         private const val TAG = "AareLocation"

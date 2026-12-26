@@ -54,6 +54,9 @@ class ShizukuSetupClient(context: Context) {
         return if (androidAutoState() == want) null else r.failure()
     }
 
+    /** Has Android compile AARE's code now; whether it did. */
+    fun compile(): Boolean = withHelper { logged(it.compile()).ok } ?: false
+
     private class Result(val command: String, val exit: Int, val output: String) {
         val ok get() = ShizukuSetup.succeeded(exit, output)
         fun failure() = output.lineSequence().firstOrNull { it.isNotBlank() } ?: "exit code $exit"
@@ -76,7 +79,7 @@ class ShizukuSetupClient(context: Context) {
     private fun <T> withHelper(block: (IShellSetup) -> T): T? {
         if (!Privileged.now(context).setupGrants) return null
         val args = ShizukuHelper.args(context, ShellSetupService::class.java, "setup")
-        val binding = HelperBinding(ShizukuHelper(args, IShellSetup.Stub::asInterface, remove = true))
+        val binding = HelperBinding(ShizukuHelper(args, IShellSetup.Stub::asInterface))
         try {
             val s = binding.connect(8_000)
             if (s == null) {

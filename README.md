@@ -24,10 +24,15 @@ Services, no account.
   like [Lapin](https://github.com/prototux/lapin) answer over the map, hear the car's microphone
   and can drive the car screen: *"take me to the nearest charger"*, *"read my messages"*.
 - **Google Maps and Waze directions:** their next turn shows on the dashboard and on the car's
-  instrument cluster. On a rooted phone, an optional module even runs Google Maps, Waze, Spotify
-  and the other apps Google locks to Android Auto.
+  instrument cluster. With Shizuku or root, Google Maps runs in the car with its own Android Auto
+  screen (that takes the Android Auto app on the phone; it may be disabled). On a rooted phone, an
+  optional module even runs Waze, Spotify and the other apps Google locks to Android Auto.
 - **Calls:** incoming calls over any screen, recent calls, favourites and a keypad, through the
   car's Bluetooth.
+- **A keyboard made for the car:** in the search of Google Maps and Waze, in phone apps, web pages and
+  replies, also while the phone is locked. It has your phone's languages, and fits every screen.
+- **Smooth maps:** Waze and Google Maps are drawn finer than the car's screen, so roads have clean
+  edges instead of steps.
 - **And more, when parked:** the phone's own screen in the car, a web browser, ordinary phone apps
   (with root or Shizuku), and the car's live data (speed, fuel, temperatures…).
 
@@ -330,6 +335,9 @@ GPL-3.0-or-later (see [LICENSE](LICENSE)). The protobuf definitions come from aa
 (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
 The Retro theme's clock uses the DSEG7 Classic font by keshikan (SIL Open Font License 1.1, see
 [app/src/main/assets/licenses/DSEG-LICENSE.txt](app/src/main/assets/licenses/DSEG-LICENSE.txt)).
+The Color flow theme's buttons are lettered in Roboto Mono by the Roboto Mono Project Authors (SIL Open Font License 1.1, see
+[app/src/main/assets/licenses/ROBOTO-MONO-LICENSE.txt](app/src/main/assets/licenses/ROBOTO-MONO-LICENSE.txt)),
+and their thin icons are Google's Material Symbols (Apache License 2.0).
 
 Not affiliated with or endorsed by Google or Apple. Android Auto is a trademark of Google LLC;
 CarPlay is a trademark of Apple Inc.

@@ -3,7 +3,6 @@ package net.prototux.aare.notify
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +64,10 @@ import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.ui.car.AppIcon
+import net.prototux.aare.ui.car.ButtonsAtTheEnd
 import net.prototux.aare.ui.car.CarAppEntry
+import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.minuteNow
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
@@ -156,11 +158,12 @@ private fun TopBar(app: CarAppEntry, title: String?, onBack: (() -> Unit)?) {
 
 @Composable
 private fun ConversationList(list: List<Conversation>, app: CarAppEntry, driving: Boolean, onOpen: (Conversation) -> Unit) {
+    val now = minuteNow()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         items(list, key = { it.key }) { c ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.medium)
-                    .clickable { onOpen(c) }.padding(horizontal = 8.dp, vertical = 8.dp),
+                    .carClickable(MaterialTheme.shapes.medium) { onOpen(c) }.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Avatar(c, app)
@@ -172,7 +175,7 @@ private fun ConversationList(list: List<Conversation>, app: CarAppEntry, driving
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(ago(c.timeMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(ago(c.timeMs, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -198,6 +201,7 @@ private fun ConversationView(c: Conversation, driving: Boolean, voiceReply: Bool
                 }
             }
         }
+        ButtonsAtTheEnd()
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Pill(stringResource(R.string.msg_action_read_aloud), selected = true, icon = Icons.Rounded.RecordVoiceOver, onClick = { listener?.readAloud(c) })
             c.markRead?.let { pi -> Pill(stringResource(R.string.msg_action_mark_read), selected = false, icon = Icons.Rounded.DoneAll, onClick = { listener?.markRead(c.key, pi) ?: runCatching { pi.send() }; onMarkedRead() }) }
@@ -210,21 +214,24 @@ private fun ConversationView(c: Conversation, driving: Boolean, voiceReply: Bool
 @Composable
 private fun ReplyView(c: Conversation, onSent: (Boolean) -> Unit, onCancel: () -> Unit) {
     var draft by remember(c.key) { mutableStateOf("") }
+    // As it is when it is sent: with another message meanwhile, the app has withdrawn the first one's reply.
+    val latest by rememberUpdatedState(c)
+    val sent by rememberUpdatedState(onSent)
     val sink = remember(c.key) {
         object : KeyboardSink {
             override fun type(text: String) { draft += text }
             override fun backspace() { draft = draft.dropLast(1) }
             override fun submit() {
                 if (draft.isBlank()) return
-                onSent(CarNotificationListener.instance?.reply(c, draft.trim()) == true)
+                sent(CarNotificationListener.instance?.reply(latest, draft.trim()) == true)
             }
             override fun hide() = onCancel()
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        CarTextField(draft, stringResource(R.string.msg_reply_hint, c.title), editing = true, onFocus = {}, onClear = { draft = "" }, leadingIcon = null)
+    Column(Modifier.fillMaxSize()) {
+        CarTextField(draft, stringResource(R.string.msg_reply_hint, c.title), editing = true, onFocus = {}, onClear = { draft = "" }, Modifier.padding(horizontal = 24.dp), leadingIcon = null)
         Spacer(Modifier.weight(1f))
-        CarKeyboard(KeyboardMode.Text, sink, Icons.AutoMirrored.Rounded.Send, Modifier.padding(bottom = 8.dp))
+        CarKeyboard(KeyboardMode.Text, sink, Icons.AutoMirrored.Rounded.Send)
     }
 }
 
@@ -238,6 +245,7 @@ private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) 
     val context = LocalContext.current
     val sent by rememberUpdatedState(onSent)
     val cancelled by rememberUpdatedState(onCancel)
+    val latest by rememberUpdatedState(c)
     var step by remember(c.key) { mutableStateOf<VoiceReplyStep>(VoiceReplyStep.Listening()) }
     // Sent or cancelled: a late spoken answer or a second tap must not send again.
     var finished by remember(c.key) { mutableStateOf(false) }
@@ -247,7 +255,7 @@ private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) 
     fun send(text: String) {
         if (finished) return
         finished = true
-        sent(CarNotificationListener.instance?.reply(c, text) == true)
+        sent(CarNotificationListener.instance?.reply(latest, text) == true)
     }
 
     fun cancel() {
@@ -322,6 +330,7 @@ private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) 
                 VoiceReplyStep.Unavailable -> Placeholder(stringResource(R.string.msg_voice_reply_unavailable), loading = false, icon = Icons.Rounded.Mic)
             }
         }
+        ButtonsAtTheEnd()
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val s = step
             if (s is VoiceReplyStep.Confirm) Pill(stringResource(R.string.msg_voice_reply_send), selected = true, icon = Icons.AutoMirrored.Rounded.Send,
@@ -343,5 +352,5 @@ private fun Avatar(c: Conversation, app: CarAppEntry) {
 @Composable
 private fun messageCount(n: Int) = if (n == 1) stringResource(R.string.msg_message_count_one) else stringResource(R.string.msg_message_count_many, n)
 
-private fun ago(timeMs: Long): String =
-    DateUtils.getRelativeTimeSpanString(timeMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+private fun ago(timeMs: Long, now: Long): String =
+    DateUtils.getRelativeTimeSpanString(timeMs, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()

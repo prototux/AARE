@@ -21,6 +21,7 @@ internal interface PlaybackSource {
     fun previous()
     fun seekTo(positionMs: Long)
     fun skipTo(entry: QueueEntry)
+    fun rate(rating: SongRating)
 }
 
 /** Everything the now-playing view shows for one source. */

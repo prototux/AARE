@@ -38,6 +38,15 @@ class AudioFocusQuirksTest {
         assertFalse(CarSession.waitsForCarAfterLoss(transient = false, playing = true, pausedForRecording = true))
     }
 
+    /** A call: Android paused the player before the car took the sound. Another pause, and it stays silent after the call. */
+    @Test fun aPlayerPausedByACallIsNotPausedAgain() {
+        assertFalse(CarSession.pausesOnCarLoss(transient = true, playing = false))
+        assertTrue(CarSession.pausesOnCarLoss(transient = true, playing = true))
+        // The driver chose the radio: the music doesn't come back after a call.
+        assertTrue(CarSession.pausesOnCarLoss(transient = false, playing = false))
+        assertTrue(CarSession.pausesOnCarLoss(transient = false, playing = true))
+    }
+
     @Test fun theOtherStatesAreUnchanged() {
         for (s in listOf(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN, AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY,
             AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT_CAN_DUCK)) assertTrue(s.name, CarAudioFocus.mediaAllowed(s, false))

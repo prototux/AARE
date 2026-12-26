@@ -980,7 +980,12 @@ internal fun defaultDashLayout(
 ): DashNode {
     val g = gutterDp.coerceAtLeast(0f)
     val shape = dashboardLayout(widthDp, heightDp, g)
-    val maxSlots = if (shape == DashLayout.NARROW) 2 else 3
+    val maxSlots = when {
+        shape == DashLayout.NARROW -> 2
+        // A column this tall (the 15.5" Ford's) has room for a third card beside the big one.
+        shape == DashLayout.BIG_AND_STACKED && heightDp >= TALL_COLUMN_DP -> 4
+        else -> 3
+    }
     val order = cardOrder.filter { it.isNotBlank() }.distinct()
     val map = DashCard.MAP.id
 
@@ -1036,12 +1041,12 @@ internal fun defaultDashLayout(
             normalizeTree(DashNode.Split(SplitAxis.HORIZONTAL, cards.map(::leaf), cards.indices.map { byRank[rank(it)] }))
         }
         DashLayout.BIG_AND_STACKED -> {
-            // The big card (1.65) beside a column (1.0) of the others, stacked 1.3 : 1.0.
+            // The big card (1.65) beside a column (1.0) of the others, stacked 1.3 : 1.0, or three alike.
             val rest = cards.filterIndexed { i, _ -> i != big }
             val column: DashNode = if (rest.size == 1) {
                 leaf(rest[0])
             } else {
-                DashNode.Split(SplitAxis.VERTICAL, rest.map(::leaf), listOf(1.3f, 1f))
+                DashNode.Split(SplitAxis.VERTICAL, rest.map(::leaf), if (rest.size == 2) listOf(1.3f, 1f) else List(rest.size) { 1f })
             }
             val bigLeaf = leaf(cards[big])
             val children = if (bigFirst) listOf(bigLeaf, column) else listOf(column, bigLeaf)
@@ -1050,6 +1055,9 @@ internal fun defaultDashLayout(
         }
     }
 }
+
+/** From this height on, three cards stacked beside the big one get 240 dp or more each. */
+private const val TALL_COLUMN_DP = 760f
 
 // ---------------------------------------------------------------- minimized cards
 

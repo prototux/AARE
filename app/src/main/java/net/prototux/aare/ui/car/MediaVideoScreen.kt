@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,12 +41,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.launch.AppLauncher
+import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.ui.rememberPrivileged
 import net.prototux.aare.media.AppBadge
 import net.prototux.aare.media.MediaApp
+import net.prototux.aare.ui.theme.onePane
 
 /** What a media app's screen shows: AARE's player, the app's own screen (its video), or the cover art. */
 internal enum class MediaVideoView { PLAYER, VIDEO, ART }
@@ -62,7 +65,8 @@ internal fun mediaVideoOffered(enabled: Boolean, launcherAvailable: Boolean, dri
     enabled && launcherAvailable && !driving
 
 /**
- * A media app's car screen with, while parked, its video: "Show video" launches the app itself on
+ * A media app's car screen with, while parked, its own screen: "Show video", or "Open" for an app
+ * that keeps its library to itself, launches the app itself on
  * the car screen through [StandaloneAppScreen] (root or Shizuku), windowed above AARE's controls or
  * full screen. Back returns to the player. While driving the app keeps running for its sound, but
  * its screen gives way to the cover art; parking again brings the video back.
@@ -73,11 +77,14 @@ internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boole
     val enabled = settings.standaloneApps && settings.mediaVideo
     val launcherAvailable = rememberPrivileged(runtime.context).appLauncher
     var open by remember(app.packageName) { mutableStateOf(false) }
+    // Opened for its library, which it doesn't share, not its video: needs only phone apps allowed on the car screen.
+    var forLibrary by remember(app.packageName) { mutableStateOf(false) }
     var fullScreen by remember(app.packageName) { mutableStateOf(false) }
-    val view = mediaVideoView(open && enabled, driving)
+    val view = mediaVideoView(open && (enabled || forLibrary && settings.standaloneApps), driving)
     if (view == MediaVideoView.PLAYER) {
-        val show = if (mediaVideoOffered(enabled, launcherAvailable, driving)) ({ open = true; fullScreen = false }) else null
-        runtime.media.Screen(app, driving, modifier, show)
+        val show = if (mediaVideoOffered(enabled, launcherAvailable, driving)) ({ open = true; forLibrary = false; fullScreen = false }) else null
+        val openApp = if (settings.standaloneApps && launcherAvailable) ({ open = true; forLibrary = true; fullScreen = false }) else null
+        runtime.media.Screen(app, driving, modifier, show, openApp)
         return
     }
     val np = runtime.ui.nowPlaying?.takeIf { it.appId == CarRuntime.mediaId(app.packageName) }
@@ -88,7 +95,7 @@ internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boole
                 appId = CarRuntime.mediaId(app.packageName), helperKey = AppLauncher.videoKey(app.packageName))
             if (view == MediaVideoView.ART) {
                 // carBackdrop: a glass theme's background is transparent, and the paused app's screen is under it.
-                CoverArt(np, app, Modifier.fillMaxSize().carBackdrop().background(MaterialTheme.colorScheme.background))
+                CoverArt(np, app, if (forLibrary) R.string.media_app_paused_driving else R.string.media_video_paused_driving, Modifier.fillMaxSize().carBackdrop().background(MaterialTheme.colorScheme.background))
             } else if (fullScreen) {
                 Box(Modifier.align(Alignment.TopEnd).padding(12.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))) {
                     RoundIcon(Icons.Rounded.FullscreenExit, stringResource(R.string.media_video_exit_full_screen), filled = false) { fullScreen = false }
@@ -103,7 +110,7 @@ internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boole
 }
 
 @Composable
-private fun CoverArt(np: NowPlaying?, app: MediaApp, modifier: Modifier) {
+private fun CoverArt(np: NowPlaying?, app: MediaApp, @StringRes why: Int, modifier: Modifier) {
     Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (np?.art != null) {
             Image(np.art.asImageBitmap(), null, Modifier.size(220.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Crop)
@@ -111,7 +118,7 @@ private fun CoverArt(np: NowPlaying?, app: MediaApp, modifier: Modifier) {
             AppBadge(app, 120)
         }
         Spacer(Modifier.height(20.dp))
-        Text(stringResource(R.string.media_video_paused_driving), style = MaterialTheme.typography.titleMedium,
+        Text(stringResource(why, app.label), style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
@@ -120,7 +127,8 @@ private fun CoverArt(np: NowPlaying?, app: MediaApp, modifier: Modifier) {
 @Composable
 private fun ControlBar(np: NowPlaying?, app: MediaApp, actions: CarActions, video: Boolean, onFullScreen: () -> Unit, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 8.dp),
+        // Where the cards and the bar are one pane, this lies right above it: nothing of its own sets the two apart.
+        Modifier.fillMaxWidth().then(if (LocalCarTheme.current.onePane) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer)).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppBadge(app, 40)

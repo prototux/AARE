@@ -34,21 +34,35 @@ class CarAudioOutTest {
 
     /** The car's channel: records what reaches it, always with room. */
     private class FakeSink(override val streamType: AudioStreamType) : CarAudioSink {
+        /** The test's clock, and when each stream started and ended by it. */
+        @Volatile var clock: AtomicLong? = null
+        val startedAt: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
+        val stoppedAt: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
+        override val idleMs: Long? get() = stoppedAt.lastOrNull()?.takeIf { !started }?.let { clock!!.get() - it }
+        /** Streams (counted from 0) that this car takes at a sixth of their speed, with its window full. */
+        @Volatile var slowStreams: Set<Int> = emptySet()
+        private val slow get() = startedAt.size - 1 in slowStreams
+        private var sentNow = 0
         override val config: AudioConfiguration = AudioConfiguration.newBuilder()
             .setSamplingRate(16_000).setNumberOfBits(16).setNumberOfChannels(1).build()
         @Volatile override var started = false
         /** A stalled link: the car's ack window stays full, and what's sent meanwhile is lost. */
         @Volatile var stalled = false
-        override val hasRoom get() = started && !stalled
+        override val hasRoom: Boolean get() {
+            if (!started || stalled) return false
+            return !slow || sentNow < WINDOW + takenSlowly
+        }
         /** "start", "stop", or the index of the sound sent ("-" for silence), in order. */
         val events: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
         val timestamps: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
-        override fun startPlayback() { started = true; events += "start" }
-        override fun stopPlayback() { started = false; events += "stop" }
+        private val takenSlowly get() = ((clock!!.get() - startedAt.last()) / (6 * 64)).toInt()
+        override fun startPlayback() { started = true; sentNow = 0; events += "start"; clock?.let { startedAt += it.get() } }
+        override fun stopPlayback() { started = false; events += "stop"; clock?.let { stoppedAt += it.get() } }
         override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
             if (stalled) return false
             events +=  if (buf[offset] == 0.toByte()) "-" else (buf[offset + 2].toInt() and 0xff).toString()
             timestamps += timestampUs
+            sentNow++
             return true
         }
         val sent: List<Int> get() = synchronized(events) { events.mapNotNull { it.toIntOrNull() } }
@@ -57,9 +71,10 @@ class CarAudioOutTest {
         override val underflows = 0
         override val droppedChunks = 0L
         override val streamSent = 0
-        override val streamAcks = 0
+        override val streamAcks get() = if (slow) minOf(sentNow, takenSlowly) else sentNow
         override val maxUnacked = 1
         override val maxAckGapMs = 0L
+        private companion object { const val WINDOW = 5 }
     }
 
     /** Plays [steps], one whole message per read, the clock moving one message on each. [before] runs ahead of step i. */
@@ -103,16 +118,19 @@ class CarAudioOutTest {
         silenceMs: Long = CarAudioOut.SILENCE_MS,
         sink: FakeSink = FakeSink(stream),
         holdThroughStalls: Boolean = false,
+        restMs: Long = 0,
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
+        sink.clock = clock
         val focus = FakeFocus(granted)
         val failures = AtomicInteger()
         val endings = java.util.Collections.synchronizedList(mutableListOf<CarAudioOut.Ended>())
         val failed = CountDownLatch(1)
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { endings += it; failures.incrementAndGet(); failed.countDown() },
-            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls)
+            clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls,
+            restMs = restMs)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -255,5 +273,48 @@ class CarAudioOutTest {
         val (endings, source) = stoppedWhileBlocked(listOf(End), starts = true, inStart = false)
         assertEquals(1, source.released.get())
         assertTrue(endings.isEmpty())
+    }
+
+    private fun quiet(ms: Long) = List((ms / chunkMs).toInt()) { Quiet }
+    private fun music(ms: Long) = List((ms / chunkMs).toInt()) { Sound(1 + it % 100) }
+
+    @Test fun musicWaitsForACarThatNeedsARestBetweenStreams() {
+        // The pause is over 1.5 s after the stream closed: a Ford takes a stream started then at a sixth of its speed.
+        val (r, _) = run(music(2_000) + quiet(4_500) + music(12_000), restMs = 6_000)
+        assertEquals(2, r.sink.startedAt.size)
+        val rest = r.sink.startedAt[1] - r.sink.stoppedAt[0]
+        assertTrue("rested $rest ms", rest in 6_000..6_500)
+        // The car isn't asked for its focus before that: the radio, if there was one, plays on meanwhile.
+        assertEquals(listOf(true, false, true, false), r.focus.requests)
+    }
+
+    @Test fun musicOfAnotherCarStartsAtOnce() {
+        val (r, _) = run(music(2_000) + quiet(4_500) + music(3_000))
+        assertTrue(r.sink.startedAt[1] - r.sink.stoppedAt[0] < 2_000)
+    }
+
+    @Test fun aPromptNeverWaitsForTheRest() {
+        val (r, _) = run(music(2_000) + quiet(4_500) + music(3_000), stream = AudioStreamType.AUDIO_STREAM_GUIDANCE, restMs = 6_000)
+        assertTrue(r.sink.startedAt[1] - r.sink.stoppedAt[0] < 2_000)
+    }
+
+    @Test fun aShortPauseKeepsTheStreamOfACarThatNeedsARest() {
+        val (r, _) = run(music(2_000) + quiet(20_000) + music(3_000), silenceMs = CarAudioOut.RESTING_CAR_SILENCE_MS, restMs = 6_000)
+        assertEquals(1, r.sink.startedAt.size)
+    }
+
+    @Test fun musicTheCarTakesTooSlowlyGetsANewStream() {
+        // No rule for this car: its second stream is slow, which shows after two windows of 3 s.
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA).apply { slowStreams = setOf(1) }
+        val (r, _) = run(music(2_000) + quiet(4_500) + music(20_000), sink = sink)
+        assertEquals(3, r.sink.startedAt.size)
+        assertTrue(r.sink.stoppedAt[1] - r.sink.startedAt[1] in 6_000..6_500)
+        assertTrue(r.sink.startedAt[2] - r.sink.stoppedAt[1] in 6_000..6_500)
+    }
+
+    @Test fun aLinkTooSlowForSoundIsNotStartedOverForGood() {
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA).apply { slowStreams = (0..100).toSet() }
+        val (r, _) = run(music(120_000), sink = sink)
+        assertEquals(4, r.sink.startedAt.size) // three times anew, then it stays
     }
 }

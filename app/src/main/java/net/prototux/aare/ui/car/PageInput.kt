@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import net.prototux.aare.host.templates.KeyboardMode
+import net.prototux.aare.launch.FieldKeys
 
 /**
  * Typing into a web page's text fields from the [net.prototux.aare.host.templates.CarKeyboard]
@@ -10,7 +11,7 @@ import net.prototux.aare.host.templates.KeyboardMode
  */
 internal object PageInput {
     /**
-     * Evaluates to the focused field's kind: "text", "email", "number", "tel", or "" when no
+     * Evaluates to the focused field's kind: "text", "email", "url", "password", "number", "tel", or "" when no
      * editable field has the focus. A field inside a frame from another site isn't reachable.
      */
     const val FOCUSED_FIELD = """(function(){var e=document.activeElement;
@@ -19,8 +20,8 @@ if(!e||e.disabled||e.readOnly)return '';
 if(e.isContentEditable||e.tagName==='TEXTAREA')return 'text';
 if(e.tagName!=='INPUT')return '';
 var t=(e.getAttribute('type')||'text').toLowerCase();
-if(t==='email'||t==='number'||t==='tel')return t;
-return ['text','search','url','password'].indexOf(t)>=0?'text':'';})()"""
+if(t==='text'||t==='search')return 'text';
+return ['email','url','password','number','tel'].indexOf(t)>=0?t:'';})()"""
 
     /** Deletes the character before the caret, as the backspace key does. */
     const val BACKSPACE = "document.execCommand('delete',false)"
@@ -45,11 +46,13 @@ if(e.form){if(e.form.requestSubmit)e.form.requestSubmit();else e.form.submit();r
     fun insert(text: String) = "document.execCommand('insertText',false,${jsString(text)})"
 
     /** The car keyboard for a field kind from [FOCUSED_FIELD], or null when nothing is editable. */
-    fun keyboardFor(kind: String): KeyboardMode? = when (kind) {
-        "text" -> KeyboardMode.Text
-        "email" -> KeyboardMode.Email
-        "number" -> KeyboardMode.Number
-        "tel" -> KeyboardMode.Phone
+    fun keyboardFor(kind: String): FieldKeys? = when (kind) {
+        "text" -> FieldKeys(KeyboardMode.Text)
+        "password" -> FieldKeys(KeyboardMode.Text, latin = true)
+        "email" -> FieldKeys(KeyboardMode.Email)
+        "url" -> FieldKeys(KeyboardMode.Web)
+        "number" -> FieldKeys(KeyboardMode.Number)
+        "tel" -> FieldKeys(KeyboardMode.Phone)
         else -> null
     }
 

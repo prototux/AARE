@@ -49,6 +49,12 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theMinimizedCardsTravelWithTheDashboard() {
+        val all = mapOf("dashboard_cards" to "weather,calendar,media", "dashboard_minimized" to "weather", "dashboard_minimized_before" to "media", "minimize_button" to "handle", "apps_share_screen" to true)
+        assertEquals(all, SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString())).values)
+    }
+
+    @Test
     fun onlyAllowedKeysAreExported() {
         val all = mapOf(
             "instance_id" to "abc-123",

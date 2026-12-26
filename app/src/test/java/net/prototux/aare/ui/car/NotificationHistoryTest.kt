@@ -51,4 +51,37 @@ class NotificationHistoryTest {
         ui.discardCleared()
         assertFalse(ui.restoreHistory())
     }
+
+    @Test
+    fun aHiddenOneComesBackWhereItWas() {
+        val ui = CarUiState()
+        ui.history.addAll(listOf(notice("c"), notice("b"), notice("a")))
+        ui.hide(ui.history[1])
+        assertEquals(listOf("c", "a"), ui.keys())
+        ui.history.add(0, notice("new"))
+        ui.hide(ui.history.first { it.key == "a" })
+        ui.hide(ui.history.first { it.key == "new" })
+        assertEquals(listOf("c"), ui.keys())
+        ui.restoreHistory()
+        assertEquals(listOf("new", "c", "b", "a"), ui.keys())
+    }
+
+    @Test
+    fun clearAllAfterASwipeIsUndoneWithIt() {
+        val ui = CarUiState()
+        ui.history.addAll(listOf(notice("b"), notice("a")))
+        ui.hide(ui.history[0])
+        ui.clearHistory()
+        ui.restoreHistory()
+        assertEquals(listOf("b", "a"), ui.keys())
+    }
+
+    @Test
+    fun aSwipeCountsByHowFarItWent() {
+        assertTrue(swipedOff(x = 100f, y = 0f, sideways = 96f, upwards = 32f))
+        assertTrue(swipedOff(x = -100f, y = 0f, sideways = 96f, upwards = 32f))
+        assertTrue(swipedOff(x = 0f, y = -40f, sideways = 96f, upwards = 32f))
+        assertFalse(swipedOff(x = 60f, y = 0f, sideways = 96f, upwards = 32f))
+        assertFalse(swipedOff(x = 0f, y = 40f, sideways = 96f, upwards = 32f))
+    }
 }

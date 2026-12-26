@@ -3,6 +3,7 @@ package net.prototux.aare.car
 import aap_protobuf.service.media.video.message.VideoFocusModeOuterClass.VideoFocusMode
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
+import aap_protobuf.service.control.message.NavFocusNotificationOuterClass.NavFocusNotification
 import aap_protobuf.service.control.message.NavFocusTypeOuterClass.NavFocusType
 import aap_protobuf.service.control.message.ServiceDiscoveryResponseOuterClass.ServiceDiscoveryResponse
 import aap_protobuf.service.control.message.DriverPositionOuterClass.DriverPosition
@@ -18,7 +19,11 @@ import aap_protobuf.service.media.sink.message.VideoConfigurationOuterClass.Vide
 import aap_protobuf.service.media.sink.message.VideoFrameRateTypeOuterClass.VideoFrameRateType
 import aap_protobuf.service.mediaplayback.message.MediaPlaybackMetadataOuterClass.MediaPlaybackMetadata
 import aap_protobuf.service.mediaplayback.message.MediaPlaybackStatusOuterClass.MediaPlaybackStatus
+import aap_protobuf.service.navigationstatus.message.NavigationDistanceOuterClass.NavigationDistance
 import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
+import aap_protobuf.service.sensorsource.message.SensorErrorOuterClass.SensorError
+import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
+import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import aap_protobuf.service.ServiceOuterClass.Service
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
@@ -49,6 +54,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.prototux.aare.Settings
@@ -78,6 +84,10 @@ import net.prototux.aare.knob.BleKnob
 import net.prototux.aare.knob.KnobEvent
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.media.PlayerHold
+import net.prototux.aare.media.PlayWatch
+import net.prototux.aare.media.phoneState
+import net.prototux.aare.media.samePicture
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.ui.car.homePressed
@@ -116,7 +126,11 @@ import net.prototux.aare.video.BitrateController
 import net.prototux.aare.video.ProjectionDisplay
 import net.prototux.aare.video.VideoCodecKind
 import net.prototux.aare.video.VideoEncoder
+import net.prototux.aare.ui.car.usesMiles
 import java.io.ByteArrayOutputStream
+import java.text.DateFormat
+import java.util.Date
+import java.util.EnumSet
 
 /**
  * One connection to a head unit, on the phone: AAP on one side, the car runtime (UI, hosted
@@ -154,11 +168,13 @@ class CarSession(
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val runtime = CarRuntime(context, scope, settings, media, ownsMedia = false, phoneScreenAllowed = mirror)
+    /** Writes down all the car sends (Settings.recordCarData); null when off. */
+    private val recorder = if (settings.recordCarData) CarRecorder.create(context) else null
     private val aap = AapSession(transport, identity, PhoneDescription(
         deviceName = deviceName(), label = "Android", instanceId = settings.instanceId,
         smallIcon = icon(32), mediumIcon = icon(64), largeIcon = icon(128),
     ), this, net.prototux.aare.SessionAapLog.also { it.verbose = settings.verboseProtocolLog }, SessionOptions(sendPings = wireless, pins = PinnedHeadUnits(context), peerKey = peerKey, trustOnFirstUse = trustOnFirstUse,
-        clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion))
+        clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion, tap = recorder))
 
     private var video: VideoChannel? = null
     private var mic: MicrophoneChannel? = null
@@ -224,11 +240,11 @@ class CarSession(
         runtime.onDrivingRestricted = { calibration.onDrivingChanged() }
         runtime.phoneAssistantMic = { on -> main.post { phoneAssistantMic(on) } }
         runtime.onTrip = { _, trip ->
-            guidanceChanged(hosted = true, guiding = trip != null)
+            guidanceChanged(Guide.HOSTED_APP, trip != null)
             navBridge?.update(trip)
         }
         runtime.onPhoneGuidance = { g ->
-            guidanceChanged(hosted = false, guiding = g != null)
+            guidanceChanged(Guide.PHONE_APP, g != null)
             navBridge?.updatePhone(g)
         }
         runtime.start()
@@ -387,7 +403,17 @@ class CarSession(
                 }
                 s.hasMediaSourceService() -> mic = MicrophoneChannel(s, micListener, sendSetup = quirks?.micSetup ?: true).also { channels += it }
                 s.hasInputSourceService() -> inputServices += s
-                s.hasSensorSourceService() -> channels += SensorChannel(s, sensorListener)
+                s.hasSensorSourceService() -> {
+                    // Once per recording and car: one that ends the session over it isn't asked again at the reconnect.
+                    val asked = settings.unlistedSensorsAskedOf
+                    val thisCar = response.headunitInfo.run { "$make $model, $headUnitMake $headUnitModel" }
+                    val askUnlisted = recorder != null && thisCar !in asked
+                    if (askUnlisted) {
+                        settings.unlistedSensorsAskedOf = asked + thisCar
+                        DiagLog.add("recording the car's data: asking for the sensors it doesn't list too")
+                    }
+                    channels += SensorChannel(s, sensorListener, askUnlisted)
+                }
                 s.hasNavigationStatusService() -> navStatus = NavigationStatusChannel(s).also { channels += it }
                 s.hasMediaPlaybackService() -> playback = MediaPlaybackChannel(s).also { channels += it }
                 s.hasPhoneStatusService() -> phoneStatus = net.prototux.aare.aap.channels.PhoneStatusChannel(s) { phoneBridge?.onInput(it) }.also { channels += it }
@@ -451,6 +477,8 @@ class CarSession(
             navBridge?.updatePhone(runtime.ui.phoneGuidance)
             // A route that started before the session was running still gets the focus.
             requestNavFocus()
+            if (navStatus?.modern == true && CarData.state.value.electric)
+                BatteryWarmUp.current.value = BatteryWarmUp(scope, ::announceCharger).also { batteryWarmUp = it }
             drivingMode.start()
             moving.start()
             startBleKnob()
@@ -462,6 +490,7 @@ class CarSession(
             net.prototux.aare.notify.CarNotificationListener.removed = { key -> runtime.forget(key) }
             if (settings.resumeMedia) runtime.resumeMedia()
             startPlaybackStatus()
+            startPlayLog()
             phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
             if (settings.pauseWhileRecording) context.getSystemService(android.media.AudioManager::class.java)?.registerAudioRecordingCallback(recordings, main)
             if (settings.callsOnPhoneSpeaker) callSpeaker = CallSpeaker(context).also { it.start() }
@@ -588,6 +617,10 @@ class CarSession(
         if (at >= 0) main.postAtTime(recordingDone, at)
     }
 
+    /** Which navigation the car shows: its own, or the phone's. */
+    override fun onNavFocus(session: AapSession, notification: NavFocusNotification) =
+        DiagLog.add("car navigation focus: ${notification.focusType.name.removePrefix("NAV_FOCUS_")}")
+
     override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) {
         val quirks = vehicleOverride
         audioFocus.onCarFocus(notification, mediaOnGainTransient = quirks?.mediaOnGainTransient == true,
@@ -599,20 +632,26 @@ class CarSession(
             // pauses the car causes.
             notification.unsolicited && state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY &&
                 quirks?.pauseOnGuidanceOnly != false -> main.post {
-                if (media.playback.value?.playWanted == true) { pausedByCar = true; pausedForGuidance = true }
-                media.pause()
+                if (media.playback.value?.playWanted == true) {
+                    pausedByCar = true
+                    pausedForGuidance = true
+                    media.pause()
+                }
             }
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
             notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
+                val transient = state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT
                 val playing = media.playback.value?.playWanted == true
-                pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
+                pausedByCar = waitsForCarAfterLoss(transient, playing, pausedForRecording)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
                 // for one: it plays on once that ends (see modeChanged), if chosen.
                 pausedForCall = settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall()
                 pausedForGuidance = false
-                media.pause()
+                leftToPlayer = !pausesOnCarLoss(transient, playing)
+                if (!leftToPlayer) media.pause()
+                else if (media.playback.value != null) DiagLog.add("audio focus: the music is paused already, left to its app")
             }
             // Only the car handing focus back resumes: a gain answering our own request means
             // something else is playing now, and the old music must stay paused. Unless it answers
@@ -620,6 +659,7 @@ class CarSession(
             // voice: the car often hands the sound back by answering the prompt's own requests, and
             // the music would stay paused for the rest of the drive.
             state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN || state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY -> main.post {
+                leftToPlayer = false
                 if (pausedByCar || pausedForCall) {
                     val resume = pausedForCall || resumesAfterCarPause(notification.unsolicited, pausedForGuidance)
                     pausedByCar = false
@@ -641,6 +681,8 @@ class CarSession(
     private var pausedForGuidance = false
     /** Media paused by a focus loss during a call on the phone, to resume once it ends (main thread, Settings.resumeAfterCall). */
     private var pausedForCall = false
+    /** The car took the sound while the player was paused already, maybe for a call: not paused again ([pausesOnCarLoss]), so it may play on by itself (main thread). */
+    private var leftToPlayer = false
 
     private fun phoneInCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
 
@@ -684,8 +726,11 @@ class CarSession(
     private fun videoListener(rightHandDrive: Boolean) = object : VideoChannel.Listener {
         override fun chooseConfiguration(configs: List<VideoConfiguration>, preferred: List<Int>): Int {
             offeredVideo = configs
-            return chooseVideo(configs, preferred, vehicleOverride?.maxHeight ?: settings.maxVideoHeight,
+            val limit = vehicleOverride?.maxHeight ?: settings.maxVideoHeight
+            val chosen = chooseVideo(configs, preferred, limit,
                 vehicleOverride?.prefer60fps ?: settings.prefer60fps, videoType(videoCodec), vehicleOverride?.videoResolutions)
+            DiagLog.add("video sizes: car offers ${describeOffers(configs)}; limit ${limit}p, using #$chosen")
+            return chosen
         }
 
         override fun onVideoStart(index: Int, config: VideoConfiguration) {
@@ -706,10 +751,18 @@ class CarSession(
             }
         }
 
+        private var lastProjected: Boolean? = null
+
         override fun onVideoFocus(projected: Boolean) {
-            DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
+            // The car's answer is in the log already: only what changes.
+            if (projected != lastProjected) DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
+            lastProjected = projected
             main.post {
                 if (projected) logNextKeyFrame = true
+                // Nobody sees the picture while the car shows its own screen (its radio, the reversing
+                // camera): without a surface the display is off and nothing is drawn, not only not sent.
+                runtime.ui.onCarScreen = projected
+                encoder?.let { display?.setSurface(if (projected) it.inputSurface else null) }
                 encoder?.setSuspended(!projected)
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
                 videoWatch.frameAt(SystemClock.elapsedRealtime())
@@ -972,6 +1025,8 @@ class CarSession(
     @Volatile private var logNextKeyFrame = false
     private var videoReports = 0
     @Volatile private var touches = 0
+    /** The car's screen tells of more than one finger, as a pinch needs. */
+    private var severalFingers = false
 
     /** Verbose log: how the car takes the video, more often right after it gave its screen. Main thread. */
     private val videoReport = object : Runnable {
@@ -998,6 +1053,7 @@ class CarSession(
         if (display != null) logVideo()
         display?.release(); display = null
         encoder?.stop(); encoder = null
+        runtime.ui.onCarScreen = true
     }
 
     // ------------------------------------------------------------------ input
@@ -1066,6 +1122,7 @@ class CarSession(
                 calibration.onTouchFromReader(report.touchEvent)
             } else if (report.hasTouchEvent()) {
                 if (touches++ == 0) net.prototux.aare.SessionAapLog.i("first touch from the car")
+                if (!severalFingers && report.touchEvent.pointerDataCount > 1) { severalFingers = true; net.prototux.aare.SessionAapLog.i("first touch with ${report.touchEvent.pointerDataCount} fingers from the car") }
                 val ev = touch?.map(report.touchEvent) ?: return
                 display?.dispatchTouch(ev)
             }
@@ -1303,6 +1360,15 @@ class CarSession(
     private var movingLogged = false
 
     private val sensorListener = object : SensorChannel.Listener {
+        override fun onSensorAnswer(type: SensorType, status: MessageStatus, listed: Boolean) {
+            // The usual answers aren't worth a line: a listed sensor given, one that isn't refused.
+            if ((status == MessageStatus.STATUS_SUCCESS) == listed) return
+            DiagLog.add("car sensor ${type.name.removePrefix("SENSOR_")}: ${status.name.removePrefix("STATUS_")}" + if (listed) "" else ", though it isn't listed")
+        }
+
+        override fun onSensorError(error: SensorError) =
+            DiagLog.add("car sensor ${error.sensorType.name.removePrefix("SENSOR_")}: ${error.sensorErrorType.name}")
+
         override fun onSensors(batch: SensorBatch) {
             CarData.update(batch) // every sensor, for car apps and the assistant
             // "Use the car's GPS" off: car apps keep the phone's GPS too. A change mid-drive is pushed below.
@@ -1521,6 +1587,13 @@ class CarSession(
         startOut(channel, source, method)
     }
 
+    /** The rest this car needs between two music streams (vehicles.json `musicRestSeconds`). */
+    private val musicRestMs get() = (vehicleOverride?.musicRestSeconds ?: 0).coerceIn(0, 30) * 1_000L
+
+    /** The silence that closes a captured stream: with a car that needs a rest after one, music has a longer pause first. */
+    private fun silenceMs(guidance: Boolean) =
+        if (!guidance && musicRestMs > 0) CarAudioOut.RESTING_CAR_SILENCE_MS else CarAudioOut.SILENCE_MS
+
     /** Runs [source] to [channel], replacing what ran there. [method] is null for AARE's voice engine. */
     private fun startOut(channel: AudioChannel, source: PcmSource, method: CaptureMethod?) {
         val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
@@ -1540,8 +1613,8 @@ class CarSession(
         // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
-            silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
-            holdThroughStalls = wireless && method != null, onFailed = { ended ->
+            silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
+            holdThroughStalls = wireless && method != null, restMs = musicRestMs, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -1703,7 +1776,8 @@ class CarSession(
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
-        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, onFailed = { _ ->
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence,
+            silenceMs = silenceMs(guidance = false), restMs = musicRestMs, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false
@@ -1802,8 +1876,8 @@ class CarSession(
     private val turnIcons = TurnIcons()
     // Guarded by navLock: trips, phone guidance and onRunning come from different threads.
     private val navLock = Any()
-    private var hostedGuiding = false
-    private var phoneGuiding = false
+    private enum class Guide { HOSTED_APP, PHONE_APP, BATTERY_WARM_UP }
+    private val guiding = EnumSet.noneOf(Guide::class.java)
     /**
      * A route started and the car wasn't asked for projected nav focus yet. Once per route: a
      * driver who switched to the car's own navigation mid-route isn't overridden at every update,
@@ -1813,13 +1887,34 @@ class CarSession(
     /** The car was asked for projected nav focus and hasn't been given it back yet. */
     private var navFocusProjected = false
 
-    /** A hosted app's trip or a phone app's guidance started, changed or ended. */
-    private fun guidanceChanged(hosted: Boolean, guiding: Boolean) {
+    private var batteryWarmUp: BatteryWarmUp? = null
+
+    /** Names a fast charger as the next stop to the car, or takes it back ([BatteryWarmUp]). */
+    private fun announceCharger(on: Boolean) {
+        guidanceChanged(Guide.BATTERY_WARM_UP, on)
+        navBridge?.chargingStop(if (on) fastCharger() else null)
+    }
+
+    /** The made-up charger: near enough for a car to start warming now, and never nearer. */
+    private fun fastCharger(): NavStatusBridge.ChargingStop {
+        val miles = usesMiles()
+        val battery = CarData.state.value.energyModel?.value
+        return NavStatusBridge.ChargingStop(
+            name = context.getString(R.string.battery_warm_up_stop), text = context.getString(R.string.battery_warm_up_step),
+            departureWh = battery?.run { batteryWh?.minus(TRIP_WH)?.coerceAtLeast(1) ?: capacityWh?.div(2) } ?: 50_000, chargerW = 350_000,
+            distance = NavigationDistance.newBuilder().setMeters(20_000).setDisplayValue(if (miles) "12" else "20")
+                .setDisplayUnits(if (miles) NavigationDistance.DistanceUnits.MILES else NavigationDistance.DistanceUnits.KILOMETERS).build(),
+            seconds = 15 * 60, arrival = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + 15 * 60_000L)),
+        )
+    }
+
+    /** [guide] started, changed or ended its guidance. */
+    private fun guidanceChanged(guide: Guide, on: Boolean) {
         val handBack: Boolean
         synchronized(navLock) {
-            val was = hostedGuiding || phoneGuiding
-            if (hosted) hostedGuiding = guiding else phoneGuiding = guiding
-            val now = hostedGuiding || phoneGuiding
+            val was = guiding.isNotEmpty()
+            if (on) guiding += guide else guiding -= guide
+            val now = guiding.isNotEmpty()
             if (now && !was) navFocusPending = true
             else if (!now) navFocusPending = false
             // When projected navigation stops, give nav focus back to the
@@ -1865,7 +1960,7 @@ class CarSession(
                 // PNG must be made once per cover, not on every play, pause or seek (it's slower
                 // to encode than JPEG, which is no longer accepted here).
                 val track = listOf(p.title, p.artist, p.album, p.durationMs)
-                if (track != lastTrack || !sameArt(lastArt, p.art)) {
+                if (track != lastTrack || !samePicture(lastArt, p.art)) {
                     lastTrack = track
                     lastArt = p.art
                     val meta = fillMediaMetadata(MediaPlaybackMetadata.newBuilder(), p)
@@ -1881,8 +1976,24 @@ class CarSession(
         }
     }
 
-    private fun sameArt(a: Bitmap?, b: Bitmap?): Boolean = a === b ||
-        (a != null && b != null && a.width == b.width && a.height == b.height && runCatching { a.sameAs(b) }.getOrDefault(false))
+    /** The connection log's "music:" lines: what plays, and whether its sound is on its way to the car. */
+    private val playerHold = PlayerHold(context)
+
+    private fun startPlayLog() {
+        val watch = PlayWatch(SystemClock::elapsedRealtime, { phoneState(context, it) })
+        scope.launch {
+            media.playback.collect {
+                playerHold.hold(it?.packageName)
+                watch.playback(it?.packageName, it?.playing == true, it?.playWanted == true)
+            }
+        }
+        scope.launch {
+            while (true) {
+                delay(1_000)
+                watch.sound(audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA]?.lastSoundMs)
+            }
+        }
+    }
 
     // ------------------------------------------------------------------ teardown
 
@@ -1939,6 +2050,8 @@ class CarSession(
         net.prototux.aare.ui.car.CarFocusVisibility.tilt = false
         net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = true
         CaptureStatus.clear(owner = this)
+        batteryWarmUp?.let { it.stop("the car's session ends"); BatteryWarmUp.current.compareAndSet(it, null) }
+        recorder?.close()
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
         bleKnob?.stop(); bleKnob = null
@@ -1948,7 +2061,15 @@ class CarSession(
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         // A capture waiting for its restart still counts as feeding it.
         val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
+        val feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts
+        val playing = media.playback.value?.takeIf { it.playWanted }?.packageName
+        DiagLog.add("the car's session ends: " + when {
+            playing == null -> "nothing was playing"
+            feedingCar -> "$playing played in the car, pausing it"
+            else -> "$playing plays on, its sound didn't go through AARE"
+        })
+        pauseIfFeedingCar(media, feedingCar, leftToPlayer)
+        playerHold.release()
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)
@@ -2033,6 +2154,8 @@ class CarSession(
 
     companion object {
         private const val TAG = "AareSession"
+        /** What a truck uses for the 20 km to [fastCharger]'s stop: Google Maps names the charge left on arrival. */
+        private const val TRIP_WH = 7_000
         /** The keys that start, stop or skip media, which [onKey] ignores until there is a car screen. */
         private val MEDIA_KEYS = setOf(
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY,
@@ -2095,6 +2218,14 @@ class CarSession(
             transient && (playing || pausedForRecording)
 
         /**
+         * Whether the car's loss pauses the player. On a call Android takes the sound from it first,
+         * so it is paused when the car says so, and plays on by itself after the call. A pause sent
+         * then counts as the user's: it stays silent after the call. A loss for good (the driver
+         * chose the radio) still pauses it, or it would come back over the radio after a call.
+         */
+        fun pausesOnCarLoss(transient: Boolean, playing: Boolean): Boolean = playing || !transient
+
+        /**
          * Picks the best configuration the phone can encode comfortably: the largest one within
          * [maxHeight] (short side), preferring 60 fps when asked, among the head unit's preferred
          * indices when it gave any.
@@ -2143,6 +2274,15 @@ class CarSession(
             all.filter(::matches).ifEmpty { configs.indices.filter(::matches) }.let { if (it.isNotEmpty()) return it }
             Log.w(tag, "no ${codec.name.removePrefix("MEDIA_CODEC_VIDEO_")} video configuration offered (${configs.map { it.videoCodecType }}), trying one anyway")
             return all
+        }
+
+        /** The offered video configurations for the connection log: "#0 1920x1080@30 (shows 1042x1080) 185dpi H264_BP, ...". */
+        fun describeOffers(configs: List<VideoConfiguration>): String = configs.withIndex().joinToString { (i, c) ->
+            val size = resolution(c.codecResolution)
+            val shown = visibleSize(c)
+            val fps = if (c.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30
+            "#$i ${size.first}x${size.second}@$fps" + (if (shown != size) " (shows ${shown.first}x${shown.second})" else "") +
+                " ${c.density}dpi ${configCodec(c).name.removePrefix("MEDIA_CODEC_VIDEO_")}"
         }
 
         /** A configuration with no codec set means H.264 (proto default / older head units). */

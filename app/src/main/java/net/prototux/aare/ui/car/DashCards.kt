@@ -1,5 +1,7 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Dp
@@ -32,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Navigation
@@ -42,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
@@ -67,11 +69,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.car.app.model.CarIcon
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Calls
 import net.prototux.aare.host.templates.CarFormat
 import net.prototux.aare.host.templates.maneuverVector
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarColors
 import java.util.Locale
@@ -92,15 +97,65 @@ internal val LocalDashCardHooks = staticCompositionLocalOf { DashCardHooks() }
 /** Miles and mph for these countries (the ones that drive in miles), km and km/h elsewhere. */
 internal fun usesMiles(locale: Locale = Locale.getDefault()): Boolean = locale.country in setOf("US", "GB", "LR", "MM")
 
-/** The car's vehicle data the "Car health" card can show: none of it on a car that doesn't send it. */
-internal fun CarData.State.hasVehicleData(): Boolean =
-    fuel != null || odometer != null || environment?.value?.temperatureC != null || tirePressuresKpa != null ||
-        doors != null || gearName != null || hvac != null || energyModel?.value?.batteryPercent != null
-
 /** The navigation app is guiding (its own trip, or Google Maps / Waze on the phone). */
 internal fun CarUiState.guiding(): Boolean = trip?.steps?.isNotEmpty() == true || phoneGuidance != null
 
 // ---------------------------------------------------------------- navigation
+
+/** The turn: its [distance] and [road]; the trip: [arrival], time and distance left. Null: not known. */
+internal class Turn(
+    val distance: String?,
+    val road: String?,
+    val arrival: String?,
+    /** The arrival without AM/PM (for a narrow card: the next hours are clear enough), on a 12-hour clock. */
+    val arrivalShort: String?,
+    val timeLeft: String?,
+    val distanceLeft: String?,
+)
+
+/** What the navigation app guides to now, or Google Maps or Waze on the phone; null without a route. */
+@Composable
+internal fun currentTurn(state: CarUiState): Turn? {
+    val trip = state.trip
+    val step = trip?.steps?.firstOrNull()
+    val phone = state.phoneGuidance
+    val context = LocalContext.current
+    if (step != null) {
+        val dest = trip.destinationTravelEstimates.firstOrNull()
+        val arrival = dest?.arrivalTimeAtDestination?.let { DateFormat.getTimeFormat(context).format(it.timeSinceEpochMillis) }
+        return Turn(
+            distance = trip.stepTravelEstimates.firstOrNull()?.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) },
+            road = (step.road ?: step.cue ?: trip.currentRoad)?.toString()?.takeIf { it.isNotBlank() },
+            arrival = arrival,
+            arrivalShort = dest?.arrivalTimeAtDestination?.let {
+                if (DateFormat.is24HourFormat(context)) arrival else java.text.SimpleDateFormat("h:mm", java.util.Locale.getDefault()).format(java.util.Date(it.timeSinceEpochMillis))
+            },
+            timeLeft = dest?.remainingTimeSeconds?.let(CarFormat::duration),
+            distanceLeft = dest?.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) },
+        )
+    }
+    if (phone == null) return null
+    return Turn(phone.primary.takeIf { it.isNotBlank() }, phone.secondary.takeIf { it.isNotBlank() }, null, null, phone.detail.takeIf { it.isNotBlank() }, null)
+}
+
+/** The next turn's arrow, [dp] high. */
+@Composable
+internal fun TurnArrow(state: CarUiState, dp: Int) {
+    val step = state.trip?.steps?.firstOrNull()
+    val phone = state.phoneGuidance
+    val icon = step?.maneuver?.icon?.let { LocalDashCardHooks.current.icon(it, dp * 2, state.tripPackage) }
+    val vector = step?.maneuver?.type?.let { maneuverVector(it) }
+    val tint = MaterialTheme.colorScheme.onSurface
+    // The apps' arrows are thin line drawings: thickened, so they read at a glance.
+    val m = Modifier.size(dp.dp).boldGlyph((dp * 0.035f).dp)
+    when {
+        icon != null -> Image(icon, null, m)
+        step == null && phone?.arrow != null ->
+            Image(phone.arrow.asImageBitmap(), null, m, colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn))
+        vector != null -> Icon(vector, null, m, tint = tint)
+        else -> Icon(Icons.Rounded.Navigation, null, m, tint = tint)
+    }
+}
 
 /**
  * The next turn (arrow, distance, road) and the trip (arrival time, time left, distance left).
@@ -110,54 +165,19 @@ internal fun CarUiState.guiding(): Boolean = trip?.steps?.isNotEmpty() == true |
 internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, modifier: Modifier) {
     val nav = state.app(state.activeNavAppId)
     Card(modifier, onClick = nav?.let { { actions.openApp(it) } }) {
-        val trip = state.trip
-        val step = trip?.steps?.firstOrNull()
-        val phone = state.phoneGuidance
-        val context = LocalContext.current
-        // The turn: arrow, distance and road; the trip: arrival, time and distance left.
-        val turnDistance: String?
-        val road: String?
-        val arrival: String?
-        // The arrival without AM/PM (for a narrow card: the next hours are clear enough), on a 12-hour clock.
-        var arrivalShort: String? = null
-        val timeLeft: String?
-        val distanceLeft: String?
-        if (step != null) {
-            turnDistance = trip.stepTravelEstimates.firstOrNull()?.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) }
-            road = (step.road ?: step.cue ?: trip.currentRoad)?.toString()?.takeIf { it.isNotBlank() }
-            val dest = trip.destinationTravelEstimates.firstOrNull()
-            arrival = dest?.arrivalTimeAtDestination?.let { DateFormat.getTimeFormat(context).format(it.timeSinceEpochMillis) }
-            arrivalShort = dest?.arrivalTimeAtDestination?.let {
-                if (DateFormat.is24HourFormat(context)) arrival else java.text.SimpleDateFormat("h:mm", java.util.Locale.getDefault()).format(java.util.Date(it.timeSinceEpochMillis))
-            }
-            timeLeft = dest?.remainingTimeSeconds?.let(CarFormat::duration)
-            distanceLeft = dest?.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) }
-        } else if (phone != null) {
-            turnDistance = phone.primary.takeIf { it.isNotBlank() }
-            road = phone.secondary.takeIf { it.isNotBlank() }
-            arrival = null
-            timeLeft = phone.detail.takeIf { it.isNotBlank() }
-            distanceLeft = null
-        } else {
+        val turn = currentTurn(state) ?: run {
             Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
                 FitText(stringResource(R.string.dash_trip_none), MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             return@Card
         }
-        val arrow: @Composable (Int) -> Unit = { dp ->
-            val icon = step?.maneuver?.icon?.let { LocalDashCardHooks.current.icon(it, dp * 2, state.tripPackage) }
-            val vector = step?.maneuver?.type?.let { maneuverVector(it) }
-            val tint = MaterialTheme.colorScheme.onSurface
-            // The apps' arrows are thin line drawings: thickened, so they read at a glance.
-            val m = Modifier.size(dp.dp).boldGlyph((dp * 0.035f).dp)
-            when {
-                icon != null -> Image(icon, null, m)
-                step == null && phone?.arrow != null ->
-                    Image(phone.arrow.asImageBitmap(), null, m, colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn))
-                vector != null -> Icon(vector, null, m, tint = tint)
-                else -> Icon(Icons.Rounded.Navigation, null, m, tint = tint)
-            }
-        }
+        val turnDistance = turn.distance
+        val road = turn.road
+        val arrival = turn.arrival
+        val arrivalShort = turn.arrivalShort
+        val timeLeft = turn.timeLeft
+        val distanceLeft = turn.distanceLeft
+        val arrow: @Composable (Int) -> Unit = { dp -> TurnArrow(state, dp) }
         val tripLine = listOfNotNull(
             arrival?.let { stringResource(R.string.dash_trip_arrival, it) }, timeLeft, distanceLeft,
         ).joinToString(" · ")
@@ -185,7 +205,12 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                     Column(Modifier.weight(1f)) {
                         turnDistance?.let { FitText(it, MaterialTheme.typography.displaySmall, maxSize = (h * 0.34f).coerceAtMost(110f).sp, minSize = 14.sp) }
                         road?.let { FitText(it, MaterialTheme.typography.titleLarge, maxSize = (h * 0.19f).coerceAtMost(56f).sp, minSize = 11.sp, maxLines = 2) }
+                        // A phone app's trip is one line of its notification: under the turn, a column of its own would leave it tiny.
+                        if (arrival == null && distanceLeft == null) timeLeft?.let {
+                            FitText(it, MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxSize = (h * 0.17f).coerceAtMost(44f).sp, minSize = 12.sp)
+                        }
                     }
+                    if (arrival == null && distanceLeft == null) return@Row
                     Spacer(Modifier.width(10.dp))
                     // The trip shares the width with the turn, which matters more: the text shrinks to fit.
                     Column(Modifier.weight(1.1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -326,11 +351,9 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
                 if (maxHeight < 90.dp) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         if (status != null) {
-                            val fg = MaterialTheme.colorScheme.onSurface
-                            BatteryGauge(status.battery, status.charging, fg, fg.copy(alpha = 0.25f))
+                            BatteryGauge(status.battery, status.charging, number = false)
                             Spacer(Modifier.width(6.dp))
                             FitText("${status.battery}%", MaterialTheme.typography.titleLarge, minSize = 12.sp)
-                            if (status.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), Modifier.size(20.dp), tint = colors.accept)
                             if (roomForSignal) {
                                 Spacer(Modifier.width(12.dp))
                                 NetworkStatusIcons(status)
@@ -342,11 +365,9 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     if (status != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val fg = MaterialTheme.colorScheme.onSurface
-                            BatteryGauge(status.battery, status.charging, fg, fg.copy(alpha = 0.25f))
+                            BatteryGauge(status.battery, status.charging, number = false)
                             Spacer(Modifier.width(8.dp))
                             Text("${status.battery}%", style = if (small) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall, maxLines = 1)
-                            if (status.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), Modifier.size(28.dp), tint = colors.accept)
                         }
                         Spacer(Modifier.height(8.dp))
                         NetworkStatusIcons(status)
@@ -363,15 +384,21 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
 
 // ---------------------------------------------------------------- speed
 
+/** The car's speed as it is shown, null while it isn't known. The sensor reports many times a second: only another number is something new. */
+@Composable
+internal fun shownSpeed(miles: Boolean): String? {
+    val shown = { car: CarData.State -> car.speed?.value?.metersPerSecond?.let { "%.0f".format(it * if (miles) 2.23694f else 3.6f) } }
+    return remember(miles) { CarData.state.map(shown).distinctUntilChanged() }.collectAsState(shown(CarData.state.value)).value
+}
+
 /** The car's speed, large, in mph or km/h. */
 @Composable
-internal fun SpeedCard(car: CarData.State, modifier: Modifier) = Card(modifier) {
-    val mps = car.speed?.value?.metersPerSecond
+internal fun SpeedCard(modifier: Modifier) = Card(modifier) {
     val miles = usesMiles()
+    val value = shownSpeed(miles) ?: "–"
     BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
         // One line, the unit after the number: about 1.05 em high, and three digits plus "km/h" about 2.5 em wide.
         val size = minOf(maxWidth.value / 2.5f, maxHeight.value / 1.1f, 280f).coerceAtLeast(24f)
-        val value = mps?.let { "%.0f".format(it * if (miles) 2.23694f else 3.6f) } ?: "–"
         val unit = stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh)
         val unitColor = MaterialTheme.colorScheme.onSurfaceVariant
         // One text, so it shrinks as a whole and never wraps the unit under the number.
@@ -410,55 +437,12 @@ internal fun VisualizerCard(state: CarUiState, actions: CarActions, modifier: Mo
     }
 }
 
-// ---------------------------------------------------------------- vehicle
-
-/** What the car reports about itself (fuel, range, odometer, tyres, doors…): only what it sends. */
-@Composable
-internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier) {
-    val miles = usesMiles()
-    fun dist(km: Float) = if (miles) "%.0f mi".format(km * 0.621371f) else "%.0f km".format(km)
-    fun temp(c: Float) = if (miles) "%.0f °F".format(c * 9 / 5 + 32) else "%.0f °C".format(c)
-    val rows = buildList {
-        car.fuel?.value?.let { f ->
-            listOfNotNull(f.levelPercent?.let { "$it%" }, f.rangeKm?.let { dist(it.toFloat()) }).joinToString(" · ").takeIf { it.isNotEmpty() }
-                ?.let { add(stringResource(R.string.car_data_fuel) to it + if (f.low == true) " · " + stringResource(R.string.car_data_low) else "") }
-        }
-        car.energyModel?.value?.batteryPercent?.let { add(stringResource(R.string.dash_vehicle_battery) to "%.0f%%".format(it)) }
-        car.odometer?.value?.let { o -> add(stringResource(R.string.car_data_odometer) to dist(o.km)) }
-        car.environment?.value?.temperatureC?.let { add(stringResource(R.string.dash_vehicle_outside) to temp(it)) }
-        car.hvac?.value?.currentC?.let { add(stringResource(R.string.car_data_climate) to temp(it)) }
-        car.gearName?.let { add(stringResource(R.string.car_data_gear) to it) }
-        car.tirePressuresKpa?.value?.let { t ->
-            add(stringResource(R.string.car_data_tyres) to t.joinToString(" · ") { if (miles) "%.0f".format(it * 0.145038f) else "%.0f".format(it) } + if (miles) " psi" else " kPa")
-        }
-        car.doors?.value?.let { d ->
-            val open = d.hoodOpen == true || d.trunkOpen == true || d.doorsOpen.any { it }
-            add(stringResource(R.string.car_data_doors) to stringResource(if (open) R.string.dash_vehicle_open else R.string.car_data_closed))
-        }
-    }
-    if (rows.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(cardPadding(16.dp)), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.dash_vehicle_none), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    } else {
-        Column(Modifier.fillMaxSize().padding(cardPadding(16.dp)), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-            rows.forEach { (label, value) ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun CallButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: androidx.compose.ui.graphics.Color,
                        modifier: Modifier = Modifier, onClick: () -> Unit) {
     // The buttons drivers use most: the full touch target, as on the call strip this card replaces.
     Box(modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).background(color).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, label, tint = LocalCarColors.current.onCall)
+        ButtonIcon(icon, label, tint = LocalCarColors.current.onCall)
     }
 }
 
@@ -483,16 +467,18 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
     val shown = queueShown(queue, playing, state.drivingRestricted)
     val current = if (state.drivingRestricted) 0 else playing
     val list = rememberLazyListState(initialFirstVisibleItemIndex = current)
-    LaunchedEffect(current, shown.size) { list.scrollToItem(current) }
     val editing = LocalDashEditing.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
+    // A low card has room for one track: the next one, as the current one is on the music's card.
+    val top = if (maxHeight < 200.dp) (current + 1).coerceAtMost(shown.lastIndex) else current
+    LaunchedEffect(top, shown.size) { list.scrollToItem(top) }
     // One text size for every row (per-row fitting made them uneven): from the card's width.
-    val titleSize = (maxWidth.value / 12f).coerceIn(14f, 18f).sp
-    val subSize = (titleSize.value * 0.72f).coerceAtLeast(10f).sp
+    val titleSize = (maxWidth.value / 12f).coerceIn(17f, 20f).sp
+    val subSize = (titleSize.value * 0.8f).coerceAtLeast(14f).sp
     Column(Modifier.fillMaxSize().padding(cardPadding(8.dp, 10.dp))) {
         Text(stringResource(R.string.dash_queue_title), style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).fadesOut(list, row = false), state = list) {
             // keyed on the position too: buggy apps repeat queue ids, and duplicate keys crash the list
             itemsIndexed(shown, key = { i, t -> "$i:${t.id}" }) { _, track ->
                 val shape = MaterialTheme.shapes.medium

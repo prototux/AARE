@@ -83,6 +83,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.CarKnobCapture
@@ -148,7 +149,7 @@ internal fun MapScaffold(
         return
     }
     val host = LocalTemplateHost.current
-    val gutter = LocalCarDimens.current.gutter
+    val gutter = maxOf(LocalCarDimens.current.gutter, PANEL_MARGIN)
     val registry = remember { ObstructionRegistry() }
     val panState = remember { mutableStateOf(false) }
     val panMode = panState.value
@@ -214,7 +215,7 @@ internal fun MapScaffold(
 @Composable
 private fun CompactMapScaffold(modifier: Modifier, overlay: (@Composable BoxWithConstraintsScope.() -> Unit)?) {
     val registry = remember { ObstructionRegistry() }
-    val gutter = LocalCarDimens.current.gutter
+    val gutter = maxOf(LocalCarDimens.current.gutter, PANEL_MARGIN)
     Box(modifier.fillMaxSize().onGloballyPositioned { registry.map = it.boundsInRoot() }) {
         if (overlay != null) {
             CompositionLocalProvider(LocalObstructions provides registry, LocalInCard provides true) {
@@ -468,6 +469,9 @@ internal fun BoxWithConstraintsScope.panelWidth(): Dp = (maxWidth * 0.42f).coerc
 /** What narrow screens leave free at the bottom end for the map action strip, beside bottom cards. */
 internal val MapActionStripRoom = 96.dp
 
+/** The least between the panels over a map and its edges, also in a theme that has no gaps between its cards. */
+private val PANEL_MARGIN = 12.dp
+
 /** Narrow/portrait screens put cards above/below the map instead of beside it. */
 internal val BoxWithConstraintsScope.narrow: Boolean get() = maxWidth < 600.dp || maxHeight > maxWidth
 
@@ -595,7 +599,7 @@ private fun MapListCard(
                         .carClickable(CircleShape) { safeCall("onContentRefreshRequested") { d.sendContentRefreshRequested(host.done) } },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Refresh, "Refresh", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(32.dp))
+                    ButtonIcon(Icons.Rounded.Refresh, "Refresh", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(32.dp))
                 }
             }
         }

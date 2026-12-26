@@ -41,16 +41,17 @@ class SimTest {
 
     @Test
     fun channelsAndNumbers() {
-        val s = Sim.parse(mapOf("refuse-channel" to "7", "ignore-channel" to "2,3", "video-ack-delay" to "250", "mic-status" to "-1",
+        val s = Sim.parse(mapOf("refuse-channel" to "7", "ignore-channel" to "2,3", "video-ack-delay" to "250", "slow-restart" to "3000", "mic-status" to "-1",
             "ping-ms" to "100", "no-audio-ack" to "true", "no-audio-focus" to "true", "no-video-focus" to "true", "unrestricted" to "true"))
         assertTrue(s.unrestricted)
         assertEquals(setOf(7), s.refuseChannels)
         assertEquals(setOf(2, 3), s.ignoreChannels)
         assertEquals(250L, s.videoAckDelayMs)
+        assertEquals(3000L, s.slowRestartMs)
         assertEquals(-1, s.micStatus)
         assertEquals(100L, s.pingMs)
         assertTrue(s.noAudioAck && s.noAudioFocus && s.noVideoFocus)
-        for (bad in listOf("refuse-channel" to "x", "ignore-channel" to "256", "video-ack-delay" to "-1", "ping-ms" to "0",
+        for (bad in listOf("refuse-channel" to "x", "ignore-channel" to "256", "video-ack-delay" to "-1", "slow-restart" to "-1", "ping-ms" to "0",
             "mic-status" to "9999999999", "mic-status" to "true")) {
             assertThrows(bad.toString(), IllegalArgumentException::class.java) { Sim.parse(mapOf(bad)) }
         }

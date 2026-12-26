@@ -140,7 +140,8 @@ object AppQuirks {
      * Car App Library services never listed or started ("package/class"): Zoom's meeting services,
      * and Google Messages' car screen, which only runs under Google's own host (it crashes
      * here). Without it, Messages gets AARE's own conversations screen, replying through its
-     * notification.
+     * notification. And the parts Google's Android Auto itself is made of (its launcher, call screen,
+     * quick replies, a demo): six of them are all named "Android Auto", the first row of the app list.
      */
     val HIDDEN_CAR_APP_SERVICES = setOf(
         "com.google.android.apps.messaging/com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule",
@@ -150,6 +151,14 @@ object AppQuirks {
         "us.zoom.videomeetings4intune/com.zipow.videobox.auto.ZmAutoMeetingServiceV2",
         "us.zoom.videomeetingsforgood/com.zipow.videobox.auto.ZmAutoMeetingService",
         "us.zoom.videomeetingsforgood/com.zipow.videobox.auto.ZmAutoMeetingServiceV2",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.system.applauncher.LauncherCarAppService",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.phone.incall.InCallCarAppService",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.media.app.MediaCarAppService",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.media.template.MediaSearchTemplateService",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.messaging.template.MessagingCarAppService",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.messaging.template.MessagingRemoteScreenService",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.messaging.smartactions.template.SmartReplyConfirmationService",
+        "com.google.android.projection.gearhead/com.google.android.apps.auto.components.carcontrol.demo.CarControlCarAppService",
     )
 
     /**

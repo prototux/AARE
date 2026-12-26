@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
@@ -54,6 +55,7 @@ import net.prototux.aare.host.templates.CarKeyboard
 import net.prototux.aare.host.templates.CarTextField
 import net.prototux.aare.host.templates.KeyboardMode
 import net.prototux.aare.host.templates.KeyboardSink
+import net.prototux.aare.launch.FieldKeys
 import net.prototux.aare.media.Placeholder
 import java.io.ByteArrayInputStream
 
@@ -85,7 +87,7 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
     var address by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     // The keyboard for the page's focused text field, or null (#148).
-    var pageField by remember { mutableStateOf<KeyboardMode?>(null) }
+    var pageField by remember { mutableStateOf<FieldKeys?>(null) }
     var blockedUrl by remember { mutableStateOf<String?>(null) }
     // The page's own process died (a heavy page, or the phone low on memory) and took the WebView
     // with it: nothing is loaded until the user opens a page again, which makes a new WebView.
@@ -285,7 +287,7 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                     override fun submit() { go(address) }
                     override fun hide() { editing = false }
                 }
-                CarKeyboard(KeyboardMode.Text, sink, submitIcon = Icons.Rounded.Public)
+                CarKeyboard(KeyboardMode.Web, sink, submitIcon = Icons.Rounded.Public)
             } else if (field != null) {
                 val sink = object : KeyboardSink {
                     override fun type(text: String) { web?.evaluateJavascript(PageInput.insert(text), null) }
@@ -293,7 +295,7 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                     override fun submit() { web?.evaluateJavascript(PageInput.SUBMIT, null); pageField = null }
                     override fun hide() { closePageField() }
                 }
-                CarKeyboard(field, sink, submitIcon = Icons.AutoMirrored.Rounded.KeyboardReturn)
+                CarKeyboard(field.mode, sink, submitIcon = Icons.AutoMirrored.Rounded.KeyboardReturn, latin = field.latin)
             }
         }
     }
@@ -302,7 +304,7 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
 @Composable
 private fun ToolButton(icon: ImageVector, desc: String, enabled: Boolean = true, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled) {
-        Icon(icon, desc, tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))
+        ButtonIcon(icon, desc, tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))
     }
 }
 

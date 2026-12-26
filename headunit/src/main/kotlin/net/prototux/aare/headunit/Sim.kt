@@ -3,6 +3,7 @@ package net.prototux.aare.headunit
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
 import aap_protobuf.service.media.shared.message.MediaCodecTypeOuterClass.MediaCodecType
 import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
+import java.io.File
 
 /**
  * Test-harness settings: the car's identity strings, faults and discovery variants, to drive a
@@ -26,6 +27,8 @@ data class Sim(
     val ignoreChannels: Set<Int> = emptySet(),
     val noAudioAck: Boolean = false,
     val videoAckDelayMs: Long = 0,
+    /** Music that starts again sooner than this after it ended is taken at a sixth of its speed ([SoundIntake]); 0: never. */
+    val slowRestartMs: Long = 0,
     val micStatus: Int = 0,
     val noAudioFocus: Boolean = false,
     val noVideoFocus: Boolean = false,
@@ -36,6 +39,12 @@ data class Sim(
     val unknownService: Boolean = false,
     val videoCodec: MediaCodecType = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP,
     val wifiProjection: WifiProjection? = null,
+    /** An electric car's own energy model (a VEHICLE_ENERGY_MODEL_DATA message), sent as it is instead of [FakeCar]'s small one. */
+    val energyModel: File? = null,
+    /** How long after the first request an electric car learns its battery's level; until then it says what a Lightning does. */
+    val batteryAfterS: Int = 0,
+    /** Every message of the phone but sound, picture and pings goes to this file, in hex. */
+    val record: File? = null,
 ) {
     enum class Fault(val arg: String) {
         CLOSE_AFTER_VERSION("close-after-version"),
@@ -76,6 +85,8 @@ data class Sim(
 
             val videoAckDelayMs = number("video-ack-delay") ?: d.videoAckDelayMs
             require(videoAckDelayMs >= 0) { "--video-ack-delay needs 0 or more milliseconds" }
+            val slowRestartMs = number("slow-restart") ?: d.slowRestartMs
+            require(slowRestartMs >= 0) { "--slow-restart needs 0 or more milliseconds" }
             val pingMs = number("ping-ms") ?: d.pingMs
             require(pingMs > 0) { "--ping-ms needs a positive number of milliseconds" }
             val micStatus = number("mic-status")?.let { n ->
@@ -111,6 +122,7 @@ data class Sim(
                 ignoreChannels = channels("ignore-channel"),
                 noAudioAck = "no-audio-ack" in o,
                 videoAckDelayMs = videoAckDelayMs,
+                slowRestartMs = slowRestartMs,
                 micStatus = micStatus,
                 noAudioFocus = "no-audio-focus" in o,
                 noVideoFocus = "no-video-focus" in o,
@@ -120,6 +132,9 @@ data class Sim(
                 unknownService = "unknown-service" in o,
                 videoCodec = videoCodec,
                 wifiProjection = wifi,
+                energyModel = o["energy-model"]?.let(::File)?.also { require(it.isFile) { "--energy-model $it: no such file" } },
+                batteryAfterS = o["battery-after"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+                record = o["record"]?.let(::File),
             )
         }
     }

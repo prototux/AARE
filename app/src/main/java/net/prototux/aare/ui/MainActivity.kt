@@ -117,6 +117,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,8 +150,10 @@ import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.root.Root
 import net.prototux.aare.audio.CarMicForApps
+import net.prototux.aare.car.BatteryWarmUp
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.CarKeyAction
+import net.prototux.aare.car.CarRecorder
 import net.prototux.aare.car.carKeyLabelRes
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
@@ -169,6 +172,8 @@ import net.prototux.aare.host.PhoneApp
 import net.prototux.aare.host.UnsupportedCarApp
 import net.prototux.aare.launch.StandaloneDrivingRule
 import net.prototux.aare.launch.effectiveDrivingRule
+import net.prototux.aare.host.projected.ProjectedApp
+import net.prototux.aare.host.projected.ProjectedApps
 import net.prototux.aare.launch.isNavigationApp
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.permissions.SetupChecklist
@@ -179,10 +184,19 @@ import net.prototux.aare.setup.ShizukuSetup
 import net.prototux.aare.setup.ShizukuSetupClient
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.HandshakeChoice
+import net.prototux.aare.ui.car.CarInfo
+import net.prototux.aare.ui.car.CarInfoEditor
+import net.prototux.aare.ui.car.CarLayout
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
 import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.DashboardCardsEditor
+import net.prototux.aare.ui.car.carInfoNames
+import net.prototux.aare.host.panelNote
+import net.prototux.aare.ui.car.PanelButtonsEditor
+import net.prototux.aare.ui.car.buttons
+import net.prototux.aare.ui.car.panelChoice
+import net.prototux.aare.ui.car.panelOrder
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.RailWidgetsEditor
 import net.prototux.aare.ui.car.StyleChoices
@@ -196,6 +210,9 @@ import net.prototux.aare.ui.car.styleSwatch
 import net.prototux.aare.ui.car.withKey
 import net.prototux.aare.ui.theme.CarTextSize
 import net.prototux.aare.ui.theme.PhoneTheme
+import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.flows
+import net.prototux.aare.ui.theme.onePane
 import rikka.shizuku.Shizuku
 
 /** The phone side: what's connected, what's set up, and the settings. */
@@ -1111,12 +1128,15 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var themeId by remember { mutableStateOf(settings.carThemeId) }
     var layoutId by remember { mutableStateOf(settings.carLayoutId) }
     var accent by remember { mutableStateOf(settings.carAccent) }
+    var onePane by remember { mutableStateOf(settings.onePane) }
+    var colorsToMusic by remember { mutableStateOf(settings.colorsToMusic) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var chrome by remember { mutableStateOf(settings.carChrome) }
     var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
     var darkBar by remember { mutableStateOf(settings.darkBar) }
     var hideBar by remember { mutableStateOf(settings.hideBar) }
     var splitScreen by remember { mutableStateOf(settings.splitScreen) }
+    var shareScreen by remember { mutableStateOf(settings.appsShareScreen) }
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
     var textSize by remember { mutableStateOf(settings.carTextSize) }
     var controlSize by remember { mutableStateOf(settings.carControlSize) }
@@ -1153,7 +1173,11 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             StyleChoices(
                 themeId, layoutId, accent,
                 choice = { title, options, selected, onSelect -> Choices(title, options, selected, onSelect) },
-                onChange = { t, l -> themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l },
+                onChange = { t, l ->
+                    themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l
+                    // A style may start with cards of its own.
+                    cards = DashCard.parse(settings.dashboardCards)
+                },
                 onAccent = { accent = it; settings.carAccent = it },
                 select = { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) },
             )
@@ -1178,13 +1202,27 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
                 chrome = it; settings.carChrome = it
             }
             Text(stringResource(R.string.setup_hint_status_items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val ownPane = CarThemes.byId(themeId).onePane
+            Toggle(stringResource(R.string.setup_switch_one_pane), stringResource(R.string.setup_toggle_one_pane_subtitle), onePane ?: ownPane) { on ->
+                onePane = on.takeIf { it != ownPane }; settings.onePane = onePane
+            }
+            if (CarThemes.byId(themeId).flows) Toggle(stringResource(R.string.setup_switch_colors_to_music), stringResource(R.string.setup_toggle_colors_to_music_subtitle), colorsToMusic) {
+                colorsToMusic = it; settings.colorsToMusic = it
+            }
             Toggle(stringResource(R.string.setup_toggle_dark_bar_title), stringResource(R.string.setup_toggle_dark_bar_subtitle), darkBar) { darkBar = it; settings.darkBar = it }
             Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }
             Toggle(stringResource(R.string.setup_toggle_split_screen_title), stringResource(R.string.setup_toggle_split_screen_subtitle), splitScreen) {
                 splitScreen = it; settings.splitScreen = it
             }
+            if (CarLayout.byId(layoutId).floats) Toggle(stringResource(R.string.apps_share_screen_title), stringResource(R.string.apps_share_screen_subtitle), shareScreen) {
+                shareScreen = it; settings.appsShareScreen = it
+            }
             Spacer(Modifier.height(12.dp))
             RailWidgetsEditor(railWidgets, 48.dp) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
+            Spacer(Modifier.height(12.dp))
+            val home = remember { net.prototux.aare.home.HomeStore(ctx).load().let { if (it.enabled) it.buttons() else emptyList() } }
+            var panelButtons by remember { mutableStateOf(panelOrder(settings.panelButtons, home)) }
+            PanelButtonsEditor(panelButtons, home, 48.dp, { panelNote(it, settings) }, stringResource(R.string.panel_buttons_title)) { panelButtons = it; settings.panelButtons = panelChoice(it, home) }
             Spacer(Modifier.height(12.dp))
             val sizeOptions = listOf(
                 CarTextSize.DEFAULT.id to stringResource(R.string.setup_choice_size_default),
@@ -1218,7 +1256,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {
-                DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
+                DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns, scrolls = net.prototux.aare.ui.car.CarLayout.byId(settings.carLayoutId).floats) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
                 Spacer(Modifier.height(8.dp))
                 Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
                     mapBig = it; settings.dashboardMapBig = it
@@ -1236,6 +1274,16 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.dash_settings_card_options_title), style = MaterialTheme.typography.titleMedium)
+            var carInfo by remember { mutableStateOf(CarInfo.parse(settings.carInfo)) }
+            var carInfoOpen by rememberSaveable { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { carInfoOpen = !carInfoOpen }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.car_info_entry), style = MaterialTheme.typography.bodyLarge)
+                    if (!carInfoOpen) Text(carInfoNames(carInfo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(if (carInfoOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (carInfoOpen) CarInfoEditor(carInfo, settings.obdAdapter, 48.dp) { carInfo = it; settings.carInfo = it.map(CarInfo::id) }
             Row(Modifier.fillMaxWidth().clickable(onClick = openFaces).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.faces_page_title), style = MaterialTheme.typography.bodyLarge)
@@ -1388,7 +1436,9 @@ internal fun Choices(title: String, options: List<Pair<String, String>>, selecte
 // ---------------------------------------------------------------- apps
 
 /** Everything the car's launcher lists, as it groups it. */
-private class LauncherLists(val carApps: List<CarAppInfo>, val media: List<PhoneApp>, val messaging: List<PhoneApp>, val launched: List<LaunchableApp>)
+private class LauncherLists(val carApps: List<CarAppInfo>, val media: List<PhoneApp>, val messaging: List<PhoneApp>, val launched: List<LaunchableApp>,
+    /** Google Maps' own Android Auto screen, unless its phone app is among the [launched]. */
+    val projected: List<ProjectedApp>)
 
 @Composable
 private fun AppsCard(settings: Settings) {
@@ -1429,7 +1479,8 @@ private fun AppsCard(settings: Settings) {
             // Every pick, also one whose package has a native entry: launcherCandidates keeps it
             // when that entry is hidden, as the car does (CarRuntime.inAppList).
             val launched = if (settings.standaloneApps && launcher) settings.standaloneAppPackages else emptySet()
-            LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched })
+            LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched },
+                projected = if (launcher) ProjectedApps.installed(ctx).filter { it.packageName !in launched } else emptyList())
         }
     }
     fun toggle(pkg: String, visible: Boolean) {
@@ -1445,7 +1496,7 @@ private fun AppsCard(settings: Settings) {
                 return@Section
             }
             AppGroup(stringResource(R.string.setup_app_group_nav))
-            if (l.carApps.isEmpty()) Text(stringResource(R.string.setup_app_list_no_nav), style = MaterialTheme.typography.bodyMedium)
+            if (l.carApps.isEmpty() && l.projected.isEmpty()) Text(stringResource(R.string.setup_app_list_no_nav), style = MaterialTheme.typography.bodyMedium)
             val navigationKind = stringResource(R.string.setup_app_kind_navigation)
             val genericKind = stringResource(R.string.setup_app_kind_generic)
             l.carApps.forEach { app ->
@@ -1453,6 +1504,7 @@ private fun AppsCard(settings: Settings) {
                     else app.categories.firstOrNull()?.substringAfterLast('.')?.lowercase()?.replaceFirstChar { it.uppercase() } ?: genericKind
                 AppRow(app.icon, app.label, kind, app.packageName !in hidden) { toggle(app.packageName, it) }
             }
+            l.projected.forEach { app -> AppRow(app.icon, app.label, navigationKind, app.packageName !in hidden) { toggle(app.packageName, it) } }
             if (l.media.isNotEmpty()) {
                 AppGroup(stringResource(R.string.setup_app_group_media))
                 val mediaKind = stringResource(R.string.setup_app_kind_media)
@@ -1493,7 +1545,7 @@ private fun AppsCard(settings: Settings) {
         if (l != null) RailAppsSection(settings, l, hidden, phoneScreen, browser, videos)
         StandaloneAppsSection(settings, ctx)
         val unsupported by produceState(emptyList<UnsupportedCarApp>(), l) {
-            if (l != null) value = withContext(Dispatchers.IO) { AndroidAutoApps.unsupported(ctx, l.carApps.map { it.packageName }) }
+            if (l != null) value = withContext(Dispatchers.IO) { AndroidAutoApps.unsupported(ctx, l.carApps.map { it.packageName } + l.projected.map { it.packageName }) }
         }
         if (unsupported.isNotEmpty()) {
             Section(stringResource(R.string.setup_section_unsupported_apps)) {
@@ -1603,6 +1655,7 @@ private fun launcherCandidates(l: LauncherLists, hidden: Set<String>, phoneScree
     val homeApp = remember { HomeStore(ctx).load().hasContent }
     val native = buildList {
         l.carApps.forEach { add(Triple(it.packageName, it.label, it.icon)) }
+        l.projected.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.media.forEach { add(Triple(it.packageName, it.label, it.icon)) }
         l.messaging.forEach { add(Triple(it.packageName, it.label, it.icon)) }
     }.filter { it.first !in hidden }
@@ -1707,6 +1760,8 @@ private fun AppGroup(title: String) {
 private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Context) {
     var enabled by remember { mutableStateOf(settings.standaloneApps) }
     var keepAwake by remember { mutableStateOf(settings.standaloneKeepScreenAwake) }
+    var carKeyboard by remember { mutableStateOf(settings.carKeyboard) }
+    var smoothMaps by remember { mutableStateOf(settings.smoothMaps) }
     var mediaVideo by remember { mutableStateOf(settings.mediaVideo) }
     var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
     var rules by remember { mutableStateOf(settings.standaloneDrivingRules) }
@@ -1728,6 +1783,12 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
                 keepAwake,
             ) {
                 keepAwake = it; settings.standaloneKeepScreenAwake = it
+            }
+            Toggle(stringResource(R.string.standalone_keyboard_title), stringResource(R.string.standalone_keyboard_subtitle), carKeyboard) {
+                carKeyboard = it; settings.carKeyboard = it
+            }
+            Toggle(stringResource(R.string.standalone_smooth_maps_title), stringResource(R.string.standalone_smooth_maps_subtitle), smoothMaps) {
+                smoothMaps = it; settings.smoothMaps = it
             }
             Toggle(stringResource(R.string.standalone_media_video_title), stringResource(R.string.standalone_media_video_subtitle), mediaVideo) {
                 mediaVideo = it; settings.mediaVideo = it
@@ -2028,12 +2089,24 @@ private fun CarDataCard() {
     val ctx = LocalContext.current
     val settings = remember { Settings(ctx) }
     var inCar by remember { mutableStateOf(settings.carDataApp) }
+    var record by remember { mutableStateOf(settings.recordCarData) }
+    val warmUp by BatteryWarmUp.current.collectAsState()
     var obdOn by remember { mutableStateOf(settings.obdAdapter) }
     var obdFake by remember { mutableStateOf(settings.obdSimulated) }
     val obdStatus by net.prototux.aare.obd.ObdReader.status.collectAsState()
     val obd by net.prototux.aare.obd.ObdReader.readings.collectAsState()
     Section(stringResource(R.string.setup_page_car_data_title)) {
+        warmUp?.let { w ->
+            val on by w.on.collectAsState()
+            Toggle(stringResource(R.string.battery_warm_up_title), stringResource(R.string.battery_warm_up_subtitle), on) { w.set(it) }
+        }
         Toggle(stringResource(R.string.car_data_show_in_car_title), stringResource(R.string.car_data_show_in_car_subtitle), inCar) { inCar = it; settings.carDataApp = it }
+        Toggle(stringResource(R.string.car_data_record_title), stringResource(R.string.car_data_record_subtitle), record) {
+            record = it; settings.recordCarData = it
+            if (!it) CarRecorder.deleteAll(ctx)
+        }
+        if (record) Text(CarRecorder.folderPath(ctx), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Takes effect at the next connection (the reader runs with the car session).
         Toggle(stringResource(R.string.obd_adapter_title), stringResource(R.string.obd_adapter_subtitle), obdOn) { obdOn = it; settings.obdAdapter = it }
         if (obdOn) {
@@ -2088,6 +2161,7 @@ private fun CarDataCard() {
         DataRow(stringResource(R.string.car_data_fuel), car.fuel?.let { f ->
             listOfNotNull(f.value.levelPercent?.let { "$it%" }, f.value.rangeKm?.let { "$it km" }, if (f.value.low == true) stringResource(R.string.car_data_low) else null)
                 .joinToString(" · ").ifBlank { null } })
+        net.prototux.aare.ui.car.energyLines(car.energyModel?.value).forEach { (label, value) -> DataRow(label, value) }
         DataRow(stringResource(R.string.car_data_compass), car.compass?.let { "%.0f°".format(it.value.bearingDeg) })
         DataRow(stringResource(R.string.car_data_satellites), car.satellites?.let { s -> "${s.value.inUse}" + (s.value.inView?.let { " / $it" } ?: "") })
         DataRow(stringResource(R.string.car_data_environment), car.environment?.let { e ->

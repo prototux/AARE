@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.provider.Telephony
 import androidx.core.graphics.drawable.toBitmap
+import net.prototux.aare.host.projected.ProjectedApps
 import net.prototux.aare.media.MediaDiscovery
 import net.prototux.aare.mirror.KNOWN_NAVIGATION
 import org.xmlpull.v1.XmlPullParser
@@ -97,7 +98,11 @@ object AndroidAutoApps {
                     label = app.loadLabel(pm).toString(),
                     icon = runCatching { app.loadIcon(pm).toBitmap(iconSizePx, iconSizePx) }.getOrNull(),
                     uses = uses,
-                    reason = reason(uses),
+                    reason = when {
+                        !ProjectedApps.known(app.packageName) -> reason(uses)
+                        ProjectedApps.androidAutoIsThere(context) -> "AARE shows its Android Auto screen with Shizuku or root"
+                        else -> "its Android Auto screen needs the Android Auto app, installed and updated once (it may be disabled)"
+                    },
                 )
             }
             .sortedBy { it.label.lowercase() }

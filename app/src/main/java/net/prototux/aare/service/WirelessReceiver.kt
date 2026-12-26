@@ -39,7 +39,7 @@ class WirelessReceiver : BroadcastReceiver() {
                 val cached = runCatching { device.uuids }.getOrNull()
                 val uuidsText = WirelessAutoStarter.formatUuids(cached)
                 if (!bonded(device)) {
-                    DiagLog.add("wireless: ACL_CONNECTED $label bonded=false uuids=$uuidsText sdp=no -> ignored")
+                    DiagLog.addOnce("acl ${device.address}", "wireless: ACL_CONNECTED $label bonded=false uuids=$uuidsText sdp=no -> ignored")
                     return
                 }
                 val headUnit = WirelessAutoStarter.headUnitIn(intent)
@@ -47,7 +47,7 @@ class WirelessReceiver : BroadcastReceiver() {
                     DiagLog.add("wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=no -> offers Android Auto wireless, connecting")
                     ProjectionService.startWireless(context, headUnit.address)
                 } else if (!WirelessAutoStarter.querySdpIfNeeded(context, device, DiagAapLog, "ACL_CONNECTED")) {
-                    DiagLog.add("wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=skipped (non-AA cached <24h)")
+                    DiagLog.addOnce("acl ${device.address}", "wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=skipped (non-AA cached <24h)")
                 }
             }
             BluetoothDevice.ACTION_UUID -> {

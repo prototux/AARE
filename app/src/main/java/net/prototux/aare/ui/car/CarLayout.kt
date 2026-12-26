@@ -34,7 +34,16 @@ enum class CarLayout(
     DOCK("dock"),
 
     /** A bar along the bottom and the app grid as the home screen, like Android Auto's from 2019 to 2022. */
-    CLASSIC("classic");
+    CLASSIC("classic"),
+
+    /** The map across the whole screen, with the bar and a column of cards floating over it. */
+    FLOATING("floating"),
+
+    /** As [FLOATING], with the cards in a row along the bottom. */
+    FLOATING_ROW("floating_row");
+
+    /** The cards float over the map (FloatingShell). */
+    val floats: Boolean get() = this == FLOATING || this == FLOATING_ROW
 
     companion object {
         fun byId(id: String?): CarLayout = entries.firstOrNull { it.id == id } ?: TASKBAR
@@ -56,6 +65,9 @@ object CarStyles {
         CarStyle("retro", CarLayout.TASKBAR),
         CarStyle("frosted_glass", CarLayout.TASKBAR),
         CarStyle("dark_glass", CarLayout.TASKBAR),
+        CarStyle("clear_frost", CarLayout.FLOATING),
+        CarStyle("clear_gradient", CarLayout.FLOATING),
+        CarStyle("color_flow", CarLayout.FLOATING),
     )
 
     /** The styles this phone can show (Material You needs Android 12). */
@@ -74,6 +86,7 @@ object CarStyles {
 internal fun styleSwatch(value: String): List<Color> {
     CarAccents.all.firstOrNull { it.id == value }?.let { return listOf(it.dark.primary) }
     val theme = CarThemes.all.firstOrNull { it.id == value.substringBefore('/') } ?: return emptyList()
+    theme.nightGlass?.flow?.let { return listOf(it.one, it.two, it.rim) }
     // A glass theme's background is transparent: its backdrop shows its color instead.
     val background = theme.night.background.takeIf { it.alpha == 1f } ?: theme.nightBackdrop.firstOrNull() ?: theme.night.background
     return listOf(background, theme.night.primary)
@@ -119,6 +132,8 @@ internal fun StyleChoices(
         CarLayout.TASKBAR.id to stringResource(R.string.setup_layout_taskbar),
         CarLayout.DOCK.id to stringResource(R.string.setup_layout_dock),
         CarLayout.CLASSIC.id to stringResource(R.string.setup_layout_classic),
+        CarLayout.FLOATING.id to stringResource(R.string.setup_layout_floating),
+        CarLayout.FLOATING_ROW.id to stringResource(R.string.setup_layout_floating_row),
     ), layout.id) { onChange(theme.id, it) }
     Spacer(Modifier.height(12.dp))
     val accents = listOf(CarAccents.THEME to stringResource(R.string.accent_theme)) +

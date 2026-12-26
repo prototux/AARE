@@ -67,10 +67,21 @@ class SessionOptions(
      * matches what they asked for.
      */
     val echoHeadUnitVersion: Boolean = false,
+    /** Sees every message sent and received that [ProtocolTrace.recorded] names, to record what a car sends; null: nobody does. */
+    val tap: MessageTap? = null,
 ) {
     init {
         require(pins == null || peerKey != null) { "peerKey is required with pins" }
     }
+}
+
+/** Gets the messages of a session as they are sent and received ([SessionOptions.tap]). */
+fun interface MessageTap {
+    /**
+     * [channel] is the channel's name, null for a control message (also one about channel
+     * [channelId]). [body] is the message without its id. Called on the session's threads: return at once.
+     */
+    fun onMessage(received: Boolean, channel: String?, channelId: Int, id: Int, body: ByteArray)
 }
 
 /**
@@ -217,6 +228,9 @@ class AapSession(
     @Volatile private var lastOutboundMs = now()
     @Volatile private var writingSinceMs = -1L
     @Volatile private var slowestWriteMs = 0L
+    /** The car's pings: when the last one came (-1: none yet) and the longest one waited until its answer was written. */
+    @Volatile private var carPingMs = -1L
+    @Volatile private var slowestPongMs = 0L
     /**
      * Silence that means the link is dead. Only applied once the head unit has shown it takes part
      * in keep-alives (some never answer the phone's pings); USB unplugs are caught by I/O errors.
@@ -283,8 +297,19 @@ class AapSession(
     fun sendRaw(channel: Int, plain: ByteArray, length: Int = plain.size, control: Boolean = false,
                 encrypted: Boolean = true, priority: Int = Priority.CONTROL, onSent: (() -> Unit)? = null) {
         if (closed.get()) return
-        if (!control && length >= 2) trace("tx", channel, ((plain[0].toInt() and 0xff) shl 8) or (plain[1].toInt() and 0xff))
+        if (length >= 2) {
+            val id = ((plain[0].toInt() and 0xff) shl 8) or (plain[1].toInt() and 0xff)
+            if (!control) trace("tx", channel, id)
+            tap(received = false, channel, control, id) { plain.copyOfRange(2, length) }
+        }
         queue.offer(Outgoing(priority, seq.incrementAndGet(), channel, control, encrypted, plain, length, onSent))
+    }
+
+    /** Shows [SessionOptions.tap] a message it wants; [body] is only copied for one. */
+    private inline fun tap(received: Boolean, channel: Int, control: Boolean, id: Int, body: () -> ByteArray) {
+        val tap = options.tap ?: return
+        val name = if (control || channel == 0) null else channels[channel]?.name ?: "unknown"
+        if (ProtocolTrace.recorded(name, id)) tap.onMessage(received, name, channel, id, body())
     }
 
     /** The last messages [trace] showed as sent, for a head unit's "unexpected message" answer. */
@@ -388,6 +413,7 @@ class AapSession(
             }
             log.w("head unit sent its service discovery response in the clear, taking it")
         }
+        tap(received = true, msg.channel, msg.control, msg.id) { msg.bodyBytes() }
         if (msg.channel == 0 && !msg.control) {
             try {
                 handleControl(msg)
@@ -485,7 +511,11 @@ class AapSession(
             ControlMsg.PING_REQUEST -> {
                 pingEvidence = true
                 val req = PingRequest.parseFrom(msg.bodyBytes())
-                sendControl(ControlMsg.PING_RESPONSE, PingResponse.newBuilder().setTimestamp(req.timestamp).build())
+                val asked = now()
+                carPingMs = asked
+                sendRaw(0, AapMessage.plaintext(ControlMsg.PING_RESPONSE, PingResponse.newBuilder().setTimestamp(req.timestamp).build().toByteArray())) {
+                    slowestPongMs = maxOf(slowestPongMs, now() - asked)
+                }
             }
             ControlMsg.PING_RESPONSE -> {
                 pingEvidence = true
@@ -759,7 +789,7 @@ class AapSession(
         // After the phone's bye-bye, whatever the head unit does next (hang up, or answer before
         // TLS, which the pre-discovery check refuses) is the end the phone asked for.
         if (byeByeSent) { close("stopped by phone", null); return }
-        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size)})", error)
+        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", error)
         close(reason, error ?: AapException(reason))
     }
 
@@ -837,11 +867,13 @@ class AapSession(
          * The link's last moments, for a failed session's log line: tells a link that died while
          * idle from one that died while a write was stuck or the queue was backing up.
          */
-        internal fun linkStats(nowMs: Long, lastInMs: Long, lastOutMs: Long, writingSinceMs: Long, slowestWriteMs: Long, queued: Int): String =
+        internal fun linkStats(nowMs: Long, lastInMs: Long, lastOutMs: Long, writingSinceMs: Long, slowestWriteMs: Long, queued: Int,
+                               carPingMs: Long = -1, slowestPongMs: Long = 0): String =
             buildString {
                 append("last in ${nowMs - lastInMs} ms ago, last out ${nowMs - lastOutMs} ms ago")
                 if (writingSinceMs >= 0) append(", a write blocked for ${nowMs - writingSinceMs} ms")
                 append(", slowest write ${slowestWriteMs} ms, $queued queued")
+                if (carPingMs >= 0) append(", the car's last ping ${nowMs - carPingMs} ms ago, answered in $slowestPongMs ms at worst")
             }
 
         fun describe(r: ServiceDiscoveryResponse): String {

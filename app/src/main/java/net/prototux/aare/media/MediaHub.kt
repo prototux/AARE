@@ -14,6 +14,14 @@ data class MediaApp(
     val icon: Bitmap?,
 )
 
+/** What the listener thinks of a song, as the player keeps it. */
+enum class SongRating {
+    NONE, LIKED, DISLIKED;
+
+    /** What pressing the button for [button] makes of it: the button pressed once more takes it back. */
+    fun pressed(button: SongRating): SongRating = if (this == button) NONE else button
+}
+
 /** What is playing, from whichever media app is active. */
 data class PlaybackInfo(
     val packageName: String,
@@ -31,6 +39,8 @@ data class PlaybackInfo(
      * or resume must go by this one, as [MediaHub.playPause] pauses a player that is buffering.
      */
     val playWanted: Boolean = playing,
+    /** Null when the player takes no likes and dislikes from other apps, or not for this. */
+    val rating: SongRating? = null,
 )
 
 /** One track of the playing app's queue. */
@@ -66,16 +76,23 @@ interface MediaHub {
     suspend fun awaitConnection(timeoutMs: Long): Boolean = false
 
     fun playPause()
+
+    /** Plays the app chosen with [select], even while another one is paused: [playPause] would go on with that one. */
+    fun playSelected() = playPause()
     fun next()
     fun previous()
     fun pause()
 
+    /** Likes or dislikes what [playback] follows, or takes that back. */
+    fun rate(rating: SongRating) {}
+
     /**
      * Full-screen UI for an app: browse tree (list/grid per content style), search, now playing.
-     * [onShowVideo], when set, adds a "Show video" action to its top bar.
+     * [onShowVideo], when set, adds a "Show video" action to its top bar. [onOpenApp], when set, opens the
+     * app itself on the car screen: offered, while parked, for an app that keeps its library to itself.
      */
     @Composable
-    fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?)
+    fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?, onOpenApp: (() -> Unit)?)
 
     /**
      * The visualizer behind the dashboard's media card; nothing when it's off. [ownCard]: the

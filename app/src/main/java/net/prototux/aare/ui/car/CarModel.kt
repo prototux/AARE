@@ -3,6 +3,7 @@ package net.prototux.aare.ui.car
 import net.prototux.aare.Settings
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
 import net.prototux.aare.host.PhoneAssistantShown
+import net.prototux.aare.media.SongRating
 import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FaceSpec
 import net.prototux.aare.notify.PhoneGuidance
@@ -38,6 +40,8 @@ class CarAppEntry(
      * a phone navigation app launched on the car screen ([CarAppKind.STANDALONE]).
      */
     val isNavigation: Boolean = kind == CarAppKind.NAVIGATION,
+    /** Launched ([CarAppKind.STANDALONE]) as its own Android Auto screen, made for driving: not a phone app's ([net.prototux.aare.host.projected.ProjectedApps]). */
+    val projected: Boolean = false,
 )
 
 @Stable
@@ -50,6 +54,8 @@ class NowPlaying(
     val positionMs: Long,
     val durationMs: Long,
     val updatedAtMs: Long,
+    /** Null when the player takes no likes and dislikes. */
+    val rating: SongRating? = null,
 )
 
 /** A track of the playing app's queue, for the dashboard's queue card. */
@@ -63,6 +69,17 @@ sealed interface CarScreen {
     data class App(val appId: String) : CarScreen
 }
 
+/** A button of a [CarNotice]. */
+@Immutable
+class NoticeAction(
+    val label: String,
+    /** Shown instead of [label], which is then only read out: the message needs the room. */
+    val icon: ImageVector? = null,
+    /** In place of all that: the picture a car app gives a button without a title. */
+    val picture: ImageBitmap? = null,
+    val run: () -> Unit,
+)
+
 /** A transient card, e.g. an incoming message or a toast from a car app. */
 @Stable
 class CarNotice(
@@ -70,7 +87,7 @@ class CarNotice(
     val title: String,
     val text: String,
     val icon: Bitmap?,
-    val actions: List<Pair<String, () -> Unit>> = emptyList(),
+    val actions: List<NoticeAction> = emptyList(),
     val timeMs: Long = System.currentTimeMillis(),
     /** A message from a contact: its text is hidden while driving, like in the messaging screens. */
     val message: Boolean = false,
@@ -78,8 +95,6 @@ class CarNotice(
     val open: (() -> Unit)? = null,
     /** The phone notification it came from, so it goes away once read. */
     val source: String? = null,
-    /** The icons of [actions], by position, for those without a title (a car app's alert). */
-    val actionIcons: List<ImageBitmap?> = emptyList(),
 )
 
 /** Head-unit geometry: the drawable area inside the video margins, and the rail side. */
@@ -116,28 +131,69 @@ class CarUiState {
     var mediaQueue by mutableStateOf<List<QueueTrack>>(emptyList())
     /** The navigation app whose map is shown on the dashboard. */
     var activeNavAppId by mutableStateOf<String?>(null)
+    /** The dashboard may show a launched phone app's own map (the car's screen, not the phone's preview of it). */
+    var launchedMapOnDashboard by mutableStateOf(false)
+    /**
+     * A launched phone app that isn't for navigation shares the screen with the map and the cards: one of
+     * the app and the map is big, the other on a card. In the layouts with cards over the map (a setting).
+     */
+    var sharesScreen by mutableStateOf(false)
+    /** The app that shares it, the one opened last: while it isn't big it goes on, on a card over the map. */
+    var sharingAppId by mutableStateOf<String?>(null)
+    val sharingApp: CarAppEntry? get() = if (sharesScreen) app(sharingAppId)?.takeIf(::canShare) else null
+
+    /** [app] can share the screen with the map: any phone app but the map's own, in a layout with cards over it. */
+    fun canShare(app: CarAppEntry): Boolean = layout.floats && app.kind == CarAppKind.STANDALONE && !app.isNavigation
+
+    /**
+     * The launched phone apps to keep running, by package: the car's navigation app and one that
+     * shares the screen with it, whatever is on screen, and those on screen.
+     */
+    val launchedToKeep: Set<String>
+        get() = setOf(activeNavAppId, (screen as? CarScreen.App)?.appId, secondaryAppId, sharingApp?.id)
+            .mapNotNull { app(it) }.filter(::keeps).mapTo(HashSet()) { it.packageName }
+
+    /** The runtime keeps [app], rather than its one screen: it is shown big and on a card in turns. */
+    fun keeps(app: CarAppEntry): Boolean = app.kind == CarAppKind.STANDALONE && (app.isNavigation || canShare(app))
     /** The media app the dashboard's media card controls. */
     var activeMediaAppId by mutableStateOf<String?>(null)
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
+    /** The car shows AARE now, not its own screen (its radio, the reversing camera). */
+    var onCarScreen by mutableStateOf(true)
     var headUnitName by mutableStateOf("")
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
     private var cleared: List<CarNotice> = emptyList()
+    /** The keys of [history] as they stood before [cleared] was taken from it. */
+    private var order: List<String> = emptyList()
     /** Empties [history] but keeps what it held for [restoreHistory], so "Clear all" can be undone. */
-    fun clearHistory() { if (history.isNotEmpty()) cleared = history.toList(); history.clear() }
-    /** Puts back what [clearHistory] removed, under anything that arrived since; false when there is nothing to restore. */
+    fun clearHistory() = clear(history.toList())
+    /** Takes [notice] off [history] and no more: its message stays unread and on the phone. Can be undone too. */
+    fun hide(notice: CarNotice) = clear(listOf(notice))
+    private fun clear(gone: List<CarNotice>) {
+        order = history.map { it.key }.filter { it !in order } + order
+        cleared = cleared + gone
+        history.removeAll(gone)
+    }
+    /** Puts back what [clearHistory] and [hide] took, where it was, under anything that arrived since; false when there is nothing to restore. */
     fun restoreHistory(): Boolean {
         if (cleared.isEmpty()) return false
-        val back = cleared
-        cleared = emptyList()
-        history.addAll(back.filter { old -> history.none { it.key == old.key } })
-        while (history.size > HISTORY_MAX) history.removeAt(history.lastIndex)
+        val all = (history + cleared).distinctBy { it.key }.sortedBy { order.indexOf(it.key) }
+        discardCleared()
+        history.clear()
+        history.addAll(all.take(HISTORY_MAX))
         return true
     }
-    /** Lets go of what [clearHistory] kept, once the undo is no longer offered. */
-    fun discardCleared() { cleared = emptyList() }
+    /** Lets go of what [clearHistory] and [hide] kept, once the undo is no longer offered. */
+    fun discardCleared() { cleared = emptyList(); order = emptyList() }
+    /** The control panel is up over the screen ([ControlPanel]): the user's buttons, or the notifications. */
+    var panelOpen by mutableStateOf(false)
+    /** Which of the two it shows. */
+    var panelTab by mutableStateOf(PanelTab.CONTROLS)
+    /** The panel comes up: with the notifications if there are new ones, which the bell counts, else with the buttons. */
+    fun openPanel() { panelTab = if (unseen > 0) PanelTab.NOTIFICATIONS else PanelTab.CONTROLS; panelOpen = true }
     /** Notifications not seen in the notification centre yet. */
     var unseen by mutableStateOf(0)
     /** The dashboard's wallpaper: a built-in name, or "custom" with [wallpaperImage]. */
@@ -172,6 +228,8 @@ class CarUiState {
     val voiceButtonIsStop: Boolean
         get() = assistantStopStyle == Settings.ASSISTANT_STOP_VOICE_BUTTON &&
             (listening || assistantAppId != null || assistantStandalonePkg != null || phoneAssistant != null)
+    /** A car app listens without the assistant's bar over it: only the voice button can show it. */
+    val listensInApp: Boolean get() = listening && assistantAppId == null && phoneAssistant == null
     /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
     var phoneGuidance by mutableStateOf<PhoneGuidance?>(null)
     /** Right-hand drive: the rail goes to the right, next to the driver. */
@@ -180,6 +238,8 @@ class CarUiState {
     var driverOnRight by mutableStateOf(false)
     /** The rail stays dark even with day colors (a setting). */
     var darkBar by mutableStateOf(false)
+    /** How late a theme's moving colors follow the music, in ms, as the visualizer does; null: they don't (a setting). */
+    var colorsMusicDelayMs by mutableStateOf<Int?>(null)
     /** The bar hides behind a button that brings it back for a few seconds (a setting, off by default), see [barTucked]. */
     var hideBar by mutableStateOf(false)
     /** Where the user dragged that button, as fractions of the room it moves in (a setting); null: next to the bar. */
@@ -188,6 +248,10 @@ class CarUiState {
     var barRevealed by mutableStateOf(false)
     /** The rail's status widgets, in order (a setting). */
     var railWidgets by mutableStateOf(RailWidget.DEFAULT)
+    /** What the car info card shows, in order (a setting). */
+    var carInfo by mutableStateOf(CarInfo.DEFAULT)
+    /** The settings open at the choice of it, from the card. */
+    var choosingCarInfo by mutableStateOf(false)
     /** The rail's chosen apps, in order (a setting; empty = the rail's built-in set). */
     var railApps by mutableStateOf<List<String>>(emptyList())
     /** A narrower rail: smaller icons, tighter spacing (a setting). */
@@ -196,6 +260,11 @@ class CarUiState {
     var railSpacing by mutableStateOf<Int?>(null)
     /** The dashboard's cards, in order (a setting). */
     var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
+    /** The cards over the map that are minimized, by id, and the button they have for it. */
+    var minimizedCards by mutableStateOf<Set<String>>(emptySet())
+    /** Those that were before that last changed: with all of them minimized, what to go back to. */
+    var minimizedBefore by mutableStateOf<Set<String>>(emptySet())
+    var minimizeButton by mutableStateOf(MinimizeButton.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
     /** The layouts made in the layout editor, per head unit (a setting). */
@@ -210,8 +279,8 @@ class CarUiState {
     fun dashboardUses(card: DashItem): Boolean = card.id in dashboardCardIds()
 
     /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
-    fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
-        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { add(it.cardId) } }
+    fun dashboardCardIds(): Set<String> = (if (layout.floats) floatingCards(dashboardCards) else dashboardCards).mapTo(HashSet()) { it.id }.apply {
+        if (dashboardCustom && !layout.floats) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { add(it.cardId) } }
     }
 
     /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
@@ -296,6 +365,10 @@ data class HomeUi(val buttons: List<HomeButton> = emptyList(), val tiles: List<H
 @Immutable
 data class HomeButton(val id: String, val label: String, val confirm: Boolean, val onCard: Boolean, val running: Boolean)
 
+/** The buttons of the home's actions, those of [busy] being sent now. */
+internal fun net.prototux.aare.home.HomeConfig.buttons(busy: Set<String> = emptySet()): List<HomeButton> =
+    actions.map { HomeButton(it.id, it.name.ifBlank { "?" }, it.confirm, it.onCard, it.id in busy) }
+
 /** One value: [value] null while unknown; [failed] when the last update didn't work. */
 @Immutable
 data class HomeTileUi(val id: String, val label: String, val value: String?, val unit: String, val failed: Boolean)
@@ -313,10 +386,14 @@ interface CarActions {
     fun openApp(app: CarAppEntry)
     fun goHome()
     fun openLauncher()
+    /** The bell: the control panel with the notifications comes up, or goes away again. */
+    fun togglePanel() {}
     fun assistant()
     fun mediaPlayPause()
     fun mediaNext()
     fun mediaPrevious()
+    /** Likes or dislikes what plays, or takes that back. */
+    fun mediaRate(rating: SongRating) {}
     fun dismissNotice(notice: CarNotice)
     fun answerCall()
     fun endCall()
@@ -339,6 +416,16 @@ interface CarActions {
     fun moveBarButton(x: Float, y: Float) {}
     /** Shows saved layout [layoutId] on the dashboard, or the automatic one for null. */
     fun switchDashLayout(layoutId: String?) {}
+    /** Folds card [id] over the map to its small form, or back. */
+    fun setCardMinimized(id: String, minimized: Boolean) {}
+    /** The cards over the map that are minimized from now on. */
+    fun setMinimizedCards(ids: Set<String>) {}
+    /** Phone apps share the screen with the map and the cards ([CarUiState.sharesScreen]), or have it to themselves. */
+    fun setSharesScreen(on: Boolean) {}
+    /** The settings, at what the car info card shows ([CarUiState.carInfo]). */
+    fun chooseCarInfo() {}
+    /** Ends the app on the card over the map. */
+    fun closeSharingApp() {}
     /** Play this track of [CarUiState.mediaQueue]. */
     fun mediaSkipTo(track: QueueTrack) {}
     /** Opens [app] (the music player) with the full-screen visualizer over it, where that's allowed; else just the player. */

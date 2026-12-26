@@ -43,6 +43,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import net.prototux.aare.ui.theme.CarColors
 import net.prototux.aare.ui.theme.LocalCarColors
+import net.prototux.aare.ui.theme.LocalCarTheme
 
 // ---------------------------------------------------------------- colours
 
@@ -116,12 +118,15 @@ internal fun CarTextView(
     color: Color = Color.Unspecified,
     maxLines: Int = 1,
     textAlign: TextAlign? = null,
+    /** The words on a button, in the theme's own letters if it has them ([net.prototux.aare.ui.theme.ButtonLook]). */
+    button: Boolean = false,
 ) {
     if (text == null || text.isEmpty) return
+    val own = button && LocalCarTheme.current.buttons != null
     // A variant carrying an action's countdown (see timedActionParamsMillis) is no text to show.
     val candidates: List<CharSequence> = remember(text) { listOf(text.toCharSequence()) + text.variants.filterNot(::isTimedActionParams) }
     if (candidates.size == 1) {
-        StyledText(candidates[0], modifier, style, color, maxLines, textAlign)
+        StyledText(candidates[0], modifier, style, color, maxLines, textAlign, own)
         return
     }
     BoxWithConstraints(modifier) {
@@ -138,7 +143,7 @@ internal fun CarTextView(
                 ).hasVisualOverflow
             }.let { if (it < 0) candidates.lastIndex else it }
         }
-        StyledText(candidates[chosen], Modifier, style, color, maxLines, textAlign)
+        StyledText(candidates[chosen], Modifier, style, color, maxLines, textAlign, own)
     }
 }
 
@@ -150,6 +155,7 @@ private fun StyledText(
     color: Color,
     maxLines: Int,
     textAlign: TextAlign?,
+    ownButton: Boolean,
 ) {
     val host = LocalTemplateHost.current
     val scheme = MaterialTheme.colorScheme
@@ -173,7 +179,8 @@ private fun StyledText(
         }
     }
     Text(
-        styled.text,
+        // On such a button all of it is in the button's color: one of the app's may not show there.
+        if (ownButton) styled.text.mapAnnotations { if (it.item is SpanStyle) AnnotatedString.Range(SpanStyle(), it.start, it.end, it.tag) else it }.toUpperCase() else styled.text,
         modifier = modifier,
         color = content,
         style = style,

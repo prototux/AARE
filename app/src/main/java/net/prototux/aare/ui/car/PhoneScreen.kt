@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +66,8 @@ import net.prototux.aare.car.VoipTarget
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
+import net.prototux.aare.ui.theme.ButtonIcon
+import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
 
@@ -162,7 +165,7 @@ private fun InCallCard(onHangUp: () -> Unit) {
         Text(stringResource(R.string.phone_call_in_progress), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
         Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).background(LocalCarColors.current.decline).carClickable(CircleShape, onClick = onHangUp),
             contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_hang_up), tint = LocalCarColors.current.onCall)
+            ButtonIcon(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_hang_up), tint = LocalCarColors.current.onCall)
         }
     }
 }
@@ -197,7 +200,7 @@ private fun CalleeList(list: List<Callee>?, empty: String, onCall: (Callee) -> U
                             color = if (missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                         if (c.detail.isNotBlank()) Text(c.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    Icon(Icons.Rounded.Call, stringResource(R.string.common_call), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
+                    ButtonIcon(Icons.Rounded.Call, stringResource(R.string.common_call), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
                 }
             }
         }
@@ -214,11 +217,12 @@ private fun Keypad(onCall: (String) -> Unit) {
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).carClickable(CircleShape) { number = number.dropLast(1) }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.phone_keypad_delete))
+                    ButtonIcon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.phone_keypad_delete), tint = MaterialTheme.colorScheme.onSurface)
                 }
-                Box(Modifier.size(LocalCarDimens.current.touchTarget + 8.dp).clip(CircleShape).background(LocalCarColors.current.accept)
+                // Faint until there is a number to call.
+                Box(Modifier.size(LocalCarDimens.current.touchTarget + 8.dp).alpha(if (number.isEmpty()) 0.38f else 1f).clip(CircleShape).background(LocalCarColors.current.accept)
                     .carClickable(CircleShape, enabled = number.isNotEmpty()) { onCall(number) }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Call, stringResource(R.string.common_call), tint = LocalCarColors.current.onCall)
+                    ButtonIcon(Icons.Rounded.Call, stringResource(R.string.common_call), tint = LocalCarColors.current.onCall)
                 }
             }
         }
@@ -228,7 +232,7 @@ private fun Keypad(onCall: (String) -> Unit) {
                     row.forEach { k ->
                         Box(Modifier.weight(1f).height(64.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .carClickable(MaterialTheme.shapes.small) { if (number.length < 20) number += k }, contentAlignment = Alignment.Center) {
-                            Text(k, style = MaterialTheme.typography.headlineSmall)
+                            ButtonText(k, MaterialTheme.typography.headlineSmall, MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }

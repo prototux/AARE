@@ -56,6 +56,8 @@ import aap_protobuf.service.mediaplayback.message.MediaPlaybackStatusOuterClass.
 import aap_protobuf.service.navigationstatus.NavigationStatusServiceOuterClass.NavigationStatusService
 import aap_protobuf.service.navigationstatus.message.NavigationNextTurnDistanceEventOuterClass.NavigationNextTurnDistanceEvent
 import aap_protobuf.service.navigationstatus.message.NavigationNextTurnEventOuterClass.NavigationNextTurnEvent
+import aap_protobuf.service.navigationstatus.message.NavigationDestinationOuterClass.NavigationDestination
+import aap_protobuf.service.navigationstatus.message.NavigationStateOuterClass.NavigationState
 import aap_protobuf.service.navigationstatus.message.NavigationStatusOuterClass.NavigationStatus
 import aap_protobuf.service.phonestatus.message.PhoneStatusInputOuterClass.PhoneStatusInput
 import aap_protobuf.service.sensorsource.SensorSourceServiceOuterClass.SensorSourceService
@@ -70,6 +72,7 @@ import aap_protobuf.service.sensorsource.message.SensorOuterClass.Sensor
 import aap_protobuf.service.sensorsource.message.SensorRequestOuterClass.SensorRequest
 import aap_protobuf.service.sensorsource.message.SensorResponseOuterClass.SensorResponse
 import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
+import aap_protobuf.service.sensorsource.message.VehicleEnergyModelDataOuterClass.VehicleEnergyModelData
 import aap_protobuf.service.sensorsource.message.SpeedDataOuterClass.SpeedData
 import aap_protobuf.service.wifiprojection.WifiProjectionServiceOuterClass.WifiProjectionService
 import aap_protobuf.service.wifiprojection.message.AccessPointTypeOuterClass.AccessPointType
@@ -89,6 +92,7 @@ import net.prototux.aare.aap.MediaMsg
 import net.prototux.aare.aap.MediaPlaybackMsg
 import net.prototux.aare.aap.NavStatusMsg
 import net.prototux.aare.aap.PhoneIdentity
+import net.prototux.aare.aap.ProtocolTrace
 import net.prototux.aare.aap.PhoneStatusMsg
 import net.prototux.aare.aap.SensorMsg
 import net.prototux.aare.aap.Transport
@@ -115,6 +119,11 @@ class HeadUnit(
         val width: Int = 1280,
         val height: Int = 720,
         val dpi: Int = 160,
+        /** Pixels of the video frame ([width] x [height]) the car doesn't show, split between both sides. */
+        val widthMargin: Int = 0,
+        val heightMargin: Int = 0,
+        /** The touch panel's declared size, when it isn't the frame's (Ford SYNC 4A declares a bigger one). */
+        val touchPanel: Pair<Int, Int>? = null,
         val fps60: Boolean = false,
         val name: String = "AARE desktop head unit",
         val rightHandDrive: Boolean = false,
@@ -126,6 +135,8 @@ class HeadUnit(
          * so the phone drives the UI entirely from keys and rotary detents.
          */
         val noTouch: Boolean = false,
+        /** An electric car: a battery instead of a fuel tank, and an F-150 Lightning's sensors. */
+        val electric: Boolean = false,
         /** Test-harness identity, faults and discovery variants (all off by default). */
         val sim: Sim = Sim(),
     )
@@ -183,8 +194,10 @@ class HeadUnit(
 
     private val sessions = ConcurrentHashMap<Int, Int>()
     private val sensorsWanted = ConcurrentHashMap.newKeySet<SensorType>()
-    /** Fake RPM, odometer, fuel, doors, tyres... for the phone's car data (FakeCar.SENSORS). */
-    private val fakeCar = FakeCar()
+    /** Fake RPM, odometer, fuel, doors, tyres... for the phone's car data (FakeCar.sensors). */
+    private val fakeCar = FakeCar(config.electric, config.sim.energyModel?.let { VehicleEnergyModelData.parseFrom(it.readBytes()) }, config.sim.batteryAfterS)
+    /** Added to, as the phone may connect again. */
+    private val record = config.sim.record?.let { java.io.FileOutputStream(it, true).bufferedWriter() }
     private val micSession = AtomicInteger(0)
     @Volatile private var micOpen = false
     @Volatile var night = false
@@ -194,6 +207,8 @@ class HeadUnit(
     @Volatile private var lastFix: Fix? = null
     /** Leave audio DATA unacked (--no-audio-ack; the script's ackoff/ackon switch it). */
     @Volatile var noAudioAck = config.sim.noAudioAck
+    /** How each audio channel's sound is taken. */
+    private val intake = ConcurrentHashMap<Int, SoundIntake>()
 
     var phoneName: String = ""
         private set
@@ -236,11 +251,15 @@ class HeadUnit(
     // ------------------------------------------------------------------ input
 
     /** A touch in video coordinates; [action] is a PointerAction. */
-    fun touch(action: PointerAction, x: Int, y: Int) {
+    fun touch(action: PointerAction, x: Int, y: Int) = touch(action, 0, listOf(x to y))
+
+    /** All the [fingers] on the screen now; [action] is about the one at [index]. */
+    fun touch(action: PointerAction, index: Int, fingers: List<Pair<Int, Int>>) {
         if (!tlsUp) return
         send(chInput, InputMsg.INPUT_REPORT, InputReport.newBuilder().setTimestamp(System.nanoTime() / 1000)
-            .setTouchEvent(TouchEvent.newBuilder().setAction(action).setActionIndex(0)
-                .addPointerData(TouchEvent.Pointer.newBuilder().setX(x.coerceAtLeast(0)).setY(y.coerceAtLeast(0)).setPointerId(0)))
+            .setTouchEvent(TouchEvent.newBuilder().setAction(action).setActionIndex(index).addAllPointerData(fingers.mapIndexed { id, (x, y) ->
+                TouchEvent.Pointer.newBuilder().setX(x.coerceAtLeast(0)).setY(y.coerceAtLeast(0)).setPointerId(id).build()
+            }))
             .build())
     }
 
@@ -400,7 +419,31 @@ class HeadUnit(
 
     // ------------------------------------------------------------------ incoming
 
+    /** The channel's name as [ProtocolTrace] knows it; null for the control channel. */
+    private fun nameOf(channel: Int): String? = when (channel) {
+        0 -> null
+        chVideo, chCluster -> "video"
+        chMedia, chGuidance, chSystem, chAac -> "audio"
+        chMic -> "mic"
+        chInput -> "input"
+        chSensors -> "sensors"
+        chNav -> "navstatus"
+        chPlayback -> "playback"
+        else -> "channel"
+    }
+
+    private fun record(m: AapMessage) {
+        val out = record ?: return
+        val name = nameOf(m.channel)
+        if (!ProtocolTrace.recorded(name, m.id)) return
+        val body = m.bodyBytes()
+        out.write("${java.time.LocalTime.now()} ${name ?: "control"}#${m.channel} ${ProtocolTrace.name(name, m.id)} 0x${m.id.toString(16)} ${body.size} bytes: ")
+        out.write(body.joinToString("") { "%02x".format(it) } + "\n")
+        out.flush()
+    }
+
     private fun handle(m: AapMessage) {
+        record(m)
         if (m.channel == 0 && !m.control) return control(m)
         if (m.control && m.id == ControlMsg.CHANNEL_OPEN_REQUEST) {
             if (m.channel in config.sim.ignoreChannels) return
@@ -492,7 +535,7 @@ class HeadUnit(
         when (m.id) {
             MediaMsg.SETUP -> {
                 send(m.channel, MediaMsg.CONFIG, Config.newBuilder().setStatus(Config.Status.STATUS_READY)
-                    .setMaxUnacked(if (video) 4 else 8).addConfigurationIndices(0).build())
+                    .setMaxUnacked(if (video) 4 else if (config.sim.slowRestartMs > 0) FORD_AUDIO_WINDOW else 8).addConfigurationIndices(0).build())
                 if (video && !config.sim.noVideoFocus) {
                     // Show the projection as soon as the phone is ready, like openauto.
                     send(m.channel, MediaMsg.VIDEO_FOCUS_NOTIFICATION, VideoFocusNotification.newBuilder()
@@ -504,10 +547,16 @@ class HeadUnit(
                 when (m.channel) {
                     chVideo -> ui.videoStarted(codecSize.second, codecSize.third)
                     chCluster -> ui.clusterStarted(800, 480)
-                    else -> audioConfig(m.channel)?.let { ui.audioStart(stream!!, it) }
+                    else -> audioConfig(m.channel)?.let {
+                        println(intakeOf(m.channel, stream!!).start(now()))
+                        ui.audioStart(stream, it)
+                    }
                 }
             }
-            MediaMsg.STOP -> if (!video) ui.audioStop(stream!!)
+            MediaMsg.STOP -> if (!video) {
+                intake[m.channel]?.stop(now())
+                ui.audioStop(stream!!)
+            }
             MediaMsg.VIDEO_FOCUS_REQUEST -> if (!config.sim.noVideoFocus) {
                 val r = VideoFocusRequestNotification.parseFrom(m.bodyBytes())
                 val mode = if (r.mode == VideoFocusMode.VIDEO_FOCUS_NATIVE) VideoFocusMode.VIDEO_FOCUS_NATIVE else VideoFocusMode.VIDEO_FOCUS_PROJECTED
@@ -525,9 +574,13 @@ class HeadUnit(
                     else -> ui.audio(stream!!, m.body, m.bodyOffset + 8, m.bodyLength - 8)
                 }
                 val ch = m.channel
+                val taking = if (video) null else intake[ch]
+                val taken = taking?.stream
+                val wait = taking?.take(now(), soundMs(ch, m.bodyLength - 8), SoundIntake.isLoud(m.body, m.bodyOffset + 8, m.bodyLength - 8)) ?: 0L
                 val ack = Ack.newBuilder().setSessionId(sessions[ch] ?: 0).setAck(1).build()
                 when {
                     !video && noAudioAck -> Unit
+                    wait > 0 -> later(wait) { if (taking?.stream == taken) send(ch, MediaMsg.ACK, ack) }
                     video && config.sim.videoAckDelayMs > 0 -> later(config.sim.videoAckDelayMs) { send(ch, MediaMsg.ACK, ack) }
                     else -> send(ch, MediaMsg.ACK, ack)
                 }
@@ -551,20 +604,29 @@ class HeadUnit(
     }
 
     private fun sensorRequest(r: SensorRequest) {
+        if (r.type !in SENSORS && r.type !in fakeCar.sensors) {
+            send(chSensors, SensorMsg.RESPONSE, SensorResponse.newBuilder().setStatus(MessageStatus.STATUS_INVALID_SENSOR).build())
+            return
+        }
         sensorsWanted += r.type
         send(chSensors, SensorMsg.RESPONSE, SensorResponse.newBuilder().setStatus(MessageStatus.STATUS_SUCCESS).build())
         when (r.type) {
             SensorType.SENSOR_NIGHT_MODE -> setNight(night)
             SensorType.SENSOR_DRIVING_STATUS_DATA, SensorType.SENSOR_GEAR, SensorType.SENSOR_PARKING_BRAKE -> sendDrivingStatus()
             SensorType.SENSOR_LOCATION -> lastFix?.let { location(it) }
-            in FakeCar.SENSORS -> fakeCar.start(timer) { if (tlsUp) fakeCar.batch(sensorsWanted, lastFix, driving, night)?.let(::sendBatch) }
+            in fakeCar.sensors -> fakeCar.start(timer) { if (tlsUp) fakeCar.batch(sensorsWanted, lastFix, driving, night)?.let(::sendBatch) }
             else -> Unit
         }
     }
 
     private fun navigation(m: AapMessage) {
         when (m.id) {
-            NavStatusMsg.STATUS -> ui.navigation("Navigation: ${NavigationStatus.parseFrom(m.bodyBytes()).status.name.lowercase()}")
+            NavStatusMsg.STATUS -> {
+                val status = NavigationStatus.parseFrom(m.bodyBytes()).status
+                if (status == NavigationStatus.NavigationStatusEnum.INACTIVE) chargerAhead(null)
+                ui.navigation("Navigation: ${status.name.lowercase()}")
+            }
+            NavStatusMsg.STATE -> chargerAhead(NavigationState.parseFrom(m.bodyBytes()).destinationsList.firstOrNull()?.takeIf { it.hasChargingStationDetails() })
             NavStatusMsg.TURN_EVENT -> {
                 val t = NavigationNextTurnEvent.parseFrom(m.bodyBytes())
                 lastTurn = "${t.event.name.lowercase().replace('_', ' ')} ${if (t.turnSide != NavigationNextTurnEvent.TurnSide.UNSPECIFIED) t.turnSide.name.lowercase() else ""} onto ${t.road}".trim()
@@ -576,6 +638,14 @@ class HeadUnit(
                 ui.navigation(listOf(lastDistance, lastTurn).filter { it.isNotEmpty() }.joinToString(": "))
             }
         }
+    }
+
+    /** The next stop is a charger (or not any more, null): like a real car, only a fast one warms the battery. */
+    private fun chargerAhead(stop: NavigationDestination?) {
+        val fast = stop != null && stop.chargingStationDetails.maxRatedPowerWatts >= 50_000
+        if (fast == fakeCar.chargerAhead) return
+        fakeCar.chargerAhead = fast
+        println(if (stop != null && fast) "charger ahead: ${stop.address}, ${stop.chargingStationDetails.maxRatedPowerWatts / 1000} kW: warming the battery" else "no charger ahead")
     }
 
     private var lastTurn = ""
@@ -601,6 +671,20 @@ class HeadUnit(
         chGuidance -> AudioStreamType.AUDIO_STREAM_GUIDANCE
         chSystem -> AudioStreamType.AUDIO_STREAM_SYSTEM_AUDIO
         else -> null
+    }
+
+    private fun now() = System.nanoTime() / 1_000_000
+
+    /** The length of [bytes] of channel [ch]'s sound, in ms. */
+    private fun soundMs(ch: Int, bytes: Int): Double =
+        audioConfig(ch)?.let { bytes * 1000.0 / (it.samplingRate * it.numberOfChannels * it.numberOfBits / 8) } ?: 0.0
+
+    private fun intakeOf(ch: Int, stream: AudioStreamType): SoundIntake = intake.getOrPut(ch) {
+        val new = SoundIntake(stream.name.removePrefix("AUDIO_STREAM_").lowercase(), if (ch == chMedia) config.sim.slowRestartMs else 0)
+        runCatching {
+            timer.scheduleWithFixedDelay({ new.report(now())?.let(::println) }, SoundIntake.REPORT_MS, SoundIntake.REPORT_MS, TimeUnit.MILLISECONDS)
+        }
+        new
     }
 
     private fun audioConfig(ch: Int): AudioConfiguration? = when (ch) {
@@ -644,7 +728,12 @@ class HeadUnit(
                 .setAvailableType(sim.videoCodec)
                 .addVideoConfigs(VideoConfiguration.newBuilder().setCodecResolution(res)
                     .setFrameRate(if (config.fps60) VideoFrameRateType.VIDEO_FPS_60 else VideoFrameRateType.VIDEO_FPS_30)
-                    .setDensity(config.dpi).setWidthMargin(0).setHeightMargin(0)
+                    .setDensity(config.dpi).setWidthMargin(config.widthMargin).setHeightMargin(config.heightMargin)
+                    .apply {
+                        if (config.widthMargin > 0 || config.heightMargin > 0) setUiConfig(UiConfig.newBuilder().setMargins(Insets.newBuilder()
+                            .setLeft(config.widthMargin / 2).setRight(config.widthMargin - config.widthMargin / 2)
+                            .setTop(config.heightMargin / 2).setBottom(config.heightMargin - config.heightMargin / 2)))
+                    }
                     // A config with no codec reads as H.264: only another codec is spelled out.
                     .apply { if (sim.videoCodec != MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP) setVideoCodecType(sim.videoCodec) })))
             .apply {
@@ -664,12 +753,13 @@ class HeadUnit(
                 .apply {
                     // A real rotary/D-pad-only unit declares no touch panel (--no-touch).
                     if (!config.noTouch) addTouchscreen(
-                        InputSourceService.TouchScreen.newBuilder().setWidth(config.width).setHeight(config.height))
+                        InputSourceService.TouchScreen.newBuilder()
+                            .setWidth(config.touchPanel?.first ?: config.width).setHeight(config.touchPanel?.second ?: config.height))
                 }))
             .addChannels(Service.newBuilder().setId(chSensors).setSensorSourceService(SensorSourceService.newBuilder().apply {
-                for (t in listOf(SensorType.SENSOR_DRIVING_STATUS_DATA, SensorType.SENSOR_NIGHT_MODE, SensorType.SENSOR_LOCATION,
-                    SensorType.SENSOR_SPEED, SensorType.SENSOR_GEAR, SensorType.SENSOR_PARKING_BRAKE) + FakeCar.SENSORS) addSensors(Sensor.newBuilder().setSensorType(t))
-                addAllSupportedFuelTypes(FakeCar.FUEL_TYPES)
+                for (t in SENSORS + fakeCar.sensors) addSensors(Sensor.newBuilder().setSensorType(t))
+                addAllSupportedFuelTypes(fakeCar.fuelTypes)
+                addAllSupportedEvConnectorTypes(fakeCar.connectors)
             }))
             .addChannels(Service.newBuilder().setId(chNav).setNavigationStatusService(NavigationStatusService.newBuilder()
                 .setMinimumIntervalMs(500).setType(NavigationStatusService.InstrumentClusterType.ENUM)))
@@ -721,7 +811,13 @@ class HeadUnit(
     }
 
     companion object {
+        /** What every simulated car has; [FakeCar.sensors] come on top. */
+        private val SENSORS = listOf(SensorType.SENSOR_DRIVING_STATUS_DATA, SensorType.SENSOR_NIGHT_MODE, SensorType.SENSOR_LOCATION,
+            SensorType.SENSOR_SPEED, SensorType.SENSOR_GEAR, SensorType.SENSOR_PARKING_BRAKE)
+
         const val KEYCODE_ROTARY = 65536
+        /** The audio window a Ford SYNC 4 asks for. */
+        const val FORD_AUDIO_WINDOW = 40
         val SUPPORTED_KEYS = listOf(3, 4, 5, 6, 19, 20, 21, 22, 23, 84, 85, 87, 88, 126, 127, 65536, 65537, 65538)
 
         /** Channel and control id the script's unknown-channel / unknown-control events use. */

@@ -17,6 +17,9 @@ interface IShellSetup {
     /** pm enable, or pm disable-user, for Google's Android Auto. */
     Bundle setAndroidAutoEnabled(boolean enabled) = 3;
 
+    /** cmd package compile, for AARE's own code. */
+    Bundle compile() = 4;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }

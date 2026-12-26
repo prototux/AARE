@@ -18,16 +18,37 @@ interface LaunchHelper {
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int
     fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int
     fun keyboardInCar(inCar: Boolean)
-    fun resize(surface: Surface, width: Int, height: Int, dpi: Int)
-    fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
+    fun edgeMargin(px: Int)
+    /** Whether the app had left its display, and was opened there again. */
+    fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean
+    fun touch(downTime: Long, eventTime: Long, action: Int, fingers: List<Finger>)
     fun key(eventTime: Long, action: Int, keyCode: Int)
     fun view(uri: String, pkg: String): Boolean
+    /**
+     * So much of the app's screen, on the right and at the bottom, lies under something else, in pixels: it keeps its
+     * controls out of there. For the next start, and now. A phone app, which can't be told so, does nothing with it.
+     */
+    fun covered(right: Int, bottom: Int) {}
+    /** The car's screen has its dark colors or not. For the next start, and now; a phone app has the phone's. */
+    fun night(on: Boolean) {}
+    /** Types in the field that the app wants a keyboard for ([LaunchedApp.keyboard]). */
+    fun type(typing: Typing) {}
     /** Gives up a [connect] that waits, which returns false now, as those after it do. A bound helper stays. Does not block. */
     fun abandonConnect()
     /** Tears the display down, giving the phone its focus back. A helper that hangs keeps this waiting. */
     fun stop()
     /** Lets the helper go, stopped or not. [connect] then binds a new one. */
     fun unbind()
+}
+
+/** What a key of AARE's own keyboard does in an app's text field. */
+sealed interface Typing {
+    data class Text(val text: String) : Typing
+    data object Backspace : Typing
+    /** Search, go, done: whatever the field says that Enter is. */
+    data object Enter : Typing
+    /** The keyboard was put away. Not told, the app thinks it still has one, and asks for no other at the next tap. */
+    data object Stop : Typing
 }
 
 /** A surface with a picture to draw into, as its view measured it. */
@@ -111,6 +132,18 @@ internal class LaunchSession(
         post(HelperCall.Step { helper.keyboardInCar(inCar) })
     }
 
+    fun covered(right: Int, bottom: Int) {
+        post(HelperCall.Step { helper.covered(right, bottom) })
+    }
+
+    fun night(on: Boolean) {
+        post(HelperCall.Step { helper.night(on) })
+    }
+
+    fun type(typing: Typing) {
+        post(HelperCall.Step { helper.type(typing) })
+    }
+
     /**
      * Opens [uri] in the app. The answer goes to [send] on [main], and [onDestinationLost] is told
      * when the place was not opened: after a [release] too, as the place is lost all the same.
@@ -124,8 +157,8 @@ internal class LaunchSession(
         if (LaunchEffect.DestinationLost in send(LaunchEvent.ViewResult(opened))) onDestinationLost()
     }
 
-    fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
-        input(HelperCall.Touch(downTime, eventTime, action, x, y, pointerId))
+    fun touch(downTime: Long, eventTime: Long, action: Int, fingers: List<Finger>) {
+        input(HelperCall.Touch(downTime, eventTime, action, fingers))
     }
 
     fun key(eventTime: Long, action: Int, keyCode: Int) {
@@ -158,7 +191,9 @@ internal class LaunchSession(
     }
 
     private fun resize(picture: Picture, dpi: Int) {
-        handOver(picture) { helper.resize(picture.surface, picture.width, picture.height, dpi) }
+        handOver(picture) {
+            if (helper.resize(picture.surface, picture.width, picture.height, dpi)) log("launched app: $packageName had left the car's screen, opened there again")
+        }
     }
 
     /** Queues [call], which gives the helper [picture]'s surface: the one before it is released then, not earlier. */
@@ -194,7 +229,7 @@ internal class LaunchSession(
     private fun next() {
         val call = synchronized(lock) { waiting.first().also { waiting = waiting.drop(1) } }
         when (call) {
-            is HelperCall.Touch -> helper.touch(call.downTime, call.eventTime, call.action, call.x, call.y, call.pointerId)
+            is HelperCall.Touch -> helper.touch(call.downTime, call.eventTime, call.action, call.fingers)
             is HelperCall.Key -> helper.key(call.eventTime, call.action, call.keyCode)
             is HelperCall.Step -> call.run()
         }
@@ -246,8 +281,8 @@ internal class LaunchSession(
         private const val STOP_TIMEOUT_MS = 3_000L
 
         /**
-         * The session of [packageName]'s screen, with a helper of its own under [key] (see
-         * [AppLauncher]). [onHelperDied] is told on the main thread when the helper dies while
+         * The session of [packageName]'s screen, with a [helper] of its own under [key], told what to do when that
+         * dies: an [AppLauncher] unless said otherwise. [onHelperDied] is told on the main thread when the helper dies while
          * bound, until the release: the display is gone, and the next surface binds a new one.
          */
         fun open(
@@ -257,11 +292,11 @@ internal class LaunchSession(
             send: (LaunchEvent) -> List<LaunchEffect>,
             onHelperDied: () -> Unit,
             onDestinationLost: () -> Unit = {},
+            helper: (onDeath: () -> Unit) -> LaunchHelper = { AppLauncher(context, key, onDeath = it) },
         ): LaunchSession {
             val handler = Handler(Looper.getMainLooper())
             lateinit var session: LaunchSession
-            val launcher = AppLauncher(context, key) { session.helperDied() }
-            session = LaunchSession(launcher, packageName, HelperQueues.shared.of(key), Executor { handler.post(it) }, send, onDestinationLost, onHelperDied)
+            session = LaunchSession(helper { session.helperDied() }, packageName, HelperQueues.shared.of(key), Executor { handler.post(it) }, send, onDestinationLost, onHelperDied)
             return session
         }
     }

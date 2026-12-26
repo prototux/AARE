@@ -92,6 +92,7 @@ class MicRouter(
 
     /** PCM from the car (reader thread). */
     fun onCarMic(data: ByteArray, offset: Int, length: Int) {
+        VoiceLevel.hear(data, offset, length)
         tap?.sink?.invoke(data, offset, length)
         val c = client ?: return
         if (carRate == 16_000 && carChannels == 1) {
@@ -148,7 +149,7 @@ class MicRouter(
                 // An error (recording didn't start, the audio server went away) comes back at once, every time:
                 // looping on it would spin at audio priority while the car app waits for sound.
                 if (n < 0) { Log.w(TAG, "phone microphone read failed: $n"); failed = true; break }
-                if (n > 0) client?.sink?.invoke(buf, 0, n)
+                if (n > 0) { VoiceLevel.hear(buf, 0, n); client?.sink?.invoke(buf, 0, n) }
             }
             rec.stop()
             rec.release()

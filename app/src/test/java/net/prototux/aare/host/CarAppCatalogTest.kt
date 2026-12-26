@@ -54,6 +54,10 @@ class CarAppListingTest {
         assertFalse(listedAsCarApp("com.google.android.apps.messaging", "com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule",
             setOf(CarAppInfo.CATEGORY_MESSAGING)))
         assertFalse(listedAsCarApp("us.zoom.videomeetingsforgood", "com.zipow.videobox.auto.ZmAutoMeetingServiceV2", emptySet()))
+        // What Google's Android Auto is made of isn't an app, its games and calendar are.
+        val gearhead = "com.google.android.projection.gearhead"
+        assertFalse(listedAsCarApp(gearhead, "com.google.android.apps.auto.components.system.applauncher.LauncherCarAppService", emptySet()))
+        assertTrue(listedAsCarApp(gearhead, "com.google.android.apps.auto.components.gearsnacks.GearSnacksService", emptySet()))
         // Another service of the same app is.
         assertTrue(listedAsCarApp("us.zoom.videomeetings", "com.zipow.videobox.auto.OtherService", emptySet()))
     }
