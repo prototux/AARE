@@ -21,6 +21,8 @@ internal class PictureWatch(
     private val askAgain: () -> Unit,
     private val startOver: () -> Unit,
     private val log: (String) -> Unit = DiagLog::add,
+    /** How long a running app's picture may take. */
+    private val runningMs: Long = RUNNING_MS,
 ) {
     /** The surface given last whose picture has not been drawn yet. */
     private class Waiting(val size: String, val since: Long, val asked: String) {
@@ -35,7 +37,7 @@ internal class PictureWatch(
     fun handed(width: Int, height: Int, starting: Boolean) {
         val now = Waiting("${width}x$height", clock(), if (starting) "app starting" else "app running")
         waiting = now
-        later(if (starting) STARTING_MS else RUNNING_MS) { check(now) }
+        later(if (starting) STARTING_MS else runningMs) { check(now) }
     }
 
     /** The display sent a picture. */
@@ -78,6 +80,8 @@ internal class PictureWatch(
     companion object {
         /** A running app's picture comes within a few frames; the driver sees black meanwhile. */
         const val RUNNING_MS = 400L
+        /** An Android Auto screen is built anew for another size, about half a second: asked again meanwhile it would start over. */
+        const val REBUILDING_MS = 1_500L
         /** An app being started draws when it is ready: Waze takes some seconds. */
         const val STARTING_MS = 10_000L
         /** How long the picture asked for again may take: a display that works sends it within a few frames. */

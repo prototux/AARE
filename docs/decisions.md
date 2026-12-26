@@ -2734,6 +2734,8 @@ searches and sign-ins, replies, the media search, the app list and web pages. AA
   raised instead, by as much as the cursor would be behind the keys (`AppField.lift`, by `CursorAnchorInfo`). A web page is scrolled.
 - **An app that got another size may have no field left**, as YouTube's search from full screen to beside the map, and Android still says that
   its keyboard is shown. The keys would type into nothing, so they go (`onStartInputView`), and a tap on the field brings them back.
+- **The home button leaves the app for good.** Laid out anew for the home screen, Waze asks for its keyboard once more, and a field typed in there is
+  what makes the map go full screen: the driver was back at once. It takes a touch on the map now (`StandaloneMapCard`).
 - **The languages are the phone's**, and those of its keyboards, changed with the globe key, which is there from two on
   (`KeyboardLanguages`, 27 layouts). The last one used is remembered. Letters with accents are behind a long press. A field for an address or a
   password begins with Latin letters, numbers and phone numbers have a pad. Japanese, Chinese and Korean are missing: they need a dictionary

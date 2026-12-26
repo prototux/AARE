@@ -106,8 +106,10 @@ class CarInputMethod : InputMethodService() {
         // Android ignores this from a keyboard it is just letting go of, as at the end of an app's display. So the user's
         // stays known until the helper has it back ([PhoneKeyboard.giveBack]).
         val asked = Settings(this).phoneKeyboard?.let { runCatching { switchInputMethod(it) }.isSuccess } == true
-        // The user's was removed meanwhile, or they chose this one themselves: theirs to say which.
-        if (!asked) (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+        // The user's was removed meanwhile, or they chose this one themselves: theirs to say which. Not once the helper has
+        // given theirs back: this one may still be asked for a moment then, for an app whose display is going, and Android's
+        // own interface crashes when it is to show the list there.
+        if (!asked) { if (ours) (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         else if (ours && !PhoneKeyboard.taken(this)) DiagLog.add("keyboard: the phone's own is back, for a field on the phone")
     }
 

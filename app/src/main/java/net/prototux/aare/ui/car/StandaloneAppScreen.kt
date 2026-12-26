@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -68,6 +70,7 @@ import kotlinx.coroutines.channels.Channel
 import net.prototux.aare.R
 import net.prototux.aare.host.Assistants
 import net.prototux.aare.host.CarRuntime
+import net.prototux.aare.host.projected.ProjectedApps
 import net.prototux.aare.host.templates.CarKeyboard
 import net.prototux.aare.host.templates.KeyboardSink
 import net.prototux.aare.launch.AppField
@@ -215,11 +218,15 @@ internal fun StandaloneMapCard(runtime: CarRuntime, app: LaunchedApp, packageNam
     // With cards around it there is no room for a keyboard: that is for the full screen, and ends with it.
     typingIn(runtime, app)
     val open by rememberUpdatedState(onOpen)
+    // Laid out anew for this place, an app that was typed in full screen asks for its keyboard once more. That is no wish to type:
+    // the driver just left, and was back full screen at once. A touch here is one.
+    var touched by remember(app) { mutableStateOf(false) }
     LaunchedEffect(app) {
         app.closeKeyboard()
-        snapshotFlow { app.field.keys != null && !runtime.ui.drivingRestricted }.collect { if (it) open() }
+        snapshotFlow { app.field.keys != null && !runtime.ui.drivingRestricted }.collect { if (it) { if (touched) open() else app.closeKeyboard() } }
     }
-    Box(modifier.background(Color.Black)) {
+    val touches = Modifier.pointerInput(app) { awaitPointerEventScope { awaitPointerEvent(PointerEventPass.Initial); touched = true } }
+    Box(modifier.background(Color.Black).then(touches)) {
         LaunchedAppPane(runtime, app, packageName, resumeAfterDrive = true, edgeMargin = true, place = "home")
         LaunchStatus(app.model, packageName)
         if (app.model.phase == LaunchPhase.DIED || app.model.phase == LaunchPhase.FAILED) {
@@ -505,7 +512,7 @@ internal fun LaunchedAppSurface(
         PictureWatch("$packageName, $place", SystemClock::elapsedRealtime, { ms, check -> handler.postDelayed(check, ms) }, askAgain = {
             // The same surface once more: the helper has the display draw into it.
             shown[0]?.let { view -> view.surfaceTexture?.let { session.surfaceResized(picture(it, view.width, view.height), latestDpi) } }
-        }, startOver = { startOver[0]() })
+        }, startOver = { startOver[0]() }, runningMs = if (ProjectedApps.known(packageName)) PictureWatch.REBUILDING_MS else PictureWatch.RUNNING_MS)
     }
     /** Gives the app's display [st], the texture of this surface's view, [w] x [h] on the screen. With [anew], a new display, whatever the app does. */
     fun handOver(st: SurfaceTexture, w: Int, h: Int, anew: Boolean = false) {

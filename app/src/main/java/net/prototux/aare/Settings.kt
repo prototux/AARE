@@ -600,7 +600,8 @@ class Settings(context: Context) {
     /** The user's own keyboard (an input method's id) while AARE's is in its place; null: it is in use. */
     var phoneKeyboard: String?
         get() = prefs.getString("phone_keyboard", null)
-        set(v) = prefs.edit { putString("phone_keyboard", v) }
+        // At once: AARE killed right after it took the keyboard would leave the user without theirs.
+        set(v) = prefs.edit(commit = true) { putString("phone_keyboard", v) }
 
     /** The languages of the car's keyboard change with a key: the last one used. */
     var keyboardLanguage: String?

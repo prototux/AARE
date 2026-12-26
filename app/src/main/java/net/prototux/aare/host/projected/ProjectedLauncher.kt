@@ -117,10 +117,8 @@ internal class ProjectedLauncher(
 
     override fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int {
         // One that was started before is not set up twice: its service is made anew.
-        if (session != null) {
-            stop()
-            if (!bind()) return LaunchCode.NO_DISPLAY
-        }
+        if (session != null) stop()
+        if (relay == null && !bind()) return LaunchCode.NO_DISPLAY
         screen = screen.copy(width = width, height = height, dpi = dpi)
         this.surface = surface
         val fromApp = FromApp()
@@ -249,6 +247,8 @@ internal class ProjectedLauncher(
         }
         session.disconnect()
         onKeyboard(null)
+        // A stopped one is never started again: the next start, also after one that failed, binds anew.
+        unbindApp()
     }
 
     override fun unbind() {

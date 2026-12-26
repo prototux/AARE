@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +85,10 @@ internal fun StandaloneAssistantBar(packageName: String, runtime: CarRuntime, mo
                 .clip(MaterialTheme.shapes.large).background(Color.Black),
         ) {
             var keyboardHeight by remember { mutableIntStateOf(0) }
-            val keys = field.keys
+            val restricted = runtime.ui.drivingRestricted
+            // The bar can still be open as a drive begins.
+            LaunchedEffect(restricted) { session.keyboardInCar(!restricted) }
+            val keys = field.keys.takeUnless { restricted }
             LaunchedAppSurface(model, session, packageName, runtime.densityDpi, Modifier.aboveKeyboard(field, if (keys != null) keyboardHeight else 0).fillMaxSize(),
                 start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.startAssistant(surface, w, h, runtime.densityDpi, packageName) },
                 onStarted = { ok ->

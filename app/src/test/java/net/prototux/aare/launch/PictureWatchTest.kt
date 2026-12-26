@@ -122,4 +122,18 @@ class PictureWatchTest {
         watch.drawn()
         assertEquals(listOf("app picture (org.example, home, 800x600, app running): shown after 0.15 s"), logged)
     }
+
+    /** An Android Auto screen that is built anew for another size isn't asked again, and so started over, meanwhile. */
+    @Test
+    fun oneThatIsBuiltAnewHasMoreTime() {
+        val patient = PictureWatch("org.example, home", { now }, { ms, check -> checks += (now + ms) to check }, { asked++ }, { startedOver++ }, { logged += it }, PictureWatch.REBUILDING_MS)
+        patient.handed(800, 480, starting = false)
+        runTo(600)
+        assertEquals(0, asked)
+        patient.frameArrived()
+        patient.drawn()
+        runTo(5_000)
+        assertEquals(listOf("app picture (org.example, home, 800x480, app running): shown after 0.60 s"), logged)
+        assertEquals(0, asked)
+    }
 }

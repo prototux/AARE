@@ -28,15 +28,19 @@ import java.util.zip.GZIPOutputStream
 class CarRecorder(private val file: File, private val maxBytes: Long = MAX_BYTES) : MessageTap {
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "aare-car-recorder").apply { isDaemon = true } }
 
+    /** Nothing more is written: closed, full, or the file can't be. */
+    @Volatile private var failed = false
+    internal val recording: Boolean get() = !failed
+
     // All below: the writer's thread only.
     private var out: GZIPOutputStream? = null
-    private var failed = false
     private var flushedAt = 0L
     private val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
     private class Last(val body: ByteArray, var again: Int = 0)
     private val last = HashMap<String, Last>()
 
     override fun onMessage(received: Boolean, channel: String?, channelId: Int, id: Int, body: ByteArray) {
+        if (failed) return
         val at = System.currentTimeMillis()
         // Refused once closed: a message on the session's way out.
         runCatching { writer.execute { write(at, received, channel, channelId, id, body) } }
