@@ -62,6 +62,8 @@ class CarInfoMockups {
     /** Two open cards, which share the row. */
     @Test fun rowHalf() = shot(drive(battery = 18f), others = listOf(DashCard.CLOCK), foldOthers = false)
     @Test fun rowFolded() = shot(drive(battery = 18f), folded = true)
+    /** Folded between others beside the open player, where it has the least room. */
+    @Test fun rowTile() = shot(drive(battery = 18f), folded = true, others = listOf(DashCard.WEATHER, DashCard.CALENDAR, DashCard.MEDIA), open = listOf(DashCard.MEDIA), button = MinimizeButton.HANDLE)
     @Test fun column() = shot(drive(battery = 18f), row = false)
     @Test fun columnMore() = shot(drive(battery = 18f), row = false, infos = more, others = emptyList())
     @Test fun columnFolded() = shot(drive(battery = 18f), row = false, folded = true)
@@ -83,15 +85,16 @@ class CarInfoMockups {
     }
 
     private fun shot(sent: CarData.State, row: Boolean = true, folded: Boolean = false, infos: List<CarInfo> = CarInfo.DEFAULT, others: List<DashItem> = listOf(DashCard.WEATHER, DashCard.CALENDAR),
-        theme: String = "color_flow", accent: String? = "blue", night: Boolean = true, foldOthers: Boolean = true) {
+        theme: String = "color_flow", accent: String? = "blue", night: Boolean = true, foldOthers: Boolean = true, open: List<DashItem> = emptyList(), button: MinimizeButton = MinimizeButton.DEFAULT) {
         car.value = sent
         val state = MinimizeMockups.state().apply {
             this.night = night
             this.theme = CarThemes.byId(theme).withAccent(CarAccents.byId(accent))
             layout = if (row) CarLayout.FLOATING_ROW else CarLayout.FLOATING
             dashboardCards = listOf(DashCard.VEHICLE) + others
-            minimizedCards = (others.map { it.id }.filter { foldOthers } + listOfNotNull(DashCard.VEHICLE.id.takeIf { folded })).toSet()
+            minimizedCards = (others.filter { foldOthers && it !in open }.map { it.id } + listOfNotNull(DashCard.VEHICLE.id.takeIf { folded })).toSet()
             carInfo = infos
+            minimizeButton = button
         }
         paparazzi.snapshot {
             CarTheme(night = night, theme = state.theme) {
