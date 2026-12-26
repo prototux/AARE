@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
@@ -68,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.car.app.model.CarIcon
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Calls
@@ -381,15 +384,21 @@ internal fun PhoneCard(state: CarUiState, actions: CarActions, modifier: Modifie
 
 // ---------------------------------------------------------------- speed
 
+/** The car's speed as it is shown, null while it isn't known. The sensor reports many times a second: only another number is something new. */
+@Composable
+internal fun shownSpeed(miles: Boolean): String? {
+    val shown = { car: CarData.State -> car.speed?.value?.metersPerSecond?.let { "%.0f".format(it * if (miles) 2.23694f else 3.6f) } }
+    return remember(miles) { CarData.state.map(shown).distinctUntilChanged() }.collectAsState(shown(CarData.state.value)).value
+}
+
 /** The car's speed, large, in mph or km/h. */
 @Composable
-internal fun SpeedCard(car: CarData.State, modifier: Modifier) = Card(modifier) {
-    val mps = car.speed?.value?.metersPerSecond
+internal fun SpeedCard(modifier: Modifier) = Card(modifier) {
     val miles = usesMiles()
+    val value = shownSpeed(miles) ?: "–"
     BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
         // One line, the unit after the number: about 1.05 em high, and three digits plus "km/h" about 2.5 em wide.
         val size = minOf(maxWidth.value / 2.5f, maxHeight.value / 1.1f, 280f).coerceAtLeast(24f)
-        val value = mps?.let { "%.0f".format(it * if (miles) 2.23694f else 3.6f) } ?: "–"
         val unit = stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh)
         val unitColor = MaterialTheme.colorScheme.onSurfaceVariant
         // One text, so it shrinks as a whole and never wraps the unit under the number.

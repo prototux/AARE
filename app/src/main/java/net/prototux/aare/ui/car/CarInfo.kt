@@ -70,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transform
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
@@ -277,7 +278,7 @@ internal fun carInfoGiven(infos: List<CarInfo>): Boolean = remember(infos) {
     combine(CarData.state, ObdApp.snapshot) { car, obd -> infos.anyGiven(car, obd.readings) }.distinctUntilChanged()
 }.collectAsState(remember(infos) { infos.anyGiven(CarData.state.value, ObdApp.snapshot.value.readings) }).value
 
-/** [infos] as they are now, those the car gives. At most twice a second: some sensors report far more often, and each time the whole picture is drawn. */
+/** [infos] as they are now, those the car gives. Read at most twice a second: some sensors report far more often, and each time the whole picture is drawn. */
 @Composable
 internal fun carReadings(infos: List<CarInfo>): List<CarReading> {
     val context = LocalContext.current
@@ -288,7 +289,7 @@ internal fun carReadings(infos: List<CarInfo>): List<CarReading> {
         { car: CarData.State, obd: ObdReadings? -> infos.mapNotNull { it.read(car, obd, warming, units, words) } }
     }
     val now by remember(read) {
-        combine(CarData.state, ObdApp.snapshot) { car, obd -> read(car, obd.readings) }.distinctUntilChanged().conflate().transform { emit(it); delay(REFRESH_MS) }
+        combine(CarData.state, ObdApp.snapshot, ::Pair).conflate().transform { emit(it); delay(REFRESH_MS) }.map { (car, obd) -> read(car, obd.readings) }.distinctUntilChanged()
     }.collectAsState(remember(read) { read(CarData.state.value, ObdApp.snapshot.value.readings) })
     return now
 }
@@ -406,7 +407,7 @@ internal fun toneColor(tone: Tone): Color? = when (tone) {
  */
 @Composable
 internal fun CarInfoEditor(chosen: List<CarInfo>, adapter: Boolean, rowHeight: Dp, onChange: (List<CarInfo>) -> Unit) {
-    val connected = CarData.state.collectAsState().value.connected
+    val connected = remember { CarData.state.map { it.connected }.distinctUntilChanged() }.collectAsState(CarData.state.value.connected).value
     val all = remember(adapter) { CarInfo.entries.filter { adapter || !it.adapter } }
     val now = carReadings(all).associateBy { it.info }
     // What this car gives comes first, as it was when this opened: rows that move under the finger get mistaken.

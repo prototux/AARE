@@ -106,6 +106,7 @@ internal val SIDES = 24.dp
 @Composable
 private fun History(ui: CarUiState, onHide: (CarNotice) -> Unit) {
     val driving = ui.drivingRestricted
+    val now = minuteNow()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = SIDES, end = SIDES, top = 4.dp, bottom = 16.dp),
@@ -124,7 +125,7 @@ private fun History(ui: CarUiState, onHide: (CarNotice) -> Unit) {
                     Text(if (driving) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Text(DateUtils.getRelativeTimeSpanString(n.timeMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+                Text(DateUtils.getRelativeTimeSpanString(n.timeMs, now, DateUtils.MINUTE_IN_MILLIS,
                     DateUtils.FORMAT_ABBREV_RELATIVE).toString(), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
                 NoticeActions(n.actions)

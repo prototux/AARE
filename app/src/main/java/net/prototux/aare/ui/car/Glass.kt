@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -76,11 +78,14 @@ import kotlin.math.round
  * picture [GLASS_SCALE] times smaller each way: the [map][Owner.map], [frosted][Owner.frosted]. Where the glass of cards sets in, the map isn't
  * blurred at once: a [soft][Owner.soft] picture of it, a little blurred, turns into that one. Both together are what is [behind][Owner.behind], also as clear glass
  * colors it ([colored][Owner.colored]), or first only no lighter than text on it allows ([settingIn][Owner.settingIn]). Drawn large again it looks the same, a blur having no detail to lose.
+ * Where glass lies only along the bottom, they are of that part of the screen alone ([reach]).
  */
 internal class Glass {
+    /** The screens with a picture behind the glass. */
+    private val screens = Newest<Owner, Shown>()
+    private class Shown(val readable: Boolean, val room: MapRoom, val reach: Dp)
     /** Whose picture is behind it now. */
-    var owner by mutableStateOf<Owner?>(null)
-        private set
+    val owner: Owner? get() = screens.key
     /** Something is behind the glass now: a map, not an app's page. */
     val shown: Boolean get() = owner != null
     /**
@@ -106,13 +111,31 @@ internal class Glass {
         }
     }
     /** What is behind can be read back and blurred: not a hosted app's map. */
-    var readable by mutableStateOf(false)
-        private set
+    val readable: Boolean get() = screens.value?.readable == true
     /** What the cards and the bar over it take from it. */
-    var room by mutableStateOf(MapRoom(0.dp, 0.dp))
-        private set
-    fun show(by: Owner, readable: Boolean, room: MapRoom) { owner = by; this.readable = readable; this.room = room }
-    fun hide(by: Owner) { if (owner === by) owner = null }
+    val room: MapRoom get() = screens.value?.room ?: MapRoom(0.dp, 0.dp)
+    /**
+     * How far up from the bottom there is glass; [Dp.Infinity]: anywhere. The farthest of all the screens here: while
+     * one fades into the next, the cards of both lie on the picture of the one that comes.
+     */
+    val reach: Dp get() = screens.values.maxOfOrNull { it.reach } ?: Dp.Infinity
+    /** [anywhere]: there is glass outside of the [room] too. */
+    fun show(by: Owner, readable: Boolean, room: MapRoom, anywhere: Boolean = false) =
+        screens.put(by, Shown(readable, room, if (anywhere || room.right > 0.dp) Dp.Infinity else room.bottom))
+    fun hide(by: Owner) = screens.remove(by)
+}
+
+/**
+ * What the screens ([K]) say that are there now: that of the [newest][value] counts, and when it goes, that of the one before it. A
+ * fade into the next screen can turn back half way, and then it is the older one that stays.
+ */
+internal class Newest<K : Any, V : Any> {
+    private val all = mutableStateListOf<Pair<K, V>>()
+    val key: K? get() = all.lastOrNull()?.first
+    val value: V? get() = all.lastOrNull()?.second
+    val values: List<V> get() = all.map { it.second }
+    fun put(key: K, value: V) { remove(key); all += key to value }
+    fun remove(key: K) { all.removeAll { it.first === key } }
 }
 
 /** The glass the cards here are made of; null: they have the theme's own plain background. */
@@ -135,9 +158,11 @@ internal fun rememberGlass(): Glass = remember { Glass() }
  * player's line along the edge would else be drawn out to a broad band.
  *
  * Under [cards] on the one pane it gets out of focus little by little, over [FOCUS]; under the bar alone at once.
+ *
+ * [reach]: how far up the glass is now, still on its way to [Glass.reach].
  */
 @Composable
-internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, below: Dp, other: Boolean = false, cards: Boolean = true): Modifier {
+internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: () -> Dp, below: () -> Dp, reach: () -> Dp, other: Boolean = false, cards: Boolean = true): Modifier {
     val clear = glassLook()?.clear
     val dark = backdropColor()
     val slowly = cards && !other && LocalCarTheme.current.onePane
@@ -149,8 +174,8 @@ internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, 
     val settingIn = remember(color != null) { if (color != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) settingInEffect() else null }
     return onGloballyPositioned { owner.origin = it.positionInRoot() }.graphicsLayer { }.drawWithContent {
         // Over the picture's last row, which may be half a pixel.
-        val right = if (beside > 0.dp) floor(size.width - beside.toPx()) - 1f else size.width
-        val bottom = if (below > 0.dp) floor(size.height - below.toPx()) - 1f else size.height
+        val right = beside().let { if (it > 0.dp) floor(size.width - it.toPx()) - 1f else size.width }
+        val bottom = below().let { if (it > 0.dp) floor(size.height - it.toPx()) - 1f else size.height }
         val source = (if (other) EDGE_SOURCE else STRIP_SOURCE).toPx()
         val (acrossBy, downBy) = size.width / source to size.height / source
         // What is blurred into it from this side of the edge: no button there either.
@@ -159,6 +184,11 @@ internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, 
         val out = MELT_OUT.toPx()
         val focus = FOCUS.toPx() / BEHIND_SCALE
         val margin = STRIP_SOURCE.toPx() / BEHIND_SCALE
+        val far = STRIP_SOURCE.toPx()
+        // Blurred is only what glass lies on, and a little more: the blur takes from beyond what is seen of it.
+        val glassy = maxOf(glass.reach, reach())
+        val top = if (glassy == Dp.Infinity || right < size.width) 0 else
+            (minOf(bottom - far, size.height - glassy.toPx() - out) - radius * GLASS_SCALE * 4).toInt().coerceAtLeast(0) / TOP_STEP * TOP_STEP
         owner.map.record { this@drawWithContent.drawContent() }
         fun DrawScope.drawnOutSideways() {
             clipRect(right = right, bottom = bottom) { drawLayer(owner.map) }
@@ -170,7 +200,14 @@ internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, 
             }
         }
         val whole = size
-        fun small(by: Float) = IntSize(ceil(size.width / by).toInt(), ceil(size.height / by).toInt())
+        /** Draws a picture [by] times smaller each way, all of it in [draw], of which only what is below [top] is kept, and above [end]. */
+        fun GraphicsLayer.recordSmall(by: Float, end: Float = Float.MAX_VALUE, draw: DrawScope.() -> Unit) {
+            val all = IntSize(ceil(whole.width / by).toInt(), ceil(whole.height / by).toInt())
+            val from = (top / by).toInt()
+            val to = if (end < all.height) ceil(end).toInt().coerceAtLeast(from + 1) else all.height
+            topLeft = IntOffset(0, from)
+            record(size = IntSize(all.width, to - from)) { inset(0f, -from.toFloat(), 0f, (to - all.height).toFloat()) { draw() } }
+        }
         fun DrawScope.drawnOut() {
             // To its very edge, which the blur would else darken: a fraction of a pixel wider than to scale.
             scale(size.width / whole.width, size.height / whole.height, Offset.Zero) {
@@ -187,18 +224,20 @@ internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, 
             }
         }
         owner.frosted.renderEffect = blur
-        owner.frosted.record(size = small(GLASS_SCALE)) { drawnOut() }
+        owner.frosted.recordSmall(GLASS_SCALE) { drawnOut() }
         val focuses = slowly && (right < size.width || bottom < size.height)
+        // Under a row nothing is in focus any more past that.
+        val focused = if (right < size.width || bottom == size.height) Float.MAX_VALUE else bottom / BEHIND_SCALE + focus
         if (focuses) {
             owner.soft.compositingStrategy = LayerStrategy.Offscreen
             owner.soft.renderEffect = softly
-            owner.soft.record(size = small(BEHIND_SCALE)) { drawnOut() }
+            owner.soft.recordSmall(BEHIND_SCALE, focused + little * 4) { drawnOut() }
         }
         owner.behind.compositingStrategy = LayerStrategy.Offscreen
-        owner.behind.record(size = small(BEHIND_SCALE)) {
+        owner.behind.recordSmall(BEHIND_SCALE) {
             scale(GLASS_SCALE / BEHIND_SCALE, Offset.Zero) { drawLayer(owner.frosted) }
             if (focuses) {
-                drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+                drawContext.canvas.saveLayer(Rect(0f, top / BEHIND_SCALE, size.width, minOf(size.height, ceil(focused))), PLAIN)
                 drawLayer(owner.soft)
                 val less = Array(6) { val t = it / 5f; t to Color.Black.copy(alpha = 1 - t * t * (3 - 2 * t)) }
                 val (x, y) = right / BEHIND_SCALE to bottom / BEHIND_SCALE
@@ -210,9 +249,9 @@ internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, 
         }
         if (color != null) {
             owner.colored.renderEffect = color
-            owner.colored.record(size = small(BEHIND_SCALE)) { drawLayer(owner.behind) }
+            owner.colored.recordSmall(BEHIND_SCALE) { drawLayer(owner.behind) }
             owner.settingIn.renderEffect = settingIn
-            owner.settingIn.record(size = small(BEHIND_SCALE)) { drawLayer(owner.behind) }
+            owner.settingIn.recordSmall(BEHIND_SCALE) { drawLayer(owner.behind) }
         }
         clipRect(right = right, bottom = bottom) { drawLayer(owner.map) }
         // Between the cards, where they are apart, and where the one pane sets in.
@@ -220,7 +259,6 @@ internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, 
         if (bottom < size.height) clipRect(top = bottom) { drawEnlarged(owner.behind) }
         // It gets there little by little, over its margin: a pane that sets in slowly would show where it ends.
         if (!other) {
-            val far = STRIP_SOURCE.toPx()
             val inward = listOf(Color.Transparent, Color.Black)
             if (right < size.width) drawFrostedTowards(owner, Rect(right - far, 0f, right, bottom), Brush.horizontalGradient(inward, right - far, right))
             if (bottom < size.height) drawFrostedTowards(owner, Rect(0f, bottom - far, size.width, bottom), Brush.verticalGradient(inward, bottom - far, bottom))
@@ -233,6 +271,8 @@ internal fun Modifier.glassSource(glass: Glass, owner: Glass.Owner, beside: Dp, 
 private const val GLASS_SCALE = 4f
 /** The same of what is made of it: finer, for the part that is in focus still. */
 private const val BEHIND_SCALE = 2f
+/** In what steps the part that is blurred gets higher: with each pixel, as cards open, it would need a new buffer. Whole pixels in each of the smaller pictures. */
+private const val TOP_STEP = 32
 /** How far under the cards the map gets out of focus. */
 private val FOCUS = 60.dp
 /** The blur it starts with there: without, thin roads and cut off names went on as sharp lines. */
@@ -240,11 +280,14 @@ private val SOFT_BLUR = 2.dp
 
 /** What is behind the glass over the sharp picture in [part], as much of it as [mask] lets through. */
 private fun DrawScope.drawFrostedTowards(owner: Glass.Owner, part: Rect, mask: Brush) {
-    drawContext.canvas.saveLayer(part, Paint())
+    drawContext.canvas.saveLayer(part, PLAIN)
     clipRect(part.left, part.top, part.right, part.bottom) { drawEnlarged(owner.behind) }
     drawRect(mask, part.topLeft, part.size, blendMode = BlendMode.DstIn)
     drawContext.canvas.restore()
 }
+
+/** For layers drawn as they are. */
+private val PLAIN = Paint()
 
 private fun DrawScope.drawEnlarged(layer: GraphicsLayer) = scale(BEHIND_SCALE, Offset.Zero) { drawLayer(layer) }
 
@@ -386,14 +429,16 @@ private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melt: Melt? = n
                 draw(at - far - origin, time.value, calm = if (!calms) Float.MAX_VALUE else (at - origin).y + if (bar) 0f else end)
             }
         }
-        if (melt != null) drawContext.canvas.saveLayer(whole, Paint())
+        // The bar's, where the cards' own goes on under it, doesn't.
+        val melts = melt != null && (far != Offset.Zero || melt.into > 0.dp)
+        if (melts) drawContext.canvas.saveLayer(whole, PLAIN)
         inset(-far.x, -far.y, 0f, 0f) {
             if (melt == null || slowly <= 0f) clipRect { itself() } else {
                 val all = Rect(Offset.Zero, size)
                 val first = melt.begin(all, far.x + far.y + slowly)
                 clipRect(if (melt.side) first.right else 0f, if (melt.side) 0f else first.bottom) { itself() }
                 clipRect(first.left, first.top, first.right, first.bottom) { behind(owner!!.settingIn) }
-                drawContext.canvas.saveLayer(first, Paint())
+                drawContext.canvas.saveLayer(first, PLAIN)
                 clipRect(first.left, first.top, first.right, first.bottom) { itself() }
                 drawRect(melt.brush(0f, far.x + far.y + slowly, sharp = false), first.topLeft, first.size, blendMode = BlendMode.DstIn)
                 drawContext.canvas.restore()
@@ -407,7 +452,7 @@ private fun Modifier.frosted(shape: Shape, bar: Boolean = false, melt: Melt? = n
                 drawRect(Brush.verticalGradient(listOf(Color.Transparent, dark), endY = end), whole.topLeft, whole.size)
             }
         }
-        if (melt != null) {
+        if (melts) {
             val into = melt.into.toPx()
             val first = melt.begin(whole, far.x + far.y + into)
             drawRect(melt.brush(-far.x - far.y, into, sharp = true), first.topLeft, first.size, blendMode = BlendMode.DstIn)

@@ -72,7 +72,6 @@ import java.util.TimeZone
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import net.prototux.aare.R
-import net.prototux.aare.car.CarData
 import net.prototux.aare.car.labelAgenda
 import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.CarThemeSpec
@@ -383,8 +382,7 @@ private fun brief(id: String, state: CarUiState): Brief? {
         }
         DashCard.SPEED -> {
             val miles = usesMiles()
-            val speed = CarData.state.collectAsState().value.speed?.value?.metersPerSecond
-            iconBrief(Icons.Rounded.Speed, speed?.let { "%.0f".format(it * if (miles) 2.23694f else 3.6f) } ?: "–", stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh), number = true)
+            iconBrief(Icons.Rounded.Speed, shownSpeed(miles) ?: "–", stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh), number = true)
         }
         DashCard.CAR -> iconBrief(Icons.Rounded.DirectionsCar, net.prototux.aare.obdapp.ObdApp.snapshot.collectAsState().value.readings?.speed?.let { "%.0f".format(it) } ?: "–",
             stringResource(R.string.unit_kmh), number = true)

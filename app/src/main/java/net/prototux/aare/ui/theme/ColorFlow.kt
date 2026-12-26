@@ -244,7 +244,9 @@ class FlowPainter internal constructor(private val flow: ColorFlow, private val 
     private val shader: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) shaderOf(flow) else null
     private val brush: Brush? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ShaderBrush(shader as RuntimeShader) else null
     /** What [layer] shows now. */
-    private var drawn: List<Any>? = null
+    private var drawn: Drawn? = null
+
+    private data class Drawn(val at: Offset, val time: Float, val strength: Float, val calm: Float, val size: Size)
 
     /**
      * Fills this with the part of the colors that is [at] this place on the screen; before Android 13
@@ -257,7 +259,7 @@ class FlowPainter internal constructor(private val flow: ColorFlow, private val 
      */
     fun DrawScope.draw(at: Offset, time: Float, strength: Float = 1f, calm: Float = Float.MAX_VALUE) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && brush != null) {
-            val now = listOf(at, time, strength, calm, size)
+            val now = Drawn(at, time, strength, calm, size)
             if (now != drawn) {
                 drawn = now
                 val side = ColorFlow.SIDE.toPx()

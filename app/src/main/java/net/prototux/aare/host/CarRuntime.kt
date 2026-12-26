@@ -765,7 +765,11 @@ class CarRuntime(
         }
     }
 
+    /** The installed apps with an Android Auto screen, as [refreshApps] found them last. */
+    private var projectedApps = emptyList<ProjectedApp>()
+
     private fun applyApps(found: List<CarAppInfo>, messaging: List<PhoneApp>, projected: List<ProjectedApp>) {
+        projectedApps = projected
         val hidden = settings.hiddenApps
         val assistantPkg = assistantPackage()
         carApps.clear()
@@ -980,7 +984,7 @@ class CarRuntime(
         launchedApps[pkg]?.takeIf { it.projected != entry.projected }?.let { it.release(); launchedApps -= pkg }
         return launchedApps.getOrPut(pkg) {
             val key = AppLauncher.appKey(pkg)
-            val app = if (entry.projected) ProjectedApps.find(context, pkg) else null
+            val app = if (entry.projected) projectedApps.find { it.packageName == pkg } else null
             val detail = if (entry.isNavigation && settings.smoothMaps) MapDetail.of(carPixels(), phonePixels()) else 1f
             if (app == null) LaunchedApp.open(context, key, pkg, detail, ::noticeDestinationNotOpened)
             else LaunchedApp.open(context, key, app, carInfo(), detail, onOpen = { openFor(app, it) }, ::noticeDestinationNotOpened)

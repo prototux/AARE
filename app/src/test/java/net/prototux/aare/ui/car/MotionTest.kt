@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,5 +34,20 @@ class MotionTest {
         assertEquals("wider than a film", 0, filmBar(1000, 400))
         assertTrue(allBlack(intArrayOf(0xFF000000.toInt(), 0xFF0A0C08.toInt())))
         assertTrue(!allBlack(intArrayOf(0xFF000000.toInt(), 0xFF203040.toInt())))
+    }
+
+    @Test fun aPictureIsMadeSmallerOncePerSize() {
+        var made = 0
+        val small = MadeOnce<StringBuilder> { picture, px -> if (px >= 100) picture else StringBuilder("$picture in $px").also { made++ } }
+        val icon = StringBuilder("icon")
+        val first = small.of(icon, 48)
+        assertSame(first, small.of(icon, 48))
+        assertEquals("icon in 92", small.of(icon, 92).toString())
+        assertEquals("another one has its own", "cover in 48", small.of(StringBuilder("cover"), 48).toString())
+        assertEquals(3, made)
+        assertSame("large enough as it is", icon, small.of(icon, 100))
+        // A size that changes all the time doesn't fill the memory.
+        for (px in 1..50) small.of(icon, px)
+        assertTrue(first !== small.of(icon, 48))
     }
 }

@@ -122,9 +122,11 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.ButtonText
 import net.prototux.aare.ui.theme.OverMap
@@ -174,6 +176,10 @@ fun CarShell(
     val origin = remember { mutableStateOf(Offset.Zero) }
     // Nothing moves by itself while driving, a theme's colors neither.
     val motion = rememberFlowMotion(moving = !state.drivingRestricted && state.onCarScreen)
+    // The list of apps opens with its icons ready.
+    val icon = with(LocalDensity.current) { LIST_ICON.dp.roundToPx() }
+    val listed = state.launcherApps
+    LaunchedEffect(listed, icon) { withContext(Dispatchers.Default) { listed.forEach { app -> app.icon?.let { Shrunk.of(it, icon) } } } }
     CompositionLocalProvider(LocalFlowTime provides motion.time, LocalFlowOrigin provides origin) {
         LayoutShell(state, actions, appContent, navMap, appOnCard, overlay, modifier.stirs(motion).onGloballyPositioned { origin.value = it.positionInRoot() })
     }
@@ -605,13 +611,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
 
 @Composable
 internal fun Clock() {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1_000 - now % 1_000 + 5)
-        }
-    }
+    val now = minuteNow()
     // Hours and minutes only: "AM/PM" doesn't fit the rail, and the car shows the period anyway.
     val text = android.text.format.DateFormat.format(
         if (android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)) "H:mm" else "h:mm", now,
@@ -957,7 +957,7 @@ internal fun DashSlot(
         DashCard.TRIP -> TripCard(state, actions, compact, modifier)
         DashCard.CLOCK -> ClockCard(state, modifier)
         DashCard.PHONE -> PhoneCard(state, actions, modifier)
-        DashCard.SPEED -> SpeedCard(CarData.state.collectAsState().value, modifier)
+        DashCard.SPEED -> SpeedCard(modifier)
         DashCard.VEHICLE -> CarInfoCard(state.carInfo, modifier, onChoose = actions::chooseCarInfo.takeUnless { state.drivingRestricted })
         DashCard.QUEUE -> QueueCard(state, actions, modifier)
         DashCard.VISUALIZER -> VisualizerCard(state, actions, modifier)
@@ -1373,6 +1373,9 @@ fun RoundIcon(icon: ImageVector, label: String, filled: Boolean, size: Dp = Loca
 internal fun filterLauncherApps(apps: List<CarAppEntry>, query: String): List<CarAppEntry> =
     if (query.isBlank()) apps else apps.filter { it.label.contains(query, ignoreCase = true) }
 
+/** In dp. */
+private const val LIST_ICON = 80
+
 @Composable
 internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier) {
     var query by remember { mutableStateOf("") }
@@ -1408,7 +1411,7 @@ internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier
                     Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium) { actions.openApp(app) }.padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AppIcon(app, 80)
+                    AppIcon(app, LIST_ICON)
                     Spacer(Modifier.height(10.dp))
                     Text(app.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

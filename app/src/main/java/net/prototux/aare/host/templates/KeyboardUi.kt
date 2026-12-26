@@ -45,9 +45,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -211,7 +211,9 @@ internal fun CarKeyboard(
         ) {
             val width = maxWidth.coerceAtMost(if (numbers) MAX_NUMBERS else MAX_KEYBOARD)
             val room = keyRoom(width, maxHeight * share, keyHeight)
-            val rows = if (numbers) numbers(mode == KeyboardMode.Phone) else letters(layout, mode, room.digits, symbols, languages.all.size > 1)
+            val rows = remember(mode, layout, room.digits, symbols) {
+                if (numbers) numbers(mode == KeyboardMode.Phone) else letters(layout, mode, room.digits, symbols, languages.all.size > 1)
+            }
             // By the narrowest keys: those of the longest row.
             val key = (width - KEYS_PADDING * 2) / rows.maxOf { r -> r.map { it.weight }.sum() } - room.gap
             val text = MaterialTheme.typography.run { if (key < 34.dp || room.key < 42.dp) titleMedium else headlineSmall }
@@ -363,16 +365,13 @@ internal fun CarTextField(
     val d = LocalCarDimens.current
     // animate only while editing: the car display is a video stream, idle frames are free
     val caretAlpha = if (editing) {
-        val alpha by rememberInfiniteTransition(label = "caret").animateFloat(
+        rememberInfiniteTransition(label = "caret").animateFloat(
             initialValue = 1f,
             targetValue = 0f,
             animationSpec = infiniteRepeatable(tween(530), RepeatMode.Reverse),
             label = "caret",
         )
-        alpha
-    } else {
-        1f
-    }
+    } else null
     val border = when {
         error -> scheme.error
         editing -> scheme.primary
@@ -404,7 +403,7 @@ internal fun CarTextField(
                     overflow = if (editing) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (editing) Box(Modifier.padding(start = 2.dp).width(3.dp).height(30.dp).alpha(caretAlpha).background(scheme.primary))
+                if (editing) Box(Modifier.padding(start = 2.dp).width(3.dp).height(30.dp).graphicsLayer { alpha = caretAlpha?.value ?: 1f }.background(scheme.primary))
                 if (shown.isEmpty()) {
                     Text(hint, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                 }

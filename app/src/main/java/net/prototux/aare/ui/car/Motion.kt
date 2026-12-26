@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import java.util.WeakHashMap
 
 /*
  * How things move on the car screen. Every movement answers a touch or says what has changed, and is over
@@ -86,7 +87,35 @@ internal fun Modifier.springs(presses: InteractionSource): Modifier {
 @Composable
 internal fun sharp(picture: Bitmap, side: Dp): ImageBitmap {
     val px = with(LocalDensity.current) { side.roundToPx() }
-    return remember(picture, px) { (runCatching { shrunk(picture, px) }.getOrNull() ?: picture).asImageBitmap() }
+    return remember(picture, px) { Shrunk.of(picture, px).asImageBitmap() }
+}
+
+/**
+ * Pictures made smaller ([shrunk]) once for each size they are drawn in, not each time they come on the screen: the list
+ * of apps has dozens, and made them all while it was to fade in.
+ */
+internal val Shrunk = MadeOnce<Bitmap> { picture, px -> runCatching { shrunk(picture, px) }.getOrDefault(picture) }
+
+/** What [make] makes of a picture for a size, kept as long as that picture is. Any thread. */
+internal class MadeOnce<P : Any>(private val make: (P, Int) -> P) {
+    private val made = WeakHashMap<P, HashMap<Int, P>>()
+
+    fun of(picture: P, px: Int): P {
+        synchronized(made) { made[picture]?.get(px) }?.let { return it }
+        val new = make(picture, px)
+        // The same one, being large enough, would keep itself for good.
+        if (new !== picture) synchronized(made) {
+            val sizes = made.getOrPut(picture) { HashMap() }
+            if (sizes.size >= MOST_SIZES) sizes.clear()
+            sizes[px] = new
+        }
+        return new
+    }
+
+    private companion object {
+        /** One picture is drawn in two or three: in the bar, in the list, on a card. */
+        const val MOST_SIZES = 4
+    }
 }
 
 /**

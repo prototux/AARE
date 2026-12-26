@@ -2227,6 +2227,14 @@ there are more.
   half as much GPU time again per frame for the same look. From Android 12L on, a pane sees the layer
   change within the frame. Asking for a redraw as well made every map frame two, and took twice the
   CPU; it is kept for Android 12 and older. Before Android 12 there is no blur.
+- **Only the part under the glass is blurred** (`Glass.reach`). Six pictures are made of each frame of the map, and with the cards in a
+  row, or the bar alone, two thirds of each were never seen. They begin a little above the glass, further than the blur reaches, and
+  while cards fold or one screen fades into the next above the highest of them. Beside a column it is still the whole screen: the glass goes all the way up there.
+- **What stands still over the map is drawn once** (`drawnOnce`): the bar, and the row of cards. Each map frame drew their icons, texts and
+  the album picture again. Now they are one ready picture each. With this and the glass above, a frame of the map costs the drawing
+  thread a sixth less, and the GPU takes 8 to 14 % less power. Not the column that scrolls: its picture would be made anew at each step of the finger.
+- **A card's size is read where it is laid out**, not where it is composed. While cards folded, each of their frames composed the shell again: 193 times a second, now 53.
+- **An icon is made smaller once per size** (`MadeOnce`), and those of the app list ahead of its first opening. It was once per place that shows it, on the main thread.
 - **A hosted app's map is a SurfaceView**, which can't be read back: its cards are tinted glass without
   the blur, and its template is padded so that its panels stay beside them.
 - **A launched app's screen ends where the cards and the bar begin**; the map in its margin,
