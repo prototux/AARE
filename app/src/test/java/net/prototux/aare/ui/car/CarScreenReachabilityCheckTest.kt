@@ -85,6 +85,11 @@ class CarScreenReachabilityCheckTest {
             "carClickable's own long-press variant (the rail's 'open beside').",
         ),
         Allowed(
+            "src/main/java/net/prototux/aare/ui/car/CarFocus.kt",
+            ".combinedClickable(presses, indication = null, enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)",
+            "carClickable's own variant with a long press and without its light: the bar's bare buttons have one of their own.",
+        ),
+        Allowed(
             "src/main/java/net/prototux/aare/ui/car/HomeScreen.kt",
             ".clickable(enabled = false) {}",
             "Not a control: swallows taps behind the confirmation card so they don't reach the home screen.",

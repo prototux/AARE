@@ -121,9 +121,8 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     val voice: @Composable () -> Unit = {
         val scheme = MaterialTheme.colorScheme
         val stop = state.voiceButtonIsStop
-        val (idle, onIdle) = buttonColors(solid = true, scheme.secondaryContainer, scheme.onSecondaryContainer)
-        // Where it is white already, the other way round while it listens.
-        val (on, onOn) = LocalCarTheme.current.buttons?.let { it.ink to it.fill } ?: (scheme.primary to scheme.onPrimary)
+        val (idle, onIdle) = buttonColors(solid = false, scheme.secondaryContainer, scheme.onSecondaryContainer)
+        val (on, onOn) = buttonColors(solid = true, scheme.primary, scheme.onPrimary)
         val pulse = rememberVoicePulse(if (state.listensInApp) Voice.LISTENS else Voice.QUIET)
         Box(Modifier.size(52.dp).voiceRings(pulse, if (stop) scheme.error else on, core = 1f).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> on; else -> idle })
             .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
@@ -134,7 +133,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     // The home button: the app grid, or the dashboard when already on it.
     val homeButton: @Composable () -> Unit = {
         val home = state.screen == CarScreen.Launcher
-        val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        val (bg, fg) = buttonColors(solid = false, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
         Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(bg)
             // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
             .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null) {

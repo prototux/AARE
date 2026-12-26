@@ -2285,10 +2285,12 @@ there are more.
     Alone they went 40 times a second by mistake: at 120 Hz three beats of the phone's screen are exactly the 25 ms that were taken for enough.
   - **Its buttons are its own** (`ButtonLook`): solid white with deep indigo letters
     (an accent has the deep tone of its mix), or bare, white on the colors. Solid is what stands by itself or is
-    chosen: play, the microphone, the app grid, the app that is open, a page's one action, the picked one of several;
+    chosen: play, the app that is open, a page's one action, the picked one of several;
     skipping, closing, folding and the choices not made are bare, so that a screen has few white shapes. Under an icon
-    it is a disc, under words a shape with 18 dp corners, though the cards have none. While it listens the microphone
-    is the other way round. Answering, hanging up and stopping stay green and red, and so does a color an app gave its
+    it is a disc, under words a shape with 18 dp corners, though the cards have none. On the bar a white disc is only what
+    is on: the microphone and the home button had one all the time, beside the open app's, and looked pressed. They are bare,
+    and the microphone gets its disc while it listens. Under a finger they have a fainter one (`pressLight`): the usual light of a press
+    could hardly be seen on these colors. Answering, hanging up and stopping stay green and red, and so does a color an app gave its
     button; the keys of a keyboard stay dark, as forty white ones would dazzle at night.
   - Their letters are small capitals of Roboto Mono (regular weight only, 72 kB, all its scripts; others fall back to
     the phone's font), and their icons are thin: Material Symbols of weight 300, by the name of the icon they stand in for
@@ -2322,7 +2324,7 @@ there are more.
   same glass its height was empty space around the buttons. They are a sixth smaller. What is saved goes to the map or the app above
   (`ROW_MOST`), not to the cards.
 - **The low bar stands 12 dp above the screen's end** (`LOW_BAR_FOOT`), on the same glass, which goes on to the edge. Right at it, its buttons looked cut off in the car.
-- **The low bar's apps fill it**: 52 dp of its 64 (44 of 56 where it is compact), as large as the voice button's disc beside them. They
+- **The low bar's apps fill it**: 52 dp of its 64 (44 of 56 where it is compact), as large as the voice button's disc while it listens. They
   had shrunk with the buttons to 40, and were the smallest things to aim for on the bar. The touch target is as wide as before.
 - **What the phone reports is larger along the bottom** (`StatusSize.LARGE`: battery, weather, Wi-Fi, signal, bell). A side rail,
   a strip on top and a narrow upright screen's bar have no room for that and keep the small ones. The apps give the space back by standing

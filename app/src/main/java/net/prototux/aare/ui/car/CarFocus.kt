@@ -116,11 +116,13 @@ fun Modifier.carClickable(
     card: Boolean = false,
     /** Told of the presses, for what moves with them ([springs]). */
     presses: MutableInteractionSource? = null,
-    /** False: a press leaves no light on it. For a button with far more room than there is to see of it, which moves with the [presses]. */
+    /** False: a press leaves no light on it. For a button with far more room than there is to see of it, which moves with the [presses] or has a light of its own. */
     lights: Boolean = true,
     onClick: (() -> Unit)?,
 ): Modifier = when {
     onClick == null -> this
+    !lights && onLongClick != null -> carFocusHighlight(shape, card)
+        .combinedClickable(presses, indication = null, enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
     !lights -> carFocusHighlight(shape, card).clickable(enabled = enabled, interactionSource = presses, indication = null, onClick = onClick)
     onLongClick != null -> carFocusHighlight(shape, card)
         .combinedClickable(enabled = enabled, onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, interactionSource = presses, onClick = onClick)

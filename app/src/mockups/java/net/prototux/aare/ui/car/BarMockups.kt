@@ -31,6 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import net.prototux.aare.Settings
 import net.prototux.aare.car.BatteryWarmUp
 import net.prototux.aare.car.CarData
 import net.prototux.aare.media.SongRating
@@ -50,12 +51,17 @@ class BarMockups {
     @Test fun battery() = shot(64)
     @Test fun low() = shot(9)
     @Test fun recents() = shot(100, charging = true, recent = true)
+    /** The microphone while it listens: a white disc, as the app that is open has, or red where it is what stops it. */
+    @Test fun listening() = shot(64) { listening = true; assistantStopStyle = Settings.ASSISTANT_STOP_RED_STOP }
+    @Test fun listeningStops() = shot(64) { listening = true; assistantStopStyle = Settings.ASSISTANT_STOP_VOICE_BUTTON }
     @Test fun compact() = shot(64, charging = true) { compactRail = true }
     @Test fun taskbar() = shot(64, charging = true, theme = "aare") { layout = CarLayout.TASKBAR }
     @Test fun day() = shot(64, charging = true, theme = "aare", night = false) { layout = CarLayout.TASKBAR }
     @Test fun wide() = wide { railBottom = true }
     @Test fun side() = wide { railBottom = false }
     @Test fun dock() = wide { layout = CarLayout.DOCK }
+    @Test fun dockFlow() = shot(64) { layout = CarLayout.DOCK }
+    @Test fun dockFlowListening() = shot(64) { layout = CarLayout.DOCK; listening = true; assistantStopStyle = Settings.ASSISTANT_STOP_RED_STOP }
 
     @Test fun carBattery() = electric(8f)
     @Test fun carBatteryWarming() = electric(8f, warming = true)

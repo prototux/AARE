@@ -26,8 +26,9 @@ import net.prototux.aare.R
  * softly rounded under words. The others are bare: an icon or words alone, on what is behind them. Both
  * are lettered in small monospaced capitals ([ButtonFont]) and drawn in thin lines ([thin]).
  *
- * Solid is what stands by itself or is chosen: play, the microphone, a page's one action, the picked one
- * of several. In other themes ([CarThemeSpec.buttons] null) every button keeps the colors it asks for.
+ * Solid is what stands by itself or is chosen: play, a page's one action, the picked one of several. On the bar
+ * it is only what is on: the app that is open, the microphone while it listens. In other themes
+ * ([CarThemeSpec.buttons] null) every button keeps the colors it asks for.
  */
 data class ButtonLook(val fill: Color, val ink: Color)
 

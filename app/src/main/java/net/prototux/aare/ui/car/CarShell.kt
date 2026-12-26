@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -498,7 +500,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val touch = d.touchTarget
     val iconSize = d.iconSize * scale
     val railSize = railSize(d, compact, low)
-    // A low bar's apps are nearly as high as it is, like the voice button's disc beside them.
+    // A low bar's apps are nearly as high as it is, like the voice button's disc while it listens.
     val foot = if (low) LOW_BAR_FOOT else 0.dp
     val logoSize = if (low) railSize - foot - 12.dp else 48.dp * scale
     val outerPadding = if (compact) 10.dp else 16.dp
@@ -520,9 +522,8 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val menu: @Composable () -> Unit = {
         // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
         val pick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null
-        val solid = LocalCarTheme.current.buttons != null
-        if (state.screen == CarScreen.Dashboard) RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), solid, touch, iconSize, onLongClick = pick) { actions.openLauncher() }
-        else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), solid, touch, iconSize, onLongClick = pick) { actions.goHome() }
+        if (state.screen == CarScreen.Dashboard) RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), false, touch, iconSize, onLongClick = pick) { actions.openLauncher() }
+        else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), false, touch, iconSize, onLongClick = pick) { actions.goHome() }
     }
     // A phone app on screen: the map and the cards come beside it, or leave it the whole screen.
     val hasSharing = state.secondaryAppId == null && state.app((state.screen as? CarScreen.App)?.appId)?.let(state::canShare) == true
@@ -646,6 +647,21 @@ private fun Modifier.railFill(color: Color, icon: Dp = 0.dp): Modifier =
 
 private const val RAIL_DISC = 0.86f
 
+/**
+ * Whether a button of the bar filled with [fill] is only an icon, in a theme that has such. The usual light of a press can
+ * hardly be seen on its colors, and is as wide as the button's whole room: it has its own ([pressLight]).
+ */
+@Composable
+private fun isBare(fill: Color): Boolean = LocalCarTheme.current.buttons != null && fill == Color.Transparent
+
+/** The disc a bare button has while a finger is on it, fainter than that of one that is on; it goes out when the finger is off. */
+@Composable
+private fun pressLight(presses: InteractionSource): Color {
+    val pressed by presses.collectIsPressedAsState()
+    val alpha by animateFloatAsState(if (pressed) 0.28f else 0f, tween(if (pressed) 40 else 320), label = "press light")
+    return (LocalCarTheme.current.buttons?.fill ?: Color.White).copy(alpha = alpha)
+}
+
 @Composable
 private fun RailButton(
     icon: ImageVector, label: String, selected: Boolean,
@@ -653,13 +669,14 @@ private fun RailButton(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val own = LocalCarTheme.current.buttons
-    val bg = if (selected) own?.fill ?: MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    val fg = if (selected) own?.ink ?: MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val scheme = MaterialTheme.colorScheme
+    val (bg, fg) = buttonColors(selected, if (selected) scheme.primaryContainer else Color.Transparent, if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
     val shape = railShape()
     val presses = remember { MutableInteractionSource() }
+    val bare = isBare(bg)
     Box(
-        Modifier.size(size).clip(shape).railFill(bg).carClickable(shape, onLongClick = onLongClick, presses = presses, onClick = onClick),
+        Modifier.size(size).clip(shape).railFill(if (bare) pressLight(presses) else bg)
+            .carClickable(shape, onLongClick = onLongClick, presses = presses, lights = !bare, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         ButtonIcon(icon, label, tint = fg, modifier = Modifier.springs(presses).size(iconSize))
@@ -702,25 +719,18 @@ internal fun MicButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     val theme = LocalCarTheme.current
-    val own = theme.buttons
-    val bg = when {
-        stop -> scheme.error
-        // White already: the other way round while it listens.
-        own != null -> if (listening) own.ink else own.fill
-        listening -> scheme.primary
-        theme.quietControls -> Color.Transparent
-        else -> scheme.surfaceContainerHigh
-    }
-    val fg = when {
-        stop -> scheme.onError
-        own != null -> if (listening) own.fill else own.ink
-        listening -> scheme.onPrimary
-        else -> scheme.primary
-    }
+    // Solid only while it listens: a white disc on the bar is what is on.
+    val (bg, fg) = if (stop) scheme.error to scheme.onError else buttonColors(
+        solid = listening,
+        fill = when { listening -> scheme.primary; theme.quietControls -> Color.Transparent; else -> scheme.surfaceContainerHigh },
+        ink = if (listening) scheme.onPrimary else scheme.primary,
+    )
     val presses = remember { MutableInteractionSource() }
+    val bare = isBare(bg)
     Box(
-        Modifier.size(size).voiceRings(rememberVoicePulse(if (rings) Voice.LISTENS else Voice.QUIET), if (stop) scheme.error else own?.fill ?: scheme.primary, core = RAIL_DISC)
-            .clip(theme.controlShape).railFill(bg).carClickable(theme.controlShape, presses = presses, onClick = onClick),
+        Modifier.size(size).voiceRings(rememberVoicePulse(if (rings) Voice.LISTENS else Voice.QUIET), if (stop) scheme.error else theme.buttons?.fill ?: scheme.primary, core = RAIL_DISC)
+            .clip(theme.controlShape).railFill(if (bare) pressLight(presses) else bg)
+            .carClickable(theme.controlShape, presses = presses, lights = !bare, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val drawn = Modifier.springs(presses).size(iconSize)
