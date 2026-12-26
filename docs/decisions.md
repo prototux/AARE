@@ -2762,6 +2762,8 @@ searches and sign-ins, replies, the media search, the app list and web pages. AA
   its keyboard is shown. The keys would type into nothing, so they go (`onStartInputView`), and a tap on the field brings them back.
 - **The home button leaves the app for good.** Laid out anew for the home screen, Waze asks for its keyboard once more, and a field typed in there is
   what makes the map go full screen: the driver was back at once. It takes a touch on the map now (`StandaloneMapCard`).
+- **The caret of AARE's own fields blinks and doesn't fade.** The fade had the whole screen drawn and sent 60 times a second for as long as the
+  keyboard was open, also when nobody touched it. Now Color flow comes to rest there too: 58 frames a second left alone before, 13 and fewer now.
 - **The languages are the phone's**, and those of its keyboards, changed with the globe key, which is there from two on
   (`KeyboardLanguages`, 27 layouts). The last one used is remembered. Letters with accents are behind a long press. A field for an address or a
   password begins with Latin letters, numbers and phone numbers have a pad. Japanese, Chinese and Korean are missing: they need a dictionary

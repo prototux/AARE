@@ -1,10 +1,5 @@
 package net.prototux.aare.host.templates
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -327,6 +322,8 @@ private fun HeldKey(modifier: Modifier, bg: Color, onPress: () -> Unit, content:
 
 private const val HOLD_MS = 450L
 private const val REPEAT_MS = 70L
+/** As long as Android's own caret is there, and gone. */
+private const val CARET_MS = 500L
 
 @Composable
 private fun KeyCap(
@@ -363,15 +360,12 @@ internal fun CarTextField(
 ) {
     val scheme = MaterialTheme.colorScheme
     val d = LocalCarDimens.current
-    // animate only while editing: the car display is a video stream, idle frames are free
-    val caretAlpha = if (editing) {
-        rememberInfiniteTransition(label = "caret").animateFloat(
-            initialValue = 1f,
-            targetValue = 0f,
-            animationSpec = infiniteRepeatable(tween(530), RepeatMode.Reverse),
-            label = "caret",
-        )
-    } else null
+    // It is there or not, and doesn't fade: the car's screen is a video, and a fade had all of it drawn and sent 60 times a second.
+    val caret = remember { mutableStateOf(true) }
+    LaunchedEffect(editing, value) {
+        caret.value = true
+        while (editing) { delay(CARET_MS); caret.value = !caret.value }
+    }
     val border = when {
         error -> scheme.error
         editing -> scheme.primary
@@ -403,7 +397,7 @@ internal fun CarTextField(
                     overflow = if (editing) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (editing) Box(Modifier.padding(start = 2.dp).width(3.dp).height(30.dp).graphicsLayer { alpha = caretAlpha?.value ?: 1f }.background(scheme.primary))
+                if (editing) Box(Modifier.padding(start = 2.dp).width(3.dp).height(30.dp).graphicsLayer { alpha = if (caret.value) 1f else 0f }.background(scheme.primary))
                 if (shown.isEmpty()) {
                     Text(hint, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                 }
