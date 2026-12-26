@@ -1,0 +1,4 @@
+# What Android compiles ahead of time of AARE's own code: all of it. The libraries (Compose) bring their own lists.
+# It counts from the first night on the charger after an update; with Shizuku AARE has it compiled at once (UpdatedReceiver).
+Lnet/prototux/aare/**;
+HSPLnet/prototux/aare/**;->**(**)**

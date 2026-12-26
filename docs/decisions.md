@@ -2797,3 +2797,16 @@ a whole picture first. Sound has forty blocks, over a second.
 
 A connection that fails notes how long ago the car last asked for a sign of life, and how long the longest answer took: whether the car
 went away or the phone was late.
+
+## Compiled right after an update
+
+Android compiles an app that comes from Google Play while it installs it. Others it compiles some night, idle and on the charger, and until
+then their code is interpreted, or compiled bit by bit while it runs. AARE is updated often, so the first drives after an update were the
+slowest. Measured with one and the same version: in 48 changes of the screen 21 frames took longer than 32 ms, compiled 5, and with the map standing
+still the CPU took a fifth less power.
+
+- **With Shizuku, AARE asks for it itself** as soon as it is updated (`UpdatedReceiver`): `cmd package compile -m speed`, 3.5 s and 30 MB on a
+  Pixel 9 Pro XL. `speed-profile`, Android's own choice, needs a list of what is used, and right after an update there is none: it says "Success" and compiles nothing.
+- **Then AARE's process ends**, once AARE isn't open and has nothing to do with a car. It goes on with the code it was started with, and would have stayed for days, as Android binds the
+  notification listener right after the update; Android starts it again for that within a second.
+- **Without Shizuku there is a list of AARE's own code** (`baseline-prof.txt`), for that first night: before, it had only the libraries' and what had been used by then.

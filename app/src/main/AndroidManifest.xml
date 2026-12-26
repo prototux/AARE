@@ -284,6 +284,14 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".service.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- "Trust" on the "New head unit" notification. -->
         <receiver
             android:name=".service.TrustReceiver"

@@ -51,6 +51,7 @@ class ShizukuSetupTest {
             ShizukuSetup.allowListener("net.prototux.aare/net.prototux.aare.notify.CarNotificationListener", 10))
         assertEquals(listOf("pm", "disable-user", "--user", "0", "com.google.android.projection.gearhead"), ShizukuSetup.disableAndroidAuto(0))
         assertEquals(listOf("pm", "enable", "--user", "0", "com.google.android.projection.gearhead"), ShizukuSetup.enableAndroidAuto(0))
+        assertEquals(listOf("cmd", "package", "compile", "-m", "speed", "-f", "net.prototux.aare"), ShizukuSetup.compile("net.prototux.aare"))
     }
 
     @Test
