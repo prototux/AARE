@@ -29,9 +29,13 @@ import net.prototux.aare.privileged.runFixed
 import net.prototux.aare.privileged.PrivilegedCommand
 import net.prototux.aare.privileged.HiddenApi
 import net.prototux.aare.BuildConfig
+import net.prototux.aare.video.CAR_FPS
+import net.prototux.aare.video.PhoneBeats
 import net.prototux.aare.video.createAppDisplay
 import net.prototux.aare.audio.SHELL_PACKAGE
 import net.prototux.aare.audio.ShellContext
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
@@ -60,6 +64,8 @@ class LaunchHostService : ILaunchHost.Stub {
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
     @Volatile private var edgeMargin = 0
+    /** Which [settleBeats] is the latest. */
+    private val settling = AtomicInteger()
     private val margins = EdgeMargins()
     private val moves = TaskMoves(::taskMoved, ::sendToPhone)
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
@@ -98,6 +104,7 @@ class LaunchHostService : ILaunchHost.Stub {
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
         val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height, dpi)
+        settleBeats(ctx, vd)
         keyboard(displayId, keyboardInCar)
         holdAwake(ctx, displayId)
         if (keepDisplayAwake) wakePhoneWithDisplay(ctx, displayId)
@@ -119,6 +126,7 @@ class LaunchHostService : ILaunchHost.Stub {
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
         val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height, dpi)
+        settleBeats(ctx, vd)
         keyboard(displayId, keyboardInCar)
         holdAwake(ctx, displayId)
         if (!launchAssistant(ctx, packageName, displayId)) {
@@ -141,6 +149,7 @@ class LaunchHostService : ILaunchHost.Stub {
         val same = width == this.width && height == this.height && dpi == this.dpi
         runCatching { vd.resize(width, if (same) height - NUDGE_PX else height, dpi) }
         runCatching { vd.surface = surface }
+        callerContext()?.let { settleBeats(it, vd) }
         this.width = width
         this.height = height
         this.dpi = dpi
@@ -421,16 +430,52 @@ class LaunchHostService : ILaunchHost.Stub {
      */
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, closeApps: Boolean): VirtualDisplay? {
         val dm = displayManager(ctx) ?: return null
+        val fps = appFps(dm)
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
         for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
             val all = if (closeApps) flags or FLAG_DESTROY_CONTENT_ON_REMOVAL else flags
-            val vd = runCatching { dm.createAppDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, all) }
+            val vd = runCatching { dm.createAppDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, all, fps) }
                 .onFailure { Log.w(TAG, "createVirtualDisplay(flags=$flags) failed: ${it.message}") }
                 .getOrNull()
             if (vd != null) return vd
         }
         return null
+    }
+
+    /**
+     * The rate of an app's display: the car's. For a phone that can't put its beats right ([PhoneBeats], before Android 16)
+     * its fastest: then Android holds back no app that asks for its display's rate.
+     */
+    private fun appFps(dm: DisplayManager): Float =
+        if (displayPower != null) CAR_FPS.toFloat()
+        else dm.getDisplay(Display.DEFAULT_DISPLAY)?.supportedModes?.maxOf { it.refreshRate } ?: CAR_FPS.toFloat()
+
+    /** Has the phone use real beats for the app on [vd], which is new or has a new surface ([PhoneBeats]). */
+    private fun settleBeats(ctx: Context, vd: VirtualDisplay) {
+        val phone = displayManager(ctx)?.getDisplay(Display.DEFAULT_DISPLAY) ?: return
+        val request = displayPower ?: return
+        val number = settling.incrementAndGet()
+        thread(name = "AARE-beats", isDaemon = true) {
+            runCatching {
+                val id = vd.display.displayId
+                PhoneBeats({ phone.state }, { PrivilegedCommand.DrawSignals.run().takeIf(PrivilegedCommand.DrawSignals::succeeded)?.output }, { request(id, it) })
+                    .settle { settling.get() == number && display === vd }
+            }.onSuccess { if (it != PhoneBeats.Beats.REAL) Log.i(TAG, "the phone's screen is off, and its beats were made up: $it") }
+                .onFailure { Log.w(TAG, "could not see to the phone's beats", it) }
+        }
+    }
+
+    /** Gives a display a state, or with [Display.STATE_UNKNOWN] the one it should have (`cmd display power-reset`). Null before Android 16. */
+    @get:SuppressLint("PrivateApi")
+    private val displayPower: ((id: Int, state: Int) -> Boolean)? by lazy {
+        runCatching {
+            val global = Class.forName("android.hardware.display.DisplayManagerGlobal")
+            val int = Int::class.javaPrimitiveType
+            val method = global.getMethod("requestDisplayPower", int, int)
+            val instance = global.getMethod("getInstance").invoke(null)
+            return@runCatching { id: Int, state: Int -> method.invoke(instance, id, state) == true }
+        }.onFailure { Log.i(TAG, "displays can't be told to doze here: ${it.message}") }.getOrNull()
     }
 
     override fun setLocationEnabled(on: Boolean): Boolean {
@@ -635,7 +680,7 @@ class LaunchHostService : ILaunchHost.Stub {
             HiddenApi.exempt(
                 "Landroid/app/ActivityThread;", "Landroid/app/ActivityManager;", "Landroid/app/IActivityManager", "Landroid/app/IApplicationThread;",
                 "Landroid/app/ProfilerInfo;", "Landroid/hardware/input/InputManager;", "Landroid/hardware/input/InputManagerGlobal;",
-                "Landroid/hardware/display/DisplayManager;", "Landroid/os/PowerManager;",
+                "Landroid/hardware/display/DisplayManager;", "Landroid/hardware/display/DisplayManagerGlobal;", "Landroid/os/PowerManager;",
                 "Landroid/view/MotionEvent;", "Landroid/view/KeyEvent;",
                 "Landroid/os/ServiceManager;", "Landroid/view/IWindowManager", "Landroid/app/ActivityTaskManager", "Landroid/app/IActivityTaskManager", "Landroid/app/TaskInfo;", "Landroid/app/ITaskStackListener",
             )

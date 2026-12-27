@@ -26,10 +26,12 @@ internal const val ENCODER_MAX_FPS = CAR_FPS * 1.1f
  *
  * Not for the car's screen itself: of a slower display the system takes only what comes on that one's own
  * beats, and a frame drawn between them is lost if none follows. There the UI keeps to the rate by itself ([CarFrameClock]).
+ *
+ * [fps] is another rate only for a phone whose beats can't be put right ([PhoneBeats]).
  */
-internal fun DisplayManager.createAppDisplay(name: String, width: Int, height: Int, densityDpi: Int, surface: Surface?, flags: Int): VirtualDisplay? {
+internal fun DisplayManager.createAppDisplay(name: String, width: Int, height: Int, densityDpi: Int, surface: Surface?, flags: Int, fps: Float = CAR_FPS.toFloat()): VirtualDisplay? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val config = VirtualDisplayConfig.Builder(name, width, height, densityDpi).setFlags(flags).setRequestedRefreshRate(CAR_FPS.toFloat())
+        val config = VirtualDisplayConfig.Builder(name, width, height, densityDpi).setFlags(flags).setRequestedRefreshRate(fps)
         if (surface != null) config.setSurface(surface)
         runCatching { createVirtualDisplay(config.build()) }.getOrNull()?.let { return it }
     }

@@ -2852,3 +2852,22 @@ still the CPU took a fifth less power.
 - **Then AARE's process ends**, once AARE isn't open and has nothing to do with a car. It goes on with the code it was started with, and would have stayed for days, as Android binds the
   notification listener right after the update; Android starts it again for that within a second.
 - **Without Shizuku there is a list of AARE's own code** (`baseline-prof.txt`), for that first night: before, it had only the libraries' and what had been used by then.
+
+## Apps keep their beat while the phone's screen is off
+
+Waze's search sheet stood still for up to a second under the finger in an F-150 Lightning, then jumped after it, while AARE's glass and its
+moving colors went on. On the full screen it followed the finger. The colors were the suspects, and had nothing to do with it: AARE took 4.5 ms for a frame.
+
+- **Waze got no signal to draw.** All touches reached it, and waited there: 79 movements in one go. Android gives the signal by the beats of the
+  phone's screen. While that is off, it makes them up whenever an app's display is new or gets another surface, which is at the start and at each change between home and the full
+  screen: one every 16 ms ("Enabling synthetic vsync" in the system's log). Waze asks for its display's 60 Hz, so it is let through on every
+  second beat of a 120 Hz screen (every fourth in the mode that counts 240), and the made up ones miss those until they have drifted far enough. On the full screen Waze's request
+  names a mode that its resized display no longer has, so nothing held it back there. In the log of the drive every slow drag was in such a time, and every smooth one was not.
+- **The app's display dozes for a millisecond** (`PhoneBeats`, `requestDisplayPower`, Android 16 and later): a display that is turned on brings the real beats back. The helper
+  looks 0.1, 0.3 and 1 s after each new surface, 30 ms each, and only while the phone's screen is off. Turned off instead, the display paused and resumed
+  the app, and a video would have stopped. Waking the phone's screen does it too, and so does a doze of it, but the first is seen and the second held up the car's picture for 0.3 s.
+- **Where that can't be asked for, the display has the phone's fastest rate** (`appFps`). Nothing stands still then, but with made up beats the app and AARE draw at the same moment, and one picture in six is
+  lost: 47 frames a second instead of 58. It isn't the rule, as with real beats the app then draws 120 a second for a car that shows 60.
+
+Measured on a Pixel 9 Pro XL, its screen off, with three drags of the sheet up and down after a visit to the full screen, and with the touches of the drive played back (`replay:` in the
+desktop head unit): before, 8 jumps of 60 pixels or more, after standstills of up to 0.8 s, and AARE showed 50 pictures a second; now none, and 60.

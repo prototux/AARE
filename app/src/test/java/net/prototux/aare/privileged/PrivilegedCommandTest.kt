@@ -15,6 +15,7 @@ class PrivilegedCommandTest {
 
     @Test fun wakeup() {
         assertEquals(listOf("/system/bin/cmd", "power", "wakeup"), PrivilegedCommand.Wakeup.argv)
+        assertEquals(listOf("dumpsys", "SurfaceFlinger", "--events"), PrivilegedCommand.DrawSignals.argv)
     }
 
     @Test fun locationBridge() {
@@ -48,7 +49,7 @@ class PrivilegedCommandTest {
     }
 
     @Test fun everyCommandHasATimeout() {
-        val all = listOf(PrivilegedCommand.LocationEnabled(true), PrivilegedCommand.Wakeup, PrivilegedCommand.StartLocationBridge("a.b"),
+        val all = listOf(PrivilegedCommand.LocationEnabled(true), PrivilegedCommand.Wakeup, PrivilegedCommand.DrawSignals, PrivilegedCommand.StartLocationBridge("a.b"),
             PrivilegedCommand.ActiveVoiceService, PrivilegedCommand.ShowVoiceSession, PrivilegedCommand.HideVoiceSession,
             PrivilegedCommand.VoiceCommand("a.b"))
         for (c in all) assertTrue(c.argv.toString(), c.timeoutMs in 1..15_000)

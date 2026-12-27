@@ -23,6 +23,9 @@ sealed class PrivilegedCommand(
     /** Wakes the phone's screen, which keeps a virtual display active. Answers at once. */
     data object Wakeup : PrivilegedCommand(listOf("/system/bin/cmd", "power", "wakeup"), 5_000)
 
+    /** Reads what gives apps the signal to draw: see [net.prototux.aare.video.PhoneBeats]. */
+    data object DrawSignals : PrivilegedCommand(listOf("dumpsys", "SurfaceFlinger", "--events"), 2_000)
+
     /**
      * Starts AARE's location bridge ([BRIDGE_CLASS] in [appPackage]): a foreground service started
      * by the shell or root gets the while-in-use location a start from the background doesn't.
