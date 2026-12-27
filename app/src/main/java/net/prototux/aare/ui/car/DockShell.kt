@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +52,7 @@ import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.appIconFilter
 
 /**
- * The dock layout, like CarPlay's: a dock on the driver's side with the time, three apps, voice and
+ * The dock layout, like CarPlay's: a dock on the driver's side with the time, the chosen apps, voice and
  * the home button; a home screen of app icons in pages; the dashboard. The theme gives the colours
  * and shapes; the dock and the home screen stay in night colours, as CarPlay's do.
  */
@@ -111,6 +113,8 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     val nav = state.app(state.activeNavAppId) ?: state.apps.firstOrNull { it.isNavigation }
     val media = state.app(state.activeMediaAppId) ?: state.apps.firstOrNull { it.kind == CarAppKind.MEDIA }
     val phone = state.apps.firstOrNull { it.kind == CarAppKind.PHONE }
+    // The apps chosen on the phone, as in the taskbar. None chosen: navigation, music and phone.
+    val apps = resolveRailApps(state.railApps, state.apps, LocalContext.current.packageName).ifEmpty { listOfNotNull(nav, media, phone) }
     val voice: @Composable () -> Unit = {
         val scheme = MaterialTheme.colorScheme
         val stop = state.voiceButtonIsStop
@@ -139,11 +143,12 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { if (state.chrome.clock) Clock(); PhoneStatusIcons(state.chrome) }
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
+            // Weighted like the side dock's: many apps scroll, and voice and home keep their size.
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    apps.forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
+                }
             }
-            Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { voice(); homeButton() }
         }
         return@CarTheme
@@ -162,7 +167,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
+                apps.forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
             }
         }
         voice()
