@@ -96,12 +96,15 @@ object MediaHooks {
         return true
     }
 
-    /** Map AARE's uid to Android Auto's package for the app's uid→package lookups. */
+    /**
+     * Map AARE's uid to Android Auto's package for the app's uid→package lookups. AARE's own package
+     * stays listed, or the checks that compare it with the uid would refuse AARE.
+     */
     private fun hookUidToPackage(xposed: XposedInterface, cl: ClassLoader, uid: Int): Boolean {
         val pm = runCatching { cl.loadClass("android.app.ApplicationPackageManager") }.getOrNull() ?: return false
         val packagesForUid = runCatching { pm.getMethod("getPackagesForUid", Int::class.javaPrimitiveType) }.getOrNull()?.let { m ->
             xposed.hook(m).intercept { chain ->
-                if (chain.getArg(0) == uid) arrayOf(GEARHEAD) else chain.proceed()
+                if (chain.getArg(0) == uid) arrayOf(GEARHEAD, ModuleMain.AARE_PACKAGE) else chain.proceed()
             }
         }
         val nameForUid = runCatching { pm.getMethod("getNameForUid", Int::class.javaPrimitiveType) }.getOrNull()?.let { m ->

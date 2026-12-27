@@ -37,15 +37,20 @@ object AppProcessHooks {
     /**
      * `HostValidator.isValidHost(HostInfo)` → true when the host is AARE, so a Car App Library app
      * accepts AARE despite its non-Google signing certificate. (Waze's rejection is exactly this.)
+     * Some builds rename the class (Spotify), but `CarAppBinder.getHostValidator()` still returns it.
      */
     private fun hookHostValidator(xposed: XposedInterface, cl: ClassLoader): Boolean {
-        val hostValidator = runCatching { cl.loadClass("androidx.car.app.validation.HostValidator") }.getOrNull() ?: return false
-        val hostInfo = runCatching { cl.loadClass("androidx.car.app.HostInfo") }.getOrNull() ?: return false
-        val method = runCatching { hostValidator.getDeclaredMethod("isValidHost", hostInfo) }.getOrNull() ?: return false
-        xposed.hook(method).intercept { chain ->
-            if (hostPackage(chain.getArg(0)) == ModuleMain.AARE_PACKAGE) true else chain.proceed()
+        val uid = aareUid
+        if (uid < 0) return false
+        val validator = runCatching { cl.loadClass("androidx.car.app.validation.HostValidator") }
+            .recoverCatching { cl.loadClass("androidx.car.app.CarAppBinder").getDeclaredMethod("getHostValidator").returnType }
+            .getOrNull() ?: return false
+        // Method names can be renamed too. Only the host checks take one argument and return a boolean.
+        val checks = validator.declaredMethods.filter { it.returnType == Boolean::class.javaPrimitiveType && it.parameterCount == 1 }
+        checks.forEach { check ->
+            xposed.hook(check).intercept { chain -> if (hasUid(chain.getArg(0), uid)) true else chain.proceed() }
         }
-        return true
+        return checks.isNotEmpty()
     }
 
     /**
@@ -71,10 +76,12 @@ object AppProcessHooks {
         return true
     }
 
-    /** The package name a `HostInfo` holds, read from its backing field (its getter is what we hook). */
-    private fun hostPackage(hostInfo: Any?): String? = runCatching {
-        hostInfo?.javaClass?.getDeclaredField("mPackageName")?.apply { isAccessible = true }?.get(hostInfo) as? String
-    }.getOrNull()
+    /** Whether a `HostInfo` holds [uid]. Its only int is the uid, whatever the field is called. */
+    private fun hasUid(hostInfo: Any?, uid: Int): Boolean = runCatching {
+        val field = hostInfo!!.javaClass.declaredFields.single { it.type == Int::class.javaPrimitiveType }
+        field.isAccessible = true
+        field.getInt(hostInfo) == uid
+    }.getOrDefault(false)
 
     /** AARE's app uid, resolved once from this (client-app) process's package manager; -1 if absent. */
     private val aareUid: Int by lazy {
