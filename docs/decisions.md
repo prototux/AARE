@@ -2351,6 +2351,12 @@ for the knob's focus to land on, so a car driven by a knob could not use them. O
 - Not driven in a car yet: built against the head unit's input reports, not tried on a car whose
   knob tilts.
 
+## Play with no player running
+
+Play, on the card or the wheel, went to the player that is loaded, or else to the one whose page was opened. At the start of a drive there is neither: Android had ended YouTube Music's
+process an hour before, and the press did nothing until the app was opened. Now it starts the app the card names (`DefaultMediaHub.start`), which takes one or two seconds. AARE's
+connection to the app's media service is what lets it play from the background.
+
 ## Media: one app plays at a time; talking apps and the car's mic pause it only if chosen
 
 Three rules for what the phone plays while connected (`othersToPause` and `talkOver` in

@@ -714,6 +714,8 @@ class CarRuntime(
                 onPhoneGuidance?.invoke(shown)
             }
         }
+        // Play on a card with nothing loaded starts the app the card names.
+        media.startWith = { ui.app(ui.activeMediaAppId)?.let { app -> media.apps.value.firstOrNull { it.packageName == app.packageName } } }
         scope.launch {
             media.queue.collect { q ->
                 ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current, it.art, it.artUri, it.artData, it.owner) }

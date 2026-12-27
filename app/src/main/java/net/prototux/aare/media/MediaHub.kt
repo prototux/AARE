@@ -100,7 +100,13 @@ interface MediaHub {
      */
     suspend fun awaitConnection(timeoutMs: Long): Boolean = false
 
+    /** Plays or pauses. With nothing loaded in any player, [startWith]'s app starts, and goes on with what it last played. */
     fun playPause()
+
+    /** The app that play starts when nothing is loaded: the one the host's media card names. */
+    var startWith: () -> MediaApp?
+        get() = { null }
+        set(_) {}
     fun next()
     fun previous()
     fun pause()
