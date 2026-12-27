@@ -1130,6 +1130,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var accent by remember { mutableStateOf(settings.carAccent) }
     var onePane by remember { mutableStateOf(settings.onePane) }
     var colorsToMusic by remember { mutableStateOf(settings.colorsToMusic) }
+    var hideMinimizeButton by remember { mutableStateOf(settings.hideMinimizeButton) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var chrome by remember { mutableStateOf(settings.carChrome) }
     var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
@@ -1213,6 +1214,9 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }
             Toggle(stringResource(R.string.setup_toggle_split_screen_title), stringResource(R.string.setup_toggle_split_screen_subtitle), splitScreen) {
                 splitScreen = it; settings.splitScreen = it
+            }
+            if (CarLayout.byId(layoutId).floats) Toggle(stringResource(R.string.minimize_button_hide), stringResource(R.string.minimize_button_hide_subtitle), hideMinimizeButton) {
+                hideMinimizeButton = it; settings.hideMinimizeButton = it
             }
             if (CarLayout.byId(layoutId).floats) Toggle(stringResource(R.string.apps_share_screen_title), stringResource(R.string.apps_share_screen_subtitle), shareScreen) {
                 shareScreen = it; settings.appsShareScreen = it

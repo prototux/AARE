@@ -62,6 +62,7 @@ object SettingsBackup {
         "dashboard_minimized" to Type.STRING,
         "dashboard_minimized_before" to Type.STRING,
         "minimize_button" to Type.STRING,
+        "hide_minimize_button" to Type.BOOLEAN,
         "apps_share_screen" to Type.BOOLEAN,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)

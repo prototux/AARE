@@ -265,6 +265,8 @@ class CarUiState {
     /** Those that were before that last changed: with all of them minimized, what to go back to. */
     var minimizedBefore by mutableStateOf<Set<String>>(emptySet())
     var minimizeButton by mutableStateOf(MinimizeButton.DEFAULT)
+    /** It fades away until a card is minimized or opened (a setting). */
+    var hideMinimizeButton by mutableStateOf(false)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
     /** The layouts made in the layout editor, per head unit (a setting). */

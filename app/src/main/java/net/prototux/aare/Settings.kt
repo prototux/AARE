@@ -382,6 +382,11 @@ class Settings(context: Context) {
         get() = MinimizeButton.byId(prefs.getString("minimize_button", null)).id
         set(v) = prefs.edit { putString("minimize_button", v) }
 
+    /** That button is only to be seen for a moment after a card was minimized or opened; it works all the time. */
+    var hideMinimizeButton: Boolean
+        get() = prefs.getBoolean("hide_minimize_button", false)
+        set(v) = prefs.edit { putBoolean("hide_minimize_button", v) }
+
     /** The map keeps the big space on the dashboard wherever it is in the order. */
     var dashboardMapBig: Boolean
         get() = prefs.getBoolean("dashboard_map_big", false)

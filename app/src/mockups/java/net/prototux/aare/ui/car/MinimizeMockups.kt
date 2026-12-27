@@ -78,10 +78,11 @@ class MinimizeMockups {
     @Test fun taskbar() = shot(layout = CarLayout.TASKBAR, cards = listOf(DashCard.MAP, DashCard.WEATHER, DashCard.MEDIA))
     @Test fun taskbarGradient() = shot(layout = CarLayout.TASKBAR, theme = "clear_gradient", cards = listOf(DashCard.MAP, DashCard.WEATHER, DashCard.MEDIA))
 
-    /** Themes that are no glass: plain cards on their own background. */
+    /** Themes that are no glass: plain cards, on the map. */
     @Test fun plainAare() = shot(theme = "aare", night = false, layout = CarLayout.FLOATING_ROW, minimized = setOf("weather"))
     @Test fun plainAuto() = shot(theme = "android_auto", layout = CarLayout.FLOATING_ROW, minimized = setOf("weather"))
     @Test fun plainCarplay() = shot(theme = "carplay", night = false, layout = CarLayout.FLOATING_ROW, minimized = setOf("weather"))
+    @Test fun plainDarkBar() = shot(theme = "carplay", night = false, layout = CarLayout.FLOATING_ROW, minimized = setOf("weather"), darkBar = true)
     @Test fun plainYou() = shot(theme = "material_you", night = false, minimized = setOf("weather"))
     @Test fun plainFrosted() = shot(theme = "frosted_glass", night = false, minimized = setOf("weather"))
     @Test fun plainDark() = shot(theme = "dark_glass", minimized = setOf("weather"))
@@ -90,13 +91,14 @@ class MinimizeMockups {
     @Test fun twoCards() = shot(cards = listOf(DashCard.WEATHER, DashCard.MEDIA))
 
     private fun shot(button: MinimizeButton = MinimizeButton.CORNER, minimized: Set<String> = emptySet(), layout: CarLayout = CarLayout.FLOATING,
-        theme: String = "clear_frost", accent: String? = null, night: Boolean = true, onePane: Boolean? = null, cards: List<DashItem>? = null) {
+        theme: String = "clear_frost", accent: String? = null, night: Boolean = true, onePane: Boolean? = null, cards: List<DashItem>? = null, darkBar: Boolean = false) {
         val state = state().apply {
             this.night = night
             this.theme = CarThemes.byId(theme).withAccent(CarAccents.byId(accent)).withOnePane(onePane)
             if (cards != null) dashboardCards = cards
             this.layout = layout
             minimizeButton = button
+            this.darkBar = darkBar
             minimizedCards = minimized
         }
         paparazzi.snapshot {

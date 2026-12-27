@@ -2219,8 +2219,10 @@ there are more.
 
 - **Only the clear styles are glass there** (`CarThemeSpec.glassy`). At first every theme was: its cards let the blurred map through, and
   in the gaps between them there was that blur alone, a smear around cards that have an edge of their own. In the other themes the
-  cards are plain now, on the theme's own background, a gap from where a launched map ends, as on their other layouts. A hosted
-  app's map, which does go on under the cards, is sharp in the gaps. What follows on the blur is about the clear styles.
+  cards are plain now and lie on the map, which is sharp in the gaps and around them. (For a while a launched map ended a gap before them, on
+  the theme's own background: then the cards were beside the map, not on it.) What follows on the blur is about the clear styles.
+- **A dark bar by day has a dark card** (`RailColors`): the "Dark bar" setting gave only what is on the bar the night's colors, and the card
+  under it stayed white: white icons on white. Under the clear styles it is still what is on the bar alone, as their glass is one with the cards'.
 - **The blur is real for what Compose draws**, a launched app's TextureView included: the map is drawn
   into a layer, and a quarter-size picture of that is blurred once for all the panes, which each draw
   their part of it enlarged (`Glass`). Each pane blurring the map at full size, as it first was, took
@@ -2244,6 +2246,13 @@ there are more.
   stayed under the bar and, on a route, the car itself under a card. Its buttons also ran out of
   room beside the column and lay on top of each other. Across the whole screen, half of its margin
   at the bottom stays in sight, so that they don't touch the glass.
+  - Tried once more for the plain cards, on Waze 5.30, one kind of margin at a time. On a screen wider than high the search box ends 24 dp above
+    the lower edge, whatever it is told; on an upright one at a fresh start it counts the lower margin twice, and nothing heeds the one on the
+    right. A margin that changes together with the display's size gets lost: Waze keeps the old one until the next change. On a route
+    it draws a blank dark bar in the lower margin. So the screen ends there as under glass, 8 dp under the cards' edge.
+  - **What is seen of the map between and around plain cards is made of its last pixels** (`goesOn`): the outermost 4 dp, mirrored and drawn out,
+    so that a road goes straight on under them. In the strips above and below the bar and at the far edge of the screen it is the last
+    8 dp nearly as they are: there Waze's list ends, and text drawn out like that was a row of thin lines.
 - **Text on glass has to be readable over any map**: it is checked at 4.5:1 over white, black, grays and
   the pure colors (`GlassThemeTest`).
 - **The clear themes' glass is clear** (`ClearGlass`): a tint that keeps text readable over a white map hides
@@ -2412,6 +2421,9 @@ there are more.
   - **Only the clear styles have these lines** (`MinimizeButton.on`). The cards of any other theme have an edge of their own, and one more line in
     the gap between them looked like a mistake. With the handle chosen they have the usual arrow in the corner, and the setting doesn't
     offer it. There is no line for all of them either: a swipe does it, and the map gets the line's room above a row.
+  - **The arrows and lines can hide** (`Settings.hideMinimizeButton`, off at first). They show for three seconds after a card was minimized or
+    opened, by whatever means, and fade out (`minimizeButtonsSeen`). Only their drawing goes: their room stays, so that nothing on the card
+    moves, and so does what a finger does there. While the car's knob is in use they stay: it has to be seen what it is on.
   - **Along the cards a swipe scrolls** when there are more than fit, and comes to rest with a whole card first.
     When all are in sight there is nothing to scroll to: it opens the next one, and two stay open where they have the room
     (`passedOn`, `fitsTwo`). It used to fold the open one for it, so that by swiping there was never more than one.

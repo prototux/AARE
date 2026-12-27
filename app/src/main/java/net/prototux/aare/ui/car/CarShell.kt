@@ -418,16 +418,19 @@ internal fun Modifier.onTouched(onTouch: () -> Unit): Modifier = pointerInput(Un
  * middle (navigation, media, phone, settings), the clock and the phone's status at the far end.
  */
 @Composable
-internal fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
-    // The "dark bar" setting: night colors for the rail even when the rest is in day colors. A theme as dark by
-    // day has them: its own backdrop again would only be a band across the glass, or the page, it goes on from.
+internal fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) = RailColors(state) { dark ->
+    // carBackdrop: a glass theme's rail is transparent, over its night backdrop here, not the day one.
+    if (dark) Box(Modifier.carBackdrop()) { RailContent(state, actions, horizontal, area) } else RailContent(state, actions, horizontal, area)
+}
+
+/**
+ * The "dark bar" setting: night colors ([content] is told) for the rail even when the rest is in day colors. A theme as dark by
+ * day has them: its own backdrop again would only be a band across the glass, or the page, it goes on from.
+ */
+@Composable
+internal fun RailColors(state: CarUiState, content: @Composable (dark: Boolean) -> Unit) {
     val theme = LocalCarTheme.current
-    if (state.darkBar && !state.night && theme.day != theme.night) {
-        // carBackdrop: a glass theme's rail is transparent, over its night backdrop here, not the day one.
-        CarTheme(night = true) { Box(Modifier.carBackdrop()) { RailContent(state, actions, horizontal, area) } }
-    } else {
-        RailContent(state, actions, horizontal, area)
-    }
+    if (state.darkBar && !state.night && theme.day != theme.night) CarTheme(night = true) { content(true) } else content(false)
 }
 
 /**
@@ -475,7 +478,7 @@ internal fun sideRailFit(height: Dp) = SideRailFit(
 )
 
 @Composable
-private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
+internal fun RailContent(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
     val d = LocalCarDimens.current
     val nav = state.app(state.activeNavAppId)
     val media = state.app(state.activeMediaAppId)

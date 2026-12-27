@@ -87,6 +87,7 @@ internal fun CarSettingsScreen(
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
     var minimizeButton by remember { mutableStateOf(settings.minimizeButton) }
+    var hideMinimizeButton by remember { mutableStateOf(settings.hideMinimizeButton) }
     var shareScreen by remember { mutableStateOf(settings.appsShareScreen) }
     var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
     var rotate by remember { mutableStateOf(settings.dashboardRotateSeconds) }
@@ -168,6 +169,7 @@ internal fun CarSettingsScreen(
                 minimizeButton = it; settings.minimizeButton = it
             }
         }
+        if (CarLayout.byId(layoutId).floats) item { SwitchRow(stringResource(R.string.minimize_button_hide), hideMinimizeButton) { hideMinimizeButton = it; settings.hideMinimizeButton = it } }
         if (CarLayout.byId(layoutId).floats) item { SwitchRow(stringResource(R.string.apps_share_screen_title), shareScreen) { shareScreen = it; settings.appsShareScreen = it } }
         item { SwitchRow(stringResource(R.string.dash_map_big_title), mapBig) { mapBig = it; settings.dashboardMapBig = it } }
         item { SwitchRow(stringResource(R.string.dash_take_turns_title), takeTurns) { takeTurns = it; settings.dashboardTakeTurns = it } }

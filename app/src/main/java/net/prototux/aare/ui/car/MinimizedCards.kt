@@ -3,6 +3,7 @@ package net.prototux.aare.ui.car
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -40,12 +41,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +74,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.prototux.aare.R
 import net.prototux.aare.car.labelAgenda
@@ -122,6 +128,40 @@ internal val LocalCardControl = staticCompositionLocalOf<CardControl?> { null }
 @Composable
 internal fun cornerRoom(): Dp = if (LocalCardControl.current?.button == MinimizeButton.CORNER) 26.dp else 0.dp
 
+/** How much there is to see of what the cards are minimized with, all of it at 1 ([minimizeButtonsSeen]). Null: it is always there. */
+internal val LocalMinimizeButtonsSeen = staticCompositionLocalOf<State<Float>?> { null }
+
+/** How long they stay after a card was minimized or opened: to do the same with the next one, or take it back. */
+private const val BUTTONS_STAY_MS = 3000L
+
+/**
+ * For [LocalMinimizeButtonsSeen]: with the setting they are away until a card changes ([CarUiState.minimizedCards]), by
+ * whatever means, and then for a moment. Only the drawing goes: their room, and what a finger does there, is as before, so
+ * nothing moves. A car's knob needs to see where it is going: with it they stay.
+ */
+@Composable
+internal fun minimizeButtonsSeen(state: CarUiState): State<Float>? {
+    if (!state.hideMinimizeButton) return null
+    val seen = remember { Animatable(0f) }
+    LaunchedEffect(state) {
+        var last = state.minimizedCards
+        snapshotFlow { state.minimizedCards to CarFocusVisibility.keyInput }.collectLatest { (cards, knob) ->
+            val changed = cards != last
+            last = cards
+            if (!changed && !knob && seen.value == 0f) return@collectLatest
+            seen.animateTo(1f, tween(160))
+            if (knob) return@collectLatest
+            delay(BUTTONS_STAY_MS)
+            seen.animateTo(0f, tween(700))
+        }
+    }
+    return seen.asState()
+}
+
+/** What is drawn of such a button. */
+@Composable
+private fun Modifier.asSeen(): Modifier = LocalMinimizeButtonsSeen.current?.let { seen -> graphicsLayer { alpha = seen.value } } ?: this
+
 /** Where [Arrow] points, as degrees from down. */
 private const val DOWN = 0f
 private const val LEFT = 90f
@@ -130,7 +170,7 @@ private const val RIGHT = 270f
 
 @Composable
 private fun Arrow(to: Float, modifier: Modifier = Modifier) =
-    ButtonIcon(Icons.Rounded.ExpandMore, null, MaterialTheme.colorScheme.onSurfaceVariant, modifier.size(26.dp).rotate(to))
+    ButtonIcon(Icons.Rounded.ExpandMore, null, MaterialTheme.colorScheme.onSurfaceVariant, modifier.asSeen().size(26.dp).rotate(to))
 
 /**
  * The button behind something much smaller, which is what gives under the finger ([springs] with the same
@@ -142,7 +182,7 @@ private fun Modifier.wideButton(presses: MutableInteractionSource, label: String
 
 /** Of a card by itself, open or minimized, in the same place: on top. */
 @Composable
-private fun BoxScope.Handle(modifier: Modifier = Modifier) = Line(upright = false, Modifier.align(Alignment.TopCenter).padding(top = 7.dp).then(modifier))
+private fun BoxScope.Handle(modifier: Modifier = Modifier) = Line(upright = false, Modifier.align(Alignment.TopCenter).padding(top = 7.dp).asSeen().then(modifier))
 
 /** The line itself. [apart]: it lies in the gap between two cards, on the map, and has a dark edge there to be seen on a light one. */
 @Composable
@@ -199,7 +239,7 @@ internal fun BoxScope.LineBetween(row: Boolean, ids: List<String>, at: Int, smal
     val label = pressed?.let { "${cardName(it.id)}: ${stringResource(if (it.small) R.string.card_minimize else R.string.card_expand)}" }
     val slid = place.size(room).then(if (slides) Modifier.passesOn(row, enabled = true) { back -> pushed(ids, at, small, on = back)?.let(onFold) } else Modifier)
     Box(if (label == null) slid else slid.wideButton(presses, label) { onFold(pressed) }, contentAlignment = Alignment.Center) {
-        Line(upright = row, Modifier.springs(presses), apart = gap > 0.dp)
+        Line(upright = row, Modifier.asSeen().springs(presses), apart = gap > 0.dp)
     }
 }
 
@@ -245,7 +285,7 @@ internal fun AllCardsLine(row: Boolean, all: Boolean, modifier: Modifier, onClic
     val label = stringResource(if (all) R.string.cards_expand_all else R.string.cards_minimize_all)
     val presses = remember { MutableInteractionSource() }
     val room = if (row) DpSize(120.dp, 48.dp) else DpSize(48.dp, 120.dp)
-    Box(modifier.size(room).swipesAway(row, expand = all, onClick).wideButton(presses, label, onClick), contentAlignment = Alignment.Center) { Line(upright = !row, Modifier.springs(presses)) }
+    Box(modifier.size(room).swipesAway(row, expand = all, onClick).wideButton(presses, label, onClick), contentAlignment = Alignment.Center) { Line(upright = !row, Modifier.asSeen().springs(presses)) }
 }
 
 /** The same on top of a panel that came up from the bar: a tap, or a swipe down, puts it away. */
