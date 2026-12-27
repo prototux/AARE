@@ -526,7 +526,7 @@ private fun MediaStrip(state: CarUiState, actions: CarActions, modifier: Modifie
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
             Text(np?.title ?: state.app(state.activeMediaAppId)?.label ?: stringResource(R.string.media_fallback_label),
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp), color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(np?.subtitle ?: stringResource(R.string.media_nothing_playing), style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp, lineHeight = 18.sp),
+            Text(np?.subtitle ?: nothingPlaying(state), style = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp, lineHeight = 18.sp),
                 color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         PlayPause(state, actions)
@@ -536,7 +536,7 @@ private fun MediaStrip(state: CarUiState, actions: CarActions, modifier: Modifie
 /** As wide as the strip allows, and as high as it is. */
 @Composable
 private fun PlayPause(state: CarUiState, actions: CarActions) =
-    RoundIcon(if (state.nowPlaying?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = false, size = 64.dp) { actions.mediaPlayPause() }
+    RoundIcon(if (state.nowPlaying?.playWanted == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = false, size = 64.dp) { actions.mediaPlayPause() }
 
 // ---------------------------------------------------------------- narrow cards
 

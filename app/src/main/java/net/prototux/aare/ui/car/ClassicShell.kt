@@ -142,7 +142,7 @@ private fun ActivityPill(state: CarUiState, actions: CarActions) {
         media != null && screen != media.id -> Row(pill.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(CircleShape).carClickable(CircleShape) { actions.openApp(media) }) { AppIcon(media, 52) }
             RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
-            RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            RoundIcon(if (np?.playWanted == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(R.string.media_action_play_pause), filled = false) { actions.mediaPlayPause() }
             RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false) { actions.mediaNext() }
         }

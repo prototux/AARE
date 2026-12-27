@@ -177,8 +177,10 @@ internal class SessionSource(
         controller.unregisterCallback(callback)
         artJob?.cancel()
         noticeJob?.cancel()
+        song.of(null)
     }
 
+    private val song = WholeSong(scope) { update() }
     private var noticeMessage: String? = null
     private var noticeSince = 0L
     private var noticeJob: Job? = null
@@ -225,9 +227,10 @@ internal class SessionSource(
             MediaError(message ?: context.getString(R.string.media_error_reported, label), actionLabel, intent)
         } else null
         val (reservePrevious, reserveNext) = reservesSkipSlots(controller.extras)
+        val shown = song.of(info)
         _state.value = SourceState(
-            info = info,
-            showPause = st in PLAYING_STATES,
+            info = shown,
+            showPause = shown?.playWanted ?: (st in PLAYING_STATES),
             canPrevious = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             reservePrevious = reservePrevious,
@@ -284,19 +287,31 @@ internal class SessionSource(
     // ------------------------------------------------------------- transport
 
     override fun playPause() {
-        val play = controller.playbackState?.state !in PLAYING_STATES
+        // As the button shows it: between two songs the player says paused, and a press then is to pause.
+        val play = !_state.value.showPause
+        song.asked()
         scope.logAsked(this, play)
         if (play) controller.transportControls.play() else controller.transportControls.pause()
     }
 
     override fun pause() {
-        if (controller.playbackState?.state in PLAYING_STATES) scope.logAsked(this, play = false)
+        if (_state.value.showPause) scope.logAsked(this, play = false)
+        song.asked()
         controller.transportControls.pause()
     }
-    override fun next() = controller.transportControls.skipToNext()
-    override fun previous() = controller.transportControls.skipToPrevious()
+    override fun next() {
+        song.skipped()
+        controller.transportControls.skipToNext()
+    }
+    override fun previous() {
+        song.skipped()
+        controller.transportControls.skipToPrevious()
+    }
     override fun seekTo(positionMs: Long) = controller.transportControls.seekTo(positionMs)
-    override fun skipTo(entry: QueueEntry) = controller.transportControls.skipToQueueItem(entry.id)
+    override fun skipTo(entry: QueueEntry) {
+        song.skipped()
+        controller.transportControls.skipToQueueItem(entry.id)
+    }
     override fun rate(rating: SongRating) = controller.transportControls.setRating(
         if (rating == SongRating.NONE) Rating.newUnratedRating(Rating.RATING_THUMB_UP_DOWN) else Rating.newThumbRating(rating == SongRating.LIKED))
 

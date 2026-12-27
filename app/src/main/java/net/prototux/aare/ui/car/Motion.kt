@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -63,9 +64,15 @@ internal fun screenChange(page: Boolean, leavesPage: Boolean): ContentTransform 
 @Composable
 internal fun <T> Turning(value: T, key: (T) -> Any?, modifier: Modifier = Modifier, alignment: Alignment = Alignment.CenterStart, content: @Composable (T) -> Unit) =
     AnimatedContent(value, modifier, transitionSpec = {
-        (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320, easing = LinearOutSlowInEasing)) { it / 3 }) togetherWith
+        (fadeIn(tween(240, delayMillis = 30)) + slideInVertically(tween(320, easing = LinearOutSlowInEasing)) { it / 3 }) togetherWith
             (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 4 }) using null
     }, contentAlignment = alignment, contentKey = key, label = "turning") { content(it) }
+
+/** As [Turning], for a picture: the next one comes up over the one before, which stays until it is covered. */
+@Composable
+internal fun <T> Covering(value: T, key: (T) -> Any?, content: @Composable (T) -> Unit) =
+    AnimatedContent(value, transitionSpec = { fadeIn(tween(260)) togetherWith ExitTransition.KeepUntilTransitionsFinished using null },
+        contentKey = key, label = "covering") { content(it) }
 
 /** A button's picture turning into another: play into pause. */
 internal fun iconChange() = ContentTransform(

@@ -6,6 +6,8 @@ import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,15 +25,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,13 +55,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -428,6 +437,7 @@ internal fun DateLeaf(now: Long, height: Dp = LEAF_HEIGHT) {
 internal fun RichMediaCard(state: CarUiState, actions: CarActions, modifier: Modifier) {
     val np = state.nowPlaying
     val media = state.app(np?.appId ?: state.activeMediaAppId)
+    val nothing = nothingPlaying(state)
     Card(modifier, onClick = { media?.let(actions::openApp) ?: actions.openLauncher() }) {
         MediaBackground(np)
         BoxWithConstraints(Modifier.fillMaxSize().padding(top = titleRoom())) {
@@ -441,25 +451,25 @@ internal fun RichMediaCard(state: CarUiState, actions: CarActions, modifier: Mod
             // Like and dislike before a larger cover.
             val withThumbs = if (np?.rating == null) null else sideCover(room, ratio ?: 1f, button * 5)
             val cover = withThumbs ?: sideCover(room, ratio ?: 1f, button * 3)
-            if (cover != null) WideMedia(np, media, actions, cover, thumbs = withThumbs != null, button, Modifier.padding(start = start, top = edge, end = end, bottom = edge))
-            else NarrowMedia(np, media, actions, ratio ?: FILM_COVER, DpSize(maxWidth - start * 2, maxHeight - start * 2), Modifier.padding(start))
+            if (cover != null) WideMedia(np, media, nothing, actions, cover, thumbs = withThumbs != null, button, Modifier.padding(start = start, top = edge, end = end, bottom = edge))
+            else NarrowMedia(np, media, nothing, actions, ratio ?: FILM_COVER, DpSize(maxWidth - start * 2, maxHeight - start * 2), Modifier.padding(start))
         }
     }
 }
 
 /** The music on a card too narrow for a cover beside the buttons. [room]: what [modifier] leaves of the card. */
 @Composable
-private fun NarrowMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarActions, ratio: Float, room: DpSize, modifier: Modifier) {
+private fun NarrowMedia(np: NowPlaying?, media: CarAppEntry?, nothing: String, actions: CarActions, ratio: Float, room: DpSize, modifier: Modifier) {
     // Under the button in the corner, if there is one.
     val top = if (cornerRoom() > 0.dp) 22.dp else 0.dp
     val cover = coverHeight(room.width.value, (room.height - top).value, ratio, LocalCarDimens.current.touchTarget.value)
-    if (cover != null) return TallMedia(np, media, actions, room.width, cover.dp, modifier.padding(top = top))
+    if (cover != null) return TallMedia(np, media, nothing, actions, room.width, cover.dp, modifier.padding(top = top))
     val low = room.height < 190.dp
     val art: Dp = if (low) 54.dp else minOf(room.height * 0.38f, room.width * 0.32f, 104.dp)
     Column(modifier.fillMaxSize(), verticalArrangement = Together) {
         Row(Modifier.padding(end = cornerRoom()), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                Turning(np, SONG) { Art(it, art, if (np?.art == null || low) art else art / ratio.coerceIn(1f, FILM_COVER)) }
+                Covering(np, COVER) { Art(it, art, if (np?.art == null || low) art else art / ratio.coerceIn(1f, FILM_COVER)) }
                 // Which app plays, on the cover's corner: the title has the width.
                 if (media != null && !low) Box(Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp)) { AppIcon(media, 28) }
             }
@@ -469,8 +479,7 @@ private fun NarrowMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarAction
                 // A second line is for more words, not for the end of the one there is.
                 FitText(title, MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface, minSize = 17.sp, maxLines = if (low || ' ' !in title) 1 else 2)
-                FitText(song?.subtitle ?: stringResource(R.string.media_nothing_playing), MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 14.sp)
+                Subtitle(song?.subtitle ?: nothing, MaterialTheme.typography.labelMedium)
             } }
         }
         if (np != null && np.durationMs > 0 && !low) TrackProgress(np)
@@ -482,12 +491,12 @@ private fun NarrowMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarAction
 
 /** The music on a wide card: its name, how far it is and the buttons, and at the end the [cover]. */
 @Composable
-private fun WideMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarActions, cover: DpSize, thumbs: Boolean, button: Dp, modifier: Modifier) =
+private fun WideMedia(np: NowPlaying?, media: CarAppEntry?, nothing: String, actions: CarActions, cover: DpSize, thumbs: Boolean, button: Dp, modifier: Modifier) =
     Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(COVER_GAP), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Together) {
             Turning(np, SONG) { song -> Column {
                 FitText(song?.title ?: media?.label ?: stringResource(R.string.media_fallback_label), MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, minSize = 18.sp)
-                FitText(song?.subtitle ?: stringResource(R.string.media_nothing_playing), MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 14.sp)
+                Subtitle(song?.subtitle ?: nothing, MaterialTheme.typography.labelLarge)
             } }
             if (np != null && np.durationMs > 0) TrackProgress(np)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -495,7 +504,7 @@ private fun WideMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarActions,
             }
         }
         Box {
-            Turning(np, SONG) { Art(it, cover.width, cover.height) }
+            Covering(np, COVER) { Art(it, cover.width, cover.height) }
             if (media != null) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { AppIcon(media, 32) }
         }
     }
@@ -518,8 +527,33 @@ private val LOW_BUTTON = 68.dp
 /** Between the buttons and the cover at the end of a wide card. */
 private val COVER_GAP = 16.dp
 
-/** What makes it another song; its cover may come a moment after its name. */
-private val SONG: (NowPlaying?) -> Any? = { it?.title to (it?.art != null) }
+/** What makes it another song. */
+private val SONG: (NowPlaying?) -> Any? = { it?.title }
+
+/** And another cover: it may come a moment after the name, which stays as it is then. */
+private val COVER: (NowPlaying?) -> Any? = { it?.title to (it?.art != null) }
+
+/** Who the song is by and its album. Players may add that up to a second later: it fades in, and the name before it stays. */
+@Composable
+private fun Subtitle(text: String, style: TextStyle) {
+    var before by remember { mutableStateOf(text) }
+    val came = remember(text) { Animatable(if (text == before) 1f else 0f) }
+    LaunchedEffect(text) {
+        came.animateTo(1f, tween(220))
+        before = text
+    }
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val line = buildAnnotatedString {
+        append(text)
+        if (came.value < 1f) addStyle(SpanStyle(color.copy(alpha = color.alpha * came.value)), if (text.startsWith(before)) before.length else 0, text.length)
+    }
+    Text(line, color = color, style = style.copy(lineHeight = TextUnit.Unspecified), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(14.sp, maxOf(style.fontSize.value, 14f).sp, 1.sp))
+}
+
+/** Under the player's name when it has nothing loaded. */
+@Composable
+internal fun nothingPlaying(state: CarUiState): String = stringResource(if (state.mediaStarting) R.string.media_starting else R.string.media_nothing_playing)
 
 /** Behind the music: the cover's color, in a theme with gradients, else the cover, large and faint. */
 @Composable
@@ -537,14 +571,14 @@ internal fun MediaBackground(np: NowPlaying?) {
 
 /** The music in a column of its own: the cover as wide as the card. */
 @Composable
-private fun TallMedia(np: NowPlaying?, media: CarAppEntry?, actions: CarActions, width: Dp, cover: Dp, modifier: Modifier) = Column(modifier.fillMaxSize(), verticalArrangement = Together) {
+private fun TallMedia(np: NowPlaying?, media: CarAppEntry?, nothing: String, actions: CarActions, width: Dp, cover: Dp, modifier: Modifier) = Column(modifier.fillMaxSize(), verticalArrangement = Together) {
     Box {
-        Turning(np, SONG) { Art(it, width, cover) }
+        Covering(np, COVER) { Art(it, width, cover) }
         if (media != null) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { AppIcon(media, 36) }
     }
     Column {
         FitText(np?.title ?: media?.label ?: stringResource(R.string.media_fallback_label), MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, minSize = 18.sp, maxLines = 2)
-        FitText(np?.subtitle ?: stringResource(R.string.media_nothing_playing), MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 14.sp)
+        Subtitle(np?.subtitle ?: nothing, MaterialTheme.typography.labelLarge)
     }
     if (np != null && np.durationMs > 0) TrackProgress(np)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {

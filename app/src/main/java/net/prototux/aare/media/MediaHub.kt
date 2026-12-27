@@ -75,7 +75,16 @@ interface MediaHub {
      */
     suspend fun awaitConnection(timeoutMs: Long): Boolean = false
 
+    /** Plays or pauses. With nothing loaded in any player, [startWith]'s app starts, and goes on with what it last played. */
     fun playPause()
+
+    /** The app that play starts when nothing is loaded: the one the host's media card names. */
+    var startWith: () -> MediaApp?
+        get() = { null }
+        set(_) {}
+
+    /** An app was asked to play with nothing loaded, and is on its way: that takes it a second or two. */
+    val starting: StateFlow<Boolean> get() = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     /** Plays the app chosen with [select], even while another one is paused: [playPause] would go on with that one. */
     fun playSelected() = playPause()

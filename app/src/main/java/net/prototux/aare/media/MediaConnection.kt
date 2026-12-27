@@ -137,6 +137,7 @@ internal class MediaConnection(
     private var artKey: String? = null
     private var artBitmap: Bitmap? = null
     private var artJob: Job? = null
+    private val song = WholeSong(scope) { updateState() }
     private var notice: MediaError? = null
     private var noticeJob: Job? = null
 
@@ -458,20 +459,30 @@ internal class MediaConnection(
         when {
             s != null -> s.playPause()
             _status.value is Status.ControlsOnly -> { scope.logAsked(this, play = true); startPlayer() }
-            else -> browser?.let { scope.logAsked(this, play = Util.shouldShowPlayButton(it)); Util.handlePlayPauseButtonAction(it) } ?: connect()
+            else -> browser?.let {
+                // As the button shows it, also between two songs.
+                val play = !_state.value.showPause
+                song.asked()
+                scope.logAsked(this, play)
+                if (play) Util.handlePlayButtonAction(it) else it.pause()
+            } ?: connect()
         }
     }
 
     override fun pause() {
-        session?.pause() ?: browser?.let { if (!Util.shouldShowPlayButton(it)) scope.logAsked(this, play = false); it.pause() }
+        session?.pause() ?: browser?.let {
+            if (_state.value.showPause) scope.logAsked(this, play = false)
+            song.asked()
+            it.pause()
+        }
     }
 
     override fun next() {
-        session?.next() ?: browser?.seekToNext()
+        session?.next() ?: browser?.let { song.skipped(); it.seekToNext() }
     }
 
     override fun previous() {
-        session?.previous() ?: browser?.seekToPrevious()
+        session?.previous() ?: browser?.let { song.skipped(); it.seekToPrevious() }
     }
 
     override fun seekTo(positionMs: Long) {
@@ -479,7 +490,7 @@ internal class MediaConnection(
     }
 
     override fun skipTo(entry: QueueEntry) {
-        session?.skipTo(entry) ?: browser?.seekToDefaultPosition(entry.id.toInt())
+        session?.skipTo(entry) ?: browser?.let { song.skipped(); it.seekToDefaultPosition(entry.id.toInt()) }
     }
 
     override fun rate(rating: SongRating) {
@@ -552,6 +563,7 @@ internal class MediaConnection(
     private fun updateState() {
         val b = browser
         if (b == null || !b.isConnected) {
+            song.of(null)
             _state.value = SourceState(error = notice)
             return
         }
@@ -578,9 +590,10 @@ internal class MediaConnection(
             MediaError(e.message?.takeIf { it.isNotBlank() } ?: errorText(context, e.errorCode, app.label), label, intent)
         } ?: notice
         val (reservePrevious, reserveNext) = reservesSkipSlots(b.sessionExtras)
+        val shown = song.of(info)
         _state.value = SourceState(
-            info = info,
-            showPause = playWanted,
+            info = shown,
+            showPause = shown?.playWanted ?: playWanted,
             canPrevious = b.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS),
             canNext = b.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT),
             reservePrevious = reservePrevious,

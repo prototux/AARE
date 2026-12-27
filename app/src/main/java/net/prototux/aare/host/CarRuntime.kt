@@ -700,6 +700,9 @@ class CarRuntime(
                 onPhoneGuidance?.invoke(shown)
             }
         }
+        // Play on a card with nothing loaded starts the app the card names.
+        media.startWith = { ui.app(ui.activeMediaAppId)?.let { app -> media.apps.value.firstOrNull { it.packageName == app.packageName } } }
+        scope.launch { media.starting.collect { ui.mediaStarting = it } }
         scope.launch {
             media.queue.collect { q -> ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current) } }
         }
@@ -709,7 +712,7 @@ class CarRuntime(
                 val art = p?.art?.let { art -> cover?.takeIf { it.first === art }?.second ?: withContext(Dispatchers.Default) { withoutBars(art) }.also { cover = art to it } }
                 ui.nowPlaying = p?.let {
                     NowPlaying(mediaId(it.packageName), it.title, listOf(it.artist, it.album).filter { s -> s.isNotBlank() }.joinToString(" · "),
-                        art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs, it.rating)
+                        art, it.playing, it.positionMs, it.durationMs, it.sampledAtMs, it.rating, it.playWanted)
                 }
                 if (p != null && ui.activeMediaAppId == null) ui.activeMediaAppId = ui.app(mediaId(p.packageName))?.id
             }

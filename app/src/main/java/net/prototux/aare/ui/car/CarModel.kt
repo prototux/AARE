@@ -56,6 +56,8 @@ class NowPlaying(
     val updatedAtMs: Long,
     /** Null when the player takes no likes and dislikes. */
     val rating: SongRating? = null,
+    /** Playing, or loading what it is to play: a press of the button pauses it. */
+    val playWanted: Boolean = playing,
 )
 
 /** A track of the playing app's queue, for the dashboard's queue card. */
@@ -127,6 +129,8 @@ class CarUiState {
     /** What the app grid and launcher list show: [apps] without the ones in [launcherHidden]. */
     val launcherApps: List<CarAppEntry> get() = apps.withoutLauncherHidden(launcherHidden)
     var nowPlaying by mutableStateOf<NowPlaying?>(null)
+    /** Nothing is loaded yet, but play was pressed: the player starts. */
+    var mediaStarting by mutableStateOf(false)
     /** The playing app's queue around the current track; empty when it shares none. */
     var mediaQueue by mutableStateOf<List<QueueTrack>>(emptyList())
     /** The navigation app whose map is shown on the dashboard. */

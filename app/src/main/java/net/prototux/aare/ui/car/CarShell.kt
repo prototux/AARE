@@ -1280,7 +1280,7 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                 CardText(np.subtitle, MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp)
             } else {
                 CardText(media?.label ?: stringResource(R.string.media_fallback_label), MaterialTheme.typography.titleMedium, minSize = 12.sp, ellipsis = false)
-                CardText(stringResource(R.string.media_nothing_playing), MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp, ellipsis = false)
+                CardText(nothingPlaying(state), MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp, ellipsis = false)
             }
         }
         if (compact) {
@@ -1364,7 +1364,7 @@ internal fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean =
     }
     thumb(SongRating.LIKED, R.string.media_action_like, Icons.Rounded.ThumbUp, Icons.Outlined.ThumbUp)
     if (skips) RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false, size = size) { actions.mediaPrevious() }
-    RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true, size = size) { actions.mediaPlayPause() }
+    RoundIcon(if (np?.playWanted == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(R.string.media_action_play_pause), filled = true, size = size) { actions.mediaPlayPause() }
     if (skips) RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false, size = size) { actions.mediaNext() }
     thumb(SongRating.DISLIKED, R.string.media_action_dislike, Icons.Rounded.ThumbDown, Icons.Outlined.ThumbDown)
 }

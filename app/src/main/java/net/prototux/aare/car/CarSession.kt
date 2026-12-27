@@ -1968,7 +1968,8 @@ class CarSession(
                     ch.metadata(meta.build())
                 }
                 ch.status(MediaPlaybackStatus.newBuilder()
-                    .setState(if (p.playing) MediaPlaybackStatus.State.PLAYING else MediaPlaybackStatus.State.PAUSED)
+                    // Not [PlaybackInfo.playing]: between two songs, and while one loads, the car's own display showed a pause.
+                    .setState(if (p.playWanted) MediaPlaybackStatus.State.PLAYING else MediaPlaybackStatus.State.PAUSED)
                     .setMediaSource(runtime.ui.app(runtime.ui.activeMediaAppId)?.label ?: p.packageName)
                     .setPlaybackSeconds((p.positionMs / 1000).toInt().coerceAtLeast(0))
                     .build())

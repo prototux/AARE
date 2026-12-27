@@ -2514,9 +2514,22 @@ car screen for them, while parked, as other phone apps do.
 - **Starting it from nothing.** An app that isn't running has no active session, and Android refuses it to start playing
   in the background when it only gets a play button. It may when an app that could do so itself is bound to it, so AARE holds its
   media service for the ten seconds around the press (`startPlayer`). No Shizuku is needed for it.
+- **Play is enough for that**, on the card or the wheel (`DefaultMediaHub.start`). It went to the player that is loaded, or else to the one whose page was opened.
+  At the start of a drive there is neither: Android had ended YouTube Music's process an hour before, and the press did nothing until the app was opened. Now
+  it starts the app the card names, which says "Starting…" for the one or two seconds that takes.
 - **No search.** The session says it plays from a search, but YouTube Music answers AARE's with an error ("Requested entity was not found"),
   with or without the usual extras. The app's own search is the way.
 - **The bar's music button** passes over a player that isn't a media app here, such as a paused YouTube video (`startingMediaApp`).
+
+## A song is shown once it is whole
+
+"Next" made the music card flicker. YouTube Music tells the next song in parts, over 0.06 to 0.87 s in 43 changes on the road: its name, then the artist, then the cover. The
+card followed each one, so the old cover turned into a gray note and that into the new cover. After many a skip it also says that it paused, 0.3 s after the press, and that it plays
+again a second later: the button turned into "play" and back. A song that ends by itself has no such pause.
+
+`WholeSong` stands between what a player tells and what is shown, for the car's screen and the car's own display. The song before stays until the next one has a cover, an artist
+and a length, if that one had them, for a second at most. The album isn't waited for: it can come 1.3 s later, and fades in behind the artist. After a skip a pause doesn't count for up to three seconds,
+unless it is the user's. The next cover comes up over the one before, with no empty moment between.
 
 ## A message's banner is for the message
 
