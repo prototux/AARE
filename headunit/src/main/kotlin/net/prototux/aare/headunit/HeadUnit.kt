@@ -263,6 +263,11 @@ class HeadUnit(
             .build())
     }
 
+    /** One as a real car sent it. */
+    fun touch(event: TouchEvent) {
+        if (tlsUp) send(chInput, InputMsg.INPUT_REPORT, InputReport.newBuilder().setTimestamp(System.nanoTime() / 1000).setTouchEvent(event).build())
+    }
+
     fun key(code: Int, down: Boolean, longPress: Boolean = false) {
         if (!tlsUp) return
         send(chInput, InputMsg.INPUT_REPORT, InputReport.newBuilder().setTimestamp(System.nanoTime() / 1000)

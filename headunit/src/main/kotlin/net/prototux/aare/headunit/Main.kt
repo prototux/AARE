@@ -78,10 +78,12 @@ private const val USAGE = """AARE desktop head unit: a car screen on your deskto
   --no-sound             don't play the phone's sound here (the log still says how much a driver would hear)
   --headless DIR         no window: save a PNG of the screen to DIR every few seconds (for tests)
   --script "EV@S ..."    scripted input, seconds after connecting ("-": from standard input, an EV per line, at once):
-                         tap:X,Y  swipe:X1,Y1,X2,Y2  pinch:X,Y,FROM,TO (two fingers, FROM pixels apart to TO)
+                         tap:X,Y  swipe:X1,Y1,X2,Y2  drag:X1,Y1,X2,Y2,MS
+                         replay:FILE,FROM,TO (the touches in a car's own recording, car-*.txt.gz, between those times)
+                         pinch:X,Y,FROM,TO (two fingers, FROM pixels apart to TO)
                          key:CODE  rotate:N
                          dpad:up|down|left|right|center  reverse:SECS  night  day  park  drive
-                         film:SECS (headless: every frame as film-MS.jpg, by the script's clock)
+                         film:SECS (headless: every frame as film-MS.jpg, by the script's clock, and when each came and its bytes in film.csv)
                          test events: bye  longkey:CODE  plaintext  unknown-channel  unknown-control
                          navfocus  open-ch0  garbage:CH  badctl:CH (CH a channel number or "sensors")
                          phoneinput  uiconfig  audiofocus:gain|loss|loss-transient|loss-transient-can-duck
@@ -388,6 +390,9 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                 }
                 override fun video(data: ByteArray, offset: Int, length: Int) {
                     rate.frame(length)?.let(::println)
+                    val now = System.currentTimeMillis()
+                    // A key frame may come with its SPS (7) before it.
+                    if (now < filmUntil) headlessDir?.let { File(it, "film.csv").appendText("${now - scriptFrom},$length,${if (data[offset + 4].toInt() and 31 in 5..8) "key" else ""}\n") }
                     val d = decoder
                     if (d == null || !d.alive) {
                         if (d != null) println("video decoder (ffmpeg) exited after ${d.frames} frames, restarting it")
@@ -488,6 +493,26 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                 unit.touch(PointerAction.ACTION_DOWN, x1, y1)
                 for (i in 1..15) { Thread.sleep(20); unit.touch(PointerAction.ACTION_MOVED, x1 + (x2 - x1) * i / 15, y1 + (y2 - y1) * i / 15) }
                 unit.touch(PointerAction.ACTION_UP, x2, y2)
+            }
+            // drag:x1,y1,x2,y2,ms: a finger that takes so long, reported as often as an F-150 Lightning does, every 7 ms
+            what.startsWith("drag:") -> what.removePrefix("drag:").split(',').map { it.toInt() }.let { (x1, y1, x2, y2, ms) ->
+                unit.touch(PointerAction.ACTION_DOWN, x1, y1)
+                val from = System.nanoTime()
+                val n = (ms / 7).coerceAtLeast(1)
+                for (i in 1..n) {
+                    java.util.concurrent.locks.LockSupport.parkNanos(from + i * 7_000_000L - System.nanoTime())
+                    unit.touch(PointerAction.ACTION_MOVED, x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n)
+                }
+                unit.touch(PointerAction.ACTION_UP, x2, y2)
+            }
+            // replay:file,from,to: the touches of a car's own recording (car-*.txt.gz), as they came between those times (HH:MM:SS)
+            what.startsWith("replay:") -> what.removePrefix("replay:").split(',').let { (file, from, to) ->
+                val touches = CarRecording.touches(File(file), from, to)
+                val start = System.nanoTime()
+                for ((ms, report) in touches) {
+                    java.util.concurrent.locks.LockSupport.parkNanos(start + (ms - touches.first().first) * 1_000_000 - System.nanoTime())
+                    unit.touch(report.touchEvent)
+                }
             }
             // pinch:x,y,from,to: two fingers side by side around a point, that far apart at first and at last, over 500 ms
             what.startsWith("pinch:") -> what.removePrefix("pinch:").split(',').map { it.toInt() }.let { (x, y, from, to) ->
