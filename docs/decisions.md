@@ -2671,6 +2671,9 @@ car doesn't list. Only the first of each car: should one end the session over su
 
 ## The panel behind the bell
 
+The whole status area of the bar is its button, up to the screen's edge: the batteries, the weather, the clock and the signal as much as the bell, which alone is small to hit on the road. In
+the layout like Android Auto's from 2019 the status icons are at the top, away from the bell, and open it too, but by touch only: a knob would have started there.
+
 The bell opened the notifications as a page of their own, in place of the map. Now it brings up a panel from the bar (`ControlPanel`) with
 two tabs: the user's buttons, and the same notifications. It opens at the notifications if there are new ones, which is what the bell's
 number says, else at the buttons; both tabs are of one height, so that nothing moves under the finger. The map goes on above it, and a launched navigation app keeps its picture, as

@@ -151,9 +151,9 @@ private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** The bell next to the clock, with the number of unseen notifications. */
+/** The bell next to the clock, with the number of unseen notifications. [onClick] is null in the bar's status area, which is the button then. */
 @Composable
-internal fun NotificationBell(ui: CarUiState, size: StatusSize = StatusSize.SMALL, onClick: () -> Unit) {
+internal fun NotificationBell(ui: CarUiState, size: StatusSize = StatusSize.SMALL, onClick: (() -> Unit)?) {
     Box(Modifier.size(size.bellTouch).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
         // The badge inside the bell's circle, not on its edge, where the circle cut it off.
         BadgedBox(badge = {
