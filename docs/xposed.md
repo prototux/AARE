@@ -77,6 +77,10 @@ see [Status and risks](#status-and-risks). For another app, follow
 - **`PermissionManagerService…checkUidPermission` → granted for AARE's privileged permissions.**
   The set mirrors `tools/magisk/privapp-permissions-aare.xml`
   (`CAPTURE_AUDIO_OUTPUT`, `MODIFY_AUDIO_ROUTING`).
+- **`OomAdjuster.setIntermediateAdjLSP` → a lower `oom_adj` for AARE (kill protection).** While its
+  foreground service runs, AARE gets 100 (visible) instead of 200 (perceptible), so Android kills
+  other apps first when memory runs out. The car apps AARE hosts take over its priority, so they are
+  protected too. Written for Android 15; where the method is missing, the hook is skipped.
 
 **Limit:** these relax only framework-level checks. `CAPTURE_AUDIO_OUTPUT` is also enforced natively
 in `audioserver`, which a Java-layer hook does not reach, so system audio capture still needs the
