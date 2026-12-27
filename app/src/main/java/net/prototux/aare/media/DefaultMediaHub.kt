@@ -1,10 +1,16 @@
 package net.prototux.aare.media
 
 import android.content.Context
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.CoroutineScope
@@ -138,6 +144,18 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     @Composable
     override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
         MediaAppScreen(this, app, driving, modifier, onShowVideo)
+
+    @Composable
+    override fun SessionPlayer(session: MediaSession.Token, driving: Boolean, modifier: Modifier, onBrowse: () -> Unit) {
+        val source = remember(session) { SessionSource(context, MediaController(context, session), scope, art) }
+        DisposableEffect(source) {
+            source.start()
+            onDispose { source.release() }
+        }
+        val state by source.state.collectAsState()
+        // Without the queue: the app's own header has no way back from it to the player.
+        Box(modifier) { NowPlayingView(this@DefaultMediaHub, source, state.copy(queue = emptyList()), driving) { onBrowse() } }
+    }
 
     internal val settings = net.prototux.aare.Settings(this.context)
 

@@ -9,6 +9,7 @@ lifecycle = "2.9.4"
 activityCompose = "1.8.2"
 carApp = "1.8.0-rc01"
 media3 = "1.11.1"
+androidxMedia = "1.6.0"
 protobuf = "4.37.0"
 protobufPlugin = "0.10.1"
 coroutines = "1.11.0"
@@ -33,6 +34,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-compose-material-icons = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-car-app = { group = "androidx.car.app", name = "app", version.ref = "carApp" }
 androidx-car-app-projected = { group = "androidx.car.app", name = "app-projected", version.ref = "carApp" }
+androidx-media = { group = "androidx.media", name = "media", version.ref = "androidxMedia" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }

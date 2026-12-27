@@ -9,12 +9,14 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.location.Location
+import android.media.session.MediaSession
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.IInterface
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.support.v4.media.session.MediaSessionCompat
 import android.util.Log
 import android.view.Surface
 import androidx.car.app.AppInfo
@@ -33,6 +35,7 @@ import androidx.car.app.constraints.IConstraintHost
 import androidx.car.app.hardware.ICarHardwareHost
 import androidx.car.app.hardware.ICarHardwareResult
 import androidx.car.app.media.CarAudioCallback
+import androidx.car.app.media.IMediaPlaybackHost
 import androidx.car.app.media.OpenMicrophoneRequest
 import androidx.car.app.media.OpenMicrophoneResponse
 import androidx.car.app.model.Action
@@ -110,6 +113,9 @@ class CarAppConnection(
     var wantsSurface by mutableStateOf(false)
         private set
     var apiLevel = 0
+        private set
+    /** The media session the app handed over: a MediaPlaybackTemplate's controls come from it. */
+    var mediaSession by mutableStateOf<MediaSession.Token?>(null)
         private set
     var libraryVersion: String = ""
         private set
@@ -571,6 +577,7 @@ class CarAppConnection(
         started = false
         navigating = false
         alert = null
+        mediaSession = null
         // The listener changes under the same lock as the subscriptions: a binder thread subscribing at the same
         // time can't add it back after this removal (CarData's add/remove don't lock, so no lock order issue).
         synchronized(hardwareSubscriptions) { cleanedUp = true; hardwareSubscriptions.clear(); CarData.removeListener(carDataListener) }
@@ -653,6 +660,7 @@ class CarAppConnection(
             "navigation" -> navigationHost.asBinder()
             "constraints" -> constraintHost.asBinder()
             "hardware" -> hardwareHost.asBinder()
+            "media_playback" -> mediaPlaybackHost.asBinder()
             else -> throw IllegalArgumentException("Unknown host type: $type")
         }
 
@@ -708,6 +716,15 @@ class CarAppConnection(
         override fun updateTrip(tripBundle: Bundleable) {
             val t = runCatching { tripBundle.get() as Trip }.getOrNull() ?: return
             main.post { trip = t; env.tripUpdated(this@CarAppConnection, t) }
+        }
+    }
+
+    private val mediaPlaybackHost = object : IMediaPlaybackHost.Stub() {
+        override fun getInterfaceVersion(): Int = IMediaPlaybackHost.VERSION
+
+        override fun registerMediaSessionToken(token: Bundleable) {
+            val t = runCatching { (token.get() as MediaSessionCompat.Token).token as MediaSession.Token }.getOrNull() ?: return
+            main.post { mediaSession = t }
         }
     }
 

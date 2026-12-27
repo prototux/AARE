@@ -238,6 +238,8 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
     override fun contentLimit(type: Int): Int = runtime.contentLimit(type)
     override val done = CarAppConnection.templateDone
     override fun back() = conn.back()
+    override val mediaPlayer: (@Composable (Modifier) -> Unit)?
+        get() = conn.mediaSession?.let { session -> { modifier -> runtime.media.SessionPlayer(session, driving, modifier, onBrowse = ::back) } }
     override fun loadIcon(icon: CarIcon, sizePx: Int): ImageBitmap? =
         if (icon.type == CarIcon.TYPE_APP_ICON) appIcon(sizePx) else runtime.icons.load(icon, sizePx, conn.info.packageName)
 

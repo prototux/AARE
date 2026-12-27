@@ -97,6 +97,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.car.app)
     implementation(libs.androidx.car.app.projected)
+    implementation(libs.androidx.media)
     implementation(libs.media3.session)
     // The car screen's own video player (local videos, Jellyfin).
     implementation(libs.media3.exoplayer)
