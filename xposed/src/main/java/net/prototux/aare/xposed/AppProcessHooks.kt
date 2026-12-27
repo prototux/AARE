@@ -40,15 +40,13 @@ object AppProcessHooks {
      * Some builds rename the class (Spotify), but `CarAppBinder.getHostValidator()` still returns it.
      */
     private fun hookHostValidator(xposed: XposedInterface, cl: ClassLoader): Boolean {
-        val uid = aareUid
-        if (uid < 0) return false
         val validator = runCatching { cl.loadClass("androidx.car.app.validation.HostValidator") }
             .recoverCatching { cl.loadClass("androidx.car.app.CarAppBinder").getDeclaredMethod("getHostValidator").returnType }
             .getOrNull() ?: return false
         // Method names can be renamed too. Only the host checks take one argument and return a boolean.
         val checks = validator.declaredMethods.filter { it.returnType == Boolean::class.javaPrimitiveType && it.parameterCount == 1 }
         checks.forEach { check ->
-            xposed.hook(check).intercept { chain -> if (hasUid(chain.getArg(0), uid)) true else chain.proceed() }
+            xposed.hook(check).intercept { chain -> if (isAare(chain.getArg(0))) true else chain.proceed() }
         }
         return checks.isNotEmpty()
     }
@@ -64,10 +62,8 @@ object AppProcessHooks {
         val method = runCatching {
             contextImpl.getDeclaredMethod("checkCallingPermission", String::class.java)
         }.getOrNull() ?: return false
-        val uid = aareUid
-        if (uid < 0) return false
         xposed.hook(method).intercept { chain ->
-            if (chain.getArg(0) == CAPTURE_VIDEO_OUTPUT && Binder.getCallingUid() == uid) {
+            if (chain.getArg(0) == CAPTURE_VIDEO_OUTPUT && Binder.getCallingUid() == aareUid) {
                 PERMISSION_GRANTED
             } else {
                 chain.proceed()
@@ -76,19 +72,25 @@ object AppProcessHooks {
         return true
     }
 
-    /** Whether a `HostInfo` holds [uid]. Its only int is the uid, whatever the field is called. */
-    private fun hasUid(hostInfo: Any?, uid: Int): Boolean = runCatching {
+    /** Whether a `HostInfo` is AARE. Its only int is the uid, whatever the field is called. */
+    private fun isAare(hostInfo: Any?): Boolean = runCatching {
         val field = hostInfo!!.javaClass.declaredFields.single { it.type == Int::class.javaPrimitiveType }
         field.isAccessible = true
-        field.getInt(hostInfo) == uid
+        field.getInt(hostInfo) == aareUid
     }.getOrDefault(false)
 
-    /** AARE's app uid, resolved once from this (client-app) process's package manager; -1 if absent. */
-    private val aareUid: Int by lazy {
-        runCatching {
-            val ctx = Class.forName("android.app.ActivityThread")
-                .getMethod("currentApplication").invoke(null) as android.content.Context
-            ctx.packageManager.getApplicationInfo(ModuleMain.AARE_PACKAGE, 0).uid
-        }.getOrDefault(-1)
-    }
+    /**
+     * AARE's app uid, or null while this app can't see AARE. Android hides it until AARE first binds the
+     * app, which can be long after the hooks went in (a reboot), so it is looked up when a check needs it.
+     */
+    internal var aareUid: Int? = null
+        get() {
+            if (field == null) field = runCatching {
+                val ctx = Class.forName("android.app.ActivityThread")
+                    .getMethod("currentApplication").invoke(null) as android.content.Context
+                ctx.packageManager.getApplicationInfo(ModuleMain.AARE_PACKAGE, 0).uid
+            }.getOrNull()
+            return field
+        }
+        private set
 }

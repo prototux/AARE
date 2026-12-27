@@ -47,18 +47,13 @@ object MediaHooks {
     /** Installs the media hooks if [param]'s app exposes a media browse/session service; else no-op. */
     fun install(xposed: XposedInterface, param: PackageLoadedParam) {
         val pkg = param.packageName
-        val uid = aareUid
-        if (uid < 0) {
-            xposed.report(pkg, "media hooks (AARE not found)", false)
-            return
-        }
         val legacy = services(pkg, "android.media.browse.MediaBrowserService")
         val anyMedia = MEDIA_SERVICE_ACTIONS.any { services(pkg, it).isNotEmpty() }
         if (!anyMedia) return
         val cl = param.defaultClassLoader
-        legacy.forEach { className -> xposed.report(pkg, "$className.onGetRoot", hookOnGetRoot(xposed, cl, className, uid)) }
+        legacy.forEach { className -> xposed.report(pkg, "$className.onGetRoot", hookOnGetRoot(xposed, cl, className)) }
         xposed.report(pkg, "media3 ControllerInfo.getPackageName", hookMedia3Controller(xposed, cl))
-        xposed.report(pkg, "uid-to-package mapping", hookUidToPackage(xposed, cl, uid))
+        xposed.report(pkg, "uid-to-package mapping", hookUidToPackage(xposed, cl))
         xposed.report(pkg, "media caller allowlist", hookCallerAllowlist(xposed, cl, pkg))
     }
 
@@ -79,13 +74,13 @@ object MediaHooks {
     }
 
     /** `onGetRoot(String package, int uid, Bundle)` → called with Android Auto's package for AARE's uid. */
-    private fun hookOnGetRoot(xposed: XposedInterface, cl: ClassLoader, className: String, uid: Int): Boolean {
+    private fun hookOnGetRoot(xposed: XposedInterface, cl: ClassLoader, className: String): Boolean {
         val cls = runCatching { cl.loadClass(className) }.getOrNull() ?: return false
         val method = runCatching {
             cls.getMethod("onGetRoot", String::class.java, Int::class.javaPrimitiveType, Bundle::class.java)
         }.getOrNull() ?: return false
         xposed.hook(method).intercept { chain ->
-            if (chain.getArg(1) == uid) {
+            if (chain.getArg(1) == AppProcessHooks.aareUid) {
                 val args = chain.args.toTypedArray()
                 args[0] = GEARHEAD
                 chain.proceed(args)
@@ -100,16 +95,16 @@ object MediaHooks {
      * Map AARE's uid to Android Auto's package for the app's uid→package lookups. AARE's own package
      * stays listed, or the checks that compare it with the uid would refuse AARE.
      */
-    private fun hookUidToPackage(xposed: XposedInterface, cl: ClassLoader, uid: Int): Boolean {
+    private fun hookUidToPackage(xposed: XposedInterface, cl: ClassLoader): Boolean {
         val pm = runCatching { cl.loadClass("android.app.ApplicationPackageManager") }.getOrNull() ?: return false
         val packagesForUid = runCatching { pm.getMethod("getPackagesForUid", Int::class.javaPrimitiveType) }.getOrNull()?.let { m ->
             xposed.hook(m).intercept { chain ->
-                if (chain.getArg(0) == uid) arrayOf(GEARHEAD, ModuleMain.AARE_PACKAGE) else chain.proceed()
+                if (chain.getArg(0) == AppProcessHooks.aareUid) arrayOf(GEARHEAD, ModuleMain.AARE_PACKAGE) else chain.proceed()
             }
         }
         val nameForUid = runCatching { pm.getMethod("getNameForUid", Int::class.javaPrimitiveType) }.getOrNull()?.let { m ->
             xposed.hook(m).intercept { chain ->
-                if (chain.getArg(0) == uid) GEARHEAD else chain.proceed()
+                if (chain.getArg(0) == AppProcessHooks.aareUid) GEARHEAD else chain.proceed()
             }
         }
         return packagesForUid != null && nameForUid != null
@@ -133,15 +128,13 @@ object MediaHooks {
     private fun hookCallerAllowlist(xposed: XposedInterface, cl: ClassLoader, packageName: String): Boolean {
         val ids = allowlistResIds(packageName)
         if (ids.isEmpty()) return false
-        val hashes = aareCertHashes
-        if (hashes.isEmpty()) return false
         val getXml = runCatching {
             cl.loadClass("android.content.res.Resources").getMethod("getXml", Int::class.javaPrimitiveType)
         }.getOrNull() ?: return false
         xposed.hook(getXml).intercept { chain ->
             val original = chain.proceed()
             if (chain.getArg(0) in ids && original is XmlResourceParser) {
-                runCatching { augmentedAllowlist(cl, original, hashes) }.getOrDefault(original)
+                runCatching { augmentedAllowlist(cl, original, aareCertHashes()) }.getOrDefault(original)
             } else {
                 original
             }
@@ -162,23 +155,22 @@ object MediaHooks {
      * AARE's signing-certificate SHA-256, in the formats the AOSP validator might compare against
      * (colon-separated and plain hex, each lower and upper case). The validator strips whitespace but
      * not colons, and formats its own hash one specific way; injecting all four covers the variants.
+     * Throws while this app can't see AARE yet (see [AppProcessHooks.aareUid]).
      */
-    private val aareCertHashes: List<String> by lazy {
-        runCatching {
-            val ctx = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as Context
-            val pm = ctx.packageManager
-            @Suppress("DEPRECATION")
-            val sigs = if (Build.VERSION.SDK_INT >= 28) {
-                val info = pm.getPackageInfo(ModuleMain.AARE_PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES)
-                info.signingInfo?.apkContentsSigners ?: emptyArray()
-            } else {
-                pm.getPackageInfo(ModuleMain.AARE_PACKAGE, PackageManager.GET_SIGNATURES).signatures ?: emptyArray()
-            }
-            val cert = sigs.firstOrNull()?.toByteArray() ?: return@runCatching emptyList()
-            val digest = MessageDigest.getInstance("SHA-256").digest(cert)
-            val colonLower = digest.joinToString(":") { "%02x".format(it) }
-            listOf(colonLower, colonLower.uppercase(), colonLower.replace(":", ""), colonLower.replace(":", "").uppercase())
-        }.getOrDefault(emptyList())
+    private fun aareCertHashes(): List<String> {
+        val ctx = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as Context
+        val pm = ctx.packageManager
+        @Suppress("DEPRECATION")
+        val sigs = if (Build.VERSION.SDK_INT >= 28) {
+            val info = pm.getPackageInfo(ModuleMain.AARE_PACKAGE, PackageManager.GET_SIGNING_CERTIFICATES)
+            info.signingInfo?.apkContentsSigners ?: emptyArray()
+        } else {
+            pm.getPackageInfo(ModuleMain.AARE_PACKAGE, PackageManager.GET_SIGNATURES).signatures ?: emptyArray()
+        }
+        val cert = sigs.first().toByteArray()
+        val digest = MessageDigest.getInstance("SHA-256").digest(cert)
+        val colonLower = digest.joinToString(":") { "%02x".format(it) }
+        return listOf(colonLower, colonLower.uppercase(), colonLower.replace(":", ""), colonLower.replace(":", "").uppercase())
     }
 
     /** A parser over [original]'s `<signature>` entries plus one admitting AARE by [hashes]. */
@@ -246,12 +238,4 @@ object MediaHooks {
         @Suppress("DEPRECATION")
         ctx.packageManager.queryIntentServices(intent, 0).mapNotNull { it.serviceInfo?.name }
     }.getOrDefault(emptyList())
-
-    /** AARE's app uid, resolved once from this app process's package manager; -1 if absent. */
-    private val aareUid: Int by lazy {
-        runCatching {
-            val ctx = Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as Context
-            ctx.packageManager.getApplicationInfo(ModuleMain.AARE_PACKAGE, 0).uid
-        }.getOrDefault(-1)
-    }
 }
