@@ -54,6 +54,13 @@ class WirelessReconnectTest {
         assertNull(WirelessReconnect.delayBefore(0))
     }
 
+    /** 28 December: on the car's Wi-Fi after 26 s, turned away there, and then a wait of 15 s for a try that worked at once. */
+    @Test
+    fun aServerThatWasNotThereIsAskedAgainSoon() {
+        assertEquals(List(5) { 3_000L }, (1..5).map { WirelessReconnect.delayBefore(it, serverRefused = true) })
+        assertNull(WirelessReconnect.delayBefore(6, serverRefused = true))
+    }
+
     @Test
     fun aSessionThatRanAWhileStartsAFreshBudget() {
         assertEquals(0, WirelessReconnect.usedAfter(sessionMs = 5 * 60_000, used = 3))

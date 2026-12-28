@@ -86,6 +86,8 @@ class WirelessBootstrapException(
      * [WirelessBootstrap.sessionConnected].
      */
     val setupRestarted: Boolean = false,
+    /** The head unit gave its network and endpoint, but the phone didn't get onto that network. */
+    val notJoined: Boolean = false,
 ) : Exception(message, cause)
 
 /**
@@ -551,7 +553,8 @@ class WirelessBootstrap(
                 // would tell the head unit its endpoint was refused.
                 sendConnectionStatus(result.status)
                 Thread.sleep(FAIL_LINGER_MS) // let the status leave before the caller drops the link
-                throw fail("could not join \"${credentials.ssid}\": ${result.message}", result.status)
+                throw fail("could not join \"${credentials.ssid}\": ${result.message}", result.status,
+                    notJoined = result.status == WppStatus.WIFI_NETWORK_UNAVAILABLE)
             }
         }
     }
@@ -714,8 +717,9 @@ class WirelessBootstrap(
         if (closed.get()) throw WirelessBootstrapException("wireless bootstrap cancelled")
     }
 
-    private fun fail(message: String, status: Int = WppStatus.WIFI_NETWORK_UNAVAILABLE, cause: Throwable? = null, noStartRequest: Boolean = false) =
-        WirelessBootstrapException(message, status, cause, whileNegotiating = state == State.NEGOTIATING, noStartRequest = noStartRequest)
+    private fun fail(message: String, status: Int = WppStatus.WIFI_NETWORK_UNAVAILABLE, cause: Throwable? = null, noStartRequest: Boolean = false,
+                     notJoined: Boolean = false) =
+        WirelessBootstrapException(message, status, cause, whileNegotiating = state == State.NEGOTIATING, noStartRequest = noStartRequest, notJoined = notJoined)
             .also { log.e("wireless: $message", cause) }
 
     private fun now() = System.nanoTime() / 1_000_000

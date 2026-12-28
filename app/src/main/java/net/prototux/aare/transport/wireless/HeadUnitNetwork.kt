@@ -15,6 +15,7 @@ import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import net.prototux.aare.aap.AapLog
 import net.prototux.aare.aap.wireless.JoinResult
@@ -123,6 +124,7 @@ internal class HeadUnitNetwork(
             .build()
         val result = CompletableFuture<JoinResult>()
         pending = result
+        val askedAt = SystemClock.elapsedRealtime()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(n: Network) {
                 log.i("wireless: the car's Wi-Fi available as $n")
@@ -135,10 +137,14 @@ internal class HeadUnitNetwork(
                 if (n == network && ipv4(lp) != null) result.complete(joined(lp))
             }
 
-            // Not found within the timeout, or the user declined the dialog.
+            // Not found within the timeout. Before it, the network was found but didn't let the phone on, or the
+            // user declined the dialog: Android doesn't say which.
             override fun onUnavailable() {
+                val tookMs = SystemClock.elapsedRealtime() - askedAt
                 result.complete(JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE,
-                    "network \"${credentials.ssid}\" not found, or the connection request was declined"))
+                    if (tookMs >= timeoutMs) "network \"${credentials.ssid}\" not found within ${timeoutMs / 1000} s"
+                    else "network \"${credentials.ssid}\" didn't let the phone on after ${tookMs / 1000} s (weak signal, or it is just starting), " +
+                        "or the connection request was declined"))
             }
 
             override fun onLost(n: Network) {

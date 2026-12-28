@@ -10,7 +10,7 @@ import net.prototux.aare.aap.AapSession
  * the link too, but it also takes the car's Bluetooth down, which ends the reconnecting.
  *
  * Its own budget, apart from the initial connect's "car not ready yet" retries: [ATTEMPTS]
- * attempts, the n-th after n × [STEP_MS].
+ * attempts, the n-th after n × [STEP_MS] ([delayBefore]).
  */
 internal object WirelessReconnect {
     const val ATTEMPTS = 5
@@ -50,8 +50,13 @@ internal object WirelessReconnect {
         bluetoothDisconnected: Boolean,
     ): Boolean = linkDropped && !userEnded && wirelessEnabled && bonded && !bluetoothDisconnected
 
-    /** How long to wait before the [attempt]-th reconnect (1-based), or null when the budget is spent. */
-    fun delayBefore(attempt: Int): Long? = if (attempt in 1..ATTEMPTS) STEP_MS * attempt else null
+    /**
+     * How long to wait before the [attempt]-th reconnect (1-based), or null when the budget is spent. Not longer than
+     * the first time when the try before got onto the car's Wi-Fi and only its server wasn't there ([serverRefused]):
+     * the car is close and up, and opens one as soon as it is asked again.
+     */
+    fun delayBefore(attempt: Int, serverRefused: Boolean = false): Long? =
+        if (attempt !in 1..ATTEMPTS) null else if (serverRefused) STEP_MS else STEP_MS * attempt
 
     /** Attempts already used when a session that lasted [sessionMs] drops: none if it had recovered. */
     fun usedAfter(sessionMs: Long, used: Int): Int = if (sessionMs >= BUDGET_RESET_MS) 0 else used

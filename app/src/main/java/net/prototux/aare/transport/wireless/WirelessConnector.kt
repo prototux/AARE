@@ -48,6 +48,8 @@ class WirelessException(
     val quickTry: Boolean = false,
     /** Nothing on the head unit took the Bluetooth connection: often it hasn't finished starting up. */
     val serviceUnreachable: Boolean = false,
+    /** The phone is on the head unit's Wi-Fi, but nothing listens where it said its server is. */
+    val serverRefused: Boolean = false,
 ) : IOException(message, cause)
 
 /** Runtime permissions the user has not granted (yet). Request [missing] and try again. */
@@ -358,7 +360,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     if (attempt < options.tcpAttempts) Thread.sleep(1_000)
                 }
             }
-            throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last)
+            throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last,
+                serverRefused = last?.let(::isRefused) == true)
         }
 
         private fun checkNotAborted() {
@@ -462,5 +465,11 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             val bind = t.message?.startsWith("Binding socket to network") == true
             bind && ((t is ErrnoException && t.errno == OsConstants.EPERM) || t.message?.contains("EPERM") == true)
         }
+
+        /**
+         * Whether [e] is a connection turned away, as nothing listens there: "failed to connect to … after 10000ms:
+         * isConnected failed: ECONNREFUSED (Connection refused)", which comes at once, whatever it says.
+         */
+        internal fun isRefused(e: Throwable): Boolean = generateSequence(e) { it.cause }.any { it.message?.contains("ECONNREFUSED") == true }
     }
 }

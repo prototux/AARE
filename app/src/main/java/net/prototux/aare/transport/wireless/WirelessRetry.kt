@@ -1,7 +1,6 @@
 package net.prototux.aare.transport.wireless
 
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
-import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.service.wirelessCarNotReady
 
 /**
@@ -12,8 +11,11 @@ import net.prototux.aare.service.wirelessCarNotReady
 internal object WirelessRetry {
     /** Immediate redials after a head unit restarted its wireless setup mid-attempt, per connection. */
     const val RESTART_REDIALS = 2
-    /** The first wait; later ones are twice that. */
-    const val RETRY_DELAY_MS = 10_000L
+    /**
+     * The waits before the retries, the last one for all that follow. The second try is soon, as a car that hung up
+     * at first mostly took the next one; the ones after it come when the two that were made before did, 10 and 30 s on.
+     */
+    private val WAITS_MS = listOf(3_000L, 7_000L, 20_000L)
 
     /** What a failed attempt was, as far as the rules of [next] care. */
     data class Failure(
@@ -25,6 +27,8 @@ internal object WirelessRetry {
         val setupRestarted: Boolean,
         /** A VPN kept the socket off the car's Wi-Fi. */
         val vpnBlocked: Boolean,
+        /** The car said where its Wi-Fi and server are, but one of them wasn't there for the phone yet. */
+        val linkNotUp: Boolean = false,
     )
 
     sealed interface Step {
@@ -40,15 +44,21 @@ internal object WirelessRetry {
 
     /**
      * [quickTry] is read on [e] itself, as the connector throws it; the other flags anywhere in
-     * its causes.
+     * its causes. [workedBefore]: a wireless session with this car was up once. Only then can its
+     * Wi-Fi be asked for again by itself: Android remembers the user's yes to it, where another
+     * car's would bring the dialog back that the user may just have declined. It asks anew each
+     * time for a [changingWifi] screen.
      */
-    fun classify(e: Throwable, changingWifi: Boolean): Failure {
+    fun classify(e: Throwable, changingWifi: Boolean, workedBefore: Boolean = false): Failure {
         val chain = generateSequence(e) { it.cause }
         return Failure(
             carNotReady = wirelessCarNotReady(e, changingWifi),
             quickTry = e is WirelessException && e.quickTry,
             setupRestarted = chain.any { it is WirelessBootstrapException && it.setupRestarted },
             vpnBlocked = chain.any { it is WirelessVpnBlockedException },
+            linkNotUp = workedBefore && !changingWifi && chain.any {
+                (it is WirelessBootstrapException && it.notJoined) || (it is WirelessException && it.serverRefused)
+            },
         )
     }
 
@@ -68,9 +78,8 @@ internal object WirelessRetry {
         if (failure.carNotReady && failure.quickTry && !hasSession()) return Step.RedialNow
         if (failure.setupRestarted && restartRedials < RESTART_REDIALS && !hasSession()) return Step.RedialCountingRestart
         val allowed = budget()
-        if (failure.carNotReady && retryWhenNotReady && retries < allowed && !hasSession()) {
-            // The wait stops growing at the usual retry count, whatever the budget, as it always did.
-            return Step.RetryAfter(RETRY_DELAY_MS * minOf(retries + 1, ProjectionService.WIRELESS_RETRIES), allowed)
+        if ((failure.carNotReady || failure.linkNotUp) && retryWhenNotReady && retries < allowed && !hasSession()) {
+            return Step.RetryAfter(WAITS_MS[minOf(retries, WAITS_MS.lastIndex)], allowed)
         }
         return Step.GiveUp(failure.vpnBlocked)
     }

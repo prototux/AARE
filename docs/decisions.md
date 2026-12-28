@@ -244,7 +244,7 @@ only adds a fallback or only applies after a failure.
   the join is tried once more with them as sent.
 - First message after the RFCOMM connect: 12 s, 3.7 s on the first attempt with a wireless adapter
   (Bluetooth name containing "Intercooler" or "AndroidAuto-"), so it is redialled quickly: at once,
-  without the 10 s wait and without using up one of the two retries for a car that isn't ready.
+  without a wait and without using up one of the retries for a car that isn't ready.
 - RFCOMM frames over 1024 bytes are logged, not refused.
 - Bad endpoint: reported as WifiConnectionStatus(INVALID_HOST); port 0 is accepted below WPP 4.5 (it
   fails at the TCP connect), a port outside 0-65535 is refused. WifiConnectionStatus carries an
@@ -597,7 +597,8 @@ dashboard uses the calendar; an agenda (more than one event) already looks a wee
 ## Reconnecting a wireless link that dropped
 
 A wireless session that reached the car screen and then failed without a bye-bye from either side
-is reconnected by itself: 5 single attempts, after 3, 6, 9, 12 and 15 s (`WirelessReconnect`),
+is reconnected by itself: 5 single attempts, after 3, 6, 9, 12 and 15 s (`WirelessReconnect`), or
+3 s after one that got onto the car's Wi-Fi and found no server there,
 apart from the initial connect's "car not ready yet" retries. A Disconnect, the car's bye-bye and
 the phone's Stop all say goodbye first, so they are never reconnected.
 
@@ -606,6 +607,8 @@ the phone's Stop all say goodbye first, so they are never reconnected.
   doesn't count: some adapters hang up their Bluetooth link right after the bootstrap.
 - A reconnected session that drops again within a minute continues the same budget, so a link
   that keeps failing is not reconnected forever.
+- Not more than the five: the series that ended without a link on the road came from a parked truck, still
+  on, that the driver had walked away from. More tries would only have taken the phone's sound back to it.
 
 ## One-tap wireless: companion device association
 
@@ -2022,8 +2025,8 @@ log sees.
 
 - **The rules, in order:** an adapter's quick first try is redialled at once and counts for
   nothing; a head unit that restarted its setup is redialled at once, twice per series, then falls
-  through to the next rule; a car that isn't ready yet waits 10 s, then 20 s each time, up to the
-  budget; anything else ends the series, with the VPN text when a VPN was in the way and the raw
+  through to the next rule; a car that isn't ready yet waits 3 s, 7 s, then 20 s each time, up to the
+  budget (see "Wireless: connecting in the first seconds after the start"); anything else ends the series, with the VPN text when a VPN was in the way and the raw
   reason otherwise. With a session already there, nothing is retried.
 - **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
   in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
@@ -2520,6 +2523,22 @@ car screen for them, while parked, as other phone apps do.
 - **No search.** The session says it plays from a search, but YouTube Music answers AARE's with an error ("Requested entity was not found"),
   with or without the usual extras. The app's own search is the way.
 - **The bar's music button** passes over a player that isn't a media app here, such as a paused YouTube video (`startingMediaApp`).
+
+## Wireless: connecting in the first seconds after the start
+
+Two days of a Ford F-150 Lightning's connection log (SYNC 4, December 2026) had 16 starts. Seven were connected 4 to 10 s after
+Bluetooth, seven took 19 to 39 s, and two were given up, with the next chance four minutes later:
+
+- **It hung up Bluetooth once, 3 to 11 s after it came up,** at five of them, and took the next try each time. That came after a fixed 10 s. There is one
+  more try now, after 3 s; the two from before follow 10 and 30 s on, so a car that needs that long (the Mach-E, #74) sees them as it did.
+- **Its Wi-Fi or its server turned the phone away,** and that ended the first connect for good: AARE waited for the truck to connect
+  Bluetooth again. It is tried again like a car that isn't ready (`linkNotUp`), but only a car that a wireless session was up with
+  before: for another one Android asks the user, and a no looks the same as a failed join. Not for `changingWifi` screens either, which Android asks about each time.
+- **The phone slept through the waits:** two of 9 s took 39 and 47, with the phone locked. A series of tries holds a wake lock (`stayAwakeFor`), for ten minutes at most.
+- **The log said "not found" whatever the reason.** Android gives no reason, but the time tells: a network that wasn't found is given up on after
+  the whole 40 s, one that turned the phone away mostly after 3 to 11.
+
+A WifiStartRequest that comes while the session's link is dying is still ignored: three came that day, 6 to 15 s before the end, all from a parked truck going out of reach.
 
 ## A song is shown once it is whole
 

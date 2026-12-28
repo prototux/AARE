@@ -1,6 +1,7 @@
 package net.prototux.aare.transport.wireless
 
 import java.io.IOException
+import java.net.ConnectException
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
 import net.prototux.aare.transport.wireless.WirelessRetry.Step
 import org.junit.Assert.assertEquals
@@ -21,16 +22,20 @@ class WirelessRetryStepsTest {
         WirelessBootstrapException("hung up", whileNegotiating = true, cause = WirelessVpnBlockedException(IOException("EPERM"))))
     private val vpn = WirelessException("can't reach the car", WirelessVpnBlockedException(IOException("EPERM")))
     private val other = WirelessException("lost the head unit's network")
+    private val notJoined = WirelessBootstrapException("could not join", notJoined = true)
+    private val refused = WirelessException("cannot connect to the server", ConnectException("ECONNREFUSED"), serverRefused = true)
 
-    private fun classify(e: Throwable) = WirelessRetry.classify(e, changingWifi = false)
+    private fun classify(e: Throwable, workedBefore: Boolean = false) = WirelessRetry.classify(e, changingWifi = false, workedBefore)
+
+    private val allWaits = listOf(Step.RetryAfter(3_000, 3), Step.RetryAfter(7_000, 3), Step.RetryAfter(20_000, 3))
 
     /** The steps of a whole series failing with [e] each time, counting as the service does. */
-    private fun series(e: Throwable, retryWhenNotReady: Boolean = true, budget: Int = 2, hasSession: Boolean = false): List<Step> {
+    private fun series(e: Throwable, retryWhenNotReady: Boolean = true, budget: Int = 3, hasSession: Boolean = false, workedBefore: Boolean = false): List<Step> {
         val steps = mutableListOf<Step>()
         var retries = 0
         var restartRedials = 0
         while (steps.size < 20) {
-            val step = WirelessRetry.next(classify(e), retries, restartRedials, retryWhenNotReady, { hasSession }, { budget })
+            val step = WirelessRetry.next(classify(e, workedBefore), retries, restartRedials, retryWhenNotReady, { hasSession }, { budget })
             steps += step
             when (step) {
                 Step.RedialNow -> Unit
@@ -62,19 +67,35 @@ class WirelessRetryStepsTest {
     @Test fun aSetupRestartIsRedialledTwiceThenFallsThroughToTheNextRule() {
         assertEquals(listOf(Step.RedialCountingRestart, Step.RedialCountingRestart, Step.GiveUp(vpnBlocked = false)), series(restarted))
         assertEquals(
-            listOf(Step.RedialCountingRestart, Step.RedialCountingRestart, Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2),
-                Step.GiveUp(vpnBlocked = false)),
+            listOf(Step.RedialCountingRestart, Step.RedialCountingRestart) + allWaits + Step.GiveUp(vpnBlocked = false),
             series(restartedNotReady))
     }
 
-    @Test fun aCarNotReadyWaitsTenThenTwentySecondsThenGivesUp() {
-        assertEquals(listOf(Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2), Step.GiveUp(vpnBlocked = false)), series(hungUp))
+    /** One soon, and then the two that were there before, after 10 and 30 s. */
+    @Test fun aCarNotReadyIsAskedAgainSoonAndLessOftenLater() {
+        assertEquals(allWaits + Step.GiveUp(vpnBlocked = false), series(hungUp))
     }
 
     @Test fun aLongerBudgetKeepsWaitingTwentySeconds() {
-        val steps = series(hungUp, budget = 9)
-        assertEquals(listOf(10_000L) + List(8) { 20_000L }, steps.filterIsInstance<Step.RetryAfter>().map { it.waitMs })
+        val steps = series(hungUp, budget = 10)
+        assertEquals(listOf(3_000L, 7_000L) + List(8) { 20_000L }, steps.filterIsInstance<Step.RetryAfter>().map { it.waitMs })
         assertEquals(Step.GiveUp(vpnBlocked = false), steps.last())
+    }
+
+    /** 27 December, twice: its Wi-Fi turned the phone away right after the start, and nothing was tried for three minutes. */
+    @Test fun theWifiAndTheServerOfAKnownCarAreAskedForAgain() {
+        for (e in listOf(notJoined, refused)) assertEquals(allWaits + Step.GiveUp(vpnBlocked = false), series(e, workedBefore = true))
+    }
+
+    /** Android's question may have been declined: it isn't put again. */
+    @Test fun theWifiOfANewCarIsNotAskedForAgain() {
+        for (e in listOf(notJoined, refused)) assertEquals(listOf(Step.GiveUp(vpnBlocked = false)), series(e))
+        assertFalse(WirelessRetry.classify(notJoined, changingWifi = true, workedBefore = true).linkNotUp)
+    }
+
+    /** Those have their own waits. */
+    @Test fun aReconnectDoesNotWaitForTheWifiInHere() {
+        assertEquals(listOf(Step.GiveUp(vpnBlocked = false)), series(notJoined, retryWhenNotReady = false, workedBefore = true))
     }
 
     @Test fun withoutRetryWhenNotReadyACarNotReadyGivesUpAtOnce() {
@@ -124,7 +145,7 @@ class WirelessRetryStepsTest {
     }
 
     @Test fun aVpnOnACarNotReadyIsRetriedFirstAndSaidAtTheEnd() {
-        assertEquals(listOf(Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2), Step.GiveUp(vpnBlocked = true)), series(vpnNotReady))
+        assertEquals(allWaits + Step.GiveUp(vpnBlocked = true), series(vpnNotReady))
     }
 
     @Test fun flagsAreFoundOnNestedCauses() {
