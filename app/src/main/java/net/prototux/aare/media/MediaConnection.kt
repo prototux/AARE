@@ -138,6 +138,7 @@ internal class MediaConnection(
     private var artBitmap: Bitmap? = null
     private var artJob: Job? = null
     private val song = WholeSong(scope) { updateState() }
+    private val press = PlayPress(scope, packageName, state)
     private var notice: MediaError? = null
     private var noticeJob: Job? = null
 
@@ -397,6 +398,7 @@ internal class MediaConnection(
      */
     fun play(item: MediaItem) {
         val b = browser ?: return connect()
+        song.skipped()
         scope.logAsked(this, play = true)
         val legacy = legacyController()
         if (legacy != null) {
@@ -464,7 +466,11 @@ internal class MediaConnection(
                 val play = !_state.value.showPause
                 song.asked()
                 scope.logAsked(this, play)
-                if (play) Util.handlePlayButtonAction(it) else it.pause()
+                if (play) press.play { Util.handlePlayButtonAction(it) }
+                else {
+                    press.cancel()
+                    it.pause()
+                }
             } ?: connect()
         }
     }
@@ -473,6 +479,7 @@ internal class MediaConnection(
         session?.pause() ?: browser?.let {
             if (_state.value.showPause) scope.logAsked(this, play = false)
             song.asked()
+            press.cancel()
             it.pause()
         }
     }

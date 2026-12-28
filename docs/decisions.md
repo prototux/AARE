@@ -2544,11 +2544,19 @@ A WifiStartRequest that comes while the session's link is dying is still ignored
 
 "Next" made the music card flicker. YouTube Music tells the next song in parts, over 0.06 to 0.87 s in 43 changes on the road: its name, then the artist, then the cover. The
 card followed each one, so the old cover turned into a gray note and that into the new cover. After many a skip it also says that it paused, 0.3 s after the press, and that it plays
-again a second later: the button turned into "play" and back. A song that ends by itself has no such pause.
+again a second later: the button turned into "play" and back.
 
 `WholeSong` stands between what a player tells and what is shown, for the car's screen and the car's own display. The song before stays until the next one has a cover, an artist
-and a length, if that one had them, for a second at most. The album isn't waited for: it can come 1.3 s later, and fades in behind the artist. After a skip a pause doesn't count for up to three seconds,
-unless it is the user's. The next cover comes up over the one before, with no empty moment between.
+and a length, if that one had them, for a second at most after a press. A song that comes by itself may take 3.5 s: with the phone locked its cover took up to 2.9, and nobody waits for it.
+The album isn't waited for: it can come 1.3 s later, and fades in behind the artist. With it YouTube Music once took the cover away for 57 ms, so a song that loses its cover keeps it as long.
+After a skip a pause doesn't count for up to three seconds, unless it is the user's. Any other pause that wasn't asked for in the car is shown once it lasted 0.3 s: where one song ends and the next begins it says
+paused for 2 to 13 ms, and the button and the car's own display blinked. The next cover comes up over the one before, with no empty moment between.
+
+## A press on play that the player loses
+
+After six hours without playing YouTube Music took the press, got its last song back and stayed paused. Only the driver's second press, 3.8 s later, made it play: one of 16 presses that
+day. A player that took the press now is asked once more after 1.5 s, unless it plays, loads, says what is wrong or was paused meanwhile (`PlayPress`). Play is no toggle, so one that
+was about to start isn't stopped by it.
 
 ## A message's banner is for the message
 

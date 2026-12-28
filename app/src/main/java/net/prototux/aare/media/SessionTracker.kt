@@ -177,10 +177,12 @@ internal class SessionSource(
         controller.unregisterCallback(callback)
         artJob?.cancel()
         noticeJob?.cancel()
+        press.cancel()
         song.of(null)
     }
 
     private val song = WholeSong(scope) { update() }
+    private val press = PlayPress(scope, packageName, state)
     private var noticeMessage: String? = null
     private var noticeSince = 0L
     private var noticeJob: Job? = null
@@ -291,12 +293,17 @@ internal class SessionSource(
         val play = !_state.value.showPause
         song.asked()
         scope.logAsked(this, play)
-        if (play) controller.transportControls.play() else controller.transportControls.pause()
+        if (play) press.play { controller.transportControls.play() }
+        else {
+            press.cancel()
+            controller.transportControls.pause()
+        }
     }
 
     override fun pause() {
         if (_state.value.showPause) scope.logAsked(this, play = false)
         song.asked()
+        press.cancel()
         controller.transportControls.pause()
     }
     override fun next() {

@@ -57,11 +57,12 @@ class WholeSongTest {
     }
 
     @Test
-    fun aSongWithoutACoverIsShownAfterASecond() {
+    fun aSongWithoutACoverIsShownASecondAfterThePress() {
         song.of(first)
+        song.skipped()
         val bare = told("Two", "Another", "Its album")
         assertEquals("One", song.of(bare)!!.title)
-        now += WholeSong.MAX_MS - 1
+        now += WholeSong.ASKED_MS - 1
         assertEquals("One", song.of(bare)!!.title)
         now += 1
         assertSame(bare, song.of(bare))
@@ -84,12 +85,37 @@ class WholeSongTest {
         assertEquals("One", song.of(told("Two", "Another", "Its album", cover).copy(durationMs = 0))!!.title)
     }
 
+    /** 28 December, 14:45: the next song came by itself, and its cover 2.9 s later. */
+    @Test
+    fun aSongThatComesByItselfMayTakeLonger() {
+        song.of(first)
+        assertEquals("One", song.of(told("Two", "Another"))!!.title)
+        now += 2_900
+        assertEquals("One", song.of(told("Two", "Another"))!!.title)
+        val whole = told("Two", "Another", "Its album", cover)
+        assertSame(whole, song.of(whole))
+    }
+
+    @Test
+    fun aPressWhileThatOneIsOnItsWayIsAnsweredInASecond() {
+        song.of(first)
+        assertEquals("One", song.of(told("Two"))!!.title)
+        now += 500
+        song.skipped()
+        now += WholeSong.ASKED_MS - 1
+        assertEquals("One", song.of(told("Three"))!!.title)
+        now += 1
+        assertEquals("Three", song.of(told("Three"))!!.title)
+    }
+
     /** Next, next, next: the time counts from the first press. */
     @Test
     fun skippingThroughSongsDoesNotAddUp() {
         song.of(first)
+        song.skipped()
         assertEquals("One", song.of(told("Two"))!!.title)
         now += 600
+        song.skipped()
         assertEquals("One", song.of(told("Three"))!!.title)
         now += 400
         assertEquals("Three", song.of(told("Three"))!!.title)
@@ -99,6 +125,7 @@ class WholeSongTest {
     @Test
     fun aPauseMeanwhileIsShown() {
         song.of(first)
+        song.asked()
         val shown = song.of(told("Two", playing = false))!!
         assertEquals("One", shown.title)
         assertFalse(shown.playing || shown.playWanted)
@@ -107,11 +134,47 @@ class WholeSongTest {
     @Test
     fun changesOfTheSameSongAndItsEndAreShownAtOnce() {
         song.of(first)
-        val sought = told("One", "Artist", "Album", null, atMs = 5_000)
+        val sought = told("One", "Artist", "Album", cover, atMs = 5_000)
         assertSame(sought, song.of(sought))
         assertNull(song.of(null))
         val bare = told("Two")
         assertSame(bare, song.of(bare))
+    }
+
+    /** 28 December, 13:03: with the name of its album the song was without its cover for 57 ms. */
+    @Test
+    fun theCoverStaysWhileTheSameSongIsWithoutOne() {
+        song.of(first)
+        val bare = told("One", "Artist", "Another album", atMs = 5_000)
+        val shown = song.of(bare)!!
+        assertSame(cover, shown.art)
+        assertEquals("Another album", shown.album)
+        assertEquals(5_000L, shown.positionMs)
+        now += WholeSong.MAX_MS
+        assertSame(bare, song.of(bare))
+    }
+
+    /** Where one song ended and the next began it said paused for 2 to 13 ms. */
+    @Test
+    fun aPauseOfMillisecondsIsNotShown() {
+        song.of(first)
+        assertTrue(song.of(first.paused())!!.playWanted)
+        now += 13
+        assertSame(first, song.of(first))
+        now += 5_000
+        assertTrue(song.of(first.paused())!!.playWanted)
+        now += WholeSong.BLINK_MS
+        assertFalse(song.of(first.paused())!!.playWanted)
+        now += 5_000
+        assertFalse(song.of(first.paused())!!.playWanted)
+    }
+
+    @Test
+    fun aPauseThatWasAskedForHereIsShownAtOnce() {
+        song.of(first)
+        song.asked()
+        now += 60
+        assertFalse(song.of(first.paused())!!.playWanted)
     }
 
     private fun PlaybackInfo.paused() = copy(playing = false, playWanted = false)
@@ -130,6 +193,8 @@ class WholeSongTest {
         assertSame(next, song.of(next))
         // The next pause is one.
         now += 200
+        song.of(next.paused())
+        now += WholeSong.BLINK_MS
         assertFalse(song.of(next.paused())!!.playWanted)
     }
 
