@@ -73,6 +73,36 @@ class BitrateControllerTest {
         assertEquals(floor, s.bitrate)
     }
 
+    /** The evening of the drive this was made for: five steps down in the first six seconds, 207 s until it was back. */
+    @Test
+    fun comesBackQuicklyFromAJamAtTheStart() {
+        var s = State(8_000_000)
+        fun calm(seconds: Int) { repeat(seconds * 4) { s = decide(s, Tick(250, congested = false, overflowed = false), 8_000_000, 2_000_000) } }
+        while (s.bitrate > 2_000_000) s = decide(s, Tick(250, congested = true, overflowed = true), 8_000_000, 2_000_000)
+        calm(10)
+        assertEquals(2_200_000, s.bitrate)
+        calm(10)
+        assertEquals(2_750_000, s.bitrate)
+        calm(30)
+        assertEquals(8_000_000, s.bitrate)
+        assertEquals(State(8_000_000), s.copy(congestedMs = 0, calmMs = 0))
+    }
+
+    /** Jammed again on the way up: it carries no more, and big steps would only bring the next jam sooner. */
+    @Test
+    fun smallStepsOnlyOnALinkThatCarriesNoMore() {
+        val up = run(State(2_000_000), 80, congested = false)
+        assertEquals(2_750_000, up.bitrate)
+        val down = run(up, 6, congested = true)
+        assertTrue(down.limited)
+        assertEquals(2_062_500, down.bitrate)
+        assertEquals(2_268_750, run(down, 40, congested = false).bitrate)
+        assertEquals(2_495_625, run(down, 80, congested = false).bitrate)
+        assertEquals(2_745_187, run(down, 120, congested = false).bitrate)
+        // Until all of it went through once.
+        assertFalse(run(down, 2_000, congested = false).limited)
+    }
+
     @Test
     fun stepsUpSlowlyAndNeverAboveTheStart() {
         val low = State(3_000_000)

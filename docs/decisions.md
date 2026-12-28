@@ -2558,6 +2558,12 @@ After six hours without playing YouTube Music took the press, got its last song 
 day. A player that took the press now is asked once more after 1.5 s, unless it plays, loads, says what is wrong or was paused meanwhile (`PlayPress`). Play is no toggle, so one that
 was about to start isn't stopped by it.
 
+## The picture after a jam
+
+The first seconds after a start can jam the link: the head unit is still busy with its own start. On one evening the bitrate went from 8 to 2 Mb/s in six seconds. The way back up was 10 %
+in 10 s, so the picture was coarse for 207 s, and for 43 to 78 s after three smaller jams. The first step up is still a small one, the next is 25 % and those after it 50 %: 50 s from the bottom
+to the top (`BitrateController`). A jam on the way up means that the link carries no more, and then the steps stay small as before, or each jam would only come sooner.
+
 ## A message's banner is for the message
 
 The banner was 60 % of the screen wide, whatever the screen, with its buttons in words: on an upright one (900 dp) nothing was
