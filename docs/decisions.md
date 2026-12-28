@@ -2387,3 +2387,11 @@ went through late, before the next touch could be seen.
 - **Nothing slow on the thread that reads from the car:** the encoder is asked for a whole picture outside of the channel's lock, and the
   phone's position is set on a thread of its own. The car's pings waited for both. A session that fails notes when the car last pinged
   and how long the longest answer took.
+
+## The bitrate after a jam
+
+The first seconds after a start can jam the link while the head unit is still busy with its own. On one drive the bitrate went from 8 to
+2 Mb/s in six seconds, and at 10 % more every 10 s the picture was coarse for 207 s. The first step up is still a small one, the next is
+25 % and those after it 50 %: 50 s from the bottom to the top (`BitrateController`). A jam on the way up means that the link carries no
+more: the steps stay small from there on, as before, until the full bitrate has gone through once. Stepping down is unchanged, and the
+start's bitrate stays the ceiling.
