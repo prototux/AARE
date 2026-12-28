@@ -251,7 +251,7 @@ only adds a fallback or only applies after a failure.
   the join is tried once more with them as sent.
 - First message after the RFCOMM connect: 12 s, 3.7 s on the first attempt with a wireless adapter
   (Bluetooth name containing "Intercooler" or "AndroidAuto-"), so it is redialled quickly: at once,
-  without the 10 s wait and without using up one of the two retries for a car that isn't ready.
+  without a wait and without using up one of the retries for a car that isn't ready.
 - RFCOMM frames over 1024 bytes are logged, not refused.
 - Bad endpoint: reported as WifiConnectionStatus(INVALID_HOST); port 0 is accepted below WPP 4.5 (it
   fails at the TCP connect), a port outside 0-65535 is refused. WifiConnectionStatus carries an
@@ -2106,15 +2106,23 @@ log sees.
 
 - **The rules, in order:** an adapter's quick first try is redialled at once and counts for
   nothing; a head unit that restarted its setup is redialled at once, twice per series, then falls
-  through to the next rule; a car that isn't ready yet waits 10 s, then 20 s each time, up to the
-  budget; a link that failed (below) waits 10 s, then 20 s; anything else ends the series, with the VPN text when a VPN was in the way and the raw
+  through to the next rule; a car that isn't ready yet waits 3 s, 7 s, then 20 s each time, up to the
+  budget; a link that failed (below) waits 3, 7 and 20 s; anything else ends the series, with the VPN text when a VPN was in the way and the raw
   reason otherwise. With a session already there, nothing is retried.
 - **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
   in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
   two redials are ruled out, and then even when the series ends; the session is looked at only by
   the rule that needs it. Both are passed as functions for that reason. A reconnect
   (`retryWhenNotReady = false`) keeps the two immediate redials and only loses the waits.
-- **A failed link is tried again too, twice:** nothing took the Bluetooth connection, the phone didn't
+- **The first wait is short.** In two days of a Ford F-150 Lightning's connection log (SYNC 4, 16 starts) five hung up
+  Bluetooth once, 3 to 11 s after it came up, and took the next try each time; that came after a fixed 10 s. There is
+  one more try now, after 3 s. The two from before follow 10 and 30 s on, so a car that needs that long (the Mach-E, #74) sees
+  them as it did.
+- **A join that failed says more in the log.** Android gives no reason, but the time tells: a network that wasn't found is
+  given up on after the whole 40 s, one that turned the phone away mostly after 3 to 11.
+- **Rejected: always waiting only 3 s in a reconnect series** once the car's server has refused. It would spend the five
+  attempts in a fraction of the time, and lose a car that takes longer to come back.
+- **A failed link is tried again too, three times:** nothing took the Bluetooth connection, the phone didn't
   get onto the car's Wi-Fi, or the car's server took no connection. One such failure used to end the
   automatic connection, e.g. with a car whose Wi-Fi comes up late. Only while the car is connected over
   Bluetooth, out of the same count as the "not ready" waits (so the two never add up), and not in a
