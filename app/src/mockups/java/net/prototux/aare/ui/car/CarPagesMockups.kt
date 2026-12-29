@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -58,6 +60,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.ScreenOrientation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import net.prototux.aare.R
 import net.prototux.aare.Settings
@@ -115,6 +118,10 @@ class CarPagesMockups(private val screen: String) {
     @Test fun panelFrost() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather")) { messages(); panelOpen = true; theme = CarThemes.byId("clear_frost").withAccent(CarAccents.byId(null)) }
     @Test fun panelChoice() = shot(layout = CarLayout.FLOATING_ROW, folded = setOf("weather"), choosing = true) { panelOpen = true }
 
+    /** Up from the bar and down again, and from one tab to the other: nothing is seen through the panel, and nothing lies on the bar. */
+    @Test fun panelMoves() = panelFilm({ }, { panelOpen = true }, { panelOpen = false })
+    @Test fun panelTabMoves() = panelFilm({ messages(); unseen = 3; panelOpen = true }, { panelTab = PanelTab.NOTIFICATIONS }, { panelTab = PanelTab.CONTROLS })
+
     private fun CarUiState.messages() {
         history += message("sam", "Sam", "Running ten minutes late, can you order for me? A flat white, and one of those cinnamon rolls", 2)
         history += message("mia", "Mia Keller", "The parcel is at the neighbours'", 14)
@@ -122,27 +129,42 @@ class CarPagesMockups(private val screen: String) {
     }
 
     private fun shot(layout: CarLayout = CarLayout.FLOATING, folded: Set<String> = emptySet(), page: String? = null, app: (@Composable (Modifier) -> Unit)? = null, choosing: Boolean = false, more: CarUiState.() -> Unit = { }) {
-        val state = MinimizeMockups.state().apply {
-            night = true
-            theme = CarThemes.byId("color_flow").withAccent(CarAccents.byId(null))
-            this.layout = layout
-            minimizeButton = MinimizeButton.HANDLE
-            minimizedCards = folded
-            apps += CarAppEntry("video", "mock.video", "Video", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), CarAppKind.STANDALONE)
-            apps += CarAppEntry("notifications", "mock.notifications", "Notifications", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), CarAppKind.NOTIFICATIONS)
-            nowPlaying = nowPlaying!!.let { NowPlaying(it.appId, "Night Drive", "The Synthwaves", COVER, true, 95_000, 240_000, 0) }
-            if (page == "video") { sharesScreen = true; sharingAppId = page }
-            if (page != null) screen = CarScreen.App(page)
-            more()
-        }
-        paparazzi.snapshot {
-            CompositionLocalProvider(LocalContext provides BarMockups.Charged(LocalContext.current, 64, false)) { CarTheme(night = true, theme = state.theme) {
-                val actions = MinimizeMockups.Companion.Still
-                CarShell(state, actions, appContent = { _, m -> if (app != null) app(m) else NotificationsPage(state, m) },
-                    navMap = { _, m -> Town(true, m) }, appOnCard = { a, m -> if (a.isNavigation) Town(true, m) else VideoApp(m) },
-                    overlay = { m -> ControlPanel(state, m) { if (choosing) Choice(it) else PanelContent(state, actions, panelTiles(), it) { } } })
-            } }
-        }
+        val state = state(layout, folded, page).apply(more)
+        paparazzi.snapshot { Screen(state, app, choosing) }
+    }
+
+    /** Every picture of the panel from what it was [before] over the [first] change, and half a second later the [second] one. */
+    private fun panelFilm(before: CarUiState.() -> Unit, first: CarUiState.() -> Unit, second: CarUiState.() -> Unit) {
+        val state = state(CarLayout.FLOATING_ROW, setOf("weather"), null).apply(before)
+        paparazzi.gif(ComposeView(paparazzi.context).apply {
+            setContent {
+                LaunchedEffect(Unit) { delay(100); state.first(); delay(500); state.second() }
+                Screen(state)
+            }
+        }, end = 1_000, fps = 30)
+    }
+
+    private fun state(layout: CarLayout, folded: Set<String>, page: String?) = MinimizeMockups.state().apply {
+        night = true
+        theme = CarThemes.byId("color_flow").withAccent(CarAccents.byId(null))
+        this.layout = layout
+        minimizeButton = MinimizeButton.HANDLE
+        minimizedCards = folded
+        apps += CarAppEntry("video", "mock.video", "Video", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), CarAppKind.STANDALONE)
+        apps += CarAppEntry("notifications", "mock.notifications", "Notifications", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), CarAppKind.NOTIFICATIONS)
+        nowPlaying = nowPlaying!!.let { NowPlaying(it.appId, "Night Drive", "The Synthwaves", COVER, true, 95_000, 240_000, 0) }
+        if (page == "video") { sharesScreen = true; sharingAppId = page }
+        if (page != null) screen = CarScreen.App(page)
+    }
+
+    @Composable
+    private fun Screen(state: CarUiState, app: (@Composable (Modifier) -> Unit)? = null, choosing: Boolean = false) {
+        CompositionLocalProvider(LocalContext provides BarMockups.Charged(LocalContext.current, 64, false)) { CarTheme(night = true, theme = state.theme) {
+            val actions = MinimizeMockups.Companion.Still
+            CarShell(state, actions, appContent = { _, m -> if (app != null) app(m) else NotificationsPage(state, m) },
+                navMap = { _, m -> Town(true, m) }, appOnCard = { a, m -> if (a.isNavigation) Town(true, m) else VideoApp(m) },
+                overlay = { m -> ControlPanel(state, m) { if (choosing) Choice(it) else PanelContent(state, actions, panelTiles(), it) { } } })
+        } }
     }
 }
 

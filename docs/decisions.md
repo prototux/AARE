@@ -2726,6 +2726,11 @@ number says, else at the buttons; both tabs are of one height, so that nothing m
 nothing about it changes. The bell again, a tap beside the panel, its line, a swipe down on that or Back put it away; going to another
 screen does too. The Notifications app in the grid still is a page, with the same content.
 
+The panel is never seen through. It faded while it slid, and for a tenth of a second its buttons could be read together with the cards under them; it started at
+full speed, so it was halfway up in its first picture; and once the fade was over nothing cut it off at the bar any more, whose icons it covered from above for three pictures. Now only the dark over the
+map fades, and the panel comes out from behind the bar. The two tabs move the same way: their pages lie side by side, and one light goes over to the
+open tab with them. The words change color where the light is, letter by letter (`PanelTabs`), as a word in the light's color can't be read beside it.
+
 A button is an entry of `PanelButton` and what it does (`host/PanelControls.kt`); each of the user's home actions is one as well. The user
 chooses and sorts them in the panel or on the phone (`Settings.panelButtons`, null as long as it is the usual set, so that this gets what
 later versions add). A button that could do nothing now is left out rather than shown grey: the battery warm-up without an electric car that

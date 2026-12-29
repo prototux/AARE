@@ -3,9 +3,15 @@ package net.prototux.aare.ui.car
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,7 +57,6 @@ import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,23 +71,37 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.ButtonIcon
@@ -172,13 +191,15 @@ internal class PanelTile(
  */
 @Composable
 internal fun ControlPanel(ui: CarUiState, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
-    AnimatedVisibility(ui.panelOpen, modifier.padding(LocalBarRoom.current).fillMaxSize(), enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
+    // The panel is never seen through, or its buttons and the cards under it could be read at once: only the dark over
+    // the rest of the screen fades. It comes out from behind the bar, so it is cut off there and never lies on it.
+    AnimatedVisibility(ui.panelOpen, modifier.padding(LocalBarRoom.current).fillMaxSize().clipToBounds(), enter = EnterTransition.None, exit = ExitTransition.None) {
         BackHandler { ui.panelOpen = false }
         val theme = LocalCarTheme.current
         // A bar that floats by itself has a gap around it, and so has this.
         val gap = if (ui.layout.floats && !theme.onePane) LocalCarDimens.current.gutter else 0.dp
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).pointerInput(Unit) {
+            Box(Modifier.fillMaxSize().animateEnterExit(fadeIn(tween(240)), fadeOut(tween(PANEL_DOWN_MS))).background(Color.Black.copy(alpha = 0.4f)).pointerInput(Unit) {
                 awaitEachGesture { awaitFirstDown().consume(); ui.panelOpen = false }
             })
             val across = maxWidth <= PANEL_WIDTH * 1.4f
@@ -192,7 +213,8 @@ internal fun ControlPanel(ui: CarUiState, modifier: Modifier, content: @Composab
                 Modifier.align(if (across) Alignment.BottomCenter else if (bellAtEnd(ui)) Alignment.BottomEnd else Alignment.BottomStart)
                     .padding(horizontal = gap).then(if (across) Modifier.fillMaxWidth() else Modifier.width(PANEL_WIDTH))
                     .heightIn(max = maxHeight * if (across) 0.84f else 1f)
-                    .animateEnterExit(slideInVertically(tween(280, easing = LinearOutSlowInEasing)) { it }, slideOutVertically(tween(180)) { it })
+                    .animateEnterExit(slideInVertically(spring(stiffness = GLIDE, visibilityThreshold = IntOffset.VisibilityThreshold)) { it },
+                        slideOutVertically(tween(PANEL_DOWN_MS, easing = FastOutLinearInEasing)) { it })
                     .clip(shape).background(MaterialTheme.colorScheme.background).carBackdrop()
                     // Between its buttons it is no way out.
                     .pointerInput(Unit) { }
@@ -211,6 +233,13 @@ internal fun ControlPanel(ui: CarUiState, modifier: Modifier, content: @Composab
 
 /** The bell is at the right end of the screen: across from the driver on a bar along the bottom, else on the side bar. */
 private fun bellAtEnd(ui: CarUiState): Boolean = if (ui.layout == CarLayout.TASKBAR && !ui.railBottom) ui.railOnRight else !ui.driverOnRight
+
+/**
+ * How stiff the springs are that move the panel and what is in it: about a quarter of a second, off gently. What starts
+ * at full speed is halfway there in its first picture on the car's screen, and seems to jump.
+ */
+private const val GLIDE = 400f
+private const val PANEL_DOWN_MS = 200
 
 /** On a wide screen the panel doesn't take all of it. */
 private val PANEL_WIDTH = 720.dp
@@ -234,13 +263,22 @@ internal fun PanelContent(ui: CarUiState, actions: CarActions, tiles: List<Panel
                 Spacer(Modifier.width(8.dp))
                 // What there is to do with all of the tab. Its place stays, so that the tabs do too.
                 Box(Modifier.size(LocalCarDimens.current.touchTarget)) {
-                    when (ui.panelTab) {
-                        PanelTab.CONTROLS -> onEdit?.let { TabAction(Icons.Rounded.Edit, stringResource(R.string.panel_edit), it) }
-                        PanelTab.NOTIFICATIONS -> if (ui.history.isNotEmpty()) TabAction(Icons.Rounded.DeleteSweep, stringResource(R.string.notif_clear_all), removed::all)
+                    val here = when (ui.panelTab) { PanelTab.CONTROLS -> onEdit != null; PanelTab.NOTIFICATIONS -> ui.history.isNotEmpty() }
+                    AnimatedContent(ui.panelTab.takeIf { here }, transitionSpec = { fadeIn(tween(120, delayMillis = 90)) togetherWith fadeOut(tween(90)) }, label = "tab's action") { tab ->
+                        when (tab) {
+                            PanelTab.CONTROLS -> TabAction(Icons.Rounded.Edit, stringResource(R.string.panel_edit)) { onEdit?.invoke() }
+                            PanelTab.NOTIFICATIONS -> TabAction(Icons.Rounded.DeleteSweep, stringResource(R.string.notif_clear_all), removed::all)
+                            null -> Spacer(Modifier.fillMaxSize())
+                        }
                     }
                 }
             }
-            AnimatedContent(ui.panelTab, Modifier.fillMaxWidth().weight(1f, fill = false).height(page), transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }, label = "tab") { tab ->
+            // Side by side like their tabs, so one page is never seen through the other.
+            AnimatedContent(ui.panelTab, Modifier.fillMaxWidth().weight(1f, fill = false).height(page), transitionSpec = {
+                val towards = if (targetState > initialState) SlideDirection.Start else SlideDirection.End
+                val glide = spring(stiffness = GLIDE, visibilityThreshold = IntOffset.VisibilityThreshold)
+                slideIntoContainer(towards, glide) togetherWith slideOutOfContainer(towards, glide)
+            }, label = "tab") { tab ->
                 when (tab) {
                     PanelTab.CONTROLS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = SIDES, end = SIDES, bottom = PAGE_END)) {
                         PanelTiles(tiles, perRow) { tile -> if (tile.asks != null) asked.value = tile.asks else tile.run() }
@@ -261,22 +299,53 @@ private val PAGE_END = 16.dp
 @Composable
 private fun PanelTabs(open: PanelTab, unseen: Int, modifier: Modifier, onOpen: (PanelTab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(modifier.height(LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.large).background(scheme.surfaceContainer).padding(4.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        PanelTab.entries.forEach { tab ->
-            val here = tab == open
-            val (bg, fg) = if (here) buttonColors(solid = true, scheme.primaryContainer, scheme.onPrimaryContainer) else Color.Transparent to scheme.onSurfaceVariant
-            val shape = MaterialTheme.shapes.medium
-            Row(Modifier.weight(1f).fillMaxHeight().clip(shape).background(animateColorAsState(bg, tween(160), label = "tab").value)
-                .carClickable(shape) { onOpen(tab) }.semantics { role = Role.Tab; selected = here }.padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                ButtonIcon(tab.icon, null, tint = fg, modifier = Modifier.size(24.dp))
-                ButtonText(stringResource(tab.label), MaterialTheme.typography.titleSmall, fg, Modifier.weight(1f, fill = false))
-                if (tab == PanelTab.NOTIFICATIONS && !here && unseen > 0) Badge { Text(if (unseen > 9) stringResource(R.string.notif_unseen_overflow) else "$unseen") }
+    val shape = MaterialTheme.shapes.medium
+    val (bg, fg) = buttonColors(solid = true, scheme.primaryContainer, scheme.onPrimaryContainer)
+    // One light for all of the tabs, which goes over to the open one along with its page.
+    val at = animateFloatAsState(open.ordinal.toFloat(), spring(stiffness = GLIDE, visibilityThreshold = 0.001f), label = "tab")
+    val count = unseen.takeIf { open != PanelTab.NOTIFICATIONS } ?: 0
+    Box(modifier.height(LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.large).background(scheme.surfaceContainer).padding(4.dp)) {
+        // The words twice, on the light in its own color and beside it in theirs: each letter can be read while the light passes.
+        TabLabels(count, scheme.onSurfaceVariant, Modifier.drawWithContent { lit(at.value) { clipRect(it.left, it.top, it.right, it.bottom, ClipOp.Difference) { this@drawWithContent.drawContent() } } })
+        TabLabels(count, fg, Modifier.drawWithContent {
+            lit(at.value) {
+                translate(it.left) { drawOutline(shape.createOutline(it.size, layoutDirection, this), bg) }
+                clipRect(it.left, it.top, it.right, it.bottom) { this@drawWithContent.drawContent() }
+            }
+        })
+        Row(Modifier.fillMaxSize().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(TAB_GAP)) {
+            PanelTab.entries.forEach { tab ->
+                val label = stringResource(tab.label)
+                Box(Modifier.weight(1f).fillMaxHeight().clip(shape).carClickable(shape) { onOpen(tab) }
+                    .semantics { role = Role.Tab; selected = tab == open; contentDescription = if (tab == PanelTab.NOTIFICATIONS && count > 0) "$label, $count" else label })
             }
         }
     }
 }
+
+/** Where the light is that is [at] a tab, or on its way between two. */
+private inline fun DrawScope.lit(at: Float, draw: (Rect) -> Unit) {
+    val gap = TAB_GAP.toPx()
+    val width = (size.width + gap) / PanelTab.entries.size - gap
+    val left = at * (width + gap)
+    draw(Rect(Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width - left else left, 0f), Size(width, size.height)))
+}
+
+/** The tabs' icons and words, only to be seen: what is touched and read out lies over them. */
+@Composable
+private fun TabLabels(unseen: Int, ink: Color, modifier: Modifier) {
+    Row(modifier.fillMaxSize().clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(TAB_GAP)) {
+        PanelTab.entries.forEach { tab ->
+            Row(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                ButtonIcon(tab.icon, null, tint = ink, modifier = Modifier.size(24.dp))
+                ButtonText(stringResource(tab.label), MaterialTheme.typography.titleSmall, ink, Modifier.weight(1f, fill = false))
+                if (tab == PanelTab.NOTIFICATIONS && unseen > 0) UnseenBadge(unseen)
+            }
+        }
+    }
+}
+
+private val TAB_GAP = 4.dp
 
 @Composable
 private fun TabAction(icon: ImageVector, label: String, onClick: () -> Unit) =

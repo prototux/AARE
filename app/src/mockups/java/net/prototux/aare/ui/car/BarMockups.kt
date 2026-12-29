@@ -58,6 +58,11 @@ class BarMockups {
     @Test fun ltePlus() = shot(100, charging = true, recent = true, network = MobileNetwork.LTE_PLUS)
     @Test fun noNetwork() = shot(100, charging = true, recent = true, network = null)
     /** The microphone while it listens: a white disc, as the app that is open has, or red where it is what stops it. */
+    @Test fun unseen() = shot(64) { unseen = 3 }
+    @Test fun unseenMany() = shot(64) { unseen = 12 }
+    @Test fun unseenOnTheLeft() = shot(64) { unseen = 12; driverOnRight = true }
+    @Test fun unseenSide() = wide { railBottom = false; unseen = 12 }
+    @Test fun unseenClassic() = wide { layout = CarLayout.CLASSIC; unseen = 12 }
     @Test fun listening() = shot(64) { listening = true; assistantStopStyle = Settings.ASSISTANT_STOP_RED_STOP }
     @Test fun listeningStops() = shot(64) { listening = true; assistantStopStyle = Settings.ASSISTANT_STOP_VOICE_BUTTON }
     @Test fun compact() = shot(64, charging = true) { compactRail = true }
@@ -115,6 +120,19 @@ class BarMockups {
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(24.dp), Arrangement.spacedBy(16.dp)) {
                     for (size in StatusSize.entries) for (wifi in listOf(false, true)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         for (network in MobileNetwork.entries + null) NetworkStatusIcons(PhoneStatusInfo(MobileSignal(if (network == null) 0 else 3, network), wifi, 64, false), size)
+                    }
+                }
+            }
+        }
+    }
+
+    /** The bell with no news, with some and with many, large and small, as a button and in the status area. */
+    @Test fun bells() = paparazzi.snapshot {
+        Column {
+            for (night in listOf(true, false)) CarTheme(night = night, theme = CarThemes.byId("aare")) {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(24.dp), Arrangement.spacedBy(16.dp)) {
+                    for (size in StatusSize.entries) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for (onClick in listOf<(() -> Unit)?>(null, { })) for (count in listOf(0, 1, 4, 9, 12)) NotificationBell(CarUiState().apply { unseen = count }, size, onClick)
                     }
                 }
             }

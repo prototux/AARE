@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -154,12 +154,19 @@ private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /** The bell next to the clock, with the number of unseen notifications. [onClick] is null in the bar's status area, which is the button then. */
 @Composable
 internal fun NotificationBell(ui: CarUiState, size: StatusSize = StatusSize.SMALL, onClick: (() -> Unit)?) {
-    Box(Modifier.size(size.bellTouch).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-        // The badge inside the bell's circle, not on its edge, where the circle cut it off.
-        BadgedBox(badge = {
-            if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
-        }) {
+    Box(Modifier.size(size.bellTouch)) {
+        Box(Modifier.matchParentSize().clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
             ButtonIcon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size.bell))
         }
+        // Over the bell's shoulder, and not in the circle of its press light, which cuts off a number.
+        if (ui.unseen > 0) UnseenBadge(ui.unseen, Modifier.offset(x = (size.bellTouch + size.bell) / 2 - size.bell * BADGE_ON_BELL, y = (size.bellTouch - size.bell) / 2 - 4.dp))
     }
 }
+
+/** So much of the bell's width is under its badge: enough of it stays to be seen as a bell. */
+private const val BADGE_ON_BELL = 0.36f
+
+/** How many notifications are new; past nine it doesn't say. */
+@Composable
+internal fun UnseenBadge(unseen: Int, modifier: Modifier = Modifier) =
+    Badge(modifier) { Text(if (unseen > 9) stringResource(R.string.notif_unseen_overflow) else "$unseen", maxLines = 1) }
