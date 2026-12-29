@@ -78,7 +78,7 @@ object CarTools {
                 .put("app", ui.app(np.appId)?.label ?: ""))
         }
         runCatching { PhoneStatusInfo.read(rt.context) }.getOrNull()?.let { p ->
-            o.put("phone", JSONObject().put("battery_percent", p.battery).put("charging", p.charging).put("signal_bars", p.signal ?: 0))
+            o.put("phone", JSONObject().put("battery_percent", p.battery).put("charging", p.charging).put("signal_bars", p.mobile?.bars ?: 0))
         }
         VehicleStatus.json(net.prototux.aare.car.CarData.state.value)?.let { o.put("vehicle", it) }
         return o

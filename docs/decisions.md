@@ -2920,3 +2920,18 @@ moving colors went on. On the full screen it followed the finger. The colors wer
 
 Measured on a Pixel 9 Pro XL, its screen off, with three drags of the sheet up and down after a visit to the full screen, and with the touches of the drive played back (`replay:` in the
 desktop head unit): before, 8 jumps of 60 pixels or more, after standstills of up to 0.8 s, and AARE showed 50 pictures a second; now none, and 60.
+
+## Back to 4G
+
+On two of eight drives of one day with a Pixel 9 Pro XL the phone was on 2G for most of the way: music stood still and the weather didn't load. It had lost 4G where it was
+parked, and stayed on 2G for the 6 to 9 minutes of the drive. All of those 914 seconds were within 60 m of places where the same phone had 4G on another pass.
+
+- **The bar says what the network is** (`MobileSignals`, `MobileNetwork`): E, H+, 4G, 4G+, 5G beside the signal's bars, as it changes (Android 12 and later; every 15 s before). It is always as wide as the widest,
+  so nothing moves when it changes. With two SIMs, both are the ones that carry the data. The connection log gets each change from one G to another.
+- **2G is turned off for a moment** (`BackTo4g`, the setting is off by default): the phone looks for a better network at once, and stays on it when 2G is allowed again. On the Pixel, held on 2G on purpose: 4G after
+  1.8 s, 2G off for 2.9 s. At most it is off for 15 s, and never during a call.
+- **It is Android's own "Allow 2G" switch** (`Allow2g`, Android 12 and later), not the preferred network type: that is the user's, and a search that never ended would leave it changed with nothing to tell by. The switch is in the phone's settings.
+  Emergency calls use 2G whatever it says. AARE notes the SIM before it switches, and allows 2G again at its next start if it was killed in between. Someone who has 2G off keeps it off.
+- **The price is that the phone can't be called on 2G meanwhile**, so where there is nothing better it searches more and more rarely (20 s, then 1, 2 and 5 minutes), and only once where the car stands still. Not with airplane mode, without mobile data, or when
+  the internet comes over Wi-Fi.
+- **Nothing else can be tuned without root.** Transmit power is between the network and the modem, how often the modem searches is in its firmware, and the carrier's settings are closed to the shell (`cmd phone cc set-value`: "Permission denied").

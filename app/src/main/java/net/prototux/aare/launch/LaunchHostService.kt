@@ -487,6 +487,14 @@ class LaunchHostService : ILaunchHost.Stub {
         return ok
     }
 
+    override fun allow2g(sim: Int, allow: Boolean): Int {
+        val ctx = callerContext()
+        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return Allow2g.FAILED
+        return runCatching { Allow2g.set(ctx, sim, allow) }
+            .onSuccess { Log.i(TAG, "2G ${if (allow) "allowed" else "off"}: $it") }
+            .onFailure { Log.w(TAG, "2G not switched", it) }.getOrDefault(Allow2g.FAILED)
+    }
+
     override fun startLocationBridge(): Boolean {
         // AARE's own service only: the package is the one this helper was built with, never the caller's word.
         val command = PrivilegedCommand.StartLocationBridge(BuildConfig.APPLICATION_ID)

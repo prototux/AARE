@@ -179,6 +179,8 @@ class ProjectionService : Service() {
         net.prototux.aare.audio.PhoneMute.recover(this)
         // And the car's position left on the phone's location providers.
         PhoneLocationFeed.recover(this)
+        // And a SIM left without 2G.
+        net.prototux.aare.car.BackTo4g.recover(this)
         // Likewise a Wi-Fi approval a join killed mid-way left on (it covers every AARE request).
         // Off the main thread: binding Shizuku's helper waits for an answer that comes there.
         thread(name = "wifi-approval-recover", isDaemon = true) { ShellWifi.recover(this, DiagAapLog) }

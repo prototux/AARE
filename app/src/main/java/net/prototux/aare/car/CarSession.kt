@@ -481,6 +481,7 @@ class CarSession(
                 BatteryWarmUp.current.value = BatteryWarmUp(scope, ::announceCharger).also { batteryWarmUp = it }
             drivingMode.start()
             moving.start()
+            backTo4g.start()
             startBleKnob()
             locationSwitch.start(settings.locationOnInCar)
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
@@ -1356,7 +1357,13 @@ class CarSession(
             DiagLog.add("driving limits: on by speed, the car doesn't say it's being driven")
         }
         runtime.carMoving(now)
+        speedSaysMoving = now
     }
+    @Volatile private var speedSaysMoving = false
+    @Volatile private var carSaysDriving = false
+
+    /** Off 2G again where there is better, if chosen. */
+    private val backTo4g = BackTo4g(context, moving = { speedSaysMoving || carSaysDriving })
     private var movingLogged = false
 
     private val sensorListener = object : SensorChannel.Listener {
@@ -1404,6 +1411,7 @@ class CarSession(
                 main.post { runtime.carNightMode(n.nightMode) }
             }
             batch.drivingStatusDataList.lastOrNull()?.let { d ->
+                carSaysDriving = d.status != 0
                 main.post { runtime.carDriving(d.status != 0) }
             }
             val wheels = batch.speedDataList.lastOrNull()?.let { it.speedE3 / 1e3f }
@@ -2095,6 +2103,7 @@ class CarSession(
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
         drivingMode.stop()
         moving.stop()
+        backTo4g.stop()
         cluster?.stop()
         context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
         main.removeCallbacks(recordingDone)

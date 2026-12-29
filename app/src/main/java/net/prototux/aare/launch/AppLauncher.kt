@@ -97,6 +97,10 @@ internal class AppLauncher(
     fun setLocationEnabled(on: Boolean): Boolean =
         runCatching { host?.setLocationEnabled(on) ?: false }.onFailure { Log.w(TAG, "setLocationEnabled", it) }.getOrDefault(false)
 
+    /** Switch the phone's 2G on or off for one SIM ([ILaunchHost.allow2g]): an [Allow2g] result, null when the helper is gone. */
+    fun allow2g(sim: Int, allow: Boolean): Int? =
+        runCatching { host?.allow2g(sim, allow) }.onFailure { Log.w(TAG, "allow2g", it) }.getOrNull()
+
     /** Start AARE's location bridge through the helper ([ILaunchHost.startLocationBridge]); false if it can't. */
     fun startLocationBridge(): Boolean =
         runCatching { host?.startLocationBridge() ?: false }.onFailure { Log.w(TAG, "startLocationBridge", it) }.getOrDefault(false)
@@ -226,6 +230,8 @@ internal class AppLauncher(
         const val KEY_ASSISTANT = "assistant"
         /** The phone location switch's. */
         const val KEY_LOCATION = "location"
+        /** The search for a better mobile network's (BackTo4g). */
+        const val KEY_NETWORK = "network"
         /** The one-off fixed commands' ([command]). */
         const val KEY_COMMAND = "command"
 

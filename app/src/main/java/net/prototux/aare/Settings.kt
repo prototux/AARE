@@ -826,6 +826,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("location_off_always", false)
         set(v) = prefs.edit { putBoolean("location_off_always", v) }
 
+    /** While connected, a phone stuck on 2G or without service looks for a better network (with Shizuku or root): see BackTo4g. */
+    var backTo4g: Boolean
+        get() = prefs.getBoolean("back_to_4g", false)
+        set(v) = prefs.edit { putBoolean("back_to_4g", v) }
+
+    /** The SIM (subscription id) whose 2G AARE has turned off for a moment, -1 for none. Written at once: AARE may be killed before it is on again. */
+    var simWithout2g: Int
+        get() = prefs.getInt("sim_without_2g", -1)
+        set(v) = prefs.edit(commit = true) { putInt("sim_without_2g", v) }
+
     /** While connected, the car's GPS becomes the phone's location (needs AARE as mock location app). */
     var carGpsForPhone: Boolean
         get() = prefs.getBoolean("car_gps", true)

@@ -704,6 +704,12 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                 Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
             }
+            if (rememberPrivileged().networkSwitch) {
+                var backTo4g by remember { mutableStateOf(settings.backTo4g) }
+                Toggle(stringResource(R.string.setup_toggle_back_to_4g_title), stringResource(R.string.setup_toggle_back_to_4g_subtitle), backTo4g) {
+                    backTo4g = it; settings.backTo4g = it
+                }
+            }
             Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
             Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
                 pauseWhileRecording = it; settings.pauseWhileRecording = it

@@ -6,18 +6,20 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
-import android.os.Build
-import android.telephony.TelephonyManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,12 +39,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,11 +55,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.car.CarChrome
+import net.prototux.aare.car.MobileSignal
+import net.prototux.aare.car.MobileSignals
 
 /** The phone's network and battery, as its status bar would show them. */
 data class PhoneStatusInfo(
-    /** Mobile signal, 0 to 4 bars; null without a SIM or service. */
-    val signal: Int?,
+    /** The mobile network and its bars; null until it is known. */
+    val mobile: MobileSignal?,
     /** The phone's internet goes through Wi-Fi (not the car's own network, which has none). */
     val wifi: Boolean,
     val battery: Int,
@@ -69,12 +75,8 @@ data class PhoneStatusInfo(
             val plugged = (bat?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
             val cm = context.getSystemService(ConnectivityManager::class.java)
             val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
-            val tm = context.getSystemService(TelephonyManager::class.java)
-            // TelephonyManager.signalStrength is Android 9+: no bars before.
-            val signal = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) runCatching { tm.signalStrength?.level }.getOrNull() else null)
-                ?.takeIf { tm.simState == TelephonyManager.SIM_STATE_READY }
             return PhoneStatusInfo(
-                signal = signal,
+                mobile = MobileSignals.now(context),
                 wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
                 battery = if (level >= 0) level * 100 / scale else 0,
                 charging = plugged,
@@ -84,21 +86,26 @@ data class PhoneStatusInfo(
 }
 
 /**
- * Polls the phone's network and battery status every 15 s, for [PhoneStatusIcons]. The rail calls
- * it once and hands the result to both its battery widget and [NetworkStatusIcons], so one rail
+ * The phone's network and battery status, for [PhoneStatusIcons]: the mobile network as it changes, the rest polled every
+ * 15 s. The rail calls it once and hands the result to both its battery widget and [NetworkStatusIcons], so one rail
  * runs one poll.
  */
 @Composable
 internal fun rememberPhoneStatus(): PhoneStatusInfo? {
     val context = LocalContext.current
     var status by remember { mutableStateOf<PhoneStatusInfo?>(null) }
+    val mobile by MobileSignals.state.collectAsState()
+    DisposableEffect(Unit) {
+        val watch = MobileSignals.watch(context)
+        onDispose { watch.close() }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             status = withContext(Dispatchers.Default) { runCatching { PhoneStatusInfo.read(context) }.getOrNull() }
             delay(15_000)
         }
     }
-    return status
+    return status?.copy(mobile = mobile)
 }
 
 /** The bars that aren't lit: fainter than what they report, but still to be seen in the sun (3:1). */
@@ -106,9 +113,9 @@ internal fun rememberPhoneStatus(): PhoneStatusInfo? {
 internal fun statusOutline(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
 
 /** How large the status items are drawn: a bar along the bottom has the room to show them larger than a side rail or a strip. */
-internal enum class StatusSize(val wifi: Dp, val signal: Dp, val battery: Dp, val weather: Dp, val bell: Dp, val bellTouch: Dp) {
-    SMALL(wifi = 16.dp, signal = 16.dp, battery = 16.dp, weather = 18.dp, bell = 22.dp, bellTouch = 40.dp),
-    LARGE(wifi = 25.dp, signal = 19.dp, battery = 22.dp, weather = 26.dp, bell = 28.dp, bellTouch = 44.dp),
+internal enum class StatusSize(val wifi: Dp, val signal: Dp, val network: Dp, val battery: Dp, val weather: Dp, val bell: Dp, val bellTouch: Dp) {
+    SMALL(wifi = 16.dp, signal = 16.dp, network = 13.dp, battery = 16.dp, weather = 18.dp, bell = 22.dp, bellTouch = 40.dp),
+    LARGE(wifi = 25.dp, signal = 19.dp, network = 15.dp, battery = 22.dp, weather = 26.dp, bell = 28.dp, bellTouch = 44.dp),
 }
 
 /** Signal bars, Wi-Fi and battery, for the rail under the clock: those [shown] asks for. */
@@ -122,16 +129,39 @@ fun PhoneStatusIcons(shown: CarChrome = CarChrome.ALL) {
     }
 }
 
-/** Signal bars and Wi-Fi only (no battery): the rail's network status, shown next to its battery widget. */
+/** The mobile network's kind and bars, and Wi-Fi, only (no battery): the rail's network status, shown next to its battery widget. */
 @Composable
 internal fun NetworkStatusIcons(status: PhoneStatusInfo?, size: StatusSize = StatusSize.SMALL) {
     val s = status ?: return
     val fg = MaterialTheme.colorScheme.onSurface
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (s.wifi) Icon(Icons.Rounded.Wifi, stringResource(R.string.phone_status_wifi), tint = fg, modifier = Modifier.size(size.wifi))
-        SignalBars(s.signal, fg, statusOutline(), size.signal)
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Its room stays while there is no service, too; without a SIM there is nothing to name.
+            if (s.mobile?.bars != null || s.mobile?.network != null) NetworkLabel(s.mobile.network?.label.orEmpty(), fg, size.network)
+            SignalBars(s.mobile?.bars, fg, statusOutline(), size.signal)
+        }
     }
 }
+
+/**
+ * What the network is, beside its bars: E, 4G, 5G+. Always as wide as the widest, and against the bars, so nothing around it
+ * moves as the phone goes from one to another on the way.
+ */
+@Composable
+private fun NetworkLabel(label: String, fg: Color, height: Dp) {
+    // As large as the bars beside it, not as the phone's font size.
+    val letters = with(LocalDensity.current) { height.toSp() }
+    val style = MaterialTheme.typography.labelLarge.copy(fontSize = letters, lineHeight = letters, fontWeight = FontWeight.Bold, letterSpacing = 0.sp,
+        platformStyle = PlatformTextStyle(includeFontPadding = false))
+    val measurer = rememberTextMeasurer(cacheSize = 2)
+    val widest = remember(style, measurer) { measurer.measure(WIDEST_LABEL, style, maxLines = 1).size.width }
+    val says = if (label.isEmpty()) "" else stringResource(R.string.phone_status_mobile, label)
+    val width = with(LocalDensity.current) { widest.toDp() }
+    Text(label, Modifier.width(width).clearAndSetSemantics { if (says.isNotEmpty()) contentDescription = says }, color = fg, style = style, maxLines = 1, softWrap = false, textAlign = TextAlign.End)
+}
+
+private const val WIDEST_LABEL = "4G+"
 
 @Composable
 private fun SignalBars(level: Int?, fg: Color, dim: Color, size: Dp) {

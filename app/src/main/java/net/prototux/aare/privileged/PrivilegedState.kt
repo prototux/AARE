@@ -81,6 +81,9 @@ data class PrivilegedState(
      */
     val locationBridge: Boolean get() = appLauncher
 
+    /** Switching the phone's 2G off and on, to have it look for a better network: it runs in the launcher's helper, so its gate. */
+    val networkSwitch: Boolean get() = appLauncher
+
     /** Opening the assistant's voice session on the phone through the launcher's helper, which works with AARE in the background. */
     val voiceSession: Boolean get() = appLauncher
 

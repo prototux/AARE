@@ -170,6 +170,7 @@ object SettingsBackup {
         "location_on_in_car", // switches the phone's location through Shizuku or root
         "location_off_after_car", // same
         "location_off_always",
+        "back_to_4g", // switches the phone's 2G through Shizuku or root
         "companion_wifi_shizuku",
         "standalone_driving_rules", // which phone apps show while driving
         "cert_auto_update", // a daily request to a third-party repository, replacing the certificate
@@ -193,6 +194,7 @@ object SettingsBackup {
         "phone_keyboard", // this phone's own, while AARE's takes its place
         "car_keys_seen", // the keys this phone's cars sent
         "wireless_handshakes", // what worked with each car's adapter, by Bluetooth address
+        "sim_without_2g", // recovery state for an interrupted search for a better network
         "car_audio_full_volume_left", // recovery state for an interrupted capture
         "obd_adapter_address", // a Bluetooth device paired with this phone
         "ble_knob_address", "ble_knob_name", // the same

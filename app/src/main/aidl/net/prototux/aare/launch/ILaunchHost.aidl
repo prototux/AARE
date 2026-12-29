@@ -102,6 +102,12 @@ interface ILaunchHost {
      */
     boolean inputMethod(String id, String before) = 22;
 
+    /**
+     * The phone's own "Allow 2G" switch of the SIM with subscription id [sim], on or off: 1 if this switched it, 0 if it was
+     * so already, -1 if it couldn't (Allow2g). Blocks until the phone has taken it.
+     */
+    int allow2g(int sim, boolean allow) = 23;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }

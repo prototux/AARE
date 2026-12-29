@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Вбудований</string>
     <string name="setup_choice_wireless_compat_adapter">Адаптер</string>
     <string name="setup_hint_wireless_compat">Вбудовані головні пристрої та додаткові бездротові адаптери (підключені до USB автомобіля) очікують відповідей телефона в різному порядку. «Автоматично» використовує стандартний порядок або порядок адаптера для автомобіля, який минулого разу під\'єднався з ним. Виберіть «Адаптер», якщо бездротовий адаптер не під\'єднується; «Вбудований» повертає стандартний порядок для всіх автомобілів.</string>
+    <string name="setup_toggle_back_to_4g_title">Швидше повертатися до 4G</string>
+    <string name="setup_toggle_back_to_4g_subtitle">Коли телефон застряг на 2G або без мережі, AARE на кілька секунд вимикає в ньому 2G, щоб він одразу шукав кращу мережу. У цей час на нього не можна додзвонитися через 2G. Ніколи під час дзвінка.</string>
     <string name="setup_toggle_resume_music_title">Відновлювати музику</string>
     <string name="setup_toggle_resume_music_subtitle">Запускати останній відтворюваний музичний застосунок при з\'єднанні з автомобілем</string>
     <string name="setup_toggle_calls_speaker_title">Дзвінки через динамік телефону</string>
@@ -578,6 +580,7 @@
     <string name="voip_call_failed_text">Відкрийте його на телефоні, щоб зателефонувати</string>
     <string name="phone_status_wifi">Wi-Fi</string>
     <string name="phone_status_charging">Заряджається</string>
+    <string name="phone_status_mobile">Мобільна мережа: %1$s</string>
     <string name="phone_incoming_call">Вхідний дзвінок</string>
     <string name="phone_action_decline">Відхилити</string>
     <string name="phone_action_answer">Відповісти</string>
