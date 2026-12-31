@@ -2551,6 +2551,7 @@ and a length, if that one had them, for a second at most after a press. A song t
 The album isn't waited for: it can come 1.3 s later, and fades in behind the artist. With it YouTube Music once took the cover away for 57 ms, so a song that loses its cover keeps it as long.
 After a skip a pause doesn't count for up to three seconds, unless it is the user's. Any other pause that wasn't asked for in the car is shown once it lasted 0.3 s: where one song ends and the next begins it says
 paused for 2 to 13 ms, and the button and the car's own display blinked. The next cover comes up over the one before, with no empty moment between.
+A player that goes away takes its unshown pause with it, and only a time still to come is waited for: one that was over had been asked about in a loop, which hung the main thread.
 
 ## A press on play that the player loses
 

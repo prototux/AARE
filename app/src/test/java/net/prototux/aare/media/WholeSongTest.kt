@@ -235,4 +235,24 @@ class WholeSongTest {
         now += 300
         assertFalse(song.of(told("Two", "Another", art = cover).paused())!!.playWanted)
     }
+
+    /**
+     * 31 December: the player's session ended while its last pause wasn't shown yet. The time for that pause ran out, and
+     * was asked about again and again without a break: the main thread did nothing else until Android ended AARE.
+     */
+    @Test
+    fun aPlayerThatIsGoneIsNotAskedAboutForever() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        lateinit var gone: WholeSong
+        gone = WholeSong(scope, { now }) { if (asked.incrementAndGet() < 1_000) gone.of(null) }
+        gone.of(first)
+        now += 100
+        assertTrue("a pause nobody asked for", gone.of(told("One", "Artist", "Album", cover, playing = false))!!.playWanted)
+        now += WholeSong.BLINK_MS
+        assertNull(gone.of(null))
+        Thread.sleep(200)
+        assertEquals(0, asked.get())
+        // The next player starts as it is.
+        assertFalse(gone.of(told("One", "Artist", "Album", cover, playing = false))!!.playWanted)
+    }
 }

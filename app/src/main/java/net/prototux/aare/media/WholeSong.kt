@@ -59,6 +59,8 @@ internal class WholeSong(
         timer?.cancel()
         val now = clock()
         val before = shown
+        // A player that is gone has no pause to cover any more.
+        if (told == null) skipping = null
         val wanted = told != null && goesOn(told, before, now)
         val another = before != null && told != null && told.title != before.title
         val lacks = before != null && told != null && if (another) lacks(told, before) else lostCover(told, before)
@@ -66,7 +68,8 @@ internal class WholeSong(
         val until = waiting ?: (now + if (recent(skippedAt, now)) ASKED_MS else MAX_MS)
         val waits = lacks && now < until
         waiting = if (waits) until else null
-        val next = listOfNotNull(waiting, skipping?.takeIf { between }).minOrNull()
+        // Only a time still to come: asked about one that is over, the answer would be the same, again and again.
+        val next = listOfNotNull(waiting, skipping?.takeIf { between }).filter { it > now }.minOrNull()
         if (next != null) timer = scope.launch { delay(next - now); again() }
         val song = when {
             told == null -> null
