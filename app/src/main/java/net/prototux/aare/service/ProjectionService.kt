@@ -32,10 +32,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import net.prototux.aare.DiagAapLog
 import net.prototux.aare.DiagLog
@@ -68,6 +71,9 @@ import net.prototux.aare.transport.UsbPeerKey
 import net.prototux.aare.transport.UsbReattach
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.transport.wireless.CarCompanion
+import net.prototux.aare.transport.wireless.CarReturn
+import net.prototux.aare.transport.wireless.CarWifi
+import net.prototux.aare.transport.wireless.CarWifiScan
 import net.prototux.aare.transport.wireless.ShellWifi
 import net.prototux.aare.transport.wireless.WifiApproval
 import net.prototux.aare.transport.wireless.HandshakeChoice
@@ -76,6 +82,7 @@ import net.prototux.aare.transport.wireless.WirelessReconnect
 import net.prototux.aare.transport.wireless.WirelessException
 import net.prototux.aare.transport.wireless.WirelessRetry
 import net.prototux.aare.ui.MainActivity
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 /**
@@ -153,6 +160,8 @@ class ProjectionService : Service() {
     private var reconnectJob: Job? = null
     /** The last wireless try got onto the car's Wi-Fi, but its server turned it away ([WirelessReconnect.delayBefore]). */
     private var wirelessRefused = false
+    /** The Wi-Fi of the cars this process was on, by their Bluetooth address ([awaitCar]). */
+    private val carWifi = ConcurrentHashMap<String, CarWifi>()
     /** Reconnect attempts used in the current series ([WirelessReconnect]); 0 when not reconnecting. */
     private var reconnectsUsed = 0
     /** When the dropped link that started the current reconnect series went down (elapsedRealtime). */
@@ -341,6 +350,14 @@ class ProjectionService : Service() {
                             log("wireless: redialling at once ($restartRedials/${WirelessRetry.RESTART_REDIALS})")
                             continue
                         }
+                        WirelessRetry.Step.AwaitWifi -> {
+                            if (!awaitWifiOn(device)) {
+                                _state.update { it.copy(lastError = e.message) }
+                                return@launch
+                            }
+                            if (session == null) continue
+                            return@launch
+                        }
                         is WirelessRetry.Step.RetryAfter -> {
                             retries++
                             val why = if (failure.linkNotUp) "the car's Wi-Fi isn't ready yet" else "the car didn't start Android Auto yet"
@@ -366,10 +383,53 @@ class ProjectionService : Service() {
      * Keeps the processor on while [job], a series of tries to reach the car, runs. A locked phone sleeps through the
      * waits between them otherwise: 9 s took 39 and 47, next to the car.
      */
-    private fun stayAwakeFor(job: Job) {
+    private fun stayAwakeFor(job: Job, maxMs: Long = CONNECTING_MAX_MS) {
         val lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aare:connecting")
-        lock.acquire(CONNECTING_MAX_MS)
+        lock.acquire(maxMs)
         job.invokeOnCompletion { if (lock.isHeld) lock.release() }
+    }
+
+    /**
+     * Waits until the phone's Wi-Fi is on, which only its user can do. False when the car's Bluetooth goes first, or isn't
+     * there to say that the car still is.
+     */
+    private suspend fun awaitWifiOn(car: android.bluetooth.BluetoothDevice): Boolean {
+        val wifi = applicationContext.getSystemService(WifiManager::class.java) ?: return false
+        val changed = Channel<Unit>(Channel.CONFLATED)
+        var carGone = !WirelessConnector.isConnected(car)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+                    val device = IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
+                    if (device?.address != car.address) return
+                    carGone = true
+                }
+                changed.trySend(Unit)
+            }
+        }
+        // The Bluetooth stack's broadcast isn't from the system's own uid: exported.
+        ContextCompat.registerReceiver(this, receiver, IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION).apply {
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        }, ContextCompat.RECEIVER_EXPORTED)
+        try {
+            if (!carGone && !wifi.isWifiEnabled) {
+                log("wireless: the phone's Wi-Fi is off; connecting as soon as it is on")
+                showStatus(getString(R.string.notif_status_wifi_off))
+            }
+            while (!wifi.isWifiEnabled && !carGone) changed.receive()
+            log(if (carGone) "wireless: the car's Bluetooth is gone, not waiting for the phone's Wi-Fi" else "wireless: the phone's Wi-Fi is on")
+            return !carGone
+        } finally {
+            unregisterReceiver(receiver)
+            if (!destroyed && session == null) {
+                showStatus(getString(if (carGone || !wifi.isWifiEnabled) R.string.notif_status_not_connected else R.string.notif_status_connecting_wirelessly))
+            }
+        }
+    }
+
+    private fun showStatus(status: String) {
+        _state.update { it.copy(status = status) }
+        updateNotification(status)
     }
 
     /** The frequencies of the Wi-Fi bands this phone supports, for the bootstrap's (logged only) channel check. */
@@ -396,7 +456,8 @@ class ProjectionService : Service() {
         WirelessConnector(this, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.instanceId, instanceId = settings.instanceId, deviceName = phoneName,
             phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
-            preApproveWifi = { credentials -> approveWifi(address, credentials) }, awaitWifiScan = changingWifi))
+            preApproveWifi = { credentials -> approveWifi(address, credentials) }, awaitWifiScan = changingWifi,
+            onWifiSignal = { ssid, bssid, dbm -> carWifi.compute(address) { _, before -> CarWifi.heard(before, ssid, bssid, dbm) } }))
 
     /**
      * The handshake for a connection to [address] (Wireless compatibility), logged with why when it
@@ -443,7 +504,7 @@ class ProjectionService : Service() {
      * the "car not ready" retries, which have their own budget) after each growing wait, until a
      * session starts, the budget is spent, the user stops AARE or the car's Bluetooth disconnects.
      * A session that starts ends the series only once it has run for a while: if it drops again
-     * soon, its onEnded continues this one.
+     * soon, its onEnded continues this one. Away from a car that is still on, it waits instead ([awaitCar]).
      */
     private fun reconnectWireless(address: String) {
         reconnectJob?.cancel()
@@ -453,13 +514,18 @@ class ProjectionService : Service() {
                 // ends the series now, so the idle stop can run, instead of after one more wait.
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
                 val attempt = reconnectsUsed + 1
-                val wait = WirelessReconnect.delayBefore(attempt, wirelessRefused) ?: break
-                reconnectsUsed = attempt
-                log("wireless: the link to the car dropped; reconnecting in ${wait / 1000} s ($attempt/${WirelessReconnect.ATTEMPTS})")
-                val status = getString(R.string.notif_status_reconnecting, attempt, WirelessReconnect.ATTEMPTS)
-                _state.update { it.copy(status = status) }
-                updateNotification(status)
-                delay(wait)
+                val wait = WirelessReconnect.delayBefore(attempt, wirelessRefused)
+                if (wait != null) {
+                    reconnectsUsed = attempt
+                    val signal = carWifi[address]?.let { ", its Wi-Fi last at ${it.last} dBm (${it.strongest} at best)" }.orEmpty()
+                    log("wireless: the link to the car dropped$signal; reconnecting in ${wait / 1000} s ($attempt/${WirelessReconnect.ATTEMPTS})")
+                    showStatus(getString(R.string.notif_status_reconnecting, attempt, WirelessReconnect.ATTEMPTS))
+                    delay(wait)
+                }
+                if (session == null) {
+                    // Back at the car, the tries start again.
+                    if (awaitCar(address, triesLeft = wait != null)) reconnectsUsed = 1 else if (wait == null) break
+                }
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
                 // The disconnect may have come before the watch started: look at the link itself.
                 if (session == null && reconnectEndsWithoutBluetooth(changingWifi(address)) { carBluetoothConnected(address) }) {
@@ -475,7 +541,27 @@ class ProjectionService : Service() {
         }.also(::stayAwakeFor)
     }
 
-    /** Whether the car at [address] has a Bluetooth link now ([WirelessConnector.isConnected]). */
+    /**
+     * Holds the reconnects while the phone is away from the car ([CarReturn]). Only with the car's Bluetooth up: it says that
+     * the car is still on, and the wait is over when it goes. False: nothing to wait for.
+     */
+    private suspend fun awaitCar(address: String, triesLeft: Boolean): Boolean {
+        val car = carWifi[address] ?: return false
+        val device = runCatching {
+            getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
+        }.getOrNull() ?: return false
+        if (!WirelessConnector.isConnected(device)) return false
+        val job = currentCoroutineContext().job
+        return CarWifiScan(this, DiagAapLog).use { scan ->
+            CarReturn(look = { scan.look(car) }, pause = ::delay, log = ::log,
+                over = { session != null || wirelessJob?.isActive == true || !WirelessConnector.isConnected(device) },
+            ).await(car, triesLeft) {
+                showStatus(getString(R.string.notif_status_away))
+                stayAwakeFor(job, AWAY_AWAKE_MS)
+            }
+        }
+    }
+
     /**
      * Whether the car's Bluetooth link is up. When Android won't say (no adapter, or a ROM that
      * blocks the hidden call), it counts as up: an unknown answer must not end the reconnects.
@@ -1156,6 +1242,8 @@ class ProjectionService : Service() {
         internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 10
         /** No series of tries to reach a car takes longer. */
         private const val CONNECTING_MAX_MS = 10 * 60_000L
+        /** How long the processor stays on for a phone away from the car; after that it looks when something else wakes it. */
+        private const val AWAY_AWAKE_MS = 30 * 60_000L
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         const val ACTION_USB = "net.prototux.aare.USB"

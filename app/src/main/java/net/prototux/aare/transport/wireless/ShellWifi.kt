@@ -139,13 +139,29 @@ internal object ShellWifi {
     private fun state(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences("shell_wifi", Context.MODE_PRIVATE)
 
+    /** A helper that looks for a car's Wi-Fi, until it is closed; null without Shizuku. Blocks for a few seconds, like [approve]. */
+    fun scanner(context: Context, log: AapLog): Scanner? {
+        if (!Privileged.now(context).wifiApproval) return null
+        return Helper.bind(context, log, "wifi-scan")?.let { Scanner(it.service::scanFor, it::unbind) }
+    }
+
+    class Scanner internal constructor(private val scan: (String, String?) -> Int, private val end: () -> Unit) : AutoCloseable {
+        fun look(ssid: String, bssid: String?): CarLook = when (val found = runCatching { scan(ssid, bssid) }.getOrDefault(IShellWifi.NO_SCAN)) {
+            IShellWifi.NO_SCAN -> CarLook.Blind
+            IShellWifi.NOT_HEARD -> CarLook.Silent
+            else -> CarLook.Heard(found)
+        }
+
+        override fun close() = end()
+    }
+
     /** A bound [ShellWifiService]. */
     private class Helper(val service: IShellWifi, private val binding: HelperBinding<IShellWifi>) {
         fun unbind() = binding.release()
 
         companion object {
-            fun bind(context: Context, log: AapLog): Helper? {
-                val args = ShizukuHelper.args(context, ShellWifiService::class.java, "wifi")
+            fun bind(context: Context, log: AapLog, process: String = "wifi"): Helper? {
+                val args = ShizukuHelper.args(context, ShellWifiService::class.java, process)
                 val binding = HelperBinding(ShizukuHelper(args, IShellWifi.Stub::asInterface))
                 val service = binding.connect(5_000)
                 if (service == null) {
@@ -153,7 +169,7 @@ internal object ShellWifi {
                         log.w("wireless: can't start the Shizuku Wi-Fi helper", it)
                         return null
                     }
-                    log.w("wireless: the Shizuku Wi-Fi helper didn't start; Android will ask to approve the network")
+                    log.w("wireless: the Shizuku Wi-Fi helper didn't start" + if (process == "wifi") "; Android will ask to approve the network" else "")
                     binding.release()
                     return null
                 }

@@ -29,6 +29,8 @@ internal object WirelessRetry {
         val vpnBlocked: Boolean,
         /** The car said where its Wi-Fi and server are, but one of them wasn't there for the phone yet. */
         val linkNotUp: Boolean = false,
+        /** The phone's Wi-Fi is off. */
+        val phoneWifiOff: Boolean = false,
     )
 
     sealed interface Step {
@@ -38,6 +40,8 @@ internal object WirelessRetry {
         data object RedialCountingRestart : Step
         /** Count a retry and dial again after [waitMs]; [budget] is how many retries there are in all. */
         data class RetryAfter(val waitMs: Long, val budget: Int) : Step
+        /** Dial again once the phone's Wi-Fi is on, and not before; over when the car is gone by then. */
+        data object AwaitWifi : Step
         /** Over; [vpnBlocked] says to tell the driver about the VPN instead of the raw reason. */
         data class GiveUp(val vpnBlocked: Boolean) : Step
     }
@@ -59,6 +63,7 @@ internal object WirelessRetry {
             linkNotUp = workedBefore && !changingWifi && chain.any {
                 (it is WirelessBootstrapException && it.notJoined) || (it is WirelessException && it.serverRefused)
             },
+            phoneWifiOff = chain.any { it is WirelessBootstrapException && it.phoneWifiOff },
         )
     }
 
@@ -77,6 +82,7 @@ internal object WirelessRetry {
     ): Step {
         if (failure.carNotReady && failure.quickTry && !hasSession()) return Step.RedialNow
         if (failure.setupRestarted && restartRedials < RESTART_REDIALS && !hasSession()) return Step.RedialCountingRestart
+        if (failure.phoneWifiOff && !hasSession()) return Step.AwaitWifi
         val allowed = budget()
         if ((failure.carNotReady || failure.linkNotUp) && retryWhenNotReady && retries < allowed && !hasSession()) {
             return Step.RetryAfter(WAITS_MS[minOf(retries, WAITS_MS.lastIndex)], allowed)

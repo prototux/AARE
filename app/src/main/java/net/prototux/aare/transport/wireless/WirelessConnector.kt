@@ -91,6 +91,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         val preApproveWifi: ((WifiCredentials) -> AutoCloseable?)? = null,
         /** Wait for the head unit's network to show up in a scan before requesting it (vehicles.json `changingWifi`). */
         val awaitWifiScan: Boolean = false,
+        /** How strong the head unit's network is while the phone is on it, in dBm, each time Android says so. On its thread. */
+        val onWifiSignal: ((ssid: String, bssid: String?, dbm: Int) -> Unit)? = null,
     )
 
     private val context = context.applicationContext
@@ -212,7 +214,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             try {
                 val socket = openRfcomm(adapter)
                 val net = HeadUnitNetwork(context, log, options.joinTimeoutMs, options.matchBssid, options.preApproveWifi,
-                    awaitScan = options.awaitWifiScan).also { network = it }
+                    awaitScan = options.awaitWifiScan, onSignal = options.onWifiSignal).also { network = it }
                 val (ip, port) = bootstrap(socket, net)
                 val headUnitNetwork = net.network ?: throw WirelessException("lost the head unit's network")
                 val tcpSocket = connectTcp(headUnitNetwork, ip, port)

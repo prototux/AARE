@@ -88,7 +88,10 @@ class WirelessBootstrapException(
     val setupRestarted: Boolean = false,
     /** The head unit gave its network and endpoint, but the phone didn't get onto that network. */
     val notJoined: Boolean = false,
-) : Exception(message, cause)
+) : Exception(message, cause) {
+    /** The phone's Wi-Fi is off: no try can work before it is on. */
+    val phoneWifiOff: Boolean get() = status == WppStatus.PHONE_WIFI_DISABLED
+}
 
 /**
  * Phone side of the Bluetooth RFCOMM bootstrap of wireless Android Auto: learn the head unit's

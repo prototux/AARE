@@ -610,6 +610,29 @@ the phone's Stop all say goodbye first, so they are never reconnected.
 - Not more than the five: the series that ended without a link on the road came from a parked truck, still
   on, that the driver had walked away from. More tries would only have taken the phone's sound back to it.
 
+### Away from a car that is still on
+
+The five tries weren't the end of it. On 31 December the driver left the truck on and went into the house: its
+Bluetooth held, its Wi-Fi came and went at -79 to -86 dBm (-42 to -49 in the truck), and nine sessions of 12 s to
+4 minutes started and broke in eleven minutes, each with the map opening on the phone. Then the budget ran out, and
+back in the truck nothing connected until AARE was opened by hand. So the tries now wait for the phone to be back
+(`CarReturn`, pure, with what looks for the car handed in):
+
+- **What says "away" is the signal, compared with the best one this process had of that car** (`CarRange`): 20 dB
+  weaker and at most -75 dBm. Back is 8 dB above that, more than it swings where nobody moves. A fixed limit alone would
+  take a car whose Wi-Fi is weak in its own seats as left. The best signal isn't stored: the first link of a process
+  sets it, and until then everything is as before.
+- **A link that broke in the car is tried again as before**, without a scan first: only a last signal that was weak
+  already, or a spent budget, has AARE look for the car.
+- **Only while the car's Bluetooth is connected.** It says that the car is on; when it goes, the reconnecting ends as
+  it did. An adapter that hangs up its Bluetooth after the bootstrap never waits.
+- **It looks every 30 s, after ten minutes every minute**, only in the wait, never during a session: a scan takes the
+  radio off the car's channel. The processor stays on for it for half an hour.
+- **A scan of its own first, the Shizuku helper second** (`CarWifiScan`): started by the car's Bluetooth, a service sees
+  no scan results without the location "all the time", which AARE doesn't ask for. The helper answers with the
+  strength of the one network it was asked about, nothing else it found. Without either there is no wait.
+- Opening AARE by hand connects at once, also from far away.
+
 ## One-tap wireless: companion device association
 
 On Android 13+ the user can associate a car already used wirelessly (its Bluetooth address is a
@@ -2020,7 +2043,7 @@ binding handed out, so the service is the generation token.
 
 The catch block of `connectWireless` decided inline what to do after a failed attempt. The rules
 are now `transport/wireless/WirelessRetry` (pure, JVM-tested): `classify` reads the failure once,
-`next` returns the step, and the service only runs it. Nothing changes in what the driver or the
+`next` returns the step, and the service only runs it. Nothing changed in what the driver or the
 log sees.
 
 - **The rules, in order:** an adapter's quick first try is redialled at once and counts for
@@ -2028,6 +2051,11 @@ log sees.
   through to the next rule; a car that isn't ready yet waits 3 s, 7 s, then 20 s each time, up to the
   budget (see "Wireless: connecting in the first seconds after the start"); anything else ends the series, with the VPN text when a VPN was in the way and the raw
   reason otherwise. With a session already there, nothing is retried.
+- **The phone's Wi-Fi is off** (`Step.AwaitWifi`, after the redials, for a reconnect too): no retry can help, and AARE
+  can't turn it on (Android 10+). It used to end the series, so a driver who then switched it on sat in front of a car
+  that didn't connect. Now it waits for the switch, says so in its notification, and dials at once; it ends when
+  the car's Bluetooth goes, or right away when there is none to tell that the car is still there. AARE doesn't switch
+  Wi-Fi on through Shizuku: off is the driver's setting.
 - **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
   in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
   two redials are ruled out, and then even when the series ends; the session is looked at only by

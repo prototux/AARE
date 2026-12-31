@@ -3,6 +3,7 @@ package net.prototux.aare.transport.wireless
 import java.io.IOException
 import java.net.ConnectException
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import net.prototux.aare.aap.wireless.WppStatus
 import net.prototux.aare.transport.wireless.WirelessRetry.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,7 +42,7 @@ class WirelessRetryStepsTest {
                 Step.RedialNow -> Unit
                 Step.RedialCountingRestart -> restartRedials++
                 is Step.RetryAfter -> retries++
-                is Step.GiveUp -> return steps
+                Step.AwaitWifi, is Step.GiveUp -> return steps
             }
         }
         return steps
@@ -91,6 +92,17 @@ class WirelessRetryStepsTest {
     @Test fun theWifiOfANewCarIsNotAskedForAgain() {
         for (e in listOf(notJoined, refused)) assertEquals(listOf(Step.GiveUp(vpnBlocked = false)), series(e))
         assertFalse(WirelessRetry.classify(notJoined, changingWifi = true, workedBefore = true).linkNotUp)
+    }
+
+    /** 31 December: switched on by hand two minutes later, and nothing connected for five more. */
+    @Test fun aPhoneWithItsWifiOffWaitsForIt() {
+        val wifiOff = WirelessBootstrapException("could not join: Wi-Fi is turned off on the phone", WppStatus.PHONE_WIFI_DISABLED)
+        for (e in listOf(wifiOff, WirelessException("bootstrap failed", wifiOff))) {
+            assertEquals(listOf(Step.AwaitWifi), series(e))
+            assertEquals(listOf(Step.AwaitWifi), series(e, retryWhenNotReady = false))
+            assertEquals(listOf(Step.GiveUp(vpnBlocked = false)), series(e, hasSession = true))
+        }
+        assertFalse(classify(notJoined).phoneWifiOff)
     }
 
     /** Those have their own waits. */

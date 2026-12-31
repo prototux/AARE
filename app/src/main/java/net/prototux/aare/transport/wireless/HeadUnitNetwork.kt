@@ -49,6 +49,8 @@ internal class HeadUnitNetwork(
     private val preApprove: ((WifiCredentials) -> AutoCloseable?)? = null,
     /** Android 10+: wait for the network to show up in a scan before the request ([awaitVisible]). */
     private val awaitScan: Boolean = false,
+    /** See [WirelessConnector.Options.onWifiSignal]. */
+    private val onSignal: ((ssid: String, bssid: String?, dbm: Int) -> Unit)? = null,
 ) {
     private val context = context.applicationContext
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -136,6 +138,8 @@ internal class HeadUnitNetwork(
             override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
                 if (n == network && ipv4(lp) != null) result.complete(joined(lp))
             }
+
+            override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) = heard(credentials, caps)
 
             // Not found within the timeout. Before it, the network was found but didn't let the phone on, or the
             // user declined the dialog: Android doesn't say which.
@@ -340,7 +344,10 @@ internal class HeadUnitNetwork(
             object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
                 override fun onCapabilitiesChanged(n: Network, caps: NetworkCapabilities) {
                     val info = caps.transportInfo as? WifiInfo ?: return
-                    if (unquote(info.ssid) == ssid && bssidMatches(info.bssid, wantBssid)) found.complete(n)
+                    if (unquote(info.ssid) == ssid && bssidMatches(info.bssid, wantBssid)) {
+                        found.complete(n)
+                        heard(c, caps)
+                    }
                 }
                 override fun onLost(n: Network) = onExistingLost(n, found)
             }
@@ -367,6 +374,12 @@ internal class HeadUnitNetwork(
         network = n
         callback = cb
         return joined(lp)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun heard(c: WifiCredentials, caps: NetworkCapabilities) {
+        val dbm = caps.signalStrength
+        if (isSignal(dbm)) onSignal?.invoke(c.ssid, c.bssid, dbm)
     }
 
     /** Whether the phone is on any Wi-Fi; true when that can't be told. */
