@@ -80,6 +80,15 @@ import net.prototux.aare.ui.car.carClickable
  */
 @Composable
 fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier = Modifier, compact: Boolean = false, onOpen: (() -> Unit)? = null) {
+    // Another app in the same place (picked in the dock, put in the second pane, a new navigation app
+    // on the dashboard's map card) is a new screen. The map surface reports to the app it was made
+    // for: kept for the next one, that app never got a surface and its cards sat on the old map.
+    key(conn) { CarAppContent(conn, runtime, modifier, compact, onOpen) }
+}
+
+/** [CarAppScreen] for one app: everything in it belongs to [conn]. */
+@Composable
+private fun CarAppContent(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier, compact: Boolean, onOpen: (() -> Unit)?) {
     DisposableEffect(conn) {
         runtime.acquireVisible(conn)
         onDispose { runtime.releaseVisible(conn) }
@@ -225,7 +234,8 @@ fun CarAppClusterScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: M
         onDispose { runtime.releaseVisible(conn) }
     }
     val host = remember(conn) { ConnectionTemplateHost(conn, runtime) }
-    Box(modifier) { host.MapSurface(Modifier.fillMaxSize()) }
+    // Another navigation app on the cluster gets its own surface, as in CarAppScreen.
+    Box(modifier) { key(conn) { host.MapSurface(Modifier.fillMaxSize()) } }
 }
 
 /** Bridges the renderer to one app connection. */
