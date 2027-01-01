@@ -1189,7 +1189,7 @@ class CarRuntime(
         override fun goHome() { ui.secondaryAppId = null; ui.screen = CarScreen.Dashboard }
         override fun openLauncher() { ui.secondaryAppId = null; ui.screen = CarScreen.Launcher }
         override fun assistant() { this@CarRuntime.assistant() }
-        override fun mediaPlayPause() = media.playPause()
+        override fun mediaPlayPause() = media.playPausePressed()
         override fun mediaNext() = media.next()
         override fun mediaPrevious() = media.previous()
         override fun mediaSkipTo(track: QueueTrack) = media.skipTo(track.id)

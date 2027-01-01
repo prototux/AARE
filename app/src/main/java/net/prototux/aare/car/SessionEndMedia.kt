@@ -9,6 +9,8 @@ import net.prototux.aare.media.MediaHub
  * speaker then. Returns whether something played, and so fades out now.
  */
 internal fun pauseIfFeedingCar(media: MediaHub, feedingCar: Boolean, mayPlayOn: Boolean = false): Boolean {
+    // Nor does a press still waiting for its player start it on the phone's speaker.
+    media.forgetPress()
     val playing = media.playback.value?.playWanted == true
     if (!feedingCar || !(playing || mayPlayOn)) return false
     media.pause()

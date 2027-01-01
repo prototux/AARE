@@ -2,6 +2,7 @@ package net.prototux.aare.media
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.net.Uri
 import net.prototux.aare.DiagLog
 import androidx.compose.runtime.Composable
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -168,36 +168,34 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     private fun target(): PlaybackSource? = _current.value ?: _connection.value
 
     override fun playPause() {
-        _current.value?.playPause() ?: start()
+        // The press is on its way: a second play now could be taken for a pause.
+        if (!start.onItsWay) target()?.playPause()
     }
 
     override var startWith: () -> MediaApp? = { null }
-    private var startJob: Job? = null
+    private val start = PlayerStart(this.scope, _playback)
 
-    /**
-     * Play, with nothing loaded: a player whose process Android ended has no session to press it on, and there is no
-     * connection either before its page was opened on this drive. The press did nothing then.
-     */
-    private fun start() {
-        // Pressed again while it is on its way.
-        if (startJob?.isActive == true) return
+    override fun playPausePressed() {
+        val loaded = _current.value
+        if (loaded != null) loaded.playPause() else startPlayer()
+    }
+
+    private fun startPlayer() {
         val app = startWith() ?: _connection.value?.app
         if (app == null) {
             DiagLog.add("music: play was pressed, but nothing is loaded and no media app is chosen")
             return
         }
-        startJob = scope.launch {
-            select(app)
-            if (!awaitConnection(CONNECT_MS)) {
-                DiagLog.add("music: ${app.packageName} can't be reached, so it doesn't play")
-                return@launch
-            }
-            // Another app was opened meanwhile.
-            if (_connection.value?.app?.service != app.service) return@launch
-            if (playback.value?.playWanted != true) _connection.value?.playPause()
-            withTimeoutOrNull(START_MS) { playback.first { it?.playWanted == true } }
-        }
+        start.start(app.packageName,
+            connect = { select(app); awaitConnection(CONNECT_MS) },
+            mayPlay = { _connection.value?.app?.service == app.service && !inCall() },
+            play = { _connection.value?.play() })
     }
+
+    /** A call on the phone or in an app: a player can start under it. */
+    private fun inCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
+
+    override fun forgetPress() = start.cancel()
 
     override fun next() {
         target()?.next()
@@ -208,6 +206,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun pause() {
+        start.cancel()
         target()?.pause()
     }
 
@@ -271,8 +270,6 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     private companion object {
         /** For an app that isn't running to start and answer. */
         const val CONNECT_MS = 10_000L
-        /** From the press to the first song: 1 to 2 s in YouTube Music on a Pixel. */
-        const val START_MS = 8_000L
     }
 }
 

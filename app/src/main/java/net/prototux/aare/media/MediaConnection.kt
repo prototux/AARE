@@ -380,6 +380,11 @@ internal class MediaConnection(
         if (Util.shouldShowPlayButton(b)) Util.handlePlayButtonAction(b) else pause()
     }
 
+    /** Asks it to play, and never pauses it: nothing for one that plays already. */
+    fun play() {
+        browser?.let { if (Util.shouldShowPlayButton(it)) Util.handlePlayButtonAction(it) }
+    }
+
     override fun pause() {
         val b = browser ?: return
         val stop = stopsToPause(
