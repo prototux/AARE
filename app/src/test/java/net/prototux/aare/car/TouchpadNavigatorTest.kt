@@ -1,19 +1,16 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.inputsource.InputSourceServiceOuterClass.InputSourceService.TouchPad
 import android.view.KeyEvent
-import android.view.MotionEvent
+import net.prototux.aare.link.CarTouchpad
+import net.prototux.aare.link.TouchAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TouchpadNavigatorTest {
-    private fun pad(w: Int, h: Int, pw: Int = 0, ph: Int = 0, sensitivity: Int? = null): TouchPad =
-        TouchPad.newBuilder().setWidth(w).setHeight(h).setUiNavigation(true)
-            .apply { if (pw != 0) setPhysicalWidth(pw); if (ph != 0) setPhysicalHeight(ph) }
-            .apply { sensitivity?.let { setSensitivity(it) } }
-            .build()
+    private fun pad(w: Int, h: Int, pw: Int = 0, ph: Int = 0, sensitivity: Int? = null) =
+        CarTouchpad(w, h, pw, ph, movesFocus = true, sensitivity = sensitivity)
 
     @Test
     fun thresholdsAreASixthOfTheWiderSide() {
@@ -54,9 +51,9 @@ class TouchpadNavigatorTest {
     private var focusMoves = true
     private val nav = TouchpadNavigator(TouchpadThresholds(100, 140)) { keys += it; focusMoves }
 
-    private fun down(x: Int, y: Int) = nav.onEvent(MotionEvent.ACTION_DOWN, x.toFloat(), y.toFloat())
-    private fun move(x: Int, y: Int) = nav.onEvent(MotionEvent.ACTION_MOVE, x.toFloat(), y.toFloat())
-    private fun up(x: Int, y: Int) = nav.onEvent(MotionEvent.ACTION_UP, x.toFloat(), y.toFloat())
+    private fun down(x: Int, y: Int) = nav.onEvent(TouchAction.DOWN, x.toFloat(), y.toFloat())
+    private fun move(x: Int, y: Int) = nav.onEvent(TouchAction.MOVE, x.toFloat(), y.toFloat())
+    private fun up(x: Int, y: Int) = nav.onEvent(TouchAction.UP, x.toFloat(), y.toFloat())
 
     @Test
     fun aLongSwipeStepsItemByItemAndTheSecondStepIsLonger() {

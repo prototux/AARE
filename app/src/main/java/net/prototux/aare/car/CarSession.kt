@@ -46,6 +46,8 @@ import net.prototux.aare.aap.channels.PhoneStatusChannel
 import net.prototux.aare.aap.channels.SensorChannel
 import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.aap.channels.WifiProjectionChannel
+import net.prototux.aare.aap.link.AapControls
+import net.prototux.aare.aap.link.AapInputReports
 import net.prototux.aare.car.VideoChoice.videoType
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
@@ -316,17 +318,17 @@ class CarSession(
             ?: inputServices.firstOrNull()
         val hasTouch = mainInput?.let(::realTouch) == true
         // A car that lists the rotary controller has a knob before its first turn (the layout switch's hold).
-        val listsKnob = mainInput?.inputSourceService?.keycodesSupportedList?.contains(KeyInjector.KEYCODE_ROTARY_CONTROLLER) == true
+        val inputChannel = mainInput?.let { InputChannel(it, AapInputReports(input.inputListener)) }
+        val controls = inputChannel?.let(::AapControls)
+        val listsKnob = controls?.hasKnob == true
         main.post { input.carListsKnob = listsKnob }
         DiagLog.add("input: the car ${if (listsKnob) "lists" else "doesn't list"} a rotary controller")
         main.post { runtime.touchscreen = hasTouch; net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = hasTouch }
-        mainInput?.let { s ->
-            InputChannel(s, input.inputListener).also { ch ->
-                ch.touchScreen?.let { video.touchSize = it.width to it.height }
-                input.setUpInput(ch)
-                channels += ch
-                DiagLog.add("input: display ${s.inputSourceService.displayId} panel ${ch.touchScreen?.let { "${it.width}x${it.height}" } ?: "none"} of ${inputServices.size} service(s)")
-            }
+        if (inputChannel != null && controls != null) {
+            controls.touchscreen?.let { video.touchSize = it.width to it.height }
+            input.setUpInput(controls)
+            channels += inputChannel
+            DiagLog.add("input: display ${mainInput.inputSourceService.displayId} panel ${controls.touchscreen?.let { "${it.width}x${it.height}" } ?: "none"} of ${inputServices.size} service(s)")
         }
         // Services the head unit lists that AARE doesn't speak, opened because a rule says this car wants them open.
         if (quirks?.openServices != null) for (s in response.channelsList) {

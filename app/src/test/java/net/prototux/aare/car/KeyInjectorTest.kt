@@ -1,6 +1,7 @@
 package net.prototux.aare.car
 
 import android.view.KeyEvent
+import net.prototux.aare.link.CarKeyCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,7 +106,7 @@ class KeyInjectorTest {
     fun focusKeysGetNoSyntheticLongPress() {
         for (code in listOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyInjector.KEYCODE_ROTARY_CONTROLLER, KeyEvent.KEYCODE_NAVIGATE_NEXT,
+            KeyEvent.KEYCODE_DPAD_RIGHT, CarKeyCodes.KEYCODE_ROTARY_CONTROLLER, KeyEvent.KEYCODE_NAVIGATE_NEXT,
         )) {
             keys.clear()
             injector.onKey(code, down = true, metaState = 0, carLongPress = false)
@@ -160,7 +161,7 @@ class KeyInjectorTest {
         assertEquals(shiftOn, keys.last().metaState)
         for (code in listOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyInjector.KEYCODE_ROTARY_CONTROLLER,
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, CarKeyCodes.KEYCODE_ROTARY_CONTROLLER,
         )) {
             injector.onKey(code, down = true, metaState = shiftOn, carLongPress = false)
             assertEquals("keycode $code", 0, keys.last().metaState)

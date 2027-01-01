@@ -1,7 +1,7 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.inputsource.message.PointerActionOuterClass.PointerAction
-import aap_protobuf.service.inputsource.message.TouchEventOuterClass.TouchEvent
+import net.prototux.aare.link.CarTouch
+import net.prototux.aare.link.TouchAction
 
 /**
  * Follows the fingers on the car's screen, to make up for head units whose reports would spoil a
@@ -16,12 +16,12 @@ internal class TouchGesture {
      * finger's press ACTION_POINTER_DOWN, and its lift ACTION_POINTER_UP. Android picks what is
      * touched on ACTION_DOWN alone, so without one the whole gesture reached nothing.
      */
-    fun action(e: TouchEvent): PointerAction {
-        val id = e.getPointerData(e.actionIndex.coerceIn(0, e.pointerDataCount - 1)).pointerId
-        val alone = e.pointerDataCount == 1 && held.keys.all { it == id }
+    fun action(e: CarTouch): TouchAction {
+        val id = e.points[e.actionIndex.coerceIn(0, e.points.size - 1)].id
+        val alone = e.points.size == 1 && held.keys.all { it == id }
         return when (e.action) {
-            PointerAction.ACTION_POINTER_DOWN -> if (alone) PointerAction.ACTION_DOWN else e.action
-            PointerAction.ACTION_POINTER_UP -> if (alone) PointerAction.ACTION_UP else e.action
+            TouchAction.POINTER_DOWN -> if (alone) TouchAction.DOWN else e.action
+            TouchAction.POINTER_UP -> if (alone) TouchAction.UP else e.action
             else -> e.action
         }
     }
@@ -37,14 +37,14 @@ internal class TouchGesture {
         }
 
     /** Takes in report [e], once its [action] (from the function above) and positions were read. */
-    fun done(e: TouchEvent, action: PointerAction, positions: List<Pair<Int, Int>>) {
-        if (action == PointerAction.ACTION_DOWN) held.clear()
-        if (action == PointerAction.ACTION_UP) return held.clear()
-        val lifted = if (action == PointerAction.ACTION_POINTER_UP) e.actionIndex.coerceIn(0, e.pointerDataCount - 1) else -1
+    fun done(e: CarTouch, action: TouchAction, positions: List<Pair<Int, Int>>) {
+        if (action == TouchAction.DOWN) held.clear()
+        if (action == TouchAction.UP) return held.clear()
+        val lifted = if (action == TouchAction.POINTER_UP) e.actionIndex.coerceIn(0, e.points.size - 1) else -1
         positions.forEachIndexed { i, p ->
-            val id = e.getPointerData(i).pointerId
+            val id = e.points[i].id
             // A move of a finger that never came down isn't the start of a gesture.
-            if (i == lifted) held.remove(id) else if (action != PointerAction.ACTION_MOVED || id in held) held[id] = p
+            if (i == lifted) held.remove(id) else if (action != TouchAction.MOVE || id in held) held[id] = p
         }
     }
 

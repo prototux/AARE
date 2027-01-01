@@ -108,6 +108,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":link"))
     implementation(project(":aap"))
     "modernImplementation"(platform(libs.androidx.compose.bom))
     "modernImplementation"(libs.androidx.core.ktx)
