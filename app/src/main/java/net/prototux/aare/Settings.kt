@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import net.prototux.aare.audio.CaptureMethod
+import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.launch.StandaloneDrivingRule
 import net.prototux.aare.launch.formatDrivingRules
 import net.prototux.aare.launch.parseDrivingRules
@@ -468,7 +469,12 @@ class Settings(context: Context) {
         get() = prefs.getString("voice_engine", null)
         set(v) = prefs.edit { if (v == null) remove("voice_engine") else putString("voice_engine", v) }
 
-    /** Stream phone audio to the car (needs the screen-capture consent for audio). */
+    /** Where the phone's sound plays during a drive, unless the car has its own choice (KnownHeadUnits.soundOutput). */
+    var soundOutput: SoundOutput
+        get() = SoundOutput.byId(prefs.getString("sound_output", null)) ?: SoundOutput.CAR
+        set(v) = prefs.edit { putString("sound_output", v.id) }
+
+    /** Stream phone audio to the car (needs the screen-capture consent for audio). Only with [soundOutput] through the car. */
     var carAudio: Boolean
         get() = prefs.getBoolean(CAR_AUDIO_KEY, true)
         set(v) = prefs.edit { putBoolean(CAR_AUDIO_KEY, v) }

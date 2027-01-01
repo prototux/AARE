@@ -184,6 +184,7 @@ class ProjectionService : Service() {
         // Likewise a Wi-Fi approval a join killed mid-way left on (it covers every AARE request).
         // Off the main thread: binding Shizuku's helper waits for an answer that comes there.
         thread(name = "wifi-approval-recover", isDaemon = true) { ShellWifi.recover(this, DiagAapLog) }
+        thread(name = "sound-output-recover", isDaemon = true) { net.prototux.aare.audio.ForcedOutput.recover(this) }
         createChannel()
         settings.registerListener(settingsListener)
         _state.update { it.copy(running = true) }

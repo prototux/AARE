@@ -99,12 +99,14 @@ import net.prototux.aare.audio.CaptureRestartLimiter
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CarAudioOut
 import net.prototux.aare.audio.CarMicForApps
+import net.prototux.aare.audio.ForcedOutput
 import net.prototux.aare.audio.OutputSource
 import net.prototux.aare.audio.PcmSource
 import net.prototux.aare.audio.PolicySource
 import net.prototux.aare.audio.RootAudio
 import net.prototux.aare.audio.ShellAudio
 import net.prototux.aare.audio.PlaybackCaptureSource
+import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.audio.StartSilence
 import net.prototux.aare.audio.MicRouter
 import net.prototux.aare.audio.MicTakeover
@@ -376,6 +378,7 @@ class CarSession(
         rememberHeadUnit(response, id)
         calibrationKey = carKey(response)
         calibrationCarName = response.displayName.ifBlank { headUnitName }
+        chooseSoundOutput(calibrationKey)
         touchCalibration = runCatching { KnownHeadUnits(context).calibration(calibrationKey) }
             .onFailure { Log.w(TAG, "can't read the touch calibration", it) }.getOrNull()
         val tilts = runCatching { KnownHeadUnits(context).tilts(calibrationKey) }.getOrDefault(false)
@@ -406,6 +409,13 @@ class CarSession(
             val kind = AapSession.serviceKind(s)
             if (quirks?.skips(kind) == true) {
                 DiagLog.add("vehicles.json: not opening $kind#${s.id}")
+                continue
+            }
+            // Closed rather than silent: a car with both the phone's Bluetooth sound and an open channel
+            // may switch to its own player (D470). Without one, nothing is captured or muted, and
+            // AARE's videos and voice engine play on the phone.
+            if (!soundOutput.throughCar && VehicleOverride.matchesKind("audio", kind)) {
+                DiagLog.add("sound output: not opening $kind#${s.id}")
                 continue
             }
             when {
@@ -497,7 +507,7 @@ class CarSession(
                 ch.service.mediaSinkService.audioConfigsList.joinToString("|") { "${it.samplingRate}/${it.numberOfBits}/${it.numberOfChannels}" } +
                 if (isPrimary(ch)) "" else " (not used: a second channel of this kind)"
         })
-        AudioSinks.silent(audio.map { it.streamType })?.let(DiagLog::add)
+        if (soundOutput.throughCar) AudioSinks.silent(audio.map { it.streamType })?.let(DiagLog::add)
         // Some head units hold back the streams until every channel they listed is open: say which
         // ones AARE leaves closed, so a car that shows nothing can be read from the connection log.
         val unopened = response.channelsList.filter { s -> channels.none { it.id == s.id } }
@@ -724,6 +734,8 @@ class CarSession(
     }
 
     override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) {
+        // The car takes back a sound it doesn't get: to it, the phone's music over Bluetooth may be another source taking over.
+        if (!soundOutput.throughCar) return
         val quirks = vehicleOverride
         audioFocus.onCarFocus(notification, mediaOnGainTransient = quirks?.mediaOnGainTransient == true,
             askAgainWhenRefused = quirks?.askAgainWhenRefused == true)
@@ -1621,6 +1633,18 @@ class CarSession(
 
     // ------------------------------------------------------------------ audio
 
+    /** Where this session's sound plays, set before the car's channels open: a change counts from the next connection. */
+    @Volatile private var soundOutput = SoundOutput.CAR
+    private var forcedOutput: ForcedOutput? = null
+
+    private fun chooseSoundOutput(car: String) {
+        val own = runCatching { KnownHeadUnits(context).soundOutput(car) }.getOrNull()
+        soundOutput = own ?: settings.soundOutput
+        if (soundOutput.throughCar) return
+        DiagLog.add("sound output: ${soundOutput.id}${if (own != null) " (this car's choice)" else ""}")
+        main.post { if (!closed && forcedOutput == null) forcedOutput = ForcedOutput(context, soundOutput).also { it.start() } }
+    }
+
     private val audioListener = object : AudioChannel.Listener {
         override fun onAudioReady(channel: AudioChannel, config: aap_protobuf.service.media.shared.message.AudioConfigurationOuterClass.AudioConfiguration) {
             val type = channel.streamType
@@ -2265,6 +2289,7 @@ class CarSession(
         btPairing?.stop(); btPairing = null
         callSpeaker?.stop(); callSpeaker = null
         callToCar?.stop(); callToCar = null
+        forcedOutput?.stop(); forcedOutput = null
         bluetoothPower?.stop(); bluetoothPower = null
         locationFeed.close()
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)

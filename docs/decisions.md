@@ -1119,6 +1119,23 @@ So `CarData` leaves out what can't be meant: nothing left without the warning, a
 has, and the first energy model's level until a different one or 15 seconds have borne it out (the same again may be the stand-in
 repeated). An electric car that knows its battery at once shows it up to 15 seconds later than before.
 
+## Where the sound plays: one choice, and one per car
+
+Maintainer's decision (2027-01-01), asked for by people whose car plays AARE's sound badly and by those with two head units, one of
+them only a screen: *Car audio* starts with where the sound plays. **Car, through AARE** is the default and works as before; the others are
+**Bluetooth**, **Phone speaker** and **Headphone jack**. The car connected last can have its own choice (`KnownHeadUnits.soundOutput`).
+
+- With anything but the default, AARE leaves the car's sound channels closed. Two cars played Bluetooth music well that way over USB (D470);
+  with the channels open but unused, one of them switched to its own player. So nothing is captured or muted, and AARE's videos and voice
+  engine play on the phone.
+- The car taking its sound back doesn't pause the music then: it isn't the car's.
+- A session keeps the choice it began with, since the car's channels open only once.
+- Keeping the sound on one output while others are connected needs the shell's right to set a preferred device (`ShellOutput`, Shizuku or
+  root, Android 11). Bluetooth and the jack are only held next to each other, the speaker always. Without the right, Android picks.
+- It's undone at the end of the drive, and at AARE's next start if it was killed. A choice another app made is left alone. Calls too.
+- The car's Bluetooth channel stays open, because some cars show nothing without it. A `skipServices` rule can still close it.
+- Not done: a choice per kind of sound, and which Bluetooth device when several are connected.
+
 ## Two APKs: the normal one for Android 7, a legacy one for Android 6
 
 Maintainer's decisions (2027-01-01), replacing the move to Android 7 of 2026-12-22. Nothing but AARE's

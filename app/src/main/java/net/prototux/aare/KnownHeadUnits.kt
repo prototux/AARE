@@ -3,6 +3,7 @@ package net.prototux.aare
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.car.HeadUnitIdentity
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
@@ -14,7 +15,7 @@ import org.json.JSONObject
  * Who each head unit said it was in its last session, by Bluetooth address, on this phone only.
  * Some quirks are needed before a session tells us who the car is: projection doesn't start
  * wireless projection with head units known not to support it, looked up the same way (vehicles.json
- * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration and whether its knob tilts. Forgetting a car or its
+ * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration, sound output and whether its knob tilts. Forgetting a car or its
  * certificate forgets it here too, and only the [MAX] most recently seen head units are kept.
  */
 class KnownHeadUnits(context: Context) {
@@ -54,6 +55,17 @@ class KnownHeadUnits(context: Context) {
             quirks.askProjectionSeconds?.let { putString(ask, it.toString()) } ?: remove(ask)
         }
     }
+
+    /** Where the sound plays in [address], or null for the choice made for every car (Settings.soundOutput). */
+    fun soundOutput(address: String): SoundOutput? = SoundOutput.byId(prefs.getString(key(address) + SOUND_OUTPUT, null))
+
+    fun setSoundOutput(address: String, output: SoundOutput?) {
+        if (address.isBlank()) return
+        prefs.edit { if (output == null) remove(key(address) + SOUND_OUTPUT) else putString(key(address) + SOUND_OUTPUT, output.id) }
+    }
+
+    /** Whether some car gets the sound through AARE by its own choice. */
+    fun anyThroughCar(): Boolean = prefs.all.any { (k, v) -> k.endsWith(SOUND_OUTPUT) && v == SoundOutput.CAR.id }
 
     /** The touch calibration the user measured on [address], or null for the automatic mapping. */
     fun calibration(address: String): TouchCalibration? = TouchCalibration.decode(prefs.getString(key(address) + CALIBRATION, null))
@@ -129,6 +141,7 @@ class KnownHeadUnits(context: Context) {
         private const val QUIRK = "#quirk_"
         private const val CALIBRATION = "#touch_calibration"
         private const val TILTS = "#tilts"
+        private const val SOUND_OUTPUT = "#sound_output"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */
         const val MAX = 32
 

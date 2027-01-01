@@ -19,6 +19,7 @@ import java.io.InputStream
 import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import net.prototux.aare.DiagLog
+import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.permissions.Capability
@@ -107,7 +108,7 @@ object CaptureMethods {
         val settings = Settings(context)
         return silentConsentWanted(
             sdk = Build.VERSION.SDK_INT,
-            carAudio = settings.carAudio,
+            carAudio = settings.carAudio && (settings.soundOutput.throughCar || KnownHeadUnits(context).anyThroughCar()),
             method = { CaptureOrder.best(env(context, playbackConsent = true), forced = settings.forcedCaptureMethod) },
             withoutAsking = { consentWithoutAsking(context) },
         )
