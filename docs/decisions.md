@@ -914,7 +914,7 @@ by itself, but the car's on-screen keyboard no longer comes up in the app: no se
 
 ## Car microphone for phone apps
 
-Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper
+On unless turned off (`Settings.carMicForPhoneApps`; opt-in before 2.0), where Shizuku or root is allowed, on Android 10+. The Shizuku helper
 registers, as the shell, an audio policy with an injection (recorder) mix matched to the
 DEFAULT, MIC, VOICE_RECOGNITION and UNPROCESSED capture presets, and watches the phone's recordings
 (`AudioManager` recording callbacks: the shell sees each app's uid). When another app records with
@@ -2701,6 +2701,9 @@ Then what the car shows by itself, the route, what plays and the phone's calls (
 Then the sound (`CarSound.kt`, `aap/link/AapSound.kt`): the car's speakers and microphone, which the protocol's channels are
 themselves, and who may play. The car's words for that stay Android's audio focus, as cars use them each in their own way and
 the rules for it (`CarAudioFocus`, `MusicPauses`) are the app's.
+Then the picture (`CarScreen.kt`, `aap/link/AapScreen.kt`): what a car offers to show, in pixels, and its screens, which the
+video channels are themselves. Which fields a head unit's protocol version lets us believe (what it draws itself, its pixels'
+shape) is settled in the translation; choosing among the offers and laying the picture out stay the app's.
 
 - Values stay what the car sent, in neutral names: making up for a car's odd reports (`TouchGesture`, `TouchMapper`, the
   empty gauges and stand-in battery levels in `CarData`) is done once, in the app, for every protocol.

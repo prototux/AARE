@@ -11,22 +11,20 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import net.prototux.aare.link.VideoCodecKind
+
+/** The profile asked of the encoder; null: its own choice. */
+private val VideoCodecKind.profile: Int? get() = when (this) {
+    VideoCodecKind.H264 -> MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline
+    VideoCodecKind.H265 -> MediaCodecInfo.CodecProfileLevel.HEVCProfileMain
+    VideoCodecKind.VP9, VideoCodecKind.AV1 -> null
+}
 
 /**
- * A video codec the phone can feed a head unit, mapped to its MediaCodec MIME type and the
- * profile/level we ask for. We only ever use codecs the phone can encode in *hardware* (see
- * [VideoEncoder.hardwareEncodes]); the level table is tuned for H.264, where it is well tested,
- * and left to the encoder for the others (the config fallback drops it if it is rejected anyway).
+ * H.264 pins the level to the macroblock rate, where it is well tested; the others let the encoder
+ * choose (the config fallback drops it if it is rejected anyway).
  */
-enum class VideoCodecKind(val label: String, val mime: String, val profile: Int?) {
-    H264("H.264", MediaFormat.MIMETYPE_VIDEO_AVC, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline),
-    H265("H.265", MediaFormat.MIMETYPE_VIDEO_HEVC, MediaCodecInfo.CodecProfileLevel.HEVCProfileMain),
-    VP9("VP9", MediaFormat.MIMETYPE_VIDEO_VP9, null),
-    AV1("AV1", MediaFormat.MIMETYPE_VIDEO_AV1, null);
-
-    /** H.264 pins the level to the macroblock rate; the others let the encoder choose. */
-    fun levelFor(w: Int, h: Int, fps: Int): Int? = if (this == H264) h264LevelFor(w, h, fps) else null
-}
+private fun VideoCodecKind.levelFor(w: Int, h: Int, fps: Int): Int? = if (this == VideoCodecKind.H264) h264LevelFor(w, h, fps) else null
 
 /**
  * Hardware video encoder fed by a Surface (a virtual display renders into it); H.264 by default,

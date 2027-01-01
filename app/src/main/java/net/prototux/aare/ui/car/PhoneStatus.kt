@@ -38,7 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.prototux.aare.R
-import net.prototux.aare.car.CarChrome
+import net.prototux.aare.link.CarChrome
 
 /** The phone's network and battery, as its status bar would show them. */
 data class PhoneStatusInfo(

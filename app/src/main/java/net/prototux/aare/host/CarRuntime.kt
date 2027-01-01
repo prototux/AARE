@@ -53,13 +53,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import net.prototux.aare.car.shown
+import net.prototux.aare.link.CarChrome
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
 import net.prototux.aare.car.awaitCallEnd
-import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.DashboardInfo
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.faces.FaceNeed
