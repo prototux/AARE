@@ -254,6 +254,9 @@ internal class DashEditor(
 
     fun newLayoutFromCurrent() { reset(); save(state.dashLayouts.saveLayout(key, newLayout(tree), activate = true)) }
 
+    /** Adds a ready-made layout and shows it. Not starred: a star would take the user's unstarred layouts out of the switch. */
+    fun addStarter(layout: NamedDashLayout) { reset(); save(state.dashLayouts.saveLayout(key, layout, activate = true)) }
+
     /** Stars the layout shown (or takes the star off): Home's layout picker offers the starred ones. */
     fun toggleFavorite() { active?.let { save(state.dashLayouts.setFavorite(key, it.id, !it.favorite)) } }
 
@@ -687,7 +690,7 @@ private fun CardDialog(editor: DashEditor, leaf: DashNode.Leaf, modifier: Modifi
     }
 }
 
-/** Automatic and this car's saved layouts (press one to show it), then Star, New, Delete. */
+/** Automatic and this car's saved layouts (press one to show it), then Star, New, the ready-made ones not added yet, Delete. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LayoutsDialog(editor: DashEditor, modifier: Modifier) {
@@ -706,7 +709,11 @@ private fun LayoutsDialog(editor: DashEditor, modifier: Modifier) {
             if (active != null) ToolbarButton(stringResource(if (active.favorite) R.string.dash_layout_unfavorite else R.string.dash_layout_favorite),
                 if (active.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, Modifier.editorItem(editor, o + 900), onClick = editor::toggleFavorite)
             ToolbarButton(stringResource(R.string.dash_layout_new), Icons.Rounded.Add, Modifier.editorItem(editor, o + 901), onClick = editor::newLayoutFromCurrent)
-            if (active != null) ToolbarButton(stringResource(R.string.dash_layout_delete), Icons.Rounded.Delete, Modifier.editorItem(editor, o + 902), onClick = editor::deleteActive)
+            offeredStarters(starterDashLayouts(stringResource(R.string.dash_layout_starter_commute), stringResource(R.string.dash_layout_starter_music)),
+                editor.entry.layouts, editor.widthDp, editor.heightDp).forEachIndexed { i, l ->
+                ToolbarButton(l.name, Icons.Rounded.Add, Modifier.editorItem(editor, o + 902 + i)) { editor.addStarter(l) }
+            }
+            if (active != null) ToolbarButton(stringResource(R.string.dash_layout_delete), Icons.Rounded.Delete, Modifier.editorItem(editor, o + 910), onClick = editor::deleteActive)
             ToolbarButton(stringResource(R.string.common_close), Icons.Rounded.Close, Modifier.editorItem(editor, o + 999)) { editor.mode = EditMode.None }
         }
     }

@@ -161,6 +161,8 @@ import net.prototux.aare.ui.car.DASH_CORNER_STEP
 import net.prototux.aare.ui.car.DASH_GAP_MAX
 import net.prototux.aare.ui.car.DEFAULT_CARD_BORDER
 import net.prototux.aare.ui.car.DEFAULT_GUTTER_DP
+import net.prototux.aare.ui.car.offeredStarters
+import net.prototux.aare.ui.car.starterDashLayouts
 import net.prototux.aare.ui.car.DEFAULT_MIN_SIZES
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.ui.car.DashCard
@@ -564,6 +566,7 @@ private fun PhoneEditor(settings: Settings) {
                         persist(store.saveLayout(key, NamedDashLayout(id, name, seed), activate = true))
                         editorTarget = EditorTarget(key, id)
                     },
+                    onAddStarter = { layout -> persist(store.saveLayout(key, layout, activate = true)) },
                     onCopy = { layout ->
                         // Everything but the star: its cards, corners, gap, border and rail. Opens on the copy.
                         val entry = store.forHeadUnit(key)
@@ -644,6 +647,7 @@ private fun HeadUnitLayoutBlock(
     onSelect: (String?) -> Unit,
     onEdit: (String?) -> Unit,
     onNew: () -> Unit,
+    onAddStarter: (NamedDashLayout) -> Unit,
     onCopy: (NamedDashLayout) -> Unit,
     onRename: (NamedDashLayout) -> Unit,
     onDelete: (NamedDashLayout) -> Unit,
@@ -752,12 +756,22 @@ private fun HeadUnitLayoutBlock(
                 }
             }
         }
-        TextButton(onClick = onNew) {
-            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.dash_layout_new))
+        // A new one, and the ready-made ones this car doesn't have yet.
+        val (cw, ch) = phoneEditorContentSize(entry)
+        val starters = offeredStarters(starterDashLayouts(stringResource(R.string.dash_layout_starter_commute), stringResource(R.string.dash_layout_starter_music)),
+            entry.layouts, cw, ch)
+        FlowRow {
+            AddLayoutButton(stringResource(R.string.dash_layout_new), onNew)
+            starters.forEach { AddLayoutButton(it.name) { onAddStarter(it) } }
         }
     }
+}
+
+@Composable
+private fun AddLayoutButton(label: String, onClick: () -> Unit) = TextButton(onClick = onClick) {
+    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(4.dp))
+    Text(label)
 }
 
 @Composable

@@ -1330,33 +1330,33 @@ class DashLayoutTest {
     }
 
     @Test
-    fun everyCarGetsTheReadyMadeLayoutsOnceStarred() {
+    fun theReadyMadeLayoutsAreOnlyOffered() {
         val car = HeadUnitKey("Mazda Connect", 1700, 640)
         val starters = starterDashLayouts("Commute", "Music first")
-        val store = DashLayoutStore().rememberHeadUnit(car).withStarterLayouts(car, starters)
-        val entry = store.forHeadUnit(car)
-        assertEquals(listOf(STARTER_COMMUTE, STARTER_MUSIC_FIRST), entry.layouts.map { it.id })
-        assertTrue(entry.layouts.all { it.favorite })
-        assertNull(entry.activeLayoutId) // the dashboard stays as it was
-        // Once: deleting one doesn't bring it back, and that survives a save.
-        val deleted = DashLayoutStore.fromJson(store.deleteLayout(car, STARTER_COMMUTE).toJson())
-        assertSame(deleted, deleted.withStarterLayouts(car, starters))
+        fun offered(layouts: List<NamedDashLayout>, w: Float = 1500f, h: Float = 600f) = offeredStarters(starters, layouts, w, h).map { it.id }
+        // Nothing is added by connecting: a car without layouts has nothing to switch to, as before.
+        val store = DashLayoutStore().rememberHeadUnit(car).rememberContentSize(car, 1500, 600)
+        assertTrue(store.forHeadUnit(car).layouts.isEmpty())
+        assertEquals(listOf(STARTER_COMMUTE, STARTER_MUSIC_FIRST), offered(emptyList()))
+        // One added isn't offered again, until it's deleted; and not on a screen too small for it.
+        val added = store.saveLayout(car, starters[0], activate = true)
+        assertEquals(listOf(STARTER_MUSIC_FIRST), offered(added.forHeadUnit(car).layouts))
+        assertEquals(listOf(STARTER_COMMUTE, STARTER_MUSIC_FIRST), offered(added.deleteLayout(car, STARTER_COMMUTE).forHeadUnit(car).layouts))
+        assertTrue(offered(emptyList(), 300f, 200f).isEmpty())
         // They use only cards this build knows.
         starters.forEach { l -> assertTrue(l.root.leaves().all { leaf -> DashCard.entries.any { it.id == leaf.cardId } }) }
     }
 
     @Test
-    fun aCarWithLayoutsOfItsOwnKeepsThemInTheSwitch() {
-        // Saved before the ready-made layouts, none starred: the switch offers all of them.
+    fun aReadyMadeLayoutDoesntPushTheUsersOwnOutOfTheSwitch() {
+        // None of the user's own is starred, so the switch offers all of them: a starred one would hide them.
         val car = HeadUnitKey("Mazda Connect", 1700, 640)
         val leaf = DashNode.Leaf("map", DashCard.MAP.id)
-        val own = DashLayoutStore()
-            .saveLayout(car, NamedDashLayout("a", "Roadtrip", leaf), activate = false)
-            .saveLayout(car, NamedDashLayout("b", "Daily", leaf), activate = false)
-        val next = own.withStarterLayouts(car, starterDashLayouts("Commute", "Music first"))
-        assertEquals(listOf("a", "b"), next.forHeadUnit(car).layouts.map { it.id })
-        assertTrue(next.forHeadUnit(car).startersAdded) // settled: not added later either
-        val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp; dashLayouts = next }
-        assertEquals(listOf("a", "b"), state.pickableDashLayouts().map { it.id })
+        val state = CarUiState().apply {
+            headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp
+            dashLayouts = DashLayoutStore().saveLayout(car, NamedDashLayout("a", "Roadtrip", leaf), activate = false)
+                .saveLayout(car, starterDashLayouts("Commute", "Music first")[0], activate = false)
+        }
+        assertEquals(listOf("a", STARTER_COMMUTE), state.pickableDashLayouts().map { it.id })
     }
 }

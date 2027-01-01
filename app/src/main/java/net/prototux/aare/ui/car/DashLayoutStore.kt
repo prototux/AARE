@@ -71,8 +71,6 @@ internal data class HeadUnitLayouts(
      * layout with a density of its own is drawn at `content * carDensityDpi / its density`. 0 = unknown.
      */
     val carDensityDpi: Int = 0,
-    /** The ready-made layouts ([starterDashLayouts]) were added once; deleting them doesn't bring them back. */
-    val startersAdded: Boolean = false,
 ) {
     /** The active saved layout, or null when automatic layout is selected. */
     val activeLayout: NamedDashLayout?
@@ -162,20 +160,6 @@ internal data class DashLayoutStore(
      */
     fun forgetCar(headUnitName: String): DashLayoutStore =
         entries.filterKeys { it.headUnitName != headUnitName }.let { if (it.size == entries.size) this else copy(entries = it) }
-
-    /**
-     * Adds the ready-made layouts ([starterDashLayouts]) to [key], starred, once per head unit: the
-     * dashboard stays as it is (Automatic or the layout picked) until one is picked. A head unit
-     * that already has layouts of its own gets none: starred, they would push its unstarred ones
-     * out of the switch. Returns this store unchanged when that was settled before, so the caller
-     * can skip saving.
-     */
-    fun withStarterLayouts(key: HeadUnitKey, starters: List<NamedDashLayout>): DashLayoutStore {
-        val current = entries[key] ?: return this
-        if (current.startersAdded) return this
-        val added = if (current.layouts.isEmpty()) starters else emptyList()
-        return copy(entries = entries + (key to current.copy(layouts = current.layouts + added, startersAdded = true)))
-    }
 
     /** Removes a remembered head unit entry and all of its saved layouts. */
     fun forgetHeadUnit(key: HeadUnitKey): DashLayoutStore =
@@ -374,7 +358,6 @@ internal data class DashLayoutStore(
                 .put("layouts", layoutsJson)
             if (entry.contentWidthDp > 0 && entry.contentHeightDp > 0) huObj.put("cw", entry.contentWidthDp).put("ch", entry.contentHeightDp)
             if (entry.carDensityDpi > 0) huObj.put("dpi", entry.carDensityDpi)
-            if (entry.startersAdded) huObj.put("st", true)
             entry.activeLayoutId?.takeIf { id -> entry.layouts.any { it.id == id } }?.let {
                 huObj.put("active", it)
             }
@@ -435,8 +418,7 @@ internal data class DashLayoutStore(
                 val key = HeadUnitKey(huName, w, h)
                 entries[key] = HeadUnitLayouts(key, validActive, layouts,
                     contentWidthDp = huObj.optPositiveInt("cw") ?: 0, contentHeightDp = huObj.optPositiveInt("ch") ?: 0,
-                    carDensityDpi = huObj.optInt("dpi", 0).coerceAtLeast(0),
-                    startersAdded = huObj.optBoolean("st", false))
+                    carDensityDpi = huObj.optInt("dpi", 0).coerceAtLeast(0))
             }
             return DashLayoutStore(entries)
         }
@@ -612,23 +594,27 @@ internal fun contentSizeAt(widthDp: Float, heightDp: Float, carDensityDpi: Int, 
     return widthDp * k to heightDp * k
 }
 
-/** Ids of the ready-made layouts, so they're added once and recognised later. */
+/** Ids of the ready-made layouts, so that one a car already has isn't offered again. */
 internal const val STARTER_COMMUTE = "starter-commute"
 internal const val STARTER_MUSIC_FIRST = "starter-music-first"
 
 /**
- * The layouts every car starts with, starred: Commute, map first (the map big, music under it, the
- * next event and the phone beside) and Music first (music big, the map and the next event in the
- * middle, the weather at the side). A screen too small for one falls back to Automatic as usual.
+ * The ready-made layouts, which the layout editors offer: Commute, map first (the map big, music
+ * under it, the next event and the phone beside) and Music first (music big, the map and the next
+ * event in the middle, the weather at the side).
  */
 internal fun starterDashLayouts(commuteName: String, musicFirstName: String): List<NamedDashLayout> = listOf(
     NamedDashLayout(STARTER_COMMUTE, commuteName, DashNode.Split(SplitAxis.HORIZONTAL, listOf(
         DashNode.Split(SplitAxis.VERTICAL, listOf(DashNode.Leaf("cm-map", DashCard.MAP.id), DashNode.Leaf("cm-media", DashCard.MEDIA.id)), listOf(0.62f, 0.38f)),
         DashNode.Split(SplitAxis.VERTICAL, listOf(DashNode.Leaf("cm-calendar", DashCard.CALENDAR.id, hideWhenEmpty = true), DashNode.Leaf("cm-phone", DashCard.PHONE.id)), listOf(0.5f, 0.5f)),
-    ), listOf(0.58f, 0.42f)), favorite = true),
+    ), listOf(0.58f, 0.42f))),
     NamedDashLayout(STARTER_MUSIC_FIRST, musicFirstName, DashNode.Split(SplitAxis.HORIZONTAL, listOf(
         DashNode.Leaf("uf-media", DashCard.MEDIA.id),
         DashNode.Split(SplitAxis.VERTICAL, listOf(DashNode.Leaf("uf-map", DashCard.MAP.id), DashNode.Leaf("uf-calendar", DashCard.CALENDAR.id, hideWhenEmpty = true)), listOf(0.55f, 0.45f)),
         DashNode.Leaf("uf-weather", DashCard.WEATHER.id),
-    ), listOf(0.42f, 0.34f, 0.24f)), favorite = true),
+    ), listOf(0.42f, 0.34f, 0.24f))),
 )
+
+/** Those of [starters] to offer in an editor: the ones [layouts] doesn't have, if they fit a dashboard of [widthDp] x [heightDp]. */
+internal fun offeredStarters(starters: List<NamedDashLayout>, layouts: List<NamedDashLayout>, widthDp: Float, heightDp: Float): List<NamedDashLayout> =
+    starters.filter { s -> layouts.none { it.id == s.id } && fits(s.root, widthDp, heightDp, DEFAULT_GUTTER_DP, DEFAULT_MIN_SIZES) }
