@@ -1154,7 +1154,7 @@ So from 2.0.0 on the same code makes two APKs (`productFlavors`):
 
 Maintainer's decision: lower `minSdk` from 26 (Android 8) to 23 (Android 6), so AARE installs on
 older phones too. Android 8 stays the better-supported baseline; a one-time notice on the home
-screen (`OldAndroidNotice`, MainActivity) tells Android 6 and 7 users what's limited there, with a
+screen (`OldAndroidNotice`, `ui/HomeNotices.kt`) tells Android 6 and 7 users what's limited there, with a
 "Don't show again" choice (`Settings.oldAndroidNoticeDismissed`); OK alone shows it again next
 launch. Behaviour on Android 8+ is unchanged — every fix here only adds a branch for `SDK_INT < 26`
 (or rewrites something to work identically everywhere, see below), never changes what already ran
@@ -1509,7 +1509,7 @@ port, every time.
 ## Car audio overhaul: capture methods and their settings (plan)
 
 Owner's decisions, 2026-11-24. The car audio screen guesses which capture method runs (its own copy
-of the fallback order, `AudioSettings` in `ui/MainActivity.kt`), never shows a fallback or a failure,
+of the fallback order, `AudioSettings` in `ui/AudioScreen.kt`), never shows a fallback or a failure,
 puts root and Shizuku in one row, and counts root only after a tap on that row (`root_audio`), a flag
 the app launcher reads too (#396). Reports (#128, #159, #325) show users can't tell which method runs,
 or why another doesn't.
