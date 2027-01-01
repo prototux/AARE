@@ -20,7 +20,7 @@ import net.prototux.aare.link.LinkStage
  * One session with a car on its Wi-Fi, from the first byte to the last: pairing, what the car has, its
  * screen, then whatever either side asks for. For cars that encrypt; older ones aren't known here.
  *
- * It opens no connection and has no thread or clock. What it needs opened it says to the [listener],
+ * It opens no connection and has no thread or clock. What it needs opened it says to the [opener],
  * and it's told what arrives and what time it is, in ms. One thread at a time.
  */
 internal class CarPlaySession(
@@ -33,6 +33,7 @@ internal class CarPlaySession(
     private val features: List<String>,
     private val clockPort: Int,
     private val habits: SessionHabits,
+    private val opener: SessionOpener,
     private val listener: SessionListener,
     writeControl: (ByteArray) -> Unit,
     writeEvents: (ByteArray) -> Unit,
@@ -130,7 +131,7 @@ internal class CarPlaySession(
         control.ask("SETUP /setup", now, SessionSetup.session(phone, clockPort, features)) { answer ->
             val session = answer.content("the session")?.let(SessionSetup::session) ?: return@ask end("the car opened no session: ${answer.line}")
             listener.onNote("session open, both can: ${session.features.ifEmpty { listOf("nothing special") }.joinToString()}")
-            listener.onSession(session.eventPort, session.keepAlivePort)
+            opener.openEvents(session.eventPort, session.keepAlivePort)
         }
     }
 
@@ -166,22 +167,23 @@ internal class CarPlaySession(
         val stream = SessionSetup.newStream(random)
         control.ask("SETUP /", now, SessionSetup.screen(screen, stream)) { answer ->
             val port = answer.content("its screen")?.let { SessionSetup.screenPort(screen, it) } ?: return@ask end("the car refused its screen: ${answer.line}")
-            listener.onScreen(screen, port, VideoMessages.encrypted(secret, stream))
+            opener.openScreen(screen, port, VideoMessages.encrypted(secret, stream))
         }
     }
 
     fun screenOpen(now: Long) {
         this.now = now
         if (stage != LinkStage.OPENING) return
-        if (habits.beginsOnce) openSound(SoundUse.MUSIC) { begin() } else begin()
+        if (habits.beginsOnce) openSound(SoundUse.MUSIC, ::begin) else begin(null)
     }
 
-    private fun begin() = control.ask("RECORD /", now) { answer ->
+    private fun begin(music: SoundStream?) = control.ask("RECORD /", now) { answer ->
         if (answer.status != 200) return@ask end("the car didn't begin: ${answer.line}")
         stage = LinkStage.RUNNING
         statusAt = now + STATUS_EVERY_MS
         if (!habits.controlsAreOn) for (input in car.inputs) events.ask("POST /command", now, PhoneCommand.listenTo(input))
         listener.onRunning()
+        music?.let(opener::openSound)
     }
 
     // ------------------------------------------------------------------ sound
@@ -190,26 +192,35 @@ internal class CarPlaySession(
     fun openSound(use: SoundUse, now: Long) {
         this.now = now
         if (stage != LinkStage.RUNNING || use in sounds) return
-        openSound(use) { if (!habits.beginsOnce) control.ask("RECORD /", this.now) { if (it.status != 200) listener.onNote("the car didn't begin the sound: ${it.line}") } }
+        openSound(use) { stream ->
+            if (stream == null) return@openSound
+            if (habits.beginsOnce) return@openSound opener.openSound(stream)
+            control.ask("RECORD /", this.now) {
+                if (it.status != 200) listener.onNote("the car didn't begin the sound: ${it.line}")
+                // Closed again meanwhile.
+                if (use in sounds) opener.openSound(stream)
+            }
+        }
     }
 
-    private fun openSound(use: SoundUse, then: () -> Unit) {
+    private fun openSound(use: SoundUse, then: (SoundStream?) -> Unit) {
         val format = car.sound.output(use)
-        if (format == null) { listener.onNoSound(use, "the car takes no plain sound for it"); return then() }
+        if (format == null) { listener.onNoSound(use, "the car takes no plain sound for it"); return then(null) }
         val stream = SessionSetup.newStream(random)
         sounds[use] = stream
         control.ask("SETUP /", now, SessionSetup.sound(car.sound, use, format, stream)) { answer ->
             val ports = answer.content("its sound")?.let { SessionSetup.soundPorts(use, it) }
             if (ports == null) { sounds -= use; listener.onNoSound(use, "the car refused: ${answer.line}") }
-            else listener.onSound(SoundStream(use, format, ports, SoundPackets(use, format, SoundPackets.key(secret, stream))))
-            then()
+            then(ports?.let { SoundStream(use, format, it, SoundPackets(use, format, SoundPackets.key(secret, stream))) })
         }
     }
 
     fun closeSound(use: SoundUse, now: Long) {
         this.now = now
         if (stage != LinkStage.RUNNING) return
-        sounds.remove(use)?.let { control.ask("TEARDOWN /", now, SessionSetup.end(use.stream, it)) }
+        val stream = sounds.remove(use) ?: return
+        opener.closeSound(use)
+        control.ask("TEARDOWN /", now, SessionSetup.end(use.stream, stream))
     }
 
     // ------------------------------------------------------------------ whose screen and sound it is

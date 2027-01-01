@@ -20,6 +20,11 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     val refuses = HashMap<String, Int>()
     /** Says nothing at all to these. */
     val ignores = HashSet<String>()
+    var eventPort = 5001
+    var keepAlivePort = 5002
+    var screenPort = 7110
+    var soundPort = 7100
+    var syncPort = 7200
     /** The phone's answers to what the car asked. */
     val answers = ArrayList<TextMessage>()
 
@@ -77,10 +82,10 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     private fun answer(name: String, m: TextMessage, body: Dict?): ByteArray = when (name) {
         "POST /pair-setup" -> pairing.setup(m.body)
         "POST /pair-verify" -> pairing.verify(m.body)
-        "SETUP /setup" -> PropertyList.encode(mapOf("eventPort" to 5001, "keepAlivePort" to 5002, "enabledFeatures" to listOf("viewAreas")))
+        "SETUP /setup" -> PropertyList.encode(mapOf("eventPort" to eventPort, "keepAlivePort" to keepAlivePort, "enabledFeatures" to listOf("viewAreas")))
         "GET /info" -> PropertyList.encode(if (shy-- > 0) mapOf("name" to "Car") else info)
         "SETUP /" -> body!!.dicts("streams").single().let { s ->
-            PropertyList.encode(mapOf("streams" to listOf(mapOf("type" to s.int("type")!!, "dataPort" to 7000 + s.int("type")!!, "controlPort" to 7200))))
+            PropertyList.encode(mapOf("streams" to listOf(mapOf("type" to s.int("type")!!, "dataPort" to if (s.int("type") == 110) screenPort else soundPort, "controlPort" to syncPort))))
         }
         else -> ByteArray(0)
     }

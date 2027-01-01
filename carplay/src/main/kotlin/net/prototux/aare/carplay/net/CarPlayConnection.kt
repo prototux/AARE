@@ -1,0 +1,222 @@
+package net.prototux.aare.carplay.net
+
+import java.io.Closeable
+import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.Socket
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
+import net.prototux.aare.carplay.input.InputDevice
+import net.prototux.aare.carplay.pairing.PairedCar
+import net.prototux.aare.carplay.pairing.PhoneIdentity
+import net.prototux.aare.carplay.session.CarDisplay
+import net.prototux.aare.carplay.session.CarInfo
+import net.prototux.aare.carplay.session.CarPlaySession
+import net.prototux.aare.carplay.session.PhoneClock
+import net.prototux.aare.carplay.session.PhoneDescription
+import net.prototux.aare.carplay.session.SessionEnd
+import net.prototux.aare.carplay.session.SessionHabits
+import net.prototux.aare.carplay.session.SessionListener
+import net.prototux.aare.carplay.session.SessionOpener
+import net.prototux.aare.carplay.session.SoundStream
+import net.prototux.aare.carplay.sound.SoundUse
+import net.prototux.aare.carplay.video.VideoMessages
+
+/** Who the phone is, and what it knows of the car it connects to. See [CarPlaySession]. */
+internal class SessionSettings(
+    val phone: PhoneDescription,
+    val identity: PhoneIdentity,
+    val known: PairedCar?,
+    val expectedKey: ByteArray?,
+    val features: List<String>,
+    val habits: SessionHabits,
+)
+
+/** A session's events, and what was opened for it. One at a time, and it mustn't be held up. */
+internal interface ConnectionListener : SessionListener {
+    /** The picture can be sent once the session runs. */
+    fun onScreen(display: CarDisplay, screen: ScreenSender)
+    fun onSound(sound: SoundSender)
+}
+
+/** A [CarPlaySession] over real connections to the car at [address], with the threads they need. */
+internal class CarPlayConnection(
+    private val network: CarNetwork,
+    private val address: InetAddress,
+    private val port: Int,
+    private val settings: SessionSettings,
+    private val listener: ConnectionListener,
+) {
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
+    private var ended = false
+    /** All that is open, to be closed at the end. */
+    private val open = ArrayList<Closeable>()
+    private val sounds = HashMap<SoundUse, SoundSender>()
+    private var car: CarInfo? = null
+    private lateinit var session: CarPlaySession
+
+    /** Connects and begins, on a thread of its own. However it goes, [SessionListener.onEnded] comes once, at the end. */
+    fun start() = thread(name = "car-control", isDaemon = true) {
+        try {
+            val clock = keep(network.datagrams())
+            val control = keep(network.connect(address, port, CONNECT_MS))
+            thread(name = "car-clock", isDaemon = true) { answerClock(clock) }
+            lock.withLock {
+                if (ended) return@thread
+                session = CarPlaySession(settings.phone, settings.identity, settings.known, settings.expectedKey, settings.features, clock.localPort, settings.habits,
+                    Opener(), Listener(), writeControl = { write(control, it) }, writeEvents = { b -> events?.let { write(it, b) } })
+                session.open(now())
+            }
+            thread(name = "car-timer", isDaemon = true) { keepTime() }
+            read(control, "the connection") { b, n -> session.control(b, 0, n, now()) }
+        } catch (e: IOException) {
+            finish(SessionEnd("no connection to the car: ${e.message}"))
+        }
+    }.let {}
+
+    /** Something the user or the phone wants of the running session; nothing when there is none. */
+    fun tell(what: CarPlaySession.(now: Long) -> Unit) = lock.withLock {
+        if (ended || !::session.isInitialized) return@withLock
+        session.what(now())
+        changed.signalAll()
+    }
+
+    /** Ends it in order. */
+    fun close() {
+        lock.withLock { if (::session.isInitialized) { session.close(now()); changed.signalAll(); return } }
+        finish(SessionEnd("closed"))
+    }
+
+    // ------------------------------------------------------------------ connections
+
+    private var events: Socket? = null
+
+    private inner class Opener : SessionOpener {
+        override fun openEvents(eventPort: Int, keepAlivePort: Int?) = connect("for its own requests", eventPort) { socket ->
+            lock.withLock { events = socket; session.eventsOpen(now()); changed.signalAll() }
+            keepAlivePort?.let { p -> val out = keep(network.datagrams()); thread(name = "car-keep-alive", isDaemon = true) { signOfLife(out, p) } }
+            read(socket, "the connection for the car's requests") { b, n -> session.events(b, 0, n, now()) }
+        }
+
+        override fun openScreen(display: CarDisplay, port: Int, messages: VideoMessages) = connect("for the picture", port) { socket ->
+            // What is on its way can't be dropped any more, so not much may be.
+            socket.sendBufferSize = SCREEN_BUFFER
+            lock.withLock {
+                if (ended) return@withLock
+                val screen = ScreenSender(socket, messages, display.width, display.height, car?.wantsVideoStats ?: false,
+                    onKeyFrameNeeded = { lock.withLock { if (!ended) listener.onKeyFrameNeeded(cluster = display.cluster) } }, onLost = ::lost)
+                open += Closeable(screen::close)
+                screen.start()
+                listener.onScreen(display, screen)
+                session.screenOpen(now())
+                changed.signalAll()
+            }
+        }
+
+        override fun openSound(stream: SoundStream) {
+            val sender = try { SoundSender(network.datagrams(), address, stream) } catch (e: IOException) { return listener.onNoSound(stream.use, "no way to send it: ${e.message}") }
+            open += Closeable(sender::close)
+            sounds.put(stream.use, sender)?.close()
+            sender.start()
+            listener.onSound(sender)
+        }
+
+        override fun closeSound(use: SoundUse) { sounds.remove(use)?.close() }
+    }
+
+    private inner class Listener : SessionListener by listener {
+        override fun onCar(car: CarInfo, controls: List<InputDevice>) { this@CarPlayConnection.car = car; listener.onCar(car, controls) }
+        override fun onEnded(end: SessionEnd) = finish(end)
+    }
+
+    /** Connects to another of the car's ports and goes on with it there, without holding up who asked. */
+    private fun connect(why: String, port: Int, then: (Socket) -> Unit) = thread(name = "car-$port", isDaemon = true) {
+        try { then(keep(network.connect(address, port, CONNECT_MS))) } catch (e: IOException) { lost("no connection to the car $why: ${e.message}") }
+    }.let {}
+
+    /** Closed at the end, or at once when that was already. */
+    private fun <T : Closeable> keep(what: T): T = lock.withLock {
+        if (ended) { what.close(); throw IOException("ended") }
+        if (what is Socket) { what.tcpNoDelay = true; what.keepAlive = true }
+        what.also(open::add)
+    }
+
+    private fun write(to: Socket, bytes: ByteArray) {
+        try { to.getOutputStream().run { write(bytes); flush() } } catch (e: IOException) { lost("writing to the car failed: ${e.message}") }
+    }
+
+    private fun read(from: Socket, name: String, take: (ByteArray, Int) -> Unit) {
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val n = try { from.getInputStream().read(buffer) } catch (e: IOException) { return lost("$name broke: ${e.message}") }
+            if (n < 0) return lost("the car closed $name")
+            lock.withLock { if (ended) return; take(buffer, n); changed.signalAll() }
+        }
+    }
+
+    private fun lost(why: String) = lock.withLock { if (!ended && ::session.isInitialized) session.lost(why) }
+
+    private fun finish(end: SessionEnd) {
+        lock.withLock {
+            if (ended) return
+            ended = true
+            open.forEach { try { it.close() } catch (_: IOException) {} }
+            changed.signalAll()
+            listener.onEnded(end)
+        }
+    }
+
+    // ------------------------------------------------------------------ what goes on by itself
+
+    private fun keepTime() = lock.withLock {
+        while (!ended) {
+            val wait = session.tick(now()) - now()
+            if (!ended && wait > 0) changed.await(wait.coerceAtMost(LONGEST_WAIT_MS), TimeUnit.MILLISECONDS)
+        }
+    }
+
+    /** The car asks for the time about once a second, and leaves without an answer. From any port, and it goes back there. */
+    private fun answerClock(socket: DatagramSocket) {
+        val packet = DatagramPacket(ByteArray(64), 64)
+        while (true) {
+            try {
+                packet.length = packet.data.size
+                socket.receive(packet)
+                val arrived = System.nanoTime()
+                val answer = PhoneClock.answer(packet.data, packet.length, arrived, System.nanoTime()) ?: continue
+                socket.send(DatagramPacket(answer, answer.size, packet.socketAddress))
+            } catch (_: IOException) {
+                if (socket.isClosed) return
+            }
+        }
+    }
+
+    private fun signOfLife(socket: DatagramSocket, port: Int) {
+        val random = SecureRandom()
+        while (!socket.isClosed) {
+            val bytes = ByteArray(4).also(random::nextBytes)
+            try { socket.send(DatagramPacket(bytes, bytes.size, address, port)) } catch (_: IOException) {}
+            lock.withLock { if (!ended) changed.awaitNanosFully(KEEP_ALIVE_NS) { ended } }
+        }
+    }
+
+    private inline fun java.util.concurrent.locks.Condition.awaitNanosFully(nanos: Long, until: () -> Boolean) {
+        var left = nanos
+        while (left > 0 && !until()) left = awaitNanos(left)
+    }
+
+    private fun now() = System.nanoTime() / 1_000_000
+
+    private companion object {
+        const val CONNECT_MS = 5000
+        const val LONGEST_WAIT_MS = 60_000L
+        const val KEEP_ALIVE_NS = 5_000_000_000L
+        const val SCREEN_BUFFER = 256 * 1024
+    }
+}
