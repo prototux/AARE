@@ -439,7 +439,7 @@ private fun CertificateExpiryBanner() {
 }
 
 /**
- * Once per launch on Android 7 (minSdk 24; Android 8 is otherwise the baseline): what falls
+ * Once per launch on Android 6 and 7 (minSdk 23; Android 8 is otherwise the baseline): what falls
  * back to an older, more limited method there. "Don't show again" persists in [Settings]; OK
  * alone shows it again next launch.
  */
@@ -1374,7 +1374,8 @@ internal fun decodeWallpaper(context: android.content.Context, uri: Uri, maxPx: 
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
     val src = resolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
         ?: error("can't decode the photo")
-    val orientation = runCatching {
+    // Android 6 reads EXIF from files only: a photo taken sideways stays sideways there.
+    val orientation = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) ExifInterface.ORIENTATION_NORMAL else runCatching {
         resolver.openInputStream(uri)!!.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
     }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
     val scale = minOf(1f, maxPx.toFloat() / maxOf(src.width, src.height))

@@ -760,7 +760,8 @@ internal fun Dashboard(
             // surface. A new layout moves each card from where it was (see morphFrom).
             val seen = HashMap<String, Int>()
             geometry.leaves.forEachIndexed { i, (leaf, rect) ->
-                val n = seen.merge(leaf.cardId, 1, Int::plus)!!
+                val n = (seen[leaf.cardId] ?: 0) + 1
+                seen[leaf.cardId] = n
                 val cardKey = "${leaf.cardId}#$n"
                 key(cardKey) {
                     val slotFocus = remember { FocusRequester() }

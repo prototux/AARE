@@ -1016,23 +1016,33 @@ as it arrives and only then decode it, so the phone never notices.
 - Not done: telling the virtual display itself to refresh more slowly (Android 14+). It would save
   the phone the drawing too, but frames drawn between two of its beats can get lost (see #650).
 
-## Android 7 is the oldest supported (minSdk 24)
+## Android 6 is the oldest supported (minSdk 23)
 
-Maintainer's decision (2026-12-22), replacing the one below: `minSdk` goes from 23 to 24. No car
-session could start on Android 6 (the session itself, the protocol library and the Wi-Fi join all use
-classes Android has from version 7 on), nobody had reported it, and Shizuku and newer Compose
-releases need Android 7 anyway. Phones on Android 6 keep the version they have.
+Maintainer's decision (2027-01-01), undoing the move to Android 7 of 2026-12-22: nothing blocks
+Android 6, so it stays. No car session could start on it, but only because of AARE's own code: a
+recording listener every session built, and a few Java classes Android has from version 7 on
+(`CompletableFuture`, `ConcurrentHashMap.newKeySet`, `Map.merge`). Those are replaced.
 
-- What crashed or did nothing on Android 7 is fixed: the certificate download, the app list, the
-  root check, dictation, the setup's permission list, and the car picture itself (#433). Answering a
-  call from the car needs Android 8, so the button isn't shown below that.
-- Shizuku's `overrideLibrary` and its provider's switch are gone: its own minimum is 24 too.
+- **2.0.0 is the last version for Android 6** (maintainer's decision, 2027-01-01). Newer Compose
+  versions need Android 7, so Compose is held at the last one for Android 6 (BOM before 2026.12,
+  `dependabot.yml`) until 2.0.0 is out. 2.1.0 takes the Compose update, and moves `minSdk` to 24.
+- **The 2.0.0 release message has to say so**: Android 6 is retired in 2.1.0, because the library
+  that draws AARE's screens (Compose) needs Android 7 from its next versions on. Phones on Android 6
+  keep 2.0.0.
+- Shizuku's own manifest asks for Android 7: `overrideLibrary`, and its provider is off below that.
+- Not on Android 6: touching the mirrored phone screen from the car (services can't touch the screen
+  before Android 7), pausing music while a phone app records (Android doesn't say), and turning a
+  photo taken sideways for the background.
+- What crashed or did nothing on Android 7 is fixed since 2026-12-22: the certificate download, the
+  app list, the root check, dictation, the setup's permission list, and the car picture itself
+  (#433). Answering a call from the car needs Android 8, so the button isn't shown below that.
 - CI runs lint's `NewApi` check on every pull request (`-Paare.apiCheck`), and only that one: it
   finds calls the oldest Android doesn't have, which no unit test or newer phone shows. Missing
-  translations don't fail it. It doesn't cover the `aap` module (plain JVM, no Android lint).
-- Nobody has run this on an Android 7 phone yet.
+  translations don't fail it. It doesn't cover the `aap` module (plain JVM, no Android lint): there,
+  compare with the "Added in API level" of the Java class.
+- Nobody has run this on an Android 6 or 7 phone yet.
 
-## Android 6 and 7 supported (minSdk 23): superseded, see above
+## Android 6 and 7 supported (minSdk 23): the first round
 
 Maintainer's decision: lower `minSdk` from 26 (Android 8) to 23 (Android 6), so AARE installs on
 older phones too. Android 8 stays the better-supported baseline; a one-time notice on the home

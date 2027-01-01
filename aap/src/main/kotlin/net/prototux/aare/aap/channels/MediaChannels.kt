@@ -106,6 +106,11 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         send(MediaMsg.SETUP, Setup.newBuilder().setType(codec).build())
     }
 
+    /** [n] frames were acked; never below zero. AtomicInteger.updateAndGet does this, but only from Android 7. */
+    private fun takeUnacked(n: Int) {
+        do { val before = unacked.get() } while (!unacked.compareAndSet(before, maxOf(0, before - n)))
+    }
+
     override fun onMessage(msg: AapMessage) {
         when (msg.id) {
             MediaMsg.CONFIG -> {
@@ -138,7 +143,7 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
                 val n = ackedCount(ack)
                 streamTaken += n
                 // Never go negative: some head units ack frames sent before a restart.
-                unacked.updateAndGet { maxOf(0, it - n) }
+                takeUnacked(n)
                 onAcked()
             }
             MediaMsg.MEDIA_STATS -> onMediaStats(msg)
