@@ -2,7 +2,7 @@ package net.prototux.aare.audio
 
 /**
  * The one copy of the capture fallback order, and what each car channel does with the method it
- * gets: for the session (CarSession.startAudio) and the car audio screen alike. Pure, so the order
+ * gets: for the session (SessionSound.startAudio) and the car audio screen alike. Pure, so the order
  * is tested; [CaptureMethods.env] reads what the phone offers.
  */
 object CaptureOrder {

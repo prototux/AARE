@@ -1,7 +1,7 @@
 package net.prototux.aare.knob
 
 import android.view.KeyEvent
-import net.prototux.aare.car.CarSession
+import net.prototux.aare.car.CarKeyCodes
 import java.util.UUID
 
 /** One input from a Bluetooth knob: a key going down or up, or the knob turning [steps] detents. */
@@ -48,7 +48,7 @@ internal object KnobProtocol {
         KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_ENDCALL,
         KeyEvent.KEYCODE_MUSIC, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
         KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
-        CarSession.KEYCODE_MEDIA, CarSession.KEYCODE_NAVIGATION, CarSession.KEYCODE_RADIO, CarSession.KEYCODE_TEL,
+        CarKeyCodes.KEYCODE_MEDIA, CarKeyCodes.KEYCODE_NAVIGATION, CarKeyCodes.KEYCODE_RADIO, CarKeyCodes.KEYCODE_TEL,
     ) + (KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16)
 
     /** The event in [packet], or null for one that is short, of an unknown kind, or a key not in [KEYS]. */

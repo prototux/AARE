@@ -15,7 +15,7 @@ owner.
 The phone asks the car for projected navigation focus once when a route starts (a hosted app's trip
 or a phone app's guidance), not at every guidance update. A driver who switches to the car's own
 navigation mid-route isn't pulled back at the next turn; the next route asks again. See
-`CarSession.guidanceChanged`.
+`SessionStatus.guidanceChanged`.
 
 ## Exit to car (issue #46)
 
@@ -393,7 +393,7 @@ through `scheduleIdleStop()` (same 3 s, posted on the main thread as before).
 
 ## Steering-wheel key remapper
 
-A user remap is checked once, in `CarSession.onKey`, before the big `when (code)` that gives each
+A user remap is checked once, in `SessionInput.onKey`, before the big `when (code)` that gives each
 key its default behaviour; a match returns early (on both the down and up event, not just up) so
 a remapped key never also falls through to its old behaviour. The remap only fires on key-up, like
 most of the keys it can replace.
@@ -2502,7 +2502,7 @@ The car's own play key (`KEYCODE_MEDIA_PLAY`) starts no app with nothing loaded,
 ## Media: one app plays at a time; talking apps and the car's mic pause it only if chosen
 
 Three rules for what the phone plays while connected (`othersToPause` and `talkOver` in
-`media/DefaultMediaHub.kt`, `onMicStateChanged` in `car/CarSession.kt`):
+`media/DefaultMediaHub.kt`, `onMicStateChanged` in `car/MusicPauses.kt`):
 
 - **One app plays at a time, always.** When a media app (one with a media browser, the kind that can
   be picked) starts playing, the others still playing are paused. Android's audio focus should do
@@ -2616,7 +2616,7 @@ later. AARE then sent it a pause of its own. A player that Android paused plays 
 pause doesn't, so the music stayed silent after a call until the driver pressed play. Tried on a Pixel with the sound taken for 4 s:
 without the pause YouTube Music plays again within 0.1 s, also when it is taken again 0.4 s later (a redial); with it, never.
 
-- **A player that is paused already when the car takes the sound for a moment is left alone** (`CarSession.pausesOnCarLoss`), also
+- **A player that is paused already when the car takes the sound for a moment is left alone** (`MusicPauses.pausesOnCarLoss`), also
   when the car keeps only navigation voice.
 - **One rule plays it again, never two.** Music AARE paused plays on with the car's gain, or after the call (`pausedByCar`,
   `pausedForCall`); music it left alone is neither, so only its own app does it.
@@ -2662,3 +2662,17 @@ in those cars' own menus. The grid stays the default and is drawn as before.
   follows the curve; the rows stay one under the other, or a tilt would go to the wrong one.
 - Opened by touch, the knob's first detent only takes the focus, on the first app, as on AARE's
   other screens: focus can't be taken while the screen is in touch mode.
+
+## The car session in parts
+
+`CarSession` had grown to 2,600 lines: the picture, the input, the sound, what pauses the music, the
+microphone, the sensors, what the car is told, Bluetooth. Each of them is now a class of its own in
+`car/` (`SessionVideo`, `SessionInput`, `SessionSound`, `MusicPauses`, `SessionMicrophone`,
+`SessionSensors`, `SessionStatus`, `SessionBluetooth`, `SessionMessages`), and `CarSession` sets the
+connection up, hands each part what the car offers and takes them down in order.
+
+- A move, not a rewrite: the code is the same and the car is sent the same messages in the same order.
+- What the parts share (the context, the settings, the car's identity and its quirks, the connection) is in
+  `SessionShared`. A part that needs another one gets it in its constructor, so who depends on whom can be read there,
+  and there are no circles.
+- It is the first step towards a session that doesn't depend on one way of talking to the car.

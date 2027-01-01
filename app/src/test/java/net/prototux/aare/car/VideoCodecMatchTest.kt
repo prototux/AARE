@@ -17,20 +17,20 @@ class VideoCodecMatchTest {
     private val h264Hardware: (VideoCodecKind) -> Boolean = { it == VideoCodecKind.H264 }
 
     @Test fun prefersH265WhenBothSidesCanDoIt() =
-        assertEquals(VideoCodecKind.H265, CarSession.matchVideoCodec(setOf(h264, h265), forceH264 = false, allHardware))
+        assertEquals(VideoCodecKind.H265, VideoChoice.matchVideoCodec(setOf(h264, h265), forceH264 = false, allHardware))
 
     @Test fun picksTheMostEfficientWhenAllAvailable() =
-        assertEquals(VideoCodecKind.AV1, CarSession.matchVideoCodec(setOf(h264, h265, av1), forceH264 = false, allHardware))
+        assertEquals(VideoCodecKind.AV1, VideoChoice.matchVideoCodec(setOf(h264, h265, av1), forceH264 = false, allHardware))
 
     @Test fun fallsBackToH264WhenThePhoneCantEncodeTheNewerCodec() =
-        assertEquals(VideoCodecKind.H264, CarSession.matchVideoCodec(setOf(h264, h265), forceH264 = false, h264Hardware))
+        assertEquals(VideoCodecKind.H264, VideoChoice.matchVideoCodec(setOf(h264, h265), forceH264 = false, h264Hardware))
 
     @Test fun h265OnlyCarWithoutPhoneHardwareStillFallsBackToH264() =
-        assertEquals(VideoCodecKind.H264, CarSession.matchVideoCodec(setOf(h265), forceH264 = false, h264Hardware))
+        assertEquals(VideoCodecKind.H264, VideoChoice.matchVideoCodec(setOf(h265), forceH264 = false, h264Hardware))
 
     @Test fun forceH264OverridesEverything() =
-        assertEquals(VideoCodecKind.H264, CarSession.matchVideoCodec(setOf(h264, h265, av1), forceH264 = true, allHardware))
+        assertEquals(VideoCodecKind.H264, VideoChoice.matchVideoCodec(setOf(h264, h265, av1), forceH264 = true, allHardware))
 
     @Test fun plainH264Car() =
-        assertEquals(VideoCodecKind.H264, CarSession.matchVideoCodec(setOf(h264), forceH264 = false, allHardware))
+        assertEquals(VideoCodecKind.H264, VideoChoice.matchVideoCodec(setOf(h264), forceH264 = false, allHardware))
 }
