@@ -183,17 +183,38 @@ screen: several layouts per car, to switch between.
   falls back to the automatic one rather than drawing cards too small to use. A malformed setting
   never throws: it reads as no layout.
 - Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
-  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic, always, and
+  press on the rail's Apps/Home button or the Dock's) is the layout switch: Automatic, always, and
   the layouts starred in the editor, or every saved one while none is starred (the one shown now is
-  always in it). No rail button: the rail stays
-  as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
-  wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
-  no dashboard, so neither there. With the picker on another button (a press or a hold), Home can be
-  set to *Home / Apps*, which goes between the dashboard and the app list.
+  always in it). Home from an app still goes straight to the dashboard, so driving gains no step. A
+  wheel key can be set to *Next dashboard layout*, going through the same choices. The Classic look
+  has no dashboard, so neither there. With the switch on another button (a press or a hold), Home can
+  be set to *Home / Apps*, which goes between the dashboard and the app list.
+- **The switch is a shelf, not a picker over the dashboard**: a row of the layouts below the cards (a
+  column beside them on a very wide screen), and the dashboard itself, laid out smaller, shows the one
+  tried. Turning tries the next, a press (or a second tap) keeps it, Back, Home or a tap beside it
+  puts the old one back. With *Preview layouts when switching* off, the switch goes straight to the
+  next layout and names it for 3 s. A ringing call closes either: the knob is for answering it.
+- The smaller dashboard is real, not a drawing of it, as the map card is the navigation app's own
+  surface. The few apps restarted when their map changes size (`MAP_SIZED_ONCE`) aren't until the
+  shelf is closed (`resizeWaits`), and a layout with a density of its own is tried at the one in use.
+- Holding the knob on the dashboard can be the switch too (*Hold the knob to switch layouts*), off by
+  default: a short press then waits for the knob's release, and the card under it loses its own long
+  press. An action given to holding that button (*Car buttons*) wins.
+- Two ready-made layouts, *Commute* and *Music first*, are offered in the editors until added.
+  Rejected: adding them to every car, starred. Home would then open the switch for people who never
+  made a layout.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
   a media card too narrow for previous, play/pause and next shows play/pause alone, and one too low
   for its cover row (800x480 with three cards) drops that row, on either layout.
+- A layout can have a screen density of its own (100 to 320 dpi), for more or larger cards than the
+  car's density gives. It's in use while the layout shows, for the whole screen, car apps included;
+  a *vehicles.json* density wins. Without one the picture is the same to the pixel: the car's margins
+  are laid out in pixels, and the display's own density is left alone.
+- **A lower density doesn't shrink what is touched**: 76 dp at the car's own density stays the
+  smallest target (`carTouchScale`), so targets, and the rail if it would be narrower than one, get
+  more dp instead. Rejected: a narrower range of densities, which would also have cut the useful ones
+  on cars that report a high density.
 - **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
   version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
   read and write it; a change that older apps can't read gets a new version. A setting without a
@@ -2451,3 +2472,29 @@ unbound, never removed, and Shizuku ends such a one only while AARE is bound to 
 - **Who comes later owns it.** A session can end after the next one has begun, and then took the next one's sound stream with it
   (`StreamOwners`), turned the phone's volume back up (`PhoneMute.mutedBy`) or missed that its Wi-Fi was already gone (`HeadUnitNetwork.Loss`).
 - Not verified here on a phone; the contributor ran it with a Pixel and Shizuku.
+
+## App list as a list, with looks (opt in)
+
+The app list can be a list instead of the grid (*Car screen > App list*), for cars driven with a
+knob: one app at a time is the chosen one, in a known place or with a mark that can't be missed, as
+in those cars' own menus. The grid stays the default and is drawn as before.
+
+- A look is three choices, *Position*, *Background* and *Selected app*, plus a color for the
+  background and one for the selected app (the accent color unless set). The ready-made looks are
+  combinations of them, so there is nothing a ready-made look can do that a custom one can't.
+- The looks borrow how car menus are *arranged*, not their icons, names or pictures: everything is
+  drawn in code, with the theme's and the accents' colors. None is named after a car brand.
+- One setting holds the look (`app_list_look`, "arc,glow,bar" or "arc,glow,bar,blue,red"), read part
+  by part: an id this version doesn't know falls back to the plain one's, so a newer version's
+  backup doesn't break the list.
+- Three ways to move: the list under a mark that stays (`AppWheel`), the mark over a list that stays
+  while the apps fit (`AppMenu`), and a ring that turns so that the chosen app is the one in front
+  (`AppOrbit`, nine apps on it at most, the rest waiting behind).
+- The lists go round for every knob. Elsewhere a knob that only turns walks on past an area's end, as
+  it has no other way out; here the list then ends in a *Back* entry, one turn back from the first
+  app, which goes to the dashboard. A knob known to tilt, touch and a D-pad don't get it.
+- The lists aren't lazy: every app exists, so the knob goes round from the last to the first as on
+  other screens (`rotaryWrap`), and there are only a few dozen apps. On the dials only the drawing
+  follows the curve; the rows stay one under the other, or a tilt would go to the wrong one.
+- Opened by touch, the knob's first detent only takes the focus, on the first app, as on AARE's
+  other screens: focus can't be taken while the screen is in touch mode.

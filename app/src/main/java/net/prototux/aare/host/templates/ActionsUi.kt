@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTouchScale
 import net.prototux.aare.ui.car.carClickable
 
 /** Where an action is drawn; decides its size and default colours. */
@@ -146,9 +147,10 @@ internal fun ActionView(
         look == ActionLook.MapStrip -> scheme.surfaceContainerHigh to scheme.onSurface
         else -> scheme.surfaceContainerHigh to scheme.onSurface
     }
+    val touchScale = LocalCarTouchScale.current
     val height: Dp = when (look) {
-        ActionLook.Header, ActionLook.Strip -> if (titled) 64.dp else d.touchTarget
-        ActionLook.MapStrip -> if (titled) 64.dp else 68.dp
+        ActionLook.Header, ActionLook.Strip -> if (titled) 64.dp * touchScale else d.touchTarget
+        ActionLook.MapStrip -> (if (titled) 64.dp else 68.dp) * touchScale
         ActionLook.Button, ActionLook.Fab, ActionLook.Alert -> d.touchTarget
     }
     val minWidth = when {
@@ -290,4 +292,5 @@ private fun Action.isDrawn(): Boolean = when (type) {
 }
 
 /** Space to leave under scrolling content so floating actions never hide the last row. */
-internal fun fabClearance(actions: List<Action>): Dp = if (actions.none { it.isDrawn() }) 0.dp else 76.dp + 32.dp
+@Composable
+internal fun fabClearance(actions: List<Action>): Dp = if (actions.none { it.isDrawn() }) 0.dp else 76.dp * LocalCarTouchScale.current + 32.dp

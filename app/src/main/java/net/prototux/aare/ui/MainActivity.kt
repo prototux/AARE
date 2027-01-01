@@ -1153,6 +1153,10 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
     var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
+    var appList by remember { mutableStateOf(settings.appListStyle) }
+    var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.appListLook)) }
+    var layoutPreview by remember { mutableStateOf(settings.dashboardLayoutPreview) }
+    var layoutHold by remember { mutableStateOf(settings.dashboardLayoutHold) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
@@ -1199,6 +1203,18 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
                 rail = it; settings.railPosition = it
             }
             Spacer(Modifier.height(12.dp))
+            Choices(stringResource(R.string.app_list_style_title), listOf(net.prototux.aare.ui.car.AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), net.prototux.aare.ui.car.AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
+                appList = it; settings.appListStyle = it
+            }
+            Text(stringResource(R.string.app_list_style_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (appList == net.prototux.aare.ui.car.AppListStyle.LIST.id) {
+                Spacer(Modifier.height(12.dp))
+                net.prototux.aare.ui.car.AppListLookChoices(appLook, parts = true, { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) }) {
+                    appLook = it; settings.appListLook = it.id
+                }
+                Text(stringResource(R.string.app_list_look_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(12.dp))
             Choices(stringResource(R.string.setup_choice_status_items), listOf(Settings.CHROME_AUTO to stringResource(R.string.setup_choice_status_items_auto), Settings.CHROME_SHOW to stringResource(R.string.setup_choice_status_items_show), Settings.CHROME_HIDE to stringResource(R.string.setup_choice_status_items_hide)), chrome) {
                 chrome = it; settings.carChrome = it
             }
@@ -1242,6 +1258,14 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
+            // How the car switches between saved layouts (see DashLayoutSwitch).
+            Toggle(stringResource(R.string.dash_layout_preview_title), stringResource(R.string.dash_layout_preview_subtitle), layoutPreview) {
+                layoutPreview = it; settings.dashboardLayoutPreview = it
+            }
+            Toggle(stringResource(R.string.dash_layout_hold_title), stringResource(R.string.dash_layout_hold_subtitle), layoutHold) {
+                layoutHold = it; settings.dashboardLayoutHold = it
+            }
+            Spacer(Modifier.height(8.dp))
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {

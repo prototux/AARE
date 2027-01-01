@@ -60,6 +60,8 @@ object SettingsBackup {
         "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
+        "dashboard_layout_preview" to Type.BOOLEAN, // the layout switch previews each layout
+        "dashboard_layout_hold" to Type.BOOLEAN, // holding the knob on the dashboard switches layouts
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_take_turns" to Type.BOOLEAN,
         "dashboard_rotate_seconds" to Type.INT,
@@ -107,6 +109,8 @@ object SettingsBackup {
         "last_nav" to Type.STRING,
         "last_media" to Type.STRING,
         "app_order" to Type.STRING,
+        "app_list_style" to Type.STRING,
+        "app_list_look" to Type.STRING,
         "hidden_apps" to Type.STRING_SET,
         "rail_apps" to Type.STRING,
         "compact_rail" to Type.BOOLEAN,

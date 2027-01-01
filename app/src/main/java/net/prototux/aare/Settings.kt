@@ -354,6 +354,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_map_big", false)
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
+    /** How the car's app list shows the apps, an id of `AppListStyle`: a grid, or a list with the app in the middle the biggest. */
+    var appListStyle: String
+        get() = prefs.getString("app_list_style", null) ?: "grid"
+        set(v) = prefs.edit { putString("app_list_style", v) }
+
+    /** The look of the app list when it's a list: an `AppListLook` ("arc,glow,bar"). */
+    var appListLook: String
+        get() = prefs.getString("app_list_look", null).orEmpty()
+        set(v) = prefs.edit { putString("app_list_look", v) }
+
     /**
      * On the automatic dashboard, the cards there is no room for take turns in its last place, with
      * a swipe (and by themselves, [dashboardRotateSeconds]). Off: only those that fit show, as before.
@@ -379,6 +389,22 @@ class Settings(context: Context) {
     var dashboardLayouts: String?
         get() = prefs.getString("dashboard_layouts", null)
         set(v) = prefs.edit { putString("dashboard_layouts", v) }
+
+    /**
+     * The layout switch shows a shelf of the layouts and tries each one on the dashboard (the default);
+     * false switches straight to the next one and names it for a moment.
+     */
+    var dashboardLayoutPreview: Boolean
+        get() = prefs.getBoolean("dashboard_layout_preview", true)
+        set(v) = prefs.edit { putBoolean("dashboard_layout_preview", v) }
+
+    /**
+     * Holding the knob on the dashboard is the layout switch (`DashboardKnobPress`). Off by default: a
+     * short press then acts as the knob is let go, and no longer as it goes down.
+     */
+    var dashboardLayoutHold: Boolean
+        get() = prefs.getBoolean("dashboard_layout_hold", false)
+        set(v) = prefs.edit { putBoolean("dashboard_layout_hold", v) }
 
     /**
      * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
