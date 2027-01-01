@@ -1,7 +1,8 @@
-package net.prototux.aare.car
+package net.prototux.aare.link
 
-/** Key codes cars send that Android's `KeyEvent` has no constant for. */
+/** Key codes for what only cars have, past the last of Android's (`KeyEvent`). */
 object CarKeyCodes {
+    const val KEYCODE_ROTARY_CONTROLLER = 65536
     const val KEYCODE_MEDIA = 65537
     const val KEYCODE_NAVIGATION = 65538
     const val KEYCODE_RADIO = 65539

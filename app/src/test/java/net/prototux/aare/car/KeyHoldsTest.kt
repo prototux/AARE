@@ -1,6 +1,7 @@
 package net.prototux.aare.car
 
 import android.view.KeyEvent
+import net.prototux.aare.link.CarKeyCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -74,6 +75,6 @@ class KeyHoldsTest {
     fun turnsCantBeHeld() {
         assertTrue(KeyHolds.canHold(KeyEvent.KEYCODE_DPAD_CENTER))
         assertTrue(KeyHolds.canHold(KeyEvent.KEYCODE_DPAD_UP))
-        assertFalse(KeyHolds.canHold(KeyInjector.KEYCODE_ROTARY_CONTROLLER))
+        assertFalse(KeyHolds.canHold(CarKeyCodes.KEYCODE_ROTARY_CONTROLLER))
     }
 }

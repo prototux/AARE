@@ -1,7 +1,7 @@
 package net.prototux.aare.knob
 
 import android.view.KeyEvent
-import net.prototux.aare.car.CarKeyCodes
+import net.prototux.aare.link.CarKeyCodes
 import java.util.UUID
 
 /** One input from a Bluetooth knob: a key going down or up, or the knob turning [steps] detents. */
