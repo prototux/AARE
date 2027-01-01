@@ -564,8 +564,8 @@ object VehicleOverrides {
               "apply": {
                 "dpi": 160, "widthMargin": 0, "heightMargin": 0, "maxHeight": 1080, "prefer60fps": true,
                 "skipServices": [], "openServices": [], "micSetup": true, "dropOverflow": false,
-                 "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false, "limitFrameRate": true,
-                 "startVideoOnFocus": false, "askProjectionSeconds": 0, "askAfterCallDelayMs": 0
+                "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false, "limitFrameRate": true,
+                "startVideoOnFocus": false, "askProjectionSeconds": 0, "askAfterCallDelayMs": 0
               }
             }
           ]
