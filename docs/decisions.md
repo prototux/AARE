@@ -810,6 +810,25 @@ car's mic closes. See `audio/PhoneAppsMic.kt`, `CarMicForApps.kt`, `ShellMicInje
 - No voice-session message to the car for phone apps (car apps send one): it announces an assistant
   session, which head units may answer with their own UI or by lowering their sound; a voice note
   in a messenger doesn't call for that. To revisit if a car only sends its mic during one.
+
+## A car that doesn't answer the microphone request
+
+A head unit may send its microphone's sound without answering the request, or do neither.
+
+- **Sound counts as the answer** (`MicrophoneChannel`). A refusal still stops it.
+- **Neither for 2 s: the phone's microphone fills in** for a car app (`MicRouter`), and leaves as soon
+  as the car's comes. The car isn't told, so what it receives stays the same, and a slow one works as
+  before.
+- Not for the phone's own apps (`CarMicForApps`): giving up there means closing the car's mic, a new
+  message to a car that may only be slow. The owner's call.
+
+## The phone's keyboard over the mirrored screen while driving
+
+The map stays on the car screen when someone types on the phone, but the car's touches aren't passed on
+from then on, so nothing can be typed from the car. Android tells an accessibility service when a keyboard
+opens, not when it closes (that takes reading the phone's windows, a right AARE doesn't ask for): touches
+come back with the next app window, Back, or once parked.
+
 ## Reply by voice, opt-in
 
 The messages screen answers with the car keyboard only when parked. *Reply by voice* (off by
