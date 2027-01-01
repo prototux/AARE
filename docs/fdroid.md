@@ -12,6 +12,11 @@ submits it, and for each release after that.
   in each release commit. The release workflow refuses a tag that doesn't match them.
 - **No update check:** build with `-Paare.updateCheck=false`; F-Droid updates the app itself. The
   check's settings section is hidden too.
+- **Reproducible:** two builds of the same commit are the same byte for byte, apart from the signature
+  (checked on 2027-01-01 with the flag above, from two folders with another time zone, language and
+  number of workers, on two computers with the same JDK). The flag changes the app, so F-Droid's APK is not the one in
+  the GitHub releases: F-Droid signs its own, and going from one to the other means reinstalling.
+- **No dependency block:** the list of libraries that only Google Play can read is left out of the APK.
 - **Nothing secret in the build:** no built-in certificate since 2.0; dependencies come from Google's
   Maven, Maven Central and the Gradle plugin portal only. Licence GPL-3.0-or-later.
 

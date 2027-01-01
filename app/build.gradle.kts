@@ -56,6 +56,12 @@ android {
             }
         }
     }
+    // No list of the app's libraries in the APK: it's encrypted for Google Play, nobody else can read
+    // it, and F-Droid refuses APKs that carry one.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
