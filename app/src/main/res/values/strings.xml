@@ -362,6 +362,7 @@
     <string name="dash_card_map">Map</string>
     <string name="dash_card_media">Music</string>
     <string name="dash_card_calendar">Next calendar event</string>
+    <string name="dash_card_month">This month</string>
     <string name="dash_cards_hint_turns">The first card gets the most room, the second always shows and the rest take turns: swipe to see them.</string>
     <string name="dash_stack_previous">Previous card</string>
     <string name="dash_stack_next">Next card</string>

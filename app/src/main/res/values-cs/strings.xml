@@ -122,6 +122,7 @@
     <string name="dash_card_map">Mapa</string>
     <string name="dash_card_media">Hudba</string>
     <string name="dash_card_calendar">Další událost v kalendáři</string>
+    <string name="dash_card_month">Tento měsíc</string>
     <string name="dash_cards_hint_turns">První karta dostane nejvíc místa, druhá je vidět vždy a ostatní se střídají: zobrazíte je přejetím prstem.</string>
     <string name="dash_stack_previous">Předchozí karta</string>
     <string name="dash_stack_next">Další karta</string>

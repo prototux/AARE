@@ -120,6 +120,7 @@
     <string name="dash_card_map">الخريطة</string>
     <string name="dash_card_media">الموسيقى</string>
     <string name="dash_card_calendar">حدث التقويم التالي</string>
+    <string name="dash_card_month">هذا الشهر</string>
     <string name="dash_cards_hint_turns">تحصل البطاقة الأولى على أكبر مساحة، وتظهر الثانية دائمًا، وتتناوب البقية: مرّر لرؤيتها.</string>
     <string name="dash_stack_previous">البطاقة السابقة</string>
     <string name="dash_stack_next">البطاقة التالية</string>

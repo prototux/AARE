@@ -328,6 +328,7 @@
     <string name="dash_card_map">Peta</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Acara kalender berikutnya</string>
+    <string name="dash_card_month">Bulan ini</string>
     <string name="dash_cards_hint_turns">Kartu pertama mendapat ruang terbanyak, kartu kedua selalu tampil, dan sisanya bergantian: geser untuk melihatnya.</string>
     <string name="dash_stack_previous">Kartu sebelumnya</string>
     <string name="dash_stack_next">Kartu berikutnya</string>

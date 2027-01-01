@@ -691,5 +691,6 @@ internal fun cardLabel(cardId: String): Int = when (cardId) {
     DashCard.VEHICLE.id -> R.string.dash_card_vehicle
     DashCard.QUEUE.id -> R.string.dash_card_queue
     DashCard.VISUALIZER.id -> R.string.dash_card_visualizer
+    DashCard.MONTH.id -> R.string.dash_card_month
     else -> R.string.dash_layout_pick_card
 }

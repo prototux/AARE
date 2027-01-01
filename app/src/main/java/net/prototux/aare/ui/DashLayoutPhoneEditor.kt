@@ -1966,6 +1966,7 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.PHONE.id -> stringResource(R.string.dash_card_phone)
     DashCard.SPEED.id -> stringResource(R.string.dash_card_speed)
     DashCard.VISUALIZER.id -> stringResource(R.string.dash_card_visualizer)
+    DashCard.MONTH.id -> stringResource(R.string.dash_card_month)
     DashCard.VEHICLE.id -> stringResource(R.string.dash_card_vehicle)
     DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
     // One of the user's cards, by its own name.
