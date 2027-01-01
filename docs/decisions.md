@@ -2680,6 +2680,20 @@ connection up, hands each part what the car offers and takes them down in order.
   and there are no circles.
 - It is the first step towards a session that doesn't depend on one way of talking to the car.
 
+## The car screen's runtime in parts
+
+`CarRuntime` had grown from 600 lines to 1,700: the app list, the hosted car apps, navigation, the assistant, the
+notices, the screen's settings, the weather and calls, what every button does, and the drawing. Each is now a class of
+its own in `host/` (`CarAppList`, `HostedApps`, `CarNavigation`, `CarAssistant`, `CarNotices`, `CarScreenSettings`,
+`CarFeeds`, `CarPanes`, `CarControls`, `CarVideoDock`), and `CarScreenRoot` draws. `CarRuntime` makes them, starts and
+stops them in order, and is what the rest of the app talks to.
+
+- A move, not a rewrite, and nothing outside `CarRuntime` had to change.
+- What the parts share is in `RuntimeShared`. As with the session's parts, one that needs another gets it in its
+  constructor, and there are no circles.
+- `CarUiState` stays one class for now. Who writes which of its fields can be read from the parts, which is the first
+  step to giving each its own.
+
 ## The logo: an A that is a road
 
 White on dark blue ("night") when the phone is dark, dark on white ("chalk") when it's light, with AARE's accent color for
