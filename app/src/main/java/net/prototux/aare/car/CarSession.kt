@@ -202,6 +202,7 @@ class CarSession(
     @Volatile private var videoCodec: VideoCodecKind = VideoCodecKind.H264
     private val audioOuts = java.util.concurrent.ConcurrentHashMap<AudioStreamType, CarAudioOut>()
     private val micRouter = MicRouter({ mic }, { active ->
+        net.prototux.aare.tts.ListenTones.play(start = active)
         if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active)
         // Only with Settings.pauseForCarMic; read each time, so closing always clears it.
         main.post { if (!closed) { carMicOpen = active && settings.pauseForCarMic; onMicStateChanged() } }
@@ -2160,6 +2161,7 @@ class CarSession(
             runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(wakeWordModeListener) }
         }
         micRouter.shutdown()
+        net.prototux.aare.tts.ListenTones.reset()
         // The captures closed with the session (above): the loop back's volume is as it was,
         // unless a newer session's captures hold it at full volume.
         if (FullVolumeMarker.release(owner = this)) settings.carAudioFullVolumeLeft = false
