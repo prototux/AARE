@@ -339,6 +339,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_map_big", false)
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
+    /** How the car's app list shows the apps, an id of `AppListStyle`: a grid, or a list with the app in the middle the biggest. */
+    var appListStyle: String
+        get() = prefs.getString("app_list_style", null) ?: "grid"
+        set(v) = prefs.edit { putString("app_list_style", v) }
+
+    /** The look of the app list when it's a list: an `AppListLook` ("arc,glow,bar"). */
+    var appListLook: String
+        get() = prefs.getString("app_list_look", null).orEmpty()
+        set(v) = prefs.edit { putString("app_list_look", v) }
+
     /**
      * On the automatic dashboard, the cards there is no room for take turns in its last place, with
      * a swipe (and by themselves, [dashboardRotateSeconds]). Off: only those that fit show, as before.
