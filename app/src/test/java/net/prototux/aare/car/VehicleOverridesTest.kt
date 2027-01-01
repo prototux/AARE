@@ -358,6 +358,14 @@ class VehicleOverridesTest {
         assertEquals(true, VehicleOverride().over(o).focusOnMediaKey)
     }
 
+    @Test fun limitFrameRateFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{"limitFrameRate":false}}]}""").single().override
+        assertEquals(false, rule.limitFrameRate)
+        assertEquals("unset: AARE's default", null, VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{}}]}""").single().override.limitFrameRate)
+        assertEquals("a user rule's value wins", true, VehicleOverride(limitFrameRate = true).over(rule).limitFrameRate)
+        assertEquals(false, VehicleOverride().over(rule).limitFrameRate)
+    }
+
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {
         val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{"videoHeadersOnce":true}}]}""").single().override
         assertEquals(true, rule.videoHeadersOnce)
