@@ -172,6 +172,7 @@ object SettingsBackup {
         "location_off_after_car", // same
         "location_off_always",
         "companion_wifi_shizuku",
+        "wpp_over_tcp", // keeps the cars' Wi-Fi passwords on this phone
         "standalone_driving_rules", // which phone apps show while driving
         "cert_auto_update", // a daily request to a third-party repository, replacing the certificate
         "jellyfin_allow_lan_http", // permits plain unencrypted http:// on the home network: opt-in on this phone only
