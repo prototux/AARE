@@ -15,5 +15,6 @@ kotlin {
 
 dependencies {
     api(project(":link"))
+    implementation(libs.bouncycastle)
     testImplementation(libs.junit)
 }
