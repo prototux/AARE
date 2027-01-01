@@ -384,7 +384,8 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(Modifier.padding(start = inset, top = maxOf(20.dp, inset), end = inset, bottom = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(cardName(leaf.cardId), style = MaterialTheme.typography.titleMedium, color = Color.White,
+            // A shared slot: all its cards. They are chosen on the phone; here the slot moves, resizes and swaps whole.
+            Text(leaf.cards.map { cardName(it) }.joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = Color.White,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
             if (leaf.hideWhenEmpty) {
                 Row(
@@ -396,7 +397,7 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
                 ) {
                     Icon(Icons.Rounded.VisibilityOff, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
                     Text(
-                        stringResource(if (leaf.cardId in MINIMIZING_CARDS) R.string.dash_layout_shrinks_empty else R.string.dash_layout_hides_empty),
+                        stringResource(if (leaf.shrinksWhenEmpty) R.string.dash_layout_shrinks_empty else R.string.dash_layout_hides_empty),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         maxLines = 1,
@@ -436,7 +437,7 @@ internal fun BoxScope.EditorVeil(editor: DashEditor, leaf: DashNode.Leaf, index:
                     }
                     RoundButton(
                         icon = if (leaf.hideWhenEmpty) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        label = stringResource(if (leaf.cardId in MINIMIZING_CARDS) R.string.dash_layout_shrink_empty else R.string.dash_layout_hide_empty),
+                        label = stringResource(if (leaf.shrinksWhenEmpty) R.string.dash_layout_shrink_empty else R.string.dash_layout_hide_empty),
                         modifier = Modifier.editorItem(editor, base + 4),
                         selected = leaf.hideWhenEmpty,
                     ) {
