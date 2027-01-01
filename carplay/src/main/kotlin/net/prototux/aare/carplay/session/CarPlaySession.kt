@@ -1,0 +1,327 @@
+package net.prototux.aare.carplay.session
+
+import java.io.IOException
+import java.security.SecureRandom
+import net.prototux.aare.carplay.input.InputDevice
+import net.prototux.aare.carplay.input.InputEvent
+import net.prototux.aare.carplay.input.ReportDescriptor
+import net.prototux.aare.carplay.pairing.Exchange
+import net.prototux.aare.carplay.pairing.PairSetup
+import net.prototux.aare.carplay.pairing.PairVerify
+import net.prototux.aare.carplay.pairing.PairedCar
+import net.prototux.aare.carplay.pairing.PhoneIdentity
+import net.prototux.aare.carplay.pairing.Step
+import net.prototux.aare.carplay.sound.SoundPackets
+import net.prototux.aare.carplay.sound.SoundUse
+import net.prototux.aare.carplay.video.VideoMessages
+import net.prototux.aare.link.LinkStage
+
+/**
+ * One session with a car on its Wi-Fi, from the first byte to the last: pairing, what the car has, its
+ * screen, then whatever either side asks for. For cars that encrypt; older ones aren't known here.
+ *
+ * It opens no connection and has no thread or clock. What it needs opened it says to the [listener],
+ * and it's told what arrives and what time it is, in ms. One thread at a time.
+ */
+internal class CarPlaySession(
+    private val phone: PhoneDescription,
+    private val identity: PhoneIdentity,
+    /** The car at this address as it was last time, if it was. */
+    known: PairedCar?,
+    /** The key the car named over Bluetooth: the one that answers here must have it, or it's another. */
+    private val expectedKey: ByteArray?,
+    private val features: List<String>,
+    private val clockPort: Int,
+    private val habits: SessionHabits,
+    private val listener: SessionListener,
+    writeControl: (ByteArray) -> Unit,
+    writeEvents: (ByteArray) -> Unit,
+    private val random: SecureRandom = SecureRandom(),
+) {
+    private val control = Conversation(phone.senderVersion, writeControl)
+    private val events = Conversation(phone.senderVersion, writeEvents)
+    private var paired = known?.takeIf { expectedKey == null || it.publicKey.contentEquals(expectedKey) }
+    private lateinit var secret: ByteArray
+    private lateinit var car: CarInfo
+    private var controls: Map<String, InputDevice> = emptyMap()
+    private val ownership = Ownership()
+    private val sounds = HashMap<SoundUse, Long>()
+
+    private var now = 0L
+    private var infoAsks = 0
+    private var askInfoAt = NEVER
+    private var statusAt = NEVER
+    private var keyFrameAgainAt = NEVER
+    private var screenTakenAt = 0L
+    private var endsAt = NEVER
+
+    var stage = LinkStage.ANSWERING
+        private set
+
+    // ------------------------------------------------------------------ what happens outside
+
+    fun open(now: Long) { this.now = now; paired?.let(::verify) ?: pair() }
+
+    fun control(bytes: ByteArray, offset: Int, length: Int, now: Long) = receive(control, bytes, offset, length, now)
+    fun events(bytes: ByteArray, offset: Int, length: Int, now: Long) = receive(events, bytes, offset, length, now)
+
+    private fun receive(from: Conversation, bytes: ByteArray, offset: Int, length: Int, now: Long) {
+        this.now = now
+        if (stage == LinkStage.ENDED) return
+        try { from.receive(bytes, offset, length) { if (stage != LinkStage.ENDED) asked(from, it) } } catch (e: IOException) { end(e.message.orEmpty()) }
+    }
+
+    /** One of the connections is gone. */
+    fun lost(why: String) = end(why)
+
+    /** Does what is due; returns when to come back at the latest. */
+    fun tick(now: Long): Long {
+        this.now = now
+        if (stage == LinkStage.ENDED) return NEVER
+        if (now >= endsAt) end("closed")
+        control.overdue(now)?.let { end("the car didn't answer $it") }
+        // There it's the car that asks. Not every one answers what the phone says in between.
+        events.overdue(now)?.let { listener.onNote("the car didn't answer $it among its own requests") }
+        if (stage == LinkStage.ENDED) return NEVER
+        if (now >= askInfoAt) { askInfoAt = NEVER; askInfo() }
+        if (now >= keyFrameAgainAt) { keyFrameAgainAt = NEVER; listener.onKeyFrameNeeded(cluster = false) }
+        // Cars take a silent phone for one that left. The next one only after the answer to this.
+        if (now >= statusAt) { statusAt = NEVER; control.ask("POST /feedback", now) { statusAt = this.now + STATUS_EVERY_MS } }
+        return minOf(minOf(askInfoAt, keyFrameAgainAt, statusAt), minOf(endsAt, control.nextDue, events.nextDue))
+    }
+
+    // ------------------------------------------------------------------ pairing
+
+    private fun pair() = exchange(PairSetup(identity), "/pair-setup", 30_000) { new ->
+        if (expectedKey != null && !new.publicKey.contentEquals(expectedKey)) return@exchange end("another car answered than the one on Bluetooth")
+        paired = new
+        listener.onPaired(new)
+        verify(new)
+    }
+
+    private fun verify(car: PairedCar) = exchange(PairVerify(identity, car), "/pair-verify", 10_000, listOf("X-Apple-PD" to "1")) {
+        secret = it
+        control.encrypt(SecureFrames.control(it))
+        events.encrypt(SecureFrames.events(it))
+        setUp()
+    }
+
+    private fun <T> exchange(exchange: Exchange<T>, path: String, patienceMs: Long, headers: List<Pair<String, String>> = emptyList(), done: (T) -> Unit) {
+        val until = now + patienceMs
+        fun send(body: ByteArray) {
+            control.ask("POST $path", now, body, "application/pairing+tlv8", listOf("X-Apple-HKP" to "2") + headers, until - now) { answer ->
+                if (stage == LinkStage.ANSWERING) stage = LinkStage.SECURING
+                if (answer.status != 200) return@ask end("the car answered $path with ${answer.status}", waitSeconds = WAIT_AFTER_REFUSAL)
+                when (val step = exchange.answer(answer.body)) {
+                    is Step.Send -> send(step.body)
+                    is Step.Done -> done(step.result)
+                    is Step.Failed -> if (step.forget && exchange is PairVerify) { listener.onNote("${step.why}: pairing again"); paired = null; pair() }
+                        else end(step.why, waitSeconds = step.waitSeconds)
+                }
+            }
+        }
+        send(exchange.start())
+    }
+
+    // ------------------------------------------------------------------ the way to the first picture
+
+    private fun setUp() {
+        stage = LinkStage.INTRODUCING
+        control.ask("SETUP /setup", now, SessionSetup.session(phone, clockPort, features)) { answer ->
+            val session = answer.content("the session")?.let(SessionSetup::session) ?: return@ask end("the car opened no session: ${answer.line}")
+            listener.onNote("session open, both can: ${session.features.ifEmpty { listOf("nothing special") }.joinToString()}")
+            listener.onSession(session.eventPort, session.keepAlivePort)
+        }
+    }
+
+    fun eventsOpen(now: Long) { this.now = now; if (stage == LinkStage.INTRODUCING) askInfo() }
+
+    private fun askInfo() {
+        infoAsks++
+        control.ask("GET /info", now) { answer ->
+            val info = answer.content("what it has")?.let(CarInfo::of)
+            val screen = info?.screen
+            when {
+                screen != null -> introduced(info, screen)
+                // Some know their screens only a moment after the session is open.
+                infoAsks < MOST_INFO_ASKS -> askInfoAt = now + INFO_AGAIN_MS
+                else -> end("the car named no screen")
+            }
+        }
+    }
+
+    private fun introduced(info: CarInfo, screen: CarDisplay) {
+        car = info
+        stage = LinkStage.OPENING
+        controls = info.inputs.mapNotNull { input ->
+            val descriptor = ReportDescriptor.parse(input.descriptor)
+            if (descriptor == null) listener.onNote("the car's control \"${input.name}\" can't be understood")
+            descriptor?.let { input.id.toString() to InputDevice(it, screen.width, screen.height) }
+        }.toMap()
+        listener.onCar(info, controls.values.toList())
+        tellOwners("start") { openScreen(screen) }
+    }
+
+    private fun openScreen(screen: CarDisplay) {
+        val stream = SessionSetup.newStream(random)
+        control.ask("SETUP /", now, SessionSetup.screen(screen, stream)) { answer ->
+            val port = answer.content("its screen")?.let { SessionSetup.screenPort(screen, it) } ?: return@ask end("the car refused its screen: ${answer.line}")
+            listener.onScreen(screen, port, VideoMessages.encrypted(secret, stream))
+        }
+    }
+
+    fun screenOpen(now: Long) {
+        this.now = now
+        if (stage != LinkStage.OPENING) return
+        if (habits.beginsOnce) openSound(SoundUse.MUSIC) { begin() } else begin()
+    }
+
+    private fun begin() = control.ask("RECORD /", now) { answer ->
+        if (answer.status != 200) return@ask end("the car didn't begin: ${answer.line}")
+        stage = LinkStage.RUNNING
+        statusAt = now + STATUS_EVERY_MS
+        if (!habits.controlsAreOn) for (input in car.inputs) events.ask("POST /command", now, PhoneCommand.listenTo(input))
+        listener.onRunning()
+    }
+
+    // ------------------------------------------------------------------ sound
+
+    /** Opens a stream for [use]; the listener hears how it went. */
+    fun openSound(use: SoundUse, now: Long) {
+        this.now = now
+        if (stage != LinkStage.RUNNING || use in sounds) return
+        openSound(use) { if (!habits.beginsOnce) control.ask("RECORD /", this.now) { if (it.status != 200) listener.onNote("the car didn't begin the sound: ${it.line}") } }
+    }
+
+    private fun openSound(use: SoundUse, then: () -> Unit) {
+        val format = car.sound.output(use)
+        if (format == null) { listener.onNoSound(use, "the car takes no plain sound for it"); return then() }
+        val stream = SessionSetup.newStream(random)
+        sounds[use] = stream
+        control.ask("SETUP /", now, SessionSetup.sound(car.sound, use, format, stream)) { answer ->
+            val ports = answer.content("its sound")?.let { SessionSetup.soundPorts(use, it) }
+            if (ports == null) { sounds -= use; listener.onNoSound(use, "the car refused: ${answer.line}") }
+            else listener.onSound(SoundStream(use, format, ports, SoundPackets(use, format, SoundPackets.key(secret, stream))))
+            then()
+        }
+    }
+
+    fun closeSound(use: SoundUse, now: Long) {
+        this.now = now
+        if (stage != LinkStage.RUNNING) return
+        sounds.remove(use)?.let { control.ask("TEARDOWN /", now, SessionSetup.end(use.stream, it)) }
+    }
+
+    // ------------------------------------------------------------------ whose screen and sound it is
+
+    /** Music was started on the phone while the car had the sound. */
+    fun takeSound(now: Long) = takeBack(Resource.SOUND, now)
+
+    /** The user wants the car's own screen. The car takes it then, in its own time. */
+    fun showCar(now: Long) { this.now = now; if (stage == LinkStage.RUNNING) control.ask("POST /command", now, PhoneCommand.showCar()) }
+
+    /** One of the phone's apps started or stopped speaking, calling or guiding. */
+    fun phoneDoes(activity: Activity, active: Boolean, now: Long) {
+        this.now = now
+        if (ownership.phoneDoes(activity, active) && stage == LinkStage.RUNNING) tellOwners(activity.name.lowercase())
+    }
+
+    private fun takeBack(what: Resource, now: Long) {
+        this.now = now
+        if (stage != LinkStage.RUNNING || ownership.owner(what) == Owner.PHONE) return
+        following { ownership.backToPhone(what); tellOwners("the user's wish") }
+    }
+
+    private fun tellOwners(reason: String, then: () -> Unit = {}) = control.ask("POST /command", now, PhoneCommand.modes(ownership, reason)) { then() }
+
+    /** Runs [change], then tells the listener what is someone else's now. */
+    private fun following(change: () -> Unit) {
+        val (screen, sound) = ownership.owner(Resource.SCREEN) to ownership.owner(Resource.SOUND)
+        change()
+        ownership.owner(Resource.SCREEN).let { owner ->
+            if (owner == screen) return@let
+            if (owner == Owner.CAR) { screenTakenAt = now; keyFrameAgainAt = NEVER }
+            listener.onScreenOwner(owner == Owner.PHONE)
+            if (owner == Owner.PHONE) wholePicture()
+        }
+        ownership.owner(Resource.SOUND).let { if (it != sound) listener.onSoundOwner(it == Owner.PHONE) }
+    }
+
+    /** And once more a moment later: a car that just changed its screen may miss the first. */
+    private fun wholePicture() {
+        listener.onKeyFrameNeeded(cluster = false)
+        keyFrameAgainAt = now + KEY_FRAME_AGAIN_MS
+    }
+
+    // ------------------------------------------------------------------ what the car asks
+
+    private fun asked(on: Conversation, request: TextMessage) {
+        if (request.method == "TEARDOWN") { on.send(request.answer()); return end("the car ended the session", carSaidGoodbye = true) }
+        val command = CarCommand.of(request)
+        if (command is CarCommand.ChangeModes) return following {
+            ownership.carAsks(command.params)
+            // An empty answer isn't enough here.
+            on.send(request.answer(mapOf("status" to 0, "params" to ownership.state())))
+        }
+        // Answered first: some cars close the connection after three that weren't.
+        on.send(request.answer())
+        when (command) {
+            is CarCommand.KeyFrame -> listener.onKeyFrameNeeded(cluster = command.display != null && command.display == car.cluster?.id?.toString())
+            is CarCommand.Input -> input(command)
+            is CarCommand.ShowPhone -> { takeBack(Resource.SCREEN, now); listener.onShowPhone(command.address) }
+            // Before and after the press itself there's another one each.
+            is CarCommand.Voice -> if (command.action == PRESSED) listener.onVoiceButton()
+            is CarCommand.Night -> listener.onNight(command.on)
+            is CarCommand.Limited -> listener.onLimited(command.on)
+            is CarCommand.Accessory -> listener.onAccessory(command.bytes)
+            is CarCommand.Other -> listener.onNote("the car asked for \"${command.name}\", which does nothing here")
+            is CarCommand.ChangeModes -> {}
+        }
+    }
+
+    private fun input(command: CarCommand.Input) {
+        val happened = controls[command.device]?.take(command.report) ?: return
+        // Some give the screen back without a word. A touch on it tells, but not one that was on its way.
+        if (happened.any { it is InputEvent.Touch } && now - screenTakenAt > TOUCH_TELLS_AFTER_MS) takeBack(Resource.SCREEN, now)
+        happened.forEach(listener::onInput)
+    }
+
+    // ------------------------------------------------------------------ the end
+
+    /** Ends it in order, which takes a moment: one car crashed when the phone only left. */
+    fun close(now: Long) {
+        this.now = now
+        if (stage != LinkStage.RUNNING) return end("closed")
+        if (endsAt != NEVER) return
+        endsAt = now + GOODBYE_MS
+        ownership.allToCar()
+        tellOwners("end") { control.ask("TEARDOWN /", this.now) { end("closed") } }
+    }
+
+    private fun end(why: String, carSaidGoodbye: Boolean = false, waitSeconds: Int = 0) {
+        if (stage == LinkStage.ENDED) return
+        stage = LinkStage.ENDED
+        listener.onEnded(SessionEnd(why, carSaidGoodbye, waitSeconds))
+    }
+
+    /** What the car answered about [what], null when it said no or nothing readable. */
+    private fun TextMessage.content(what: String): Dict? {
+        val content = if (status == 200) PropertyList.decode(body) else null
+        // The shape without the values, which can name the car's owner.
+        listener.onNote("the car on $what: ${content?.shape() ?: line}")
+        return content
+    }
+
+    private companion object {
+        const val NEVER = Long.MAX_VALUE
+        const val MOST_INFO_ASKS = 4
+        const val INFO_AGAIN_MS = 500L
+        const val STATUS_EVERY_MS = 1000L
+        const val KEY_FRAME_AGAIN_MS = 1000L
+        const val TOUCH_TELLS_AFTER_MS = 1000L
+        const val GOODBYE_MS = 800L
+        /** One car always refuses its first connection, and hurrying doesn't help. */
+        const val WAIT_AFTER_REFUSAL = 5
+        const val PRESSED = 2
+    }
+}
