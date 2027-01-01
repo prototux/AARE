@@ -846,7 +846,9 @@ comes back. Three things left the screen black (found in #650, in a car and then
   touch. Waze asks for a screen that stays on, but that counts only while Waze is in front. In a drive the phone's call screen came up over
   it, ten seconds later Android turned the display off, and nothing in the car turned it on. At a desk the phone's "Stay awake while
   charging" hides it. The helper holds a wake lock for that display alone, in every drive (`LaunchHostService.holdAwake`), and takes it anew
-  with each surface, which turns on a display that is off all the same. The phone's own screen still goes off as it likes.
+  with each surface, which turns on a display that is off all the same. The phone's own screen still goes off as it likes: the lock is only
+  held for a display that Android really gave a display group of its own (`hasOwnGroup`). In the phone's group it would keep the phone's
+  screen on, so there only "No-sleep mode for standalone apps" holds it, as before.
 
 `PictureWatch` notes each surface in the connection log ("app picture"): how long its first picture took, or that the screen was black, and
 then it asks for the picture once more. If none comes in three seconds, the app is opened on a new display, once until a picture is seen.

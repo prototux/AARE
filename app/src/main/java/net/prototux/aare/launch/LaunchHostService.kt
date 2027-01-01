@@ -58,6 +58,8 @@ class LaunchHostService : ILaunchHost.Stub {
     @Volatile private var keyboardInCar = false
     private val moves = TaskMoves(::taskMoved, ::sendToPhone)
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
+    /** Android gave the display a group of its own: what keeps it on, or turns it on, leaves the phone's screen alone. */
+    @Volatile private var ownGroup = false
     /** The app [start] opened on the display. Null for an assistant, which closes when it is done. */
     @Volatile private var launched: String? = null
     private var screenOffReceiver: BroadcastReceiver? = null
@@ -94,7 +96,8 @@ class LaunchHostService : ILaunchHost.Stub {
         val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
-        holdAwake(ctx, displayId)
+        // In the phone's own group it would keep the phone's screen on too: only for who asked for that.
+        if (ownGroup || keepDisplayAwake) holdAwake(ctx, displayId)
         if (keepDisplayAwake) wakePhoneWithDisplay(ctx, displayId)
         if (!launch(ctx, packageName, displayId)) {
             // No empty display, which the car would show as a black screen: the caller says why instead.
@@ -114,7 +117,7 @@ class LaunchHostService : ILaunchHost.Stub {
         val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
-        holdAwake(ctx, displayId)
+        if (ownGroup) holdAwake(ctx, displayId)
         if (!launchAssistant(ctx, packageName, displayId)) {
             // No empty display: the caller opens the assistant on the phone instead.
             Log.w(TAG, "created display $displayId but could not open $packageName's assistant on it")
@@ -127,8 +130,10 @@ class LaunchHostService : ILaunchHost.Stub {
     override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean {
         val vd = display ?: run { dropped("resize"); return false }
         // The driver looks at it: on, should it be off in spite of [holdAwake], or the app draws nothing.
-        if (runCatching { vd.display.state }.getOrNull() == Display.STATE_OFF) Log.w(TAG, "display $displayId was off: turned on")
-        callerContext()?.let { holdAwake(it, displayId) }
+        if (ownGroup) {
+            if (runCatching { vd.display.state }.getOrNull() == Display.STATE_OFF) Log.w(TAG, "display $displayId was off: turned on")
+            callerContext()?.let { holdAwake(it, displayId) }
+        }
         // A display given a new surface but no new size gets no picture (seen on Android 17) until its
         // app draws one, which a video that is paused does not: the car's screen would stay black
         // until a touch. So it is another size for a moment, too little to see.
@@ -249,6 +254,8 @@ class LaunchHostService : ILaunchHost.Stub {
     private fun shown(vd: VirtualDisplay, w: Int, h: Int, dpi: Int) {
         display = vd
         displayId = vd.display.displayId
+        ownGroup = hasOwnGroup(vd.display.flags)
+        if (!ownGroup) Log.w(TAG, "display $displayId is in the phone's own display group: it goes off with the phone's screen")
         width = w
         height = h
         this.dpi = dpi
@@ -312,6 +319,7 @@ class LaunchHostService : ILaunchHost.Stub {
         displayWakeLock = null
         display = null
         displayId = -1
+        ownGroup = false
         launched = null
     }
 
@@ -327,7 +335,8 @@ class LaunchHostService : ILaunchHost.Stub {
      * turns it off after the phone's screen timeout without a touch. An app that asks for a screen that
      * stays on (Waze) prevents that only while it is in front: a call's screen came up over it in a
      * drive, the display went off ten seconds later, and nothing in the car turned it on again: black
-     * for the rest of the drive, whatever was opened. The phone's own screen is let be.
+     * for the rest of the drive, whatever was opened. The phone's own screen is let be, as long as the
+     * display has a group of its own ([ownGroup]): Android keeps a group on or off as one.
      *
      * Once more for the same display turns it on, if it is off.
      */
@@ -348,8 +357,8 @@ class LaunchHostService : ILaunchHost.Stub {
                 String::class.java,
                 Int::class.javaPrimitiveType,
             ).apply { isAccessible = true }
-            val lock = method.invoke(pm, PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "aare:launched-app", id)
-                as PowerManager.WakeLock
+            val wakeup = if (ownGroup) PowerManager.ACQUIRE_CAUSES_WAKEUP else 0
+            val lock = method.invoke(pm, PowerManager.SCREEN_BRIGHT_WAKE_LOCK or wakeup, "aare:launched-app", id) as PowerManager.WakeLock
             lock.setReferenceCounted(false)
             lock.acquire()
             displayWakeLock = lock
@@ -645,6 +654,14 @@ class LaunchHostService : ILaunchHost.Stub {
 
 /** Whether an activity that handles [configChanges] itself is not built anew by Android on a display of another density. */
 internal fun seesToDensity(configChanges: Int): Boolean = configChanges and ActivityInfo.CONFIG_DENSITY != 0
+
+/**
+ * Whether a display with these [flags] (Display.getFlags) is in a display group of its own, as it was asked to be.
+ * From the display itself: Android can leave that out of what was asked for and make the display all the same.
+ */
+internal fun hasOwnGroup(flags: Int): Boolean = flags and DISPLAY_FLAG_OWN_DISPLAY_GROUP != 0
+
+private const val DISPLAY_FLAG_OWN_DISPLAY_GROUP = 1 shl 8 // Display.FLAG_OWN_DISPLAY_GROUP, hidden, API 31+
 
 /**
  * Whether an activity with these [flags] (ActivityInfo) is made to come up by itself: it shows over
