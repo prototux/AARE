@@ -174,6 +174,33 @@ class CarAppSessionRulesTest {
     }
 
     @Test
+    fun theRoomIsTheSlotsNotTheWholeScreens() {
+        val whole = SlotRoom(800, 480)
+        // The dashboard's map card on an 800x480 screen, and the full screen beside a 96 dp bar.
+        assertEquals(SlotRoom(416, 456), slotRoom(416, 456, 160, whole))
+        assertEquals(SlotRoom(704, 480), slotRoom(704, 480, 160, whole))
+        // In dp, as the configuration wants it, whatever the density.
+        assertEquals(SlotRoom(416, 456), slotRoom(624, 684, 240, whole))
+    }
+
+    @Test
+    fun anAppNotLaidOutYetHasTheWholeScreen() {
+        val whole = SlotRoom(800, 480)
+        assertEquals(whole, slotRoom(0, 0, 160, whole))
+        assertEquals(whole, slotRoom(416, 0, 160, whole))
+        assertEquals(whole, slotRoom(416, 456, 0, whole))
+    }
+
+    @Test
+    fun aTallSlotIsPortraitOnALandscapeScreen() {
+        assertFalse(SlotRoom(416, 456).landscape)
+        assertEquals(416, SlotRoom(416, 456).smallestDp)
+        assertTrue(SlotRoom(704, 480).landscape)
+        assertEquals(480, SlotRoom(704, 480).smallestDp)
+        assertTrue(SlotRoom(480, 480).landscape)
+    }
+
+    @Test
     fun anAppThatIsStartingOrStoppedIsNotTold() {
         for (status in listOf(Status.IDLE, Status.CONNECTING, Status.FAILED)) {
             assertFalse(configurationDue(status, day, day.copy(night = true)))

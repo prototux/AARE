@@ -5,8 +5,8 @@ import androidx.car.app.model.TemplateWrapper
 import net.prototux.aare.host.CarAppConnection.Status
 
 /*
- * What a hosted app is told, and in which order, when it is shown or hidden, when its map surface
- * comes or changes, and what follows a new map size or the app's death. Decisions only: no binder,
+ * What a hosted app is told, and in which order, when it is shown or hidden, when its slot or its map
+ * surface comes or changes, and what follows a new map size or the app's death. Decisions only: no binder,
  * no handler. CarAppConnection asks, then runs the calls in the order given, on its main thread.
  */
 
@@ -50,6 +50,13 @@ internal data class SlotRoom(val widthDp: Int, val heightDp: Int) {
     val smallestDp: Int get() = minOf(widthDp, heightDp)
     val landscape: Boolean get() = widthDp >= heightDp
 }
+
+/**
+ * The room of a slot of [widthPx] x [heightPx] (full screen beside the bar, a split pane, the
+ * dashboard's map card), or [whole], the car screen's content area, for an app not laid out yet.
+ */
+internal fun slotRoom(widthPx: Int, heightPx: Int, dpi: Int, whole: SlotRoom): SlotRoom =
+    if (widthPx <= 0 || heightPx <= 0 || dpi <= 0) whole else SlotRoom(widthPx * 160 / dpi, heightPx * 160 / dpi)
 
 /** What the host decides in an app's configuration. */
 internal data class AppConfig(val room: SlotRoom, val dpi: Int, val night: Boolean)

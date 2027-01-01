@@ -1964,6 +1964,26 @@ then runs them. The calls to the app, their order and their thread (main) are un
   `mapNeedsNewSession` and `retriesAfterCrash`, which now live in `CarAppSessionRules.kt`; they
   were left untouched here and can be folded into `CarAppSessionRulesTest`.
 
+## Car apps: the configuration follows the slot
+
+A hosted app was told two sizes that disagreed: its map surface and visible area were its slot's
+(full screen beside the bar, a split pane, the dashboard's map card), its configuration
+(`screenWidthDp`, `screenHeightDp`, orientation) the car screen's whole content area, never updated
+when the slot changed. An app that places things by its configuration put them outside the card.
+
+- **The slot's size, from its layout** (`CarAppConnection.setSlot`, called by `CarAppScreen`): the
+  configuration is the slot's from then on, before the slot's surface comes, and again when the app
+  moves to another slot. An app not drawn yet (or only in the assistant bar) has the whole area.
+- **Created with the whole area, then told its slot.** The library makes the app's display once, from
+  the configuration the app is created with, and its display metrics stay those for the session.
+  The first slot is often the dashboard's card: created with that one, an app that reads the metrics
+  would stay card-sized full screen, which works today.
+- Rejected: a new session for each slot, as for the apps that size their map once: it loses the
+  app's screens and its route.
+- Not changed: the cluster's session is still told the main screen's size.
+- Not verified on a phone or in a car: which apps place things by the configuration. An app that
+  reads its display metrics instead is helped by neither this nor what was there before.
+
 ## One lease for the shared audio helper, Shizuku or root
 
 The Shizuku and root audio helpers were shared by two hand-written counters in `PcmSources.kt` with

@@ -53,8 +53,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
@@ -94,7 +96,10 @@ private fun CarAppContent(conn: CarAppConnection, runtime: CarRuntime, modifier:
         onDispose { runtime.releaseVisible(conn) }
     }
     val host = remember(conn) { ConnectionTemplateHost(conn, runtime) }
-    Box(modifier) {
+    // Remembered: a new lambda reports again, and a screen fading out would then put its size back
+    // over the one of the slot the app has moved to.
+    val slotSized = remember(conn) { { size: IntSize -> conn.setSlot(size.width, size.height) } }
+    Box(modifier.onSizeChanged(slotSized)) {
         val template = conn.template
         // The map surface outlives template changes: recreating it with each new template (as a
         // navigation app sends them every second or so) blanks the map until the app redraws.

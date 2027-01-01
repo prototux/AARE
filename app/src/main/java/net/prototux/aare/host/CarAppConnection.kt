@@ -149,6 +149,9 @@ class CarAppConnection(
     /** The size of the first surface this session of the app got ([TemplateQuirks.mapSizedOnce]). */
     private var sessionSurfaceSize: SurfaceSize? = null
     private val restartForSize = Runnable { restartIfResized() }
+    /** The slot the app is drawn in, in px; 0 until it has been laid out ([setSlot]). */
+    private var slotWidth = 0
+    private var slotHeight = 0
     /** The configuration this session of the app was last given. */
     private var toldConfig: AppConfig? = null
 
@@ -265,10 +268,20 @@ class CarAppConnection(
         readyAt = 0L
     }
 
-    /** Gives a running app its new configuration, if it changed (night mode, the screen's size or density). */
+    /**
+     * The app is drawn in a slot of this size (px): full screen, a split pane, the dashboard's map
+     * card. Comes with the slot's layout, so the app knows its room before the slot's surface is there.
+     */
+    fun setSlot(width: Int, height: Int) {
+        slotWidth = width
+        slotHeight = height
+        configurationChanged()
+    }
+
+    /** Gives a running app its new configuration, if it changed (night mode, its slot, the density). */
     fun configurationChanged() {
         val app = carApp ?: return
-        val now = AppConfig(wholeRoom(), env.densityDpi, env.night)
+        val now = AppConfig(slotRoom(slotWidth, slotHeight, env.densityDpi, wholeRoom()), env.densityDpi, env.night)
         if (!configurationDue(status, toldConfig, now)) return
         toldConfig = now
         call("onConfigurationChanged") { app.onConfigurationChanged(configuration(now), it) }
@@ -423,6 +436,9 @@ class CarAppConnection(
     private fun create(app: ICarApp) {
         val intent = pendingIntent ?: Intent(CarAppInfo.SERVICE_ACTION).setComponent(info.service)
         pendingIntent = null
+        // Created with the whole content area, not its slot: the library sizes the app's display
+        // metrics from this one for the whole session, and the first slot is often the dashboard's
+        // card. The slot follows as a change, as soon as the app is up.
         val whole = AppConfig(wholeRoom(), env.densityDpi, env.night)
         toldConfig = whole
         call("onAppCreate", onSuccess = {
@@ -509,7 +525,7 @@ class CarAppConnection(
         }
     }
 
-    /** The car screen's whole content area. */
+    /** The car screen's whole content area, whatever part of it the app has. */
     private fun wholeRoom() = SlotRoom(env.screenWidthDp, env.screenHeightDp)
 
     private fun configuration(c: AppConfig): Configuration = Configuration(context.resources.configuration).apply {
