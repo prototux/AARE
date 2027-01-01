@@ -209,7 +209,7 @@ internal fun AppWheel(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAp
             else -> Modifier.align(Alignment.CenterStart).padding(start = lead - icon / 2 - 14.dp).height(slot)
                 .fillMaxWidth(if (shape == AppListShape.SPLIT && look.highlight == AppListHighlight.BOX) 0.56f else 1f)
         }
-        val chosen by remember(ids) { derivedStateOf { (scroll.value / slotPx).roundToInt().coerceIn(apps.indices) } }
+        val chosen by remember(ids, slotPx) { derivedStateOf { (scroll.value / slotPx).roundToInt().coerceIn(apps.indices) } }
         when (look.highlight.takeUnless { arch && it != AppListHighlight.TRAY }) {
             // On the floor dial the app's own ring lights up instead.
             null, AppListHighlight.NONE -> Unit
