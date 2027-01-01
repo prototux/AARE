@@ -1556,6 +1556,19 @@ new at each connection, so they asked for *Trust* every time (#452).
 - Rejected: dropping the serial for every car (two cars of the same make and model would then share
   one key, for no gain on cars whose serial is stable).
 
+## Slow USB head units: a longer wait before giving up
+
+A head unit opens the conversation with its version request. A Mazda 6 took up to 25 s to send it
+over USB, and AARE had already given up after 15 s.
+
+- **45 s over USB, still 15 s on every other link:** the head unit server's LAN listener and the
+  wireless retries are built around the short wait.
+- The wait doesn't outlive the cable: unplugging ends the read, and with it the session. A head unit
+  that attaches again replaces a session it never answered (`replacesSession`).
+- After a dropped link the head unit has 30 s to come back (was 10 s), five times in a row (was three).
+- The count starts afresh only after a session that got as far as the head unit's list of services:
+  a long wait alone isn't a link that worked, and would retry for ever.
+
 ## The notification's Stop becomes Disconnect during a drive; the capture consent outlives it
 
 Screen capture is the only car-audio method without root or Shizuku, and Android asks for its consent

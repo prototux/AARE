@@ -158,7 +158,8 @@ class CarSession(
         deviceName = deviceName(), label = "Android", instanceId = settings.instanceId,
         smallIcon = icon(32), mediumIcon = icon(64), largeIcon = icon(128),
     ), this, net.prototux.aare.SessionAapLog.also { it.verbose = settings.verboseProtocolLog }, SessionOptions(sendPings = wireless, pins = PinnedHeadUnits(context), peerKey = peerKey, trustOnFirstUse = trustOnFirstUse,
-        clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion))
+        clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion,
+        versionRequestTimeoutMs = if (wireless) SessionOptions.VERSION_REQUEST_TIMEOUT_MS else SessionOptions.USB_VERSION_REQUEST_TIMEOUT_MS))
 
     private var video: VideoChannel? = null
     private var mic: MicrophoneChannel? = null
@@ -238,6 +239,28 @@ class CarSession(
     }
 
     fun stop() = aap.stop()
+
+    /**
+     * Pauses the music this car plays, for an owner about to release [media]: the teardown's own
+     * pause comes later, through a hub that can't pause anything any more, and the music would go
+     * on from the phone's speaker. The car is not told about this pause: its session is ending.
+     * Main thread.
+     */
+    fun pauseMediaBeforeRelease() {
+        mediaReleasing = true
+        pausedBeforeRelease = pauseWhatFeedsTheCar()
+    }
+
+    /** Set by [pauseMediaBeforeRelease]: the car gets no more playback status (main thread). */
+    private var mediaReleasing = false
+    /** [pauseMediaBeforeRelease] paused the music: the teardown still has its fade-out to wait for (main thread). */
+    private var pausedBeforeRelease = false
+
+    /** Pauses the music if the car plays it; whether it did. A capture waiting for its restart still counts as feeding the car. */
+    private fun pauseWhatFeedsTheCar(): Boolean {
+        val restarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
+        return pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts)
+    }
 
     /** Ends this wireless session because the user turned wireless off. */
     fun stopWirelessDisabled() = aap.stopWirelessDisabled()
@@ -401,7 +424,11 @@ class CarSession(
                 s.hasBluetoothService() -> {
                     val carAddress = s.bluetoothService.carAddress.trim().uppercase()
                     carBtAddress = carAddress.takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
-                    channels += BluetoothChannel(s, phoneBtAddress(), object : BluetoothChannel.Listener {
+                    val phoneAddress = phoneBtAddress()
+                    // Then the channel announces nothing (BluetoothChannel.onOpened), and some cars keep a black screen.
+                    if (phoneAddress == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
+                        "If the car's screen stays black or calls don't reach it, type the address in AARE's settings: Connection, \"Phone Bluetooth address\"")
+                    channels += BluetoothChannel(s, phoneAddress, object : BluetoothChannel.Listener {
                         override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) {
                             DiagLog.add("car bluetooth: pairing ${if (ok) "accepted" else "refused"}${if (alreadyPaired) " (already paired)" else ""}")
                             main.post { maybeAutoPair(carAddress, alreadyPaired) }
@@ -1914,7 +1941,7 @@ class CarSession(
             var lastTrack: List<Any?>? = null
             var lastArt: Bitmap? = null
             media.playback.collectLatest { p ->
-                if (p == null) return@collectLatest
+                if (p == null || mediaReleasing) return@collectLatest
                 // Not just the title: the art (often loaded after the rest), the artist or the
                 // duration can come in a later update of the same track. The art compares by
                 // content: a platform session hands out a new Bitmap on every update, and the
@@ -2002,9 +2029,7 @@ class CarSession(
         settings.unregisterListener(captureSettings)
         privilegedWatch?.close(); privilegedWatch = null
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
-        // A capture waiting for its restart still counts as feeding it.
-        val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        val paused = pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
+        val paused = pauseWhatFeedsTheCar() || pausedBeforeRelease
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)
