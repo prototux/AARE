@@ -713,15 +713,16 @@ class VideoChannel(
     private fun pump() {
         while (pending.isNotEmpty() && windowOpen() && linkKeepsUp()) {
             val p = pending.removeFirst()
+            // Layout changes applied since the last frame are confirmed behind this one. Taken before it
+            // goes: one applied while it's on its way isn't in it, and waits for the next.
+            val confirmed = generateSequence { uiReplies.poll() }.toList()
             val t = System.nanoTime()
             if (ackless) sentAt.clear() else sentAt.addLast(t)
             sendData(p.buf, p.offset, p.length, p.ptsUs, Priority.VIDEO) {
                 sendLatencyMs = (System.nanoTime() - t) / 1_000_000
                 p.recycle(p.buf)
             }
-            // Layout changes applied since the last frame are confirmed behind this one.
-            var reply = uiReplies.poll()
-            while (reply != null) { sendUiConfigReply(reply); reply = uiReplies.poll() }
+            confirmed.forEach(::sendUiConfigReply)
         }
         pendingFrames = pending.size
     }
