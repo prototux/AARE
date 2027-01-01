@@ -582,11 +582,15 @@ class ProjectionService : Service() {
 
     private fun openUsb(accessory: UsbAccessory, retryOpen: Boolean = true) {
         // A head unit back after a drop is announced twice (its re-attach, and our wait for it).
-        val current = session
-        if (current != null && UsbReattach.same(usbAccessory, accessory) &&
-            !replacesSession(LinkKind.USB, sessionInfo?.kind, current.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
-            log("USB: already connected to this head unit")
-            return
+        session?.let { current ->
+            if (usbReplaces(current)) {
+                // Before the open, not after: Android lets only one holder open the accessory.
+                log("replacing a USB link that never reached the head unit")
+                dropSilentSession(current)
+            } else if (UsbReattach.same(usbAccessory, accessory)) {
+                log("USB: already connected to this head unit")
+                return
+            }
         }
         usbAccessory = accessory
         val usb = getSystemService(UsbManager::class.java)
@@ -615,6 +619,20 @@ class ProjectionService : Service() {
             return
         }
         startSession(transport, LinkKind.USB, peerKey = usbPeerKey(accessory))
+    }
+
+    /** Whether a new USB link takes over from [current], the running session ([replacesSession]). */
+    private fun usbReplaces(current: CarSession): Boolean =
+        replacesSession(LinkKind.USB, sessionInfo?.kind, current.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)
+
+    /** Ends [old], which the head unit never answered, to make room for a new link; its onEnded is ignored. */
+    private fun dropSilentSession(old: CarSession) {
+        session = null
+        old.stop()
+        releaseWakeLock()
+        // The new link may still have to ask for the USB permission, or fail to open.
+        _state.update { it.copy(connected = false, status = getString(R.string.notif_status_not_connected)) }
+        updateNotification(getString(R.string.notif_status_not_connected))
     }
 
     /**
@@ -678,16 +696,10 @@ class ProjectionService : Service() {
         wirelessHandshake: WirelessHandshake? = null, lanOneShot: Boolean = false,
     ) {
         if (destroyed) { transport.close(); return }
-        session?.let { old ->
-            if (!replacesSession(kind, sessionInfo?.kind, old.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
-                log("already connected; refusing ${transport.name}")
-                transport.close()
-                return
-            }
-            log("replacing a USB link that never reached the head unit with ${transport.name}")
-            session = null
-            old.stop()
-            releaseWakeLock()
+        if (session != null) {
+            log("already connected; refusing ${transport.name}")
+            transport.close()
+            return
         }
         userEnded = false
         // A wireless head unit's Bluetooth link, watched so a drop later can tell an ignition off.
