@@ -670,8 +670,10 @@ class CarRuntime(
 
     fun stop() {
         stopped = true
-        main.post { VideoSession.close() }
         running.remove(this)
+        // The video is the car's while a car is connected: closing the preview on the phone leaves it
+        // alone. At once, not posted: the end of the session gives the player its sound on the phone back.
+        if (running.none { it.primary }) VideoSession.close()
         phoneAssistant.disconnect()
         HomeHub.stop(this)
         runCatching { context.unregisterReceiver(packageReceiver) }
