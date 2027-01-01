@@ -80,6 +80,45 @@ class FrameIoTest {
         assertArrayEquals(body, msg.bodyBytes())
     }
 
+    /** A head unit may cut its handshake into messages of a fixed size, not where a TLS record ends. */
+    @Test
+    fun tlsHandshakeCutInsideItsRecords() {
+        val phoneCert = SelfSignedCertificate.generate("phone")
+        val huCert = SelfSignedCertificate.generate("head unit")
+        for (size in listOf(1, 7, 100, 600)) {
+            val phone = Cryptor(phoneCert.certificate, phoneCert.keyPair.private)
+            val hu = Cryptor(huCert.certificate, huCert.keyPair.private, client = true)
+            phone.beginHandshake(); hu.beginHandshake()
+
+            var toPhone = hu.handshake(ByteArray(0))
+            var rounds = 0
+            while (!(phone.handshakeDone && hu.handshakeDone)) {
+                val toHu = ByteArrayOutputStream()
+                for (piece in toPhone.asList().chunked(size)) toHu.write(phone.handshake(piece.toByteArray()))
+                toPhone = hu.handshake(toHu.toByteArray())
+                assertTrue("handshake did not converge in pieces of $size bytes", ++rounds < 10)
+            }
+            assertEquals("CN=head unit", phone.peerCertificates.first().subjectX500Principal.name)
+        }
+    }
+
+    /** Padding behind a flight isn't the start of a record: it must not end up in front of the next one. */
+    @Test
+    fun strayBytesBehindAHandshakeFlightAreDropped() {
+        val phoneCert = SelfSignedCertificate.generate("phone")
+        val huCert = SelfSignedCertificate.generate("head unit")
+        val phone = Cryptor(phoneCert.certificate, phoneCert.keyPair.private)
+        val hu = Cryptor(huCert.certificate, huCert.keyPair.private, client = true)
+        phone.beginHandshake(); hu.beginHandshake()
+
+        var toPhone = hu.handshake(ByteArray(0))
+        var rounds = 0
+        while (!(phone.handshakeDone && hu.handshakeDone)) {
+            toPhone = hu.handshake(phone.handshake(toPhone + ByteArray(3)))
+            assertTrue("handshake did not converge", ++rounds < 10)
+        }
+    }
+
     @Test
     fun encryptedMessageBeforeTlsIsSkipped() {
         val out = ByteArrayOutputStream()
