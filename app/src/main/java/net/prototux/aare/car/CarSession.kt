@@ -3,6 +3,7 @@ package net.prototux.aare.car
 import aap_protobuf.service.media.video.message.VideoFocusModeOuterClass.VideoFocusMode
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
+import aap_protobuf.service.control.message.ByeByeReasonOuterClass.ByeByeReason
 import aap_protobuf.service.control.message.NavFocusTypeOuterClass.NavFocusType
 import aap_protobuf.service.control.message.ServiceDiscoveryResponseOuterClass.ServiceDiscoveryResponse
 import aap_protobuf.service.control.message.DriverPositionOuterClass.DriverPosition
@@ -283,6 +284,10 @@ class CarSession(
     /** Why the session failed; null when it ended with a bye-bye from either side (or is still running). */
     @Volatile var closeError: Throwable? = null
         private set
+
+    /** The car's goodbye, if it said one: whether it did, and why if it gave a reason AARE knows. */
+    val carSaidGoodbye: Boolean get() = aap.headUnitSaidGoodbye
+    val carGoodbyeReason: ByeByeReason? get() = aap.headUnitGoodbyeReason
 
     /** The head unit listed its services: the connection itself worked, whatever happens next. */
     val reachedServiceDiscovery: Boolean get() = aap.discovery != null

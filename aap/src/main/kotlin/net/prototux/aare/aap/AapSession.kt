@@ -223,6 +223,12 @@ class AapSession(
      * that EOF or broken pipe is then the orderly end it announced, not a failure.
      */
     @Volatile private var headUnitByeBye: String? = null
+    /** The head unit said bye-bye, whatever became of the session then. */
+    @Volatile var headUnitSaidGoodbye = false
+        private set
+    /** Why, if it gave a reason this build knows. */
+    @Volatile var headUnitGoodbyeReason: ByeByeReason? = null
+        private set
 
     @Volatile private var lastInboundMs = now()
     // How the link looked when it failed, for the log (#182: USB links dropping with EIO).
@@ -481,6 +487,11 @@ class AapSession(
 
     private fun handleControl(msg: AapMessage) {
         trace("rx", 0, msg.id)
+        if (msg.id == ControlMsg.BYEBYE_REQUEST) {
+            // Noted before the check below: one that comes too early fails the session, and is still a goodbye.
+            headUnitGoodbyeReason = runCatching { ByeByeRequest.parseFrom(msg.bodyBytes()).reason }.getOrNull()
+            headUnitSaidGoodbye = true
+        }
         // Until service discovery only the version and TLS handshake messages make sense.
         if (state.ordinal < State.DISCOVERY.ordinal &&
             msg.id != ControlMsg.VERSION_REQUEST && msg.id != ControlMsg.ENCAPSULATED_SSL &&
@@ -521,7 +532,7 @@ class AapSession(
                 callbacks.onNavFocus(this, n)
             }
             ControlMsg.BYEBYE_REQUEST -> {
-                val reason = runCatching { ByeByeRequest.parseFrom(msg.bodyBytes()).reason }.getOrNull()
+                val reason = headUnitGoodbyeReason
                 log.i("head unit says bye-bye: $reason")
                 val why = "head unit ended the session ($reason)"
                 headUnitByeBye = why
