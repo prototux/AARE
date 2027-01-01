@@ -2,6 +2,10 @@ package net.prototux.aare.carplay.session
 
 import java.security.SecureRandom
 import java.util.UUID
+import net.prototux.aare.carplay.sound.CarSoundOffer
+import net.prototux.aare.carplay.sound.SoundPackets
+import net.prototux.aare.carplay.sound.SoundUse
+import net.prototux.aare.link.SoundFormat
 
 /** Who the phone says it is. Cars only know one maker's phones, and some check that the versions belong together. */
 internal class PhoneDescription(
@@ -16,7 +20,7 @@ internal class PhoneDescription(
     val senderVersion: String = "566.25.21",
 )
 
-/** The requests that open a session and its screen ("SETUP"), and what the car answers. */
+/** The requests that open a session, its screen and its sound ("SETUP"), and what the car answers. */
 internal object SessionSetup {
     /**
      * [clockPort] is where the phone answers questions about its clock ([PhoneClock]). [features] are
@@ -70,8 +74,37 @@ internal object SessionSetup {
     )
 
     /** Where the car takes the picture for [display], null when it gives no place. */
-    fun screenPort(display: CarDisplay, answer: Dict): Int? =
-        answer.dicts("streams").let { all -> all.firstOrNull { it.int("type") == typeOf(display) } ?: all.singleOrNull() }?.port("dataPort")
+    fun screenPort(display: CarDisplay, answer: Dict): Int? = answer.stream(typeOf(display))?.port("dataPort")
+
+    /** A sound stream, in [format]. With [microphonePort], where the phone listens, the car's microphone is part of it. */
+    fun sound(offer: CarSoundOffer, use: SoundUse, format: SoundFormat, stream: Long, microphonePort: Int? = null): Map<String, Any> = mapOf(
+        "streams" to listOf(
+            buildMap {
+                put("type", use.stream)
+                put("audioType", offer.title(use))
+                put("audioFormat", 1L shl CarSoundOffer.bit(format))
+                put("audioLatencyMs", offer.latencyMs(use))
+                put("streamConnectionID", stream)
+                // One car played nothing without it.
+                put("spf", SoundPackets.SAMPLES)
+                put("input", microphonePort != null)
+                microphonePort?.let { put("dataPort", it) }
+                put("supportsRTPPacketRedundancy", false)
+                put("supportsHighAccuracyTimestamps", false)
+            },
+        ),
+    )
+
+    /** Where the car takes a stream's packets, and those that keep it in time. */
+    class SoundPorts(val data: Int, val sync: Int?)
+
+    fun soundPorts(use: SoundUse, answer: Dict): SoundPorts? =
+        answer.stream(use.stream)?.let { s -> s.port("dataPort")?.let { SoundPorts(it, s.port("controlPort")) } }
+
+    /** Ends one stream ("TEARDOWN"). Without any, the same request ends the session. */
+    fun end(type: Int, stream: Long): Map<String, Any> = mapOf("streams" to listOf(mapOf("type" to type, "streamConnectionID" to stream)))
+
+    private fun Dict.stream(type: Int): Dict? = dicts("streams").let { all -> all.firstOrNull { it.int("type") == type } ?: all.singleOrNull() }
 
     private fun typeOf(display: CarDisplay) = if (display.cluster) CLUSTER_STREAM else SCREEN_STREAM
 

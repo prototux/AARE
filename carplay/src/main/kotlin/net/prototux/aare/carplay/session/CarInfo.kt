@@ -1,5 +1,7 @@
 package net.prototux.aare.carplay.session
 
+import net.prototux.aare.carplay.sound.CarSoundOffer
+
 /** One of the car's screens. */
 internal class CarDisplay(
     /** As the car wrote it, a text in some cars and a number in others: it wants the same back. */
@@ -21,6 +23,7 @@ internal class CarInputDevice(val id: Any?, val displayId: Any?, val name: Strin
 internal class CarInfo(
     val displays: List<CarDisplay>,
     val inputs: List<CarInputDevice>,
+    val sound: CarSoundOffer,
     val name: String,
     val manufacturer: String,
     val model: String,
@@ -47,6 +50,7 @@ internal class CarInfo(
             inputs = answer.dicts("hidDevices").mapNotNull { d ->
                 d.bytes("hidDescriptor")?.let { CarInputDevice(d.raw("uuid"), d.raw("displayUUID"), d.string("name").orEmpty(), it) }
             },
+            sound = CarSoundOffer.of(answer),
             name = answer.string("name").orEmpty(),
             manufacturer = answer.string("manufacturer").orEmpty(),
             model = answer.string("model").orEmpty(),

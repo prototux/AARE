@@ -2762,7 +2762,7 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 - Bouncy Castle's tables for post-quantum encryption are large and not needed: the app leaves them out when it starts using
   this module.
 
-### Screen, sound and the picture
+### Screen and picture
 
 - **The car always gets the screen or the sound when it asks** (`session/Ownership.kt`): it may be the reversing camera. It
   comes back when the last loan ended, and a car may end one under another name than it began with.
@@ -2771,3 +2771,12 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   something else, and it costs a few bytes.
 - Encrypted pictures are counted on both sides, so a frame can only be dropped before it is encrypted (`video/VideoMessages.kt`).
 - A screen's and a control's id go back as the car wrote them: a number for some cars, a text for others.
+
+### Sound
+
+- **Plain PCM only for now** (`sound/`), 48 kHz where the car takes it. A car with nothing but compressed sound stays silent:
+  that needs an encoder in the app.
+- Music is always announced as music, whatever entry of the car's list it came from: one car took everything and played nothing.
+- Packets are made here but not timed: what leaves in a burst stays in the car as a delay until the stream ends, so the sender
+  has to keep to real time.
+- Music gets at least 250 ms on its way, more than most cars say, because Wi-Fi stalls now and then.
