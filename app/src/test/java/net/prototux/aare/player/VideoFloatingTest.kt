@@ -1,7 +1,10 @@
 package net.prototux.aare.player
 
+import androidx.compose.ui.unit.dp
+import net.prototux.aare.host.CarRuntime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,6 +55,20 @@ class VideoFloatingTest {
         assertEquals(FloatingMoveStop(0, false), nextFloatingStop(corner = 3, docking = true, canDock = true, delta = 1))
         assertEquals(FloatingMoveStop(3, false), nextFloatingStop(corner = 3, docking = true, canDock = true, delta = -1))
         assertEquals(FloatingMoveStop(0, true), nextFloatingStop(corner = 0, docking = false, canDock = true, delta = -1))
+    }
+
+    @Test
+    fun itDocksOnlyWhereItCanBeSeen() {
+        fun beside(app: String?, width: Int, split: Boolean = true) = VideoDock.of(app, splitOn = split, contentWidth = width.dp, cardOnScreen = false)
+        assertEquals(VideoDock.BESIDE, beside("media:music", width = 1184))
+        // Too narrow for two panes: the second isn't drawn.
+        assertNull(beside("media:music", width = 704))
+        assertNull(beside("media:music", width = 1184, split = false))
+        // Not beside itself, nor beside the launcher.
+        assertNull(beside(CarRuntime.VIDEOS_ID, width = 1184))
+        assertNull(beside(null, width = 1184))
+        // The dashboard's card, on any screen.
+        assertEquals(VideoDock.CARD, VideoDock.of(null, splitOn = false, contentWidth = 704.dp, cardOnScreen = true))
     }
 
     @Test

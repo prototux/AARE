@@ -71,10 +71,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.prototux.aare.R
+import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.CarKnobCapture
 import net.prototux.aare.ui.car.carClickable
 import net.prototux.aare.ui.car.rotaryArea
+import net.prototux.aare.ui.car.splitScreenFits
 import net.prototux.aare.ui.theme.LocalCarDimens
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -90,6 +92,27 @@ internal object VideoFloatingPlace {
     var corner: Int
         get() = when { !bottom && !right -> 0; !bottom -> 1; right -> 2; else -> 3 }
         set(v) { right = v == 1 || v == 2; bottom = v >= 2 }
+}
+
+/** Where the floating window can dock. */
+internal enum class VideoDock {
+    /** A split pane beside the app on screen. */
+    BESIDE,
+    /** The dashboard's video card. */
+    CARD;
+
+    companion object {
+        /**
+         * Where it can dock now: beside [appOnScreen] (null on the dashboard or the launcher), if
+         * split screen is on ([splitOn]) and two panes fit in [contentWidth], or into the video card.
+         * Too narrow for two panes, only the first is drawn: the video would play on unseen.
+         */
+        fun of(appOnScreen: String?, splitOn: Boolean, contentWidth: Dp, cardOnScreen: Boolean): VideoDock? = when {
+            appOnScreen != null -> if (appOnScreen != CarRuntime.VIDEOS_ID && splitOn && splitScreenFits(contentWidth)) BESIDE else null
+            cardOnScreen -> CARD
+            else -> null
+        }
+    }
 }
 
 /** Result of stepping one detent in floating move mode: corner (0..3) and whether docking is highlighted. */

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,6 +81,7 @@ import net.prototux.aare.launch.StandalonePlaybackGuard
 import net.prototux.aare.launch.standaloneDisplay
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.player.VideoCard
+import net.prototux.aare.player.VideoDock
 import net.prototux.aare.player.VideoFloating
 import net.prototux.aare.player.VideoSession
 import net.prototux.aare.player.VideosMemory
@@ -1316,26 +1318,32 @@ class CarRuntime(
         actions.openApp(entry)
     }
 
-    /**
-     * The floating video, let go against a side: into a split pane beside the app on screen, or on
-     * the dashboard into its video card. False when neither is there (it stays floating).
-     */
-    private fun dockVideo(): Boolean {
+    /** Where the floating video could dock now, with [contentWidth] of the screen for the apps (see [VideoDock.of]). */
+    private fun videoDock(contentWidth: Dp): VideoDock? {
+        if (ui.app(VIDEOS_ID) == null) return null
+        return VideoDock.of(
+            appOnScreen = (ui.screen as? CarScreen.App)?.appId,
+            splitOn = ui.splitScreenSetting && ui.layout == CarLayout.TASKBAR,
+            contentWidth = contentWidth,
+            cardOnScreen = ui.screen == CarScreen.Dashboard && VideoSession.cardsOnScreen > 0,
+        )
+    }
+
+    /** The floating video, let go against a side: to [dock]. False when it can't (it stays floating). */
+    private fun dockVideo(dock: VideoDock?): Boolean {
         val item = VideoSession.item ?: return false
-        val entry = ui.app(VIDEOS_ID) ?: return false
-        val primary = (ui.screen as? CarScreen.App)?.appId
-        if (primary != null && primary != VIDEOS_ID && ui.layout == CarLayout.TASKBAR) {
-            VideosMemory.openPlaying(item, VideoSession.queue)
-            actions.openBeside(entry)
-            if (ui.secondaryAppId != VIDEOS_ID) return false
-            VideoSession.mode = VideoSession.Mode.FULL
-            return true
+        when (dock) {
+            VideoDock.BESIDE -> {
+                val entry = ui.app(VIDEOS_ID) ?: return false
+                VideosMemory.openPlaying(item, VideoSession.queue)
+                actions.openBeside(entry)
+                if (ui.secondaryAppId != VIDEOS_ID) return false
+                VideoSession.mode = VideoSession.Mode.FULL
+            }
+            VideoDock.CARD -> VideoSession.mode = VideoSession.Mode.CARD
+            null -> return false
         }
-        if (ui.screen == CarScreen.Dashboard && VideoSession.cardsOnScreen > 0) {
-            VideoSession.mode = VideoSession.Mode.CARD
-            return true
-        }
-        return false
+        return true
     }
 
     fun registerScreenBack(appId: String, handler: () -> Boolean) { screenBacks[appId] = handler }
@@ -1533,19 +1541,16 @@ class CarRuntime(
                             val bottomBar = !barHidden && (ui.layout == CarLayout.CLASSIC || portrait || (ui.layout == CarLayout.TASKBAR && ui.railBottom))
                             val sideBar = !barHidden && !bottomBar
                             val barOnRight = if (ui.layout == CarLayout.DOCK) ui.driverOnRight else ui.railOnRight
-                            val primary = (ui.screen as? CarScreen.App)?.appId
-                            val hasVideos = ui.app(VIDEOS_ID) != null
-                            val dockLabel = when {
-                                hasVideos && primary != null && primary != VIDEOS_ID && ui.splitScreenSetting && ui.layout == CarLayout.TASKBAR ->
-                                    stringResource(R.string.video_dock_beside)
-                                hasVideos && ui.screen == CarScreen.Dashboard && VideoSession.cardsOnScreen > 0 ->
-                                    stringResource(R.string.video_dock_card)
-                                else -> null
+                            val contentWidth = screenWidthDp.dp - if (sideBar) rail else 0.dp
+                            val dockLabel = when (videoDock(contentWidth)) {
+                                VideoDock.BESIDE -> stringResource(R.string.video_dock_beside)
+                                VideoDock.CARD -> stringResource(R.string.video_dock_card)
+                                null -> null
                             }
                             VideoFloating(
                                 ui.drivingRestricted,
                                 onExpand = ::expandVideo,
-                                onDock = ::dockVideo,
+                                onDock = { dockVideo(videoDock(contentWidth)) },
                                 modifier = mod,
                                 dockLabel = dockLabel,
                                 insetStart = if (sideBar && !barOnRight) rail else 0.dp,
