@@ -1604,7 +1604,8 @@ class CarRuntime(
                     // The assistant bar can sit over a navigation app's map: solid in a glass theme.
                     overlay = { mod ->
                         FullScreenAfterVoiceEffect()
-                        if (!media.fullScreen && VideoSession.mode == VideoSession.Mode.FLOATING && VideoSession.item != null) {
+                        // Not over the layout shelf, which it would cover in part: the sound plays on meanwhile.
+                        if (!media.fullScreen && !ui.layoutShelfOpen && VideoSession.mode == VideoSession.Mode.FLOATING && VideoSession.item != null) {
                             val d = LocalCarDimens.current
                             val rail = if (ui.compactRail && ui.layout == CarLayout.TASKBAR) minOf(d.railWidth, d.touchTarget + 4.dp) else d.railWidth
                             val portrait = screenHeightDp > screenWidthDp

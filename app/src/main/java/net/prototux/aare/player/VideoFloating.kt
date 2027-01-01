@@ -89,7 +89,7 @@ internal object VideoFloatingPlace {
     var bottom by mutableStateOf(true)
     /** 0 small, 1 medium, 2 large: see [SIZE_SHARES]. */
     var size by mutableIntStateOf(1)
-    /** The knob is in the window, parked: holding it moves the window, and isn't the dashboard's layout switch. */
+    /** The knob is in the window, parked: holding it is for the window (on the picture, it moves it), not the dashboard's layout switch. */
     var holdMoves = false
 
     /** The corner as 0..3: top left, top right, bottom right, bottom left (clockwise, as the knob turns). */
