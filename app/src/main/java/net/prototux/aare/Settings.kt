@@ -708,7 +708,14 @@ class Settings(context: Context) {
     /** The Bluetooth LE knob the user paired (knob.BleKnob), by address; null: none. */
     var bleKnobAddress: String?
         get() = prefs.getString("ble_knob_address", null)
-        set(v) = prefs.edit { if (v == null) remove("ble_knob_address") else putString("ble_knob_address", v) }
+        set(v) = prefs.edit {
+            if (v != bleKnobAddress) remove("ble_knob_tilts") // another knob: not known yet
+            if (v == null) remove("ble_knob_address") else putString("ble_knob_address", v)
+        }
+    /** That knob has tilted (sent a D-pad direction) at some time: known from its first turn in the next sessions. */
+    var bleKnobTilts: Boolean
+        get() = prefs.getBoolean("ble_knob_tilts", false)
+        set(v) = prefs.edit { putBoolean("ble_knob_tilts", v) }
     /** That knob's name when it was paired, for the settings page. */
     var bleKnobName: String?
         get() = prefs.getString("ble_knob_name", null)

@@ -2136,6 +2136,13 @@ the rail, each dashboard card, the dock, the bottom bar, the call strip, a banne
 - **A turn moves within the area and loops at its ends** (`rotaryWrap`), but only once the car has
   sent both a turn and a tilt (`CarFocusVisibility.tilt`). A knob that only turns and presses has
   no other way out of an area, so its turns keep walking the whole screen, as before.
+- **A tilt is remembered**, so turns loop from the first one in the next sessions, without tilting
+  the knob again after every connection: per head unit with its touch calibration
+  (`KnownHeadUnits.tilts`, forgotten with the car), and for the Bluetooth knob with its pairing
+  (`Settings.bleKnobTilts`, forgotten with the knob). The Bluetooth knob's counts from its first event, not
+  when the session starts: the knob may be off, and the car's own may only turn. The keys a car
+  says it has aren't used: that a car names the D-pad doesn't tell that its knob tilts. A direction
+  the user gave another action (*Car buttons*) isn't a tilt: it doesn't move the focus.
 - **Every car gets the areas as focus groups**, D-pad-only ones too: the order a D-pad or a turn
   walks items in may differ where it used to cross an area's edge midway. Nothing else changes for
   them.
