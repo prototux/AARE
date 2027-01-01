@@ -1109,6 +1109,16 @@ UI's next frame, 8 ms at most (`AppPictureView`).
 - Not done: asking a launched app's own display for 60. It still draws as often as the phone's screen
   refreshes; only the car's picture is drawn less often.
 
+## What a car doesn't know yet
+
+A recorded drive of an F-150 Lightning (#650) showed that a car may say things it doesn't know. It answers the first request with a stand-in,
+a battery at 94%. Seven seconds later the level has no value, and the gauge says 0% and 0 km without its low battery warning. The true
+level came after 130 seconds. Switched off, it says 87 °C outside, the byte 254 for "unknown". Car apps were told all of this.
+
+So `CarData` leaves out what can't be meant: nothing left without the warning, a level without a value, a temperature no battery or air
+has, and the first energy model's level until a different one or 15 seconds have borne it out (the same again may be the stand-in
+repeated). An electric car that knows its battery at once shows it up to 15 seconds later than before.
+
 ## Two APKs: the normal one for Android 7, a legacy one for Android 6
 
 Maintainer's decisions (2027-01-01), replacing the move to Android 7 of 2026-12-22. Nothing but AARE's

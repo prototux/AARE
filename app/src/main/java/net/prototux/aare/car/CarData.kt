@@ -116,6 +116,8 @@ object CarData {
     private val loggedUnused = HashSet<String>()
     /** Whoever last called [discovered]: a quick reconnect's teardown must not [reset] a car the new session already found. */
     private var owner: Any? = null
+    /** The first energy model, with a level nothing has borne out yet ([SETTLED_MS]). */
+    private var unsettled: Timed<EnergyModel>? = null
 
     fun addListener(l: Listener) { listeners.addIfAbsent(l) }
     fun removeListener(l: Listener) { listeners.remove(l) }
@@ -129,6 +131,7 @@ object CarData {
         val sensors = response.channelsList.firstOrNull { it.hasSensorSourceService() }?.sensorSourceService
         synchronized(lock) {
             this.owner = owner
+            unsettled = null
             loggedUnused.clear()
             _state.value = State(
                 connected = true,
@@ -184,13 +187,13 @@ object CarData {
         synchronized(lock) {
             if (owner != null && this.owner !== owner) return
             this.owner = null
+            unsettled = null
             _state.value = State()
         }
     }
 
     /** Folds a sensor batch into [state] and tells the listeners what changed. Returns the changed kinds. */
-    fun update(batch: SensorBatch): Set<Kind> {
-        val now = System.currentTimeMillis()
+    fun update(batch: SensorBatch, now: Long = System.currentTimeMillis()): Set<Kind> {
         val changed = HashSet<Kind>()
         val next = synchronized(lock) {
             var s = _state.value
@@ -209,7 +212,10 @@ object CarData {
                 s = s.copy(odometer = Timed(Odometer(o.kmsE1 / 10f, if (o.hasTripKmsE1()) o.tripKmsE1 / 10f else null), now)); changed += Kind.ODOMETER
             }
             batch.fuelDataList.lastOrNull()?.let { f ->
-                s = s.copy(fuel = Timed(Fuel(if (f.hasFuelLevel()) f.fuelLevel else null, if (f.hasRange()) f.range else null,
+                // Nothing left, and no warning of it: that's no empty battery or tank, but a car that doesn't know yet.
+                val unknown = f.hasLowFuelWarning() && !f.lowFuelWarning
+                s = s.copy(fuel = Timed(Fuel(f.fuelLevel.takeIf { f.hasFuelLevel() && !(unknown && it <= 0) },
+                    f.range.takeIf { f.hasRange() && !(unknown && it <= 0) },
                     if (f.hasLowFuelWarning()) f.lowFuelWarning else null), now)); changed += Kind.FUEL
             }
             batch.parkingBrakeDataList.lastOrNull()?.let { s = s.copy(parkingBrake = Timed(it.parkingBrake, now)); changed += Kind.PARKING_BRAKE }
@@ -259,14 +265,25 @@ object CarData {
             }
             batch.tollCardDataList.lastOrNull()?.let { s = s.copy(tollCardPresent = Timed(it.isCardPresent, now)); changed += Kind.TOLL_CARD }
             batch.vehicleEnergyModelDataList.lastOrNull()?.takeIf { it.hasVehicleInfo() }?.vehicleInfo?.let { v ->
-                s = s.copy(energyModel = Timed(EnergyModel(
-                    if (v.hasBatteryLevelWh()) v.batteryLevelWh.value else null,
-                    if (v.hasBatteryCapacityWh()) v.batteryCapacityWh.value else null,
+                val model = EnergyModel(
+                    // Without a value: the car doesn't know it yet.
+                    v.batteryLevelWh.value.takeIf { v.hasBatteryLevelWh() && it > 0 },
+                    v.batteryCapacityWh.value.takeIf { v.hasBatteryCapacityWh() && it > 0 },
                     if (v.hasHvacStatus() && v.hvacStatus != VehicleEnergyModelData.HvacStatus.UNKNOWN_HVAC_STATUS)
                         v.hvacStatus == VehicleEnergyModelData.HvacStatus.ON_HVAC_STATUS else null,
-                    if (v.hasExternalTempCelsius()) v.externalTempCelsius else null,
-                    if (v.hasBatteryTempCelsius()) v.batteryTempCelsius else null,
-                ), now)); changed += Kind.ENERGY_MODEL
+                    v.externalTempCelsius.takeIf { v.hasExternalTempCelsius() && it in POSSIBLE_C },
+                    v.batteryTempCelsius.takeIf { v.hasBatteryTempCelsius() && it in POSSIBLE_C },
+                )
+                val first = unsettled
+                // The same level again bears nothing out: a stand-in may be repeated. The rest counts at once.
+                val waits = s.energyModel == null || (first != null && first.value.sameLevel(model))
+                unsettled = if (waits) Timed(model, first?.atMillis ?: now) else null
+                s = s.copy(energyModel = Timed(if (waits) model.copy(batteryWh = null, capacityWh = null) else model, now))
+                changed += Kind.ENERGY_MODEL
+            }
+            unsettled?.takeIf { now - it.atMillis >= SETTLED_MS }?.let {
+                unsettled = null
+                s = s.copy(energyModel = Timed(it.value, now)); changed += Kind.ENERGY_MODEL
             }
             // Nothing in AARE (nor in the Car App Library) takes these: say once that the car sends them.
             if (batch.trailerDataCount > 0) logUnused("trailer data")
@@ -284,5 +301,16 @@ object CarData {
         if (loggedUnused.add(key)) Log.i(TAG, "the car sends $what, which AARE doesn't use")
     }
 
+    private fun EnergyModel.sameLevel(other: EnergyModel) = batteryWh == other.batteryWh && capacityWh == other.capacityWh
+
     private const val TAG = "AareCarData"
+
+    /**
+     * The first energy model can be a stand-in: a Ford F-150 Lightning answers at once with a nearly full battery, whatever it
+     * is, and takes that back 7 s later. A level counts once another one has come, or none in this time.
+     */
+    private const val SETTLED_MS = 15_000L
+
+    /** What air and batteries can have. A Lightning that is switched off says 87 °C, the byte 254, which stands for "unknown". */
+    private val POSSIBLE_C = -60f..80f
 }
