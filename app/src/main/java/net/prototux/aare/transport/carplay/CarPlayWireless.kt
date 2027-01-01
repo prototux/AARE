@@ -24,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import net.prototux.aare.aap.AapLog
 import net.prototux.aare.aap.wireless.JoinResult
 import net.prototux.aare.aap.wireless.WifiCredentials
+import net.prototux.aare.aap.wireless.WirelessBootstrapException
 import net.prototux.aare.aap.wireless.WppSecurityMode
 import net.prototux.aare.car.CarConnector
 import net.prototux.aare.car.SessionRules
@@ -65,14 +66,17 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
     private val store = CarPlayStore(this.context)
 
     /** Cancelling it leaves the car's network and hangs up. Needs the app in the foreground, as Android refuses Wi-Fi requests from others. */
-    suspend fun connect(device: BluetoothDevice, adapter: BluetoothAdapter): CarConnector {
+    suspend fun connect(adapter: BluetoothAdapter, device: BluetoothDevice): Arrived {
         val visit = Trip(device, adapter)
-        val result = CompletableDeferred<CarConnector>()
+        val result = CompletableDeferred<Arrived>()
         thread(name = "carplay-connect", isDaemon = true) {
             try { result.complete(visit.run()) } catch (t: Throwable) { visit.leave(); result.completeExceptionally(t) }
         }
         try { return result.await() } catch (e: CancellationException) { visit.leave(); throw e }
     }
+
+    /** On the car's network, and invited. Closed by the session's end, or by whoever makes none of it. */
+    interface Arrived : CarConnector, Closeable
 
     /** From the first word over Bluetooth until the phone leaves the car's network. */
     private inner class Trip(private val device: BluetoothDevice, private val adapter: BluetoothAdapter) {
@@ -86,7 +90,7 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
         /** Known once a session is made of it, before the car says who it is. */
         private var rules: (() -> SessionRules)? = null
 
-        fun run(): CarConnector {
+        fun run(): Arrived {
             val socket = bluetooth()
             keep { socket.close() }
             val accessory = AccessoryConnection(socket.inputStream, socket.outputStream, about(), ::time, { store.habits(it.key) }, Accessory(), SystemClock::elapsedRealtime)
@@ -115,12 +119,12 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
             val net = HeadUnitNetwork(context, log, JOIN_MS, matchBssid = false, options.preApproveWifi, linkLocalWillDo = true)
             keep(net::release)
             when (val joined = net.join(its.credentials())) {
-                is JoinResult.Failed -> throw WirelessException("couldn't join the car's Wi-Fi: ${joined.message}")
+                is JoinResult.Failed -> throw WirelessException("couldn't join the car's Wi-Fi: ${joined.message}", WirelessBootstrapException(joined.message, joinFailed = true))
                 is JoinResult.Joined -> return net
             }
         }
 
-        private fun arrive(net: HeadUnitNetwork): CarConnector {
+        private fun arrive(net: HeadUnitNetwork): Arrived {
             val network = net.network ?: throw WirelessException("lost the car's Wi-Fi")
             val its = CarWifiNetwork(network)
             keep(its)
@@ -133,9 +137,10 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
             synchronized(open) { this.visit = visit; on = here }
             keep(visit)
             start?.let { told(it) }
-            val first = visit.arrive()
+            val first = try { visit.arrive() } catch (e: IOException) { throw WirelessException(e.message.orEmpty(), e, serverUnreachable = true) }
             log.i("carplay: on the car's Wi-Fi, connecting to $first")
-            return object : CarConnector {
+            return object : Arrived {
+                override fun close() = visit.close()
                 override val name = "CarPlay over Wi-Fi"
                 override fun connect(listener: CarLinkListener, rules: () -> SessionRules): CarLink { this@Trip.rules = rules; return visit.link(first, listener) }
             }

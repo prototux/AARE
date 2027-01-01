@@ -81,6 +81,12 @@ import net.prototux.aare.transport.wireless.WirelessException
 import net.prototux.aare.transport.wireless.WirelessRetry
 import net.prototux.aare.ui.MainActivity
 import kotlin.concurrent.thread
+import net.prototux.aare.car.CarConnector
+import net.prototux.aare.car.CarProtocol
+import net.prototux.aare.car.CarProtocols
+import net.prototux.aare.car.PhoneBluetoothAddress
+import net.prototux.aare.transport.carplay.CarPlayServices
+import net.prototux.aare.transport.carplay.CarPlayWireless
 
 /**
  * Keeps the car connection alive: owns at most one [CarSession], the transports that can start
@@ -141,6 +147,7 @@ class ProjectionService : Service() {
     }
     private var wakeLock: PowerManager.WakeLock? = null
     private var wirelessJob: Job? = null
+    private var carPlay: CarPlayServices? = null
     /** onDestroy ran: a session closing late must not touch this instance any more. */
     private var destroyed = false
     /** The download prompt is shown at most once per service lifetime, until a Google cert arrives. */
@@ -232,6 +239,7 @@ class ProjectionService : Service() {
         // onEnded is ignored from here on: a LAN session must not leave the network listener on.
         if (lanSession) { lanSessionSettled(); settings.headUnitServerLan = false }
         tcpServer?.stop()
+        carPlay?.close()
         projection?.stop()
         wakeLock?.takeIf { it.isHeld }?.release()
         scope.cancel()
@@ -286,6 +294,7 @@ class ProjectionService : Service() {
             log("wireless: ${known.carName(address) ?: address} is blocked on its Car quirks page, not connecting")
             return
         }
+        if (CarProtocols(this).of(address) == CarProtocol.CARPLAY) return connectCarPlay(adapter, device, retryWhenNotReady)
         // Wireless projection doesn't start with head units known not to support it, going by who
         // the head unit said it was last time (vehicles.json `wireless: false`, unless the car's
         // "Car quirks" page allows it); never with one that already worked wirelessly.
@@ -303,7 +312,43 @@ class ProjectionService : Service() {
         // attempt for the next (which head units wait for the phone to ask them to start, an
         // adapter's one quick first try), and the handshake stays the same throughout.
         val connector = wirelessConnector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi)
-        val missing = connector.missingPermissions()
+        connectWirelessSeries(device, connector.missingPermissions(), changingWifi, retryWhenNotReady) {
+            startSession(connector.connect(device), LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
+        }
+    }
+
+    /** As [connectWireless], in the other protocol. */
+    private fun connectCarPlay(adapter: android.bluetooth.BluetoothAdapter, device: android.bluetooth.BluetoothDevice, retryWhenNotReady: Boolean) {
+        val own = PhoneBluetoothAddress.find(this, settings)
+        if (own == null) {
+            log("carplay: not connecting, the phone's Bluetooth address isn't known. Type it in AARE's settings: Connection, \"Phone Bluetooth address\"")
+            _state.update { it.copy(lastError = getString(R.string.carplay_needs_bluetooth_address)) }
+            return
+        }
+        val missing = WirelessConnector(this, DiagAapLog).missingPermissions()
+        // Without them not even its services can be offered; the series says what is missing.
+        val services = if (missing.isEmpty()) carPlayServices(adapter) else null
+        connectWirelessSeries(device, missing, changingWifi = false, retryWhenNotReady) {
+            val name = runCatching { adapter.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: Build.MODEL
+            val carPlay = CarPlayWireless(this, DiagAapLog, services!!, CarPlayWireless.Options(name, own) { credentials -> approveWifi(device.address, credentials) })
+            val connector = carPlay.connect(adapter, device)
+            if (!startSession(connector, certificateName = "", LinkKind.WIRELESS, peerKey = device.address)) connector.close()
+        }
+    }
+
+    /** The phone's Bluetooth services for CarPlay cars, from the first connection until the service ends: some cars call again by themselves. */
+    private fun carPlayServices(adapter: android.bluetooth.BluetoothAdapter): CarPlayServices = carPlay ?: CarPlayServices(adapter, ::logFromAnyThread) { caller ->
+        main.post { if (!destroyed && settings.wireless && CarProtocols(this).of(caller.address) == CarProtocol.CARPLAY) connectWireless(caller.address) }
+    }.also { carPlay = it; it.open() }
+
+    private fun logFromAnyThread(line: String) { main.post { if (!destroyed) log("carplay: $line") } }
+
+    /**
+     * One wireless connection, with its retries: [connect] makes it and starts the session. Runs in
+     * the foreground service because Android only lets foreground apps request Wi-Fi networks.
+     */
+    private fun connectWirelessSeries(device: android.bluetooth.BluetoothDevice, missing: List<String>, changingWifi: Boolean, retryWhenNotReady: Boolean, connect: suspend () -> Unit) {
+        val address = device.address
         if (missing.isNotEmpty()) {
             log("wireless: missing permissions ${missing.joinToString { it.substringAfterLast('.') }}")
             return
@@ -322,8 +367,7 @@ class ProjectionService : Service() {
                 awake.acquire(CONNECTING_AWAKE_MS)
                 wifiDialog = false
                 try {
-                    val transport = connector.connect(device)
-                    startSession(transport, LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
+                    connect()
                     return@launch
                 } catch (e: CancellationException) {
                     throw e
@@ -722,34 +766,42 @@ class ProjectionService : Service() {
         transport: Transport, kind: LinkKind, peerKey: String, mirror: Boolean = true,
         wirelessHandshake: WirelessHandshake? = null, lanOneShot: Boolean = false,
     ) {
-        if (destroyed) { transport.close(); return }
+        val cert = certs.pick(settings.certificateIndex)
+        val connector = AapConnector(this, settings, transport, cert.identity, wireless = kind.notUsb, peerKey = peerKey,
+            trustOnFirstUse = kind.trustOnFirstUse, echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER)
+        if (!startSession(connector, cert.name, kind, peerKey, mirror, wirelessHandshake, lanOneShot)) transport.close()
+    }
+
+    /** Starts a session over [connector], in whatever protocol it speaks. False when there can't be one now: then it's the caller's to close. */
+    private fun startSession(
+        connector: CarConnector, /** Empty where the protocol has none. */ certificateName: String, kind: LinkKind, peerKey: String, mirror: Boolean = true,
+        wirelessHandshake: WirelessHandshake? = null, lanOneShot: Boolean = false,
+    ): Boolean {
+        if (destroyed) return false
         if (session != null) {
-            log("already connected; refusing ${transport.name}")
-            transport.close()
-            return
+            log("already connected; refusing ${connector.name}")
+            return false
         }
         userEnded = false
         // A wireless head unit's Bluetooth link, watched so a drop later can tell an ignition off.
         if (kind.watchesBluetooth(peerKey, android.bluetooth.BluetoothAdapter::checkBluetoothAddress)) watchBluetooth(peerKey) else unwatchBluetooth()
         sessionHandshake = wirelessHandshake?.let { peerKey to it }
-        val cert = certs.pick(settings.certificateIndex)
-        log("connecting ${transport.name} with certificate \"${cert.name}\"")
+        log("connecting ${connector.name}" + if (certificateName.isEmpty()) "" else " with certificate \"$certificateName\"")
         acquireWakeLock()
-        sessionInfo = SessionInfo(kind, peerKey, startedAt = SystemClock.elapsedRealtime(), certificateName = cert.name, lanOneShot = lanOneShot)
-        val connector = AapConnector(this, settings, transport, cert.identity, wireless = kind.notUsb, peerKey = peerKey,
-            trustOnFirstUse = kind.trustOnFirstUse, echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER)
+        sessionInfo = SessionInfo(kind, peerKey, startedAt = SystemClock.elapsedRealtime(), certificateName = certificateName, lanOneShot = lanOneShot)
         val s = CarSession(
             context = this, connector = connector, settings = settings, media = media, projection = { projection },
             wireless = kind.notUsb, peerKey = peerKey, listener = sessionListener, mirror = mirror,
         )
         session = s
-        _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
+        _state.update { it.copy(connected = true, transport = connector.name, certificate = certificateName, lastError = null) }
         s.start()
         startLocationBridge()
         // An update or a restart took the screen-capture consent with the service: take it back now if
         // Android gives it without asking. Android may refuse the start from the background (a car
         // that isn't associated as a companion device, USB): then opening AARE takes it back.
         net.prototux.aare.audio.CaptureConsentActivity.takeBackIfSilent(this, projection != null, "car connected")
+        return true
     }
 
     /**

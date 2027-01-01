@@ -1546,4 +1546,5 @@
     <string name="visualizer_art_background">Album art in the background</string>
     <string name="visualizer_art_background_subtitle">The album art, faded, behind now playing and the full-screen visualizer.</string>
     <string name="setup_switch_visualizer_full_screen">Full-screen visualizer (while moving, needs Passenger mode)</string>
+    <string name="carplay_needs_bluetooth_address">CarPlay cars recognise a phone by its Bluetooth address, which Android keeps from apps. Type it in under Connection, \"Phone Bluetooth address\".</string>
 </resources>

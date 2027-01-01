@@ -46,6 +46,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import net.prototux.aare.car.CarProtocols
 
 /**
  * Wireless connection setup failed; [message] says at which step. [quickTry]: it was an adapter's
@@ -143,7 +144,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             } else {
                 WirelessAutoStarter.querySdpIfNeeded(context, device, log, "scan")
             }
-            isHeadUnit(device)
+            CarProtocols(context).isCar(device)
         }
     }
 
@@ -162,7 +163,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         val connected = adapter.bondedDevices.orEmpty().filter { isConnected(it) }
         return connected.filter { device ->
             val uuids = runCatching { device.uuids }.getOrNull()
-            if (isHeadUnit(device)) {
+            if (CarProtocols(context).isCar(device)) {
                 log.i("wireless: probe found connected head unit ${WirelessAutoStarter.deviceLabel(device)} uuids=${WirelessAutoStarter.formatUuids(uuids)}")
                 true
             } else {
@@ -646,10 +647,6 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         private const val ACCESS_POINT_DYNAMIC = 1
         /** Some Android versions report 128-bit SDP UUIDs byte-reversed; Gearhead accepts both. */
         private val AA_UUID_REVERSED: UUID = UUID.fromString("669a0c20-0008-f4bd-e611-cb52007ae14d")
-
-        /** Whether [device]'s cached SDP services include Android Auto wireless. Needs BLUETOOTH_CONNECT. */
-        @SuppressLint("MissingPermission")
-        fun isHeadUnit(device: BluetoothDevice): Boolean = hasAaUuid(device.uuids)
 
         /** Whether [device] currently has an active Bluetooth ACL link (hidden API, false on failure). */
         fun isConnected(device: BluetoothDevice): Boolean = runCatching {
