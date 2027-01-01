@@ -64,6 +64,11 @@ class RotaryAreasTest {
     }
 
     @Test
+    fun theHomeAppListHasNoWayBackToADashboard() {
+        for (layout in CarLayout.entries) assertEquals(layout != CarLayout.CLASSIC, launcherHasBack(layout))
+    }
+
+    @Test
     fun onlyTheFourDirectionsAreTilts() {
         for (k in 19..22) assertEquals(true, CarFocusVisibility.isTilt(k))
         for (k in listOf(23, 66, 3, 4, 84, 65536)) assertEquals(false, CarFocusVisibility.isTilt(k))

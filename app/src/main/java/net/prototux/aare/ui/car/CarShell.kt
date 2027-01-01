@@ -1209,7 +1209,7 @@ private fun LauncherContent(state: CarUiState, actions: CarActions, modifier: Mo
     // The list has the whole screen, and the search a button in its corner until it's used.
     if (state.appListStyle == AppListStyle.LIST && query.isEmpty() && !keyboard) {
         Box(modifier) {
-            AppList(apps, state.appListLook, actions::openApp, onBack = actions::goHome)
+            AppList(apps, state.appListLook, actions::openApp, onBack = if (launcherHasBack(state.layout)) actions::goHome else null)
             if (!state.drivingRestricted) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
                 RoundIcon(Icons.Rounded.Search, stringResource(R.string.launcher_search_hint), filled = false) { keyboardWanted = true }
             }

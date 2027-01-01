@@ -99,6 +99,9 @@ internal const val LIST_BACK = "aare:list_back"
 /** Whether the app list needs its own way out: for a knob not known to tilt. A touch or a D-pad finds the bar by itself. */
 internal fun listNeedsBack(rotary: Boolean, tilt: Boolean): Boolean = rotary && !tilt
 
+/** Whether the app list has a dashboard to go back to: in Classic the list is the home screen itself. */
+internal fun launcherHasBack(layout: CarLayout): Boolean = layout != CarLayout.CLASSIC
+
 @Composable
 private fun AppListIn(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAppEntry) -> Unit, modifier: Modifier) = when {
     apps.isEmpty() -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
