@@ -204,7 +204,8 @@ class CarSession(
     @Volatile private var videoCodec: VideoCodecKind = VideoCodecKind.H264
     private val audioOuts = java.util.concurrent.ConcurrentHashMap<AudioStreamType, CarAudioOut>()
     private val micRouter = MicRouter({ mic }, { active ->
-        net.prototux.aare.tts.ListenTones.play(start = active)
+        // Turned off while listening, the chime that ends it still plays.
+        if (settings.listenChime || !active) net.prototux.aare.tts.ListenTones.play(start = active)
         if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active)
         // Only with Settings.pauseForCarMic; read each time, so closing always clears it.
         main.post { if (!closed) { carMicOpen = active && settings.pauseForCarMic; onMicStateChanged() } }
@@ -955,7 +956,8 @@ class CarSession(
         val inputCh = touchSize
         val native = offeredVideo.map(::visibleSize).maxByOrNull { it.first.toLong() * it.second }
         touch = TouchMapper(inputCh?.first ?: 0, inputCh?.second ?: 0, layout,
-            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight, calibration = touchCalibration)
+            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight, calibration = touchCalibration,
+            onVisibleArea = vehicleOverride?.touchOnVisibleArea == true)
         // The calibration tool works on the frame with the car's own area (a run in progress ends).
         videoConfig?.let { c -> calibration.onProjection(CalibrationController.Projection(layout.width, layout.height, carLayoutOf(c, layout.width, layout.height), touchCalibration)) }
     }

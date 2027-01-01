@@ -783,6 +783,14 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("pause_for_car_mic", v) }
 
     /**
+     * A soft chime in the car when a car app (an assistant) starts and stops listening on the car's
+     * mic (`ListenTones`). Off by default: it uses the car's voice channel, and asks for the sound.
+     */
+    var listenChime: Boolean
+        get() = prefs.getBoolean("listen_chime", false)
+        set(v) = prefs.edit { putBoolean("listen_chime", v) }
+
+    /**
      * Pause the music while an app without a media browser plays (an app reading aloud, an
      * assistant answering), and play it again 2 s after it stops. Off by default.
      */

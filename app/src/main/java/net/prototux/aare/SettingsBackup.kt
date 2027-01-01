@@ -92,6 +92,7 @@ object SettingsBackup {
         "resume_media" to Type.BOOLEAN,
         "pause_while_recording" to Type.BOOLEAN,
         "pause_for_car_mic" to Type.BOOLEAN,
+        "listen_chime" to Type.BOOLEAN,
         "pause_while_app_talks" to Type.BOOLEAN,
         "message_banners" to Type.BOOLEAN,
         "group_messages" to Type.BOOLEAN,
