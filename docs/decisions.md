@@ -1016,6 +1016,19 @@ as it arrives and only then decode it, so the phone never notices.
 - Not done: telling the virtual display itself to refresh more slowly (Android 14+). It would save
   the phone the drawing too, but frames drawn between two of its beats can get lost (see #650).
 
+The limit spares the car, not the phone: with its screen on at 120 Hz it still drew 120 frames a second
+and threw half of them away. So the car screen's UI now has a clock of its own (`CarFrameClock`, from
+#650) that skips every other beat of such a screen, and a launched app's new picture waits for the
+UI's next frame, 8 ms at most (`AppPictureView`).
+
+- 60 for every car, also one that offers 30: the encoder takes its 30 out of them as before.
+- `"limitFrameRate": false` turns this off too: a car with it still gets a frame at each refresh.
+- The encoder's limit stays a hair above the offered rate. #650 had it a tenth above, as the UI's 60
+  frames come so close to it that one is dropped now and then, as on a phone with a 60 Hz screen. But
+  a phone whose screen runs at 90 or 144 Hz would then send a car 66 a second where it takes 60.
+- Not done: asking a launched app's own display for 60. It still draws as often as the phone's screen
+  refreshes; only the car's picture is drawn less often.
+
 ## Android 7 is the oldest supported (minSdk 24)
 
 Maintainer's decision (2026-12-22), replacing the one below: `minSdk` goes from 23 to 24. No car

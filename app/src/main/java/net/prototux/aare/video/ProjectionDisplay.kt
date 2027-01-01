@@ -49,6 +49,8 @@ class ProjectionDisplay(
     val height: Int,
     val densityDpi: Int,
     surface: Surface,
+    /** The UI keeps to the 60 frames a second a car takes at most, however fast the phone's screen is (vehicles.json `limitFrameRate`). */
+    private val limitFrameRate: Boolean = true,
     private val content: @Composable () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -65,7 +67,7 @@ class ProjectionDisplay(
 
     /** Must be called on the main thread. */
     fun show() {
-        val p = CarPresentation(context, display.display, content)
+        val p = CarPresentation(context, display.display, limitFrameRate, content)
         p.show()
         presentation = p
     }
@@ -164,6 +166,7 @@ class ProjectionDisplay(
     private class CarPresentation(
         outer: Context,
         display: Display,
+        private val limitFrameRate: Boolean,
         private val content: @Composable () -> Unit,
     ) : Presentation(outer, display), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner,
         OnBackPressedDispatcherOwner {
@@ -190,7 +193,7 @@ class ProjectionDisplay(
             decor.setViewTreeSavedStateRegistryOwner(this)
             decor.setViewTreeViewModelStoreOwner(this)
             decor.setViewTreeOnBackPressedDispatcherOwner(this)
-            view.setParentCompositionContext(decor.createLifecycleAwareWindowRecomposer(CarFrameClock(decor), lifecycle))
+            if (limitFrameRate) view.setParentCompositionContext(decor.createLifecycleAwareWindowRecomposer(CarFrameClock(decor), lifecycle))
             setContentView(view)
         }
 
