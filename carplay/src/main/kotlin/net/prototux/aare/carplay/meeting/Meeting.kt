@@ -64,7 +64,7 @@ internal class Meeting(private val listener: Listener) {
         }
     }
 
-    /** The session runs. */
+    /** The session runs. An invitation that came meanwhile was for this one. */
     fun connected() { if (state == State.CONNECTING) { state = State.CONNECTED; invitedAt = null } }
 
     /** The connection didn't come to a running session, or a running one ended and there's to be another. */

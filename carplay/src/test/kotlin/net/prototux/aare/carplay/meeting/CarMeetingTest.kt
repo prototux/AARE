@@ -24,8 +24,8 @@ class CarMeetingTest {
         override fun close() { announced += "closed" }
     }
     private val meeting: CarMeeting = CarMeeting(records, server, "aa:bb:cc:dd:ee:ff", object : MeetingListener {
-        // As a session that ends at once: it must be allowed from here.
-        override fun onConnect(to: Receiver) { heard += "connect ${to.port}"; if (to.port == 1) meeting.failed() else meeting.connected() }
+        // As a session that ends at once: it must be allowed from here. Heard last, as another invitation before that is dropped.
+        override fun onConnect(to: Receiver) { if (to.port == 1) meeting.failed() else meeting.connected(); heard += "connect ${to.port}" }
         override fun onNewSession() { heard += "new session" }
         override fun onGaveUp(why: String) { heard += why }
         override fun onNote(line: String) {}
