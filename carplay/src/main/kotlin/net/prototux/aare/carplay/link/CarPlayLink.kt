@@ -49,6 +49,8 @@ class CarPlayLink(
     private val listener: CarLinkListener,
     /** Keep this car, to be recognized next time. */
     private val remember: (PairedCar) -> Unit,
+    /** The phone's sound goes through the car. Asked once the car is known. */
+    private val soundThroughCar: () -> Boolean = { true },
 ) : CarLink {
     private val connection = CarPlayConnection(network, receiver.addresses, receiver.port, settings, Events())
 
@@ -109,7 +111,7 @@ class CarPlayLink(
             val display = car.screen ?: return
             val its = listener.onCar(introduction(car))
             screen = PlayScreen(display, takeIt = { connection.tell { takeScreen(it) } }, leaveIt = { connection.tell { showCar(it) } })
-            speakers = listOf(SoundUse.MUSIC, SoundUse.PROMPT).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it) } }.toMap()
+            speakers = (if (soundThroughCar()) listOf(SoundUse.MUSIC, SoundUse.PROMPT) else emptyList()).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it) } }.toMap()
             parts = its
             val input = Controls(controls, display)
             its.onOffered(CarOffer(screen = screen, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null))

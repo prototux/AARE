@@ -47,15 +47,18 @@ class CarMeeting(
     })
     private val invitations = InvitationServer(server, onInvited = { id -> then { invited(id, now()) } }, onNote = { line -> then { news += { onNote(line) } } })
 
-    /** [told] and [deviceId]: what the car said of itself over Bluetooth, if it did. */
-    fun start(told: Receiver?, deviceId: String?) {
-        then { begin(told, deviceId?.let(CarRecord::deviceNumber), now()) }
+    /** The phone is on the car's network. */
+    fun start() {
+        then { begin(now()) }
         thread(name = "car-meeting", isDaemon = true) { run() }
         invitations.start()
         records.find(RECEIVERS) { record -> then { seen(record, now()) } }
         // Last: from here on the car may invite.
         records.announce(INVITATIONS, invitations.port, mapOf("id" to bluetoothAddress.uppercase(), "srcvers" to VERSION))
     }
+
+    /** What the car said of itself over Bluetooth, before [start] or after. */
+    fun told(where: Receiver?, deviceId: String?) = then { told(where, deviceId?.let(CarRecord::deviceNumber), now()) }
 
     fun connected() = then { connected() }
     fun failed() = then { failed(now()) }

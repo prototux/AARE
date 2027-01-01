@@ -75,14 +75,15 @@ class CarPlayVisitTest {
     fun close() = visit.close()
 
     private fun invite() = Socket(loopback, server.localPort).use { s ->
-        s.getOutputStream().write("GET /ctrl-int/1/connect HTTP/1.1\r\n\r\n".toByteArray()); s.getInputStream().readBytes(); Unit
+        s.getOutputStream().write("GET /ctrl-int/1/connect HTTP/1.1\r\n\r\n".toByteArray()); assertEquals(0, s.getInputStream().readBytes().size - OK)
     }
+    private val OK = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".length
     private fun expect(vararg what: String) = what.forEach { assertEquals(it, heard.poll(5, TimeUnit.SECONDS)) }
     private fun next() = made.poll(5, TimeUnit.SECONDS)!!.also { assertEquals("start", it.asked.poll(5, TimeUnit.SECONDS)) }
 
     private fun arrive(): CarLink {
         thread { Thread.sleep(20); invite() }
-        return visit.link(visit.arrive(told, null), listener).also { it.start() }
+        return visit.link(visit.also { it.told(told, null) }.arrive(), listener).also { it.start() }
     }
 
     @Test
@@ -135,7 +136,7 @@ class CarPlayVisitTest {
     @Test
     fun calledOffBeforeTheInvitation() {
         thread { Thread.sleep(50); visit.close() }
-        assertEquals("cancelled", assertThrows(IOException::class.java) { visit.arrive(null, null) }.message)
+        assertEquals("cancelled", assertThrows(IOException::class.java) { visit.arrive() }.message)
         expect("left")
     }
 }

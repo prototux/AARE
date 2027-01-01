@@ -43,10 +43,13 @@ class CarPlayVisit(
     @Volatile private var link: Visit? = null
     private var over = false
 
-    /** Waits for the car's invitation, or the moment to go without. [told] and [deviceId]: what the car said of itself over Bluetooth. */
+    /** What the car said of itself over Bluetooth, at any time. */
+    fun told(where: Receiver?, deviceId: String?) = meeting.told(where, deviceId)
+
+    /** The phone is on the car's network: waits for its invitation, or the moment to go without. */
     @Throws(IOException::class)
-    fun arrive(told: Receiver?, deviceId: String?): Receiver {
-        meeting.start(told, deviceId)
+    fun arrive(): Receiver {
+        meeting.start()
         return first.take().getOrThrow()
     }
 

@@ -44,7 +44,7 @@ class CarMeetingTest {
 
     @Test
     fun anInvitation() {
-        meeting.start(Receiver(listOf(loopback), 1), "00:00:00:00:00:2A")
+        meeting.told(Receiver(listOf(loopback), 1), "00:00:00:00:00:2A"); meeting.start()
         assertEquals("_carplay-ctrl._tcp ${server.localPort} AA:BB:CC:DD:EE:FF", announced.poll())
         assertEquals("HTTP/1.1 200 OK", invite()); expect("connect 1")
         found(CarRecord(Receiver(listOf(loopback), 2), mapOf("deviceid" to "00:00:00:00:00:2A")))
@@ -56,7 +56,7 @@ class CarMeetingTest {
 
     @Test
     fun anythingElse() {
-        meeting.start(Receiver(listOf(loopback), 1), "00:00:00:00:00:2A")
+        meeting.told(Receiver(listOf(loopback), 1), "00:00:00:00:00:2A"); meeting.start()
         assertEquals("HTTP/1.1 404 Not Found", ask("GET / HTTP/1.1\r\n\r\n"))
         assertEquals("HTTP/1.1 404 Not Found", ask("\r\n\r\n"))
         assertEquals("", ask("GET /ctrl-int/1/connect HTTP/1.1\r\n"))
