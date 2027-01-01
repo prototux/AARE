@@ -3,6 +3,7 @@ package net.prototux.aare.carplay.net
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.security.SecureRandom
@@ -59,7 +60,8 @@ class CarPlayConnectionTest {
         override fun onNote(line: String) {}
     }
 
-    private val connection = CarPlayConnection(network, server.address, server.port, SessionSettings(
+    private val connection = connectionTo(server.port)
+    private fun connectionTo(port: Int) = CarPlayConnection(network, server.address, port, SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity("5B4A7E6C-0000-4000-8000-000000000001", Signatures.newSecret(SecureRandom())),
         null, null, emptyList(), SessionHabits()), listener)
 
@@ -141,8 +143,8 @@ class CarPlayConnectionTest {
 
     @Test
     fun nobodyThere() {
-        server.close()
-        connection.start()
+        // Not the made-up car's: one that just closed can still take a last connection.
+        connectionTo(ServerSocket(0, 1, server.address).use { it.localPort }).start()
         expect("ended")
         assertTrue(end.why, end.why.startsWith("no connection to the car"))
     }
