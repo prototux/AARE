@@ -149,6 +149,8 @@ class CarAppConnection(
     /** The size of the first surface this session of the app got ([TemplateQuirks.mapSizedOnce]). */
     private var sessionSurfaceSize: SurfaceSize? = null
     private val restartForSize = Runnable { restartIfResized() }
+    /** [restartForSize] found the driver trying layouts, the last time it ran ([resizeWaits]). */
+    private var resizeWaited = false
     /** The slot the app is drawn in, in px; 0 until it has been laid out ([setSlot]). */
     private var slotWidth = 0
     private var slotHeight = 0
@@ -326,6 +328,9 @@ class CarAppConnection(
      * another size: a new session builds its map at the new size. Its screens start over.
      */
     private fun restartIfResized() {
+        val wait = resizeWaits(env.tryingLayouts, resizeWaited)
+        resizeWaited = env.tryingLayouts
+        if (wait) { main.postDelayed(restartForSize, RESIZE_SETTLE_MS); return }
         val now = surface ?: return
         val first = sessionSurfaceSize ?: return
         if (!resizeRestart(status, first, now.size())) return

@@ -46,6 +46,12 @@ class CarAudioOut(
     private val hushed: () -> Boolean = { false },
     /** Media only: each stream comes in over [FADE_MS] instead of at full level (off in tests that read the samples back). */
     private val fadeIn: Boolean = true,
+    /**
+     * How long the car needs between the end of a music stream and the start of the next
+     * (vehicles.json `musicRestSeconds`, 0 for most cars). Sound that comes sooner waits for it: not
+     * heard, but the stream that follows is whole. See [SlowTake] for what such a car does otherwise.
+     */
+    private val restMs: Long = 0,
 ) {
     /** How a capture ended by itself. */
     enum class Ended {
@@ -80,6 +86,10 @@ class CarAudioOut(
     private var stallUntil = 0L
     /** A stall may start a hold: the queue has caught up since the last one (capture thread). */
     private var stallArmed = true
+    /** How the car takes this stream's sound (capture thread). */
+    private val take = SlowTake(chunkMs)
+    /** The wait for the car's rest is in the connection log already (capture thread). */
+    private var restNoted = false
     /** Whether we're actually feeding the car sound right now (read from [onUnderflow], written by the capture thread). */
     @Volatile private var playing = false
     /** Whether a stream to the car is open with sound in it (or within [silenceMs] of its last sound). */
@@ -132,6 +142,24 @@ class CarAudioOut(
         stallArmed = false
         stallUntil = now + STALL_HOLD_MS
         DiagLog.add("car audio ($label): the link to the car is slow, holding up to $STALL_BACKLOG_MS ms for ${STALL_HOLD_MS / 1000} s (${channel.droppedChunks} chunks lost so far)")
+    }
+
+    /** Whether the car still needs its rest from the last stream, said once per wait. */
+    private fun resting(): Boolean {
+        if (guidance || restMs <= 0) return false
+        val idle = channel.idleMs
+        if (idle == null || idle >= restMs) { restNoted = false; return false }
+        if (!restNoted) {
+            restNoted = true
+            DiagLog.add("car audio ($label): sound ${idle / 1000.0} s after the last stream ended; this car needs ${restMs / 1000} s, so it is heard in ${(restMs - idle) / 1000.0} s")
+        }
+        return true
+    }
+
+    /** A connection-log line, once per stream, when the car takes it far slower than it plays. Changes nothing about the stream. */
+    private fun noteSlowTake(now: Long, full: Boolean) {
+        if (take.tooSlow(now, channel.streamTaken, full)) DiagLog.add("car audio ($label): the car takes the sound far too slowly, " +
+            "${take.taken} of ${take.due} chunks in ${SlowTake.WINDOW_MS / 1000} s: most of it isn't heard")
     }
 
     fun start() {
@@ -202,10 +230,12 @@ class CarAudioOut(
                 if (!isSilent(buf, 10, chunk)) lastSound = now
                 val ts = clockStartUs + frames * 1_000_000L / rate
                 frames += chunk / (2 * channels)
-                if (!playing && lastSound == now) {
+                if (!playing && lastSound == now && !resting()) {
                     focus.request(true)
                     setPlaying(true)
-                } else if (playing && now - lastSound > silenceMs) {
+                } else if (playing && now - lastSound > if (channel.started) silenceMs else minOf(silenceMs, SILENCE_MS)) {
+                    // A longer silence is for a stream that is open. Without the car's focus there is
+                    // none (a call): the focus is given back as usual, so the next sound asks for it.
                     noteDropped()
                     noteStream(now)
                     channel.stopPlayback()
@@ -218,9 +248,10 @@ class CarAudioOut(
                 if (!playing) continue
                 if (!channel.started) {
                     // Keep the sound until the car grants focus, then open the stream.
-                    if (!focus.granted) { queue(ts); continue }
+                    if (!focus.granted || resting()) { queue(ts); continue }
                     channel.startPlayback()
                     if (!channel.started) { queue(ts); continue }
+                    take.started(now)
                     startedAtMs = now; maxQueued = queued.size; focusDropped = 0; underflowsAtStart = channel.underflows
                     if (!guidance && fadeIn) startGain = 0f
                     // Silence ahead of the sound, stamped like the sound's start. Not
@@ -250,6 +281,7 @@ class CarAudioOut(
                     if (!guidance) PcmTap.ring?.clear()
                     continue
                 }
+                noteSlowTake(now, full = queued.isNotEmpty() && !channel.hasRoom)
                 if (priming) {
                     queue(ts)
                     if (queued.size < primeChunks) continue
@@ -335,6 +367,12 @@ class CarAudioOut(
          * soon after one ends, and this is still long enough for the pause between two sentences.
          */
         const val VOICE_ENGINE_SILENCE_MS = 800L
+        /**
+         * For the music of a car that needs a rest between two streams (vehicles.json
+         * `musicRestSeconds`): the stream goes on through a pause, silent, so that going on with the
+         * music needs no new one.
+         */
+        const val RESTING_CAR_SILENCE_MS = 30_000L
         /** Sound kept while waiting for the car's focus grant. */
         private const val MAX_QUEUED_MS = 1_000
         /** Backlog kept once media plays. */

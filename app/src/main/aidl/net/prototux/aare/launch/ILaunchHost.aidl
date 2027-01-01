@@ -63,15 +63,15 @@ interface ILaunchHost {
     /**
      * Opens [packageName]'s voice session on the phone, as the shell or root may from the
      * background: the active voice interaction service's session if it is that one's, else its
-     * voice command activity. Only an installed package with a voice command activity. False if
-     * nothing opened.
+     * voice command activity, or its assist activity when it has none. Only an installed package
+     * with one of the two. False if nothing opened.
      */
     boolean showVoiceSession(String packageName) = 17;
 
     /**
      * Hides the voice session [showVoiceSession] showed: only when [packageName] is an installed
      * package and the active voice interaction service's, so it never closes another assistant's.
-     * False if nothing was hidden (an assistant opened by its voice command activity can't be).
+     * False if nothing was hidden (an assistant opened by its activity can't be).
      */
     boolean hideVoiceSession(String packageName) = 18;
 

@@ -131,13 +131,12 @@ class PhoneBluetoothPower(private val context: Context, private val settings: Se
     }
 
     /**
-     * Asks the Bluetooth helper ([ShellBluetoothService]) once. A binding and a tag of its own:
-     * ending it must not end the one that answers the car's pairing.
+     * Asks the Bluetooth helper ([ShellBluetoothService]) once. A binding, and so a process, of its
+     * own: ending it doesn't end the one that answers the car's pairing.
      */
     private fun viaShizuku(on: Boolean): String? {
         val binding = HelperBinding(ShizukuHelper(
-            ShizukuHelper.args(context, ShellBluetoothService::class.java, "bluetooth_power", tag = "bluetooth_power"),
-            IShellBluetooth.Stub::asInterface, remove = true))
+            ShizukuHelper.args(context, ShellBluetoothService::class.java, "bluetooth_power"), IShellBluetooth.Stub::asInterface))
         return try {
             val helper = binding.connect(HELPER_MS) ?: return "the helper didn't start"
             runCatching { if (on) helper.enableBluetooth() else helper.disableBluetooth() }.getOrElse { "helper: ${it.message}" }

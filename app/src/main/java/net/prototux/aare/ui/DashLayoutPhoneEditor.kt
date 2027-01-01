@@ -93,7 +93,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -145,6 +144,10 @@ import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.Mix
+import net.prototux.aare.ui.car.contentSizeAt
+import net.prototux.aare.ui.car.DASH_DENSITY_MAX
+import net.prototux.aare.ui.car.DASH_DENSITY_MIN
+import net.prototux.aare.ui.car.DASH_DENSITY_STEP
 import net.prototux.aare.ui.car.ART_OPACITY_STEP
 import net.prototux.aare.ui.car.BARS_SPECTRUM
 import net.prototux.aare.ui.car.BARS_THEME
@@ -157,6 +160,8 @@ import net.prototux.aare.ui.car.DASH_CORNER_STEP
 import net.prototux.aare.ui.car.DASH_GAP_MAX
 import net.prototux.aare.ui.car.DEFAULT_CARD_BORDER
 import net.prototux.aare.ui.car.DEFAULT_GUTTER_DP
+import net.prototux.aare.ui.car.offeredStarters
+import net.prototux.aare.ui.car.starterDashLayouts
 import net.prototux.aare.ui.car.DEFAULT_MIN_SIZES
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.ui.car.DashCard
@@ -560,6 +565,7 @@ private fun PhoneEditor(settings: Settings) {
                         persist(store.saveLayout(key, NamedDashLayout(id, name, seed), activate = true))
                         editorTarget = EditorTarget(key, id)
                     },
+                    onAddStarter = { layout -> persist(store.saveLayout(key, layout, activate = true)) },
                     onCopy = { layout ->
                         // Everything but the star: its cards, corners, gap, border and rail. Opens on the copy.
                         val entry = store.forHeadUnit(key)
@@ -640,6 +646,7 @@ private fun HeadUnitLayoutBlock(
     onSelect: (String?) -> Unit,
     onEdit: (String?) -> Unit,
     onNew: () -> Unit,
+    onAddStarter: (NamedDashLayout) -> Unit,
     onCopy: (NamedDashLayout) -> Unit,
     onRename: (NamedDashLayout) -> Unit,
     onDelete: (NamedDashLayout) -> Unit,
@@ -748,12 +755,22 @@ private fun HeadUnitLayoutBlock(
                 }
             }
         }
-        TextButton(onClick = onNew) {
-            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.dash_layout_new))
+        // A new one, and the ready-made ones this car doesn't have yet.
+        val (cw, ch) = phoneEditorContentSize(entry)
+        val starters = offeredStarters(starterDashLayouts(stringResource(R.string.dash_layout_starter_commute), stringResource(R.string.dash_layout_starter_music)),
+            entry.layouts, cw, ch)
+        FlowRow {
+            AddLayoutButton(stringResource(R.string.dash_layout_new), onNew)
+            starters.forEach { AddLayoutButton(it.name) { onAddStarter(it) } }
         }
     }
+}
+
+@Composable
+private fun AddLayoutButton(label: String, onClick: () -> Unit) = TextButton(onClick = onClick) {
+    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(4.dp))
+    Text(label)
 }
 
 @Composable
@@ -854,8 +871,10 @@ internal fun PhoneLayoutEditorContent(
     val entry = store.forHeadUnit(key)
     var editingLayoutId by remember(key, initialLayoutId) { mutableStateOf(initialLayoutId) }
     val activeSaved = editingLayoutId?.let { id -> entry.layouts.firstOrNull { it.id == id } }
-    val (screenW, screenH) = remember(entry.contentWidthDp, entry.contentHeightDp, key) {
-        phoneEditorContentSize(entry)
+    // The car draws a layout with a density of its own at that density: the area it gets, in dp, scales.
+    val (screenW, screenH) = remember(entry.contentWidthDp, entry.contentHeightDp, key, entry.carDensityDpi, activeSaved?.densityDpi) {
+        val (w, h) = phoneEditorContentSize(entry)
+        contentSizeAt(w, h, entry.carDensityDpi, activeSaved?.densityDpi)
     }
     // The layout's own gap and margin (see dashSpacing): the cards get the room inside the margin.
     val spacing = dashSpacing(activeSaved?.gapDp, activeSaved?.marginDp, DEFAULT_GUTTER_DP)
@@ -1301,6 +1320,10 @@ internal fun PhoneLayoutEditorContent(
 
                     SpacingSlider(R.string.dash_layout_border_title, R.string.dash_layout_border_hint, activeSaved?.marginDp) { dp ->
                         editLayoutSetting { s, id -> s.setLayoutMargin(key, id, dp) }
+                    }
+
+                    DensitySlider(activeSaved?.densityDpi, entry.carDensityDpi) { dpi ->
+                        editLayoutSetting { s, id -> s.setLayoutDensity(key, id, dpi) }
                     }
 
                     val hideRail = activeSaved?.hideRail == true
@@ -2166,6 +2189,38 @@ private fun LayoutCornerSlider(cornerDp: Int?, onChange: (Int?) -> Unit) = Theme
 private fun SpacingSlider(title: Int, hint: Int, dp: Int?, onChange: (Int?) -> Unit) = ThemedSlider(
     title, hint, dp, DEFAULT_GUTTER_DP, DASH_GAP_MAX, label = { stringResource(R.string.dash_layout_spacing_value, it) }, onChange,
 )
+
+/**
+ * A layout's screen density: Auto (the car's own) at the far left, then [DASH_DENSITY_MIN] to
+ * [DASH_DENSITY_MAX] dpi in steps of [DASH_DENSITY_STEP]. Saved when the thumb is let go.
+ */
+@Composable
+private fun DensitySlider(densityDpi: Int?, carDensityDpi: Int, onChange: (Int?) -> Unit) {
+    val steps = (DASH_DENSITY_MAX - DASH_DENSITY_MIN) / DASH_DENSITY_STEP + 1 // positions after Auto
+    fun toPos(dpi: Int?) = if (dpi == null) 0f else ((dpi - DASH_DENSITY_MIN) / DASH_DENSITY_STEP + 1).toFloat()
+    fun toDpi(pos: Float): Int? = Math.round(pos).let { p -> if (p <= 0) null else DASH_DENSITY_MIN + (p - 1) * DASH_DENSITY_STEP }
+    var pos by remember(densityDpi) { mutableFloatStateOf(toPos(densityDpi)) }
+    val shown = toDpi(pos)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dash_layout_density_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                shown?.let { stringResource(R.string.dash_layout_density_value, it) }
+                    ?: if (carDensityDpi > 0) stringResource(R.string.dash_layout_density_auto_long, carDensityDpi) else stringResource(R.string.dash_layout_density_auto_unknown),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { val dpi = toDpi(pos); if (dpi != densityDpi) onChange(dpi) },
+            valueRange = 0f..steps.toFloat(),
+            steps = steps - 1,
+        )
+        Text(stringResource(R.string.dash_layout_density_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 /**
  * A size of a layout's from 0 to [max] dp ([dp]; null: the theme's, [themeDp]). The theme's own, the

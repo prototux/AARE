@@ -86,6 +86,12 @@ import net.prototux.aare.player.VideoFloating
 import net.prototux.aare.player.VideoSession
 import net.prototux.aare.player.VideosMemory
 import net.prototux.aare.player.VideosScreen
+import net.prototux.aare.ui.car.AppListLook
+import net.prototux.aare.ui.car.AppListStyle
+import net.prototux.aare.ui.car.drawnDensity
+import net.prototux.aare.ui.car.resolveCarDensity
+import net.prototux.aare.ui.car.layoutDensityDpi
+import net.prototux.aare.ui.car.layoutShelfOpen
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
@@ -135,6 +141,8 @@ import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
 import net.prototux.aare.ui.theme.LocalCarControlScale
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTouchScale
+import net.prototux.aare.ui.theme.carTouchScale
 import net.prototux.aare.ui.theme.forPhone
 import net.prototux.aare.ui.theme.withAccent
 
@@ -198,9 +206,58 @@ class CarRuntime(
 
     override val driving: Boolean get() = ui.drivingRestricted
     override val night: Boolean get() = ui.night
+    override val tryingLayouts: Boolean get() = ui.layoutShelfOpen
     override var screenWidthDp by mutableIntStateOf(1280)
     override var screenHeightDp by mutableIntStateOf(720)
     override var densityDpi by mutableIntStateOf(160)
+
+    /** A vehicles.json dpi for this car (it wins over a layout's), set by the session with [showCarScreen]. */
+    private var vehicleDensityDpi: Int? = null
+    /** The car's own density and the screen's logical size in px, as the session last laid it out (0: not yet). */
+    private var carDensityDpi = 0
+    private var logicalWidthPx = 0
+    private var logicalHeightPx = 0
+
+    /**
+     * The session laid the car screen out: its logical size, the car's own density and any
+     * vehicles.json one. The density drawn at then follows the shown layout (see [applyDensity]).
+     */
+    fun showCarScreen(logicalWidth: Int, logicalHeight: Int, carDpi: Int, vehicleDpi: Int?) {
+        logicalWidthPx = logicalWidth
+        logicalHeightPx = logicalHeight
+        carDensityDpi = carDpi
+        vehicleDensityDpi = vehicleDpi
+        // The layouts are found by the screen's size at the car's own density, so a layout's density can't move it.
+        val base = vehicleDpi ?: carDpi
+        ui.carDensityDpi = base
+        ui.screenWidthDp = logicalWidth * 160 / base
+        ui.screenHeightDp = logicalHeight * 160 / base
+        applyDensity(force = true)
+    }
+
+    /**
+     * The car screen's density from the shown layout (resolveCarDensity), live: the car UI follows
+     * at once (Root), car apps get the new configuration and their map surface again (MapSurface).
+     */
+    private fun applyDensity(force: Boolean = false) {
+        if (carDensityDpi <= 0) return
+        val dpi = resolveCarDensity(vehicleDensityDpi, ui.layoutDensityDpi, carDensityDpi)
+        if (!force && dpi == densityDpi) return
+        val changed = dpi != densityDpi
+        densityDpi = dpi
+        ui.densityDpi = dpi
+        screenWidthDp = logicalWidthPx * 160 / dpi
+        screenHeightDp = logicalHeightPx * 160 / dpi
+        if (changed && !force) {
+            Log.i(TAG, "car screen density $dpi dpi (the layout's)")
+            configurationChanged()
+        }
+    }
+
+    init {
+        // A switch to a layout with another density (or an edit of the shown one's) applies it.
+        scope.launch { snapshotFlow { ui.layoutDensityDpi }.collect { applyDensity() } }
+    }
     /** The car's screen takes touch (false for cars with only a knob or a touchpad), from its input service. */
     var touchscreen by mutableStateOf(true)
     @Volatile override var carLocation: Location? = null
@@ -502,8 +559,11 @@ class CarRuntime(
         if (!ui.barHideable) ui.barRevealed = false
         ui.dashboardCards = DashCard.parse(settings.dashboardCards)
         ui.dashboardMapBig = settings.dashboardMapBig
+        ui.appListStyle = AppListStyle.byId(settings.appListStyle)
+        ui.appListLook = AppListLook.parse(settings.appListLook)
         ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboardLayouts)
         ui.dashboardCustom = settings.dashboardCustom
+        ui.dashboardLayoutPreview = settings.dashboardLayoutPreview
         ui.dashTakeTurns = settings.dashboardTakeTurns
         ui.dashRotateSeconds = settings.dashboardRotateSeconds
         ui.mediaCardButtonsSink = settings.mediaCardButtonsSink
@@ -579,8 +639,8 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "media_card_buttons_sink", "clock_face", "show_weather", "car_chrome", "ignore_driving",
-            "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
+            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_layout_preview", "dashboard_take_turns", "dashboard_rotate_seconds", "media_card_buttons_sink", "clock_face", "show_weather", "car_chrome", "ignore_driving",
+            "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen", "app_list_style", "app_list_look" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             "rail_buttons" -> main.post { applyScreenSettings() }
             "video_small_window" -> main.post { if (!settings.videoSmallWindow) VideoSession.closeWindow() }
@@ -1425,6 +1485,11 @@ class CarRuntime(
             .focusable())
     }
 
+    /** Back has nothing left to close: the dashboard, with no editor, assistant or second app over it. */
+    val backAtHome: Boolean
+        get() = ui.screen == CarScreen.Dashboard && !ui.editingLayout && ui.assistantAppId == null &&
+            ui.assistantStandalonePkg == null && !phoneAssistant.running && ui.secondaryAppId == null
+
     /** Back key from the car: applies to the focused pane while split, the one app otherwise. */
     fun back() {
         if (ui.assistantStandalonePkg != null) { ui.assistantStandalonePkg = null; return }
@@ -1482,8 +1547,11 @@ class CarRuntime(
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> media.CardVisual(mod) } }
         val showCardBackdrop = !ui.drivingRestricted && media.cardVisualOn
         CompositionLocalProvider(
-            LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * ui.textScale),
+            // The density the car screen is drawn at: the car's, or the shown layout's own (applyDensity).
+            LocalDensity provides Density(drawnDensity(baseDensity.density, ui.carDensityDpi, ui.densityDpi), baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
+            // From the layout itself on the phone's preview, which has no density of the car's to draw at.
+            LocalCarTouchScale provides carTouchScale(ui.carDensityDpi, if (ui.densityDpi > 0) ui.densityDpi else ui.layoutDensityDpi ?: 0),
             LocalDashCardHooks provides dashCardHooks,
             LocalMediaCardBackdrop provides if (showCardBackdrop) cardBackdrop else null,
         ) {

@@ -40,11 +40,9 @@ import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +81,10 @@ import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.ui.car.homeOrApps
 import net.prototux.aare.ui.car.homePressed
+import net.prototux.aare.ui.car.CarKnobCapture
+import net.prototux.aare.ui.car.CarScreen
+import net.prototux.aare.ui.car.canPickDashLayout
+import net.prototux.aare.ui.car.layoutSwitchPressed
 import net.prototux.aare.ui.car.toggleLayoutPicker
 import net.prototux.aare.ui.car.switchToNextDashLayout
 import net.prototux.aare.PinnedHeadUnits
@@ -274,7 +276,7 @@ class CarSession(
     /** Pauses the music if the car plays it; whether it did. A capture waiting for its restart still counts as feeding the car. */
     private fun pauseWhatFeedsTheCar(): Boolean {
         val restarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        return pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts)
+        return pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts, mayPlayOn = leftToPlayer)
     }
 
     /** Ends this wireless session because the user turned wireless off. */
@@ -468,6 +470,10 @@ class CarSession(
             ?: inputServices.firstOrNull(::realTouch)
             ?: inputServices.firstOrNull()
         val hasTouch = mainInput?.let(::realTouch) == true
+        // A car that lists the rotary controller has a knob before its first turn (the layout switch's hold).
+        val listsKnob = mainInput?.inputSourceService?.keycodesSupportedList?.contains(KeyInjector.KEYCODE_ROTARY_CONTROLLER) == true
+        main.post { carListsKnob = listsKnob }
+        DiagLog.add("input: the car ${if (listsKnob) "lists" else "doesn't list"} a rotary controller")
         main.post { runtime.touchscreen = hasTouch; net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = hasTouch }
         mainInput?.let { s ->
             InputChannel(s, inputListener).also { ch ->
@@ -722,8 +728,11 @@ class CarSession(
             // pauses the car causes.
             notification.unsolicited && state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY &&
                 quirks?.pauseOnGuidanceOnly != false -> main.post {
-                if (media.playback.value?.playWanted == true) { pausedByCar = true; pausedForGuidance = true }
-                media.pause()
+                if (media.playback.value?.playWanted == true) {
+                    pausedByCar = true
+                    pausedForGuidance = true
+                    media.pause()
+                } else leftToPlayer = true
             }
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
@@ -739,7 +748,10 @@ class CarSession(
                 pausedForCall = (transient && pausedForCall) ||
                     (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall())
                 pausedForGuidance = false
-                media.pause()
+                leftToPlayer = !pausesOnCarLoss(transient, playing)
+                if (!leftToPlayer) media.pause()
+                // Paused by AARE before: the rules above play it again, not the app.
+                else if (!pausedByCar && media.playback.value != null) DiagLog.add("audio focus: the music is paused already, left to its app")
             }
             // Only the car handing focus back resumes: a gain answering our own request means
             // something else is playing now, and the old music must stay paused. Unless it answers
@@ -749,6 +761,7 @@ class CarSession(
             state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN || state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY -> main.post {
                 // The car handed the sound back: no ask after the call (a later loss is a new pause).
                 afterCall.cancel()
+                leftToPlayer = false
                 if (pausedByCar || pausedForCall) {
                     val resume = pausedForCall || resumesAfterCarPause(notification.unsolicited, pausedForGuidance)
                     pausedByCar = false
@@ -777,6 +790,11 @@ class CarSession(
     private var pausedForGuidance = false
     /** Media paused by a focus loss during a call on the phone, to resume once it ends (main thread, Settings.resumeAfterCall). */
     private var pausedForCall = false
+    /**
+     * The car took the sound while the player was paused already, maybe by Android for a call: not
+     * paused again ([pausesOnCarLoss]), so it may play on by itself (main thread).
+     */
+    private var leftToPlayer = false
 
     private fun phoneInCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
 
@@ -826,8 +844,11 @@ class CarSession(
     private fun videoListener(rightHandDrive: Boolean) = object : VideoChannel.Listener {
         override fun chooseConfiguration(configs: List<VideoConfiguration>, preferred: List<Int>): Int {
             offeredVideo = configs
-            return chooseVideo(configs, preferred, vehicleOverride?.maxHeight ?: settings.maxVideoHeight,
+            val limit = vehicleOverride?.maxHeight ?: settings.maxVideoHeight
+            val chosen = chooseVideo(configs, preferred, limit,
                 vehicleOverride?.prefer60fps ?: settings.prefer60fps, videoType(videoCodec), vehicleOverride?.videoResolutions)
+            DiagLog.add("video sizes: car offers ${describeOffers(configs)}; limit ${limit}p, using #$chosen")
+            return chosen
         }
 
         override fun onVideoStart(index: Int, config: VideoConfiguration) {
@@ -949,13 +970,10 @@ class CarSession(
 
     /** Lays the car UI out in the frame: its size and density, and where touches land. */
     private fun showLayout(layout: ProjectionLayout, dpi: Int, rightHandDrive: Boolean) {
-        runtime.densityDpi = dpi
         // Non-square car pixels: laid out on the logical screen the car's pixels stretch back (PixelAspect).
         val (logicalWidth, logicalHeight) = PixelAspect.logicalSize(layout.contentWidth, layout.contentHeight, pixelAspect)
-        runtime.screenWidthDp = logicalWidth * 160 / dpi
-        runtime.screenHeightDp = logicalHeight * 160 / dpi
-        runtime.ui.screenWidthDp = runtime.screenWidthDp
-        runtime.ui.screenHeightDp = runtime.screenHeightDp
+        // The density drawn at follows the shown layout, unless vehicles.json sets one (CarRuntime.applyDensity).
+        runtime.showCarScreen(logicalWidth, logicalHeight, carDpi = dpi, vehicleDpi = vehicleOverride?.dpi)
         runtime.rightHandDrive = rightHandDrive
         projectionLayout.value = layout
         // Pass the declared panel as-is (0 when the head unit declares none); the mapper resolves
@@ -1081,13 +1099,9 @@ class CarSession(
         applyChrome(config)
         // Assigned before show(), so that a failing show() still has teardownVideo() release the display.
         val pd = ProjectionDisplay(context, w, h, dpi, enc.inputSurface) {
-            val d = LocalDensity.current
             val l = projectionLayout.value ?: layout
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                with(d) {
-                    runtime.Root(Modifier.padding(start = l.padLeft.toDp(), top = l.padTop.toDp(), end = l.padRight.toDp(), bottom = l.padBottom.toDp())
-                        .pixelAspect(aspect))
-                }
+                runtime.Root(Modifier.paddingPx(start = l.padLeft, top = l.padTop, end = l.padRight, bottom = l.padBottom).pixelAspect(aspect))
                 // Over the whole frame, margins included: its first step moves them.
                 CalibrationOverlay(Modifier.fillMaxSize())
             }
@@ -1401,6 +1415,7 @@ class CarSession(
         if (code != KeyEvent.KEYCODE_HOME && code != KeyEvent.KEYCODE_BACK && runtime.screenInput?.onKey(code, down, longPress) == true) return
         // A video playing on in its window or the dashboard's card, with no player screen to take them.
         if (videoTakes(code, down)) return
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER && dashboardKnobPress.onKey(key)) return
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, key.longPress)
             KeyEvent.KEYCODE_BACK -> if (!down) back()
@@ -1432,6 +1447,27 @@ class CarSession(
             else -> dispatchCarKey(key)
         }
     }
+
+    /**
+     * The car lists a rotary controller among its keys (main thread). The knob's first turn sets
+     * CarFocusVisibility.rotary; this lets a hold work before it, e.g. a press on the map card first thing.
+     */
+    private var carListsKnob = false
+
+    /**
+     * The knob's press on the dashboard, with Settings.dashboardLayoutHold: a long one is the layout
+     * switch (knob cars only, so D-pad cars keep theirs). Not while a call rings: a press answers it.
+     * A key with an action of its own for holding it ([keyHolds]) never gets here held.
+     */
+    private val dashboardKnobPress = DashboardKnobPress(
+        active = {
+            val ui = runtime.ui
+            settings.dashboardLayoutHold && (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard &&
+                ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null
+        },
+        onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },
+        pass = { dispatchCarKey(it) },
+    )
 
     /** A key for the car screen itself: the D-pad, Enter, letters... */
     private fun dispatchCarKey(key: CarKey) {
@@ -1741,6 +1777,13 @@ class CarSession(
         startOut(channel, source, method)
     }
 
+    /** The rest this car needs between two music streams (vehicles.json `musicRestSeconds`). */
+    private val musicRestMs get() = (vehicleOverride?.musicRestSeconds ?: 0).coerceIn(0, 30) * 1_000L
+
+    /** The silence that closes a stream: longer for the music of a car that needs a rest after one, so most pauses need no new stream. */
+    private fun silenceMs(guidance: Boolean) =
+        if (!guidance && musicRestMs > 0) CarAudioOut.RESTING_CAR_SILENCE_MS else CarAudioOut.SILENCE_MS
+
     /** Runs [source] to [channel], replacing what ran there. [method] is null for AARE's voice engine. */
     private fun startOut(channel: AudioChannel, source: PcmSource, method: CaptureMethod?) {
         val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
@@ -1760,8 +1803,8 @@ class CarSession(
         // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
-            silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else CarAudioOut.SILENCE_MS,
-            holdThroughStalls = wireless && method != null, onPlayingChanged = carSoundChanged, hushed = { hushMedia }, onFailed = { ended ->
+            silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
+            holdThroughStalls = wireless && method != null, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia }, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -1939,7 +1982,8 @@ class CarSession(
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
-        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence, hushed = { hushMedia }, onFailed = { _ ->
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence,
+            silenceMs = silenceMs(guidance = false), restMs = musicRestMs, hushed = { hushMedia }, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false
@@ -2375,6 +2419,14 @@ class CarSession(
             resume && (micOpen || pausedForRecording)
 
         /**
+         * Whether the car's loss pauses the player. On a call Android takes the sound from it first,
+         * so it is paused when the car says so, and plays on by itself after the call. A pause sent
+         * then counts as the user's: it stays silent after the call. A loss for good (the driver
+         * chose the radio) still pauses it, or it would come back over the radio after a call.
+         */
+        fun pausesOnCarLoss(transient: Boolean, playing: Boolean): Boolean = playing || !transient
+
+        /**
          * Picks the best configuration the phone can encode comfortably: the largest one within
          * [maxHeight] (short side), preferring 60 fps when asked, among the head unit's preferred
          * indices when it gave any.
@@ -2423,6 +2475,15 @@ class CarSession(
             all.filter(::matches).ifEmpty { configs.indices.filter(::matches) }.let { if (it.isNotEmpty()) return it }
             Log.w(tag, "no ${codec.name.removePrefix("MEDIA_CODEC_VIDEO_")} video configuration offered (${configs.map { it.videoCodecType }}), trying one anyway")
             return all
+        }
+
+        /** The offered video configurations for the connection log: "#0 1920x1080@30 (shows 1042x1080) 185dpi H264_BP, ...". */
+        fun describeOffers(configs: List<VideoConfiguration>): String = configs.withIndex().joinToString { (i, c) ->
+            val size = resolution(c.codecResolution)
+            val shown = visibleSize(c)
+            val fps = if (c.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30
+            "#$i ${size.first}x${size.second}@$fps" + (if (shown != size) " (shows ${shown.first}x${shown.second})" else "") +
+                " ${c.density}dpi ${configCodec(c).name.removePrefix("MEDIA_CODEC_VIDEO_")}"
         }
 
         /** A configuration with no codec set means H.264 (proto default / older head units). */

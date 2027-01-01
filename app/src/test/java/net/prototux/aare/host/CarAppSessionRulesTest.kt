@@ -161,6 +161,16 @@ class CarAppSessionRulesTest {
         assertFalse(resizeRestart(Status.READY, card, null))
     }
 
+    @Test
+    fun noRestartForTheSizesOfLayoutsOnlyTried() {
+        // Each check, 400 ms apart: three with the shelf open, then closed.
+        var waited = false
+        val waits = listOf(true, true, true, false, false).map { trying -> resizeWaits(trying, waited).also { waited = trying } }
+        // One more wait after it closed: the map's old place may not be back yet at the first check.
+        assertEquals(listOf(true, true, true, true, false), waits)
+        assertFalse(resizeWaits(trying = false, waited = false)) // no shelf: at once, as before
+    }
+
     // ---- its configuration
 
     private val day = AppConfig(SlotRoom(800, 480), 160, night = false)
