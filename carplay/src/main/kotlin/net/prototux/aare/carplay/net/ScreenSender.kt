@@ -26,7 +26,7 @@ internal class ScreenSender(
     private val onKeyFrameNeeded: () -> Unit,
     private val onLost: (String) -> Unit,
 ) {
-    private class Frame(val units: ByteArray, val madeAt: Long, val whole: Boolean)
+    private class Frame(val units: ByteArray, val madeAt: Long, val whole: Boolean) { val cameAt = System.nanoTime() }
 
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
@@ -41,6 +41,10 @@ internal class ScreenSender(
         private set
     @Volatile var sent = 0L
         private set
+    /** From a frame handed over to it being on its way. */
+    @Volatile var latencyMs = 0L
+        private set
+    val backlog: Int get() = lock.withLock { waiting.size }
 
     fun start() = thread(name = "car-screen", isDaemon = true) { run() }.let {}
 
@@ -89,6 +93,7 @@ internal class ScreenSender(
                     if (frame.whole) lock.withLock { configuration }?.let { out.write(messages.configuration(it, width, height)) }
                     out.write(messages.frame(frame.units, frame.madeAt))
                     sent++
+                    latencyMs = (System.nanoTime() - frame.cameAt) / 1_000_000
                 }
                 if (System.nanoTime() >= signAt) {
                     out.write(messages.keepAlive(if (stats) about(sent - framesThen) else null))
@@ -103,7 +108,7 @@ internal class ScreenSender(
     }
 
     private fun about(frames: Long): Map<String, Any> = mapOf(
-        "encoderCurrentFPS" to frames, "sentFramesAvg" to frames, "queuedFramesAvg" to lock.withLock { waiting.size }, "txUsageAvg" to 0, "lossAvg" to 0,
+        "encoderCurrentFPS" to frames, "sentFramesAvg" to frames, "queuedFramesAvg" to backlog, "txUsageAvg" to 0, "lossAvg" to 0,
     )
 
     private companion object {

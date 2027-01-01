@@ -6,6 +6,7 @@ import net.prototux.aare.carplay.pairing.PairedCar
 import net.prototux.aare.carplay.sound.SoundPackets
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
+import net.prototux.aare.link.LinkStage
 import net.prototux.aare.link.SoundFormat
 
 /** What one kind of car turned out to want. The defaults fit most. */
@@ -21,7 +22,11 @@ internal class SoundStream(val use: SoundUse, val format: SoundFormat, val ports
 
 internal class SessionEnd(
     val why: String,
+    /** How far it had come. */
+    val during: LinkStage = LinkStage.ANSWERING,
     val carSaidGoodbye: Boolean = false,
+    /** The phone ended it. */
+    val wanted: Boolean = false,
     /** Trying again sooner would only make it worse. */
     val waitSeconds: Int = 0,
 )
@@ -46,8 +51,8 @@ internal interface SessionListener {
 
     /** The phone's picture is shown, or the car's own screen. Keep the connection for it alive either way. */
     fun onScreenOwner(phone: Boolean)
-    /** Main sound: when it's the car's, music has to pause. */
-    fun onSoundOwner(phone: Boolean)
+    /** Main sound: when it's the car's, music has to pause. [forNow]: the car gives it back by itself. */
+    fun onSoundOwner(phone: Boolean, forNow: Boolean)
     /** The next picture must be a whole one, with its configuration ahead. */
     fun onKeyFrameNeeded(cluster: Boolean)
     /** [CarPlaySession.openSound] didn't work: the car has no format for it, or refused. */

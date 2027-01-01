@@ -1,6 +1,7 @@
 package net.prototux.aare.carplay.pairing
 
 import java.security.SecureRandom
+import java.util.UUID
 import net.prototux.aare.carplay.crypto.Agreement
 import net.prototux.aare.carplay.crypto.PasswordProof
 import net.prototux.aare.carplay.crypto.SealedBox
@@ -8,12 +9,16 @@ import net.prototux.aare.carplay.crypto.Signatures
 import net.prototux.aare.carplay.crypto.derive
 
 /** Who this phone is to every car: made once, and kept. [secret] must not leave the app. */
-internal class PhoneIdentity(val id: String, val secret: ByteArray) {
-    val publicKey: ByteArray by lazy { Signatures.publicKey(secret) }
+class PhoneIdentity(val id: String, val secret: ByteArray) {
+    internal val publicKey: ByteArray by lazy { Signatures.publicKey(secret) }
+
+    companion object {
+        fun new(random: SecureRandom = SecureRandom()) = PhoneIdentity(UUID.randomUUID().toString().uppercase(), Signatures.newSecret(random))
+    }
 }
 
 /** A car this phone was paired with: what it is called, and the key it signs with. */
-internal class PairedCar(val id: String, val publicKey: ByteArray)
+class PairedCar(val id: String, val publicKey: ByteArray)
 
 /** What to do after an answer of the car. */
 internal sealed interface Step<out T> {

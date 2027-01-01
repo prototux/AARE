@@ -56,7 +56,7 @@ internal class Ownership {
     fun phoneDoes(activity: Activity, active: Boolean): Boolean {
         val before = activities[activity]
         if (active) activities[activity] = Owner.PHONE else if (before == Owner.PHONE) activities[activity] = Owner.NOBODY
-        if (activity == Activity.SPEECH && activities[activity] != Owner.CAR) speechMode = if (active) SPEAKING else NO_SPEECH
+        if (activity == Activity.SPEECH && activities[activity] != Owner.CAR) speechMode = if (active) LISTENING else NO_SPEECH
         return activities[activity] != before
     }
 
@@ -82,6 +82,7 @@ internal class Ownership {
         const val BORROW = 3
         const val RETURN = 4
         const val NO_SPEECH = -1
-        const val SPEAKING = 1
+        /** The phone's assistant hears the driver. What it says itself is only sound to the car. */
+        const val LISTENING = 2
     }
 }
