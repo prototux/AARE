@@ -2677,6 +2677,18 @@ connection up, hands each part what the car offers and takes them down in order.
   and there are no circles.
 - It is the first step towards a session that doesn't depend on one way of talking to the car.
 
+## The logo: an A that is a road
+
+White on dark blue ("night") when the phone is dark, dark on white ("chalk") when it's light, with AARE's accent color for
+the road's dashes. The shapes are one drawing; the colors are in `values/logo.xml` and `values-night/logo.xml`.
+
+- A launcher may keep the version it first drew until it refreshes its icons (seen with Launcher3). Both versions are
+  fine on either background, so nothing is done about it: switching the app's entry by theme would lose people's shortcuts.
+- Themed icons (Android 13) use the same shape in one color. Before Android 8 there are no adaptive icons, so it is
+  drawn on a rounded square, in flat colors because Android 6 has no gradients in vector pictures.
+- The notification icon is the same road, white only.
+- The store's icon is the night version.
+
 ## What a car connection looks like to AARE (`:link`)
 
 The app is to speak more than one protocol, so it gets one description of a car connection that none of them owns: the
