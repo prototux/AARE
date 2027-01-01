@@ -296,6 +296,7 @@ too, or stays touch-only with a reason in `CarScreenReachabilityCheckTest`'s all
 - [@poodle64](https://github.com/poodle64): phone apps on the car screen on Android 17 (#464)
 - [@jdarowski](https://github.com/jdarowski): Mazda Connect: the video starts only once the car hands over its screen (#457)
 - [@Mister-Link](https://github.com/Mister-Link): a software H.264 encoder option (#439)
+- [@NazariiStrohush](https://github.com/NazariiStrohush): fixes from real drives in a Ford F-150 Lightning: music that comes back after a call and is heard after a pause, a quicker wireless reconnect, a sharp picture sooner after a jam, 60 pictures a second from a 120 Hz phone, no black screen in launched apps, play presses and replies that got lost (#650)
 
 ### Head-unit reports
 
