@@ -35,8 +35,11 @@ class CarPlayConnectionTest {
     private lateinit var sound: SoundSender
     private lateinit var end: SessionEnd
 
+    /** Given first by some cars, and never answering. */
+    private val nobody = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 2))
+
     private val network = object : CarNetwork {
-        override fun connect(address: InetAddress, port: Int, timeoutMs: Int) = Socket().apply { connect(InetSocketAddress(address, port), timeoutMs) }
+        override fun connect(address: InetAddress, port: Int, timeoutMs: Int) = if (address == nobody) throw java.net.ConnectException("refused") else Socket().apply { connect(InetSocketAddress(address, port), timeoutMs) }
         override fun datagrams() = DatagramSocket()
     }
 
@@ -61,7 +64,7 @@ class CarPlayConnectionTest {
     }
 
     private val connection = connectionTo(server.port)
-    private fun connectionTo(port: Int) = CarPlayConnection(network, server.address, port, SessionSettings(
+    private fun connectionTo(port: Int) = CarPlayConnection(network, listOf(nobody, server.address), port, SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity("5B4A7E6C-0000-4000-8000-000000000001", Signatures.newSecret(SecureRandom())),
         null, null, emptyList(), SessionHabits()), listener)
 

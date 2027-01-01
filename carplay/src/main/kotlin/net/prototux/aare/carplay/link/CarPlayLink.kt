@@ -1,9 +1,9 @@
 package net.prototux.aare.carplay.link
 
 import java.io.IOException
-import java.net.InetAddress
 import net.prototux.aare.carplay.input.InputDevice
 import net.prototux.aare.carplay.input.InputEvent
+import net.prototux.aare.carplay.meeting.Receiver
 import net.prototux.aare.carplay.net.CarNetwork
 import net.prototux.aare.carplay.net.CarPlayConnection
 import net.prototux.aare.carplay.net.ConnectionListener
@@ -39,11 +39,10 @@ import net.prototux.aare.link.LinkEnd
 import net.prototux.aare.link.LinkStage
 import net.prototux.aare.link.SoundFormat
 
-/** A connection over CarPlay to the car at [address], on its own Wi-Fi. */
+/** A connection over CarPlay to the car at [receiver], on its own Wi-Fi. */
 class CarPlayLink(
     network: CarNetwork,
-    address: InetAddress,
-    port: Int,
+    receiver: Receiver,
     settings: SessionSettings,
     /** The car's, over which the two met. */
     private val bluetoothAddress: String?,
@@ -51,7 +50,7 @@ class CarPlayLink(
     /** Keep this car, to be recognized next time. */
     private val remember: (PairedCar) -> Unit,
 ) : CarLink {
-    private val connection = CarPlayConnection(network, address, port, settings, Events())
+    private val connection = CarPlayConnection(network, receiver.addresses, receiver.port, settings, Events())
 
     @Volatile override var stage = LinkStage.ANSWERING
         private set

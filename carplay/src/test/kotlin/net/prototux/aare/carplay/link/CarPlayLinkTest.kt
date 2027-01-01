@@ -8,6 +8,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import net.prototux.aare.carplay.meeting.Receiver
 import net.prototux.aare.carplay.net.CarNetwork
 import net.prototux.aare.carplay.net.CarServer
 import net.prototux.aare.carplay.net.SessionSettings
@@ -96,7 +97,7 @@ class CarPlayLinkTest {
         override fun datagrams() = DatagramSocket()
     }
 
-    private val link = CarPlayLink(network, server.address, server.port, SessionSettings(
+    private val link = CarPlayLink(network, Receiver(listOf(server.address), server.port), SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity.new(), null, null, emptyList(), SessionHabits()),
         "02:00:00:00:00:03", listener, remember = { hears("remembered") })
 
