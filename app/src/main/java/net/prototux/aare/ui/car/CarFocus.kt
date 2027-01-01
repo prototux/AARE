@@ -28,6 +28,11 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import android.util.Log
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusTargetModifierNode
@@ -68,12 +73,29 @@ fun Modifier.carFocusHighlight(shape: Shape, card: Boolean = false): Modifier = 
         if (shown) { delay(CARD_RING_DIM_MS); dimmed = true }
     }
     val alpha = if (card) animateFloatAsState(if (dimmed) CARD_RING_DIM_ALPHA else 1f, tween(600), label = "cardRingDim").value else 1f
+    val inner = MaterialTheme.colorScheme.onPrimary
     onFocusChanged { focused = it.isFocused }
         .border(
             width = if (!shown) 0.dp else if (card) CARD_RING_WIDTH else 3.dp,
             color = if (!shown) Color.Transparent else if (card) color.copy(alpha = alpha) else color,
             shape = shape,
         )
+        // A button's ring gets a dim veil and a second ring inside it, in the color that reads on the
+        // first: on a button filled with the ring's own color (the play button), the ring alone can't
+        // be seen. Not on whole cards, which keep their thin ring.
+        .drawWithContent {
+            val button = shown && !card
+            // Under the content (over the element's own background), so labels stay sharp.
+            if (button) drawOutline(shape.createOutline(size, layoutDirection, this), inner.copy(alpha = 0.3f))
+            drawContent()
+            if (!button) return@drawWithContent
+            val w = 4.dp.toPx()
+            val at = 3.dp.toPx() + w / 2 // the middle of the inner ring, past the 3 dp border
+            if (size.minDimension > at * 4) {
+                val outline = shape.createOutline(Size(size.width - at * 2, size.height - at * 2), layoutDirection, this)
+                translate(at, at) { drawOutline(outline, inner, style = Stroke(w)) }
+            }
+        }
 }
 
 /** A whole dashboard card's focus ring: thinner than a button's, the card being much bigger. */
