@@ -183,9 +183,9 @@ screen: several layouts per car, to switch between.
   falls back to the automatic one rather than drawing cards too small to use. A malformed setting
   never throws: it reads as no layout.
 - Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
-  press on the rail's Apps/Home button or the Dock's) opens a picker: the layouts starred in
-  the editor, or Automatic and every saved one while none is starred (the one shown now is always in
-  it; the phone's *Automatic / Custom* goes back to Automatic from anywhere). No rail button: the rail stays
+  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic, always, and
+  the layouts starred in the editor, or every saved one while none is starred (the one shown now is
+  always in it). No rail button: the rail stays
   as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
   wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
   no dashboard, so neither there. With the picker on another button (a press or a hold), Home can be
@@ -469,6 +469,8 @@ runs the commands as the shell. See `setup/ShizukuSetup.kt`.
 Two independent settings scale the car screen: text size (a font-scale multiplier on
 `LocalDensity`) and control size (a multiplier on `CarDimens`' touch targets, rail width, gutter
 and icon size; corner radii are a theme's shape choice, not a control size, so they're untouched).
+The two sizes below the default shrink icons, gaps and the rail's spare width only: a touch target
+never gets under 76 dp, as it has to be hit without looking.
 
 - `CarTheme()` always resets `LocalCarDimens` to `theme.dimens` (themes are data, swapped whole),
   and the dark-bar rail calls `CarTheme()` a second time for night colours. Scaling `theme.dimens`

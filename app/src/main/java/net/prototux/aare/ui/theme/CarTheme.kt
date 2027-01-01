@@ -45,14 +45,19 @@ val LocalCarDimens = staticCompositionLocalOf { CarDimens() }
 
 /**
  * [CarDimens] scaled by the control-size setting: touch targets, the rail and icons grow
- * together; corner radii stay a theme's own (a shape choice, not a control size).
+ * together; corner radii stay a theme's own (a shape choice, not a control size). Smaller than the
+ * default, only the icons, the gaps and the rail's spare width shrink: what is touched keeps
+ * [MIN_TOUCH], to be hit without looking while driving.
  */
 fun CarDimens.scaled(factor: Float): CarDimens = if (factor == 1f) this else copy(
-    touchTarget = touchTarget * factor,
-    railWidth = railWidth * factor,
+    touchTarget = (touchTarget * factor).coerceAtLeast(minOf(touchTarget, MIN_TOUCH)),
+    railWidth = (railWidth * factor).coerceAtLeast(minOf(railWidth, MIN_TOUCH)),
     gutter = gutter * factor,
     iconSize = iconSize * factor,
 )
+
+/** The smallest a control may get on the car screen, whatever the control size. */
+private val MIN_TOUCH = 76.dp
 
 /**
  * The control-size setting's current multiplier, ambient so it survives a nested [CarTheme]
