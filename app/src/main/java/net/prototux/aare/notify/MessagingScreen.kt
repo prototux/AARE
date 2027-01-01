@@ -210,13 +210,16 @@ private fun ConversationView(c: Conversation, driving: Boolean, voiceReply: Bool
 @Composable
 private fun ReplyView(c: Conversation, onSent: (Boolean) -> Unit, onCancel: () -> Unit) {
     var draft by remember(c.key) { mutableStateOf("") }
+    // As it is when it is sent: with another message meanwhile, the app has withdrawn the first one's reply.
+    val latest by rememberUpdatedState(c)
+    val sent by rememberUpdatedState(onSent)
     val sink = remember(c.key) {
         object : KeyboardSink {
             override fun type(text: String) { draft += text }
             override fun backspace() { draft = draft.dropLast(1) }
             override fun submit() {
                 if (draft.isBlank()) return
-                onSent(CarNotificationListener.instance?.reply(c, draft.trim()) == true)
+                sent(CarNotificationListener.instance?.reply(latest, draft.trim()) == true)
             }
             override fun hide() = onCancel()
         }
@@ -238,6 +241,7 @@ private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) 
     val context = LocalContext.current
     val sent by rememberUpdatedState(onSent)
     val cancelled by rememberUpdatedState(onCancel)
+    val latest by rememberUpdatedState(c)
     var step by remember(c.key) { mutableStateOf<VoiceReplyStep>(VoiceReplyStep.Listening()) }
     // Sent or cancelled: a late spoken answer or a second tap must not send again.
     var finished by remember(c.key) { mutableStateOf(false) }
@@ -247,7 +251,7 @@ private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) 
     fun send(text: String) {
         if (finished) return
         finished = true
-        sent(CarNotificationListener.instance?.reply(c, text) == true)
+        sent(CarNotificationListener.instance?.reply(latest, text) == true)
     }
 
     fun cancel() {
