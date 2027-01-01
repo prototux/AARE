@@ -382,16 +382,17 @@ internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val s
  * the phone status and weather go first, then Settings (the launcher has it), then Phone on 480 dp
  * screens (#269: it was cut off; calls still show their card, and the launcher and the steering
  * wheel's call button open it). Dropping items rather than shrinking them keeps every button a full
- * touch target.
+ * touch target. Those are [touchScale] times as many dp on a layout with a lower density
+ * (`carTouchScale`), so the taller screen it gives doesn't hold more of them.
  */
-internal fun sideRailFit(height: Dp) = SideRailFit(
+internal fun sideRailFit(height: Dp, touchScale: Float = 1f) = (height / touchScale).let { room -> SideRailFit(
     // A recent app only on tall screens: what an 800 dp screen leaves inside the padding.
-    recentSlots = if (height >= 768.dp) 1 else 0,
-    status = height >= 614.dp,
-    settings = height >= 560.dp,
+    recentSlots = if (room >= 768.dp) 1 else 0,
+    status = room >= 614.dp,
+    settings = room >= 560.dp,
     // Clock and bell 72, navigation, media and Phone 244, menu and mic 160.
-    phone = height >= 476.dp,
-)
+    phone = room >= 476.dp,
+) }
 
 @Composable
 private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
@@ -414,8 +415,9 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val recent = state.recentAppIds.filter { it !in fixed }.mapNotNull(state::app)
     // A bottom bar on a portrait screen is short of width (76 dp per button): fewer apps and no
     // weather there, the launcher has them all. Landscape bars keep everything.
-    val tightBar = horizontal && area.height > area.width && area.width < 800.dp
-    val tighterBar = tightBar && area.width < 640.dp
+    val touchScale = LocalCarTouchScale.current
+    val tightBar = horizontal && area.height > area.width && area.width / touchScale < 800.dp
+    val tighterBar = tightBar && area.width / touchScale < 640.dp
     // The compact rail setting: smaller icons and tighter gaps, so it shows the same things in less
     // room. The touch target never shrinks: 76 dp is the car-safety floor (glance and tap while
     // driving), so only what is drawn inside it, the gaps and the rail's margin around it get smaller.
@@ -489,7 +491,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
         }
     } else {
         // Made for two buttons at the end: each one more takes its room from the rest, one fewer leaves it.
-        val fit = sideRailFit(area.height - 32.dp - (touch + 8.dp) * (ends.size - 2))
+        val fit = sideRailFit(area.height - 32.dp - (touch + 8.dp) * (ends.size - 2), touchScale)
         Column(
             Modifier.fillMaxHeight().width(railSize).background(container).padding(vertical = outerPadding).rotaryArea(),
             horizontalAlignment = Alignment.CenterHorizontally,
