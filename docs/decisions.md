@@ -2045,13 +2045,21 @@ log sees.
 - **The rules, in order:** an adapter's quick first try is redialled at once and counts for
   nothing; a head unit that restarted its setup is redialled at once, twice per series, then falls
   through to the next rule; a car that isn't ready yet waits 10 s, then 20 s each time, up to the
-  budget; anything else ends the series, with the VPN text when a VPN was in the way and the raw
+  budget; a link that failed (below) waits 10 s, then 20 s; anything else ends the series, with the VPN text when a VPN was in the way and the raw
   reason otherwise. With a session already there, nothing is retried.
 - **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
   in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
   two redials are ruled out, and then even when the series ends; the session is looked at only by
   the rule that needs it. Both are passed as functions for that reason. A reconnect
   (`retryWhenNotReady = false`) keeps the two immediate redials and only loses the waits.
+- **A failed link is tried again too, twice:** nothing took the Bluetooth connection, the phone didn't
+  get onto the car's Wi-Fi, or the car's server took no connection. One such failure used to end the
+  automatic connection, e.g. with a car whose Wi-Fi comes up late. Only while the car is connected over
+  Bluetooth, out of the same count as the "not ready" waits (so the two never add up), and not in a
+  reconnect series, which has its own five attempts. A failed join only where Android can't have shown
+  its dialog (a companion access point, Shizuku, Android 9 and older): the driver may have declined it,
+  and would be asked again each time. Not with the phone's Wi-Fi off, unusable credentials or a VPN in
+  the way: waiting doesn't help there.
 - **Stays in the service:** the pre-checks, the one connector per series, the counters, the status
   and log lines, the wait itself and the look at the session after it, and the reconnect job with
   its own budget (`WirelessReconnect`).

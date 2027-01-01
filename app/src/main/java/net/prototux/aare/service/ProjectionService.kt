@@ -165,6 +165,8 @@ class ProjectionService : Service() {
     private var bluetoothDownAt: Long? = null
     /** The running wireless session's head unit address and handshake, until it is remembered at service discovery. */
     private var sessionHandshake: Pair<String, WirelessHandshake>? = null
+    /** Android may have shown its "connect to device" dialog in the current wireless attempt (set on the connect thread). */
+    @Volatile private var wifiDialog = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -314,6 +316,7 @@ class ProjectionService : Service() {
             var restartRedials = 0
             while (true) {
                 awake.acquire(CONNECTING_AWAKE_MS)
+                wifiDialog = false
                 try {
                     val transport = connector.connect(device)
                     startSession(transport, LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
@@ -322,9 +325,10 @@ class ProjectionService : Service() {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    val step = WirelessRetry.next(WirelessRetry.classify(e, changingWifi), retries, restartRedials, retryWhenNotReady,
+                    val step = WirelessRetry.next(WirelessRetry.classify(e, changingWifi, wifiDialog), retries, restartRedials, retryWhenNotReady,
                         hasSession = { session != null },
-                        budget = { wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) } })
+                        budget = { wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) } },
+                        carConnected = { carBluetoothConnected(address) })
                     when (step) {
                         // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
                         WirelessRetry.Step.RedialNow -> {
@@ -340,7 +344,7 @@ class ProjectionService : Service() {
                         }
                         is WirelessRetry.Step.RetryAfter -> {
                             retries++
-                            log("wireless: the car didn't start Android Auto yet; trying again in ${step.waitMs / 1000} s ($retries/${step.budget})")
+                            log("wireless: the car isn't ready yet; trying again in ${step.waitMs / 1000} s ($retries/${step.budget})")
                             delay(step.waitMs)
                             if (session == null) continue
                             return@launch
@@ -530,14 +534,15 @@ class ProjectionService : Service() {
     /**
      * Before the car's Wi-Fi request (on the connect thread): for a car associated as a companion
      * device, have the request approved without Android's dialog where that's possible. Null: Android
-     * decides as usual.
+     * decides as usual. Notes in [wifiDialog] whether Android may ask the driver.
      */
     private fun approveWifi(address: String, credentials: WifiCredentials): AutoCloseable? {
+        wifiDialog = true
         val associated = CarCompanion.addresses(this)
         if (associated.isEmpty()) return null
         return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, Privileged.now(this).wifiApproval)) {
-            WifiApproval.Way.COMPANION -> { log("wireless: the car's access point is an associated device: Android approves it by itself"); null }
-            WifiApproval.Way.SHIZUKU -> ShellWifi.approve(this, DiagAapLog)
+            WifiApproval.Way.COMPANION -> { log("wireless: the car's access point is an associated device: Android approves it by itself"); wifiDialog = false; null }
+            WifiApproval.Way.SHIZUKU -> ShellWifi.approve(this, DiagAapLog)?.also { wifiDialog = false }
             WifiApproval.Way.DIALOG -> null
         }
     }
@@ -1342,8 +1347,8 @@ internal const val REPLACE_AFTER_MS = 2_000L
 /**
  * Whether a failed wireless attempt was a car that isn't ready yet, which is retried: it hung up or
  * stayed silent while negotiating. For a `changingWifi` screen, also when nothing on it took the
- * Bluetooth connection: those screens are often still starting up then. Other cars give up on
- * that as before.
+ * Bluetooth connection: those screens are often still starting up then. For other cars that is a
+ * failed link, retried less often ([WirelessRetry.Failure.linkFailed]).
  */
 internal fun wirelessCarNotReady(e: Throwable, changingWifi: Boolean): Boolean =
     generateSequence(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating } ||
