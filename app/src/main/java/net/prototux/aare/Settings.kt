@@ -202,6 +202,21 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("calls_to_car", false)
         set(v) = prefs.edit { putBoolean("calls_to_car", v) }
 
+    /** Turn the phone's Bluetooth on when a car that takes calls connects (PhoneBluetoothPower). Off by default. */
+    var bluetoothOnInCar: Boolean
+        get() = prefs.getBoolean("bluetooth_on_in_car", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_on_in_car", v) }
+
+    /** Turn Bluetooth off again after the drive, if AARE turned it on. */
+    var bluetoothOffAfterCar: Boolean
+        get() = prefs.getBoolean("bluetooth_off_after_car", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_off_after_car", v) }
+
+    /** AARE turned Bluetooth on and nobody turned it off since: kept here so a crash doesn't lose it. Not a user setting. */
+    var bluetoothTurnedOn: Boolean
+        get() = prefs.getBoolean("bluetooth_turned_on", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_turned_on", v) }
+
     /** Where the car screen's bar goes: next to the driver ([RAIL_AUTO]), [RAIL_LEFT], [RAIL_RIGHT] or [RAIL_BOTTOM]. */
     var railPosition: String
         get() = prefs.getString("rail_position", null)
@@ -349,6 +364,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_map_big", false)
         set(v) = prefs.edit { putBoolean("dashboard_map_big", v) }
 
+    /** How the car's app list shows the apps, an id of `AppListStyle`: a grid, or a list with the app in the middle the biggest. */
+    var appListStyle: String
+        get() = prefs.getString("app_list_style", null) ?: "grid"
+        set(v) = prefs.edit { putString("app_list_style", v) }
+
+    /** The look of the app list when it's a list: an `AppListLook` ("arc,glow,bar"). */
+    var appListLook: String
+        get() = prefs.getString("app_list_look", null).orEmpty()
+        set(v) = prefs.edit { putString("app_list_look", v) }
+
     /**
      * On the automatic dashboard, the cards there is no room for take turns in its last place, with
      * a swipe (and by themselves, [dashboardRotateSeconds]). Off: only those that fit show, as before.
@@ -374,6 +399,22 @@ class Settings(context: Context) {
     var dashboardLayouts: String?
         get() = prefs.getString("dashboard_layouts", null)
         set(v) = prefs.edit { putString("dashboard_layouts", v) }
+
+    /**
+     * The layout switch shows a shelf of the layouts and tries each one on the dashboard (the default);
+     * false switches straight to the next one and names it for a moment.
+     */
+    var dashboardLayoutPreview: Boolean
+        get() = prefs.getBoolean("dashboard_layout_preview", true)
+        set(v) = prefs.edit { putBoolean("dashboard_layout_preview", v) }
+
+    /**
+     * Holding the knob on the dashboard is the layout switch (`DashboardKnobPress`). Off by default: a
+     * short press then acts as the knob is let go, and no longer as it goes down.
+     */
+    var dashboardLayoutHold: Boolean
+        get() = prefs.getBoolean("dashboard_layout_hold", false)
+        set(v) = prefs.edit { putBoolean("dashboard_layout_hold", v) }
 
     /**
      * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
@@ -793,6 +834,14 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("pause_for_car_mic", v) }
 
     /**
+     * A soft chime in the car when a car app (an assistant) starts and stops listening on the car's
+     * mic (`ListenTones`). Off by default: it uses the car's voice channel, and asks for the sound.
+     */
+    var listenChime: Boolean
+        get() = prefs.getBoolean("listen_chime", false)
+        set(v) = prefs.edit { putBoolean("listen_chime", v) }
+
+    /**
      * Pause the music while an app without a media browser plays (an app reading aloud, an
      * assistant answering), and play it again 2 s after it stops. Off by default.
      */
@@ -945,6 +994,11 @@ class Settings(context: Context) {
     var carKeyMap: Map<Int, String>
         get() = CarKeyMapCodec.decode(prefs.getStringSet("car_key_map", emptySet()).orEmpty())
         set(v) = prefs.edit { putStringSet("car_key_map", CarKeyMapCodec.encode(v)) }
+
+    /** The same for holding the key (`KeyHolds`): no entry, and holding it does what it did before. */
+    var carKeyHoldMap: Map<Int, String>
+        get() = CarKeyMapCodec.decode(prefs.getStringSet("car_key_hold_map", emptySet()).orEmpty())
+        set(v) = prefs.edit { putStringSet("car_key_hold_map", CarKeyMapCodec.encode(v)) }
 
     /** Stable random id sent to head units so they recognise this phone. */
     val instanceId: String

@@ -245,4 +245,19 @@ class KeyInjectorTest {
         injector.onKey(search, down = false, metaState = 0, carLongPress = false)
         assertEquals("a single up", 1, keys.count { !it.down })
     }
+
+    @Test
+    fun aKeyWithAHoldActionIsTimedHereWhateverItIs() {
+        val seen = ArrayList<CarKey>()
+        val timed = setOf(KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_DPAD_LEFT)
+        val injector = KeyInjector(500, clock, carLongPressOnly = setOf(KeyEvent.KEYCODE_HOME), timed = { it in timed }) { seen += it }
+        for (code in timed) {
+            injector.onKey(code, down = true, metaState = 0, carLongPress = false)
+            clock.advance(500)
+            assertEquals(code, seen.last().code)
+            assertTrue(seen.last().longPress)
+            injector.onKey(code, down = false, metaState = 0, carLongPress = false)
+        }
+        assertEquals(0, clock.tasks.size)
+    }
 }

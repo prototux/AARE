@@ -45,14 +45,20 @@ val LocalCarDimens = staticCompositionLocalOf { CarDimens() }
 
 /**
  * [CarDimens] scaled by the control-size setting: touch targets, the rail and icons grow
- * together; corner radii stay a theme's own (a shape choice, not a control size).
+ * together; corner radii stay a theme's own (a shape choice, not a control size). Smaller than the
+ * default, only the icons, the gaps and the rail's spare width shrink: what is touched keeps
+ * [MIN_TOUCH], to be hit without looking while driving. That's as large as [MIN_TOUCH] is at the
+ * car's own density: [touchScale] times as many dp on a dashboard layout drawn at a lower one.
  */
-fun CarDimens.scaled(factor: Float): CarDimens = if (factor == 1f) this else copy(
-    touchTarget = touchTarget * factor,
-    railWidth = railWidth * factor,
+fun CarDimens.scaled(factor: Float, touchScale: Float = 1f): CarDimens = if (factor == 1f && touchScale == 1f) this else copy(
+    touchTarget = (touchTarget * factor).coerceAtLeast(minOf(touchTarget, MIN_TOUCH) * touchScale),
+    railWidth = (railWidth * factor).coerceAtLeast(minOf(railWidth, MIN_TOUCH) * touchScale),
     gutter = gutter * factor,
     iconSize = iconSize * factor,
 )
+
+/** The smallest a control may get on the car screen, whatever the control size. */
+private val MIN_TOUCH = 76.dp
 
 /**
  * The control-size setting's current multiplier, ambient so it survives a nested [CarTheme]
@@ -60,8 +66,19 @@ fun CarDimens.scaled(factor: Float): CarDimens = if (factor == 1f) this else cop
  */
 val LocalCarControlScale = staticCompositionLocalOf { 1f }
 
+/** [carTouchScale] of the screen now, ambient like [LocalCarControlScale]. For a size in dp that is touched and isn't one of [CarDimens]. */
+val LocalCarTouchScale = staticCompositionLocalOf { 1f }
+
+/**
+ * How many of the dp drawn now make one at the car's own density, never under 1: a dashboard layout
+ * with a lower density shows more at once, but a finger on the screen is as wide as before.
+ */
+fun carTouchScale(carDpi: Int, drawnDpi: Int): Float = if (carDpi <= 0 || drawnDpi <= 0) 1f else (carDpi.toFloat() / drawnDpi).coerceAtLeast(1f)
+
 /** The car screen's text-size setting: a font-scale multiplier on top of the car type scale. */
 enum class CarTextSize(val id: String, @StringRes val labelRes: Int, val fontScale: Float) {
+    SMALLEST("smallest", R.string.setup_choice_size_smallest, 0.7f),
+    SMALLER("smaller", R.string.setup_choice_size_smaller, 0.85f),
     DEFAULT("default", R.string.setup_choice_size_default, 1f),
     LARGER("larger", R.string.setup_choice_size_larger, 1.15f),
     LARGEST("largest", R.string.setup_choice_size_largest, 1.3f);
@@ -73,6 +90,8 @@ enum class CarTextSize(val id: String, @StringRes val labelRes: Int, val fontSca
 
 /** The car screen's control-size setting: a multiplier on [CarDimens], independent of text size. */
 enum class CarControlSize(val id: String, @StringRes val labelRes: Int, val scale: Float) {
+    SMALLEST("smallest", R.string.setup_choice_size_smallest, 0.7f),
+    SMALLER("smaller", R.string.setup_choice_size_smaller, 0.85f),
     DEFAULT("default", R.string.setup_choice_size_default, 1f),
     LARGER("larger", R.string.setup_choice_size_larger, 1.15f),
     LARGEST("largest", R.string.setup_choice_size_largest, 1.3f);
@@ -184,7 +203,7 @@ fun CarTheme(night: Boolean, theme: CarThemeSpec = LocalCarTheme.current, conten
         CompositionLocalProvider(
             LocalCarTheme provides theme,
             LocalCarColors provides if (night) theme.nightColors else theme.dayColors,
-            LocalCarDimens provides theme.dimens.scaled(LocalCarControlScale.current),
+            LocalCarDimens provides theme.dimens.scaled(LocalCarControlScale.current, LocalCarTouchScale.current),
             content = content,
         )
     }

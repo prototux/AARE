@@ -183,15 +183,38 @@ screen: several layouts per car, to switch between.
   falls back to the automatic one rather than drawing cards too small to use. A malformed setting
   never throws: it reads as no layout.
 - Switching: once a car has a saved layout, Home pressed on the dashboard (the car's key, or a long
-  press on the rail's Apps/Home button or the Dock's) opens a picker: Automatic and the layouts
-  starred in the editor, or every saved one while none is starred. No rail button: the rail stays
-  as it is, and Home from an app still goes straight to the dashboard, so driving gains no step. A
-  wheel key can be set to *Next dashboard layout*, cycling the same choices. The Classic look has
-  no dashboard, so neither there.
+  press on the rail's Apps/Home button or the Dock's) is the layout switch: Automatic, always, and
+  the layouts starred in the editor, or every saved one while none is starred (the one shown now is
+  always in it). Home from an app still goes straight to the dashboard, so driving gains no step. A
+  wheel key can be set to *Next dashboard layout*, going through the same choices. The Classic look
+  has no dashboard, so neither there. With the switch on another button (a press or a hold), Home can
+  be set to *Home / Apps*, which goes between the dashboard and the app list.
+- **The switch is a shelf, not a picker over the dashboard**: a row of the layouts below the cards (a
+  column beside them on a very wide screen), and the dashboard itself, laid out smaller, shows the one
+  tried. Turning tries the next, a press (or a second tap) keeps it, Back, Home or a tap beside it
+  puts the old one back. With *Preview layouts when switching* off, the switch goes straight to the
+  next layout and names it for 3 s. A ringing call closes either: the knob is for answering it.
+- The smaller dashboard is real, not a drawing of it, as the map card is the navigation app's own
+  surface. The few apps restarted when their map changes size (`MAP_SIZED_ONCE`) aren't until the
+  shelf is closed (`resizeWaits`), and a layout with a density of its own is tried at the one in use.
+- Holding the knob on the dashboard can be the switch too (*Hold the knob to switch layouts*), off by
+  default: a short press then waits for the knob's release, and the card under it loses its own long
+  press. An action given to holding that button (*Car buttons*) wins.
+- Two ready-made layouts, *Commute* and *Music first*, are offered in the editors until added.
+  Rejected: adding them to every car, starred. Home would then open the switch for people who never
+  made a layout.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
   a media card too narrow for previous, play/pause and next shows play/pause alone, and one too low
   for its cover row (800x480 with three cards) drops that row, on either layout.
+- A layout can have a screen density of its own (100 to 320 dpi), for more or larger cards than the
+  car's density gives. It's in use while the layout shows, for the whole screen, car apps included;
+  a *vehicles.json* density wins. Without one the picture is the same to the pixel: the car's margins
+  are laid out in pixels, and the display's own density is left alone.
+- **A lower density doesn't shrink what is touched**: 76 dp at the car's own density stays the
+  smallest target (`carTouchScale`), so targets, and the rail if it would be narrower than one, get
+  more dp instead. Rejected: a narrower range of densities, which would also have cut the useful ones
+  on cars that report a high density.
 - **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
   version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
   read and write it; a change that older apps can't read gets a new version. A setting without a
@@ -251,7 +274,7 @@ only adds a fallback or only applies after a failure.
   the join is tried once more with them as sent.
 - First message after the RFCOMM connect: 12 s, 3.7 s on the first attempt with a wireless adapter
   (Bluetooth name containing "Intercooler" or "AndroidAuto-"), so it is redialled quickly: at once,
-  without the 10 s wait and without using up one of the two retries for a car that isn't ready.
+  without a wait and without using up one of the retries for a car that isn't ready.
 - RFCOMM frames over 1024 bytes are logged, not refused.
 - Bad endpoint: reported as WifiConnectionStatus(INVALID_HOST); port 0 is accepted below WPP 4.5 (it
   fails at the TCP connect), a port outside 0-65535 is refused. WifiConnectionStatus carries an
@@ -335,6 +358,15 @@ most of the keys it can replace.
   string set of "code\tvalue" entries, decoded defensively (a malformed entry is dropped, not a
   crash) since it's as easy for a future version to add a new field here as for a hand-edited
   preferences file to break one.
+- A button can have a second action for holding it (`carKeyHoldMap`, `KeyHolds`), as few cars have
+  buttons to spare. Opt in, button by button: only one that has it waits for its release before a
+  short press acts, so the others feel as before. At "Default" a hold does what it always did
+  (Home's leaves AARE).
+- Such a button is timed by AARE even where it otherwise isn't (Home and the arrows, see
+  `KeyInjector`): the user asked for it, and a Bluetooth knob or some cars never flag a long press.
+- It wins on every screen, over what holding the knob does on the item under it (an app on the rail
+  opens beside the current one): the same gesture doing different things would be worse while
+  driving. A finger held on the item still does it.
 
 ## Duck the music under AARE's own speech, don't pause it
 
@@ -458,6 +490,8 @@ runs the commands as the shell. See `setup/ShizukuSetup.kt`.
 Two independent settings scale the car screen: text size (a font-scale multiplier on
 `LocalDensity`) and control size (a multiplier on `CarDimens`' touch targets, rail width, gutter
 and icon size; corner radii are a theme's shape choice, not a control size, so they're untouched).
+The two sizes below the default shrink icons, gaps and the rail's spare width only: a touch target
+never gets under 76 dp, as it has to be hit without looking.
 
 - `CarTheme()` always resets `LocalCarDimens` to `theme.dimens` (themes are data, swapped whole),
   and the dark-bar rail calls `CarTheme()` a second time for night colours. Scaling `theme.dimens`
@@ -949,6 +983,20 @@ setPin when AARE's own setPin was refused. The helper can do nothing else.
   not aborted) and is the fallback for every failure.
 - On Android 10 and 11 the option does nothing (AARE uses Shizuku only on 12+), and the log says
   that is why.
+
+## Bluetooth on for the drive, opt-in (PR #292)
+
+Calls go to the car over Bluetooth hands-free, so with the phone's Bluetooth off they stay on the
+phone, and nothing says why. *Bluetooth on when connected* turns it on through Shizuku or root, or
+shows a notification with Android's own question.
+
+- Off by default: many keep Bluetooth off on purpose, and every car that takes calls would do it.
+- Once, when the car connects. Turned off during the drive, it was the user: only the notification.
+  Airplane mode counts as the user's choice too.
+- *Off when disconnected* only undoes AARE's own change. That AARE turned it on is saved
+  (`bluetooth_turned_on`), so after a crash the end of the next drive still turns it off; not
+  AARE's next start, which can be a reconnect in the middle of the drive. Never during a call.
+- The helper is not shared with the one that answers the car's pairing: it ends after its one command.
 
 ## Video: no more frames than the head unit offered to take (2027-01)
 
@@ -1761,9 +1809,10 @@ unused. AARE calls the new ones on a helper of their own (`AppLauncher.command`,
 bound, called, released, one at a time, never a helper that hosts a display.
 
 - **The assistant from the background.** `showVoiceSession(pkg)` accepts an installed package with a
-  voice command activity. If it is the active voice interaction service's package, it runs
+  voice command or an assist activity (ChatGPT has only the latter). If it is the active voice interaction service's package, it runs
   `cmd voiceinteraction show` (its session, as the assistant gesture shows it); otherwise, or when
-  that fails, `am start -a android.intent.action.VOICE_COMMAND -p <pkg> -f 0x10000000`. Run by the
+  that fails, `am start -a android.intent.action.VOICE_COMMAND -p <pkg> -f 0x10000000 --display 0`
+  (or `ASSIST`). Without the display Android opens it where the last touch was, over the map. Run by the
   shell or root, both open while AARE is in the background, where AARE's own start is dropped. The
   voice button uses it for an assistant opened on the phone when the launcher's gate allows; else
   AARE opens it itself as before, and the car screen says to open AARE once on the phone when AARE
@@ -2106,15 +2155,23 @@ log sees.
 
 - **The rules, in order:** an adapter's quick first try is redialled at once and counts for
   nothing; a head unit that restarted its setup is redialled at once, twice per series, then falls
-  through to the next rule; a car that isn't ready yet waits 10 s, then 20 s each time, up to the
-  budget; a link that failed (below) waits 10 s, then 20 s; anything else ends the series, with the VPN text when a VPN was in the way and the raw
+  through to the next rule; a car that isn't ready yet waits 3 s, 7 s, then 20 s each time, up to the
+  budget; a link that failed (below) waits 3, 7 and 20 s; anything else ends the series, with the VPN text when a VPN was in the way and the raw
   reason otherwise. With a session already there, nothing is retried.
 - **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
   in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
   two redials are ruled out, and then even when the series ends; the session is looked at only by
   the rule that needs it. Both are passed as functions for that reason. A reconnect
   (`retryWhenNotReady = false`) keeps the two immediate redials and only loses the waits.
-- **A failed link is tried again too, twice:** nothing took the Bluetooth connection, the phone didn't
+- **The first wait is short.** In two days of a Ford F-150 Lightning's connection log (SYNC 4, 16 starts) five hung up
+  Bluetooth once, 3 to 11 s after it came up, and took the next try each time; that came after a fixed 10 s. There is
+  one more try now, after 3 s. The two from before follow 10 and 30 s on, so a car that needs that long (the Mach-E, #74) sees
+  them as it did.
+- **A join that failed says more in the log.** Android gives no reason, but the time tells: a network that wasn't found is
+  given up on after the whole 40 s, one that turned the phone away mostly after 3 to 11.
+- **Rejected: always waiting only 3 s in a reconnect series** once the car's server has refused. It would spend the five
+  attempts in a fraction of the time, and lose a car that takes longer to come back.
+- **A failed link is tried again too, three times:** nothing took the Bluetooth connection, the phone didn't
   get onto the car's Wi-Fi, or the car's server took no connection. One such failure used to end the
   automatic connection, e.g. with a car whose Wi-Fi comes up late. Only while the car is connected over
   Bluetooth, out of the same count as the "not ready" waits (so the two never add up), and not in a
@@ -2348,3 +2405,96 @@ spared: while the car gets sound, AARE plays near-silence of its own (`UnlockFre
   on the car's screen plays as AARE. The near-silence is below the level that opens or holds a stream.
 - Rejected: asking users to exempt AARE from battery optimisation. The pauses came with AARE's battery
   use set to Unrestricted too.
+
+## Music that starts again too soon on a Ford
+
+A Ford F-150 Lightning (SYNC 4, wireless) took some music streams at a sixth of their speed: 3.9 messages acked a second where 23.4
+were due, to the end of the stream, 97 s in one case. Next to nothing is heard then, while the phone sees a stream that runs. In one
+drive's log the four slow streams were the ones that began 0.2 to 2.4 s after the last one had ended; from 5.7 s on all were fine. Two things
+follow, for its rule in vehicles.json (`musicRestSeconds`): the stream stays open through 30 s of silence, not 3, so an ordinary pause opens
+no new one; and a new one waits until 6 s after the last. Prompts never wait: a voice that comes late is of no use, and no slow one was seen.
+
+- **Only with the rule.** Every other car gets its streams as before. `SlowTake` notices a car that does the same without one (two windows
+  of 3 s in a row with some messages acked, but less than half of those due; a stalled Wi-Fi link acks none for a while, then all at once)
+  and writes a line to the connection log, which is what a new rule needs.
+- Rejected: closing such a stream by itself and opening a new one after the rest. A slow Wi-Fi link can look the same, and its music would
+  stop for 6 s at a time.
+- The simulator does the same with `--slow-restart 3000`, and prints how much of the music a driver would hear.
+
+## Video and sound wait for a link that stands still
+
+The car's acks bound what is on its way, but not every car's do: a Ford SYNC 4 allows 4096 pictures without one, and some cars
+are never waited for. When the cable or the Wi-Fi stood still for a moment, everything made meanwhile piled up in front of it and
+went through late, before the next touch could be seen.
+
+- **What is handed to the link and not written yet counts too:** four pictures, then eight more wait as before, then the backlog is dropped
+  and a whole picture comes first. Sound has forty chunks, over a second and a half.
+- **A link that keeps up never gets there:** a write takes a few ms, and over Wi-Fi the socket's own buffer (512 kB) comes first. A car with
+  a window of four pictures or less, or 36 chunks of sound or less, had the tighter bound already.
+- **It can't stop for good:** the count goes down with every write, whatever the car answers, and each write sends what waits. A write
+  that never ends is a dead link, which the pings and the transport notice; the next session has its own channels.
+- **Nothing slow on the thread that reads from the car:** the encoder is asked for a whole picture outside of the channel's lock, and the
+  phone's position is set on a thread of its own. The car's pings waited for both. A session that fails notes when the car last pinged
+  and how long the longest answer took.
+
+## The bitrate after a jam
+
+The first seconds after a start can jam the link while the head unit is still busy with its own. On one drive the bitrate went from 8 to
+2 Mb/s in six seconds, and at 10 % more every 10 s the picture was coarse for 207 s. The first step up is still a small one, the next is
+25 % and those after it 50 %: 50 s from the bottom to the top (`BitrateController`). A jam on the way up means that the link carries no
+more: the steps stay small from there on, as before, until the full bitrate has gone through once. Stepping down is unchanged, and the
+start's bitrate stays the ceiling.
+
+## Music comes back by itself after a call
+
+On a call Android takes the sound from the player first: YouTube Music paused itself, and the car said LOSS_TRANSIENT 0.6 to 1.1 s
+later. AARE then sent it a pause of its own. A player that Android paused plays on when it gets the sound back; one that was told to
+pause doesn't, so the music stayed silent after a call until the driver pressed play. Tried on a Pixel with the sound taken for 4 s:
+without the pause YouTube Music plays again within 0.1 s, also when it is taken again 0.4 s later (a redial); with it, never.
+
+- **A player that is paused already when the car takes the sound for a moment is left alone** (`CarSession.pausesOnCarLoss`), also
+  when the car keeps only navigation voice.
+- **One rule plays it again, never two.** Music AARE paused plays on with the car's gain, or after the call (`pausedByCar`,
+  `pausedForCall`); music it left alone is neither, so only its own app does it.
+- **Two pauses stay:** when the car takes the sound for good (the radio), and when the drive ends during the call, or the music would
+  start on the phone's speaker.
+
+## Helpers end with their last user
+
+A helper process of Shizuku's was found on a phone two days after AARE had started it, with that day's code: the sound helper was only
+unbound, never removed, and Shizuku ends such a one only while AARE is bound to it. Each update of AARE went on talking to the old one.
+
+- **Every helper is removed when it is let go** (`ShizukuHelper`). The sound's stays five seconds longer (`HelperLease.lingerMs`), for the
+  capture that fails over and the car that comes right back. The first one of a new AARE ends what an older one left (`endLeftOver`).
+- **Each binding has a tag of its own.** That was why the helper used to be left running: Shizuku's client keeps one connection per tag
+  until the process is gone, and a bind right after a removal joined the connection of the one on its way out and never heard from the new one.
+  The keys of launched apps still name their helpers' processes and order their calls.
+- **Who comes later owns it.** A session can end after the next one has begun, and then took the next one's sound stream with it
+  (`StreamOwners`), turned the phone's volume back up (`PhoneMute.mutedBy`) or missed that its Wi-Fi was already gone (`HeadUnitNetwork.Loss`).
+- Not verified here on a phone; the contributor ran it with a Pixel and Shizuku.
+
+## App list as a list, with looks (opt in)
+
+The app list can be a list instead of the grid (*Car screen > App list*), for cars driven with a
+knob: one app at a time is the chosen one, in a known place or with a mark that can't be missed, as
+in those cars' own menus. The grid stays the default and is drawn as before.
+
+- A look is three choices, *Position*, *Background* and *Selected app*, plus a color for the
+  background and one for the selected app (the accent color unless set). The ready-made looks are
+  combinations of them, so there is nothing a ready-made look can do that a custom one can't.
+- The looks borrow how car menus are *arranged*, not their icons, names or pictures: everything is
+  drawn in code, with the theme's and the accents' colors. None is named after a car brand.
+- One setting holds the look (`app_list_look`, "arc,glow,bar" or "arc,glow,bar,blue,red"), read part
+  by part: an id this version doesn't know falls back to the plain one's, so a newer version's
+  backup doesn't break the list.
+- Three ways to move: the list under a mark that stays (`AppWheel`), the mark over a list that stays
+  while the apps fit (`AppMenu`), and a ring that turns so that the chosen app is the one in front
+  (`AppOrbit`, nine apps on it at most, the rest waiting behind).
+- The lists go round for every knob. Elsewhere a knob that only turns walks on past an area's end, as
+  it has no other way out; here the list then ends in a *Back* entry, one turn back from the first
+  app, which goes to the dashboard. A knob known to tilt, touch and a D-pad don't get it.
+- The lists aren't lazy: every app exists, so the knob goes round from the last to the first as on
+  other screens (`rotaryWrap`), and there are only a few dozen apps. On the dials only the drawing
+  follows the curve; the rows stay one under the other, or a tilt would go to the wrong one.
+- Opened by touch, the knob's first detent only takes the focus, on the first app, as on AARE's
+  other screens: focus can't be taken while the screen is in touch mode.

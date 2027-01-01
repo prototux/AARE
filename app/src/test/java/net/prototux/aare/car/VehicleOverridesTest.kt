@@ -270,6 +270,15 @@ class VehicleOverridesTest {
     }
 
     /** Only optIn rules wait for the setting; a user file's optIn means nothing. */
+    @Test fun musicRestIsParsedAndShippedForFord() {
+        assertEquals(4, VehicleOverrides.parse("""{"rules":[{"match":{"make":"Ford"},"apply":{"musicRestSeconds":4}}]}""").single().override.musicRestSeconds)
+        fun rest(make: String, headUnitMake: String) =
+            shipped(hu(make = make, headUnitMake = headUnitMake))?.musicRestSeconds
+        assertEquals(6, rest("Ford", "Ford"))
+        assertEquals(null, rest("Mazda", "Mazda"))
+        assertEquals("a Ford with another maker's radio", null, rest("Ford", "Pioneer"))
+    }
+
     @Test fun optInIsParsed() {
         val rules = VehicleOverrides.parse("""{"rules":[{"optIn":true,"match":{"make":"Ford"},"apply":{"dpi":1}},{"match":{"make":"Ford"},"apply":{"dpi":2}}]}""")
         assertEquals(listOf(true, false), rules.map { it.optIn })
@@ -374,6 +383,13 @@ class VehicleOverridesTest {
         assertEquals("unset: AARE's default", null, VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{}}]}""").single().override.limitFrameRate)
         assertEquals("a user rule's value wins", true, VehicleOverride(limitFrameRate = true).over(rule).limitFrameRate)
         assertEquals(false, VehicleOverride().over(rule).limitFrameRate)
+    }
+
+    @Test fun touchOnVisibleAreaOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{"touchOnVisibleArea":true}}]}""").single().override
+        assertEquals(true, rule.touchOnVisibleArea)
+        assertEquals(true, VehicleOverride().over(rule).touchOnVisibleArea)
+        assertEquals(null, VehicleOverride().touchOnVisibleArea)
     }
 
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {

@@ -98,7 +98,6 @@ internal fun DockShell(
                     if (state.driverOnRight) Dock(state, actions)
                 }
             }
-            OverMap { DashLayoutPicker(state, actions) }
             overlay(Modifier.align(Alignment.BottomCenter))
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
@@ -124,8 +123,8 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     val homeButton: @Composable () -> Unit = {
         val home = state.screen == CarScreen.Launcher
         Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
-            // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
-            .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null) {
+            // A long press: the layout switch (see DashLayoutSwitch), once there's a saved layout.
+            .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.layoutSwitchPressed(actions) }) else null) {
                 if (home) actions.goHome() else actions.openLauncher()
             }, contentAlignment = Alignment.Center) {
             Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home),
@@ -171,13 +170,17 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     }
 }
 
-/** The home screen: app icons in pages of two rows (more on portrait screens), with page dots. */
+/** The home screen: app icons in pages of two rows (more on portrait screens), with page dots; or the list ([AppListStyle]). */
 @Composable
 private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = true) {
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(
         Modifier.fillMaxSize().carBackdrop().background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerLowest, scheme.background))),
     ) {
+        if (state.appListStyle == AppListStyle.LIST) {
+            AppListBackdrop(state, Modifier.fillMaxSize()) { AppList(state.launcherApps, state.appListLook, actions::openApp, it, onBack = actions::goHome) }
+            return@BoxWithConstraints
+        }
         val columns = maxOf(3, (maxWidth / 150.dp).toInt())
         // Two rows in landscape; a portrait screen has room for more.
         val rows = if (maxHeight > maxWidth) (maxHeight / 170.dp).toInt().coerceIn(2, 5) else 2

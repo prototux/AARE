@@ -39,7 +39,7 @@ internal class BluetoothAutoPair(context: Context, private val carAddress: Strin
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "aare-autopair").apply { isDaemon = true } }
     /** Removed when this pairing ends; its death ends the pairing like any other failure. */
     private val binding = HelperBinding(
-        ShizukuHelper(ShizukuHelper.args(context, ShellBluetoothService::class.java, "bluetooth"), IShellBluetooth.Stub::asInterface, remove = true),
+        ShizukuHelper(ShizukuHelper.args(context, ShellBluetoothService::class.java, "bluetooth"), IShellBluetooth.Stub::asInterface),
     ) { stop("the Shizuku Bluetooth helper stopped") }
     private var receiver: BroadcastReceiver? = null
     @Volatile private var stopped = false

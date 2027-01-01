@@ -153,6 +153,7 @@ import net.prototux.aare.root.Root
 import net.prototux.aare.audio.CarMicForApps
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.CarKeyAction
+import net.prototux.aare.car.KeyHolds
 import net.prototux.aare.car.carKeyLabelRes
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
@@ -665,6 +666,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var resume by remember { mutableStateOf(settings.resumeMedia) }
     var pauseWhileRecording by remember { mutableStateOf(settings.pauseWhileRecording) }
     var pauseForCarMic by remember { mutableStateOf(settings.pauseForCarMic) }
+    var listenChime by remember { mutableStateOf(settings.listenChime) }
     var pauseWhileAppTalks by remember { mutableStateOf(settings.pauseWhileAppTalks) }
     var callsOnSpeaker by remember { mutableStateOf(settings.callsOnPhoneSpeaker) }
     var resumeAfterCall by remember { mutableStateOf(settings.resumeAfterCall) }
@@ -703,6 +705,9 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             Toggle(stringResource(R.string.setup_toggle_pause_for_car_mic_title), stringResource(R.string.setup_toggle_pause_for_car_mic_subtitle), pauseForCarMic) {
                 pauseForCarMic = it; settings.pauseForCarMic = it
             }
+            Toggle(stringResource(R.string.setup_toggle_listen_chime_title), stringResource(R.string.setup_toggle_listen_chime_subtitle), listenChime) {
+                listenChime = it; settings.listenChime = it
+            }
             Toggle(stringResource(R.string.setup_toggle_pause_while_app_talks_title), stringResource(R.string.setup_toggle_pause_while_app_talks_subtitle), pauseWhileAppTalks) {
                 pauseWhileAppTalks = it; settings.pauseWhileAppTalks = it
             }
@@ -717,6 +722,16 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
                 Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
                     callsToCar = it; settings.callsToCar = it
+                }
+            }
+            var bluetoothOn by remember { mutableStateOf(settings.bluetoothOnInCar) }
+            Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
+                bluetoothOn = it; settings.bluetoothOnInCar = it
+            }
+            if (bluetoothOn) {
+                var bluetoothOff by remember { mutableStateOf(settings.bluetoothOffAfterCar) }
+                Toggle(stringResource(R.string.setup_toggle_bluetooth_off_title), stringResource(R.string.setup_toggle_bluetooth_off_subtitle), bluetoothOff) {
+                    bluetoothOff = it; settings.bluetoothOffAfterCar = it
                 }
             }
             Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
@@ -1143,6 +1158,10 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
     var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
+    var appList by remember { mutableStateOf(settings.appListStyle) }
+    var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.appListLook)) }
+    var layoutPreview by remember { mutableStateOf(settings.dashboardLayoutPreview) }
+    var layoutHold by remember { mutableStateOf(settings.dashboardLayoutHold) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
@@ -1189,6 +1208,18 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
                 rail = it; settings.railPosition = it
             }
             Spacer(Modifier.height(12.dp))
+            Choices(stringResource(R.string.app_list_style_title), listOf(net.prototux.aare.ui.car.AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), net.prototux.aare.ui.car.AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
+                appList = it; settings.appListStyle = it
+            }
+            Text(stringResource(R.string.app_list_style_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (appList == net.prototux.aare.ui.car.AppListStyle.LIST.id) {
+                Spacer(Modifier.height(12.dp))
+                net.prototux.aare.ui.car.AppListLookChoices(appLook, parts = true, { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) }) {
+                    appLook = it; settings.appListLook = it.id
+                }
+                Text(stringResource(R.string.app_list_look_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(12.dp))
             Choices(stringResource(R.string.setup_choice_status_items), listOf(Settings.CHROME_AUTO to stringResource(R.string.setup_choice_status_items_auto), Settings.CHROME_SHOW to stringResource(R.string.setup_choice_status_items_show), Settings.CHROME_HIDE to stringResource(R.string.setup_choice_status_items_hide)), chrome) {
                 chrome = it; settings.carChrome = it
             }
@@ -1202,6 +1233,8 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             RailWidgetsEditor(railWidgets, 48.dp) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
             Spacer(Modifier.height(12.dp))
             val sizeOptions = listOf(
+                CarTextSize.SMALLEST.id to stringResource(R.string.setup_choice_size_smallest),
+                CarTextSize.SMALLER.id to stringResource(R.string.setup_choice_size_smaller),
                 CarTextSize.DEFAULT.id to stringResource(R.string.setup_choice_size_default),
                 CarTextSize.LARGER.id to stringResource(R.string.setup_choice_size_larger),
                 CarTextSize.LARGEST.id to stringResource(R.string.setup_choice_size_largest),
@@ -1230,6 +1263,14 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
+            // How the car switches between saved layouts (see DashLayoutSwitch).
+            Toggle(stringResource(R.string.dash_layout_preview_title), stringResource(R.string.dash_layout_preview_subtitle), layoutPreview) {
+                layoutPreview = it; settings.dashboardLayoutPreview = it
+            }
+            Toggle(stringResource(R.string.dash_layout_hold_title), stringResource(R.string.dash_layout_hold_subtitle), layoutHold) {
+                layoutHold = it; settings.dashboardLayoutHold = it
+            }
+            Spacer(Modifier.height(8.dp))
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {
@@ -1355,17 +1396,25 @@ internal const val SHIZUKU_REQUEST = 42
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Select(title: String?, options: List<Pair<String, String>>, selected: String, swatch: (String) -> List<Color> = { emptyList() }, onSelect: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
     if (title != null) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(6.dp))
     }
+    SelectField(null, options, selected, swatch, onSelect)
+}
+
+/** The drop-down of a [Select], with a small [label] on its border when it's one of several under a title. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectField(label: String?, options: List<Pair<String, String>>, selected: String, swatch: (String) -> List<Color> = { emptyList() }, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
             value = options.firstOrNull { it.first == selected }?.second.orEmpty(),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
+            label = label?.let { { Text(it) } },
             leadingIcon = swatch(selected).takeIf { it.isNotEmpty() }?.let { { Swatch(it, 20.dp) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
@@ -2568,12 +2617,16 @@ private fun BleKnobCard(settings: Settings) {
 private fun CarButtonsCard(settings: Settings) {
     val seen = remember { settings.carKeysSeen }
     var map by remember { mutableStateOf(settings.carKeyMap) }
+    var holds by remember { mutableStateOf(settings.carKeyHoldMap) }
     val options = listOf(CAR_BUTTON_DEFAULT to stringResource(R.string.setup_car_button_default)) +
         CarKeyAction.entries.map { it.id to stringResource(it.labelRes) }
     Section(stringResource(R.string.setup_section_car_buttons)) {
         Text(stringResource(R.string.setup_car_buttons_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (seen.isEmpty()) {
             Text(stringResource(R.string.setup_car_buttons_empty), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+        } else {
+            Text(stringResource(R.string.setup_car_buttons_hold_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp))
         }
         val ctx = LocalContext.current
         // A readable name for each key ("Back", "Button 1"), the stored one ("KEYCODE_…") for the rest.
@@ -2585,12 +2638,20 @@ private fun CarButtonsCard(settings: Settings) {
                 else -> ctx.getString(res)
             }
         }
-        // Eleven actions don't fit a row of Choices: a drop-down each.
+        // That many actions don't fit a row of Choices: drop-downs, one for pressing and one for holding.
         labelled.sortedBy { (_, label) -> label }.forEach { (code, label) ->
-            Spacer(Modifier.height(12.dp))
-            Select(label, options, map[code] ?: CAR_BUTTON_DEFAULT) { choice ->
+            Spacer(Modifier.height(16.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            SelectField(stringResource(R.string.setup_car_button_press), options, map[code] ?: CAR_BUTTON_DEFAULT) { choice ->
                 map = if (choice == CAR_BUTTON_DEFAULT) map - code else map + (code to choice)
                 settings.carKeyMap = map
+            }
+            if (KeyHolds.canHold(code)) {
+                Spacer(Modifier.height(4.dp))
+                SelectField(stringResource(R.string.setup_car_button_hold), options, holds[code] ?: CAR_BUTTON_DEFAULT) { choice ->
+                    holds = if (choice == CAR_BUTTON_DEFAULT) holds - code else holds + (code to choice)
+                    settings.carKeyHoldMap = holds
+                }
             }
         }
     }

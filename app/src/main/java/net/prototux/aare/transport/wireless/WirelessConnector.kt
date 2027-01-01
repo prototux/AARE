@@ -226,7 +226,9 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 val t = WirelessTransport(SocketTransport(tcpSocket, name), ::abort)
                 transport = t
                 // A dead Wi-Fi link otherwise only shows up as a TCP timeout much later.
-                net.onLost = { t.close() }
+                net.loss.then { t.close() }
+                // Gone before the session could begin: a failed link like any other, and tried again like one.
+                if (net.loss.happened) throw WirelessException("lost the head unit's network", serverUnreachable = true)
                 if (aborted.get()) throw WirelessException("cancelled")
                 log.i("wireless: connected, $name")
                 return t

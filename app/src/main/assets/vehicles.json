@@ -125,6 +125,11 @@
       "apply": { "mediaOnGainTransient": true }
     },
     {
+      "_comment": "Plays a sixth of a music stream that starts within about 3 s of the last one's end (F-150 Lightning, SYNC 4).",
+      "match": { "make": "Ford", "headUnitMake": "Ford" },
+      "apply": { "musicRestSeconds": 6 }
+    },
+    {
       "_comment": "Refuses the music's request once right after the phone's mic closed (voice typing): ask again.",
       "match": { "make": "Mazda", "headUnitMake": "Panasonic", "headUnitModel": "CMU3A" },
       "apply": { "askAgainWhenRefused": true }

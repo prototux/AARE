@@ -1168,10 +1168,10 @@ class ProjectionService : Service() {
         private const val USB_RETRIES = 5
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
         private const val USB_RETRY_RESET_MS = 60_000L
-        /** Wireless attempts after a car that wasn't ready yet, waiting this much longer each time. */
-        internal const val WIRELESS_RETRIES = 2
+        /** Wireless attempts after a car that wasn't ready yet, each after its wait ([WirelessRetry.WAITS_MS]). */
+        internal const val WIRELESS_RETRIES = 3
         /** The same for a `changingWifi` screen that stays connected over Bluetooth: about three minutes in all. */
-        internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
+        internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 10
         /** How long one wireless try, with the wait before or after it, may keep the phone awake: longer than the slowest one. */
         internal const val CONNECTING_AWAKE_MS = 5 * 60_000L
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */

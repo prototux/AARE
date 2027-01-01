@@ -43,6 +43,8 @@ object SettingsBackup {
         "calls_on_phone_speaker" to Type.BOOLEAN,
         "resume_after_call" to Type.BOOLEAN,
         "calls_to_car" to Type.BOOLEAN,
+        "bluetooth_on_in_car" to Type.BOOLEAN,
+        "bluetooth_off_after_car" to Type.BOOLEAN,
         "rail_position" to Type.STRING,
         "rail_right" to Type.BOOLEAN, // before rail_position; Settings still reads it when that's unset
         "style_theme" to Type.STRING,
@@ -58,6 +60,8 @@ object SettingsBackup {
         "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
+        "dashboard_layout_preview" to Type.BOOLEAN, // the layout switch previews each layout
+        "dashboard_layout_hold" to Type.BOOLEAN, // holding the knob on the dashboard switches layouts
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_take_turns" to Type.BOOLEAN,
         "dashboard_rotate_seconds" to Type.INT,
@@ -92,6 +96,7 @@ object SettingsBackup {
         "resume_media" to Type.BOOLEAN,
         "pause_while_recording" to Type.BOOLEAN,
         "pause_for_car_mic" to Type.BOOLEAN,
+        "listen_chime" to Type.BOOLEAN,
         "pause_while_app_talks" to Type.BOOLEAN,
         "message_banners" to Type.BOOLEAN,
         "group_messages" to Type.BOOLEAN,
@@ -104,6 +109,8 @@ object SettingsBackup {
         "last_nav" to Type.STRING,
         "last_media" to Type.STRING,
         "app_order" to Type.STRING,
+        "app_list_style" to Type.STRING,
+        "app_list_look" to Type.STRING,
         "hidden_apps" to Type.STRING_SET,
         "rail_apps" to Type.STRING,
         "compact_rail" to Type.BOOLEAN,
@@ -117,6 +124,7 @@ object SettingsBackup {
         "dashboard_map_big" to Type.BOOLEAN,
         "calendar_agenda_count" to Type.INT,
         "car_key_map" to Type.STRING_SET,
+        "car_key_hold_map" to Type.STRING_SET,
         "rail_spacing" to Type.INT,
         "map_card_bottom_inset" to Type.INT,
         "builtin_car_fixes" to Type.BOOLEAN,
@@ -186,6 +194,7 @@ object SettingsBackup {
         "car_keys_seen", // the keys this phone's cars sent
         "wireless_handshakes", // what worked with each car's adapter, by Bluetooth address
         "car_audio_full_volume_left", // recovery state for an interrupted capture
+        "bluetooth_turned_on", // whose Bluetooth it is, for the end of the drive
         "obd_adapter_address", // a Bluetooth device paired with this phone
         "ble_knob_address", "ble_knob_name", "ble_knob_tilts", // the same
         "obd_simulated", // debug builds only

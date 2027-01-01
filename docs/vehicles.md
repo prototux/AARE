@@ -87,6 +87,7 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `singleChannelCapture` | true/false | Navigation voice goes with the music on the media channel; the guidance channel stays unused. |
 | `forceElectric` | true/false | Tell apps the car is electric when it reports no fuel type or an unknown one. |
 | `wifiMediaStartSilence`, `wifiGuidanceStartSilence` | number | Silent audio messages sent ahead of a music / navigation voice stream, over Wi-Fi (default: 4 and 4; 0 for music from protocol 5.0 on). Over USB none are sent. For music the silence takes the place of the oldest sound waiting, so it doesn't put the music further behind the video. |
+| `musicRestSeconds` | number | Seconds this car needs between the end of a music stream and the start of the next (default: 0). Sound that comes sooner is heard only once they are over, and the stream stays open through a pause of up to 30 s, so that most pauses need no new one. For a car that plays almost nothing of a stream started too soon ("the car takes the sound far too slowly" in the connection log). |
 | `mediaOnGainTransient` | true/false | Music keeps playing when the car grants GAIN_TRANSIENT to a navigation prompt (default: false, only navigation voice does then). Granted to the music's own request, or sent by the car on its own, GAIN_TRANSIENT always lets music play. |
 | `pauseOnGuidanceOnly` | true/false | The car saying on its own that only navigation voice may play pauses the phone's music, which plays again on the car's next gain, on its own or answering a request (default: true). |
 | `askAgainWhenRefused` | true/false | A plain LOSS answering the music's own request, while it's still wanted, is a refusal for now: AARE asks again 2 s later, at most 3 times per request (default: false, the LOSS ends the asking). For head units that refuse once right after the phone's microphone closed (voice typing). |
@@ -101,6 +102,7 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `askAfterCallDelayMs` | ms | After a call on the phone, how long the car gets to hand the music's sound back by itself before AARE asks for it (default: 0, ask at once). For a car that answers an ask right after the call with LOSS and then never hands it back. The car handing the sound back or taking it meanwhile cancels the ask. |
 | `videoHeadersOnce` | true/false | Send the video's SPS/PPS only in the codec config, not again before every key frame (default: false). Try it on a car that plays the sound and acks every frame but shows no picture. |
 | `limitFrameRate` | true/false | Send no more video frames a second than the head unit's configuration says, 30 or 60 (default: true, Android 10+). With `false` the car gets a frame each time the phone's screen refreshes, up to 120 a second. |
+| `touchOnVisibleArea` | true/false | The head unit declares a touch panel as large as the video frame, but reports pixels of the visible area inside its margins (default: false). Try it on a wide screen with margins where taps land too high, by more towards the bottom. |
 | `startVideoOnFocus` | true/false | Send the video's START only once the car gives the projection focus, not as soon as it sends its video Config (default: false). If the car never answers the focus request, even asked again, the video starts anyway after the last retry, and starts afresh if the car's focus comes later. Try it on a car that acks every frame but keeps its own screen, and where picking the phone in its menu does nothing. Built in for Mazda Connect (Visteon Connectivity Master Unit). |
 | `focusOnMediaKey` | true/false | The car's media key (65537) also asks the car for its screen, besides opening the media app (default: false). For a car whose menu entry for the phone sends only this key while it keeps its own screen up. |
 | `keepAwakeSound` | true/false | Play a sound too quiet to hear on the phone while the car gets sound, so the phone doesn't pause AARE for about a second at an unlock or an app launch, which skips the car's sound (default: true on Samsung phones, false on others). It depends on the phone rather than the car. Try it on another make of phone whose connection log keeps saying `AARE stood still` when you unlock it or open an app. |
@@ -121,7 +123,8 @@ Always applied (they refine what every car gets):
 
 - `micSetup: false` for the VW Play (MIB Regio, #162).
 - Exceptions to the audio defaults: more start silence for some Uconnect, BMW and Hyundai units,
-  music on GAIN_TRANSIENT for ZJ head units, and no pause on GUIDANCE_ONLY for Ford SYNC.
+  music on GAIN_TRANSIENT for ZJ head units, no pause on GUIDANCE_ONLY for Ford SYNC, and a rest of 6 s between two
+  music streams for a Ford's own head unit.
 
 The **built-in car fixes** (`"optIn": true`), copied from known car lists, apply only with the
 *Built-in car fixes* setting on, or `"builtInFixes": true` in your rule for the car:
