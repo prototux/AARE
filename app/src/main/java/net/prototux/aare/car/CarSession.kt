@@ -1428,7 +1428,12 @@ class CarSession(
             // would take the microphone from the call. No call: the assistant, as before.
             KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST -> if (!down && !callKey()) runtime.assistant()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) media.playPausePressed()
-            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && media.playback.value?.playWanted != true) media.playPausePressed()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down) when (media.playback.value?.playWanted) {
+                // Some cars send this one by themselves: it starts no app that isn't loaded.
+                null -> media.playPause()
+                false -> media.playPausePressed()
+                true -> Unit
+            }
             KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) { pausedForRecording = false; media.pause() }
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) media.next()
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) media.previous()

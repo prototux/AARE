@@ -146,6 +146,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun select(app: MediaApp) {
+        press.cancel()
         val c = _connection.value
         if (c != null && c.app.service == app.service) {
             c.connect()
@@ -175,11 +176,6 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     override var startWith: () -> MediaApp? = { null }
     private val start = PlayerStart(this.scope, _playback)
 
-    override fun playPausePressed() {
-        val loaded = _current.value
-        if (loaded != null) loaded.playPause() else startPlayer()
-    }
-
     private fun startPlayer() {
         val app = startWith() ?: _connection.value?.app
         if (app == null) {
@@ -194,10 +190,27 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             play = { _connection.value?.play(wanted = { start.onItsWay && mayPlay() }) })
     }
 
+    private val press = PlayPress(this.scope, mayAsk = {
+        !inCall() && (tracker.sources.value + listOfNotNull(_connection.value)).none { it.state.value.info?.playWanted == true }
+    })
+
     /** A call on the phone or in an app: a player can start under it. */
     private fun inCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
 
-    override fun forgetPress() = start.cancel()
+    override fun playPausePressed() {
+        _current.value?.let(::pressed) ?: startPlayer()
+    }
+
+    /** The driver pressed [source]'s play or pause button. */
+    internal fun pressed(source: PlaybackSource) {
+        press.cancel()
+        if (source.playPause()) press.pressed(source.packageName, source.state, source::play)
+    }
+
+    override fun forgetPress() {
+        press.cancel()
+        start.cancel()
+    }
 
     override fun next() {
         target()?.next()
@@ -208,7 +221,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun pause() {
-        start.cancel()
+        forgetPress()
         target()?.pause()
     }
 

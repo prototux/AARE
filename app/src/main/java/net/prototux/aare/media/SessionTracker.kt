@@ -272,10 +272,13 @@ internal class SessionSource(
 
     // ------------------------------------------------------------- transport
 
-    override fun playPause() {
-        if (controller.playbackState?.state in PLAYING_STATES) pause()
-        else controller.transportControls.play()
+    override fun playPause(): Boolean {
+        val play = controller.playbackState?.state !in PLAYING_STATES
+        if (play) play() else pause()
+        return play
     }
+
+    override fun play() = controller.transportControls.play()
 
     override fun pause() {
         val ps = controller.playbackState

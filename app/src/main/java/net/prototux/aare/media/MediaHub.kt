@@ -102,7 +102,10 @@ interface MediaHub {
 
     fun playPause()
 
-    /** [playPause], by the driver's own press rather than AARE's: followed up until the music plays. */
+    /**
+     * [playPause], by the driver's own press rather than AARE's, followed up until the music plays: a player that takes
+     * it and stays paused is asked once more ([PlayPress]), and with nothing loaded an app is started ([PlayerStart]).
+     */
     fun playPausePressed() = playPause()
 
     /**
