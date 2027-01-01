@@ -319,7 +319,7 @@ internal object VideoSession {
      * video ([videoTakesKeys]): then they're the music's. [musicPlays]: the phone's own media does.
      */
     fun onMediaKey(context: Context, settings: Settings, code: Int, down: Boolean, musicPlays: Boolean): Boolean {
-        if (!videoTakesKeys(open = player != null, wantsToPlay, musicPlays)) return false
+        if (!videoTakesKeys(open = player != null, videoPlays = press() == PlayPress.PAUSE, musicPlays)) return false
         when (code) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) playPause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && press() != PlayPress.PAUSE) playPause()
@@ -353,8 +353,8 @@ internal object VideoSession {
 
 /**
  * Whether the car's media keys are for the video rather than the phone's music: while the video
- * plays, and while both are paused, as the video is what's on screen. Not once other music plays:
- * it took the sound from the video, and is what the driver hears.
+ * plays, and while neither does, as the video is what's on screen. Not once something else plays and
+ * the video is paused, or held back by it: that's what the driver hears.
  */
 internal fun videoTakesKeys(open: Boolean, videoPlays: Boolean, musicPlays: Boolean): Boolean = open && (videoPlays || !musicPlays)
 
