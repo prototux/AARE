@@ -58,17 +58,29 @@ import rikka.shizuku.Shizuku
 @Composable
 internal fun ConnectionSettings(settings: Settings, refresh: Int) {
     var wireless by remember { mutableStateOf(settings.wireless) }
+    val ctx = LocalContext.current
+    val pinned = remember { net.prototux.aare.PinnedHeadUnits(ctx) }
+    var pins by remember { mutableStateOf(pinned.all) }
+    // A head unit trusted from the notification while this screen is open shows up right away.
+    DisposableEffect(pinned) { onDispose(pinned.listen { pins = pinned.all }) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ConnectingSection(settings, wireless) { wireless = it; settings.wireless = it }
+        if (wireless && CarCompanion.supported(ctx)) CompanionCars(settings, pins.keys)
+        AndroidAutoCard(refresh)
+        // Builds without the check (stores that update the app themselves) have nothing to set here.
+        UpdatesSection(settings)
+        LocationSection(settings, refresh)
+        VideoSection(settings)
+        KnownCarsSection(settings)
+        TrustedHeadUnitsSection(pins) { pinned.forget(it); pins = pinned.all }
+    }
+}
+
+@Composable
+private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
     var wppOverTcp by remember { mutableStateOf(settings.wppOverTcp) }
     var wirelessCompat by remember { mutableStateOf(settings.wirelessCompatibility) }
-    var checkUpdates by remember { mutableStateOf(settings.checkUpdates) }
-    // What "Check now" found, shown next to it; [checking] while it asks.
-    var updateStatus by remember { mutableStateOf<String?>(null) }
-    val checking = stringResource(R.string.update_checking)
-    var fps60 by remember { mutableStateOf(settings.prefer60fps) }
-    var maxH by remember { mutableIntStateOf(settings.maxVideoHeight) }
-    var forceH264 by remember { mutableStateOf(settings.forceH264) }
-    var softwareH264 by remember { mutableStateOf(settings.softwareH264Encoder) }
-    var constantBitrate by remember { mutableStateOf(settings.constantBitrateVideo) }
     var resume by remember { mutableStateOf(settings.resumeMedia) }
     var pauseWhileRecording by remember { mutableStateOf(settings.pauseWhileRecording) }
     var pauseForCarMic by remember { mutableStateOf(settings.pauseForCarMic) }
@@ -78,217 +90,239 @@ internal fun ConnectionSettings(settings: Settings, refresh: Int) {
     var resumeAfterCall by remember { mutableStateOf(settings.resumeAfterCall) }
     var callsToCar by remember { mutableStateOf(settings.callsToCar) }
     var autoPair by remember { mutableStateOf(settings.autoPairCarBluetooth) }
-    var cars by remember { mutableStateOf(settings.knownCars) }
-    // The car "Forget" was pressed for, asked about first.
-    var forgetting by remember { mutableStateOf<String?>(null) }
-    var carGps by remember { mutableStateOf(settings.carGpsForPhone) }
     var btAddr by remember { mutableStateOf(settings.phoneBluetoothAddress) }
+    Section(stringResource(R.string.setup_section_connecting)) {
+        Toggle(stringResource(R.string.setup_toggle_wireless_title), stringResource(R.string.setup_toggle_wireless_subtitle), wireless) { onWireless(it); if (it) ProjectionService.probeWireless(ctx) }
+        if (wireless) {
+            Choices(stringResource(R.string.setup_choice_wireless_compat), listOf(
+                HandshakeChoice.AUTO to stringResource(R.string.setup_choice_wireless_compat_auto),
+                HandshakeChoice.BUILT_IN to stringResource(R.string.setup_choice_wireless_compat_builtin),
+                HandshakeChoice.ADAPTER to stringResource(R.string.setup_choice_wireless_compat_adapter),
+            ), wirelessCompat) { wirelessCompat = it; settings.wirelessCompatibility = it }
+            Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            // Needs Android 11, and the standard order of the setup messages.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wirelessCompat != HandshakeChoice.ADAPTER) {
+                Toggle(stringResource(R.string.setup_toggle_wpp_over_tcp_title), stringResource(R.string.setup_toggle_wpp_over_tcp_subtitle), wppOverTcp) {
+                    wppOverTcp = it; settings.wppOverTcp = it
+                    // Either way: off drops what was stored (the cars' Wi-Fi passwords too), on gives cars that failed before another try.
+                    net.prototux.aare.transport.wireless.WppTcpConfigs(ctx).forgetAll()
+                }
+            }
+        }
+        Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
+        Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
+            pauseWhileRecording = it; settings.pauseWhileRecording = it
+        }
+        Toggle(stringResource(R.string.setup_toggle_pause_for_car_mic_title), stringResource(R.string.setup_toggle_pause_for_car_mic_subtitle), pauseForCarMic) {
+            pauseForCarMic = it; settings.pauseForCarMic = it
+        }
+        Toggle(stringResource(R.string.setup_toggle_listen_chime_title), stringResource(R.string.setup_toggle_listen_chime_subtitle), listenChime) {
+            listenChime = it; settings.listenChime = it
+        }
+        Toggle(stringResource(R.string.setup_toggle_pause_while_app_talks_title), stringResource(R.string.setup_toggle_pause_while_app_talks_subtitle), pauseWhileAppTalks) {
+            pauseWhileAppTalks = it; settings.pauseWhileAppTalks = it
+        }
+        Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker) {
+            callsOnSpeaker = it; settings.callsOnPhoneSpeaker = it
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall) {
+                resumeAfterCall = it; settings.resumeAfterCall = it
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
+            Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
+                callsToCar = it; settings.callsToCar = it
+            }
+        }
+        var bluetoothOn by remember { mutableStateOf(settings.bluetoothOnInCar) }
+        Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
+            bluetoothOn = it; settings.bluetoothOnInCar = it
+        }
+        if (bluetoothOn) {
+            var bluetoothOff by remember { mutableStateOf(settings.bluetoothOffAfterCar) }
+            Toggle(stringResource(R.string.setup_toggle_bluetooth_off_title), stringResource(R.string.setup_toggle_bluetooth_off_subtitle), bluetoothOff) {
+                bluetoothOff = it; settings.bluetoothOffAfterCar = it
+            }
+        }
+        Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
+            autoPair = it; settings.autoPairCarBluetooth = it
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(btAddr, { btAddr = it; settings.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.setup_bt_address_label)) },
+            supportingText = { Text(stringResource(R.string.setup_bt_address_hint)) },
+            singleLine = true)
+    }
+}
+
+@Composable
+private fun UpdatesSection(settings: Settings) {
     val ctx = LocalContext.current
-    val pinned = remember { net.prototux.aare.PinnedHeadUnits(ctx) }
-    var pins by remember { mutableStateOf(pinned.all) }
-    // A head unit trusted from the notification while this screen is open shows up right away.
-    DisposableEffect(pinned) { onDispose(pinned.listen { pins = pinned.all }) }
+    var checkUpdates by remember { mutableStateOf(settings.checkUpdates) }
+    // What "Check now" found, shown next to it; [checking] while it asks.
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    val checking = stringResource(R.string.update_checking)
+    if (BuildConfig.UPDATE_CHECK) Section(stringResource(R.string.setup_section_updates)) {
+        Toggle(stringResource(R.string.setup_toggle_updates_title), stringResource(R.string.setup_toggle_updates_subtitle), checkUpdates) {
+            checkUpdates = it; settings.checkUpdates = it; UpdateChecker.refresh(ctx, force = it)
+            updateStatus = null
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(enabled = checkUpdates && updateStatus != checking, onClick = {
+                updateStatus = checking
+                UpdateChecker.checkNow(ctx) { r ->
+                    updateStatus = when {
+                        r.version == null -> ctx.getString(R.string.update_check_failed)
+                        r.newer -> ctx.getString(R.string.update_check_available, r.version)
+                        else -> ctx.getString(R.string.update_check_latest, BuildConfig.VERSION_NAME)
+                    }
+                }
+            }) { Text(stringResource(R.string.update_check_now)) }
+            updateStatus?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationSection(settings: Settings, refresh: Int) {
+    val ctx = LocalContext.current
+    var carGps by remember { mutableStateOf(settings.carGpsForPhone) }
     // Read here, not in the Section's lambda, so coming back from Developer options re-checks it.
     @Suppress("UNUSED_EXPRESSION") refresh
     val mockAllowed = Capability.MOCK_LOCATION.granted(ctx)
     val backgroundLocation = Capability.BACKGROUND_LOCATION.granted(ctx)
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Section(stringResource(R.string.setup_section_connecting)) {
-            Toggle(stringResource(R.string.setup_toggle_wireless_title), stringResource(R.string.setup_toggle_wireless_subtitle), wireless) { wireless = it; settings.wireless = it; if (it) ProjectionService.probeWireless(ctx) }
-            if (wireless) {
-                Choices(stringResource(R.string.setup_choice_wireless_compat), listOf(
-                    HandshakeChoice.AUTO to stringResource(R.string.setup_choice_wireless_compat_auto),
-                    HandshakeChoice.BUILT_IN to stringResource(R.string.setup_choice_wireless_compat_builtin),
-                    HandshakeChoice.ADAPTER to stringResource(R.string.setup_choice_wireless_compat_adapter),
-                ), wirelessCompat) { wirelessCompat = it; settings.wirelessCompatibility = it }
-                Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                // Needs Android 11, and the standard order of the setup messages.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wirelessCompat != HandshakeChoice.ADAPTER) {
-                    Toggle(stringResource(R.string.setup_toggle_wpp_over_tcp_title), stringResource(R.string.setup_toggle_wpp_over_tcp_subtitle), wppOverTcp) {
-                        wppOverTcp = it; settings.wppOverTcp = it
-                        // Either way: off drops what was stored (the cars' Wi-Fi passwords too), on gives cars that failed before another try.
-                        net.prototux.aare.transport.wireless.WppTcpConfigs(ctx).forgetAll()
-                    }
-                }
+    Section(stringResource(R.string.setup_section_location)) {
+        val locationPrivileged = rememberPrivileged()
+        if (locationPrivileged.locationBridge) {
+            var bridge by remember { mutableStateOf(settings.locationForCarApps) }
+            Toggle(stringResource(R.string.setup_toggle_location_for_car_apps_title), stringResource(R.string.setup_toggle_location_for_car_apps_subtitle), bridge) {
+                bridge = it; settings.locationForCarApps = it
             }
-            Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
-            Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
-                pauseWhileRecording = it; settings.pauseWhileRecording = it
-            }
-            Toggle(stringResource(R.string.setup_toggle_pause_for_car_mic_title), stringResource(R.string.setup_toggle_pause_for_car_mic_subtitle), pauseForCarMic) {
-                pauseForCarMic = it; settings.pauseForCarMic = it
-            }
-            Toggle(stringResource(R.string.setup_toggle_listen_chime_title), stringResource(R.string.setup_toggle_listen_chime_subtitle), listenChime) {
-                listenChime = it; settings.listenChime = it
-            }
-            Toggle(stringResource(R.string.setup_toggle_pause_while_app_talks_title), stringResource(R.string.setup_toggle_pause_while_app_talks_subtitle), pauseWhileAppTalks) {
-                pauseWhileAppTalks = it; settings.pauseWhileAppTalks = it
-            }
-            Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker) {
-                callsOnSpeaker = it; settings.callsOnPhoneSpeaker = it
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall) {
-                    resumeAfterCall = it; settings.resumeAfterCall = it
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
-                Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
-                    callsToCar = it; settings.callsToCar = it
-                }
-            }
-            var bluetoothOn by remember { mutableStateOf(settings.bluetoothOnInCar) }
-            Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
-                bluetoothOn = it; settings.bluetoothOnInCar = it
-            }
-            if (bluetoothOn) {
-                var bluetoothOff by remember { mutableStateOf(settings.bluetoothOffAfterCar) }
-                Toggle(stringResource(R.string.setup_toggle_bluetooth_off_title), stringResource(R.string.setup_toggle_bluetooth_off_subtitle), bluetoothOff) {
-                    bluetoothOff = it; settings.bluetoothOffAfterCar = it
-                }
-            }
-            Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
-                autoPair = it; settings.autoPairCarBluetooth = it
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(btAddr, { btAddr = it; settings.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.setup_bt_address_label)) },
-                supportingText = { Text(stringResource(R.string.setup_bt_address_hint)) },
-                singleLine = true)
         }
-        if (wireless && CarCompanion.supported(ctx)) CompanionCars(settings, pins.keys)
-        AndroidAutoCard(refresh)
-        // Builds without the check (stores that update the app themselves) have nothing to set here.
-        if (BuildConfig.UPDATE_CHECK) Section(stringResource(R.string.setup_section_updates)) {
-            Toggle(stringResource(R.string.setup_toggle_updates_title), stringResource(R.string.setup_toggle_updates_subtitle), checkUpdates) {
-                checkUpdates = it; settings.checkUpdates = it; UpdateChecker.refresh(ctx, force = it)
-                updateStatus = null
+        if (locationPrivileged.locationSwitch) {
+            var locationOn by remember { mutableStateOf(settings.locationOnInCar) }
+            Toggle(stringResource(R.string.setup_toggle_location_on_title), stringResource(R.string.setup_toggle_location_on_subtitle), locationOn) {
+                locationOn = it; settings.locationOnInCar = it
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(enabled = checkUpdates && updateStatus != checking, onClick = {
-                    updateStatus = checking
-                    UpdateChecker.checkNow(ctx) { r ->
-                        updateStatus = when {
-                            r.version == null -> ctx.getString(R.string.update_check_failed)
-                            r.newer -> ctx.getString(R.string.update_check_available, r.version)
-                            else -> ctx.getString(R.string.update_check_latest, BuildConfig.VERSION_NAME)
-                        }
-                    }
-                }) { Text(stringResource(R.string.update_check_now)) }
-                updateStatus?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            var locationOff by remember { mutableStateOf(settings.locationOffAfterCar) }
+            Toggle(stringResource(R.string.setup_toggle_location_off_title), stringResource(R.string.setup_toggle_location_off_subtitle), locationOff) {
+                locationOff = it; settings.locationOffAfterCar = it
+            }
+            if (locationOff) {
+                var offAlways by remember { mutableStateOf(settings.locationOffAlways) }
+                Toggle(stringResource(R.string.setup_toggle_location_off_always_title), stringResource(R.string.setup_toggle_location_off_always_subtitle), offAlways) {
+                    offAlways = it; settings.locationOffAlways = it
                 }
             }
         }
-        Section(stringResource(R.string.setup_section_location)) {
-            val locationPrivileged = rememberPrivileged()
-            if (locationPrivileged.locationBridge) {
-                var bridge by remember { mutableStateOf(settings.locationForCarApps) }
-                Toggle(stringResource(R.string.setup_toggle_location_for_car_apps_title), stringResource(R.string.setup_toggle_location_for_car_apps_subtitle), bridge) {
-                    bridge = it; settings.locationForCarApps = it
-                }
-            }
-            if (locationPrivileged.locationSwitch) {
-                var locationOn by remember { mutableStateOf(settings.locationOnInCar) }
-                Toggle(stringResource(R.string.setup_toggle_location_on_title), stringResource(R.string.setup_toggle_location_on_subtitle), locationOn) {
-                    locationOn = it; settings.locationOnInCar = it
-                }
-                var locationOff by remember { mutableStateOf(settings.locationOffAfterCar) }
-                Toggle(stringResource(R.string.setup_toggle_location_off_title), stringResource(R.string.setup_toggle_location_off_subtitle), locationOff) {
-                    locationOff = it; settings.locationOffAfterCar = it
-                }
-                if (locationOff) {
-                    var offAlways by remember { mutableStateOf(settings.locationOffAlways) }
-                    Toggle(stringResource(R.string.setup_toggle_location_off_always_title), stringResource(R.string.setup_toggle_location_off_always_subtitle), offAlways) {
-                        offAlways = it; settings.locationOffAlways = it
-                    }
-                }
-            }
-            Toggle(stringResource(R.string.setup_toggle_car_gps_title), stringResource(R.string.setup_toggle_car_gps_subtitle), carGps) {
-                carGps = it; settings.carGpsForPhone = it
-            }
-            if (carGps) Check(stringResource(R.string.setup_check_mock_location_title), stringResource(R.string.setup_check_mock_location_subtitle), mockAllowed) {
-                ctx.openFix(Capability.MOCK_LOCATION)
-            }
-            if (Capability.BACKGROUND_LOCATION.appliesOn(Build.VERSION.SDK_INT)) {
-                Check(stringResource(R.string.setup_check_background_location_title), stringResource(R.string.setup_check_background_location_subtitle),
-                    backgroundLocation) { ctx.openFix(Capability.BACKGROUND_LOCATION) }
+        Toggle(stringResource(R.string.setup_toggle_car_gps_title), stringResource(R.string.setup_toggle_car_gps_subtitle), carGps) {
+            carGps = it; settings.carGpsForPhone = it
+        }
+        if (carGps) Check(stringResource(R.string.setup_check_mock_location_title), stringResource(R.string.setup_check_mock_location_subtitle), mockAllowed) {
+            ctx.openFix(Capability.MOCK_LOCATION)
+        }
+        if (Capability.BACKGROUND_LOCATION.appliesOn(Build.VERSION.SDK_INT)) {
+            Check(stringResource(R.string.setup_check_background_location_title), stringResource(R.string.setup_check_background_location_subtitle),
+                backgroundLocation) { ctx.openFix(Capability.BACKGROUND_LOCATION) }
+        }
+    }
+}
+
+@Composable
+private fun VideoSection(settings: Settings) {
+    var fps60 by remember { mutableStateOf(settings.prefer60fps) }
+    var maxH by remember { mutableIntStateOf(settings.maxVideoHeight) }
+    var forceH264 by remember { mutableStateOf(settings.forceH264) }
+    var softwareH264 by remember { mutableStateOf(settings.softwareH264Encoder) }
+    var constantBitrate by remember { mutableStateOf(settings.constantBitrateVideo) }
+    Section(stringResource(R.string.setup_section_video)) {
+        Toggle(stringResource(R.string.setup_toggle_60fps_title), stringResource(R.string.setup_toggle_60fps_subtitle), fps60) { fps60 = it; settings.prefer60fps = it }
+        Choices(stringResource(R.string.setup_choice_max_resolution), listOf(480, 720, 1080, 1440).map { "$it" to "${it}p" }, "$maxH") {
+            maxH = it.toInt(); settings.maxVideoHeight = maxH
+        }
+        Text(stringResource(R.string.setup_hint_lower_resolution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.forceH264 = it }
+        if (forceH264) {
+            Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264) {
+                softwareH264 = it; settings.softwareH264Encoder = it
             }
         }
-        Section(stringResource(R.string.setup_section_video)) {
-            Toggle(stringResource(R.string.setup_toggle_60fps_title), stringResource(R.string.setup_toggle_60fps_subtitle), fps60) { fps60 = it; settings.prefer60fps = it }
-            Choices(stringResource(R.string.setup_choice_max_resolution), listOf(480, 720, 1080, 1440).map { "$it" to "${it}p" }, "$maxH") {
-                maxH = it.toInt(); settings.maxVideoHeight = maxH
-            }
-            Text(stringResource(R.string.setup_hint_lower_resolution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.forceH264 = it }
-            if (forceH264) {
-                Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264) {
-                    softwareH264 = it; settings.softwareH264Encoder = it
+        Toggle(stringResource(R.string.setup_toggle_constant_bitrate_title), stringResource(R.string.setup_toggle_constant_bitrate_subtitle), constantBitrate) {
+            constantBitrate = it; settings.constantBitrateVideo = it
+        }
+    }
+}
+
+@Composable
+private fun KnownCarsSection(settings: Settings) {
+    var cars by remember { mutableStateOf(settings.knownCars) }
+    // The car "Forget" was pressed for, asked about first.
+    var forgetting by remember { mutableStateOf<String?>(null) }
+    Section(stringResource(R.string.setup_section_your_cars)) {
+        if (cars.isEmpty()) Text(stringResource(R.string.setup_cars_empty), style = MaterialTheme.typography.bodyMedium)
+        cars.entries.sortedByDescending { it.value }.forEach { (name, time) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.setup_car_last_connected, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(time)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-            Toggle(stringResource(R.string.setup_toggle_constant_bitrate_title), stringResource(R.string.setup_toggle_constant_bitrate_subtitle), constantBitrate) {
-                constantBitrate = it; settings.constantBitrateVideo = it
+                TextButton(onClick = { forgetting = name }) { Text(stringResource(R.string.setup_action_forget)) }
             }
         }
-        Section(stringResource(R.string.setup_section_your_cars)) {
-            if (cars.isEmpty()) Text(stringResource(R.string.setup_cars_empty), style = MaterialTheme.typography.bodyMedium)
-            cars.entries.sortedByDescending { it.value }.forEach { (name, time) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(name, style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.setup_car_last_connected, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(time)),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        forgetting?.let { name ->
+            AlertDialog(
+                onDismissRequest = { forgetting = null },
+                title = { Text(stringResource(R.string.setup_forget_car_title, name)) },
+                text = { Text(stringResource(R.string.setup_forget_car_body)) },
+                confirmButton = {
+                    TextButton(onClick = { settings.forgetCar(name); cars = settings.knownCars; forgetting = null }) {
+                        Text(stringResource(R.string.setup_action_forget))
                     }
-                    TextButton(onClick = { forgetting = name }) { Text(stringResource(R.string.setup_action_forget)) }
-                }
-            }
-            forgetting?.let { name ->
-                AlertDialog(
-                    onDismissRequest = { forgetting = null },
-                    title = { Text(stringResource(R.string.setup_forget_car_title, name)) },
-                    text = { Text(stringResource(R.string.setup_forget_car_body)) },
-                    confirmButton = {
-                        TextButton(onClick = { settings.forgetCar(name); cars = settings.knownCars; forgetting = null }) {
-                            Text(stringResource(R.string.setup_action_forget))
-                        }
-                    },
-                    dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.common_cancel)) } },
-                )
-            }
+                },
+                dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.common_cancel)) } },
+            )
         }
-        Section(stringResource(R.string.setup_section_trusted_head_units)) {
-            Text(stringResource(R.string.setup_trusted_head_units_hint),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (pins.isEmpty()) Text(stringResource(R.string.setup_trusted_head_units_empty), style = MaterialTheme.typography.bodyMedium)
-            // The trusted head unit "Forget" was pressed for (its key), asked about first.
-            var forgettingPin by remember { mutableStateOf<String?>(null) }
-            forgettingPin?.let { key ->
-                AlertDialog(
-                    onDismissRequest = { forgettingPin = null },
-                    title = { Text(stringResource(R.string.setup_forget_car_title, headUnitLabel(ctx, key))) },
-                    text = { Text(stringResource(R.string.setup_forget_trusted_body)) },
-                    confirmButton = {
-                        TextButton(onClick = { pinned.forget(key); pins = pinned.all; forgettingPin = null }) {
-                            Text(stringResource(R.string.setup_action_forget))
-                        }
-                    },
-                    dismissButton = { TextButton(onClick = { forgettingPin = null }) { Text(stringResource(R.string.common_cancel)) } },
-                )
-            }
-            pins.entries.sortedBy { it.key }.forEach { (key, shas) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(headUnitLabel(ctx, key), style = MaterialTheme.typography.bodyLarge)
-                        // stringResource can't run inside joinToString's lambda: get the template once, format each.
-                        val fpTemplate = stringResource(R.string.setup_sha256_fingerprint)
-                        Text(shas.joinToString { fpTemplate.format(it.take(16)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun TrustedHeadUnitsSection(pins: Map<String, Set<String>>, onForget: (String) -> Unit) {
+    val ctx = LocalContext.current
+    Section(stringResource(R.string.setup_section_trusted_head_units)) {
+        Text(stringResource(R.string.setup_trusted_head_units_hint),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (pins.isEmpty()) Text(stringResource(R.string.setup_trusted_head_units_empty), style = MaterialTheme.typography.bodyMedium)
+        // The trusted head unit "Forget" was pressed for (its key), asked about first.
+        var forgettingPin by remember { mutableStateOf<String?>(null) }
+        forgettingPin?.let { key ->
+            AlertDialog(
+                onDismissRequest = { forgettingPin = null },
+                title = { Text(stringResource(R.string.setup_forget_car_title, headUnitLabel(ctx, key))) },
+                text = { Text(stringResource(R.string.setup_forget_trusted_body)) },
+                confirmButton = {
+                    TextButton(onClick = { onForget(key); forgettingPin = null }) {
+                        Text(stringResource(R.string.setup_action_forget))
                     }
-                    TextButton(onClick = { forgettingPin = key }) { Text(stringResource(R.string.setup_action_forget)) }
+                },
+                dismissButton = { TextButton(onClick = { forgettingPin = null }) { Text(stringResource(R.string.common_cancel)) } },
+            )
+        }
+        pins.entries.sortedBy { it.key }.forEach { (key, shas) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(headUnitLabel(ctx, key), style = MaterialTheme.typography.bodyLarge)
+                    // stringResource can't run inside joinToString's lambda: get the template once, format each.
+                    val fpTemplate = stringResource(R.string.setup_sha256_fingerprint)
+                    Text(shas.joinToString { fpTemplate.format(it.take(16)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                TextButton(onClick = { forgettingPin = key }) { Text(stringResource(R.string.setup_action_forget)) }
             }
         }
     }

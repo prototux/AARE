@@ -62,6 +62,17 @@ import net.prototux.aare.ui.theme.CarTextSize
 @Composable
 internal fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () -> Unit) {
     val ctx = LocalContext.current
+    LaunchedEffect(Unit) { net.prototux.aare.faces.FaceStore.load(ctx) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LookSection(settings)
+        DashboardSection(settings, openFaces)
+        DrivingSection(settings)
+        PhoneScreenSection(settings, refresh)
+    }
+}
+
+@Composable
+private fun LookSection(settings: Settings) {
     var theme by remember { mutableStateOf(settings.carTheme) }
     var nightSource by remember { mutableStateOf(settings.nightSource) }
     var themeId by remember { mutableStateOf(settings.carThemeId) }
@@ -69,26 +80,90 @@ internal fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () -
     var accent by remember { mutableStateOf(settings.carAccent) }
     var rail by remember { mutableStateOf(settings.railPosition) }
     var chrome by remember { mutableStateOf(settings.carChrome) }
-    var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
     var darkBar by remember { mutableStateOf(settings.darkBar) }
     var hideBar by remember { mutableStateOf(settings.hideBar) }
     var splitScreen by remember { mutableStateOf(settings.splitScreen) }
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
     var textSize by remember { mutableStateOf(settings.carTextSize) }
     var controlSize by remember { mutableStateOf(settings.carControlSize) }
+    var appList by remember { mutableStateOf(settings.appListStyle) }
+    var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.appListLook)) }
+    Section(stringResource(R.string.setup_section_look)) {
+        StyleChoices(
+            themeId, layoutId, accent,
+            choice = { title, options, selected, onSelect -> Choices(title, options, selected, onSelect) },
+            onChange = { t, l -> themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l },
+            onAccent = { accent = it; settings.carAccent = it },
+            select = { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) },
+        )
+        Spacer(Modifier.height(12.dp))
+        Choices(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
+            theme = it; settings.carTheme = it
+        }
+        // Only matters with "Car's day/night": a fixed theme has no night mode to source.
+        if (theme == Settings.THEME_AUTO) {
+            Spacer(Modifier.height(12.dp))
+            Choices(stringResource(R.string.setup_choice_night_source), listOf(
+                Settings.NIGHT_SOURCE_CAR to stringResource(R.string.setup_choice_night_source_car),
+                Settings.NIGHT_SOURCE_LIGHT_SENSOR to stringResource(R.string.setup_choice_night_source_light_sensor),
+            ), nightSource) { nightSource = it; settings.nightSource = it }
+        }
+        Spacer(Modifier.height(12.dp))
+        Select(stringResource(R.string.setup_choice_bar), listOf(Settings.RAIL_AUTO to stringResource(R.string.setup_choice_bar_auto), Settings.RAIL_LEFT to stringResource(R.string.setup_choice_left), Settings.RAIL_RIGHT to stringResource(R.string.setup_choice_right), Settings.RAIL_BOTTOM to stringResource(R.string.setup_choice_bottom)), rail) {
+            rail = it; settings.railPosition = it
+        }
+        Spacer(Modifier.height(12.dp))
+        Choices(stringResource(R.string.app_list_style_title), listOf(net.prototux.aare.ui.car.AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), net.prototux.aare.ui.car.AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
+            appList = it; settings.appListStyle = it
+        }
+        Text(stringResource(R.string.app_list_style_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (appList == net.prototux.aare.ui.car.AppListStyle.LIST.id) {
+            Spacer(Modifier.height(12.dp))
+            net.prototux.aare.ui.car.AppListLookChoices(appLook, parts = true, { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) }) {
+                appLook = it; settings.appListLook = it.id
+            }
+            Text(stringResource(R.string.app_list_look_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(12.dp))
+        Choices(stringResource(R.string.setup_choice_status_items), listOf(Settings.CHROME_AUTO to stringResource(R.string.setup_choice_status_items_auto), Settings.CHROME_SHOW to stringResource(R.string.setup_choice_status_items_show), Settings.CHROME_HIDE to stringResource(R.string.setup_choice_status_items_hide)), chrome) {
+            chrome = it; settings.carChrome = it
+        }
+        Text(stringResource(R.string.setup_hint_status_items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Toggle(stringResource(R.string.setup_toggle_dark_bar_title), stringResource(R.string.setup_toggle_dark_bar_subtitle), darkBar) { darkBar = it; settings.darkBar = it }
+        Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }
+        Toggle(stringResource(R.string.setup_toggle_split_screen_title), stringResource(R.string.setup_toggle_split_screen_subtitle), splitScreen) {
+            splitScreen = it; settings.splitScreen = it
+        }
+        Spacer(Modifier.height(12.dp))
+        RailWidgetsEditor(railWidgets, 48.dp) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
+        Spacer(Modifier.height(12.dp))
+        val sizeOptions = listOf(
+            CarTextSize.SMALLEST.id to stringResource(R.string.setup_choice_size_smallest),
+            CarTextSize.SMALLER.id to stringResource(R.string.setup_choice_size_smaller),
+            CarTextSize.DEFAULT.id to stringResource(R.string.setup_choice_size_default),
+            CarTextSize.LARGER.id to stringResource(R.string.setup_choice_size_larger),
+            CarTextSize.LARGEST.id to stringResource(R.string.setup_choice_size_largest),
+        )
+        // Text and control size are independent settings (one changes the font scale, the
+        // other CarDimens' touch targets), so a user who needs only one doesn't grow both.
+        Choices(stringResource(R.string.setup_choice_text_size), sizeOptions, textSize) { textSize = it; settings.carTextSize = it }
+        Spacer(Modifier.height(12.dp))
+        Choices(stringResource(R.string.setup_choice_control_size), sizeOptions, controlSize) { controlSize = it; settings.carControlSize = it }
+    }
+}
+
+@Composable
+private fun DashboardSection(settings: Settings, openFaces: () -> Unit) {
+    val ctx = LocalContext.current
     var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
     var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
     var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
     var rotate by remember { mutableIntStateOf(settings.dashboardRotateSeconds) }
-    LaunchedEffect(Unit) { net.prototux.aare.faces.FaceStore.load(ctx) }
     val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
     var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
-    var appList by remember { mutableStateOf(settings.appListStyle) }
-    var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.appListLook)) }
     var layoutPreview by remember { mutableStateOf(settings.dashboardLayoutPreview) }
     var layoutHold by remember { mutableStateOf(settings.dashboardLayoutHold) }
-    var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
     var cardButtonsSink by remember { mutableStateOf(settings.mediaCardButtonsSink) }
@@ -107,158 +182,105 @@ internal fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () -
             }
         }
     }
+    Section(stringResource(R.string.setup_section_dashboard)) {
+        Select(stringResource(R.string.setup_choice_wallpaper), listOf("none" to stringResource(R.string.setup_wallpaper_none)) + WALLPAPER_NAMES.map { it to it.replaceFirstChar(Char::uppercase) } +
+            listOf(Settings.WALLPAPER_CUSTOM to stringResource(R.string.setup_wallpaper_photo)), wallpaper) { choice ->
+            if (choice == Settings.WALLPAPER_CUSTOM) photoPicker.launch("image/*")
+            else { wallpaper = choice; settings.wallpaper = choice }
+        }
+        Spacer(Modifier.height(8.dp))
+        Toggle(stringResource(R.string.setup_toggle_weather_title), stringResource(R.string.setup_toggle_weather_subtitle), weather) {
+            weather = it; settings.showWeather = it
+        }
+        // Automatic (the cards in order and the big map) or the layouts made in the layout editor;
+        // the switch picks what the car shows, and the options for it.
+        Spacer(Modifier.height(12.dp))
+        Choices(stringResource(R.string.dash_mode_title), listOf("auto" to stringResource(R.string.dash_mode_auto), "custom" to stringResource(R.string.dash_mode_custom)),
+            if (dashCustom) "custom" else "auto") { dashCustom = it == "custom"; settings.dashboardCustom = dashCustom }
+        Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        // How the car switches between saved layouts (see DashLayoutSwitch).
+        Toggle(stringResource(R.string.dash_layout_preview_title), stringResource(R.string.dash_layout_preview_subtitle), layoutPreview) {
+            layoutPreview = it; settings.dashboardLayoutPreview = it
+        }
+        Toggle(stringResource(R.string.dash_layout_hold_title), stringResource(R.string.dash_layout_hold_subtitle), layoutHold) {
+            layoutHold = it; settings.dashboardLayoutHold = it
+        }
+        Spacer(Modifier.height(8.dp))
+        if (dashCustom) {
+            DashLayoutPhoneEditor(settings)
+        } else {
+            DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
+            Spacer(Modifier.height(8.dp))
+            Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
+                mapBig = it; settings.dashboardMapBig = it
+            }
+            Spacer(Modifier.height(8.dp))
+            Toggle(stringResource(R.string.dash_take_turns_title), stringResource(R.string.dash_take_turns_subtitle), takeTurns) {
+                takeTurns = it; settings.dashboardTakeTurns = it
+            }
+            if (takeTurns) {
+                Spacer(Modifier.height(8.dp))
+                Select(stringResource(R.string.dash_rotate_title), rotateOptions(rotate), rotate.toString()) { rotate = it.toInt(); settings.dashboardRotateSeconds = rotate }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.dash_settings_card_options_title), style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth().clickable(onClick = openFaces).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.faces_page_title), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.faces_page_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(8.dp))
+        Choices(stringResource(R.string.setup_choice_map_inset), listOf("0" to stringResource(R.string.setup_map_inset_none), "24" to stringResource(R.string.setup_map_inset_small),
+            "40" to stringResource(R.string.setup_map_inset_medium), "56" to stringResource(R.string.setup_map_inset_large)), mapInset.toString()) {
+            mapInset = it.toInt(); settings.mapCardBottomInset = mapInset
+        }
+        Text(stringResource(R.string.setup_hint_map_inset),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Choices(stringResource(R.string.setup_choice_agenda_count), (1..5).map { it.toString() to it.toString() }, agendaCount.toString()) {
+            agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
+        }
+        Text(stringResource(R.string.setup_agenda_count_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Toggle(stringResource(R.string.dash_media_buttons_sink_title), stringResource(R.string.dash_media_buttons_sink_subtitle), cardButtonsSink) {
+            cardButtonsSink = it; settings.mediaCardButtonsSink = it
+        }
+    }
+}
+
+@Composable
+private fun DrivingSection(settings: Settings) {
+    var passenger by remember { mutableStateOf(settings.ignoreDriving) }
+    Section(stringResource(R.string.setup_section_driving)) {
+        Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {
+            passenger = it; settings.ignoreDriving = it
+        }
+    }
+}
+
+@Composable
+private fun PhoneScreenSection(settings: Settings, refresh: Int) {
+    val ctx = LocalContext.current
+    var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
     @Suppress("UNUSED_EXPRESSION") refresh
     val touch = Capability.ACCESSIBILITY_TOUCH.granted(ctx)
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Section(stringResource(R.string.setup_section_look)) {
-            StyleChoices(
-                themeId, layoutId, accent,
-                choice = { title, options, selected, onSelect -> Choices(title, options, selected, onSelect) },
-                onChange = { t, l -> themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l },
-                onAccent = { accent = it; settings.carAccent = it },
-                select = { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) },
-            )
-            Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
-                theme = it; settings.carTheme = it
-            }
-            // Only matters with "Car's day/night": a fixed theme has no night mode to source.
-            if (theme == Settings.THEME_AUTO) {
-                Spacer(Modifier.height(12.dp))
-                Choices(stringResource(R.string.setup_choice_night_source), listOf(
-                    Settings.NIGHT_SOURCE_CAR to stringResource(R.string.setup_choice_night_source_car),
-                    Settings.NIGHT_SOURCE_LIGHT_SENSOR to stringResource(R.string.setup_choice_night_source_light_sensor),
-                ), nightSource) { nightSource = it; settings.nightSource = it }
-            }
-            Spacer(Modifier.height(12.dp))
-            Select(stringResource(R.string.setup_choice_bar), listOf(Settings.RAIL_AUTO to stringResource(R.string.setup_choice_bar_auto), Settings.RAIL_LEFT to stringResource(R.string.setup_choice_left), Settings.RAIL_RIGHT to stringResource(R.string.setup_choice_right), Settings.RAIL_BOTTOM to stringResource(R.string.setup_choice_bottom)), rail) {
-                rail = it; settings.railPosition = it
-            }
-            Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.app_list_style_title), listOf(net.prototux.aare.ui.car.AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), net.prototux.aare.ui.car.AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
-                appList = it; settings.appListStyle = it
-            }
-            Text(stringResource(R.string.app_list_style_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (appList == net.prototux.aare.ui.car.AppListStyle.LIST.id) {
-                Spacer(Modifier.height(12.dp))
-                net.prototux.aare.ui.car.AppListLookChoices(appLook, parts = true, { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) }) {
-                    appLook = it; settings.appListLook = it.id
-                }
-                Text(stringResource(R.string.app_list_look_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.setup_choice_status_items), listOf(Settings.CHROME_AUTO to stringResource(R.string.setup_choice_status_items_auto), Settings.CHROME_SHOW to stringResource(R.string.setup_choice_status_items_show), Settings.CHROME_HIDE to stringResource(R.string.setup_choice_status_items_hide)), chrome) {
-                chrome = it; settings.carChrome = it
-            }
-            Text(stringResource(R.string.setup_hint_status_items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Toggle(stringResource(R.string.setup_toggle_dark_bar_title), stringResource(R.string.setup_toggle_dark_bar_subtitle), darkBar) { darkBar = it; settings.darkBar = it }
-            Toggle(stringResource(R.string.setup_toggle_hide_bar_title), stringResource(R.string.setup_toggle_hide_bar_subtitle), hideBar) { hideBar = it; settings.hideBar = it }
-            Toggle(stringResource(R.string.setup_toggle_split_screen_title), stringResource(R.string.setup_toggle_split_screen_subtitle), splitScreen) {
-                splitScreen = it; settings.splitScreen = it
-            }
-            Spacer(Modifier.height(12.dp))
-            RailWidgetsEditor(railWidgets, 48.dp) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
-            Spacer(Modifier.height(12.dp))
-            val sizeOptions = listOf(
-                CarTextSize.SMALLEST.id to stringResource(R.string.setup_choice_size_smallest),
-                CarTextSize.SMALLER.id to stringResource(R.string.setup_choice_size_smaller),
-                CarTextSize.DEFAULT.id to stringResource(R.string.setup_choice_size_default),
-                CarTextSize.LARGER.id to stringResource(R.string.setup_choice_size_larger),
-                CarTextSize.LARGEST.id to stringResource(R.string.setup_choice_size_largest),
-            )
-            // Text and control size are independent settings (one changes the font scale, the
-            // other CarDimens' touch targets), so a user who needs only one doesn't grow both.
-            Choices(stringResource(R.string.setup_choice_text_size), sizeOptions, textSize) { textSize = it; settings.carTextSize = it }
-            Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.setup_choice_control_size), sizeOptions, controlSize) { controlSize = it; settings.carControlSize = it }
+    Section(stringResource(R.string.phone_section_title)) {
+        Toggle(stringResource(R.string.phone_toggle_enable_title), stringResource(R.string.phone_toggle_enable_subtitle), phoneScreen) {
+            phoneScreen = it; settings.phoneScreen = it
         }
-        Section(stringResource(R.string.setup_section_dashboard)) {
-            Select(stringResource(R.string.setup_choice_wallpaper), listOf("none" to stringResource(R.string.setup_wallpaper_none)) + WALLPAPER_NAMES.map { it to it.replaceFirstChar(Char::uppercase) } +
-                listOf(Settings.WALLPAPER_CUSTOM to stringResource(R.string.setup_wallpaper_photo)), wallpaper) { choice ->
-                if (choice == Settings.WALLPAPER_CUSTOM) photoPicker.launch("image/*")
-                else { wallpaper = choice; settings.wallpaper = choice }
+        if (phoneScreen) {
+            Check(stringResource(R.string.phone_check_touch_title), stringResource(R.string.phone_check_touch_subtitle), touch) {
+                ctx.openFix(Capability.ACCESSIBILITY_TOUCH)
             }
-            Spacer(Modifier.height(8.dp))
-            Toggle(stringResource(R.string.setup_toggle_weather_title), stringResource(R.string.setup_toggle_weather_subtitle), weather) {
-                weather = it; settings.showWeather = it
-            }
-            // Automatic (the cards in order and the big map) or the layouts made in the layout editor;
-            // the switch picks what the car shows, and the options for it.
-            Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.dash_mode_title), listOf("auto" to stringResource(R.string.dash_mode_auto), "custom" to stringResource(R.string.dash_mode_custom)),
-                if (dashCustom) "custom" else "auto") { dashCustom = it == "custom"; settings.dashboardCustom = dashCustom }
-            Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
+            Text(stringResource(R.string.phone_hint_touch_capture),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            // How the car switches between saved layouts (see DashLayoutSwitch).
-            Toggle(stringResource(R.string.dash_layout_preview_title), stringResource(R.string.dash_layout_preview_subtitle), layoutPreview) {
-                layoutPreview = it; settings.dashboardLayoutPreview = it
-            }
-            Toggle(stringResource(R.string.dash_layout_hold_title), stringResource(R.string.dash_layout_hold_subtitle), layoutHold) {
-                layoutHold = it; settings.dashboardLayoutHold = it
-            }
-            Spacer(Modifier.height(8.dp))
-            if (dashCustom) {
-                DashLayoutPhoneEditor(settings)
-            } else {
-                DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns) { cards = it; settings.dashboardCards = it.map(DashItem::id) }
-                Spacer(Modifier.height(8.dp))
-                Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {
-                    mapBig = it; settings.dashboardMapBig = it
-                }
-                Spacer(Modifier.height(8.dp))
-                Toggle(stringResource(R.string.dash_take_turns_title), stringResource(R.string.dash_take_turns_subtitle), takeTurns) {
-                    takeTurns = it; settings.dashboardTakeTurns = it
-                }
-                if (takeTurns) {
-                    Spacer(Modifier.height(8.dp))
-                    Select(stringResource(R.string.dash_rotate_title), rotateOptions(rotate), rotate.toString()) { rotate = it.toInt(); settings.dashboardRotateSeconds = rotate }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.dash_settings_card_options_title), style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth().clickable(onClick = openFaces).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.faces_page_title), style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(R.string.faces_page_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(8.dp))
-            Choices(stringResource(R.string.setup_choice_map_inset), listOf("0" to stringResource(R.string.setup_map_inset_none), "24" to stringResource(R.string.setup_map_inset_small),
-                "40" to stringResource(R.string.setup_map_inset_medium), "56" to stringResource(R.string.setup_map_inset_large)), mapInset.toString()) {
-                mapInset = it.toInt(); settings.mapCardBottomInset = mapInset
-            }
-            Text(stringResource(R.string.setup_hint_map_inset),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.setup_choice_agenda_count), (1..5).map { it.toString() to it.toString() }, agendaCount.toString()) {
-                agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
-            }
-            Text(stringResource(R.string.setup_agenda_count_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Toggle(stringResource(R.string.dash_media_buttons_sink_title), stringResource(R.string.dash_media_buttons_sink_subtitle), cardButtonsSink) {
-                cardButtonsSink = it; settings.mediaCardButtonsSink = it
-            }
-        }
-        Section(stringResource(R.string.setup_section_driving)) {
-            Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {
-                passenger = it; settings.ignoreDriving = it
-            }
-        }
-        Section(stringResource(R.string.phone_section_title)) {
-            Toggle(stringResource(R.string.phone_toggle_enable_title), stringResource(R.string.phone_toggle_enable_subtitle), phoneScreen) {
-                phoneScreen = it; settings.phoneScreen = it
-            }
-            if (phoneScreen) {
-                Check(stringResource(R.string.phone_check_touch_title), stringResource(R.string.phone_check_touch_subtitle), touch) {
-                    ctx.openFix(Capability.ACCESSIBILITY_TOUCH)
-                }
-                Text(stringResource(R.string.phone_hint_touch_capture),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }
