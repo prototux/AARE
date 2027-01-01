@@ -1,7 +1,5 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
-import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
 import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
@@ -11,6 +9,8 @@ import net.prototux.aare.Settings
 import net.prototux.aare.audio.MicTakeover
 import net.prototux.aare.audio.PhoneAppsMic
 import net.prototux.aare.audio.PhoneRecording
+import net.prototux.aare.link.CarFocus
+import net.prototux.aare.link.FocusState
 
 /**
  * When a [CarSession] pauses the phone's music and when it plays it again: the car taking the sound and
@@ -159,18 +159,18 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
     }
 
     /** What the car says about its sound (reader thread). */
-    fun onAudioFocus(notification: AudioFocusNotification) {
+    fun onAudioFocus(word: CarFocus) {
         // The car takes back a sound it doesn't get: to it, the phone's music over Bluetooth may be another source taking over.
         if (!soundOutput.throughCar) return
         val quirks = vehicleOverride
-        audioFocus.onCarFocus(notification, mediaOnGainTransient = quirks?.mediaOnGainTransient == true,
+        audioFocus.onCarFocus(word, mediaOnGainTransient = quirks?.mediaOnGainTransient == true,
             askAgainWhenRefused = quirks?.askAgainWhenRefused == true)
-        val state = notification.focusState
+        val state = word.state
         when {
             // The car keeps only navigation voice for now: pause the phone's music, unless a
             // vehicles.json rule says not to, and play it again on the next gain, like the other
             // pauses the car causes.
-            notification.unsolicited && state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY &&
+            word.unsolicited && state == FocusState.GAIN_TRANSIENT_GUIDANCE_ONLY &&
                 quirks?.pauseOnGuidanceOnly != false -> main.post {
                 media.forgetPress()
                 if (media.playback.value?.playWanted == true) {
@@ -181,12 +181,12 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
             }
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
-            notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
+            word.unsolicited && (state == FocusState.LOSS || state == FocusState.LOSS_TRANSIENT) -> main.post {
                 // The car took the sound itself (its own prompt after the call...): it's left to the car.
                 afterCall.cancel()
                 media.forgetPress()
                 val playing = media.playback.value?.playWanted == true
-                val transient = state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT
+                val transient = state == FocusState.LOSS_TRANSIENT
                 pausedByCar = waitsForCarAfterLoss(transient, playing, pausedForRecording, alreadyWaiting = pausedByCar)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
@@ -204,12 +204,12 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
             // the request made when the phone's call ended, or came after a pause for navigation
             // voice: the car often hands the sound back by answering the prompt's own requests, and
             // the music would stay paused for the rest of the drive.
-            state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN || state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY -> main.post {
+            state == FocusState.GAIN || state == FocusState.GAIN_MEDIA_ONLY -> main.post {
                 // The car handed the sound back: no ask after the call (a later loss is a new pause).
                 afterCall.cancel()
                 leftToPlayer = false
                 if (pausedByCar || pausedForCall) {
-                    val resume = pausedForCall || resumesAfterCarPause(notification.unsolicited, pausedForGuidance)
+                    val resume = pausedForCall || resumesAfterCarPause(word.unsolicited, pausedForGuidance)
                     pausedByCar = false
                     pausedForCall = false
                     pausedForGuidance = false

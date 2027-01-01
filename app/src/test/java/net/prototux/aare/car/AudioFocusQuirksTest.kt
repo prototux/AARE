@@ -1,6 +1,6 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
+import net.prototux.aare.link.FocusState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,8 +8,8 @@ import org.junit.Test
 /** What the car's audio focus lets play. */
 class AudioFocusQuirksTest {
     @Test fun gainTransientIsForNavigationVoiceOnly() {
-        assertFalse(CarAudioFocus.mediaAllowed(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT, gainTransientIsMedia = false))
-        assertTrue(CarAudioFocus.guidanceAllowed(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT))
+        assertFalse(CarAudioFocus.mediaAllowed(FocusState.GAIN_TRANSIENT, gainTransientIsMedia = false))
+        assertTrue(CarAudioFocus.guidanceAllowed(FocusState.GAIN_TRANSIENT))
     }
 
     @Test fun aGainTransientAnsweringTheMusicsRequestLetsItPlay() {
@@ -21,7 +21,7 @@ class AudioFocusQuirksTest {
     }
 
     @Test fun exceptForHeadUnitsWhoseGainTransientMeansMusicToo() =
-        assertTrue(CarAudioFocus.mediaAllowed(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT, gainTransientIsMedia = true))
+        assertTrue(CarAudioFocus.mediaAllowed(FocusState.GAIN_TRANSIENT, gainTransientIsMedia = true))
 
     /** Music the car paused plays again on its own gain; on an answered request only after a pause for navigation voice. */
     @Test fun aPauseForNavigationVoiceEndsOnAnyGain() {
@@ -64,12 +64,12 @@ class AudioFocusQuirksTest {
     }
 
     @Test fun theOtherStatesAreUnchanged() {
-        for (s in listOf(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN, AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY,
-            AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT_CAN_DUCK)) assertTrue(s.name, CarAudioFocus.mediaAllowed(s, false))
-        for (s in listOf(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY, AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS,
-            AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT)) assertFalse(s.name, CarAudioFocus.mediaAllowed(s, true))
-        assertTrue(CarAudioFocus.guidanceAllowed(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY))
-        assertTrue(CarAudioFocus.guidanceAllowed(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT_CAN_DUCK))
-        assertFalse(CarAudioFocus.guidanceAllowed(AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS))
+        for (s in listOf(FocusState.GAIN, FocusState.GAIN_MEDIA_ONLY,
+            FocusState.LOSS_TRANSIENT_CAN_DUCK)) assertTrue(s.name, CarAudioFocus.mediaAllowed(s, false))
+        for (s in listOf(FocusState.GAIN_TRANSIENT_GUIDANCE_ONLY, FocusState.LOSS,
+            FocusState.LOSS_TRANSIENT)) assertFalse(s.name, CarAudioFocus.mediaAllowed(s, true))
+        assertTrue(CarAudioFocus.guidanceAllowed(FocusState.GAIN_TRANSIENT_GUIDANCE_ONLY))
+        assertTrue(CarAudioFocus.guidanceAllowed(FocusState.LOSS_TRANSIENT_CAN_DUCK))
+        assertFalse(CarAudioFocus.guidanceAllowed(FocusState.LOSS))
     }
 }

@@ -1,11 +1,11 @@
 package net.prototux.aare.tts
 
-import net.prototux.aare.aap.pcm.PcmFormat
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
+import net.prototux.aare.link.pcm.PcmFormat
 
 /**
  * A soft chime on the car's voice channel when a car app (an assistant) starts and stops using

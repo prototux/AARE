@@ -27,6 +27,7 @@ import net.prototux.aare.aap.channels.NavigationStatusChannel
 import net.prototux.aare.aap.channels.SensorChannel
 import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.aap.sim.HeadUnitSimulator
+import net.prototux.aare.link.CarMicListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -110,7 +111,8 @@ open class SessionLoopbackTest {
                 when {
                     s.hasMediaSinkService() && s.mediaSinkService.videoConfigsCount > 0 -> VideoChannel(s, VideoListener(), startOnFocus = startVideoOnFocus).also { video = it }
                     s.hasMediaSinkService() -> AudioChannel(s).also { audio += it }
-                    s.hasMediaSourceService() -> MicrophoneChannel(s, object : MicrophoneChannel.Listener {
+                    s.hasMediaSourceService() -> MicrophoneChannel(s, object : CarMicListener {
+                        override fun onMicOpened(ok: Boolean) = Unit
                         override fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long) = micData.countDown()
                     }).also { mic = it }
                     s.hasInputSourceService() -> InputChannel(s, object : InputChannel.Listener {

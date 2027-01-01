@@ -1,6 +1,6 @@
 package net.prototux.aare.audio
 
-import net.prototux.aare.aap.channels.CarMic
+import net.prototux.aare.link.CarMic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,7 +30,7 @@ class MicRouterTest {
     private class SilentCar : CarMic {
         override val opened = true
         override var open = false
-        override val config = null
+        override val format = null
         val asked = ArrayList<Boolean>()
         override fun openMic() { asked += true }
         override fun closeMic() { asked += false; open = false }

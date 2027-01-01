@@ -3,9 +3,10 @@ package net.prototux.aare.audio
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import aap_protobuf.service.media.sink.message.AudioStreamTypeOuterClass.AudioStreamType
 import net.prototux.aare.DiagLog
 import kotlin.math.abs
+import net.prototux.aare.link.CarSpeaker
+import net.prototux.aare.link.SoundStream
 
 /**
  * Streams phone audio from a [PcmSource] to one of the car's audio channels (media or
@@ -19,7 +20,7 @@ import kotlin.math.abs
  */
 class CarAudioOut(
     private val source: PcmSource,
-    private val channel: CarAudioSink,
+    private val channel: CarSpeaker,
     private val focus: Focus,
     /** Silent messages sent ahead of each stream, at most (see [StartSilence]). */
     private val startSilence: Int = 0,
@@ -71,13 +72,13 @@ class CarAudioOut(
     @Volatile private var running = false
     private var thread: Thread? = null
     /** Length of one message's audio, in ms (Android Auto's chunk size, see [chunkBytes]). */
-    private val chunkMs: Double = channel.config?.let { 1000.0 * chunkBytes(it.samplingRate, it.numberOfChannels) / (2 * it.numberOfChannels) / it.samplingRate } ?: 20.0
+    private val chunkMs: Double = channel.format?.let { 1000.0 * chunkBytes(it.sampleRate, it.channels) / (2 * it.channels) / it.sampleRate } ?: 20.0
     /** How many chunks hold [ms] of audio (at least one). */
     private fun chunksFor(ms: Int) = maxOf(1, Math.ceil(ms / chunkMs).toInt())
     private val queueLimit = chunksFor(MAX_QUEUED_MS)
     private val primeChunks = chunksFor(PRIME_MS)
     private val underflowBacklog = chunksFor(UNDERFLOW_BACKLOG_MS)
-    private val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
+    private val guidance = channel.stream == SoundStream.GUIDANCE
     private val baseBacklog = if (guidance) queueLimit else chunksFor(LIVE_BACKLOG_MS)
     /** Until when (elapsedRealtime) to keep the larger backlog after the car reported an underflow. */
     @Volatile private var underflowUntil = 0L
@@ -124,7 +125,7 @@ class CarAudioOut(
         val quiet = now < underflowUntil
         underflowUntil = now + UNDERFLOW_HOLD_MS
         if (!quiet) DiagLog.add("car audio ($label): the car ran out of sound ${(now - startedAtMs) / 1000.0} s into the stream")
-        if (!quiet) Log.i(TAG,"car audio underflow on ${channel.streamType} (${channel.underflows} so far), keeping up to $underflowBacklog chunks")
+        if (!quiet) Log.i(TAG,"car audio underflow on ${channel.stream} (${channel.underflows} so far), keeping up to $underflowBacklog chunks")
     }
 
     /**
@@ -136,7 +137,7 @@ class CarAudioOut(
      * Only with [holdThroughStalls], and never for prompts (their backlog is already [MAX_QUEUED_MS]).
      */
     private fun onQueued(queued: Int, now: Long) {
-        if (!holdThroughStalls || channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE) return
+        if (!holdThroughStalls || channel.stream == SoundStream.GUIDANCE) return
         if (queued <= baseBacklog / 2) { stallArmed = true; return }
         if (queued <= baseBacklog || !stallArmed) return
         stallArmed = false
@@ -163,9 +164,9 @@ class CarAudioOut(
     }
 
     fun start() {
-        val cfg = channel.config ?: return
+        val format = channel.format ?: return
         running = true
-        thread = Thread({ loop(cfg.samplingRate, cfg.numberOfChannels) }, "aare-audio-${channel.streamType.name.lowercase()}").apply { start() }
+        thread = Thread({ loop(format.sampleRate, format.channels) }, "aare-audio-${channel.stream.name.lowercase()}").apply { start() }
     }
 
     private fun loop(rate: Int, channels: Int) {
@@ -261,7 +262,7 @@ class CarAudioOut(
                     // behind real time (video lip sync) for the whole stream. Use the base backlog,
                     // not a raised one left over from the last stream's underflow. The silence
                     // counts towards it: on top, it would put the music further behind the video.
-                    val keep = StartSilence.soundKept(baseBacklog, silent, keepAll = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE)
+                    val keep = StartSilence.soundKept(baseBacklog, silent, keepAll = channel.stream == SoundStream.GUIDANCE)
                     while (queued.size > keep) queued.removeFirst()
                     if (silent > 0) {
                         val at = queued.firstOrNull()?.second ?: ts
@@ -332,7 +333,7 @@ class CarAudioOut(
 
     private var lastAckless = false
     private var droppedLogged = 0L
-    private val label get() = channel.streamType.name.removePrefix("AUDIO_STREAM_").lowercase()
+    private val label get() = channel.stream.name.lowercase()
 
     /** Connection-log line when the stream stops or resumes waiting for the car's acks. */
     private fun noteAckMode() {

@@ -1,6 +1,6 @@
 package net.prototux.aare.player
 
-import net.prototux.aare.aap.pcm.PcmFormat
+import net.prototux.aare.link.pcm.PcmFormat
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

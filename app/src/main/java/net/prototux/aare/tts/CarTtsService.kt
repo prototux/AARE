@@ -9,10 +9,10 @@ import android.speech.tts.TextToSpeechService
 import android.speech.tts.Voice
 import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
-import net.prototux.aare.aap.pcm.PacedPcmQueue
-import net.prototux.aare.aap.pcm.PcmConvert
-import net.prototux.aare.aap.pcm.Wav
 import java.util.Locale
+import net.prototux.aare.link.pcm.PacedPcmQueue
+import net.prototux.aare.link.pcm.PcmConvert
+import net.prototux.aare.link.pcm.Wav
 
 /**
  * AARE as a text-to-speech engine, so navigation apps' voice reaches the car without root.

@@ -1,12 +1,13 @@
 package net.prototux.aare.audio
 
-import aap_protobuf.service.media.shared.message.AudioConfigurationOuterClass.AudioConfiguration
-import aap_protobuf.service.media.sink.message.AudioStreamTypeOuterClass.AudioStreamType
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import net.prototux.aare.DiagLog
+import net.prototux.aare.link.CarSpeaker
+import net.prototux.aare.link.SoundFormat
+import net.prototux.aare.link.SoundStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ class CarAudioOutTest {
     }
 
     /** The car's channel: records what reaches it, always with room. */
-    private class FakeSink(override val streamType: AudioStreamType) : CarAudioSink {
+    private class FakeSink(override val stream: SoundStream) : CarSpeaker {
         /** The test's clock, and when each stream started and ended by it. */
         @Volatile var clock: AtomicLong? = null
         val startedAt: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
@@ -44,8 +45,7 @@ class CarAudioOutTest {
         @Volatile var slowStreams: Set<Int> = emptySet()
         private val slow get() = startedAt.size - 1 in slowStreams
         private var sentNow = 0
-        override val config: AudioConfiguration = AudioConfiguration.newBuilder()
-            .setSamplingRate(16_000).setNumberOfBits(16).setNumberOfChannels(1).build()
+        override val format = SoundFormat(16_000, 1)
         @Volatile override var started = false
         /** A stalled link: the car's ack window stays full, and what's sent meanwhile is lost. */
         @Volatile var stalled = false
@@ -117,7 +117,7 @@ class CarAudioOutTest {
 
     private fun run(
         steps: List<Step>,
-        stream: AudioStreamType = AudioStreamType.AUDIO_STREAM_MEDIA,
+        stream: SoundStream = SoundStream.MEDIA,
         granted: Boolean = true,
         starts: Boolean = true,
         silenceMs: Long = CarAudioOut.SILENCE_MS,
@@ -157,7 +157,7 @@ class CarAudioOutTest {
     }
 
     @Test fun promptsDontFadeIn() {
-        val (r, _) = run(sounds(0..5), stream = AudioStreamType.AUDIO_STREAM_GUIDANCE, fadeIn = true)
+        val (r, _) = run(sounds(0..5), stream = SoundStream.GUIDANCE, fadeIn = true)
         assertEquals(List(6) { 0x4040 }, r.sink.levels.toList())
     }
 
@@ -181,27 +181,27 @@ class CarAudioOutTest {
     }
 
     @Test fun aPromptWaitingForFocusKeepsItsWholeStart() {
-        val (r, _) = run(sounds(0..19), stream = AudioStreamType.AUDIO_STREAM_GUIDANCE, granted = false) { f, i -> if (i == 10) f.granted = true }
+        val (r, _) = run(sounds(0..19), stream = SoundStream.GUIDANCE, granted = false) { f, i -> if (i == 10) f.granted = true }
         assertEquals((0..19).toList(), r.sink.sent)
     }
 
     @Test fun musicThroughAStalledWirelessLinkComesLateButWhole() {
         // The link stalls from message 6 to 15 (640 ms), then catches up: without the bigger hold
         // the live backlog (4) would lose 6 of them.
-        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val sink = FakeSink(SoundStream.MEDIA)
         val (r, _) = run(sounds(0..29), sink = sink, holdThroughStalls = true) { _, i -> sink.stalled = i in 6..15 }
         assertEquals((0..29).toList(), r.sink.sent)
     }
 
     @Test fun aSecondStallAfterCatchingUpIsHeldToo() {
-        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val sink = FakeSink(SoundStream.MEDIA)
         val (r, _) = run(sounds(0..59), sink = sink, holdThroughStalls = true) { _, i -> sink.stalled = i in 6..15 || i in 36..45 }
         assertEquals((0..59).toList(), r.sink.sent)
     }
 
     @Test fun withoutTheHoldAStallKeepsOnlyTheLiveBacklog() {
         // USB, or AARE's own player: as before, the oldest go so the music stays near real time.
-        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val sink = FakeSink(SoundStream.MEDIA)
         val (r, _) = run(sounds(0..29), sink = sink) { _, i -> sink.stalled = i in 6..15 }
         assertTrue("some of the stall was let go", r.sink.sent.size < 30)
         assertEquals((16..29).toList(), r.sink.sent.filter { it >= 16 })
@@ -217,7 +217,7 @@ class CarAudioOutTest {
 
     @Test fun theVoiceEnginesGuidanceClosesAfterEightHundredMsOfSilence() {
         // 15 quiet messages at 64 ms each are 960 ms (> 800 ms, well under 3 s).
-        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = AudioStreamType.AUDIO_STREAM_GUIDANCE,
+        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = SoundStream.GUIDANCE,
             silenceMs = CarAudioOut.VOICE_ENGINE_SILENCE_MS)
         assertEquals(listOf(true, false), r.focus.requests)
         assertEquals(1, r.sink.events.count { it == "stop" })
@@ -226,7 +226,7 @@ class CarAudioOutTest {
 
     @Test fun capturedGuidanceKeepsTheThreeSecondSilence() {
         // Root, Shizuku or screen capture of navigation voice: unchanged, 960 ms of silence doesn't close it.
-        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = AudioStreamType.AUDIO_STREAM_GUIDANCE)
+        val (r, _) = run(sounds(0..4) + List(15) { Quiet }, stream = SoundStream.GUIDANCE)
         // The stream stays open through all of it: only the test's own stop closes it, at the end.
         assertEquals("start", r.sink.events.first())
         assertEquals(15, r.sink.events.count { it == "-" })
@@ -272,7 +272,7 @@ class CarAudioOutTest {
         val endings = java.util.Collections.synchronizedList(mutableListOf<CarAudioOut.Ended>())
         val source = ScriptedSource(steps, AtomicLong(100_000), starts,
             whileStarting = { if (inStart) block() }, before = { if (!inStart) block() })
-        val out = CarAudioOut(source, FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA), FakeFocus(true), onFailed = { endings += it })
+        val out = CarAudioOut(source, FakeSink(SoundStream.MEDIA), FakeFocus(true), onFailed = { endings += it })
         out.start()
         assertTrue("the capture thread got there", reached.await(5, TimeUnit.SECONDS))
         // stop() gives up waiting for the thread after 500 ms: it is let go only afterwards.
@@ -315,7 +315,7 @@ class CarAudioOutTest {
     }
 
     @Test fun aPromptNeverWaitsForTheRest() {
-        val (r, _) = run(music(2_000) + quiet(4_500) + music(3_000), stream = AudioStreamType.AUDIO_STREAM_GUIDANCE, restMs = 6_000)
+        val (r, _) = run(music(2_000) + quiet(4_500) + music(3_000), stream = SoundStream.GUIDANCE, restMs = 6_000)
         assertTrue(r.sink.startedAt[1] - r.sink.stoppedAt[0] < 2_000)
     }
 
@@ -345,7 +345,7 @@ class CarAudioOutTest {
 
     @Test fun aCarThatTakesTheSoundTooSlowlyIsOnlyNoted() {
         // No rule for this car: its stream stays as it is, and the log says so once.
-        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA).apply { slowStreams = setOf(0) }
+        val sink = FakeSink(SoundStream.MEDIA).apply { slowStreams = setOf(0) }
         DiagLog.clear()
         val (r, _) = run(music(60_000), sink = sink)
         assertEquals(1, r.sink.startedAt.size)

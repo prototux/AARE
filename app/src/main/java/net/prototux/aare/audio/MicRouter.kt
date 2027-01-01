@@ -9,8 +9,8 @@ import android.os.Looper
 import android.os.Process
 import android.util.Log
 import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.channels.CarMic
 import net.prototux.aare.host.MicHandle
+import net.prototux.aare.link.CarMic
 
 /**
  * Gives car apps a microphone: the car's own (through the AAP microphone channel) when the head
@@ -52,7 +52,7 @@ class MicRouter(
         client = c
         val mic = carMic()
         if (mic != null && mic.opened) {
-            mic.config?.let { carRate = it.samplingRate; carChannels = it.numberOfChannels }
+            mic.format?.let { carRate = it.sampleRate; carChannels = it.channels }
             carRequested = true
             // Already asked for (or open) for the phone's apps: its answer or its data comes anyway.
             if (tap == null) mic.openMic()
