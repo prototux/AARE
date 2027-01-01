@@ -49,7 +49,7 @@ jobs:
           fi
 
       - name: Protocol and head unit tests
-        run: ./gradlew --no-daemon :link:test :aap:test :headunit:test
+        run: ./gradlew --no-daemon :link:test :aap:test :carplay:test :headunit:test
 
       - name: Signed release APK
         if: env.HAS_KEY == 'true'
