@@ -136,10 +136,15 @@ fun VideoPlayerScreen(
     // Leaving this view (Back, or another app) while the video plays: it carries on in the floating
     // window. Paused or ended, it closes, keeping its place.
     // Keyed on nothing: a new item (the next live channel) replaces the video, it doesn't leave.
+    // Only the last one on screen: when the app beside the video changes, the old pair of panes fades
+    // out while the new one is up already, with a player in each. The old one's must not take the
+    // video away from the new one.
     val current by rememberUpdatedState(item)
     DisposableEffect(Unit) {
+        session.playersOnScreen++
         onDispose {
-            if (session.item?.uri == current.uri && session.mode == VideoSession.Mode.FULL) {
+            session.playersOnScreen--
+            if (session.playersOnScreen == 0 && session.item?.uri == current.uri && session.mode == VideoSession.Mode.FULL) {
                 if (session.wantsToPlay) session.mode = VideoSession.Mode.FLOATING else session.close()
             }
         }

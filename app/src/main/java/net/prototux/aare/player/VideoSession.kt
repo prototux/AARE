@@ -73,6 +73,9 @@ internal object VideoSession {
     /** Dashboard video cards on screen now: the floating window can dock into one. */
     var cardsOnScreen by mutableIntStateOf(0)
 
+    /** Full players on screen now: two while one app beside the video fades into another (see [VideoPlayerScreen]). */
+    var playersOnScreen = 0
+
     private var scope: CoroutineScope? = null
     private var listener: Player.Listener? = null
     /** A Jellyfin re-encode or Live TV stream to close on the server when the video closes. */
