@@ -93,6 +93,9 @@ internal fun AppList(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarApp
     AppListIn(entries, look, { if (it.id == LIST_BACK) onBack?.invoke() else onOpen(it) }, modifier)
 }
 
+/** How tall a row of the menu is: the smallest that's hit without looking while driving. */
+private val MENU_ROW = 76.dp
+
 /** The [CarAppEntry.id] of the list's own way out, which isn't an app. */
 internal const val LIST_BACK = "aare:list_back"
 
@@ -171,7 +174,7 @@ private fun AppMenu(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAppE
                 .carClickable(RoundedCornerShape(0.dp)) { selected = i; onOpen(apps[i]) }
         }
         val knob = look.shape == AppListShape.KNOB
-        val fit = if (knob) (maxHeight / 8.5f).coerceIn(56.dp, 76.dp)
+        val fit = if (knob) MENU_ROW
             else ((maxWidth - 40.dp) / (maxWidth / 150.dp).toInt().coerceIn(2, 6)).coerceAtMost(maxHeight * 0.42f)
         // Whole pixels, as the apps are laid out: else the mark would be a little off at the end of a long list.
         val density = LocalDensity.current
