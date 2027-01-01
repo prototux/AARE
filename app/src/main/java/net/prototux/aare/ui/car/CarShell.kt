@@ -628,7 +628,9 @@ internal fun Dashboard(
     val gutter = LocalCarDimens.current.gutter
     // Whether the OBD2 adapter is reading (the car card), without redrawing the dashboard on every reading.
     val obdReading by remember { net.prototux.aare.obdapp.ObdApp.snapshot.map { it.readings != null }.distinctUntilChanged() }.collectAsState(false)
-    val car by CarData.state.collectAsState()
+    // Whether the car reports these, without redrawing the dashboard on every sample of its sensors.
+    val hasSpeed by remember { CarData.state.map { it.speed != null }.distinctUntilChanged() }.collectAsState(CarData.state.value.speed != null)
+    val hasVehicleData by remember { CarData.state.map { it.hasVehicleData() }.distinctUntilChanged() }.collectAsState(CarData.state.value.hasVehicleData())
     val hooks = LocalDashCardHooks.current
     // The map and the music always have something to show (a "where to?", "nothing playing").
     val hasContent: (String) -> Boolean = { id ->
@@ -641,8 +643,8 @@ internal fun Dashboard(
             DashCard.CAR.id -> obdReading
             DashCard.TRIP.id -> state.guiding()
             DashCard.CLOCK.id, DashCard.PHONE.id, DashCard.MONTH.id -> true
-            DashCard.SPEED.id -> car.speed != null
-            DashCard.VEHICLE.id -> car.hasVehicleData()
+            DashCard.SPEED.id -> hasSpeed
+            DashCard.VEHICLE.id -> hasVehicleData
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
             DashCard.VISUALIZER.id -> state.nowPlaying?.playing == true && !state.drivingRestricted
             DashCard.VIDEO.id -> hooks.hasVideo()
