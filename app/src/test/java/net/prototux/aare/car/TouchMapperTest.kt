@@ -6,8 +6,8 @@ import org.junit.Test
 
 class TouchMapperTest {
     /** Builds a mapper the way CarSession does, from a video frame and its margins. */
-    private fun mapper(touchW: Int, touchH: Int, videoW: Int, videoH: Int, marginX: Int, marginY: Int) =
-        TouchMapper(touchW, touchH, ProjectionLayout.of(videoW, videoH, marginX, marginY, null, null))
+    private fun mapper(touchW: Int, touchH: Int, videoW: Int, videoH: Int, marginX: Int, marginY: Int, onVisibleArea: Boolean = false) =
+        TouchMapper(touchW, touchH, ProjectionLayout.of(videoW, videoH, marginX, marginY, null, null), onVisibleArea = onVisibleArea)
 
     @Test
     fun zeroSizedHyundaiPanelUsesVisibleVideoCoordinates() {
@@ -63,6 +63,36 @@ class TouchMapperTest {
         assertEquals(1462f, m.mapX(1023), 0.001f)    // far-right tap: 1023 + 439
         assertEquals(0f, m.mapY(0), 0.001f)
         assertEquals(1062f, m.mapY(1062), 0.001f)    // bottom rail is reachable
+    }
+
+    /**
+     * A Zlink unit declares a 1280x720 panel on a 1280x720 frame and 134 px of margin above and
+     * below (visible 1280x452). The reports are pixels of that strip, not of the 720-tall frame.
+     * Scaling 720 into 452 lands the centre (raw y 226) near 276, about 84 px high, and the miss
+     * grows toward the bottom. The margins stay: they are the rows the unit shows, and dropping
+     * them draws the UI into the band it crops.
+     */
+    @Test
+    fun panelEqualToTheFrameMapsOneToOneOnAUnitKnownToReportTheVisibleArea() {
+        val m = mapper(1280, 720, 1280, 720, 0, 268, onVisibleArea = true)
+        assertEquals(1280, m.panelWidth)
+        assertEquals(452, m.panelHeight)             // y is the strip, not the declared 720
+        assertEquals(0f, m.mapX(0), 0.001f)
+        assertEquals(134f, m.mapY(0), 0.001f)        // top of the strip
+        assertEquals(640f, m.mapX(640), 0.001f)
+        assertEquals(360f, m.mapY(226), 0.001f)      // centre
+        assertEquals(1279f, m.mapX(1279), 0.001f)
+        assertEquals(585f, m.mapY(451), 0.001f)      // bottom of the strip
+    }
+
+    /** Any other unit that declares the same keeps today's mapping: its whole panel onto the visible area. */
+    @Test
+    fun panelEqualToTheFrameIsScaledOnAnyOtherUnit() {
+        val m = mapper(1280, 720, 1280, 720, 0, 268)
+        assertEquals(720, m.panelHeight)
+        assertEquals(134f, m.mapY(0), 0.001f)
+        assertEquals(360f, m.mapY(360), 0.5f)        // centre
+        assertEquals(585f, m.mapY(719), 1f)          // bottom of the strip
     }
 
     /** A panel genuinely larger than the visible area, but a different shape, is scaled down (not visible-pixels). */

@@ -3,6 +3,7 @@ package net.prototux.aare.ui.theme
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Text size and control size are independent settings, each resolved from a stored id. */
@@ -36,5 +37,16 @@ class CarScaleTest {
         assertEquals(12.dp * 1.3f, scaled.gutter)
         assertEquals(36.dp * 1.3f, scaled.iconSize)
         assertEquals(28.dp, scaled.cardRadius)
+    }
+
+    @Test
+    fun smallerControlsKeepTheirTouchTargets() {
+        for (size in listOf(CarControlSize.SMALLER, CarControlSize.SMALLEST)) {
+            val scaled = CarDimens(touchTarget = 76.dp, railWidth = 96.dp, gutter = 12.dp, iconSize = 36.dp).scaled(size.scale)
+            assertEquals(76.dp, scaled.touchTarget)
+            assertTrue("${size.id}: ${scaled.railWidth}", scaled.railWidth >= 76.dp && scaled.railWidth < 96.dp)
+            assertEquals(12.dp * size.scale, scaled.gutter)
+            assertEquals(36.dp * size.scale, scaled.iconSize)
+        }
     }
 }
