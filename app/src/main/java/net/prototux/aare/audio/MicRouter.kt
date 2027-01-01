@@ -88,6 +88,8 @@ class MicRouter(
                 DiagLog.add("car microphone: no answer and no sound from the car, using the phone's until it comes")
                 standIn = true
                 startPhoneMic(c)
+                // The car's answer came in between (its thread doesn't take the lock): one microphone, not both.
+                if (mic.open) endStandIn()
             }
         }
     }
