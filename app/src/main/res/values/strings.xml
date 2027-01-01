@@ -551,6 +551,8 @@
     <string name="dash_mode_auto_hint">The cards below, in this order, as many as the screen fits. New custom layouts start from them.</string>
     <string name="dash_mode_custom_hint">Your own layouts, made here or on the car (Settings, Personalize layout). Each car shows the one picked for it.</string>
     <string name="dash_settings_card_options_title">Card options</string>
+    <string name="dash_media_buttons_sink_title">Hide the media card\'s buttons</string>
+    <string name="dash_media_buttons_sink_subtitle">Parked, after a few seconds while music plays. A touch or the knob brings them back</string>
     <string name="dash_layout_tray_title">Cards</string>
     <string name="dash_layout_tray_hint">Long-press a card and drag it onto the layout, or tap it to add it beside the selected card.</string>
     <string name="dash_layout_tray_hint_short">Tap to add · hold and drag onto the layout</string>

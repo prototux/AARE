@@ -1141,6 +1141,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
+    var cardButtonsSink by remember { mutableStateOf(settings.mediaCardButtonsSink) }
     var wallpaper by remember { mutableStateOf(settings.wallpaper) }
     var mapInset by remember { mutableStateOf(settings.mapCardBottomInset) }
     val scope = rememberCoroutineScope()
@@ -1265,6 +1266,10 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
                 agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
             }
             Text(stringResource(R.string.setup_agenda_count_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Toggle(stringResource(R.string.dash_media_buttons_sink_title), stringResource(R.string.dash_media_buttons_sink_subtitle), cardButtonsSink) {
+                cardButtonsSink = it; settings.mediaCardButtonsSink = it
+            }
         }
         Section(stringResource(R.string.setup_section_driving)) {
             Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {

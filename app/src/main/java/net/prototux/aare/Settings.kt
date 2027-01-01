@@ -347,6 +347,14 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_take_turns", false)
         set(v) = prefs.edit { putBoolean("dashboard_take_turns", v) }
 
+    /**
+     * The dashboard's media card hides its buttons after a few seconds while music plays; a touch, the
+     * knob or a new track brings them back. Not while driving. Off: they're always there, as before.
+     */
+    var mediaCardButtonsSink: Boolean
+        get() = prefs.getBoolean("media_card_buttons_sink", false)
+        set(v) = prefs.edit { putBoolean("media_card_buttons_sink", v) }
+
     /** Seconds before the cards taking turns change by themselves; 0: only with a swipe. */
     var dashboardRotateSeconds: Int
         get() = prefs.getInt("dashboard_rotate_seconds", 0).let { if (it <= 0) 0 else it.coerceIn(3, 600) }

@@ -506,6 +506,7 @@ class CarRuntime(
         ui.dashboardCustom = settings.dashboardCustom
         ui.dashTakeTurns = settings.dashboardTakeTurns
         ui.dashRotateSeconds = settings.dashboardRotateSeconds
+        ui.mediaCardButtonsSink = settings.mediaCardButtonsSink
         applyClockFace(settings.clockFace)
         // Driving without Passenger mode: no layout editing.
         // The classic style has no dashboard to edit.
@@ -578,7 +579,7 @@ class CarRuntime(
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
+            "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "media_card_buttons_sink", "clock_face", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             "rail_buttons" -> main.post { applyScreenSettings() }

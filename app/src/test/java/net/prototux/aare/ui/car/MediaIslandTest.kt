@@ -13,6 +13,7 @@ class MediaIslandTest {
         // Wide card, parked, track loaded: island enabled, with or without the visualizer behind it.
         assertTrue(
             mediaCardUsesIsland(
+                chosen = true,
                 driving = false,
                 compact = false,
                 narrow = false,
@@ -22,9 +23,12 @@ class MediaIslandTest {
                 touch = touch,
             ),
         )
+        // The setting is off unless chosen: the buttons are always there.
+        assertFalse(mediaCardUsesIsland(chosen = false, false, false, false, true, true, 320.dp, touch))
         // Driving: never hides buttons behind an island (pause stays one tap).
         assertFalse(
             mediaCardUsesIsland(
+                chosen = true,
                 driving = true,
                 compact = false,
                 narrow = false,
@@ -35,13 +39,13 @@ class MediaIslandTest {
             ),
         )
         // Compact or narrow card or no track: keeps fixed buttons.
-        assertFalse(mediaCardUsesIsland(false, compact = true, false, true, true, 320.dp, touch))
-        assertFalse(mediaCardUsesIsland(false, false, narrow = true, true, true, 320.dp, touch))
-        assertFalse(mediaCardUsesIsland(false, false, false, hasNowPlaying = false, true, 320.dp, touch))
-        assertFalse(mediaCardUsesIsland(false, false, false, true, skipsFit = false, 320.dp, touch))
+        assertFalse(mediaCardUsesIsland(true, false, compact = true, false, true, true, 320.dp, touch))
+        assertFalse(mediaCardUsesIsland(true, false, false, narrow = true, true, true, 320.dp, touch))
+        assertFalse(mediaCardUsesIsland(true, false, false, false, hasNowPlaying = false, true, 320.dp, touch))
+        assertFalse(mediaCardUsesIsland(true, false, false, false, true, skipsFit = false, 320.dp, touch))
         // Width fits 3 bare buttons (228 dp) but not the island's pill padding (276 dp): keeps fixed buttons.
-        assertFalse(mediaCardUsesIsland(false, false, false, true, true, 240.dp, touch))
-        assertTrue(mediaCardUsesIsland(false, false, false, true, true, 276.dp, touch))
+        assertFalse(mediaCardUsesIsland(true, false, false, false, true, true, 240.dp, touch))
+        assertTrue(mediaCardUsesIsland(true, false, false, false, true, true, 276.dp, touch))
     }
 
     @Test

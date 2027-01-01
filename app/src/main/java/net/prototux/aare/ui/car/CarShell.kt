@@ -1086,7 +1086,7 @@ val LocalMediaCardBackdrop = staticCompositionLocalOf<(@Composable (modifier: Mo
 private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, modifier: Modifier) {
     val np = state.nowPlaying
     val media = state.app(np?.appId ?: state.activeMediaAppId)
-    // Parked, the buttons float as an island that sinks away when idle while playing, as on now
+    // With the setting on and parked, the buttons float as an island that sinks away when idle while playing, as on now
     // playing: the knob or a new track brings it back, and so does a tap while it's down (the next
     // tap opens the player). Paused, it stays up. Without the visualizer behind it, the title and
     // progress bar sink with it. While driving the buttons stay fixed so pausing is always one tap.
@@ -1113,13 +1113,14 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
         val narrow = LocalDashFit.current && !compact && maxWidth < 280.dp
         val touch = LocalCarDimens.current.touchTarget
         // A low card (800x480 with three cards): the cover row goes, as the buttons, last in the
-        // column, would be squeezed instead. The cover still shows behind the card. The island is
-        // 8 dp taller than the plain buttons, parked or not, so the card looks the same either way.
-        val low = !compact && mediaCardLow(maxHeight, touch + 8.dp)
+        // column, would be squeezed instead. The cover still shows behind the card. The island is 8 dp
+        // taller than the plain buttons: counted while driving too, so the card doesn't change then.
+        val low = !compact && mediaCardLow(maxHeight, if (state.mediaCardButtonsSink) touch + 8.dp else touch)
         val pad = cardPad(if (low) 12.dp else if (narrow) 14.dp else 24.dp)
         val contentWidth = maxWidth - pad * 2
         val skips = mediaSkipsFit(contentWidth, touch)
         val island = mediaCardUsesIsland(
+            chosen = state.mediaCardButtonsSink,
             driving = state.drivingRestricted,
             compact = compact,
             narrow = narrow,
@@ -1203,11 +1204,13 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
 }
 
 /**
- * Whether the dashboard's media card floats its controls as an [Island]: parked (never while
+ * Whether the dashboard's media card floats its controls as an [Island]: if [chosen] (a setting, off
+ * by default: the buttons are always there), parked (never while
  * driving, so pause stays one tap), on a non-compact non-narrow card with a track loaded and room
  * for all three full-size buttons plus the pill's padding. With or without the visualizer behind it.
  */
 internal fun mediaCardUsesIsland(
+    chosen: Boolean,
     driving: Boolean,
     compact: Boolean,
     narrow: Boolean,
@@ -1215,7 +1218,7 @@ internal fun mediaCardUsesIsland(
     skipsFit: Boolean,
     contentWidth: Dp,
     touch: Dp,
-): Boolean = !driving && !compact && !narrow && hasNowPlaying && skipsFit &&
+): Boolean = chosen && !driving && !compact && !narrow && hasNowPlaying && skipsFit &&
     contentWidth >= touch * 3 + CARD_ISLAND_EXTRA_WIDTH
 
 /** Whether the media card's island is up: for a while after input, and all the time while paused (the visualizer has nothing to show then). */

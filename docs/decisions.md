@@ -2136,6 +2136,8 @@ log sees.
   screen copies each accepted chunk into a small ring; guidance is never tapped.
 - **Off by default**, and each place is switched on its own (now playing, full screen, the
   dashboard's media card). With them off, the screens are as before.
+- **The dashboard's media card keeps its buttons** unless *Hide the media card's buttons* is on
+  (`media_card_buttons_sink`, off by default): a hidden button takes two taps, which has to be chosen.
 - **Nothing moves while driving** (`ui.drivingRestricted`): now playing shows the plain player with
   its controls always there and the usual top bar, the media card has no bars, and the tap is let
   go. The full screen is parked or passenger mode only. The animated player buttons (the island,
