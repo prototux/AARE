@@ -711,11 +711,13 @@ class CarSession(
                 // The car took the sound itself (its own prompt after the call...): it's left to the car.
                 afterCall.cancel()
                 val playing = media.playback.value?.playWanted == true
-                pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
+                val transient = state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT
+                pausedByCar = waitsForCarAfterLoss(transient, playing, pausedForRecording, alreadyWaiting = pausedByCar)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
                 // for one: it plays on once that ends (see modeChanged), if chosen.
-                pausedForCall = settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall()
+                pausedForCall = (transient && pausedForCall) ||
+                    (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall())
                 pausedForGuidance = false
                 media.pause()
             }
@@ -2265,9 +2267,11 @@ class CarSession(
          * Whether the car's loss leaves the music waiting for the car's gain. Voice typing over
          * Bluetooth pauses the music a moment before the car takes the audio for the phone's mic:
          * it was playing all the same, and without the wait the car never hands the audio back.
+         * [alreadyWaiting]: the car had paused it before (a call during the car's own prompt) and
+         * hasn't handed the audio back since.
          */
-        fun waitsForCarAfterLoss(transient: Boolean, playing: Boolean, pausedForRecording: Boolean): Boolean =
-            transient && (playing || pausedForRecording)
+        fun waitsForCarAfterLoss(transient: Boolean, playing: Boolean, pausedForRecording: Boolean, alreadyWaiting: Boolean): Boolean =
+            transient && (playing || pausedForRecording || alreadyWaiting)
 
         /**
          * Whether a car focus gain should defer resuming music to the mic-close path instead of
