@@ -41,6 +41,17 @@ interface IShellAudio {
      */
     String lastFailure() = 8;
 
+    /**
+     * Keeps music, navigation voice and the assistant on the first connected output of [types]
+     * (AudioDeviceInfo types), whatever else is connected, until releaseOutput or this helper's end.
+     * [leftOver]: a choice found is AARE's own, from a helper that was killed. Null if it worked,
+     * else why not.
+     */
+    String holdOutput(in int[] types, boolean leftOver) = 9;
+
+    /** Android picks the output again. [leftOver]: as above. */
+    void releaseOutput(boolean leftOver) = 10;
+
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;
 }

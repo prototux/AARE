@@ -73,6 +73,7 @@ object SettingsBackup {
         "car_voice" to Type.BOOLEAN,
         "voice_engine" to Type.STRING,
         "car_audio" to Type.BOOLEAN,
+        "sound_output" to Type.STRING,
         "car_audio_full_volume" to Type.BOOLEAN,
         "mute_phone_capturing" to Type.BOOLEAN,
         "keep_notifications_capturing" to Type.BOOLEAN,
