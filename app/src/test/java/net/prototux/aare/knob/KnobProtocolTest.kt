@@ -1,6 +1,7 @@
 package net.prototux.aare.knob
 
 import android.view.KeyEvent
+import net.prototux.aare.link.CarKeyCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -16,7 +17,7 @@ class KnobProtocolTest {
         assertEquals(KnobEvent.Key(KeyEvent.KEYCODE_BUTTON_1, true), KnobProtocol.parse(bytes(0x01, 188, 0, 0)))
         assertEquals(KnobEvent.Key(KeyEvent.KEYCODE_BUTTON_16, false), KnobProtocol.parse(bytes(0x03, 203, 0, 0)))
         // The car's own keys, past 65535: NAVIGATION is 65538, 0x010002.
-        assertEquals(KnobEvent.Key(net.prototux.aare.car.CarKeyCodes.KEYCODE_NAVIGATION, true), KnobProtocol.parse(bytes(0x01, 0x02, 0x00, 0x01)))
+        assertEquals(KnobEvent.Key(CarKeyCodes.KEYCODE_NAVIGATION, true), KnobProtocol.parse(bytes(0x01, 0x02, 0x00, 0x01)))
     }
 
     @Test fun turnsAreSigned() {

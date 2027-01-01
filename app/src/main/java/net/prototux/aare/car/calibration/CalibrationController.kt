@@ -1,12 +1,12 @@
 package net.prototux.aare.car.calibration
 
-import aap_protobuf.service.inputsource.message.PointerActionOuterClass.PointerAction
-import aap_protobuf.service.inputsource.message.TouchEventOuterClass.TouchEvent
 import android.os.Handler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import net.prototux.aare.DiagLog
 import net.prototux.aare.car.ProjectionLayout
+import net.prototux.aare.link.CarTouch
+import net.prototux.aare.link.TouchAction
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -159,9 +159,9 @@ class CalibrationController(private val host: Host, private val main: Scheduler)
     }
 
     /** Reader thread: the first finger's touch-down position, raw. */
-    fun onTouchFromReader(e: TouchEvent) {
-        if (e.action != PointerAction.ACTION_DOWN || e.pointerDataCount == 0) return
-        val p = e.getPointerData(0)
+    fun onTouchFromReader(e: CarTouch) {
+        if (e.action != TouchAction.DOWN || e.points.isEmpty()) return
+        val p = e.points[0]
         val x = (p.x.toLong() and 0xffffffffL).toDouble()
         val y = (p.y.toLong() and 0xffffffffL).toDouble()
         main.post { onDown(x, y) }

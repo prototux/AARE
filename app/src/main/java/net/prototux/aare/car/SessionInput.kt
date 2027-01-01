@@ -1,9 +1,5 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.inputsource.InputSourceServiceOuterClass.InputSourceService.TouchPad
-import aap_protobuf.service.inputsource.message.FeedbackEventOuterClass.FeedbackEvent
-import aap_protobuf.service.inputsource.message.InputReportOuterClass.InputReport
-import aap_protobuf.service.inputsource.message.TouchEventOuterClass.TouchEvent
 import android.content.SharedPreferences
 import android.os.SystemClock
 import android.util.Log
@@ -13,15 +9,20 @@ import android.view.ViewConfiguration
 import kotlinx.coroutines.cancel
 import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
-import net.prototux.aare.aap.channels.InputChannel
-import net.prototux.aare.car.CarKeyCodes.KEYCODE_MEDIA
-import net.prototux.aare.car.CarKeyCodes.KEYCODE_NAVIGATION
-import net.prototux.aare.car.CarKeyCodes.KEYCODE_RADIO
-import net.prototux.aare.car.CarKeyCodes.KEYCODE_TEL
-import net.prototux.aare.car.CarKeyCodes.KEYCODE_TURN_CARD
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.knob.BleKnob
 import net.prototux.aare.knob.KnobEvent
+import net.prototux.aare.link.CarControls
+import net.prototux.aare.link.CarFeedback
+import net.prototux.aare.link.CarInputListener
+import net.prototux.aare.link.CarKeyCodes.KEYCODE_MEDIA
+import net.prototux.aare.link.CarKeyCodes.KEYCODE_NAVIGATION
+import net.prototux.aare.link.CarKeyCodes.KEYCODE_RADIO
+import net.prototux.aare.link.CarKeyCodes.KEYCODE_TEL
+import net.prototux.aare.link.CarKeyCodes.KEYCODE_TURN_CARD
+import net.prototux.aare.link.CarKeyReport
+import net.prototux.aare.link.CarTouch
+import net.prototux.aare.link.CarTouchpad
 import net.prototux.aare.player.VideoFloatingPlace
 import net.prototux.aare.player.VideoSession
 import net.prototux.aare.ui.car.CarKnobCapture
@@ -43,24 +44,24 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
     private val touch get() = video.touch
     private val calibration get() = video.calibration
 
-    /** The car's input channel, for input feedback. */
-    @Volatile private var input: InputChannel? = null
+    /** The car's controls, for its feedback. */
+    @Volatile private var controls: CarControls? = null
     /** Focus navigation by the car's touchpad, when the car says its touchpad is for that. */
     @Volatile private var touchpad: TouchpadNavigator? = null
 
-    /** Keeps the car's input channel and sets up its touchpad, if it has one. */
-    fun setUpInput(ch: InputChannel) {
-        input = ch
-        val pad = ch.touchPad ?: return
+    /** Keeps the car's controls and sets up its touchpad, if it has one. */
+    fun setUpInput(car: CarControls) {
+        controls = car
+        val pad = car.touchpad ?: return
         // A touchpad is used only to move the focus, and only one the car marks for
         // UI navigation; another pad's events go to apps that read touchpads, which AARE has none of.
-        val line = if (pad.uiNavigation) {
+        val line = if (pad.movesFocus) {
             val thresholds = TouchpadThresholds.of(pad)
             touchpad = TouchpadNavigator(thresholds) { code -> display?.moveFocus(code) == true }
             "focus navigation, step ${thresholds.move}/${thresholds.multiMove}"
         } else "not for UI navigation: ignored"
         val physical = if (pad.physicalWidth != 0 && pad.physicalHeight != 0) " (${pad.physicalWidth}x${pad.physicalHeight} mm)" else ""
-        Log.i(TAG, "input: touchpad ${pad.width}x${pad.height}$physical sensitivity ${pad.sensitivity}: $line")
+        Log.i(TAG, "input: touchpad ${pad.width}x${pad.height}$physical sensitivity ${pad.sensitivity ?: 0}: $line")
         DiagLog.add("car touchpad ${pad.width}x${pad.height}$physical: $line")
     }
 
@@ -68,63 +69,60 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
      * The car changed its touchpad's sensitivity during the session (reader thread). The navigator
      * is kept, so a swipe under way goes on; its steps change on the main thread, where it runs.
      */
-    private fun onTouchpadUpdate(pad: TouchPad) {
-        if (!pad.uiNavigation || touchpad == null) return
+    private fun onTouchpadUpdate(pad: CarTouchpad) {
+        if (!pad.movesFocus || touchpad == null) return
         val thresholds = TouchpadThresholds.of(pad)
         main.post { touchpad?.thresholds = thresholds }
         DiagLog.add("car touchpad sensitivity ${pad.sensitivity}: step ${thresholds.move}/${thresholds.multiMove}")
     }
 
     /** A touchpad report (reader thread). */
-    private fun onTouchpad(ev: TouchEvent) {
+    private fun onTouchpadReport(ev: CarTouch) {
         val nav = touchpad ?: return
         // Drop a report without pointers or naming a pointer it doesn't carry.
-        if (ev.pointerDataCount == 0 || ev.actionIndex >= ev.pointerDataCount) return
-        val p = ev.getPointerData(0)
-        val action = ev.action.number
+        if (ev.points.isEmpty() || ev.actionIndex >= ev.points.size) return
+        val p = ev.points[0]
+        val action = ev.action
         main.post {
             if (closed || display == null) return@post
             // The car can click or buzz on each step.
-            if (nav.onEvent(action, p.x.toFloat(), p.y.toFloat())) input?.sendFeedback(FeedbackEvent.FEEDBACK_FOCUS_CHANGE)
+            if (nav.onEvent(action, p.x.toFloat(), p.y.toFloat())) controls?.give(CarFeedback.FOCUS_CHANGE)
         }
     }
 
     /** The car's keys, with metastate and long presses injected on the main thread. */
-    private val keys = KeyInjector(ViewConfiguration.getLongPressTimeout().toLong(), object : KeyInjector.Scheduler {
+    private val injector = KeyInjector(ViewConfiguration.getLongPressTimeout().toLong(), object : KeyInjector.Scheduler {
         override fun postDelayed(task: Runnable, delayMs: Long) { main.postDelayed(task, delayMs) }
         override fun cancel(task: Runnable) = main.removeCallbacks(task)
         override fun uptimeMillis() = SystemClock.uptimeMillis()
     }, carLongPressOnly = setOf(KeyEvent.KEYCODE_HOME), timed = { resolveCarKeyAction(carKeyHoldMap, it) != null }, emit = ::onKey)
 
-    val inputListener = object : InputChannel.Listener {
-        override fun onTouchPadUpdate(pad: TouchPad) = onTouchpadUpdate(pad)
-
-        override fun onInput(report: InputReport) {
-            if (report.hasTouchEvent() && calibration.capturing) {
-                // The calibration tool takes the raw touches; the car UI gets none meanwhile.
-                calibration.onTouchFromReader(report.touchEvent)
-            } else if (report.hasTouchEvent()) {
-                if (video.touches++ == 0) net.prototux.aare.SessionAapLog.i("first touch from the car")
-                val ev = touch?.map(report.touchEvent) ?: return
-                display?.dispatchTouch(ev)
-            }
-            if (report.hasKeyEvent()) {
-                for (k in report.keyEvent.keysList) if (k.down) main.post { if (!closed) noteTilt(k.keycode, fromBleKnob = false) }
-                for (k in report.keyEvent.keysList) {
-                    Log.d(TAG, "input key: code=${k.keycode} down=${k.down} meta=${k.metastate} long=${k.longpress}")
-                    main.post { if (!closed) keys.onKey(k.keycode, k.down, k.metastate, k.longpress) }
-                }
-            }
-            if (report.hasRelativeEvent()) {
-                // A knob: from now on a tilt jumps between the screen's areas (CarFocus.rotaryArea).
-                if (report.relativeEvent.dataCount > 0) main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.rotary = true }
-                for (r in report.relativeEvent.dataList) {
-                    Log.d(TAG, "input rotary: keycode=${r.keycode} delta=${r.delta}")
-                }
-                for (r in report.relativeEvent.dataList) rotate(r.delta)
-            }
-            if (report.hasTouchpadEvent()) onTouchpad(report.touchpadEvent)
+    val inputListener = object : CarInputListener {
+        override fun onTouch(touch: CarTouch) {
+            // The calibration tool takes the raw touches; the car UI gets none meanwhile.
+            if (calibration.capturing) return calibration.onTouchFromReader(touch)
+            if (video.touches++ == 0) net.prototux.aare.SessionAapLog.i("first touch from the car")
+            display?.dispatchTouch(this@SessionInput.touch?.map(touch) ?: return)
         }
+
+        override fun onKeys(keys: List<CarKeyReport>) {
+            for (k in keys) if (k.down) main.post { if (!closed) noteTilt(k.code, fromBleKnob = false) }
+            for (k in keys) {
+                Log.d(TAG, "input key: code=${k.code} down=${k.down} meta=${k.metaState} long=${k.held}")
+                main.post { if (!closed) injector.onKey(k.code, k.down, k.metaState, k.held) }
+            }
+        }
+
+        override fun onTurns(steps: List<Int>) {
+            if (steps.isEmpty()) return
+            Log.d(TAG, "input rotary: $steps")
+            // A knob: from now on a tilt jumps between the screen's areas (CarFocus.rotaryArea).
+            main.post { if (!closed) net.prototux.aare.ui.car.CarFocusVisibility.rotary = true }
+            steps.forEach(::rotate)
+        }
+
+        override fun onTouchpad(touch: CarTouch) = onTouchpadReport(touch)
+        override fun onTouchpadChanged(pad: CarTouchpad) = onTouchpadUpdate(pad)
     }
 
     /**
@@ -196,7 +194,7 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
                     is KnobEvent.Rotate -> { net.prototux.aare.ui.car.CarFocusVisibility.rotary = true; rotate(e.steps) }
                     is KnobEvent.Key -> {
                         if (e.down) noteTilt(e.code, fromBleKnob = true)
-                        keys.onKey(e.code, e.down, 0, false)
+                        injector.onKey(e.code, e.down, 0, false)
                     }
                 }
             }
@@ -348,7 +346,7 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
             if (key.down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, key.code,
             key.repeat, key.metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags))
         // With a touchpad for navigation, the car is asked for its select feedback.
-        if (key.code == KeyEvent.KEYCODE_DPAD_CENTER && !key.down && touchpad != null) input?.sendFeedback(FeedbackEvent.FEEDBACK_SELECT)
+        if (key.code == KeyEvent.KEYCODE_DPAD_CENTER && !key.down && touchpad != null) controls?.give(CarFeedback.SELECT)
     }
 
     /** Whether AARE's own video took this media key (see [VideoSession.onMediaKey]). */
@@ -415,7 +413,7 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
         net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = true
         bleKnob?.stop(); bleKnob = null
         settings.unregisterListener(carKeyPrefsListener)
-        keys.clear()
+        injector.clear()
     }
 
     companion object {

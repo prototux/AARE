@@ -1,6 +1,7 @@
 package net.prototux.aare.car
 
 import android.view.KeyEvent
+import net.prototux.aare.link.CarKeyCodes.KEYCODE_ROTARY_CONTROLLER
 
 /**
  * One car key as AARE acts on it. [repeat] counts the downs of one hold, as on Android; [longPress]
@@ -150,8 +151,6 @@ internal class KeyInjector(
     }
 
     companion object {
-        /** The rotary controller's protocol keycode. */
-        const val KEYCODE_ROTARY_CONTROLLER = 65536
 
         /**
          * How long a hold the car opened with its long-press flag waits for a repeat or the up before

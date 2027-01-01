@@ -1,11 +1,11 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.inputsource.message.PointerActionOuterClass.PointerAction
-import aap_protobuf.service.inputsource.message.TouchEventOuterClass.TouchEvent
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.link.CarTouch
+import net.prototux.aare.link.TouchAction
 import kotlin.math.abs
 
 /**
@@ -106,39 +106,38 @@ class TouchMapper(
     private fun clampX(x: Float) = x.coerceIn(layout.marginLeft.toFloat(), (layout.marginLeft + visW).toFloat())
     private fun clampY(y: Float) = y.coerceIn(layout.marginTop.toFloat(), (layout.marginTop + visH).toFloat())
 
-    fun map(e: TouchEvent): MotionEvent? {
-        val n = e.pointerDataCount
+    fun map(e: CarTouch): MotionEvent? {
+        val n = e.points.size
         if (n == 0) return null
         val action = gesture.action(e)
         // A calibrated head unit's raw values can be in any unit: taken as they are.
         val positions = List(n) { i ->
-            val p = e.getPointerData(i)
-            if (calibration != null) p.x to p.y else gesture.position(p.pointerId, p.x, p.y, maxX, maxY)
+            val p = e.points[i]
+            if (calibration != null) p.x to p.y else gesture.position(p.id, p.x, p.y, maxX, maxY)
         }
         gesture.done(e, action, positions)
         if (calibration == null) for ((x, y) in positions) if (believable(x, y)) observe(x, y)
         val now = SystemClock.uptimeMillis()
         val index = e.actionIndex.coerceIn(0, n - 1)
         val motion = when (action) {
-            PointerAction.ACTION_DOWN -> { downTime = now; MotionEvent.ACTION_DOWN }
-            PointerAction.ACTION_UP -> MotionEvent.ACTION_UP
-            PointerAction.ACTION_MOVED -> MotionEvent.ACTION_MOVE
-            PointerAction.ACTION_POINTER_DOWN -> MotionEvent.ACTION_POINTER_DOWN or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            PointerAction.ACTION_POINTER_UP -> MotionEvent.ACTION_POINTER_UP or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            else -> return null
+            TouchAction.DOWN -> { downTime = now; MotionEvent.ACTION_DOWN }
+            TouchAction.UP -> MotionEvent.ACTION_UP
+            TouchAction.MOVE -> MotionEvent.ACTION_MOVE
+            TouchAction.POINTER_DOWN -> MotionEvent.ACTION_POINTER_DOWN or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            TouchAction.POINTER_UP -> MotionEvent.ACTION_POINTER_UP or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         }
         if (downTime == 0L) downTime = now
         val props = Array(n) { i ->
             MotionEvent.PointerProperties().apply {
-                id = e.getPointerData(i).pointerId
+                id = e.points[i].id
                 toolType = MotionEvent.TOOL_TYPE_FINGER
             }
         }
         val coords = Array(n) { i ->
-            val p = e.getPointerData(i)
+            val p = e.points[i]
             MotionEvent.PointerCoords().apply {
                 if (calibration != null) {
-                    // Raw values are uint32 on the wire.
+                    // The raw values are unsigned.
                     val rx = (p.x.toLong() and 0xffffffffL).toDouble()
                     val ry = (p.y.toLong() and 0xffffffffL).toDouble()
                     x = clampX((calibration.x(rx, ry) * layout.width).toFloat())

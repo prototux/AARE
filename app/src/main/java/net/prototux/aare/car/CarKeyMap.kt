@@ -3,6 +3,7 @@ package net.prototux.aare.car
 import android.view.KeyEvent
 import androidx.annotation.StringRes
 import net.prototux.aare.R
+import net.prototux.aare.link.CarKeyCodes
 
 /**
  * What a remapped steering-wheel or dash button does (`SessionInput.onKey`), one of AARE's own

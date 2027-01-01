@@ -1,9 +1,10 @@
 package net.prototux.aare.car.calibration
 
-import aap_protobuf.service.inputsource.message.PointerActionOuterClass.PointerAction
-import aap_protobuf.service.inputsource.message.TouchEventOuterClass.TouchEvent
 import net.prototux.aare.car.ProjectionLayout
 import net.prototux.aare.car.TouchMapper
+import net.prototux.aare.link.CarTouch
+import net.prototux.aare.link.TouchAction
+import net.prototux.aare.link.TouchPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -88,8 +89,7 @@ class TouchCalibrationTest {
     fun mapperUsesTheCalibrationAndKeepsTheDefaultWithout() {
         val layout = ProjectionLayout.of(frameW, frameH, 0, 0, null, null)
         val c = TouchCalibration(1.0 / 32767, 0.0, 0.0, 0.0, 1.0 / 32767, 0.0, 0.0, 0.0, 0.0, 0.0)
-        fun ev(x: Int, y: Int) = TouchEvent.newBuilder().setAction(PointerAction.ACTION_DOWN)
-            .addPointerData(TouchEvent.Pointer.newBuilder().setX(x).setY(y).setPointerId(0)).build()
+        fun ev(x: Int, y: Int) = CarTouch(TouchAction.DOWN, 0, listOf(TouchPoint(0, x, y)))
         // MotionEvent is a stub in unit tests: check the mapping through mapX/mapY and the calibration itself.
         val plain = TouchMapper(1280, 720, layout)
         assertEquals(640f, plain.mapX(640), 0.001f)

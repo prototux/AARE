@@ -19,6 +19,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "AARE"
+include(":link")
 include(":aap")
 include(":app")
 include(":headunit")
