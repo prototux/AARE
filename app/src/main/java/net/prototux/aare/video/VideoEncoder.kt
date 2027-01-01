@@ -60,6 +60,8 @@ class VideoEncoder(
      * phone has no software encoder or it fails to start, the default encoder is used.
      */
     private val softwareH264: Boolean = false,
+    /** Never more frames a second than [fps], the rate the head unit offered (vehicles.json `limitFrameRate`). */
+    private val limitFrameRate: Boolean = true,
     private val sink: Sink,
 ) {
     interface Sink {
@@ -111,7 +113,12 @@ class VideoEncoder(
             fun int(key: String, value: Int) { if (key !in dropped) setInteger(key, value) }
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            // Only what the encoder plans its bitrate for: by itself it takes every frame drawn, and a
+            // virtual display draws as often as the phone's own screen, 120 times a second on many.
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            if (limitFrameRate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && MediaFormat.KEY_MAX_FPS_TO_ENCODER !in dropped) {
+                setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, encoderFrameLimit(fps))
+            }
             // Long GOP: the transport is reliable, and we ask for key frames when they're needed.
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             kind.profile?.let { int(MediaFormat.KEY_PROFILE, it) }
@@ -146,6 +153,7 @@ class VideoEncoder(
                 listOf(MediaFormat.KEY_LATENCY, MediaFormat.KEY_PRIORITY, MediaFormat.KEY_MAX_B_FRAMES),
                 listOf(MediaFormat.KEY_PROFILE, MediaFormat.KEY_LEVEL, MediaFormat.KEY_BITRATE_MODE),
                 listOf(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER),
+                listOf("max-fps-to-encoder"), // KEY_MAX_FPS_TO_ENCODER, Android 10+
             )
             var configured = false
             var lastError: Exception? = null
@@ -335,6 +343,14 @@ class VideoEncoder(
         }
     }
 }
+
+/**
+ * From how many frames a second on the encoder's input drops some, for a stream of [fps]. A hair above
+ * it: the system lets a frame come 2 ms early at most, and a phone's 60 Hz are really 60.05 or so. At
+ * exactly [fps] the frames creep up on that limit, until one is dropped that should have gone out. Not
+ * more than a hair: a car that can't keep up falls behind by all of the excess.
+ */
+internal fun encoderFrameLimit(fps: Int): Float = fps * 1.005f
 
 /** The lowest H.264 level whose macroblock rate (and frame size) covers the stream. */
 private fun h264LevelFor(w: Int, h: Int, fps: Int): Int {

@@ -950,6 +950,24 @@ setPin when AARE's own setPin was refused. The helper can do nothing else.
 - On Android 10 and 11 the option does nothing (AARE uses Shizuku only on 12+), and the log says
   that is why.
 
+## Video: no more frames than the head unit offered to take (2027-01)
+
+A head unit's video configuration says 30 or 60 frames a second. AARE gave that number to the encoder,
+which only plans its bitrate with it. What was really sent followed the phone's screen: 120 frames a
+second from a 120 Hz phone. In the two reports of a picture that falls further behind the longer the
+drive lasts, up to minutes (#475, #668), the logs show exactly that, to cars that confirm each frame
+as it arrives and only then decode it, so the phone never notices.
+
+- The encoder's input now drops what comes faster than the configuration's rate (Android 10+, where
+  the system can do it). The newest dropped frame isn't lost: it is repeated once the picture rests.
+- It changes what every head unit receives from a phone that draws faster than the car's rate, so a
+  vehicles.json key turns it off: `"limitFrameRate": false`.
+- Measured with the desktop head unit and a 60 Hz phone, the car screen moving all the time: a car
+  offering 30 got 59 frames a second before and 30 after. A car offering 60 got 59 before and 57 after:
+  frames that come a little early are dropped now and then. No car has been tried.
+- Not done: telling the virtual display itself to refresh more slowly (Android 14+). It would save
+  the phone the drawing too, but frames drawn between two of its beats can get lost (see #650).
+
 ## Android 7 is the oldest supported (minSdk 24)
 
 Maintainer's decision (2026-12-22), replacing the one below: `minSdk` goes from 23 to 24. No car
