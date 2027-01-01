@@ -51,7 +51,10 @@ object CaptureFolder {
     fun deliver(context: Context, file: File, mime: String): String {
         val tree = chosen(context) ?: return file.name
         return runCatching {
-            check(copyFits(DocumentsContract.getTreeDocumentId(tree), file.length(), file.usableSpace)) { "no room to copy it" }
+            if (!copyFits(DocumentsContract.getTreeDocumentId(tree), file.length(), file.usableSpace)) {
+                DiagLog.add("car capture: no room on the phone to move ${file.name} to the chosen folder; it's in AARE's folder")
+                return file.name
+            }
             val resolver = context.contentResolver
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val doc = DocumentsContract.createDocument(resolver, parent, mime, file.name) ?: error("the folder refused a new file")
