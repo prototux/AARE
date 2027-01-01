@@ -139,6 +139,8 @@ const TYPES = {
   image: [['data','picture'],['w','num'],['h','num']],
   path: [['d','text'],['scale','num',1,0.1],['stroke','num',0],['round','bool',true]],
 };
+// A picture inside the card only, as in the app: an address would have the browser fetch it, and tell its server.
+const PICTURE = /^data:image\/[a-z+.-]+;base64,/;
 /** The keys of the format whose word here is another's. */
 const WORD = {w:'width', h:'height', r:'radius', d:'path', data:'image', values:'numbers'};
 const fresh = (type, W, H) => ({
@@ -251,7 +253,7 @@ function check(c) {
           : kind === 'weight' ? !(v in WEIGHTS || (Number.isInteger(v) && v > 0 && v <= 1000))
           : kind === 'numbers' ? !(v in NUMBERS || (Array.isArray(v) && v.length && v.length <= 60))
           : kind === 'zone' ? badZone(v)
-          : kind === 'picture' ? !/^data:image\/[a-z+.-]+;base64,/.test(v)
+          : kind === 'picture' ? !PICTURE.test(v)
           : kind === 'show' ? [].concat(v).some(n => typeof n !== 'string' || !CONDITIONS.includes(n.replace('!', '')))
           : !kind.includes(v);
         if (bad) return wrong(here + '.' + k, kind === 'picture' ? undefined : v);
@@ -356,6 +358,7 @@ const canvas = $('canvas'), ctx = canvas.getContext('2d');
 let frame = {s: 1, left: 0, top: 0};
 const pictures = new Map();
 function picture(src) {
+  if (!PICTURE.test(src)) return null;
   if (!pictures.has(src)) { const i = new Image(); i.onload = draw; i.src = src; pictures.set(src, i); }
   const i = pictures.get(src);
   return i.complete && i.naturalWidth ? i : null;

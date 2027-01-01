@@ -46,4 +46,13 @@ class CardEditorTest {
         assertEquals(ICONS, json("ICONS").keys().asSequence().toSet())
         assertEquals(FaceColor.NAMES, Regex("""night: \{(.*?)}""").find(template)!!.groupValues[1].split(',').map { it.substringBefore(':') }.toSet())
     }
+
+    /** A card comes from anyone: an address in it must not make the browser fetch it. */
+    @Test
+    fun itLoadsNothingFromTheNetwork() {
+        assertEquals("one place loads pictures", 2, template.split("new Image(").size)
+        assertTrue(template.contains("function picture(src) {\n  if (!PICTURE.test(src)) return null;\n"))
+        assertTrue(template.contains("const PICTURE = /^data:image\\/"))
+        for (word in listOf("fetch(", "XMLHttpRequest", "WebSocket", "sendBeacon", "EventSource", "import(")) assertTrue(word, word !in template)
+    }
 }
