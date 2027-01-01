@@ -2184,3 +2184,23 @@ that `isEncrypted()` (a system API, called by reflection; if it can't be called 
 dropped, and the log says so once): Android doesn't encrypt a link to a bonded LE device unless the device asks,
 so a device that copies the knob's address would otherwise get its keys through. The template
 firmware asks for encryption as the phone connects and sends nothing before. See `knob/`.
+
+## Car audio: a phone that pauses AARE at an unlock
+
+Samsung phones pause every app that isn't on screen for about a second while they animate an unlock,
+an app launch, an unfold or the notification shade (`dumpsys activity mars history`, "OLAF"). AARE is
+paused with them, a foreground service included, so the car's sound skips. Apps playing sound are
+spared: while the car gets sound, AARE plays near-silence of its own (`UnlockFreezeGuard`).
+
+- **For as long as the car gets sound**, not in pulses: a 1 s pulse every 2 minutes left AARE paused
+  45 s after one.
+- **A car quirk, `keepAwakeSound`**: Automatic is on for Samsung phones only, the only ones known to
+  do this. It is the phone's quirk, not the car's, but the page has the choice it needs: On lets the
+  owner of another phone try it, and Off is there if it ever gets in the way.
+- **The connection log says when AARE stood still** (`PauseWatch`), on any phone and whatever the quirk
+  says: a paused app logs nothing about it, and such a skip looked like a stalled Wi-Fi link. A very
+  busy phone can cause one too, so the line names both.
+- **AARE's own sound stays in the capture** (no `excludeUid`), near-silence included: a web page open
+  on the car's screen plays as AARE. The near-silence is below the level that opens or holds a stream.
+- Rejected: asking users to exempt AARE from battery optimisation. The pauses came with AARE's battery
+  use set to Unrestricted too.
