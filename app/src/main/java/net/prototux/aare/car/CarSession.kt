@@ -53,12 +53,14 @@ import net.prototux.aare.aap.link.AapNotices
 import net.prototux.aare.aap.link.AapPhoneDisplay
 import net.prototux.aare.aap.link.AapReadings
 import net.prototux.aare.aap.link.AapRouteDisplay
+import net.prototux.aare.aap.link.AapScreenEvents
 import net.prototux.aare.aap.link.AapSoundFocus
 import net.prototux.aare.aap.link.AudioSinks
 import net.prototux.aare.aap.link.toCarAbout
 import net.prototux.aare.aap.link.toCarFocus
 import net.prototux.aare.aap.link.toCarPhoneButton
-import net.prototux.aare.car.VideoChoice.videoType
+import net.prototux.aare.aap.link.toMediaCodecType
+import net.prototux.aare.aap.link.toVideoOffers
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
 
@@ -286,11 +288,13 @@ class CarSession(
                     when (s.mediaSinkService.displayType.number) {
                         0 -> if (video.channel == null) {
                             mainDisplayId = s.mediaSinkService.displayId
-                            video.videoCodec = video.pickVideoCodec(s.mediaSinkService.videoConfigsList)
-                            video.channel = VideoChannel(s, video.videoListener(rhd), videoType(video.videoCodec), allowDropOverflow = quirks?.dropOverflow == true,
-                                startOnFocus = quirks?.startVideoOnFocus == true).also { channels += it }
+                            video.videoCodec = video.pickVideoCodec(s.mediaSinkService.videoConfigsList.toVideoOffers(session))
+                            video.channel = VideoChannel(s, AapScreenEvents(session, video.videoListener(rhd)), video.videoCodec.toMediaCodecType(),
+                                allowDropOverflow = quirks?.dropOverflow == true, startOnFocus = quirks?.startVideoOnFocus == true).also { channels += it }
                         }
-                        1 -> if (cluster == null) cluster = ClusterDisplay(context, runtime).also { channels += it.open(s, allowDropOverflow = quirks?.dropOverflow == true) }
+                        1 -> if (cluster == null) cluster = ClusterDisplay(context, runtime).also { display ->
+                            display.screen = VideoChannel(s, AapScreenEvents(session, display), allowDropOverflow = quirks?.dropOverflow == true).also { channels += it }
+                        }
                     }
                 }
                 s.hasMediaSinkService() -> {

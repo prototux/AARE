@@ -1,9 +1,5 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.media.shared.message.UiConfigOuterClass.UiConfig
-import aap_protobuf.service.media.sink.message.VideoConfigurationOuterClass.VideoConfiguration
-import aap_protobuf.service.media.sink.message.VideoFrameRateTypeOuterClass.VideoFrameRateType
-import aap_protobuf.service.media.video.message.VideoFocusModeOuterClass.VideoFocusMode
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.foundation.background
@@ -16,22 +12,23 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.aap.AapSession
-import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.car.VideoChoice.chooseVideo
-import net.prototux.aare.car.VideoChoice.configCodec
 import net.prototux.aare.car.VideoChoice.defaultDensity
 import net.prototux.aare.car.VideoChoice.describeOffers
 import net.prototux.aare.car.VideoChoice.matchVideoCodec
-import net.prototux.aare.car.VideoChoice.resolution
-import net.prototux.aare.car.VideoChoice.videoType
 import net.prototux.aare.car.VideoChoice.visibleSize
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.link.CarScreen
+import net.prototux.aare.link.CarScreenListener
+import net.prototux.aare.link.ScreenArea
+import net.prototux.aare.link.ScreenFocus
+import net.prototux.aare.link.VideoCodecKind
+import net.prototux.aare.link.VideoOffer
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.video.BitrateController
 import net.prototux.aare.video.CarScreenCaptureSink
 import net.prototux.aare.video.ProjectionDisplay
-import net.prototux.aare.video.VideoCodecKind
 import net.prototux.aare.video.VideoEncoder
 
 /**
@@ -42,7 +39,7 @@ import net.prototux.aare.video.VideoEncoder
 internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
 
     /** The main screen's channel, once the car listed it. */
-    var channel: VideoChannel? = null
+    var channel: CarScreen? = null
 
     // @Volatile: written on main (startProjection), read on the AAP reader thread (input) and the
     // encoder callback thread; without it a restart can leave them seeing a stale display/mapper.
@@ -73,31 +70,30 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
     }
 
     /** Matches the head unit's advertised video codecs against what this phone can hardware-encode. */
-    fun pickVideoCodec(configs: List<VideoConfiguration>): VideoCodecKind {
-        val advertised = configs.map(::configCodec).toSet()
-        val kind = matchVideoCodec(advertised, settings.forceH264) { VideoEncoder.hardwareEncodes(it) }
-        val line = "video codec: ${kind.label} (car offers ${advertised.joinToString { it.name.removePrefix("MEDIA_CODEC_VIDEO_") }}" +
+    fun pickVideoCodec(offers: List<VideoOffer>): VideoCodecKind {
+        val kind = matchVideoCodec(offers.mapNotNull { it.codec }.toSet(), settings.forceH264) { VideoEncoder.hardwareEncodes(it) }
+        val line = "video codec: ${kind.label} (car offers ${offers.map { it.codecName }.distinct().joinToString()}" +
             (if (settings.forceH264) ", H.264 forced" else "") + ")"
         Log.i(TAG, line)
         DiagLog.add(line)
         return kind
     }
 
-    fun videoListener(rightHandDrive: Boolean) = object : VideoChannel.Listener {
-        override fun chooseConfiguration(configs: List<VideoConfiguration>, preferred: List<Int>): Int {
-            offeredVideo = configs
+    fun videoListener(rightHandDrive: Boolean) = object : CarScreenListener {
+        override fun chooseOffer(offers: List<VideoOffer>, preferred: List<Int>): Int {
+            offeredVideo = offers
             val limit = vehicleOverride?.maxHeight ?: settings.maxVideoHeight
-            val chosen = chooseVideo(configs, preferred, limit,
-                vehicleOverride?.prefer60fps ?: settings.prefer60fps, videoType(videoCodec), vehicleOverride?.videoResolutions)
-            DiagLog.add("video sizes: car offers ${describeOffers(configs)}; limit ${limit}p, using #$chosen")
+            val chosen = chooseVideo(offers, preferred, limit,
+                vehicleOverride?.prefer60fps ?: settings.prefer60fps, videoCodec, vehicleOverride?.videoResolutions)
+            DiagLog.add("video sizes: car offers ${describeOffers(offers)}; limit ${limit}p, using #$chosen")
             return chosen
         }
 
-        override fun onVideoStart(index: Int, config: VideoConfiguration) {
+        override fun onVideoStart(offer: VideoOffer) {
             main.post {
                 if (closed) return@post
                 try {
-                    startProjection(config, rightHandDrive)
+                    startProjection(offer, rightHandDrive)
                     startFocusAsk?.videoStarted(SystemClock.uptimeMillis())
                     videoWatch.onVideoStart()
                     main.removeCallbacks(videoFocusCheck)
@@ -128,18 +124,18 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
             }
         }
 
-        override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {
-            DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} ${mode.name.removePrefix("VIDEO_FOCUS_")}")
+        override fun onFocusMessage(focus: ScreenFocus, asked: Boolean) {
+            DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} $focus")
             // The car shows the projection after all: the "hasn't shown AARE" status goes. Only the car's
             // own message counts, not the start a quirk makes without an answer (startVideoOnFocus).
-            if (mode == VideoFocusMode.VIDEO_FOCUS_PROJECTED) main.post {
+            if (focus == ScreenFocus.PROJECTED) main.post {
                 if (closed || !notShownNotice) return@post
                 notShownNotice = false
                 status(context.getString(R.string.notif_status_projecting_to, headUnitName))
             }
             // Its own screen, answering us before the projection was ever shown (askProjectionSeconds):
             // ask again until it hands it over. Not when the car itself asks for its own screen.
-            if (mode == VideoFocusMode.VIDEO_FOCUS_NATIVE && !asked) main.post {
+            if (focus == ScreenFocus.NATIVE && !asked) main.post {
                 val ask = startFocusAsk ?: return@post
                 if (closed || !ask.shouldAsk(SystemClock.uptimeMillis())) return@post
                 main.removeCallbacks(startFocusCheck)
@@ -152,16 +148,15 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
             display?.invalidate()
         }
 
-        override fun onUiConfig(config: UiConfig, applied: () -> Unit) {
+        override fun onArea(area: ScreenArea, applied: () -> Unit) {
             // New insets or margins: lay the running projection out again with them. The video
             // size, frame rate and codec stay, so the encoder carries on with its stream (no new
             // codec config mid-session), keeping its running encoder.
             main.post {
                 if (closed) return@post
-                val updated = (videoConfig ?: return@post).toBuilder().setUiConfig(config).build()
-                videoConfig = updated
-                val (w, h) = resolution(updated.codecResolution)
-                Log.i(TAG, "UI config update from the head unit:" + layoutOf(updated, w, h).describe())
+                val updated = (videoOffer ?: return@post).copy(area = area)
+                videoOffer = updated
+                Log.i(TAG, "UI config update from the head unit:" + layoutOf(updated).describe())
                 // Not projecting: the next start lays out with it.
                 relayOut(updated, rightHandDrive)
                 applied()
@@ -169,30 +164,30 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
         }
     }
 
-    /** The configuration the projection runs with (main thread), for UI config updates. */
-    private var videoConfig: VideoConfiguration? = null
+    /** The offer the projection runs with (main thread), with the last area the car gave. */
+    private var videoOffer: VideoOffer? = null
     /** Every resolution the car offered: touch maps against its largest, not the one chosen (#269). */
-    @Volatile private var offeredVideo: List<VideoConfiguration> = emptyList()
+    @Volatile private var offeredVideo: List<VideoOffer> = emptyList()
 
     /** Where the UI goes in the frame (main thread). Compose state: a UI config update re-lays it out in place. */
     private val projectionLayout = mutableStateOf<ProjectionLayout?>(null)
 
-    private fun densityOf(config: VideoConfiguration, w: Int, h: Int) =
-        vehicleOverride?.dpi ?: if (config.density > 0) config.density else defaultDensity(minOf(w, h))
+    private fun densityOf(offer: VideoOffer) =
+        vehicleOverride?.dpi ?: if (offer.density > 0) offer.density else defaultDensity(minOf(offer.width, offer.height))
 
     /** Where the UI goes: the car's area, or the visible area of the touch calibration saved for it. */
-    private fun layoutOf(config: VideoConfiguration, w: Int, h: Int) = carLayoutOf(config, w, h).let { car ->
-        touchCalibration?.margins(w, h)?.let { m -> car.withMargins(m[0], m[1], m[2], m[3]) } ?: car
+    private fun layoutOf(offer: VideoOffer) = carLayoutOf(offer).let { car ->
+        touchCalibration?.margins(offer.width, offer.height)?.let { m -> car.withMargins(m[0], m[1], m[2], m[3]) } ?: car
     }
 
     /** The car's own area: its reported margins, or vehicles.json's. */
-    private fun carLayoutOf(config: VideoConfiguration, w: Int, h: Int) = ProjectionLayout.of(config, w, h).let { base ->
+    private fun carLayoutOf(offer: VideoOffer) = ProjectionLayout.of(offer).let { base ->
         val o = vehicleOverride
         if (o?.widthMargin == null && o?.heightMargin == null) base
         else {
             // vehicles.json overrides the car's reported margins (split evenly, like the official phone).
-            val fw = (o.widthMargin ?: (base.marginLeft + base.marginRight)).coerceIn(0, w - 1)
-            val fh = (o.heightMargin ?: (base.marginTop + base.marginBottom)).coerceIn(0, h - 1)
+            val fw = (o.widthMargin ?: (base.marginLeft + base.marginRight)).coerceIn(0, offer.width - 1)
+            val fh = (o.heightMargin ?: (base.marginTop + base.marginBottom)).coerceIn(0, offer.height - 1)
             base.copy(marginLeft = fw / 2, marginRight = fw - fw / 2, marginTop = fh / 2, marginBottom = fh - fh / 2)
         }
     }
@@ -203,9 +198,9 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
     private var pixelAspect = 1f
 
     /** What the head unit draws itself (clock, signal, battery), so the car UI leaves it out. */
-    private fun applyChrome(config: VideoConfiguration) {
-        // Here, not at discovery: a UI config update can change what the head unit draws.
-        val chrome = CarChrome.drawnByHeadUnit(aap.headUnitAtLeast(4, 3), aap.uiChrome?.bits ?: 0, config.uiConfig.uiElementsList)
+    private fun applyChrome(offer: VideoOffer) {
+        // Here, not at discovery: an update of the area can change what the head unit draws.
+        val chrome = offer.area.drawn
         if (chrome != runtime.headUnitChrome) Log.i(TAG, "the head unit draws its own: $chrome")
         runtime.headUnitChrome = chrome
     }
@@ -226,16 +221,15 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
             native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight, calibration = touchCalibration,
             onVisibleArea = vehicleOverride?.touchOnVisibleArea == true)
         // The calibration tool works on the frame with the car's own area (a run in progress ends).
-        videoConfig?.let { c -> calibration.onProjection(CalibrationController.Projection(layout.width, layout.height, carLayoutOf(c, layout.width, layout.height), touchCalibration)) }
+        videoOffer?.let { calibration.onProjection(CalibrationController.Projection(layout.width, layout.height, carLayoutOf(it), touchCalibration)) }
     }
 
     /** Lays the running projection out again in place (same size, codec and encoder); nothing when not projecting. Main thread. */
-    private fun relayOut(config: VideoConfiguration, rightHandDrive: Boolean) {
+    private fun relayOut(offer: VideoOffer, rightHandDrive: Boolean) {
         if (display == null) return
-        val (w, h) = resolution(config.codecResolution)
-        val layout = layoutOf(config, w, h)
-        showLayout(layout, densityOf(config, w, h), rightHandDrive)
-        applyChrome(config)
+        val layout = layoutOf(offer)
+        showLayout(layout, densityOf(offer), rightHandDrive)
+        applyChrome(offer)
         videoDescription = videoFormat + layout.describe()
         display?.invalidate() // a frame with the new layout, which a UI config reply waits for
     }
@@ -250,21 +244,21 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
                 .onFailure { Log.w(TAG, "can't save the touch calibration", it) }
             touchCalibration = c
             // In place: the saved area moves the UI, the mapper takes the calibration.
-            videoConfig?.let { if (!closed) relayOut(it, runtime.rightHandDrive) }
+            videoOffer?.let { if (!closed) relayOut(it, runtime.rightHandDrive) }
         }
     }, CalibrationController.Scheduler.of(main))
 
-    private fun startProjection(config: VideoConfiguration, rightHandDrive: Boolean) {
+    private fun startProjection(offer: VideoOffer, rightHandDrive: Boolean) {
         teardownVideo()
-        videoConfig = config
-        val (w, h) = resolution(config.codecResolution)
-        val fps = if (config.frameRate == VideoFrameRateType.VIDEO_FPS_60) 60 else 30
-        val dpi = densityOf(config, w, h)
-        val layout = layoutOf(config, w, h)
+        videoOffer = offer
+        val w = offer.width
+        val h = offer.height
+        val fps = offer.fps
+        val dpi = densityOf(offer)
+        val layout = layoutOf(offer)
         // Non-square car pixels: the UI is laid out on a logical screen that the car's pixels
         // stretch back to the right shape (PixelAspect).
-        val aspect = PixelAspect.factor(vehicleOverride?.pixelAspect, config.pixelAspectRatioE4.takeIf { config.hasPixelAspectRatioE4() },
-            aap.headUnitVersion, headUnit?.make.orEmpty(), useReported = vehicleOverride?.reportedPixelAspect == true)
+        val aspect = PixelAspect.factor(vehicleOverride?.pixelAspect, offer.pixelAspectE4, useReported = vehicleOverride?.reportedPixelAspect == true)
         pixelAspect = aspect
         videoFormat = "${w}x$h@$fps ${dpi}dpi" + (if (aspect != 1f) " pixel aspect $aspect" else "")
         videoDescription = videoFormat + layout.describe()
@@ -302,7 +296,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
                     if (closed || encoder !== enc) return@post
                     try {
                         if (!encoderRestarts.allow()) throw IllegalStateException("the encoder keeps failing", e)
-                        startProjection(videoConfig ?: config, rightHandDrive)
+                        startProjection(videoOffer ?: offer, rightHandDrive)
                     } catch (failure: Exception) {
                         // Same as a failed first start: end the session (onClosed tears it all down).
                         Log.e(TAG, "can't restart the projection", failure)
@@ -333,7 +327,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
         capture.start()
 
         showLayout(layout, dpi, rightHandDrive)
-        applyChrome(config)
+        applyChrome(offer)
         // Assigned before show(), so that a failing show() still has teardownVideo() release the display.
         val pd = ProjectionDisplay(context, w, h, dpi, enc.inputSurface, limitFrameRate) {
             val l = projectionLayout.value ?: layout

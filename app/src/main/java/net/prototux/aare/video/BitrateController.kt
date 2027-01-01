@@ -2,7 +2,7 @@ package net.prototux.aare.video
 
 import android.os.SystemClock
 import android.util.Log
-import net.prototux.aare.aap.channels.VideoChannel
+import net.prototux.aare.link.CarScreen
 
 /**
  * Adaptive bitrate for the projection: watches how the head unit keeps up and lowers or raises
@@ -79,11 +79,11 @@ class BitrateController(
     private var sendSum = 0L
     private var dropsAtStart = 0L
 
-    /** Call after each frame handed to [ch]. */
-    fun onFrame(ch: VideoChannel) = onFrame(
-        SystemClock.elapsedRealtime(), active = ch.focused && (!ch.ackless || ch.dropsOverflow),
-        pending = ch.pendingFrames, congestionDrops = ch.congestionDrops,
-        ackLatencyMs = ch.ackLatencyMs, sendLatencyMs = ch.sendLatencyMs,
+    /** Call after each frame handed to [screen]. */
+    fun onFrame(screen: CarScreen) = onFrame(
+        SystemClock.elapsedRealtime(), active = screen.focused && (!screen.ackless || screen.dropsOverflow),
+        pending = screen.pendingFrames, congestionDrops = screen.congestionDrops,
+        ackLatencyMs = screen.ackLatencyMs, sendLatencyMs = screen.sendLatencyMs,
     )
 
     fun onFrame(nowMs: Long, active: Boolean, pending: Int, congestionDrops: Long, ackLatencyMs: Long, sendLatencyMs: Long) {

@@ -33,6 +33,7 @@ import net.prototux.aare.aap.link.toSoundFormat
 import net.prototux.aare.aap.link.toSoundStream
 import net.prototux.aare.link.CarMic
 import net.prototux.aare.link.CarMicListener
+import net.prototux.aare.link.CarScreen
 import net.prototux.aare.link.CarSpeaker
 import net.prototux.aare.link.CarSpeakerListener
 import net.prototux.aare.link.SoundFormat
@@ -382,7 +383,7 @@ class VideoChannel(
      * its Config (vehicles.json `startVideoOnFocus`). Off by default.
      */
     private val startOnFocus: Boolean = false,
-) : MediaSinkChannel(service, "video", codec) {
+) : MediaSinkChannel(service, "video", codec), CarScreen {
 
     interface Listener {
         /** Choose among the head unit's configurations; return the index into [configs]. */
@@ -413,10 +414,10 @@ class VideoChannel(
         private set
     /** The configuration index of the running stream, to START a new session on the same one. */
     @Volatile private var startIndex = 0
-    @Volatile var focused = false
+    @Volatile override var focused = false
         private set
     /** The head unit has sent a focus notification or request since the stream started. */
-    @Volatile var focusHeard = false
+    @Volatile override var focusHeard = false
         private set
 
     private class Pending(val buf: ByteArray, val offset: Int, val length: Int, val ptsUs: Long, val key: Boolean, val recycle: (ByteArray) -> Unit)
@@ -430,21 +431,21 @@ class VideoChannel(
     /** Applied UI configs, confirmed to the head unit after the next frame sent. */
     private val uiReplies = ConcurrentLinkedQueue<UiConfig>()
     private var needKeyFrame = true
-    @Volatile var droppedFrames = 0L
+    @Volatile override var droppedFrames = 0L
         private set
 
     // How well the head unit keeps up, for the phone's adaptive bitrate.
     /** Frames waiting for room in the ack window. */
-    @Volatile var pendingFrames = 0
+    @Volatile override var pendingFrames = 0
         private set
     /** Times the backlog overflowed and was dropped (not the drops while waiting for a key frame). */
-    @Volatile var congestionDrops = 0L
+    @Volatile override var congestionDrops = 0L
         private set
     /** Send to ack of the latest acked frame: transport, head-unit queue and decode. */
-    @Volatile var ackLatencyMs = 0L
+    @Volatile override var ackLatencyMs = 0L
         private set
     /** Session queue to socket write of the latest frame: grows when the link (TCP) backs up. */
-    @Volatile var sendLatencyMs = 0L
+    @Volatile override var sendLatencyMs = 0L
         private set
     private val sentAt = ArrayDeque<Long>()
 
@@ -575,7 +576,7 @@ class VideoChannel(
      * first. Any answer from the car, even a refusal, wins over this; and if the car's own focus
      * comes later, the stream is started afresh then. Returns whether it applied.
      */
-    fun assumeProjectedIfUnanswered(): Boolean =
+    override fun assumeProjectedIfUnanswered(): Boolean =
         startOnFocus && setFocus(VideoFocusMode.VIDEO_FOCUS_PROJECTED, assumed = true)
 
     /** The car's focus, or with [assumed] the fallback's (see [assumeProjectedIfUnanswered]). Returns whether it applied. */
@@ -622,27 +623,27 @@ class VideoChannel(
      * How the head unit takes the running stream, for the connection log: whether it acks frames tells
      * a car that takes them and shows something else from one that ignores them (#39).
      */
-    fun report(): String = "sent $streamSent, $streamAcks acks, window $maxUnacked, in flight ${unacked.get()}, " +
+    override fun report(): String = "sent $streamSent, $streamAcks acks, window $maxUnacked, in flight ${unacked.get()}, " +
         "waiting $pendingFrames, dropped $droppedFrames, longest ack wait $maxAckGapMs ms, last latency $ackLatencyMs ms" +
         (if (ackless) ", no acks from the car, sending unpaced" else "") +
         (if (!started) ", stopped" else "") + if (!focused) ", no focus" else ""
 
     /** [report] as the session ended; the state it describes is reset then. */
-    @Volatile var closingReport: String? = null
+    @Volatile override var closingReport: String? = null
         private set
 
     /** Asks the head unit to show its own UI (e.g. the driver chose "exit" on the phone). */
-    fun requestNativeFocus() {
+    override fun requestNativeFocus() {
         send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
             .setMode(VideoFocusMode.VIDEO_FOCUS_NATIVE).setReason(VideoFocusReason.LAUNCH_NATIVE).build())
     }
 
-    fun requestProjectedFocus() {
+    override fun requestProjectedFocus() {
         send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
             .setMode(VideoFocusMode.VIDEO_FOCUS_PROJECTED).setReason(VideoFocusReason.UNKNOWN).build())
     }
 
-    fun sendCodecConfig(data: ByteArray, offset: Int, length: Int) {
+    override fun sendCodecConfig(data: ByteArray, offset: Int, length: Int) {
         codecConfig = data.copyOfRange(offset, offset + length)
         if (started) sendCodecConfigData(data, offset, length, Priority.VIDEO)
     }
@@ -651,7 +652,7 @@ class VideoChannel(
      * Queues an encoded frame (with 10 bytes of headroom before [offset]). [recycle] gets the
      * buffer back once it has been written or dropped.
      */
-    fun sendFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit) {
+    override fun sendFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit) {
         if (!started || !focused) { recycle(buf); return }
         // Outside the lock: asking the encoder for a key frame is a call to Android, and the reader
         // thread takes the lock for every ack.

@@ -1,5 +1,6 @@
 package net.prototux.aare.video
 
+import net.prototux.aare.link.VideoCodecKind
 import net.prototux.aare.video.CodecConfigGate.Source
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

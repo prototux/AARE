@@ -1,7 +1,7 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.media.shared.message.InsetsOuterClass.Insets
-import aap_protobuf.service.media.sink.message.VideoConfigurationOuterClass.VideoConfiguration
+import net.prototux.aare.link.Sides
+import net.prototux.aare.link.VideoOffer
 
 /**
  * Where the car UI goes in a [width] x [height] video frame. The head unit shows only the frame
@@ -40,33 +40,22 @@ data class ProjectionLayout(
 
     /** The same frame and insets with these margins instead (clamped like the car's). */
     fun withMargins(left: Int, top: Int, right: Int, bottom: Int): ProjectionLayout {
-        fun ins(l: Int, t: Int, r: Int, b: Int) = Insets.newBuilder().setLeft(l).setTop(t).setRight(r).setBottom(b).build()
-        return of(width, height, 0, 0, ins(left, top, right, bottom), ins(insetLeft, insetTop, insetRight, insetBottom))
+        return of(width, height, 0, 0, Sides(left, top, right, bottom), Sides(insetLeft, insetTop, insetRight, insetBottom))
     }
 
     companion object {
-        fun of(config: VideoConfiguration, width: Int, height: Int): ProjectionLayout {
-            val ui = config.uiConfig.takeIf { config.hasUiConfig() }
-            val insets = when {
-                ui == null -> null
-                ui.hasContentInsets() -> ui.contentInsets
-                // The stable insets stand in when a head unit only sends those.
-                ui.hasStableContentInsets() -> ui.stableContentInsets
-                else -> null
-            }
-            return of(width, height, config.widthMargin, config.heightMargin, ui?.takeIf { it.hasMargins() }?.margins, insets)
-        }
+        fun of(offer: VideoOffer): ProjectionLayout =
+            of(offer.width, offer.height, offer.widthMargin, offer.heightMargin, offer.area.margins, offer.area.insets)
 
         /**
          * Explicit per-side [margins] replace the [widthMargin]/[heightMargin] split evenly around a
          * centred rect (the official phone does the same): head units keep sending those for older
          * phones, so adding both would count the margins twice.
          *
-         * Every number is a uint32 read into an Int: a huge one (a C head unit's -1 for "unset")
-         * comes out negative, and negative padding crashes the composition. So each side is
+         * A car can send any number: a huge one (a C head unit's -1 for "unset") comes out negative, and negative padding crashes the composition. So each side is
          * clamped to 0 and to what leaves at least one pixel of visible and of content area.
          */
-        fun of(width: Int, height: Int, widthMargin: Int, heightMargin: Int, margins: Insets?, insets: Insets?): ProjectionLayout {
+        fun of(width: Int, height: Int, widthMargin: Int, heightMargin: Int, margins: Sides?, insets: Sides?): ProjectionLayout {
             val (ml, mr) = if (margins != null) clampPair(width, margins.left, margins.right)
                 else widthMargin.coerceIn(0, width - 1).let { it / 2 to it - it / 2 }
             val (mt, mb) = if (margins != null) clampPair(height, margins.top, margins.bottom)

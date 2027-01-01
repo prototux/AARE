@@ -1,15 +1,14 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.media.shared.message.MediaCodecTypeOuterClass.MediaCodecType
-import net.prototux.aare.video.VideoCodecKind
+import net.prototux.aare.link.VideoCodecKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** The phone↔head-unit video codec matcher: best codec both sides can do. */
 class VideoCodecMatchTest {
-    private val h264 = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP
-    private val h265 = MediaCodecType.MEDIA_CODEC_VIDEO_H265
-    private val av1 = MediaCodecType.MEDIA_CODEC_VIDEO_AV1
+    private val h264 = VideoCodecKind.H264
+    private val h265 = VideoCodecKind.H265
+    private val av1 = VideoCodecKind.AV1
 
     /** Phone has a hardware encoder for every codec. */
     private val allHardware: (VideoCodecKind) -> Boolean = { true }
