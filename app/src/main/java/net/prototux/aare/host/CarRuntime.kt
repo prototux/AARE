@@ -193,6 +193,7 @@ class CarRuntime(
 
     override val driving: Boolean get() = ui.drivingRestricted
     override val night: Boolean get() = ui.night
+    override val tryingLayouts: Boolean get() = ui.layoutPickerOpen
     override var screenWidthDp by mutableIntStateOf(1280)
     override var screenHeightDp by mutableIntStateOf(720)
     override var densityDpi by mutableIntStateOf(160)

@@ -20,6 +20,9 @@ interface HostEnvironment {
     val screenHeightDp: Int
     val densityDpi: Int
 
+    /** The driver is trying the dashboard's layouts: an app's map has a smaller slot only until they pick one. */
+    val tryingLayouts: Boolean get() = false
+
     /** Content limits per ConstraintManager content type. */
     fun contentLimit(type: Int): Int
 

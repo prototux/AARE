@@ -127,6 +127,13 @@ internal fun surfaceCalls(
 internal fun resizeRestart(status: Status, firstSize: SurfaceSize?, nowSize: SurfaceSize?): Boolean =
     status == Status.READY && firstSize != null && nowSize != null && mapNeedsNewSession(firstSize, nowSize)
 
+/**
+ * Whether [resizeRestart] waits: while the driver tries layouts ([trying]), whose sizes pass, and for
+ * one more settling time after ([waited]: it waited for that the last time), as the map takes its
+ * place in the layout they picked only once the shelf is gone.
+ */
+internal fun resizeWaits(trying: Boolean, waited: Boolean): Boolean = trying || waited
+
 /** How long an app must have been up for a crash to start the reconnect count afresh. */
 internal const val STABLE_MS = 60_000L
 
