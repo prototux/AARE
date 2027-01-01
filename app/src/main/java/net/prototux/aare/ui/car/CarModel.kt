@@ -243,8 +243,6 @@ class CarUiState {
     var dashboardCustom by mutableStateOf(false)
     /** The layout switch shows a shelf and tries each layout (Settings.dashboardLayoutPreview); false: straight to the next. */
     var dashboardLayoutPreview by mutableStateOf(true)
-    /** A layout button on the rail above the microphone (Settings.dashboardLayoutButton). */
-    var dashboardLayoutButton by mutableStateOf(false)
 
     /**
      * Whether the dashboard can show [card]: in the automatic card list, or in this car's chosen layout.

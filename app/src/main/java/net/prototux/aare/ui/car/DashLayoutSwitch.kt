@@ -212,13 +212,6 @@ internal fun CarUiState.stepDashLayout(actions: CarActions, by: Int, wrap: Boole
 }
 
 /**
- * Whether the rail shows its layout button: the setting, and a layout to switch to. On every
- * screen: from an app or the app list, it goes to the dashboard first ([layoutSwitchPressed]).
- */
-internal fun CarUiState.showsLayoutButton(): Boolean =
-    dashboardLayoutButton && canPickDashLayout()
-
-/**
  * Knob and D-pad handler for the layout shelf and name banner: turns and tilts step through
  * layouts, and a press confirms/dismisses only after seeing its own KeyDown so a releasing KeyUp
  * from the long press that opened the shelf cannot immediately close it.

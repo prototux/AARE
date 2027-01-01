@@ -383,11 +383,6 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_layout_preview", true)
         set(v) = prefs.edit { putBoolean("dashboard_layout_preview", v) }
 
-    /** A layout button on the rail, above the microphone: for touch screens (off by default). */
-    var dashboardLayoutButton: Boolean
-        get() = prefs.getBoolean("dashboard_layout_button", false)
-        set(v) = prefs.edit { putBoolean("dashboard_layout_button", v) }
-
     /**
      * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
      * Unset (before this switch existed): custom when a car already has a chosen layout.

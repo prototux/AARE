@@ -1146,7 +1146,6 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var appList by remember { mutableStateOf(settings.appListStyle) }
     var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.appListLook)) }
     var layoutPreview by remember { mutableStateOf(settings.dashboardLayoutPreview) }
-    var layoutButton by remember { mutableStateOf(settings.dashboardLayoutButton) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
@@ -1251,9 +1250,6 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             // How the car switches between saved layouts (Home on the dashboard, a held knob, the rail's button).
             Toggle(stringResource(R.string.dash_layout_preview_title), stringResource(R.string.dash_layout_preview_subtitle), layoutPreview) {
                 layoutPreview = it; settings.dashboardLayoutPreview = it
-            }
-            Toggle(stringResource(R.string.dash_layout_button_title), stringResource(R.string.dash_layout_button_subtitle), layoutButton) {
-                layoutButton = it; settings.dashboardLayoutButton = it
             }
             Spacer(Modifier.height(8.dp))
             if (dashCustom) {
