@@ -6,8 +6,8 @@ import org.junit.Test
 
 class TouchMapperTest {
     /** Builds a mapper the way CarSession does, from a video frame and its margins. */
-    private fun mapper(touchW: Int, touchH: Int, videoW: Int, videoH: Int, marginX: Int, marginY: Int) =
-        TouchMapper(touchW, touchH, ProjectionLayout.of(videoW, videoH, marginX, marginY, null, null))
+    private fun mapper(touchW: Int, touchH: Int, videoW: Int, videoH: Int, marginX: Int, marginY: Int, onVisibleArea: Boolean = false) =
+        TouchMapper(touchW, touchH, ProjectionLayout.of(videoW, videoH, marginX, marginY, null, null), onVisibleArea = onVisibleArea)
 
     @Test
     fun zeroSizedHyundaiPanelUsesVisibleVideoCoordinates() {
@@ -65,6 +65,36 @@ class TouchMapperTest {
         assertEquals(1062f, m.mapY(1062), 0.001f)    // bottom rail is reachable
     }
 
+    /**
+     * A Zlink unit declares a 1280x720 panel on a 1280x720 frame and 134 px of margin above and
+     * below (visible 1280x452). The reports are pixels of that strip, not of the 720-tall frame.
+     * Scaling 720 into 452 lands the centre (raw y 226) near 276, about 84 px high, and the miss
+     * grows toward the bottom. The margins stay: they are the rows the unit shows, and dropping
+     * them draws the UI into the band it crops.
+     */
+    @Test
+    fun panelEqualToTheFrameMapsOneToOneOnAUnitKnownToReportTheVisibleArea() {
+        val m = mapper(1280, 720, 1280, 720, 0, 268, onVisibleArea = true)
+        assertEquals(1280, m.panelWidth)
+        assertEquals(452, m.panelHeight)             // y is the strip, not the declared 720
+        assertEquals(0f, m.mapX(0), 0.001f)
+        assertEquals(134f, m.mapY(0), 0.001f)        // top of the strip
+        assertEquals(640f, m.mapX(640), 0.001f)
+        assertEquals(360f, m.mapY(226), 0.001f)      // centre
+        assertEquals(1279f, m.mapX(1279), 0.001f)
+        assertEquals(585f, m.mapY(451), 0.001f)      // bottom of the strip
+    }
+
+    /** Any other unit that declares the same keeps today's mapping: its whole panel onto the visible area. */
+    @Test
+    fun panelEqualToTheFrameIsScaledOnAnyOtherUnit() {
+        val m = mapper(1280, 720, 1280, 720, 0, 268)
+        assertEquals(720, m.panelHeight)
+        assertEquals(134f, m.mapY(0), 0.001f)
+        assertEquals(360f, m.mapY(360), 0.5f)        // centre
+        assertEquals(585f, m.mapY(719), 1f)          // bottom of the strip
+    }
+
     /** A panel genuinely larger than the visible area, but a different shape, is scaled down (not visible-pixels). */
     @Test
     fun honestLargerPanelOfDifferentShapeIsDownscaled() {
@@ -91,5 +121,29 @@ class TouchMapperTest {
         val m = mapper(1000, 1000, 1000, 1000, 0, 0)
         assertEquals(1000f, m.mapX(1200), 0.001f)    // beyond the right edge clamps to it
         assertTrue(m.mapX(-20) >= 0f)                // never negative
+    }
+
+    /**
+     * #269: the car offers 1080p, its panel is 1920x1080, and a lower resolution was picked (720p).
+     * The panel is larger than the stream's visible area, but it's the car's screen: scale it,
+     * don't take it for visible-area pixels (which put every tap 1.5x off).
+     */
+    @Test
+    fun lowerResolutionStillScalesTheCarsOwnPanel() {
+        val m = TouchMapper(1920, 1080, ProjectionLayout.of(1280, 720, 0, 0, null, null), nativeWidth = 1920, nativeHeight = 1080)
+        assertEquals(1920, m.panelWidth)
+        assertEquals(640f, m.mapX(960), 0.001f)
+        assertEquals(360f, m.mapY(540), 0.001f)
+        assertEquals(1280f, m.mapX(1919), 1f)
+    }
+
+    /** A Mach-E-like unit (touches in its visible pixels) with a lower stream: map from its own visible area. */
+    @Test
+    fun visiblePixelUnitWithALowerStreamMapsFromItsVisibleArea() {
+        val m = TouchMapper(1200, 1244, ProjectionLayout.of(781, 810, 0, 0, null, null), nativeWidth = 1042, nativeHeight = 1080)
+        assertEquals(1042, m.panelWidth)
+        assertEquals(1080, m.panelHeight)
+        assertEquals(390.5f, m.mapX(521), 0.5f)
+        assertEquals(810f, m.mapY(1080), 0.5f)
     }
 }

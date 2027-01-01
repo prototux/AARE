@@ -1,81 +1,114 @@
 package net.prototux.aare.car
 
 import android.annotation.SuppressLint
-import android.app.AppOpsManager
 import android.content.Context
 import android.location.Criteria
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
-import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
+import net.prototux.aare.permissions.Capability
 
 /**
  * Feeds the car's GPS to the phone's own location providers while connected, so every app
  * (CoMaps, Google Maps…) sees one position. Otherwise a navigation app mixes the car's position,
  * which AARE gives car apps, with the phone's own fix, and the map jumps between the two.
  *
- * Android only allows it for the app chosen as "mock location app" in Developer options.
+ * Android only allows it for the app chosen as "mock location app" in Developer options
+ * ([Capability.MOCK_LOCATION]), checked before the providers are added.
+ *
+ * Which providers are on, and which session's feed may remove them, is [PhoneLocationOwner]'s:
+ * one for the process, so a session that ends after a newer one started leaves them on.
  */
 class PhoneLocationFeed(context: Context) {
-    private val lm = context.getSystemService(LocationManager::class.java)
-    private val providers = buildList {
-        add(LocationManager.GPS_PROVIDER)
-        add(LocationManager.NETWORK_PROVIDER)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+    private val context = context.applicationContext
+    private val feed = owner.feed(
+        LocationManagerProviders(context.getSystemService(LocationManager::class.java)),
+        PROVIDERS,
+        mayMock = { Capability.MOCK_LOCATION.granted(this.context) },
+        warn = { message, cause -> Log.w(TAG, message, cause) },
+    )
+
+    /**
+     * The fixes come on the thread that reads from the car, and Android can take its time with one:
+     * the car's pings would wait meanwhile. So they are given to it from here, the newest only.
+     */
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "aare-location").apply { isDaemon = true } }
+    private val next = AtomicReference<(() -> Unit)?>()
+
+    private fun later(what: () -> Unit) {
+        // Refused once closed: a fix on the session's way out.
+        if (next.getAndSet(what) != null) return
+        runCatching {
+            worker.execute { runCatching { next.getAndSet(null)?.invoke() }.onFailure { Log.w(TAG, "the car's position", it) } }
+        }
     }
-    private val active = HashSet<String>()
-    @Volatile private var failed = false
 
     /** A new car fix (any thread). */
-    @Synchronized
-    fun push(car: Location) {
-        if (failed) return
-        if (active.isEmpty()) start()
-        for (p in active) {
-            val l = Location(car).apply {
-                provider = p
-                if (!hasAccuracy()) accuracy = 5f
-                time = System.currentTimeMillis()
-                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-            }
-            runCatching { lm.setTestProviderLocation(p, l) }.onFailure { Log.w(TAG, "setTestProviderLocation $p", it) }
-        }
-    }
+    fun push(car: Location) = later { feed.push(car) }
 
-    // The boolean form works on every Android version; Criteria's POWER_LOW and ACCURACY_FINE have
-    // the same values as the ProviderProperties constants lint expects.
-    @Suppress("DEPRECATION")
-    @SuppressLint("WrongConstant")
-    private fun start() {
-        for (p in providers) {
-            runCatching {
-                lm.addTestProvider(p, false, false, false, false, true, true, true, Criteria.POWER_LOW, Criteria.ACCURACY_FINE)
-                lm.setTestProviderEnabled(p, true)
-                active += p
-            }.onFailure { Log.w(TAG, "addTestProvider $p", it) }
-        }
-        // Not the mock location app: don't keep trying for every fix.
-        if (active.isEmpty()) failed = true
-    }
+    fun stop() = later { feed.stop() }
 
-    @Synchronized
-    fun stop() {
-        for (p in active) runCatching { lm.removeTestProvider(p) }
-        active.clear()
-        failed = false
+    /** The session is over: [stop], and later fixes are ignored. */
+    fun close() {
+        worker.shutdown()
+        feed.close()
     }
 
     companion object {
         private const val TAG = "AareLocation"
 
-        /** AARE is the phone's mock location app (Developer options > Select mock location app). */
-        fun allowed(context: Context): Boolean = runCatching {
-            val ops = context.getSystemService(AppOpsManager::class.java)
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION, Process.myUid(), context.packageName)
-                else @Suppress("DEPRECATION") ops.checkOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION, Process.myUid(), context.packageName)
-            mode == AppOpsManager.MODE_ALLOWED
-        }.getOrDefault(false)
+        /** The providers are the phone's: every session's feed goes through this one. */
+        private val owner = PhoneLocationOwner()
+
+        /**
+         * Removes the car's position left on the phone's providers by a session that crashed: a test
+         * provider outlives AARE, and every app would see the car's last position until a reboot.
+         * Only when no session runs.
+         */
+        fun recover(context: Context) {
+            if (!Capability.MOCK_LOCATION.granted(context)) return
+            val lm = context.getSystemService(LocationManager::class.java) ?: return
+            PhoneLocationOwner.recover(LocationManagerProviders(lm), PROVIDERS)
+        }
+
+        private val PROVIDERS = buildList {
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        }
     }
+}
+
+/**
+ * The phone's location service as [PhoneLocationOwner] uses it. Only the calls themselves: it
+ * runs on a device only, so nothing here is covered by the JVM tests.
+ */
+private class LocationManagerProviders(private val service: LocationManager?) : TestProviders<Location> {
+    // A phone without the service: each call fails where the feed already expects a refusal.
+    private val lm get() = checkNotNull(service) { "no location service" }
+
+    // The boolean form works on every Android version; Criteria's POWER_LOW and ACCURACY_FINE have
+    // the same values as the ProviderProperties constants lint expects.
+    @Suppress("DEPRECATION")
+    @SuppressLint("WrongConstant")
+    override fun add(provider: String) {
+        lm.addTestProvider(provider, false, false, false, false, true, true, true, Criteria.POWER_LOW, Criteria.ACCURACY_FINE)
+        lm.setTestProviderEnabled(provider, true)
+    }
+
+    override fun setLocation(provider: String, fix: Location) {
+        val l = Location(fix).apply {
+            this.provider = provider
+            if (!hasAccuracy()) accuracy = 5f
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        lm.setTestProviderLocation(provider, l)
+    }
+
+    override fun remove(provider: String) = lm.removeTestProvider(provider)
 }

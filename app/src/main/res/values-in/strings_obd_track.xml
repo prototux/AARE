@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obd_tab_track">Lintasan</string>
+    <string name="obd_tab_lap">Lap</string>
+    <string name="obd_tab_dyno">Dyno</string>
+    <string name="obd_track_warning">Hanya lintasan atau area tertutup. Jangan pernah di jalan umum.</string>
+    <string name="obd_g_title">Gaya G (ponsel)</string>
+    <string name="obd_g_accel">Akselerasi %1$s</string>
+    <string name="obd_g_brake">Rem %1$s</string>
+    <string name="obd_g_lateral">Lateral %1$s</string>
+    <string name="obd_g_reset">Atur ulang maks</string>
+    <string name="obd_g_hint">Pasang ponsel dengan kuat di dudukannya. Ponsel mempelajari arah depan saat Anda menambah kecepatan dan mengerem.</string>
+    <string name="obd_test_0_100">0-100 km/h</string>
+    <string name="obd_test_80_120">80-120 km/h</string>
+    <string name="obd_test_quarter">402 m</string>
+    <string name="obd_test_brake">100-0 km/h</string>
+    <string name="obd_test_off">Ketuk untuk siaga</string>
+    <string name="obd_test_stop">Siaga: hentikan mobil</string>
+    <string name="obd_test_below">Siaga: tetap di bawah %1$d km/h</string>
+    <string name="obd_test_above">Siaga: lewati %1$d km/h</string>
+    <string name="obd_test_ready">Siap: jalan</string>
+    <string name="obd_test_ready_brake">Siap: rem</string>
+    <string name="obd_test_running">Mengukur…</string>
+    <string name="obd_best">Terbaik %1$s</string>
+    <string name="obd_lap_arm">Mulai timer lap</string>
+    <string name="obd_lap_disarm">Berhenti</string>
+    <string name="obd_lap_waiting">Siaga: garis start ditetapkan di tempat Anda mulai bergerak</string>
+    <string name="obd_lap_last">Terakhir</string>
+    <string name="obd_lap_best">Terbaik</string>
+    <string name="obd_lap_delta">Selisih</string>
+    <string name="obd_lap_count">Lap</string>
+    <string name="obd_lap_no_gps">Tidak ada GPS dari mobil</string>
+    <string name="obd_dyno_arm">Siaga</string>
+    <string name="obd_dyno_disarm">Selesai</string>
+    <string name="obd_dyno_off">Siaga, lalu injak gas penuh di gigi 2 atau 3 dari putaran rendah hingga mendekati limiter.</string>
+    <string name="obd_dyno_armed">Siaga: gas penuh</string>
+    <string name="obd_dyno_peak">%1$.0f hp pada %2$.0f rpm</string>
+    <string name="obd_dyno_note">Tenaga di roda, diperkirakan dari akselerasi dan bobot mobil (Pengaturan). Panduan kasar, bukan dyno sebenarnya.</string>
+    <string name="obd_history_records">Terbaik</string>
+    <string name="obd_history_lap">Lap</string>
+    <string name="obd_history_dyno">Dyno</string>
+    <string name="obd_set_mass">Bobot dengan pengemudi</string>
+</resources>

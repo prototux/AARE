@@ -11,7 +11,12 @@ import android.view.Surface;
  * app_process helper (LaunchMain), which hands this same binder back to the app over a broadcast.
  */
 interface ILaunchHost {
-    /** Create the display into [surface] and launch [packageName] on it. Returns the virtual display id, or -1. */
+    /**
+     * Create the display into [surface] and launch [packageName] on it. Returns the virtual display
+     * id (0 or more), or a negative code (LaunchCode): -1 no display could be made, -2 the display
+     * was made but the app did not start on it, and the display was removed again. -3 is never
+     * returned: the app uses it for "no helper".
+     */
     int start(in Surface surface, int width, int height, int dpi, String packageName, boolean keepDisplayAwake) = 1;
 
     /** The car screen's surface changed size (new [surface]/size). */
@@ -25,6 +30,50 @@ interface ILaunchHost {
 
     /** Tear the display down and stop feeding the app. */
     void stop() = 5;
+
+    /**
+     * Open [uri] (an ACTION_VIEW, geo: only) in [packageName] on the display [start] created, e.g. a
+     * destination for a navigation app. False without a display or for any other URI.
+     */
+    boolean view(String uri, String packageName) = 6;
+
+    /**
+     * Like [start], but opens [packageName]'s voice UI (ACTION_VOICE_COMMAND, else ACTION_ASSIST),
+     * or its main activity if it has neither: for an assistant on the car screen. Returns the
+     * display id, or [start]'s codes: -1 no display, -2 (and no display left) nothing could be opened.
+     */
+    int startAssistant(in Surface surface, int width, int height, int dpi, String packageName) = 7;
+
+    /**
+     * Whether the launched app's keyboard shows on the car screen (parked) or on the phone (driving,
+     * so a navigation app allowed while driving can't be typed into from the car). For the display
+     * [start] or [startAssistant] creates next, and the current one. Default: the phone.
+     */
+    void keyboardInCar(boolean inCar) = 8;
+
+    /** Turns the phone's location on or off, as the shell may. False if it can't. */
+    boolean setLocationEnabled(boolean on) = 15;
+
+    /**
+     * Starts AARE's location bridge service as the shell or root (a fixed command, AARE's own
+     * package): a foreground service started so gets the while-in-use location. False if it can't.
+     */
+    boolean startLocationBridge() = 16;
+
+    /**
+     * Opens [packageName]'s voice session on the phone, as the shell or root may from the
+     * background: the active voice interaction service's session if it is that one's, else its
+     * voice command activity, or its assist activity when it has none. Only an installed package
+     * with one of the two. False if nothing opened.
+     */
+    boolean showVoiceSession(String packageName) = 17;
+
+    /**
+     * Hides the voice session [showVoiceSession] showed: only when [packageName] is an installed
+     * package and the active voice interaction service's, so it never closes another assistant's.
+     * False if nothing was hidden (an assistant opened by its activity can't be).
+     */
+    boolean hideVoiceSession(String packageName) = 18;
 
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;

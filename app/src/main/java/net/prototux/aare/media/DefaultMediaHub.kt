@@ -1,7 +1,14 @@
 package net.prototux.aare.media
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import net.prototux.aare.DiagLog
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +56,9 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     private val _current = MutableStateFlow<PlaybackSource?>(null)
     private val _playback = MutableStateFlow<PlaybackInfo?>(null)
+    private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
+    private val _publicQueue = MutableStateFlow<List<MediaQueueItem>>(emptyList())
+    override val queue: StateFlow<List<MediaQueueItem>> = _publicQueue.asStateFlow()
 
     override val apps: StateFlow<List<MediaApp>> = discovery.apps
 
@@ -58,6 +69,9 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     val sessionAccess: StateFlow<Boolean> = tracker.available
 
     override val playback: StateFlow<PlaybackInfo?> = _playback.asStateFlow()
+
+    // Before init: followSources reads it, and its first emission may come before init ends.
+    internal val settings = net.prototux.aare.Settings(this.context)
 
     init {
         discovery.start()
@@ -72,11 +86,61 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             if (list.isEmpty()) flowOf(emptyList())
             else combine(list.map { s -> s.state.map { s as PlaybackSource to it } }) { it.toList() }
         }
+        var wasPlaying = emptySet<String>()
+        var talkHeld = emptySet<String>()
+        var resumeAfterTalk: Job? = null
+        var talkSince = 0L
+        var latest = emptyList<Pair<PlaybackSource, SourceState>>()
         combine(ours, others) { a, b -> a + b }.collect { all ->
+            latest = all
+            val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
+            val playing = playingNow.map { it.key to it.packageName }
+            val mediaApps = apps.value.mapTo(HashSet()) { it.packageName }
+            for (pauseKey in othersToPause(playing, wasPlaying, mediaApps)) {
+                val target = playingNow.first { it.key == pauseKey }
+                DiagLog.add("media: ${target.packageName} was still playing under the new app, pausing it")
+                target.pause()
+            }
+            // Opt-in (Settings.pauseWhileAppTalks): turned off, nothing is held and nothing plays again.
+            val talk = if (settings.pauseWhileAppTalks) talkOver(playing, wasPlaying, mediaApps, talkHeld) else TalkStep(emptyList(), emptySet())
+            for (pauseKey in talk.pause) {
+                val target = playingNow.first { it.key == pauseKey }
+                DiagLog.add("media: an app started talking, pausing ${target.packageName} until it stops")
+                target.pause()
+            }
+            if (talkHeld.isEmpty() && talk.held.isNotEmpty()) talkSince = android.os.SystemClock.elapsedRealtime()
+            talkHeld = talk.held
+            if (talkHeld.isEmpty() || playing.any { it.second !in mediaApps }) {
+                resumeAfterTalk?.cancel()
+                resumeAfterTalk = null
+            } else if (resumeAfterTalk == null) {
+                // Not at once: a voice reading aloud can drop its player between sentences.
+                resumeAfterTalk = scope.launch {
+                    delay(TALK_RESUME_MS)
+                    resumeAfterTalk = null
+                    val held = talkHeld
+                    talkHeld = emptySet()
+                    // Turned off meanwhile, or a long "talk" (a video or the like, not a voice): the music stays paused.
+                    if (!settings.pauseWhileAppTalks || android.os.SystemClock.elapsedRealtime() - talkSince > TALK_LONGEST_MS) return@launch
+                    for (pkg in held) {
+                        val mine = latest.map { it.first }.filter { it.packageName == pkg }
+                        if (mine.any { it.state.value.info?.playing == true }) continue
+                        val target = mine.firstOrNull { it.isConnection } ?: mine.firstOrNull() ?: continue
+                        DiagLog.add("media: the app stopped talking, playing ${target.packageName} again")
+                        target.playPause()
+                    }
+                }
+            }
+            wasPlaying = playingNow.mapTo(HashSet()) { it.key }
             val key = pickSource(all.map { (s, st) -> st.candidate(s) }, _current.value?.key)
             val pick = all.firstOrNull { it.first.key == key }
             _current.value = pick?.first
             _playback.value = pick?.second?.info
+            val q = pick?.second?.queue.orEmpty()
+            if (q != _queue.value) {
+                _queue.value = q
+                _publicQueue.value = q.map { MediaQueueItem(it.id, it.title, it.subtitle, it.current, it.art, it.artUri, it.artData, it.owner) }
+            }
         }
     }
 
@@ -86,7 +150,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             c.connect()
             return
         }
-        // one connection at a time; the old app keeps playing and shows up through the tracker
+        // one connection at a time; the old app shows up through the tracker, and pauses once the new one plays
         c?.release()
         ui = null
         _connection.value = MediaConnection(context, scope, app, art).also { it.connect() }
@@ -118,10 +182,49 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         target()?.pause()
     }
 
+    override fun skipTo(id: Long) {
+        val entry = _queue.value.firstOrNull { it.id == id } ?: return
+        _current.value?.skipTo(entry)
+    }
+
+    override fun cachedArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? =
+        art.cached(ArtLoader.artKey(uri, data, owner, maxPx))
+
+    override suspend fun loadArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? =
+        art.art(uri, data, owner, maxPx)
+
     @Composable
-    override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier) = MediaAppScreen(this, app, driving, modifier)
+    override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
+        MediaAppScreen(this, app, driving, modifier, onShowVideo)
+
+    /** Bumped when a visualizer setting changes (from the phone too): read it to redraw with the new ones. */
+    internal var visualSettings by mutableIntStateOf(0)
+        private set
+    private val prefs = this.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "now_playing_visual" || key?.startsWith("visualizer_") == true) visualSettings++
+    }
+    init { prefs.registerOnSharedPreferenceChangeListener(prefsListener) }
+
+    /** The visualizer is open on the whole car screen (see [FullScreen]). */
+    internal var visualFullScreen by mutableStateOf(false)
+    override val fullScreen: Boolean get() = visualFullScreen
+    override fun exitFullScreen() { visualFullScreen = false }
+    override fun enterFullScreen(driving: Boolean): Boolean {
+        if (!settings.visualizerFullScreen || driving) return false
+        visualFullScreen = true
+        return true
+    }
+
+    @Composable
+    override fun CardVisual(modifier: Modifier, ownCard: Boolean, channel: net.prototux.aare.audio.Mix, bars: String?) =
+        MediaCardVisual(this, modifier, ownCard, channel = channel, bars = bars)
+
+    @Composable
+    override fun FullScreen(driving: Boolean, modifier: Modifier) = VisualizerFullScreen(this, driving, modifier)
 
     override fun release() {
+        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         discovery.release()
         tracker.release()
         _connection.value?.release()
@@ -136,3 +239,48 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 /** True once [status] is [MediaConnection.Status.Ready]; false if it fails first or stays connecting for [timeoutMs]. */
 internal suspend fun awaitSettled(status: Flow<MediaConnection.Status>, timeoutMs: Long): Boolean =
     withTimeoutOrNull(timeoutMs) { status.firstOrNull { it !is MediaConnection.Status.Connecting } } is MediaConnection.Status.Ready
+
+/**
+ * One app plays at a time: when an app starts playing, the others still playing are paused
+ * (Android's own audio focus doesn't always do it: some OEMs separate apps' focus and some apps
+ * ignore transient losses). [playing] is every source playing now as (key, package), [wasPlaying]
+ * the keys playing before. Returns the keys to pause. Sessions of the app that just started are
+ * left alone (our connection and its session are the same player).
+ *
+ * Only a media app starting ([mediaApps]: the packages with a media browser, the ones that can be
+ * picked) counts: an app reading aloud or an assistant answering also shows as a playing session,
+ * but it talks over the music for a moment and nothing would start the music again after it.
+ */
+internal fun othersToPause(playing: List<Pair<String, String>>, wasPlaying: Set<String>, mediaApps: Set<String>): List<String> {
+    val started = playing.filter { it.first !in wasPlaying && it.second in mediaApps }.map { it.second }.toSet()
+    if (started.isEmpty()) return emptyList()
+    return playing.filter { it.second !in started }.map { it.first }
+}
+
+/** What [talkOver] decides: the keys to pause now, and the apps to play again once the talking stops. */
+internal data class TalkStep(val pause: List<String>, val held: Set<String>)
+
+/**
+ * An app that isn't a media app ([mediaApps]) starting to play is talking: the Claude app reading
+ * aloud, an assistant answering. Its voice can't always reach the car (the Claude app refuses
+ * capture, so it plays from the phone with the phone's volume back on, music included), so the
+ * media apps playing ([playing], (key, package)) pause and are played again once it stops.
+ * [held]: the apps paused for talking so far. A media app starting meanwhile drops them: the user
+ * chose what plays now.
+ */
+internal fun talkOver(playing: List<Pair<String, String>>, wasPlaying: Set<String>, mediaApps: Set<String>, held: Set<String>): TalkStep {
+    val started = playing.filter { it.first !in wasPlaying }
+    // A media app starting: the user chose what plays now ([othersToPause] handles the rest).
+    if (started.any { it.second in mediaApps }) return TalkStep(emptyList(), emptySet())
+    var keep = held
+    if (started.isEmpty()) return TalkStep(emptyList(), keep)
+    val music = playing.filter { it.second in mediaApps }
+    keep = keep + music.map { it.second }
+    return TalkStep(music.map { it.first }, keep)
+}
+
+/** How long the talking must have stopped before the music plays again. */
+private const val TALK_RESUME_MS = 2_000L
+
+/** Talking longer than this was a video or the like: the music isn't played again after it. */
+private const val TALK_LONGEST_MS = 5 * 60_000L

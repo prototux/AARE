@@ -9,6 +9,7 @@ import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -148,6 +149,7 @@ internal class SessionSource(
         override fun onPlaybackStateChanged(state: PlaybackState?) = update()
         override fun onMetadataChanged(metadata: MediaMetadata?) = update()
         override fun onQueueChanged(queue: MutableList<MediaSession.QueueItem>?) = update()
+        override fun onExtrasChanged(extras: Bundle?) = update()
         override fun onSessionDestroyed() {
             _state.value = SourceState()
         }
@@ -187,6 +189,7 @@ internal class SessionSource(
                 durationMs = it.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0),
                 // PlaybackState samples its position at lastPositionUpdateTime (elapsedRealtime)
                 sampledAtMs = ps?.lastPositionUpdateTime?.takeIf { t -> t > 0 } ?: SystemClock.elapsedRealtime(),
+                playWanted = st in PLAYING_STATES,
             )
         }
         // STATE_ERROR is fatal. Non-fatal errors ("sign in to see your library") keep the state and
@@ -207,11 +210,14 @@ internal class SessionSource(
             val (actionLabel, intent) = errorAction(ps?.extras)
             MediaError(message ?: context.getString(R.string.media_error_reported, label), actionLabel, intent)
         } else null
+        val (reservePrevious, reserveNext) = reservesSkipSlots(controller.extras)
         _state.value = SourceState(
             info = info,
             showPause = st in PLAYING_STATES,
             canPrevious = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
+            reservePrevious = reservePrevious,
+            reserveNext = reserveNext,
             canSeek = actions and PlaybackState.ACTION_SEEK_TO != 0L,
             actions = ps?.customActions.orEmpty().take(MAX_ACTIONS).map { a ->
                 CustomAction(a.action, a.name.toString(), IconRef(packageName, a.icon)) {
@@ -230,7 +236,16 @@ internal class SessionSource(
         val current = queue.indexOfFirst { it.queueId == active }.coerceAtLeast(0)
         val start = (current - 20).coerceAtLeast(0)
         return queue.subList(start, (start + 200).coerceAtMost(queue.size)).map {
-            QueueEntry(it.queueId, it.description.title?.toString().orEmpty(), it.description.subtitle?.toString().orEmpty(), it.queueId == active)
+            val d = it.description
+            QueueEntry(
+                id = it.queueId,
+                title = d.title?.toString().orEmpty(),
+                subtitle = d.subtitle?.toString().orEmpty(),
+                current = it.queueId == active,
+                art = d.iconBitmap,
+                artUri = d.iconUri,
+                owner = packageName,
+            )
         }
     }
 
@@ -258,11 +273,21 @@ internal class SessionSource(
     // ------------------------------------------------------------- transport
 
     override fun playPause() {
-        if (controller.playbackState?.state in PLAYING_STATES) controller.transportControls.pause()
+        if (controller.playbackState?.state in PLAYING_STATES) pause()
         else controller.transportControls.play()
     }
 
-    override fun pause() = controller.transportControls.pause()
+    override fun pause() {
+        val ps = controller.playbackState
+        val actions = ps?.actions ?: 0L
+        val stop = stopsToPause(
+            playing = ps?.state in PLAYING_STATES,
+            canPause = actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) != 0L,
+            canStop = actions and PlaybackState.ACTION_STOP != 0L,
+        )
+        if (stop) controller.transportControls.stop() else controller.transportControls.pause()
+    }
+
     override fun next() = controller.transportControls.skipToNext()
     override fun previous() = controller.transportControls.skipToPrevious()
     override fun seekTo(positionMs: Long) = controller.transportControls.seekTo(positionMs)

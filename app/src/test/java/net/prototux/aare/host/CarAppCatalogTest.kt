@@ -37,3 +37,52 @@ class CarAppCatalogTest {
         assertFalse(decideIsNavigation(categories, setOf(navTemplates)))
     }
 }
+
+class CarAppListingTest {
+    private val service = "com.example.CarService"
+
+    @Test
+    fun ordinaryAppsAreListed() {
+        assertTrue(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_NAVIGATION)))
+        assertTrue(listedAsCarApp("com.example", service, emptySet()))
+    }
+
+    @Test
+    fun hiddenServicesAreNeverListed() {
+        assertFalse(listedAsCarApp("us.zoom.videomeetings", "com.zipow.videobox.auto.ZmAutoMeetingService", emptySet()))
+        // Google Messages' car screen crashes outside Google's own host: AARE's own screen instead.
+        assertFalse(listedAsCarApp("com.google.android.apps.messaging", "com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule",
+            setOf(CarAppInfo.CATEGORY_MESSAGING)))
+        assertFalse(listedAsCarApp("us.zoom.videomeetingsforgood", "com.zipow.videobox.auto.ZmAutoMeetingServiceV2", emptySet()))
+        // Another service of the same app is.
+        assertTrue(listedAsCarApp("us.zoom.videomeetings", "com.zipow.videobox.auto.OtherService", emptySet()))
+    }
+
+    @Test
+    fun settingsScreensAreNotApps() {
+        assertFalse(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_SETTINGS)))
+    }
+
+    @Test
+    fun aSettingsScreenThatIsAlsoAnAppIsListed() {
+        assertTrue(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_SETTINGS, CarAppInfo.CATEGORY_POI)))
+        assertTrue(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_SETTINGS, CarAppInfo.CATEGORY_NAVIGATION)))
+        // A feature (the cluster) or a non-Car-App category doesn't make a settings screen an app.
+        assertFalse(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_SETTINGS, CarAppInfo.CATEGORY_CLUSTER)))
+        assertFalse(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_SETTINGS, "android.intent.category.DEFAULT")))
+    }
+
+    @Test
+    fun messagingAppsAreListedWithoutTheGoogleApp() {
+        // AARE runs on phones without the Google app.
+        assertTrue(listedAsCarApp("com.example", service, setOf(CarAppInfo.CATEGORY_MESSAGING)))
+    }
+
+    @Test
+    fun aServiceOnlyGooglesCarAppMayBindIsSkipped() {
+        // Google's Assistant: its car service needs gearhead's START_PROJECTED_ACTIVITY.
+        assertFalse(CarAppCatalog.canBind("com.google.android.gms.permission.START_PROJECTED_ACTIVITY") { false })
+        assertTrue(CarAppCatalog.canBind("some.permission.AARE.holds") { true })
+        assertTrue(CarAppCatalog.canBind(null) { false })
+    }
+}

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- The track pages of the Cockpit app: Track, Lap and Dyno (net.prototux.aare.obdapp.track). -->
+    <string name="obd_tab_track">トラック</string>
+    <string name="obd_tab_lap">ラップ</string>
+    <string name="obd_tab_dyno">ダイノ</string>
+    <string name="obd_track_warning">サーキットや閉鎖された場所のみ。公道では絶対に使わないでください。</string>
+    <string name="obd_g_title">G（スマートフォン）</string>
+    <string name="obd_g_accel">加速 %1$s</string>
+    <string name="obd_g_brake">減速 %1$s</string>
+    <string name="obd_g_lateral">横 %1$s</string>
+    <string name="obd_g_reset">最大値をリセット</string>
+    <string name="obd_g_hint">スマートフォンをホルダーにしっかり固定してください。加速やブレーキの際に、前方の向きを学習します。</string>
+    <string name="obd_test_0_100">0-100 km/h</string>
+    <string name="obd_test_80_120">80-120 km/h</string>
+    <string name="obd_test_quarter">402 m</string>
+    <string name="obd_test_brake">100-0 km/h</string>
+    <string name="obd_test_off">タップして待機</string>
+    <string name="obd_test_stop">待機中：車を停止してください</string>
+    <string name="obd_test_below">待機中：%1$d km/h未満を保ってください</string>
+    <string name="obd_test_above">待機中：%1$d km/hを超えてください</string>
+    <string name="obd_test_ready">準備完了：発進</string>
+    <string name="obd_test_ready_brake">準備完了：ブレーキ</string>
+    <string name="obd_test_running">計測中…</string>
+    <string name="obd_best">ベスト %1$s</string>
+    <string name="obd_lap_arm">ラップタイマーを開始</string>
+    <string name="obd_lap_disarm">停止</string>
+    <string name="obd_lap_waiting">待機中：動き出した位置がスタートラインになります</string>
+    <string name="obd_lap_last">前回</string>
+    <string name="obd_lap_best">ベスト</string>
+    <string name="obd_lap_delta">差</string>
+    <string name="obd_lap_count">周回数</string>
+    <string name="obd_lap_no_gps">車からGPSを受信できません</string>
+    <string name="obd_dyno_arm">待機</string>
+    <string name="obd_dyno_disarm">終了</string>
+    <string name="obd_dyno_off">待機して、2速または3速で低回転からリミッター付近まで全開で加速してください。</string>
+    <string name="obd_dyno_armed">待機中：全開にしてください</string>
+    <string name="obd_dyno_peak">%2$.0f rpmで%1$.0f hp</string>
+    <string name="obd_dyno_note">加速度と車の重量（設定）から推定した、ホイールでの出力です。実際のダイノではなく、おおよその目安です。</string>
+    <string name="obd_history_records">ベスト</string>
+    <string name="obd_history_lap">ラップ</string>
+    <string name="obd_history_dyno">ダイノ</string>
+    <string name="obd_set_mass">ドライバーを含む重量</string>
+</resources>

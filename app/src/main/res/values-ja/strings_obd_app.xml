@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- The Cockpit app on the car screen, for an OBD2 adapter (net.prototux.aare.obdapp, ui/car/obd). -->
+    <string name="obd_app_label">コックピット</string>
+    <string name="obd_tab_dash">ダッシュボード</string>
+    <string name="obd_tab_trip">トリップ</string>
+    <string name="obd_tab_history">履歴</string>
+    <string name="obd_tab_settings">設定</string>
+    <string name="obd_simulated_badge">疑似アダプター</string>
+    <string name="obd_waiting">アダプターを待っています…</string>
+    <string name="obd_gear">ギア</string>
+    <string name="obd_oil">オイル</string>
+    <string name="obd_fuel_use">燃費</string>
+    <string name="obd_pedal">ペダル</string>
+    <string name="obd_peak">最大 %1$s</string>
+    <string name="obd_unit_kmpl">km/L</string>
+    <string name="obd_trip_distance">距離</string>
+    <string name="obd_trip_time">時間</string>
+    <string name="obd_trip_average">平均</string>
+    <string name="obd_trip_now">現在</string>
+    <string name="obd_trip_range">航続距離</string>
+    <string name="obd_trip_reset">トリップをリセット</string>
+    <string name="obd_trip_note">トリップは、車への今回の接続分です。車が切断されたとき、またはリセットしたときに履歴へ移ります。燃費は、車が報告しない限り推定値です。航続距離＝残りの燃料×トリップの平均（タンク容量は設定で指定）。</string>
+    <string name="obd_history_recent">最近</string>
+    <string name="obd_history_empty">まだありません。1 km以上のトリップがここに保存されます。</string>
+    <string name="obd_history_trip">トリップ</string>
+    <string name="obd_history_clear">履歴を消去</string>
+    <string name="obd_history_clear_confirm">もう一度タップして消去</string>
+    <string name="obd_set_engine">2つ目のゲージ</string>
+    <string name="obd_set_engine_auto">自動</string>
+    <string name="obd_set_engine_turbo">ターボ（ブースト）</string>
+    <string name="obd_set_engine_na">自然吸気（負荷）</string>
+    <string name="obd_set_rpm_max">タコメーターの上限</string>
+    <string name="obd_set_redline">レッドゾーン/シフトライト</string>
+    <string name="obd_set_displacement">排気量</string>
+    <string name="obd_set_tank">タンク</string>
+    <string name="obd_set_fuel">燃料</string>
+    <string name="obd_set_fuel_petrol">ガソリン</string>
+    <string name="obd_set_fuel_diesel">ディーゼル</string>
+    <string name="obd_set_ethanol">エタノール（センサーなし）</string>
+    <string name="obd_set_gears">学習済みのギア：%1$d</string>
+    <string name="obd_set_gears_forget">削除</string>
+    <string name="obd_coolant_short">冷却水</string>
+    <string name="obd_dash_card">車</string>
+    <string name="obd_set_card">車のカード（ダッシュボード）</string>
+    <string name="obd_set_card_pick">選択</string>
+    <string name="obd_set_card_hint">表示したい順に値をタップします（最大%1$d個）。ダッシュボードの車のカードに表示されます。</string>
+    <string name="obd_done">完了</string>
+    <string name="obd_card_gauge">ブースト/負荷</string>
+    <string name="obd_card_now">現在の燃費</string>
+    <string name="obd_track_parked">駐車中のみ：トラック、ラップ、ダイノは、サーキットや閉鎖された場所向けです。同乗者モードでは制限が解除されますが、自己責任でご利用ください。</string>
+    <string name="obd_set_page_car">車</string>
+    <string name="obd_set_page_gauges">ゲージ</string>
+    <string name="obd_set_note_car">排気量：エアフローセンサーのない車の燃費計算に使います。エタノール：車にセンサーがない場合（0は通常のガソリン、27はブラジルのガソリン、100はエタノール）。−または+を長押しすると、大きく変更できます。</string>
+    <string name="obd_set_note_gauges">自動：ブーストを検出するまではエンジン負荷、検出後はターボゲージを表示します。−または+を長押しすると、大きく変更できます。</string>
+</resources>

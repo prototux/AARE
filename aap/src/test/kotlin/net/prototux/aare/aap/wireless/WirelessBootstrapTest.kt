@@ -8,6 +8,7 @@ import aap_protobuf.aaw.WifiStartRequestOuterClass.WifiStartRequest
 import aap_protobuf.aaw.WifiStartResponseOuterClass.WifiStartResponse
 import aap_protobuf.aaw.WifiVersionRequestOuterClass.WifiProjectionProtocolInfo
 import aap_protobuf.aaw.WifiVersionRequestOuterClass.WifiVersionRequest
+import aap_protobuf.aaw.WifiVersionRequestOuterClass.WppCarInfo
 import aap_protobuf.aaw.WifiVersionResponseOuterClass.WifiVersionResponse
 import aap_protobuf.service.wifiprojection.message.AccessPointTypeOuterClass.AccessPointType
 import com.google.protobuf.MessageLite
@@ -157,6 +158,77 @@ class WirelessBootstrapTest {
         assertEquals(WirelessBootstrap.State.DONE, b.state)
     }
 
+    /** Version and start request, credentials, join: up to [WirelessBootstrap.Listener.onReady] with the server at [port]. */
+    private fun untilReady(phone: Phone, port: Int = 5000) {
+        hu.send(WppMessageId.VERSION_REQUEST to WifiVersionRequest.newBuilder().setMajor(4).setMinor(2).build(),
+            WppMessageId.START_REQUEST to startRequest(port = port))
+        hu.expect(WppMessageId.VERSION_RESPONSE)
+        hu.expect(WppMessageId.INFO_REQUEST)
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        hu.expect(WppMessageId.START_RESPONSE)
+        hu.expect(WppMessageId.CONNECTION_STATUS)
+        assertEquals("10.0.0.1" to port, phone.ready.poll(2, TimeUnit.SECONDS))
+    }
+
+    private fun assertSetupRestarted() {
+        // Promptly: not after a message timeout (3 s here) or the TCP attempts.
+        assertTrue("bootstrap did not end on the restart", finished.await(1, TimeUnit.SECONDS))
+        val e = failure as? WirelessBootstrapException ?: throw AssertionError("expected a WirelessBootstrapException, got $failure")
+        assertTrue(e.setupRestarted)
+        assertFalse(e.whileNegotiating)
+        assertEquals(WirelessBootstrap.SETUP_RESTARTED, e.message)
+    }
+
+    @Test(timeout = 10_000)
+    fun aNewVersionRequestWhileConnectingIsASetupRestart() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23", gateway = "10.0.0.1") }
+        val b = start(phone)
+        untilReady(phone)
+
+        // The phone is still dialling 10.0.0.1:5000 when the head unit starts over.
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        assertSetupRestarted()
+        assertEquals(WirelessBootstrap.State.FAILED, b.state)
+        // A TCP connect that comes through now goes to the old setup: the caller drops it.
+        assertFalse(b.sessionConnected())
+    }
+
+    @Test(timeout = 10_000)
+    fun aStartRequestForAnotherPortWhileConnectingIsASetupRestart() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23", gateway = "10.0.0.1") }
+        start(phone)
+        untilReady(phone, port = 5000)
+
+        // The same server again changes nothing...
+        hu.send(WppMessageId.START_REQUEST, startRequest(port = 5000))
+        assertFalse("the same server again ended the attempt", finished.await(300, TimeUnit.MILLISECONDS))
+        // ...another one is a new setup.
+        hu.send(WppMessageId.START_REQUEST, startRequest(port = 5001))
+        assertSetupRestarted()
+    }
+
+    @Test(timeout = 10_000)
+    fun newRequestsOnceTheSessionIsUpAreIgnored() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23", gateway = "10.0.0.1") }
+        val b = start(phone)
+        untilReady(phone)
+        assertTrue(b.sessionConnected())
+
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        hu.send(WppMessageId.START_REQUEST, startRequest(port = 5001))
+        assertFalse("a request during the session ended it", finished.await(300, TimeUnit.MILLISECONDS))
+        // Nothing answered, the link still held: the next frame is the answer to this ping.
+        val ping = WifiPingRequest.newBuilder().setTimestamp(2).build()
+        hu.send(WppMessageId.PING_REQUEST, ping)
+        assertArrayEquals(ping.toByteArray(), hu.expect(WppMessageId.PING_RESPONSE).payload)
+        assertEquals(WirelessBootstrap.State.READY, b.state)
+
+        hu.hangUp()
+        awaitEnd()
+        assertNull(failure)
+        assertEquals(WirelessBootstrap.State.DONE, b.state)
+    }
+
     @Test(timeout = 10_000)
     fun bareStartRequestLikeTheDongle() {
         val joinStarted = CountDownLatch(1)
@@ -231,6 +303,7 @@ class WirelessBootstrapTest {
         val e = failure as WirelessBootstrapException
         assertEquals(WppStatus.PHONE_WIFI_DISABLED, e.status)
         assertFalse("a Wi-Fi problem on the phone isn't the car not being ready", e.whileNegotiating)
+        assertFalse("nor one that waiting solves", e.joinFailed)
         assertNull(phone.ready.poll())
         assertNull("the phone closes the link after a failure", readWppFrame(phoneToHu.input))
     }
@@ -245,6 +318,7 @@ class WirelessBootstrapTest {
         assertEquals(WppStatus.WIFI_NETWORK_UNAVAILABLE, connectionStatus.status.number)
         assertFalse(connectionStatus.hasErrorMessage())
         awaitEnd()
+        assertTrue("the car's network may come up later", (failure as WirelessBootstrapException).joinFailed)
     }
 
     @Test(timeout = 10_000)
@@ -570,6 +644,103 @@ class WirelessBootstrapTest {
         assertEquals(WppMessageId.CONNECTION_STATUS, hu.read().id)
     }
 
+    /** The adapter order, with every ping setting on, to show none of them pings. */
+    private fun adapterOptions() = WirelessBootstrap.Options(
+        messageTimeoutMs = 3_000, keepaliveIntervalMs = 20, frameGapMs = 0, pingIntervalMs = 20,
+        deviceSerial = "serial-1", instanceId = "phone-id-1", deviceName = "Pixel",
+        handshake = WirelessHandshake.ADAPTER,
+    )
+
+    /** Whatever the phone sends next within [ms], or null. Its reader thread takes the frame after that, if any. */
+    private fun nextFrameWithin(ms: Long): WppFrame? {
+        val next = LinkedBlockingQueue<Result<WppFrame>>()
+        thread(name = "hu-reader", isDaemon = true) { next.put(runCatching { hu.read() }) }
+        return next.poll(ms, TimeUnit.MILLISECONDS)?.getOrNull()
+    }
+
+    @Test(timeout = 10_000)
+    fun adapterOrderFollowsTheOfficialPhone() {
+        val phone = Phone { Thread.sleep(200); JoinResult.Joined(localAddress = "192.168.4.2") }
+        val b = start(phone, adapterOptions())
+
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        // read(), not expect(): a ping anywhere in here would fail the test
+        val version = hu.read()
+        assertEquals(WppMessageId.VERSION_RESPONSE, version.id)
+        val response = WifiVersionResponse.parseFrom(version.payload)
+        assertEquals(6, response.major)
+        assertEquals(1, response.minor)
+        assertEquals(WppStatus.SUCCESS, response.status)
+        assertFalse("status only: no serial", response.hasDeviceSerial())
+        assertFalse("status only: no phone_info", response.hasDeviceInfo())
+        assertFalse("status only: no channel type", response.hasSelectedWifiChannelType())
+
+        hu.send(WppMessageId.START_REQUEST, startRequest(ip = "192.168.4.1"))
+        val ack = hu.read()
+        assertEquals("the start request is acknowledged first, got $ack", WppMessageId.START_RESPONSE, ack.id)
+        val start = WifiStartResponse.parseFrom(ack.payload)
+        assertEquals(WppStatus.SUCCESS, start.status.number)
+        assertFalse(start.hasIpAddress())
+        assertEquals(WppMessageId.INFO_REQUEST, hu.read().id)
+
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        // joining takes 200 ms with a 20 ms keepalive setting: still nothing but the status
+        val joined = hu.read()
+        assertEquals("only the connection status once joined, got $joined", WppMessageId.CONNECTION_STATUS, joined.id)
+        assertEquals(WppStatus.SUCCESS, status(joined))
+        assertEquals("192.168.4.1" to 5288, phone.ready.poll(2, TimeUnit.SECONDS))
+        assertEquals(WirelessBootstrap.State.READY, b.state)
+
+        // the head unit's pings are still answered, and the phone sends none of its own
+        hu.send(WppMessageId.PING_REQUEST, WifiPingRequest.newBuilder().setTimestamp(7).build())
+        assertEquals(WppMessageId.PING_RESPONSE, hu.read().id)
+        // last: the reader thread it starts keeps the link's next frame
+        assertNull("the phone sent something unprompted", nextFrameWithin(200))
+    }
+
+    @Test(timeout = 10_000)
+    fun adapterOrderWithUnsolicitedCredentials() {
+        val phone = Phone { JoinResult.Joined() }
+        start(phone, adapterOptions())
+
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        hu.send(WppMessageId.START_REQUEST, startRequest())
+        assertEquals(WppMessageId.START_RESPONSE, hu.read().id)
+        assertEquals("no info request: the credentials came already", WppMessageId.CONNECTION_STATUS, hu.read().id)
+        assertEquals("10.0.0.1" to 5288, phone.ready.poll(2, TimeUnit.SECONDS))
+    }
+
+    @Test(timeout = 10_000)
+    fun adapterOrderReportsAMissingAddressInTheStatus() {
+        start(Phone { JoinResult.Joined() }, adapterOptions())
+
+        hu.send(WppMessageId.START_REQUEST, startRequest(ip = ""))
+        assertEquals(WppMessageId.START_RESPONSE, hu.read().id)
+        assertEquals(WppMessageId.INFO_REQUEST, hu.read().id)
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        // no second start response contradicting the first one
+        val connectionStatus = WifiConnectionStatus.parseFrom(hu.expect(WppMessageId.CONNECTION_STATUS).payload)
+        assertEquals(WppStatus.INVALID_HOST, connectionStatus.status.number)
+        assertFalse("no internal error text for the head unit", connectionStatus.hasErrorMessage())
+        awaitEnd()
+        assertEquals(WppStatus.INVALID_HOST, (failure as WirelessBootstrapException).status)
+    }
+
+    @Test(timeout = 10_000)
+    fun adapterOrderFailureWhileNegotiatingCanBeRetried() {
+        start(Phone { JoinResult.Joined() }, adapterOptions())
+
+        // an adapter that dislikes the answer hangs up before sending its credentials
+        hu.send(WppMessageId.START_REQUEST, startRequest())
+        assertEquals(WppMessageId.START_RESPONSE, hu.read().id)
+        // Read the info request first: hanging up while the phone is still sending it fails that
+        // send instead, which says nothing about this test's case.
+        assertEquals(WppMessageId.INFO_REQUEST, hu.read().id)
+        hu.hangUp()
+        awaitEnd()
+        assertTrue((failure as WirelessBootstrapException).whileNegotiating)
+    }
+
     @Test(timeout = 10_000)
     fun startResponseStatusIsEncoded() {
         // Google's receiver reads a WifiStartResponse without status as a failure
@@ -606,6 +777,26 @@ class WirelessBootstrapTest {
         // the head unit answered our request: no WifiStartResponse from us, only the join result
         assertEquals(WppStatus.SUCCESS, status(hu.read().also { assertEquals(WppMessageId.CONNECTION_STATUS, it.id) }))
         assertEquals("10.0.0.9" to 5288, phone.ready.poll(2, TimeUnit.SECONDS))
+    }
+
+    @Test(timeout = 10_000)
+    fun havalGetsAStartRequestOnTheFirstBluetoothLink() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23") }
+        start(phone, WirelessBootstrap.Options(
+            messageTimeoutMs = 4_000, keepaliveIntervalMs = 0, frameGapMs = 0, pingIntervalMs = 0,
+        ))
+        val version = versionRequest().toBuilder()
+            .setCarInfo(WppCarInfo.newBuilder().setHeadUnitModel("GWMV3.5GWM202401Oversea"))
+            .build()
+
+        hu.send(WppMessageId.VERSION_REQUEST, version)
+        hu.expect(WppMessageId.VERSION_RESPONSE)
+        assertEquals(0, hu.expect(WppMessageId.START_REQUEST).payload.size)
+        hu.send(WppMessageId.START_RESPONSE, startResponse(Status.STATUS_SUCCESS, ip = "10.0.0.1", port = 30515))
+        hu.expect(WppMessageId.INFO_REQUEST)
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        assertEquals(WppStatus.SUCCESS, status(hu.expect(WppMessageId.CONNECTION_STATUS)))
+        assertEquals("10.0.0.1" to 30515, phone.ready.poll(2, TimeUnit.SECONDS))
     }
 
     @Test(timeout = 10_000)
@@ -720,6 +911,18 @@ class WirelessBootstrapTest {
         assertEquals(WppStatus.NO_SUPPORTED_WIFI_CHANNELS, WirelessBootstrap.versionStatus(4, 4, emptyList(), phone))
         assertEquals(WppStatus.SUCCESS, WirelessBootstrap.versionStatus(4, 5, emptyList(), phone))
         assertEquals(WppStatus.NO_SUPPORTED_WIFI_CHANNELS, WirelessBootstrap.versionStatus(1, 7, listOf(5180), phone))
+    }
+
+    @Test
+    fun theSupportedBandsGiveTheirFrequencies() {
+        val noFiveGHz = WirelessBootstrap.bandFrequencies(band24GHz = true, band5GHz = false, band6GHz = false)
+        assertTrue(WirelessBootstrap.channelsUsable(listOf(2437), noFiveGHz))
+        assertFalse(WirelessBootstrap.channelsUsable(listOf(5180, 5745), noFiveGHz))
+        val dualBand = WirelessBootstrap.bandFrequencies(band24GHz = true, band5GHz = true, band6GHz = false)
+        assertTrue(WirelessBootstrap.channelsUsable(listOf(5180), dualBand))
+        assertTrue(WirelessBootstrap.channelsUsable(listOf(5825), dualBand))
+        assertFalse(WirelessBootstrap.channelsUsable(listOf(5955), dualBand))
+        assertTrue(WirelessBootstrap.channelsUsable(listOf(5955), WirelessBootstrap.bandFrequencies(false, false, true)))
     }
 
     @Test

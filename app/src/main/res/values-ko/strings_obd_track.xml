@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The track pages of the Cockpit app: Track, Lap and Dyno (net.prototux.aare.obdapp.track). -->
+<resources>
+    <string name="obd_tab_track">트랙</string>
+    <string name="obd_tab_lap">랩</string>
+    <string name="obd_tab_dyno">다이노</string>
+    <string name="obd_track_warning">서킷이나 폐쇄된 구역에서만 사용하세요. 공공 도로에서는 절대 사용하지 마세요.</string>
+    <string name="obd_g_title">G 포스 (휴대전화)</string>
+    <string name="obd_g_accel">가속 %1$s</string>
+    <string name="obd_g_brake">제동 %1$s</string>
+    <string name="obd_g_lateral">횡방향 %1$s</string>
+    <string name="obd_g_reset">최대값 초기화</string>
+    <string name="obd_g_hint">휴대전화를 거치대에 단단히 고정하세요. 가속하고 제동하면서 어느 쪽이 앞인지 학습해요.</string>
+    <string name="obd_test_0_100">0-100 km/h</string>
+    <string name="obd_test_80_120">80-120 km/h</string>
+    <string name="obd_test_quarter">402 m</string>
+    <string name="obd_test_brake">100-0 km/h</string>
+    <string name="obd_test_off">탭하여 준비</string>
+    <string name="obd_test_stop">준비됨: 차량을 정지하세요</string>
+    <string name="obd_test_below">준비됨: %1$d km/h 미만을 유지하세요</string>
+    <string name="obd_test_above">준비됨: %1$d km/h를 넘기세요</string>
+    <string name="obd_test_ready">준비 완료: 출발하세요</string>
+    <string name="obd_test_ready_brake">준비 완료: 제동하세요</string>
+    <string name="obd_test_running">측정 중…</string>
+    <string name="obd_best">최고 %1$s</string>
+    <string name="obd_lap_arm">랩 타이머 시작</string>
+    <string name="obd_lap_disarm">중지</string>
+    <string name="obd_lap_waiting">준비됨: 움직이기 시작하는 곳이 출발선이 돼요</string>
+    <string name="obd_lap_last">직전</string>
+    <string name="obd_lap_best">최고</string>
+    <string name="obd_lap_delta">차이</string>
+    <string name="obd_lap_count">랩 수</string>
+    <string name="obd_lap_no_gps">차량에서 GPS를 받지 못했어요</string>
+    <string name="obd_dyno_arm">준비</string>
+    <string name="obd_dyno_disarm">종료</string>
+    <string name="obd_dyno_off">준비를 누른 다음 2단 또는 3단에서 낮은 회전수부터 리미터 근처까지 가속 페달을 끝까지 밟으세요.</string>
+    <string name="obd_dyno_armed">준비됨: 풀 스로틀</string>
+    <string name="obd_dyno_peak">%2$.0f rpm에서 %1$.0f hp</string>
+    <string name="obd_dyno_note">가속도와 차량 중량(설정)으로 추정한 휠 출력이에요. 실제 다이노가 아닌 대략적인 참고용이에요.</string>
+    <string name="obd_history_records">최고</string>
+    <string name="obd_history_lap">랩</string>
+    <string name="obd_history_dyno">다이노</string>
+    <string name="obd_set_mass">운전자 포함 중량</string>
+</resources>

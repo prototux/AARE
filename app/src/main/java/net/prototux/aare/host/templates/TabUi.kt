@@ -1,9 +1,9 @@
 package net.prototux.aare.host.templates
 
+import androidx.car.app.model.Action
 import androidx.car.app.model.Tab
 import androidx.car.app.model.TabTemplate
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,8 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import net.prototux.aare.ui.car.carFocusHighlight
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.car.carClickable
 
 /**
  * TabTemplate: app icon and tabs in the header, the active tab's template below. Selecting a tab
@@ -41,13 +41,13 @@ internal fun TabTemplateView(t: TabTemplate) {
     val host = LocalTemplateHost.current
     val d = LocalCarDimens.current
     // reset to the app's choice on every new template object (identity: a refresh may be equal)
-    var active by remember(System.identityHashCode(t)) { mutableStateOf(t.activeTabContentId) }
+    var active by remember(System.identityHashCode(t)) { mutableStateOf(t.activeTabOrNull) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier.fillMaxWidth().height(d.touchTarget + 20.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            t.headerAction?.let {
+            t.headerActionOrNull?.let {
                 ActionView(it, ActionLook.Header)
                 Spacer(Modifier.width(12.dp))
             }
@@ -68,12 +68,13 @@ internal fun TabTemplateView(t: TabTemplate) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // while the app has not answered a tab switch, its old contents would be misleading
-            val contents = t.tabContents
-            if (t.isLoading || active != t.activeTabContentId) {
+            val activeTab = t.activeTabOrNull
+            val contents = t.tabContentsOrNull
+            if (t.isLoading || contents == null || activeTab == null || active != activeTab) {
                 LoadingBox()
             } else {
                 // per-tab state (scroll position...) must not leak from one tab to the next
-                key(t.activeTabContentId) { TemplateContent(contents.template) }
+                key(activeTab) { TemplateContent(contents.template) }
             }
         }
     }
@@ -86,7 +87,7 @@ private fun TabChip(tab: Tab, selected: Boolean, onClick: () -> Unit) {
     val fg = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     Row(
         Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(bg)
-            .carFocusHighlight(MaterialTheme.shapes.extraLarge).clickable(onClick = onClick)
+            .carClickable(MaterialTheme.shapes.extraLarge, onClick = onClick)
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -95,3 +96,15 @@ private fun TabChip(tab: Tab, selected: Boolean, onClick: () -> Unit) {
         CarTextView(tab.title, style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }
+
+/**
+ * The app's active tab, or null: a loading tab template (an app starting cold) has none yet, and
+ * the getter throws then instead of returning null.
+ */
+internal val TabTemplate.activeTabOrNull: String? get() = runCatching { activeTabContentId }.getOrNull()
+
+/** The header's action, or null: a loading template may come without one, and the getter throws then too. */
+internal val TabTemplate.headerActionOrNull: Action? get() = runCatching { headerAction }.getOrNull()
+
+/** The active tab's contents, or null while the template is loading (the getter throws then too). */
+internal val TabTemplate.tabContentsOrNull get() = runCatching { tabContents }.getOrNull()

@@ -1,12 +1,20 @@
 package net.prototux.aare
 
 import android.app.Application
+import android.os.Build
+import net.prototux.aare.devlog.DevLog
 
 class AareApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // First, before anything writes a setting: it tells a new install from an update.
+        Settings(this).settleDefaults()
         DiagLog.init(this)
+        // A recording is for one drive. The session switches it off at its end, but not if the app was
+        // killed in the middle: without this, the next drive would be recorded without anyone asking.
+        Settings(this).run { if (recordCarScreen) { recordCarScreen = false; DiagLog.add("car screen recording: still on from before AARE stopped, switched off") } }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Settings(this).developerMode) DevLog.start(this)
     }
 
     companion object {

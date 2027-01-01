@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Cockpit app on the car screen, for an OBD2 adapter (net.prototux.aare.obdapp, ui/car/obd). -->
+<resources>
+    <string name="obd_app_label">콕핏</string>
+    <string name="obd_tab_dash">대시보드</string>
+    <string name="obd_tab_trip">주행</string>
+    <string name="obd_tab_history">기록</string>
+    <string name="obd_tab_settings">설정</string>
+    <string name="obd_simulated_badge">가상 어댑터</string>
+    <string name="obd_waiting">어댑터를 기다리는 중…</string>
+
+    <string name="obd_gear">기어</string>
+    <string name="obd_oil">오일</string>
+    <string name="obd_fuel_use">연료 소비</string>
+    <string name="obd_pedal">페달</string>
+    <string name="obd_peak">최고 %1$s</string>
+    <string name="obd_unit_kmpl">km/L</string>
+
+    <string name="obd_trip_distance">거리</string>
+    <string name="obd_trip_time">시간</string>
+    <string name="obd_trip_average">평균</string>
+    <string name="obd_trip_now">현재</string>
+    <string name="obd_trip_range">주행 가능 거리</string>
+    <string name="obd_trip_reset">주행 초기화</string>
+    <string name="obd_trip_note">주행은 이번 차량 연결 한 번을 뜻하며, 차량 연결이 끊기거나 초기화하면 기록으로 이동해요. 차량이 알려 주지 않으면 연료 소비는 추정값이에요. 주행 가능 거리 = 남은 연료 × 이번 주행의 평균 (탱크 용량은 설정에서).</string>
+
+    <string name="obd_history_recent">최근</string>
+    <string name="obd_history_empty">아직 없어요. 1km 이상의 주행이 여기에 저장돼요.</string>
+    <string name="obd_history_trip">주행</string>
+    <string name="obd_history_clear">기록 지우기</string>
+    <string name="obd_history_clear_confirm">다시 탭하면 지워요</string>
+
+    <string name="obd_set_engine">보조 게이지</string>
+    <string name="obd_set_engine_auto">자동</string>
+    <string name="obd_set_engine_turbo">터보 (부스트)</string>
+    <string name="obd_set_engine_na">자연 흡기 (부하)</string>
+    <string name="obd_set_rpm_max">회전계 최대값</string>
+    <string name="obd_set_redline">레드존 / 시프트 라이트</string>
+    <string name="obd_set_displacement">배기량</string>
+    <string name="obd_set_tank">연료 탱크</string>
+    <string name="obd_set_fuel">연료</string>
+    <string name="obd_set_fuel_petrol">휘발유</string>
+    <string name="obd_set_fuel_diesel">경유</string>
+    <string name="obd_set_ethanol">에탄올 (센서 없음)</string>
+    <string name="obd_set_gears">학습한 기어: %1$d</string>
+    <string name="obd_set_gears_forget">삭제</string>
+    <string name="obd_coolant_short">냉각수</string>
+    <string name="obd_dash_card">차량</string>
+    <string name="obd_set_card">차량 카드 (대시보드)</string>
+    <string name="obd_set_card_pick">선택</string>
+    <string name="obd_set_card_hint">원하는 순서대로 값을 탭하세요 (최대 %1$d개). 대시보드의 차량 카드에 표시돼요.</string>
+    <string name="obd_done">완료</string>
+    <string name="obd_card_gauge">부스트 / 부하</string>
+    <string name="obd_card_now">현재 연료 소비</string>
+    <string name="obd_track_parked">주차 중에만 사용 가능: 트랙, 랩, 다이노는 서킷이나 폐쇄된 구역용이에요. 동승자 모드를 켜면 해제되며 책임은 본인에게 있어요.</string>
+    <string name="obd_set_page_car">차량</string>
+    <string name="obd_set_page_gauges">게이지</string>
+    <string name="obd_set_note_car">배기량: 공기 유량 센서가 없는 차량의 연료 소비 계산에 사용해요. 에탄올: 차량에 센서가 없을 때 (0은 일반 휘발유, 27은 브라질 휘발유, 100은 에탄올). −나 +를 길게 누르면 더 크게 바뀌어요.</string>
+    <string name="obd_set_note_gauges">자동: 부스트가 감지될 때까지 엔진 부하를 표시하고, 감지되면 터보 게이지를 표시해요. −나 +를 길게 누르면 더 크게 바뀌어요.</string>
+</resources>

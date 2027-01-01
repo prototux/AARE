@@ -5,7 +5,6 @@ import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarText
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,17 +25,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import net.prototux.aare.ui.car.carFocusHighlight
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTouchScale
+import net.prototux.aare.ui.car.carClickable
 
 /** Where an action is drawn; decides its size and default colours. */
 internal enum class ActionLook {
@@ -54,6 +61,9 @@ internal enum class ActionLook {
 
     /** ListTemplate/GridTemplate floating actions. */
     Fab,
+
+    /** An alert's buttons: tonal, as the card already has the colour of [Button]. */
+    Alert,
 }
 
 /** Pan-mode state of the enclosing map template, for Action.PAN buttons. */
@@ -65,7 +75,9 @@ internal val LocalPanControl = compositionLocalOf<PanControl?> { null }
  * Draws one Action and wires it: BACK pops the app's screen, APP_ICON shows the app icon,
  * PAN toggles the map's pan mode, everything else sends its OnClickDelegate (parked-only aware).
  * [fill] lets a titled action share a row's width; [forcePrimary] draws it filled regardless of
- * FLAG_PRIMARY (the route preview's Navigate button).
+ * FLAG_PRIMARY (the route preview's Navigate button). With [countdownMillis] (the row's
+ * [RowCountdown]) the button fills up over that time, then clicks itself. [afterClick] runs after
+ * the action's own click (an alert closes).
  */
 @Composable
 internal fun ActionView(
@@ -74,6 +86,8 @@ internal fun ActionView(
     modifier: Modifier = Modifier,
     fill: Boolean = false,
     forcePrimary: Boolean = false,
+    countdownMillis: Long? = null,
+    afterClick: (() -> Unit)? = null,
 ) {
     val host = LocalTemplateHost.current
     val pan = LocalPanControl.current
@@ -85,8 +99,9 @@ internal fun ActionView(
         return
     }
     if (action.type == Action.TYPE_PAN && pan == null) return // no map here: nothing to pan
-    // On a touchscreen a drag pans the map: the button only stays to leave pan mode.
-    if (action.type == Action.TYPE_PAN && host.touchscreen && pan?.active != true) return
+    // On a touchscreen a drag pans the map: the button only stays to leave pan mode. Not on a car with a
+    // knob (shown from its first turn): many cars don't take touches while moving, and a knob driver needs it.
+    if (action.type == Action.TYPE_PAN && host.touchscreen && !CarFocusVisibility.rotary && pan?.active != true) return
     if (!action.isDrawn()) return
 
     var vector: ImageVector? = null
@@ -128,19 +143,28 @@ internal fun ActionView(
         look == ActionLook.Header && !titled -> Color.Transparent to scheme.onSurface
         look == ActionLook.Fab -> scheme.primaryContainer to scheme.onPrimaryContainer
         look == ActionLook.Button -> scheme.surfaceContainerHighest to scheme.onSurface
+        look == ActionLook.Alert -> scheme.secondaryContainer to scheme.onSecondaryContainer
         look == ActionLook.MapStrip -> scheme.surfaceContainerHigh to scheme.onSurface
         else -> scheme.surfaceContainerHigh to scheme.onSurface
     }
+    val touchScale = LocalCarTouchScale.current
     val height: Dp = when (look) {
-        ActionLook.Header, ActionLook.Strip -> if (titled) 64.dp else d.touchTarget
-        ActionLook.MapStrip -> if (titled) 64.dp else 68.dp
-        ActionLook.Button, ActionLook.Fab -> d.touchTarget
+        ActionLook.Header, ActionLook.Strip -> if (titled) 64.dp * touchScale else d.touchTarget
+        ActionLook.MapStrip -> (if (titled) 64.dp else 68.dp) * touchScale
+        ActionLook.Button, ActionLook.Fab, ActionLook.Alert -> d.touchTarget
     }
     val minWidth = when {
         look == ActionLook.Button && titled -> 160.dp
         else -> height
     }
     val hasIcon = vec != null || icon != null
+    val click = onClick
+    val fire: (() -> Unit)? = if (click != null && afterClick != null) ({ click(); afterClick() }) else click
+    val countdown = if (countdownMillis != null && fire != null && action.isEnabled) {
+        actionCountdown(listOf(action.type, label.plain(), countdownMillis), countdownMillis, fire)
+    } else {
+        null
+    }
     val iconSize = if (titled) 30.dp else d.iconSize
     ActionSurface(
         bg = bg,
@@ -148,9 +172,11 @@ internal fun ActionView(
         minWidth = minWidth,
         elevated = look == ActionLook.MapStrip || look == ActionLook.Fab,
         enabled = action.isEnabled,
-        onClick = onClick,
+        onClick = fire,
         modifier = modifier,
-        horizontalPadding = if (titled) (if (look == ActionLook.Button) 28.dp else 20.dp) else 0.dp,
+        horizontalPadding = if (titled) (if (look == ActionLook.Button || look == ActionLook.Alert) 28.dp else 20.dp) else 0.dp,
+        countdown = countdown,
+        countdownColor = fg.copy(alpha = 0.24f),
     ) {
         if (vec != null) {
             Icon(vec, label.plain().ifEmpty { null }, tint = fg, modifier = Modifier.size(iconSize))
@@ -179,6 +205,8 @@ private fun ActionSurface(
     onClick: (() -> Unit)?,
     modifier: Modifier,
     horizontalPadding: Dp,
+    countdown: (() -> Float)? = null,
+    countdownColor: Color = Color.Unspecified,
     content: @Composable RowScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(percent = 50)
@@ -189,7 +217,8 @@ private fun ActionSurface(
             .widthIn(min = minWidth)
             .clip(shape)
             .background(bg)
-            .then(if (onClick != null && enabled) Modifier.carFocusHighlight(shape).clickable(onClick = onClick) else Modifier)
+            .then(if (countdown != null) Modifier.drawBehind { drawCountdown(countdown(), countdownColor) } else Modifier)
+            .carClickable(shape, enabled = enabled, onClick = onClick)
             .alpha(if (enabled) 1f else 0.38f)
             .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -197,6 +226,23 @@ private fun ActionSurface(
         content = content,
     )
 }
+
+/** The part of a countdown done so far, filling the button from its start edge. */
+private fun DrawScope.drawCountdown(progress: Float, color: Color) {
+    val w = size.width * progress.coerceIn(0f, 1f)
+    val x = if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f
+    drawRect(color, topLeft = Offset(x, 0f), size = Size(w, size.height))
+}
+
+/** The countdown of a row of [actions] for the current app ([rowCountdown]). */
+@Composable
+internal fun rememberRowCountdown(actions: List<Action>): RowCountdown? {
+    val timed = LocalTemplateHost.current.timedActionParams
+    return remember(actions, timed) { rowCountdown(actions, timed) }
+}
+
+/** The countdown of the [index]th action of the row, if it's the one counting down. */
+internal fun RowCountdown?.millisFor(index: Int): Long? = this?.takeIf { it.index == index }?.millis
 
 /** An ActionStrip as a row (top end of a screen) or a column (map controls). */
 @Composable
@@ -226,9 +272,10 @@ internal fun FloatingActions(actions: List<Action>, modifier: Modifier = Modifie
 @Composable
 internal fun ActionButtons(actions: List<Action>, modifier: Modifier = Modifier, fill: Boolean = false) {
     if (actions.isEmpty()) return
+    val countdown = rememberRowCountdown(actions)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        actions.forEach { a ->
-            ActionView(a, ActionLook.Button, if (fill) Modifier.weight(1f) else Modifier, fill = fill)
+        actions.forEachIndexed { i, a ->
+            ActionView(a, ActionLook.Button, if (fill) Modifier.weight(1f) else Modifier, fill = fill, countdownMillis = countdown.millisFor(i))
         }
     }
 }
@@ -245,4 +292,5 @@ private fun Action.isDrawn(): Boolean = when (type) {
 }
 
 /** Space to leave under scrolling content so floating actions never hide the last row. */
-internal fun fabClearance(actions: List<Action>): Dp = if (actions.none { it.isDrawn() }) 0.dp else 76.dp + 32.dp
+@Composable
+internal fun fabClearance(actions: List<Action>): Dp = if (actions.none { it.isDrawn() }) 0.dp else 76.dp * LocalCarTouchScale.current + 32.dp

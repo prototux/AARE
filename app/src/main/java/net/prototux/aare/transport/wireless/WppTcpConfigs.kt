@@ -14,7 +14,8 @@ import org.json.JSONObject
  * docs/decisions.md). [version]: the head unit's WPP version when it told us.
  */
 internal class WppTcpConfig(val endpoint: WppEndpoint, val credentials: WifiCredentials, val version: WppVersion) {
-    override fun toString() = "WPP $version ${endpoint.ip}:${endpoint.port} $credentials"
+    /** For the log: nothing that says whose car it is. */
+    override fun toString() = "WPP $version ${endpoint.ip}:${endpoint.port}"
 }
 
 /**
@@ -91,7 +92,8 @@ internal class WppTcpConfigs(context: Context) {
     /** Forgets every configuration and every remembered failure. */
     fun forgetAll() = prefs.edit(commit = true) { clear() }
 
-    private fun forget(address: String) = prefs.edit(commit = true) { remove(address) }
+    /** Forgets the head unit at [address]: its configuration, Wi-Fi password included, and its failures. */
+    fun forget(address: String) = address.uppercase().let { prefs.edit(commit = true) { remove(it); remove(FAILURES + it) } }
 
     private fun strike(address: String, failures: Failures): Boolean {
         val off = !tcpAllowed(failures, failures.version)

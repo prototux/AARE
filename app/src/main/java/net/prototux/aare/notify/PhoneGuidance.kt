@@ -37,7 +37,7 @@ import java.io.FileNotFoundException
 import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
 import net.prototux.aare.media.ArtLoader
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import net.prototux.aare.privileged.HiddenApi
 
 /**
  * Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…), which can't be
@@ -231,7 +231,7 @@ private object LegacyLayoutLinks {
     // HiddenApiBypass keeps one set of prefixes and re-applies all of them, so the car audio's own
     // exemptions don't undo this one (and the probe below would catch it if they did).
     private val unrestricted by lazy {
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.P || HiddenApiBypass.addHiddenApiExemptions("Landroid/widget/RemoteViews")
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.P || HiddenApi.exempt("Landroid/widget/RemoteViews")
     }
     @Volatile private var failureLogged = false
 

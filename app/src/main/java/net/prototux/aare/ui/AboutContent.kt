@@ -23,33 +23,55 @@ data class ThanksGroup(val titleRes: Int, val handles: List<String>)
 object AboutThanks {
     val GROUPS = listOf(
         ThanksGroup(
-            R.string.about_thanks_security_review,
-            listOf("dustfeather"),
+            R.string.about_thanks_mvp,
+            listOf("dustfeather", "HyperCriSiS", "JVKeller"),
         ),
         ThanksGroup(
             R.string.about_thanks_code_and_docs,
             listOf(
-                "s-ratashnyuk", "JVKeller", "jameswynn", "pafolol", "jooray", "KrishnaX12",
+                "s-ratashnyuk", "jameswynn", "pafolol", "jooray", "KrishnaX12",
                 "freezed23", "MattMaaaan", "l0rdg3x", "akanshu-sapra", "filipeniquini",
+                "jhahvhi", "PCCV", "Charlie284", "nightlys", "Pirrotto",
+                "FedericoGritti", "poodle64", "jdarowski", "Mister-Link",
             ),
         ),
         ThanksGroup(
             R.string.about_thanks_head_unit_reports,
             listOf(
-                "Shane11r", "dani203", "pgwipeout", "tylertneal", "rutgerputter", "ranjowd",
-                "remyzerems", "breversa", "alkralor", "xaoc7", "matthias-hoste", "paulhiggs",
-                "F4FXL", "sheshuv", "NorwegianGoat", "rogerngks", "notsobadd", "Rikardogonc",
-                "opalek84", "l0rdg3x", "spasticmonkey55-glitch", "gitzone83", "djshag01",
-                "mirchisait", "filipeniquini", "MattMaaaan", "cfercl",
+                "5A52", "6600024d", "a-tse", "AlexDalas", "AlexeyBugrov",
+                "alkralor", "alv982", "amrafa", "arjan-s", "balkie31",
+                "bbkmanu", "bosi72", "breversa", "c1fr1", "cadecomposer",
+                "Captainyamez", "carelinus", "cfercl", "cinaeco", "dani203",
+                "dazhbog", "djshag01", "don2ccc", "essys", "F4FXL",
+                "fazlee712", "filipeniquini", "frasty", "gbakeman", "gguzzina",
+                "Gh61", "gitzone83", "gogoSpace", "gralco", "Guarmanda",
+                "hisemam-beep", "imjustanotherdude", "innersh4rK", "jackburton79", "JackWeebguy",
+                "Jojo09092007", "JVKeller", "KiralyCraft", "koanya", "kusznier",
+                "l0rdg3x", "Lenrock67", "linuxdoggo", "LittleWorm101", "MadMick69",
+                "manugerahgunawan", "masterjuggler", "matthias-hoste", "MattMaaaan", "Mcheimech",
+                "megadrive", "merdely", "mirchisait", "Murilesco", "NitpickyPrick",
+                "NorwegianGoat", "notsobadd", "opalek84", "paulhiggs", "PCCV",
+                "pgwipeout", "Pouch11", "PuffinDro", "QuirtTheDirt", "ranjowd",
+                "Raunholt", "realdcre", "Reikaze", "remyzerems", "rgvxsthi",
+                "Rikardogonc", "RogerAlbrecht", "rogerngks", "rtdtwo", "RuneFFF",
+                "rutgerputter", "Shane11r", "sheshuv", "sneak0929", "SoldierDragon",
+                "spasticmonkey55-glitch", "spawnedc", "Stuart2423", "taage", "ThomasHawaii",
+                "tid41a", "toas-koas", "Tux2609", "tylertneal", "uberhalit",
+                "urgali", "WamuuWasAwaken", "wancyber", "wisemonkey", "xaoc7",
+                "xseadgdc", "Zeit08", "Zepmann", "zx-noregrets-xz",
             ),
         ),
         ThanksGroup(
             R.string.about_thanks_reports,
-            listOf("sadorowo", "henkv1", "kveld9", "Ronsone", "pollio2008", "Delgrey"),
+            listOf(
+                "sadorowo", "henkv1", "kveld9", "Ronsone", "pollio2008",
+                "Delgrey", "Pirrotto", "burtshulman", "Josvanhout", "5kat3R",
+                "wisemonkey", "masterjuggler", "kevdpow", "Lareddz",
+            ),
         ),
         ThanksGroup(
             R.string.about_thanks_tips,
-            listOf("teccheck", "JVKeller"),
+            listOf("teccheck"),
         ),
     )
 }

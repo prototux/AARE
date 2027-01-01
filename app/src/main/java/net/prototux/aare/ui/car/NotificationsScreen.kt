@@ -1,9 +1,15 @@
 package net.prototux.aare.ui.car
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,24 +36,30 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import net.prototux.aare.R
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /** The notification centre: the latest messages, newest first, with their actions. */
 @Composable
 internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
     LaunchedEffect(Unit) { ui.unseen = 0 }
     val driving = ui.drivingRestricted
+    // After Clear all, the list can be brought back for a few seconds instead of asking first.
+    var undo by remember { mutableStateOf(false) }
+    LaunchedEffect(undo) { if (undo) { delay(UNDO_MS); undo = false; ui.discardCleared() } }
+    DisposableEffect(Unit) { onDispose { ui.discardCleared() } }
+    val restore = { ui.restoreHistory(); undo = false }
     if (ui.history.isEmpty()) {
-        Placeholder(stringResource(R.string.notif_empty), loading = false, icon = Icons.Rounded.Notifications,
-            modifier = modifier.background(MaterialTheme.colorScheme.background))
+        Box(modifier.background(MaterialTheme.colorScheme.background)) {
+            Placeholder(stringResource(R.string.notif_empty), loading = false, icon = Icons.Rounded.Notifications)
+            if (undo) UndoButton(restore, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+        }
         return
     }
     LazyColumn(
@@ -56,11 +70,13 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.notif_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                Pill(stringResource(R.string.notif_clear_all), selected = false, onClick = { ui.history.clear() })
+                if (undo) UndoButton(restore)
+                else Pill(stringResource(R.string.notif_clear_all), selected = false, onClick = { ui.clearHistory(); undo = true })
             }
         }
         items(ui.history, key = { it.key }) { n ->
-            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
+                .carClickable(MaterialTheme.shapes.medium, onClick = n.open).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val icon = n.icon
                     if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(44.dp).clip(CircleShape))
@@ -86,16 +102,31 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
     }
 }
 
+/** How long Clear all can be undone. */
+private const val UNDO_MS = 5_000L
+
+/** Brings back what Clear all removed: a full touch target, since it is only there for a moment. */
+@Composable
+private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = MaterialTheme.shapes.large
+    Row(
+        modifier.height(LocalCarDimens.current.touchTarget).clip(shape).background(MaterialTheme.colorScheme.primaryContainer)
+            .carClickable(shape, onClick = onClick).padding(horizontal = 28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.notif_undo), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+}
+
 /** The bell next to the clock, with the number of unseen notifications. */
 @Composable
 internal fun NotificationBell(ui: CarUiState, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-        if (ui.unseen > 0) {
-            Box(Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error),
-                contentAlignment = Alignment.Center) {
-                Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}", color = Color.White, fontSize = 10.sp)
-            }
+    Box(Modifier.size(40.dp).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
+        // The badge inside the bell's circle, not on its edge, where the circle cut it off.
+        BadgedBox(badge = {
+            if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
+        }) {
+            Icon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
         }
     }
 }

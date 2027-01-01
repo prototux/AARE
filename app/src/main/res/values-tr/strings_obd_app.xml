@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Cockpit app on the car screen, for an OBD2 adapter (net.prototux.aare.obdapp, ui/car/obd). -->
+<resources>
+    <string name="obd_app_label">Cockpit</string>
+    <string name="obd_tab_dash">Pano</string>
+    <string name="obd_tab_trip">Yolculuk</string>
+    <string name="obd_tab_history">Geçmiş</string>
+    <string name="obd_tab_settings">Ayarlar</string>
+    <string name="obd_simulated_badge">Sahte adaptör</string>
+    <string name="obd_waiting">Adaptör bekleniyor…</string>
+
+    <string name="obd_gear">Vites</string>
+    <string name="obd_oil">Yağ</string>
+    <string name="obd_fuel_use">Yakıt tüketimi</string>
+    <string name="obd_pedal">Pedal</string>
+    <string name="obd_peak">tepe %1$s</string>
+    <string name="obd_unit_kmpl">km/L</string>
+
+    <string name="obd_trip_distance">Mesafe</string>
+    <string name="obd_trip_time">Süre</string>
+    <string name="obd_trip_average">Ortalama</string>
+    <string name="obd_trip_now">Şimdi</string>
+    <string name="obd_trip_range">Menzil</string>
+    <string name="obd_trip_reset">Yolculuğu sıfırla</string>
+    <string name="obd_trip_note">Yolculuk, araca bu bağlantıdır; araç bağlantısı kesildiğinde veya Sıfırla\'da Geçmiş\'e gider. Araç bildirmedikçe yakıt tüketimi bir tahmindir. Menzil = kalan yakıt × yolculuğun ortalaması (depo boyutu Ayarlar\'da).</string>
+
+    <string name="obd_history_recent">Son</string>
+    <string name="obd_history_empty">Henüz yok. 1 km ve üzeri yolculuklar burada saklanır.</string>
+    <string name="obd_history_trip">Yolculuk</string>
+    <string name="obd_history_clear">Geçmişi temizle</string>
+    <string name="obd_history_clear_confirm">Temizlemek için tekrar dokunun</string>
+
+    <string name="obd_set_engine">İkinci gösterge</string>
+    <string name="obd_set_engine_auto">Otomatik</string>
+    <string name="obd_set_engine_turbo">Turbo (basınç)</string>
+    <string name="obd_set_engine_na">Atmosferik (yük)</string>
+    <string name="obd_set_rpm_max">Devir saati sınırı</string>
+    <string name="obd_set_redline">Kırmızı çizgi / vites ışığı</string>
+    <string name="obd_set_displacement">Motor hacmi</string>
+    <string name="obd_set_tank">Depo</string>
+    <string name="obd_set_fuel">Yakıt</string>
+    <string name="obd_set_fuel_petrol">Benzin</string>
+    <string name="obd_set_fuel_diesel">Dizel</string>
+    <string name="obd_set_ethanol">Etanol (sensör yok)</string>
+    <string name="obd_set_gears">Öğrenilen vites: %1$d</string>
+    <string name="obd_set_gears_forget">Unut</string>
+    <string name="obd_coolant_short">Su</string>
+    <string name="obd_dash_card">Araç</string>
+    <string name="obd_set_card">Araç kartı (pano)</string>
+    <string name="obd_set_card_pick">Seç</string>
+    <string name="obd_set_card_hint">Değerlere istediğiniz sırayla dokunun, en fazla %1$d. Panodaki Araç kartında gösterilirler.</string>
+    <string name="obd_done">Bitti</string>
+    <string name="obd_card_gauge">Turbo basıncı / yük</string>
+    <string name="obd_card_now">Anlık yakıt tüketimi</string>
+    <string name="obd_track_parked">Yalnızca park halinde: Pist, Tur ve Dyno bir pist veya kapalı alan içindir. Yolcu modu bunu kaldırır, sorumluluk size aittir.</string>
+    <string name="obd_set_page_car">Araç</string>
+    <string name="obd_set_page_gauges">Göstergeler</string>
+    <string name="obd_set_note_car">Motor hacmi: hava akış sensörü olmayan araçlarda yakıt tüketimi için. Etanol: araçta sensör yoksa (0 saf benzin, 27 Brezilya benzini, 100 etanol). Daha büyük adımlar için − veya + tuşuna basılı tutun.</string>
+    <string name="obd_set_note_gauges">Otomatik: turbo basıncını görene kadar motor yükü, sonra turbo göstergesi. Daha büyük adımlar için − veya + tuşuna basılı tutun.</string>
+</resources>
