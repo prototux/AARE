@@ -749,7 +749,7 @@ internal fun Dashboard(
                             }
                             // A calendar kept on screen with nothing today: the coming week's first event, else "No events".
                             else if (leaf.cardId == DashCard.CALENDAR.id && state.laterEvents.isNotEmpty())
-                                Card(Modifier.fillMaxSize()) { CalendarAgendaCard(state.laterEvents, actions::navigateTo, Modifier.fillMaxSize()) }
+                                Card(Modifier.fillMaxSize()) { CalendarAgendaCard(state.laterEvents, actions::navigateTo, actions::dismissEvent, Modifier.fillMaxSize()) }
                             else EmptyCard(leaf.cardId, Modifier.fillMaxSize())
                         }
                         if (editor != null) EditorVeil(editor, leaf, i, card, geometry)
@@ -804,7 +804,9 @@ private fun DashSlot(
             }
         }
         DashCard.MEDIA -> MediaCard(state, actions, compact = compact, modifier = modifier)
-        DashCard.CALENDAR -> state.nextEvents.takeIf { it.isNotEmpty() }?.let { events -> Card(modifier) { CalendarAgendaCard(events, actions::navigateTo, Modifier.fillMaxSize()) } }
+        DashCard.CALENDAR -> state.nextEvents.takeIf { it.isNotEmpty() }?.let { events ->
+            Card(modifier) { CalendarAgendaCard(events, actions::navigateTo, actions::dismissEvent, Modifier.fillMaxSize()) }
+        }
         DashCard.NOTIFICATION -> state.history.firstOrNull()?.let { latest ->
             Card(modifier, onClick = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }) {
                 LatestNotification(latest, state.drivingRestricted)

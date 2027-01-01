@@ -57,6 +57,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
 import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.DashboardInfo
+import net.prototux.aare.car.NextEvent
 import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.home.HomeAction
@@ -799,6 +800,21 @@ class CarRuntime(
         }
     }
 
+    /** Event occurrence keys dismissed in this session: prevents an in-flight refresh from restoring one. Main thread. */
+    private val dismissedEventKeys = HashSet<String>()
+
+    /** The next calendar events, without the dismissed ones. While no layout shows them, the last ones stay. Main thread. */
+    private suspend fun refreshCalendar() {
+        suspend fun load(limit: Int, weekAhead: Boolean = false) =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, limit, weekAhead) }
+                .filterNot { it.key.isNotEmpty() && it.key in dismissedEventKeys }
+        if (calendarWanted()) ui.nextEvents = load(settings.calendarAgendaCount)
+        // Nothing in the next 12 hours: a week ahead, for a card kept on screen when empty. An
+        // agenda (more than one event) already looks a week ahead.
+        if (ui.dashboardUses(DashCard.CALENDAR))
+            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1) emptyList() else load(1, weekAhead = true)
+    }
+
     /** The weather (every 30 minutes) and the next calendar event (every 5), for the rail and the dashboard. */
     private suspend fun watchDashboardInfo() {
         var lastWeather = 0L
@@ -813,14 +829,7 @@ class CarRuntime(
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.weather(where) }?.let { ui.weather = it; lastWeather = now }
                 }
             }
-            // The same for the calendar: the last events stay while no layout shows them.
-            if (calendarWanted())
-                ui.nextEvents = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) }
-            // Nothing in the next 12 hours: a week ahead, for a card kept on screen when empty. An
-            // agenda (more than one event) already looks a week ahead.
-            if (ui.dashboardUses(DashCard.CALENDAR))
-                ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1) emptyList()
-                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, 1, weekAhead = true) }
+            refreshCalendar()
             // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
             val uses = { weatherWanted() to calendarWanted() }
             val before = uses()
@@ -1106,6 +1115,15 @@ class CarRuntime(
         override fun endCall() = Calls.end(context)
         override fun navigateTo(place: String) {
             if (!this@CarRuntime.navigateTo(place)) noticeNoNavigation()
+        }
+        override fun dismissEvent(event: NextEvent) {
+            if (event.key.isNotEmpty()) dismissedEventKeys += event.key
+            ui.nextEvents = ui.nextEvents.filterNot { (it.key.isNotEmpty() && it.key == event.key) || it == event }
+            ui.laterEvents = ui.laterEvents.filterNot { (it.key.isNotEmpty() && it.key == event.key) || it == event }
+            scope.launch {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.dismiss(context, event) }
+                if (!stopped) refreshCalendar()
+            }
         }
         override fun saveDashLayouts(json: String) {
             ui.dashLayouts = DashLayoutStore.fromJson(json)
