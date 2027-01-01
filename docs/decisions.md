@@ -2718,3 +2718,17 @@ the app and are handed over as plain answers (`AapRules`).
   empty gauges and stand-in battery levels in `CarData`) is done once, in the app, for every protocol.
 - Key codes are Android's. `CarKeyCodes` has those only cars have.
 - Nothing changes for the cars that work: the same messages go out, in the same order.
+
+## CarPlay as a second protocol (`:carplay`, experimental)
+
+The module `:carplay` is the phone's side of CarPlay, for cars that have nothing else. The app doesn't use it yet. It is
+written from scratch, plain Kotlin without Android, and tested against a made-up car (`FakeCar.kt`); no real car has seen it.
+
+- **The accessory link** (`accessory/`) is what a car and the phone say over Bluetooth until the car's Wi-Fi is known. Cars
+  send their half in different orders, twice, or minutes late, so a message is taken whenever it comes and only what the
+  phone asks has an order. The state machines get bytes and the time handed to them; one small class has the threads.
+- **The car's signature isn't checked** there. It tells the car's maker that the car may be used with a phone, and tells the
+  phone nothing about who it talks to. The pairing on the car's Wi-Fi does, and a key the car names over Bluetooth ties the
+  two together.
+- **Nothing personal is logged**: of a network its kind of security, of a property list the kinds of its values.
+- **Input devices** (`input/`) are read by their own description, never by name or by the length of a report.
