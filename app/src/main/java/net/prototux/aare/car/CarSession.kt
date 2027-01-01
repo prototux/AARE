@@ -81,7 +81,9 @@ import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
+import net.prototux.aare.ui.car.homeOrApps
 import net.prototux.aare.ui.car.homePressed
+import net.prototux.aare.ui.car.toggleLayoutPicker
 import net.prototux.aare.ui.car.switchToNextDashLayout
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.audio.AudioChannelSink
@@ -180,6 +182,8 @@ class CarSession(
     private var callToCar: CallToCar? = null
     /** The Bluetooth address the car announced on its Bluetooth channel, to tell its hands-free device from another. */
     @Volatile private var carBtAddress: String? = null
+    /** Turns the phone's Bluetooth on for the drive (Settings.bluetoothOnInCar, main thread); null when off. */
+    private var bluetoothPower: PhoneBluetoothPower? = null
     private val audio = ArrayList<AudioChannel>()
 
     /**
@@ -203,6 +207,8 @@ class CarSession(
     @Volatile private var videoCodec: VideoCodecKind = VideoCodecKind.H264
     private val audioOuts = java.util.concurrent.ConcurrentHashMap<AudioStreamType, CarAudioOut>()
     private val micRouter = MicRouter({ mic }, { active ->
+        // Turned off while listening, the chime that ends it still plays.
+        if (settings.listenChime || !active) net.prototux.aare.tts.ListenTones.play(start = active)
         if (aap.state == AapSession.State.RUNNING) aap.voiceSession(active)
         // Only with Settings.pauseForCarMic; read each time, so closing always clears it.
         main.post { if (!closed) { carMicOpen = active && settings.pauseForCarMic; onMicStateChanged() } }
@@ -448,6 +454,7 @@ class CarSession(
                         }
                         override fun onAuthenticationData(authData: String) { btPairing?.onAuthenticationData(authData) }
                     }).also { bluetooth = it; btPairing = BluetoothPairing(context, it, main).apply { start() } }
+                    main.post { if (!closed && settings.bluetoothOnInCar) bluetoothPower = PhoneBluetoothPower(context, settings) { announceAgain() }.also { it.start() } }
                 }
             }
         }
@@ -953,7 +960,8 @@ class CarSession(
         val inputCh = touchSize
         val native = offeredVideo.map(::visibleSize).maxByOrNull { it.first.toLong() * it.second }
         touch = TouchMapper(inputCh?.first ?: 0, inputCh?.second ?: 0, layout,
-            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight, calibration = touchCalibration)
+            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight, calibration = touchCalibration,
+            onVisibleArea = vehicleOverride?.touchOnVisibleArea == true)
         // The calibration tool works on the frame with the car's own area (a run in progress ends).
         videoConfig?.let { c -> calibration.onProjection(CalibrationController.Projection(layout.width, layout.height, carLayoutOf(c, layout.width, layout.height), touchCalibration)) }
     }
@@ -1187,7 +1195,7 @@ class CarSession(
         override fun postDelayed(task: Runnable, delayMs: Long) { main.postDelayed(task, delayMs) }
         override fun cancel(task: Runnable) = main.removeCallbacks(task)
         override fun uptimeMillis() = SystemClock.uptimeMillis()
-    }, carLongPressOnly = setOf(KeyEvent.KEYCODE_HOME), emit = ::onKey)
+    }, carLongPressOnly = setOf(KeyEvent.KEYCODE_HOME), timed = { resolveCarKeyAction(carKeyHoldMap, it) != null }, emit = ::onKey)
 
     private val inputListener = object : InputChannel.Listener {
         override fun onTouchPadUpdate(pad: TouchPad) = onTouchpadUpdate(pad)
@@ -1301,15 +1309,17 @@ class CarSession(
     private val homeKey = LongPressKey(onPress = { runtime.ui.homePressed(runtime.actions) }, onLongPress = ::exitToCar)
 
     /**
-     * `Settings.carKeyMap` and the codes of `Settings.carKeysSeen`, kept here: [onKey] runs on
+     * `Settings.carKeyMap`, `carKeyHoldMap` and the codes of `Settings.carKeysSeen`, kept here: [onKey] runs on
      * every press and every release, and decoding both string sets each time is waste. Refreshed
      * when the "Car buttons" chooser changes them (main thread only).
      */
     private var carKeyMap: Map<Int, String> = settings.carKeyMap
+    private var carKeyHoldMap: Map<Int, String> = settings.carKeyHoldMap
     private var carKeysSeen: Set<Int> = settings.carKeysSeen.keys
     private val carKeyPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             "car_key_map" -> main.post { carKeyMap = settings.carKeyMap }
+            "car_key_hold_map" -> main.post { carKeyHoldMap = settings.carKeyHoldMap }
             "car_keys_seen" -> main.post { carKeysSeen = settings.carKeysSeen.keys }
             // A knob picked or forgotten while projecting: connect to the new one now, not next session.
             "ble_knob_address" -> main.post {
@@ -1319,6 +1329,13 @@ class CarSession(
             }
         }
     }
+
+    /** The buttons with an action for holding them: their press waits until it's known which it is. */
+    private val keyHolds = KeyHolds(
+        place = { runtime.ui.screen to (runtime.ui.call?.ringing == true) },
+        pass = ::actOnKey,
+        onHold = ::performCarKeyAction,
+    )
 
     private fun onKey(key: CarKey) {
         val code = key.code
@@ -1341,7 +1358,16 @@ class CarSession(
         // button on some cars only on a long press, or not during projection). Not the rotary
         // knob's steps or the touchpad's moves, which come by the dozen.
         if (!down && logsCarKey(code)) DiagLog.add("car key ${KeyEvent.keyCodeToString(code)}${if (longPress) ", held" else ""}")
-        // A user remap wins over the key's normal behaviour below (never over the guard above:
+        if (keyHolds.onKey(key, resolveCarKeyAction(carKeyHoldMap, code))) return
+        actOnKey(key)
+    }
+
+    /** What a key does when pressed: the user's remap, the screen's own use of it, or AARE's default. */
+    private fun actOnKey(key: CarKey) {
+        val code = key.code
+        val down = key.down
+        val longPress = key.longPress
+        // A user remap wins over the key's normal behaviour below (never over the guard in onKey:
         // that's about not acting before there's a screen at all, remapped or not).
         resolveCarKeyAction(carKeyMap, code)?.let { action ->
             if (!down) performCarKeyAction(action)
@@ -1409,6 +1435,7 @@ class CarSession(
         if (videoKey != null && videoTakes(videoKey, down = false)) return
         when (action) {
             CarKeyAction.HOME -> runtime.actions.goHome()
+            CarKeyAction.HOME_APPS -> runtime.ui.homeOrApps(runtime.actions)
             CarKeyAction.BACK -> back()
             CarKeyAction.ASSISTANT -> runtime.assistant()
             CarKeyAction.PLAY_PAUSE -> media.playPause()
@@ -1418,6 +1445,8 @@ class CarSession(
             CarKeyAction.OPEN_MEDIA -> runtime.ui.app(runtime.ui.activeMediaAppId)?.let(runtime.actions::openApp)
             CarKeyAction.OPEN_PHONE -> runtime.ui.app(CarRuntime.PHONE_ID)?.let(runtime.actions::openApp)
             CarKeyAction.NEXT_LAYOUT -> runtime.ui.switchToNextDashLayout(runtime.actions)
+            CarKeyAction.LAYOUT_PICKER -> runtime.ui.toggleLayoutPicker(runtime.actions)
+            CarKeyAction.EXIT_TO_CAR -> exitToCar()
             CarKeyAction.NOTHING -> Unit
         }
     }
@@ -2154,6 +2183,7 @@ class CarSession(
         btPairing?.stop(); btPairing = null
         callSpeaker?.stop(); callSpeaker = null
         callToCar?.stop(); callToCar = null
+        bluetoothPower?.stop(); bluetoothPower = null
         locationFeed.close()
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
         drivingMode.stop()
@@ -2174,6 +2204,7 @@ class CarSession(
             runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(wakeWordModeListener) }
         }
         micRouter.shutdown()
+        net.prototux.aare.tts.ListenTones.reset()
         // The captures closed with the session (above): the loop back's volume is as it was,
         // unless a newer session's captures hold it at full volume.
         if (FullVolumeMarker.release(owner = this)) settings.carAudioFullVolumeLeft = false
@@ -2208,6 +2239,14 @@ class CarSession(
                 context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.address else null
         }.getOrNull()
         return listOf(set, fromSecure, fromAdapter).firstOrNull(::isValidBtMac)
+    }
+
+    /**
+     * Bluetooth came on during the session (it was off when the car connected, or was switched off
+     * and on again): the car's hands-free link is down, so ask the car again to connect.
+     */
+    private fun announceAgain() {
+        if (!closed && bluetooth?.announceAgain() == true) DiagLog.add("car bluetooth: announcing the phone again, Bluetooth is on")
     }
 
     private fun isValidBtMac(s: String?): Boolean =

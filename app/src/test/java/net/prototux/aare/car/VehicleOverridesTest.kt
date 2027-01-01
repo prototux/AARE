@@ -376,6 +376,13 @@ class VehicleOverridesTest {
         assertEquals(false, VehicleOverride().over(rule).limitFrameRate)
     }
 
+    @Test fun touchOnVisibleAreaOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{"touchOnVisibleArea":true}}]}""").single().override
+        assertEquals(true, rule.touchOnVisibleArea)
+        assertEquals(true, VehicleOverride().over(rule).touchOnVisibleArea)
+        assertEquals(null, VehicleOverride().touchOnVisibleArea)
+    }
+
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {
         val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{"videoHeadersOnce":true}}]}""").single().override
         assertEquals(true, rule.videoHeadersOnce)

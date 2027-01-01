@@ -14,9 +14,10 @@ import kotlin.system.exitProcess
 
 /**
  * Runs in a process Shizuku starts with adb (shell) rights, which may answer a Bluetooth pairing
- * (setPairingConfirmation needs BLUETOOTH_PRIVILEGED, which apps can't hold). Used by
- * [BluetoothAutoPair] for the connected car only; every failure is returned, not thrown, and the
- * app then leaves the pairing to Android's dialog.
+ * (setPairingConfirmation needs BLUETOOTH_PRIVILEGED, which apps can't hold) and turn Bluetooth on
+ * and off without asking. Used by [BluetoothAutoPair] for the connected car only, and by
+ * [PhoneBluetoothPower] at a drive's start and end; every failure is returned, not thrown, and the
+ * app then leaves it to Android's own dialog.
  */
 class ShellBluetoothService : IShellBluetooth.Stub {
     /** The only uid served ([HelperCaller]). */
@@ -44,6 +45,11 @@ class ShellBluetoothService : IShellBluetooth.Stub {
     override fun setPin(address: String, pin: String): String? = withDevice(address) { device ->
         if (device.setPin(pin.toByteArray(Charsets.UTF_8))) null else "Bluetooth refused the PIN"
     }
+
+    // Fixed commands, no input from the app.
+    override fun enableBluetooth(): String? = PhoneBluetoothPower.runAsShell(on = true)
+
+    override fun disableBluetooth(): String? = PhoneBluetoothPower.runAsShell(on = false)
 
     override fun destroy() {
         exitProcess(0)
