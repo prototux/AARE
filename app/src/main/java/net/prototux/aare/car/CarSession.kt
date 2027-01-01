@@ -412,7 +412,11 @@ class CarSession(
                 s.hasBluetoothService() -> {
                     val carAddress = s.bluetoothService.carAddress.trim().uppercase()
                     carBtAddress = carAddress.takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
-                    channels += BluetoothChannel(s, phoneBtAddress(), object : BluetoothChannel.Listener {
+                    val phoneAddress = phoneBtAddress()
+                    // Then the channel announces nothing (BluetoothChannel.onOpened), and some cars keep a black screen.
+                    if (phoneAddress == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
+                        "If the car's screen stays black or calls don't reach it, type the address in AARE's settings: Connection, \"Phone Bluetooth address\"")
+                    channels += BluetoothChannel(s, phoneAddress, object : BluetoothChannel.Listener {
                         override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) {
                             DiagLog.add("car bluetooth: pairing ${if (ok) "accepted" else "refused"}${if (alreadyPaired) " (already paired)" else ""}")
                             main.post { maybeAutoPair(carAddress, alreadyPaired) }
