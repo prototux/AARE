@@ -217,6 +217,8 @@ class ProjectionService : Service() {
         val s = session
         session = null
         s?.stop()
+        // Its teardown would pause the music too, but only after the hub below is gone.
+        s?.pauseMediaBeforeRelease()
         // Sessions borrow this hub (ownsMedia = false): only the service can release its browser and listeners.
         media.release()
         net.prototux.aare.mirror.PhoneMirror.release()

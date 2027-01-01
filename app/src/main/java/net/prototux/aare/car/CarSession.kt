@@ -240,6 +240,22 @@ class CarSession(
 
     fun stop() = aap.stop()
 
+    /**
+     * Pauses the music this car plays, for an owner about to release [media]: the teardown's own
+     * pause comes later, through a hub that can't pause anything any more, and the music would go
+     * on from the phone's speaker. The car is not told about this pause: its session is ending.
+     * Main thread.
+     */
+    fun pauseMediaBeforeRelease() {
+        mediaReleasing = true
+        // Like the teardown: a capture waiting for its restart still counts as feeding the car.
+        val restarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
+        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts)
+    }
+
+    /** Set by [pauseMediaBeforeRelease]: the car gets no more playback status (main thread). */
+    private var mediaReleasing = false
+
     /** Ends this wireless session because the user turned wireless off. */
     fun stopWirelessDisabled() = aap.stopWirelessDisabled()
 
@@ -1859,7 +1875,7 @@ class CarSession(
             var lastTrack: List<Any?>? = null
             var lastArt: Bitmap? = null
             media.playback.collectLatest { p ->
-                if (p == null) return@collectLatest
+                if (p == null || mediaReleasing) return@collectLatest
                 // Not just the title: the art (often loaded after the rest), the artist or the
                 // duration can come in a later update of the same track. The art compares by
                 // content: a platform session hands out a new Bitmap on every update, and the
