@@ -315,6 +315,16 @@ class VehicleOverridesTest {
         assertEquals(null, VehicleOverrides.effective(null, QuirkSettings())?.askProjectionSeconds)
     }
 
+    @Test fun keepAwakeSoundFromARuleOrTheSetting() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"keepAwakeSound":false}}]}""").single().override
+        assertEquals(false, rule.keepAwakeSound)
+        assertEquals(false, rule.over(VehicleOverride(keepAwakeSound = true)).keepAwakeSound)
+        assertEquals(false, VehicleOverrides.effective(rule, QuirkSettings())?.keepAwakeSound)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings(keepAwakeSound = QuirkChoice.ON))?.keepAwakeSound)
+        // Automatic with no rule: unset, so the phone's make decides.
+        assertEquals(null, VehicleOverrides.effective(null, QuirkSettings(wireless = QuirkChoice.ON))?.keepAwakeSound)
+    }
+
     @Test fun startVideoOnFocusFromARuleOrTheSetting() {
         val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"startVideoOnFocus":true}}]}""").single().override
         assertEquals(true, rule.startVideoOnFocus)
@@ -438,9 +448,9 @@ class VehicleOverridesTest {
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
-            startVideoOnFocus = QuirkChoice.ON)
+            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(15, stored.size)
+        assertEquals(16, stored.size)
         assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))
         assertEquals(QuirkSettings(), QuirkSettings.of({ QuirkChoice.of(null) }))
         // The time to ask for the projection is a number, stored apart.

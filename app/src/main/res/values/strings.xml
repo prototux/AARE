@@ -205,6 +205,8 @@
     <string name="quirks_seconds">%1$d s</string>
     <string name="quirks_start_video_on_focus_title">Start video on focus</string>
     <string name="quirks_start_video_on_focus_subtitle">Try On when the car acks every frame but keeps its own screen. On: the video starts only once the car hands over its screen. Off: as soon as the car is ready for it, as usual. Some Mazda Connect units need On.</string>
+    <string name="quirks_keep_awake_sound_title">Keep the sound going at unlock</string>
+    <string name="quirks_keep_awake_sound_subtitle">Some phones pause AARE for about a second when you unlock them or open an app, and the car\'s sound skips. On: while the car gets sound, AARE plays a sound too quiet to hear on the phone, and phones that spare apps playing sound leave it alone. Automatic: on for Samsung phones. Off: never. Applies from the next connection.</string>
     <string name="vehicles_malformed_at">vehicles.json has an error at line %1$d, column %2$d (%3$s): its rules are ignored.</string>
     <string name="vehicles_malformed">vehicles.json can\'t be used (%1$s): its rules are ignored.</string>
     <string name="setup_tagline">Open-source car projection</string>
