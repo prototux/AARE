@@ -1,5 +1,6 @@
 package net.prototux.aare.aap
 
+import net.prototux.aare.link.UntrustedCar
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -53,7 +54,7 @@ class Cryptor(
     }
 
     /** Set when the handshake failed because the head unit's certificate is not trusted. */
-    val pinRefusal: PinRefusal? get() = pinning?.refusal
+    val pinRefusal: UntrustedCar? get() = pinning?.refusal
 
     /** True when this side refused the head unit's certificate, for any reason. */
     val peerRefused get() = pinning?.refused == true

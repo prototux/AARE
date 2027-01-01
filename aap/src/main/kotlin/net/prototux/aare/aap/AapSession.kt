@@ -1,5 +1,6 @@
 package net.prototux.aare.aap
 
+import net.prototux.aare.link.UntrustedCar
 import aap_protobuf.service.ServiceOuterClass.Service
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusRequestOuterClass.AudioFocusRequest
@@ -186,7 +187,7 @@ class AapSession(
         pins = options.pins, peerKey = options.peerKey, trustOnFirstUse = options.trustOnFirstUse)
 
     /** Set when the session ended because the head unit's certificate is not trusted (yet). */
-    val pinRefusal: PinRefusal? get() = cryptor.pinRefusal
+    val pinRefusal: UntrustedCar? get() = cryptor.pinRefusal
     /** The phone refused the head unit: [pinRefusal], or it presented no certificate at all. */
     val refusedHeadUnit: Boolean get() = cryptor.peerRefused
 

@@ -1,21 +1,20 @@
 package net.prototux.aare.car
 
 import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.AapSession
 import net.prototux.aare.audio.CarMicForApps
 import net.prototux.aare.audio.MicRouter
 import net.prototux.aare.link.CarMic
 import net.prototux.aare.link.CarMicListener
-import net.prototux.aare.link.CarNotices
+import net.prototux.aare.link.running
 
 /** The car's microphone in a [CarSession]: for AARE's own listening, and for the phone's apps. */
-internal class SessionMicrophone(shared: SessionShared, private val pauses: MusicPauses, private val notices: CarNotices) : SessionPart(shared) {
+internal class SessionMicrophone(shared: SessionShared, private val pauses: MusicPauses) : SessionPart(shared) {
 
     var mic: CarMic? = null
     val micRouter = MicRouter({ mic }, { active ->
         // Turned off while listening, the chime that ends it still plays.
         if (settings.listenChime || !active) net.prototux.aare.tts.ListenTones.play(start = active)
-        if (aap.state == AapSession.State.RUNNING) notices.listening(active)
+        if (link.running) link.notices.listening(active)
         main.post { if (!closed) pauses.onCarMic(active) }
     })
     /** The car's mic for the phone's own apps (Settings.carMicForPhoneApps); null when off or the car has none. */

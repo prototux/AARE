@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import net.prototux.aare.audio.SoundOutput
-import net.prototux.aare.car.HeadUnitIdentity
+import net.prototux.aare.link.HeadUnitIdentity
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.VehicleMatch

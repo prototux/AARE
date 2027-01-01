@@ -1,6 +1,6 @@
 package net.prototux.aare
 
-import net.prototux.aare.car.HeadUnitIdentity
+import net.prototux.aare.link.HeadUnitIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

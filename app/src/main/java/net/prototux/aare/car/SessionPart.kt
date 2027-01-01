@@ -5,8 +5,9 @@ import android.media.projection.MediaProjection
 import android.os.Handler
 import kotlinx.coroutines.CoroutineScope
 import net.prototux.aare.Settings
-import net.prototux.aare.aap.AapSession
 import net.prototux.aare.host.CarRuntime
+import net.prototux.aare.link.CarLink
+import net.prototux.aare.link.HeadUnitIdentity
 import net.prototux.aare.media.MediaHub
 
 /** What the parts of one [CarSession] share: the car's identity, the app around it, and the thread they run on. */
@@ -23,7 +24,7 @@ internal class SessionShared(
     /** Shows what the session is doing, on the phone. */
     val onStatus: (String) -> Unit,
 ) {
-    lateinit var aap: AapSession
+    lateinit var link: CarLink
 
     /** The session ended (main thread): work posted before that and run after must not start anything. */
     var closed = false
@@ -47,7 +48,7 @@ internal abstract class SessionPart(private val shared: SessionShared) {
     protected val scope get() = shared.scope
     protected val wireless get() = shared.wireless
     protected val projection get() = shared.projection
-    protected val aap get() = shared.aap
+    protected val link get() = shared.link
     protected val closed get() = shared.closed
     protected val vehicleOverride get() = shared.vehicleOverride
     protected val headUnit get() = shared.headUnit

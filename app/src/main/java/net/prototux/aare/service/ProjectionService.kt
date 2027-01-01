@@ -44,14 +44,16 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.aap.AapSession
-import net.prototux.aare.aap.CertificateRefusal
-import net.prototux.aare.aap.PinRefusal
+import net.prototux.aare.link.LinkEnd
+import net.prototux.aare.link.LinkStage
+import net.prototux.aare.link.PhoneRefused
+import net.prototux.aare.link.UntrustedCar
 import net.prototux.aare.aap.Transport
 import net.prototux.aare.aap.ProtocolTrace
 import net.prototux.aare.aap.wireless.WirelessBootstrap
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
 import net.prototux.aare.aap.wireless.WirelessHandshake
+import net.prototux.aare.car.AapConnector
 import net.prototux.aare.car.CarSession
 import net.prototux.aare.car.DrivingMode
 import net.prototux.aare.car.PhoneLocationFeed
@@ -97,7 +99,7 @@ class ProjectionService : Service() {
         val audioCapture: Boolean = false,
         val lastError: String? = null,
         /** The last head unit certificate refused as not trusted yet (new or changed), for the Trust button. */
-        val pendingTrust: PinRefusal? = null,
+        val pendingTrust: UntrustedCar? = null,
     )
 
     private val main = Handler(Looper.getMainLooper())
@@ -734,10 +736,11 @@ class ProjectionService : Service() {
         log("connecting ${transport.name} with certificate \"${cert.name}\"")
         acquireWakeLock()
         sessionInfo = SessionInfo(kind, peerKey, startedAt = SystemClock.elapsedRealtime(), certificateName = cert.name, lanOneShot = lanOneShot)
+        val connector = AapConnector(this, settings, transport, cert.identity, wireless = kind.notUsb, peerKey = peerKey,
+            trustOnFirstUse = kind.trustOnFirstUse, echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER)
         val s = CarSession(
-            context = this, transport = transport, identity = cert.identity, settings = settings, media = media,
-            projection = { projection }, wireless = kind.notUsb, peerKey = peerKey, trustOnFirstUse = kind.trustOnFirstUse,
-            listener = sessionListener, mirror = mirror, echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER,
+            context = this, connector = connector, settings = settings, media = media, projection = { projection },
+            wireless = kind.notUsb, peerKey = peerKey, listener = sessionListener, mirror = mirror,
         )
         session = s
         _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
@@ -783,15 +786,17 @@ class ProjectionService : Service() {
             updateNotification(status)
         }
 
-        override fun onEnded(session: CarSession, reason: String, certificateRefusal: CertificateRefusal?, pinRefusal: PinRefusal?) {
+        override fun onEnded(session: CarSession, end: LinkEnd) {
             if (destroyed || this@ProjectionService.session !== session) return
+            val certificateRefusal = end.phoneRefused
+            val pinRefusal = end.untrusted
             this@ProjectionService.session = null
             if (lanSession && pinRefusal != null && tcpServerLan) {
                 // Refused at the handshake, before any car screen: keep listening so it can reconnect after Trust.
                 lanVersionDrops = 0
                 lanSessionSettled()
                 settings.headUnitServerLan = true
-            } else if (lanSession && tcpServerLan && session.closedBeforeVersionExchange && lanVersionDrops < LAN_VERSION_DROP_RETRIES) {
+            } else if (lanSession && tcpServerLan && end.during == LinkStage.ANSWERING && lanVersionDrops < LAN_VERSION_DROP_RETRIES) {
                 // The head unit's own first try often drops before it even sends a version request (its
                 // screen wasn't ready yet): nothing about this attempt was actually tried, so the real
                 // attempt is still ahead. Keep listening instead of spending the one-shot listener on a
@@ -816,7 +821,7 @@ class ProjectionService : Service() {
                 // The car judges the certificate's dates by its own clock, which is often wrong.
                 certificateRefusal?.notYetValid == true -> getString(R.string.notif_cert_not_yet_valid_message)
                 certificateRefusal?.expired == true -> getString(R.string.notif_cert_expired_message)
-                else -> reason
+                else -> end.reason
             }
             pinRefusal?.let { notifyUntrusted(it) }
             val datesRefused = certificateRefusal?.notYetValid == true || certificateRefusal?.expired == true
@@ -849,9 +854,9 @@ class ProjectionService : Service() {
             CertificateUpdates.refresh(this@ProjectionService)
             watchedAddress?.let { address ->
                 reconnectsUsed = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - sessionStart,
-                    onCarScreen = session.closedDuring == AapSession.State.RUNNING, used = reconnectsUsed)
-                val dropped = WirelessReconnect.linkDropped(session.closeError, goodbye = session.carSaidGoodbye,
-                    refused = session.refusedHeadUnit || certificateRefusal != null && !hangUpOnly)
+                    onCarScreen = end.during == LinkStage.RUNNING, used = reconnectsUsed)
+                val dropped = WirelessReconnect.linkDropped(end.error, goodbye = end.carSaidGoodbye,
+                    refused = end.carRefused || certificateRefusal != null && !hangUpOnly)
                 if (dropped && reconnectsUsed == 0) reconnectDroppedAt = SystemClock.elapsedRealtime()
                 if (reconnectWanted(address, dropped)) reconnectWireless(address) else if (reconnectJob?.isActive != true) endReconnecting(null)
             }
@@ -880,7 +885,7 @@ class ProjectionService : Service() {
      * than refused it. Once only: a second hang-up in a row moves on, so a head unit that does
      * refuse that certificate silently still gets the next one.
      */
-    private fun keepAfterHangUp(refusal: CertificateRefusal): Boolean {
+    private fun keepAfterHangUp(refusal: PhoneRefused): Boolean {
         if (refusal.explicit) return false
         val offered = certs.entries().firstOrNull { it.name == sessionInfo?.certificateName } ?: return false
         if (!offered.isGoogleIssued || !offered.notAfter.after(java.util.Date())) return false
@@ -1013,7 +1018,7 @@ class ProjectionService : Service() {
      * Open-source and Google's desktop head units ship certificates whose private keys are
      * public: once trusted, anyone holding that key can pose as that head unit (notif_trust_warning).
      */
-    private fun notifyUntrusted(refusal: PinRefusal) {
+    private fun notifyUntrusted(refusal: UntrustedCar) {
         val trust = PendingIntent.getBroadcast(this, TrustReceiver.NOTIFICATION_ID,
             Intent(this, TrustReceiver::class.java)
                 .putExtra(TrustReceiver.EXTRA_PEER_KEY, refusal.peerKey)
@@ -1034,7 +1039,7 @@ class ProjectionService : Service() {
      * WPP over TCP refused the head unit's certificate (new or changed): the same Trust prompt as for
      * AAP. The connection goes on over Bluetooth; once trusted, the next one uses TCP.
      */
-    private fun untrustedWpp(refusal: PinRefusal) {
+    private fun untrustedWpp(refusal: UntrustedCar) {
         log("wireless: the head unit showed a setup certificate that isn't trusted yet: SHA-256 ${refusal.fingerprint}")
         notifyUntrusted(refusal)
         _state.update { it.copy(pendingTrust = refusal) }
