@@ -115,7 +115,6 @@ internal class MediaConnection(
     private var artKey: String? = null
     private var artBitmap: Bitmap? = null
     private var artJob: Job? = null
-    private val press = PlayPress(scope, packageName, state)
     private var notice: MediaError? = null
     private var noticeJob: Job? = null
 
@@ -376,14 +375,19 @@ internal class MediaConnection(
 
     // ------------------------------------------------------------- transport (PlaybackSource)
 
-    override fun playPause() {
-        val b = browser ?: return connect()
-        if (Util.shouldShowPlayButton(b)) press.play { Util.handlePlayButtonAction(b) } else pause()
+    override fun playPause(): Boolean {
+        val b = browser ?: run { connect(); return false }
+        val play = Util.shouldShowPlayButton(b)
+        if (play) Util.handlePlayButtonAction(b) else pause()
+        return play
+    }
+
+    override fun play() {
+        browser?.let { if (Util.shouldShowPlayButton(it)) Util.handlePlayButtonAction(it) }
     }
 
     override fun pause() {
         val b = browser ?: return
-        press.cancel()
         val stop = stopsToPause(
             playing = !Util.shouldShowPlayButton(b),
             canPause = b.isCommandAvailable(Player.COMMAND_PLAY_PAUSE),

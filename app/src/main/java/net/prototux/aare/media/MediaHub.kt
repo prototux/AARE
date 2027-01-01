@@ -101,6 +101,15 @@ interface MediaHub {
     suspend fun awaitConnection(timeoutMs: Long): Boolean = false
 
     fun playPause()
+
+    /** [playPause], by the driver's own press: a player that takes a play and stays paused is asked once more ([PlayPress]). */
+    fun playPausePressed() = playPause()
+
+    /**
+     * The sound is wanted for something else, or the drive is over: a [playPausePressed] whose player has not
+     * answered yet isn't made again. [pause] does this too; for where nothing plays that could be paused.
+     */
+    fun forgetPress() {}
     fun next()
     fun previous()
     fun pause()

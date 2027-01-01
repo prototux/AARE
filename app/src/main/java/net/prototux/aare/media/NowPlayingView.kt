@@ -259,7 +259,7 @@ private fun IslandControls(
             center = {
                 CircleButton(
                     if (state.showPause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (state.showPause) R.string.media_action_pause else R.string.media_action_play),
-                    onClick = source::playPause, filled = true, size = ISLAND_PLAY_SIZE,
+                    onClick = { hub.pressed(source) }, filled = true, size = ISLAND_PLAY_SIZE,
                     modifier = Modifier.focusRequester(playFocus),
                 )
             },
@@ -315,7 +315,7 @@ private fun Controls(hub: DefaultMediaHub, source: PlaybackSource, state: Source
                 ?: CircleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), onClick = source::previous, enabled = state.canPrevious)
             CircleButton(
                 if (state.showPause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (state.showPause) R.string.media_action_pause else R.string.media_action_play),
-                onClick = source::playPause, filled = true, size = PLAY_SIZE,
+                onClick = { hub.pressed(source) }, filled = true, size = PLAY_SIZE,
                 modifier = Modifier.focusRequester(playFocus),
             )
             row.next?.let { ActionButton(hub, it) }

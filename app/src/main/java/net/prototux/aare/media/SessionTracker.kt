@@ -164,10 +164,8 @@ internal class SessionSource(
         controller.unregisterCallback(callback)
         artJob?.cancel()
         noticeJob?.cancel()
-        press.cancel()
     }
 
-    private val press = PlayPress(scope, packageName, state)
     private var noticeMessage: String? = null
     private var noticeSince = 0L
     private var noticeJob: Job? = null
@@ -274,13 +272,15 @@ internal class SessionSource(
 
     // ------------------------------------------------------------- transport
 
-    override fun playPause() {
-        if (controller.playbackState?.state in PLAYING_STATES) pause()
-        else press.play { controller.transportControls.play() }
+    override fun playPause(): Boolean {
+        val play = controller.playbackState?.state !in PLAYING_STATES
+        if (play) play() else pause()
+        return play
     }
 
+    override fun play() = controller.transportControls.play()
+
     override fun pause() {
-        press.cancel()
         val ps = controller.playbackState
         val actions = ps?.actions ?: 0L
         val stop = stopsToPause(

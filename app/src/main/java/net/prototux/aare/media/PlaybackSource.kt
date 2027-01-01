@@ -16,7 +16,10 @@ internal interface PlaybackSource {
     val isConnection: Boolean
     val state: StateFlow<SourceState>
 
-    fun playPause()
+    /** Whether it was asked to play, rather than to pause. */
+    fun playPause(): Boolean
+    /** Asks it to play, and never pauses it: nothing for one that plays already. */
+    fun play()
     /** Pauses, or stops a player that can't pause (see [stopsToPause]). */
     fun pause()
     fun next()

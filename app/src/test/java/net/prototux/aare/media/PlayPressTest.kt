@@ -18,12 +18,18 @@ class PlayPressTest {
     private val state = MutableStateFlow(told(playWanted = false))
     private val lines = mutableListOf<String>()
     private var asked = 0
+    private var mayAsk = true
+
+    private fun pressPlay(press: PlayPress) {
+        asked++
+        press.pressed("org.example", state) { asked++ }
+    }
 
     /** Presses play, lets [then] happen, and tells how often the player was asked. */
     private fun asked(then: suspend (PlayPress) -> Unit = {}): Int = runBlocking {
         val scope = CoroutineScope(coroutineContext + Job())
-        val press = PlayPress(scope, "org.example", state, waitMs = 100) { lines += it }
-        press.play { asked++ }
+        val press = PlayPress(scope, { mayAsk }, waitMs = 100) { lines += it }
+        pressPlay(press)
         then(press)
         delay(300)
         scope.cancel()
@@ -57,6 +63,13 @@ class PlayPressTest {
     @Test
     fun aPauseTakesThePressBack() = assertEquals(1, asked { it.cancel() })
 
+    /** Another app plays by then, or a call is on. */
+    @Test
+    fun somethingElseWithTheSoundKeepsIt() {
+        assertEquals(1, asked { mayAsk = false })
+        assertEquals(emptyList<String>(), lines)
+    }
+
     @Test
     fun oneThatSaysWhatIsWrongHasAnswered() =
         assertEquals(1, asked { state.value = told(playWanted = false).copy(error = MediaError("Sign in")) })
@@ -67,7 +80,7 @@ class PlayPressTest {
     /** The driver pressed again before AARE did: each press is followed up once, not each of them. */
     @Test
     fun aSecondPressStartsOver() {
-        assertEquals(3, asked { it.play { asked++ } })
+        assertEquals(3, asked { pressPlay(it) })
         assertTrue(lines.size == 1)
     }
 }
