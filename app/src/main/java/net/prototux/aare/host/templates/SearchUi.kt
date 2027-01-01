@@ -101,7 +101,7 @@ internal fun SearchTemplateView(t: SearchTemplate) {
                 // wide screens: results on the driver side, keyboard beside them
                 Row(Modifier.fillMaxSize()) {
                     results(Modifier.weight(0.42f).fillMaxHeight())
-                    CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search, Modifier.weight(0.58f).align(Alignment.Bottom), keyHeight = 64.dp)
+                    CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search, Modifier.weight(0.58f).align(Alignment.Bottom), keyHeight = 64.dp, share = 1f)
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {

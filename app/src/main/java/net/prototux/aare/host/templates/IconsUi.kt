@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -56,7 +57,9 @@ import net.prototux.aare.ui.theme.LocalCarColors
  * light theme: on a light theme only, one whose opaque pixels look like a monochrome glyph (see
  * [looksLikeMonochromeGlyph]) is tinted with the current content colour instead. Photos, album
  * art and coloured logos fail that check and are never touched, on either kind of theme, except
- * for the few apps whose custom icons are always tinted ([TemplateHost.forceIconTint]).
+ * for the few apps whose custom icons are always tinted ([TemplateHost.forceIconTint]). The same goes
+ * for a light button on a dark theme, [on]: there [monochromeTint] stands in for a glyph, and for a tint
+ * of the app's own, that couldn't be seen.
  */
 @Composable
 internal fun CarIconView(
@@ -68,11 +71,15 @@ internal fun CarIconView(
     shape: Shape? = null,
     contentDescription: String? = null,
     widthFactor: Float = 1f,
+    on: Color? = null,
 ) {
     if (icon == null) return
     val scheme = MaterialTheme.colorScheme
     val app = LocalTemplateHost.current.appColors
-    val tint: Color? = if (icon.tint.isSet()) icon.tint.resolve(scheme, LocalCarColors.current, LocalContentColor.current, app) else null
+    val light = on != null && on.luminance() > 0.5f
+    val content = monochromeTint?.takeIf { light } ?: LocalContentColor.current
+    val tint: Color? = (if (icon.tint.isSet()) icon.tint.resolve(scheme, LocalCarColors.current, content, app) else null)
+        ?.let { if (light && it.luminance() > LIGHT_GLYPH) content else it }
     when (icon.type) {
         CarIcon.TYPE_CUSTOM -> {
             // wide images (lanes, junctions) get a box [widthFactor] times wider than tall
@@ -88,7 +95,7 @@ internal fun CarIconView(
             // light theme; a photo, album art or a coloured logo fails the pixel check and is left alone.
             // A few apps' icons are always tinted for them (TemplateHost.forceIconTint).
             val forced = LocalTemplateHost.current.forceIconTint
-            val glyphTint = LocalContentColor.current.takeIf { forced || (!scheme.isNight && loaded.monochromeGlyph) }
+            val glyphTint = content.takeIf { forced || ((light || !scheme.isNight) && loaded.monochromeGlyph) }
             val filterColor = tint ?: monochromeTint?.takeIf { icon.isResource() } ?: glyphTint
             Image(
                 loaded.bitmap,
@@ -110,6 +117,9 @@ internal fun CarIconView(
         }
     }
 }
+
+/** From this luminance on a color is less than 3:1 against white. */
+private const val LIGHT_GLYPH = 0.3f
 
 /** Material equivalents of the library's standard icons. */
 internal fun standardIcon(type: Int): ImageVector? = when (type) {

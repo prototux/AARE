@@ -124,6 +124,9 @@ internal class MediaUi(val connection: MediaConnection, private val scope: Corou
     /** First time the screen opens: show now playing if this app is already playing. */
     var opened = false
 
+    /** An app without a library here ([MediaConnection.Status.ControlsOnly]) went to its player once: Back leaves it. */
+    var playerShown = false
+
     init {
         connection.childrenChanged = ::onChildrenChanged
     }

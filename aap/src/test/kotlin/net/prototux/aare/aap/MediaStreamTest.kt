@@ -21,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -28,6 +29,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * The media streams against head units of different protocol versions and behaviours: what the
@@ -67,6 +71,12 @@ class MediaStreamTest {
         val laidOut = LinkedBlockingQueue<UiConfig>()
         /** Video frames the head unit had when each layout was done. */
         val framesWhenLaidOut = LinkedBlockingQueue<Int>()
+        /** Held by a test: the link stands still, a write to it waits. */
+        val standstill = ReentrantLock()
+        /** Key frames the encoder was asked for. */
+        val keyFramesAsked = AtomicInteger()
+        /** The channel's lock was held while it asked: whoever takes acks would wait for the encoder. */
+        @Volatile var askedUnderLock = false
 
         init {
             val server = ServerSocket(0)
@@ -78,7 +88,7 @@ class MediaStreamTest {
             links += hu
             val id = SelfSignedCertificate.generate("phone")
             AapSession(
-                SocketTransport(phoneSocket),
+                Halting(SocketTransport(phoneSocket)),
                 PhoneIdentity(id.certificate, id.keyPair.private),
                 PhoneDescription(deviceName = "Test phone", label = "AARE", instanceId = "test-1"),
                 callbacks = object : AapSession.Callbacks {
@@ -96,6 +106,14 @@ class MediaStreamTest {
             ).start()
             hu.start()
             assertTrue("session should reach RUNNING", running.await(10, TimeUnit.SECONDS))
+        }
+
+        private inner class Halting(private val link: Transport) : Transport by link {
+            override val output = object : OutputStream() {
+                override fun write(b: Int) = standstill.withLock { link.output.write(b) }
+                override fun write(b: ByteArray, off: Int, len: Int) = standstill.withLock { link.output.write(b, off, len) }
+                override fun flush() = link.output.flush()
+            }
         }
 
         fun audio(type: String) = audio.first { it.streamType.name.endsWith(type) }
@@ -138,7 +156,13 @@ class MediaStreamTest {
                     }
                 }.start()
             }
-            override fun onKeyFrameNeeded() {}
+            override fun onKeyFrameNeeded() {
+                keyFramesAsked.incrementAndGet()
+                // Another thread's frame gets in while the encoder is asked: nothing is locked.
+                val other = Thread { video!!.sendFrame(ByteArray(20), 10, 10, 0, false) {} }.apply { start() }
+                other.join(500)
+                if (other.isAlive) askedUnderLock = true
+            }
             override fun onUiConfig(config: UiConfig, applied: () -> Unit) {
                 laidOut.add(config)
                 // Laid out a little later, on another thread, as on the phone's main thread.
@@ -193,6 +217,39 @@ class MediaStreamTest {
         val frames = link.hu.videoFrames.get()
         Thread.sleep(300)
         assertTrue("video keeps flowing", link.hu.videoFrames.get() > frames)
+    }
+
+    /**
+     * A link that stands still for a moment (a car busy with something else) and a head unit whose
+     * acks aren't waited for: what is made meanwhile must not pile up in front of the link, or the
+     * car gets it all afterwards, late, and stays behind.
+     */
+    @Test
+    fun aLinkAtAStandstillIsNotPiledUpOn() {
+        val link = Link(major = 6, minor = 0, dropOverflow = true)
+        assertTrue(link.hu.firstVideoFrame.await(5, TimeUnit.SECONDS))
+        val video = link.video!!
+        val media = link.startAudio("MEDIA")
+        assertTrue("nothing waits for acks here", video.ackless && media.ackless)
+        fun chunk() = media.sendPcm(ByteArray(10 + 100), 10, 100, 0)
+
+        val before: Int
+        link.standstill.withLock {
+            Thread.sleep(50) // the write under way is done, the next one waits
+            before = video.streamSent
+            Thread.sleep(800) // some 80 frames of the encoder's
+            assertTrue("${video.streamSent - before} frames wait for the link", video.streamSent - before <= VideoChannel.MAX_UNWRITTEN)
+            assertTrue("a key frame has to follow the dropped ones", link.keyFramesAsked.get() > 0)
+            assertFalse(link.askedUnderLock)
+            var taken = 0
+            while (taken < 1000 && chunk()) taken++
+            assertTrue("$taken chunks wait for the link", taken <= AudioChannel.MAX_UNWRITTEN)
+            assertFalse(media.hasRoom)
+        }
+        val until = System.currentTimeMillis() + 3000
+        while ((video.streamSent < before + 30 || !media.hasRoom) && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue("the picture goes on", video.streamSent >= before + 30)
+        assertTrue("and so does the sound", chunk())
     }
 
     @Test

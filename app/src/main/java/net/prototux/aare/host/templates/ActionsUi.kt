@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -35,14 +34,20 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.car.CarFocusVisibility
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.buttonColors
+import net.prototux.aare.ui.theme.buttonShape
+import net.prototux.aare.ui.theme.buttonStyle
 
 /** Where an action is drawn; decides its size and default colours. */
 internal enum class ActionLook {
@@ -75,8 +80,8 @@ internal val LocalPanControl = compositionLocalOf<PanControl?> { null }
  * PAN toggles the map's pan mode, everything else sends its OnClickDelegate (parked-only aware).
  * [fill] lets a titled action share a row's width; [forcePrimary] draws it filled regardless of
  * FLAG_PRIMARY (the route preview's Navigate button). With [countdownMillis] (the row's
- * [RowCountdown]) the button fills up over that time, then clicks itself. [afterClick] runs after
- * the action's own click (an alert closes).
+ * [RowCountdown]) the button fills up over that time, then clicks itself. [beside]: next to it is the
+ * row's primary one. [afterClick] runs after the action's own click (an alert closes).
  */
 @Composable
 internal fun ActionView(
@@ -86,6 +91,7 @@ internal fun ActionView(
     fill: Boolean = false,
     forcePrimary: Boolean = false,
     countdownMillis: Long? = null,
+    beside: Boolean = false,
     afterClick: (() -> Unit)? = null,
 ) {
     val host = LocalTemplateHost.current
@@ -145,6 +151,9 @@ internal fun ActionView(
         look == ActionLook.Alert -> scheme.secondaryContainer to scheme.onSecondaryContainer
         look == ActionLook.MapStrip -> scheme.surfaceContainerHigh to scheme.onSurface
         else -> scheme.surfaceContainerHigh to scheme.onSurface
+    }.let { (fill, ink) ->
+        if (custom != null) fill to ink
+        else buttonColors(solid = primary || !beside && (titled || look != ActionLook.Header), fill, ink)
     }
     val height: Dp = when (look) {
         ActionLook.Header, ActionLook.Strip -> if (titled) 64.dp else d.touchTarget
@@ -175,19 +184,21 @@ internal fun ActionView(
         horizontalPadding = if (titled) (if (look == ActionLook.Button || look == ActionLook.Alert) 28.dp else 20.dp) else 0.dp,
         countdown = countdown,
         countdownColor = fg.copy(alpha = 0.24f),
+        shape = LocalCarTheme.current.controlShape.let { if (titled) buttonShape(it) else it },
     ) {
         if (vec != null) {
-            Icon(vec, label.plain().ifEmpty { null }, tint = fg, modifier = Modifier.size(iconSize))
+            ButtonIcon(vec, label.plain().ifEmpty { null }, tint = fg, modifier = Modifier.size(iconSize))
         } else if (icon != null) {
-            CarIconView(icon, iconSize, monochromeTint = fg)
+            CarIconView(icon, iconSize, monochromeTint = fg, on = bg.takeIf { custom == null })
         }
         if (titled) {
             if (hasIcon) Spacer(Modifier.width(10.dp))
             CarTextView(
                 label,
                 if (fill) Modifier.weight(1f, fill = false) else Modifier,
-                style = MaterialTheme.typography.labelLarge,
+                style = buttonStyle(MaterialTheme.typography.labelLarge),
                 color = fg,
+                button = true,
             )
         }
     }
@@ -205,9 +216,9 @@ private fun ActionSurface(
     horizontalPadding: Dp,
     countdown: (() -> Float)? = null,
     countdownColor: Color = Color.Unspecified,
+    shape: Shape,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(percent = 50)
     Row(
         modifier
             .then(if (elevated) Modifier.shadow(6.dp, shape) else Modifier)
@@ -271,9 +282,11 @@ internal fun FloatingActions(actions: List<Action>, modifier: Modifier = Modifie
 internal fun ActionButtons(actions: List<Action>, modifier: Modifier = Modifier, fill: Boolean = false) {
     if (actions.isEmpty()) return
     val countdown = rememberRowCountdown(actions)
+    val leads = actions.firstOrNull { (it.flags and Action.FLAG_PRIMARY) != 0 }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         actions.forEachIndexed { i, a ->
-            ActionView(a, ActionLook.Button, if (fill) Modifier.weight(1f) else Modifier, fill = fill, countdownMillis = countdown.millisFor(i))
+            ActionView(a, ActionLook.Button, if (fill) Modifier.weight(1f) else Modifier, fill = fill, countdownMillis = countdown.millisFor(i),
+                beside = leads != null && a !== leads)
         }
     }
 }

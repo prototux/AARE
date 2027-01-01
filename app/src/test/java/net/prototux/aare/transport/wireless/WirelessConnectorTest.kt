@@ -1,6 +1,7 @@
 package net.prototux.aare.transport.wireless
 
 import java.io.IOException
+import java.net.ConnectException
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import org.junit.Assert.assertFalse
@@ -34,5 +35,14 @@ class WirelessConnectorTest {
         assertFalse(WirelessConnector.isNetworkBindRefused(SocketTimeoutException("failed to connect to /192.168.1.101 (port 35907) from /192.168.1.102 (port 42932) after 10000ms")))
         assertFalse(WirelessConnector.isNetworkBindRefused(IOException("connect failed: EPERM (Operation not permitted)")))
         assertFalse(WirelessConnector.isNetworkBindRefused(IOException()))
+    }
+
+    /** As the phone said it on the road, within a millisecond. */
+    @Test
+    fun aServerThatIsNotThereIsToldFromOneThatDoesNotAnswer() {
+        val said = "failed to connect to /192.168.1.1 (port 30515) from /192.168.1.57 (port 54096) after 10000ms"
+        assertTrue(WirelessConnector.isRefused(ConnectException("$said: isConnected failed: ECONNREFUSED (Connection refused)")))
+        assertFalse(WirelessConnector.isRefused(SocketTimeoutException(said)))
+        assertFalse(WirelessConnector.isRefused(ConnectException("$said: isConnected failed: EHOSTUNREACH (No route to host)")))
     }
 }

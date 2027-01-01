@@ -11,9 +11,9 @@ import org.junit.Test
 class TouchQueueTest {
     private fun queue(vararg calls: HelperCall) = calls.fold(emptyList<HelperCall>(), TouchQueue::add)
 
-    private fun down(t: Long) = Touch(t, t, MotionEvent.ACTION_DOWN, 0f, 0f, 0)
-    private fun move(t0: Long, t: Long, pointer: Int = 0) = Touch(t0, t, MotionEvent.ACTION_MOVE, t.toFloat(), t.toFloat(), pointer)
-    private fun up(t0: Long, t: Long) = Touch(t0, t, MotionEvent.ACTION_UP, t.toFloat(), t.toFloat(), 0)
+    private fun down(t: Long) = Touch(t, t, MotionEvent.ACTION_DOWN, listOf(Finger(0, 0f, 0f)))
+    private fun move(t0: Long, t: Long, vararg fingers: Int = intArrayOf(0)) = Touch(t0, t, MotionEvent.ACTION_MOVE, fingers.map { Finger(it, t.toFloat(), t.toFloat()) })
+    private fun up(t0: Long, t: Long) = Touch(t0, t, MotionEvent.ACTION_UP, listOf(Finger(0, t.toFloat(), t.toFloat())))
 
     @Test
     fun aDragBehindASlowCallKeepsItsDownItsLastMoveAndItsUp() {
@@ -31,8 +31,13 @@ class TouchQueueTest {
     fun movesOfDifferentGesturesAreNotMerged() {
         val calls = listOf(move(100, 101), move(200, 201))
         assertEquals(calls, queue(*calls.toTypedArray()))
-        val pointers = listOf(move(100, 101, pointer = 0), move(100, 102, pointer = 1))
-        assertEquals(pointers, queue(*pointers.toTypedArray()))
+        val another = listOf(move(100, 101, 0), move(100, 102, 0, 1))
+        assertEquals(another, queue(*another.toTypedArray()))
+    }
+
+    @Test
+    fun aPinchIsThinnedToWhereBothFingersAreNow() {
+        assertEquals(listOf(move(100, 103, 0, 1)), queue(move(100, 101, 0, 1), move(100, 102, 0, 1), move(100, 103, 0, 1)))
     }
 
     @Test

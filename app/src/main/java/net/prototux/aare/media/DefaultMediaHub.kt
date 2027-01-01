@@ -18,12 +18,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import net.prototux.aare.DiagLog
 
 /**
  * Creates the media hub for a car session. Call on the main thread; [scope] bounds its lifetime
@@ -101,7 +103,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         // one connection at a time; the old app keeps playing and shows up through the tracker
         c?.release()
         ui = null
-        _connection.value = MediaConnection(context, scope, app, art).also { it.connect() }
+        _connection.value = MediaConnection(context, scope, app, art, tracker).also { it.connect() }
     }
 
     override suspend fun awaitConnection(timeoutMs: Long): Boolean {
@@ -115,7 +117,47 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     private fun target(): PlaybackSource? = _current.value ?: _connection.value
 
     override fun playPause() {
-        target()?.playPause()
+        _current.value?.playPause() ?: start()
+    }
+
+    override var startWith: () -> MediaApp? = { null }
+    private val _starting = MutableStateFlow(false)
+    override val starting: StateFlow<Boolean> = _starting.asStateFlow()
+    private var startJob: Job? = null
+
+    /**
+     * Play, with nothing loaded: a player whose process Android ended has no session to press it on, and there is no
+     * connection either before its page was opened on this drive. The press did nothing then.
+     */
+    private fun start() {
+        // Pressed again while it is on its way.
+        if (startJob?.isActive == true) return
+        val app = startWith() ?: _connection.value?.app
+        if (app == null) {
+            DiagLog.add("music: play was pressed, but nothing is loaded and no media app is chosen")
+            return
+        }
+        startJob = scope.launch {
+            _starting.value = true
+            try {
+                select(app)
+                if (!awaitConnection(CONNECT_MS)) {
+                    DiagLog.add("music: ${app.packageName} can't be reached, so it doesn't play")
+                    return@launch
+                }
+                // Another app was opened meanwhile.
+                if (_connection.value?.app?.service != app.service) return@launch
+                playSelected()
+                withTimeoutOrNull(START_MS) { playback.first { it?.playWanted == true } }
+            } finally {
+                _starting.value = false
+            }
+        }
+    }
+
+    override fun playSelected() {
+        val c = _connection.value ?: return playPause()
+        if (c.state.value.info?.playWanted != true) c.playPause()
     }
 
     override fun next() {
@@ -130,14 +172,25 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         target()?.pause()
     }
 
+    override fun rate(rating: SongRating) {
+        _current.value?.rate(rating)
+    }
+
     override fun skipTo(id: Long) {
         val entry = _queue.value.firstOrNull { it.id == id } ?: return
         _current.value?.skipTo(entry)
     }
 
+    private companion object {
+        /** For an app that isn't running to start and answer. */
+        const val CONNECT_MS = 10_000L
+        /** From the press to the first song: 1 to 2 s in YouTube Music on a Pixel. */
+        const val START_MS = 8_000L
+    }
+
     @Composable
-    override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
-        MediaAppScreen(this, app, driving, modifier, onShowVideo)
+    override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?, onOpenApp: (() -> Unit)?) =
+        MediaAppScreen(this, app, driving, modifier, onShowVideo, onOpenApp)
 
     internal val settings = net.prototux.aare.Settings(this.context)
 
@@ -180,6 +233,12 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 }
 
-/** True once [status] is [MediaConnection.Status.Ready]; false if it fails first or stays connecting for [timeoutMs]. */
+/**
+ * True once [status] is [MediaConnection.Status.Ready], or [MediaConnection.Status.ControlsOnly], which plays too;
+ * false if it fails first or stays connecting for [timeoutMs].
+ */
 internal suspend fun awaitSettled(status: Flow<MediaConnection.Status>, timeoutMs: Long): Boolean =
-    withTimeoutOrNull(timeoutMs) { status.firstOrNull { it !is MediaConnection.Status.Connecting } } is MediaConnection.Status.Ready
+    when (withTimeoutOrNull(timeoutMs) { status.firstOrNull { it !is MediaConnection.Status.Connecting } }) {
+        is MediaConnection.Status.Ready, MediaConnection.Status.ControlsOnly -> true
+        else -> false
+    }

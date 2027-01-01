@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,9 +29,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
@@ -38,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.theme.CarDimens
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import net.prototux.aare.host.templates.CarFormat
@@ -64,10 +68,14 @@ internal fun ClassicShell(
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (state.chrome.clock) Clock()
                     Spacer(Modifier.weight(1f))
-                    PhoneStatusIcons(state.chrome)
+                    // As the bell at the other end of the screen: the control panel. A knob has the bell, and would start here.
+                    Row(Modifier.fillMaxHeight().focusProperties { canFocus = false }.opensPanel(actions).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        WarmUpSign(Modifier.padding(end = 10.dp))
+                        PhoneStatusIcons(state.chrome)
+                    }
                 }
                 ContentArea(state, actions, appContent, navMap, Modifier.weight(1f).fillMaxWidth(), launcherHome = true)
                 if (!state.barHideable) BottomBar(state, actions)
@@ -78,18 +86,22 @@ internal fun ClassicShell(
                     BottomBar(state, actions)
                 }
             }
-            overlay(Modifier.align(Alignment.BottomCenter))
+            CompositionLocalProvider(LocalBarRoom provides barRoom(if (state.barTucked) 0.dp else bottomBarHeight(LocalCarDimens.current), bottom = true)) {
+                overlay(Modifier.align(Alignment.BottomCenter))
+            }
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
         }
     }
 }
 
+private fun bottomBarHeight(d: CarDimens) = d.touchTarget + 8.dp
+
 @Composable
 private fun BottomBar(state: CarUiState, actions: CarActions) {
     val d = LocalCarDimens.current
     Row(
-        Modifier.fillMaxWidth().height(d.touchTarget + 8.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp).rotaryArea(),
+        Modifier.fillMaxWidth().height(bottomBarHeight(d)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp).rotaryArea(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -99,8 +111,8 @@ private fun BottomBar(state: CarUiState, actions: CarActions) {
             if (state.screen is CarScreen.App || last == null) actions.goHome() else actions.openApp(last)
         }
         Box(Modifier.weight(1f)) { ActivityPill(state, actions) }
-        NotificationBell(state) { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
-        MicButton(state.listening, stop = state.voiceButtonIsStop) { actions.assistant() }
+        NotificationBell(state, onClick = actions::togglePanel)
+        MicButton(state.listening, stop = state.voiceButtonIsStop, rings = state.listensInApp) { actions.assistant() }
     }
 }
 
@@ -130,7 +142,7 @@ private fun ActivityPill(state: CarUiState, actions: CarActions) {
         media != null && screen != media.id -> Row(pill.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(CircleShape).carClickable(CircleShape) { actions.openApp(media) }) { AppIcon(media, 52) }
             RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
-            RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            RoundIcon(if (np?.playWanted == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(R.string.media_action_play_pause), filled = false) { actions.mediaPlayPause() }
             RoundIcon(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), filled = false) { actions.mediaNext() }
         }

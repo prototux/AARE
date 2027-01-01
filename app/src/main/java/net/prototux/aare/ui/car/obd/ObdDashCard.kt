@@ -126,7 +126,8 @@ internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
                 // The tiles take the height left: three to a row, two on a narrow card (in three rows).
                 val perRow = if (narrow) 2 else 3
                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy((8 * k).dp)) {
-                    readings.chunked(perRow).forEach { row ->
+                    // A low card has room for one row that can be read: the first ones picked.
+                    readings.chunked(perRow).take(if (stripHeight < 240.dp) 1 else readings.size).forEach { row ->
                         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy((8 * k).dp)) {
                             row.forEach { Tile(it, Modifier.weight(1f).fillMaxHeight()) }
                             repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }

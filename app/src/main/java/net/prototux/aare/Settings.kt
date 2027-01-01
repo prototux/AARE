@@ -11,6 +11,9 @@ import net.prototux.aare.aap.wireless.WirelessHandshake
 import net.prototux.aare.transport.wireless.HandshakeChoice
 import java.util.UUID
 import net.prototux.aare.car.CarKeyMapCodec
+import net.prototux.aare.ui.car.CarLayout
+import net.prototux.aare.ui.car.DashCard
+import net.prototux.aare.ui.car.MinimizeButton
 
 /** User settings, in one SharedPreferences file. */
 class Settings(context: Context) {
@@ -27,6 +30,16 @@ class Settings(context: Context) {
     var verboseProtocolLog: Boolean
         get() = prefs.getBoolean("verbose_protocol_log", false)
         set(v) = prefs.edit { putBoolean("verbose_protocol_log", v) }
+
+    /** Write every message the car sends to files on the phone (see [net.prototux.aare.car.CarRecorder]); off deletes them. */
+    var recordCarData: Boolean
+        get() = prefs.getBoolean("record_car_data", false)
+        set(v) = prefs.edit { putBoolean("record_car_data", v); remove("unlisted_sensors_asked_of") }
+
+    /** The cars (make, model and head unit) that this recording has already asked for the sensors they don't list. */
+    var unlistedSensorsAskedOf: Set<String>
+        get() = prefs.getStringSet("unlisted_sensors_asked_of", null).orEmpty()
+        set(v) = prefs.edit { putStringSet("unlisted_sensors_asked_of", v) }
 
     /** Copy everything AARE logs to text files (see [net.prototux.aare.devlog.DevLog]); off deletes them. */
     var developerMode: Boolean
@@ -245,6 +258,16 @@ class Settings(context: Context) {
         get() = prefs.getString("style_accent", null) ?: "theme"
         set(v) = prefs.edit { putString("style_accent", v) }
 
+    /** The cards and the bar on one pane, or each on its own (`withOnePane`); null: as the theme has it. */
+    var onePane: Boolean?
+        get() = if (prefs.contains("style_one_pane")) prefs.getBoolean("style_one_pane", false) else null
+        set(v) = prefs.edit { if (v == null) remove("style_one_pane") else putBoolean("style_one_pane", v) }
+
+    /** A theme's moving colors go with the beat of the music (`MusicBeat`). */
+    var colorsToMusic: Boolean
+        get() = prefs.getBoolean("style_colors_to_music", true)
+        set(v) = prefs.edit { putBoolean("style_colors_to_music", v) }
+
     /**
      * Passenger mode: ignore the car's "driving" signal, so a passenger can type a destination or
      * browse long lists while moving. The driver must not use the screen then.
@@ -324,15 +347,45 @@ class Settings(context: Context) {
 
     /**
      * The dashboard's cards in order, ids from `DashCard`. Before it was configurable, two switches
-     * set it: "music first" and "next calendar event" (the latest notification came last).
+     * set it: "music first" and "next calendar event" (the latest notification came last). Until the
+     * user chooses, a style may start with its own ([DashCard.defaultFor]).
      */
     var dashboardCards: List<String>
         get() = prefs.getString("dashboard_cards", null)?.split(',')?.filter { it.isNotBlank() } ?: buildList {
+            val style = DashCard.defaultFor(carThemeId, CarLayout.byId(carLayoutId))
+            if (style != DashCard.DEFAULT) { addAll(style.map { it.id }); return@buildList }
             if (prefs.getBoolean("dashboard_media_first", false)) addAll(listOf("media", "map")) else addAll(listOf("map", "media"))
             if (prefs.getBoolean("show_calendar", true)) add("calendar")
             add("notification")
         }
         set(v) = prefs.edit { putString("dashboard_cards", v.joinToString(",")) }
+
+    /** The cards over the map that are minimized, ids from `DashCard`. */
+    var minimizedCards: Set<String>
+        get() = prefs.getString("dashboard_minimized", null).toIds()
+        set(v) = prefs.edit { putString("dashboard_minimized", v.joinToString(",")) }
+
+    /** Those that were before that last changed: what the button for all of them goes back to. */
+    var minimizedBefore: Set<String>
+        get() = prefs.getString("dashboard_minimized_before", null).toIds()
+        set(v) = prefs.edit { putString("dashboard_minimized_before", v.joinToString(",")) }
+
+    private fun String?.toIds(): Set<String> = this?.split(',')?.filterTo(LinkedHashSet()) { it.isNotBlank() }.orEmpty()
+
+    /** With cards over the map, a phone app shares the screen with both: big, or on a card itself. */
+    var appsShareScreen: Boolean
+        get() = prefs.getBoolean("apps_share_screen", false)
+        set(v) = prefs.edit { putBoolean("apps_share_screen", v) }
+
+    /** How those cards show that they can be minimized, an id from `MinimizeButton`. */
+    var minimizeButton: String
+        get() = MinimizeButton.byId(prefs.getString("minimize_button", null)).id
+        set(v) = prefs.edit { putString("minimize_button", v) }
+
+    /** That button is only to be seen for a moment after a card was minimized or opened; it works all the time. */
+    var hideMinimizeButton: Boolean
+        get() = prefs.getBoolean("hide_minimize_button", false)
+        set(v) = prefs.edit { putBoolean("hide_minimize_button", v) }
 
     /** The map keeps the big space on the dashboard wherever it is in the order. */
     var dashboardMapBig: Boolean
@@ -540,6 +593,30 @@ class Settings(context: Context) {
     var standaloneApps: Boolean
         get() = prefs.getBoolean("standalone_apps", false)
         set(v) = prefs.edit { putBoolean("standalone_apps", v) }
+
+    /**
+     * Typing into standalone apps on the car's own keyboard ([net.prototux.aare.launch.CarInputMethod]), which is the
+     * phone's while they are used. Off: with the phone's own, which Android shows in the car only while it is unlocked.
+     */
+    var carKeyboard: Boolean
+        get() = prefs.getBoolean("car_keyboard", true)
+        set(v) = prefs.edit { putBoolean("car_keyboard", v) }
+
+    /** Launched maps are drawn finer than the car's screen, for smooth edges ([net.prototux.aare.launch.MapDetail]). For those opened from now on. */
+    var smoothMaps: Boolean
+        get() = prefs.getBoolean("smooth_maps", true)
+        set(v) = prefs.edit { putBoolean("smooth_maps", v) }
+
+    /** The user's own keyboard (an input method's id) while AARE's is in its place; null: it is in use. */
+    var phoneKeyboard: String?
+        get() = prefs.getString("phone_keyboard", null)
+        // At once: AARE killed right after it took the keyboard would leave the user without theirs.
+        set(v) = prefs.edit(commit = true) { putString("phone_keyboard", v) }
+
+    /** The languages of the car's keyboard change with a key: the last one used. */
+    var keyboardLanguage: String?
+        get() = prefs.getString("keyboard_language", null)
+        set(v) = prefs.edit { putString("keyboard_language", v) }
 
     /** Keep standalone apps active when Android links their display to the phone display. */
     var standaloneKeepScreenAwake: Boolean
@@ -749,6 +826,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("location_off_always", false)
         set(v) = prefs.edit { putBoolean("location_off_always", v) }
 
+    /** While connected, a phone stuck on 2G or without service looks for a better network (with Shizuku or root): see BackTo4g. */
+    var backTo4g: Boolean
+        get() = prefs.getBoolean("back_to_4g", false)
+        set(v) = prefs.edit { putBoolean("back_to_4g", v) }
+
+    /** The SIM (subscription id) whose 2G AARE has turned off for a moment, -1 for none. Written at once: AARE may be killed before it is on again. */
+    var simWithout2g: Int
+        get() = prefs.getInt("sim_without_2g", -1)
+        set(v) = prefs.edit(commit = true) { putInt("sim_without_2g", v) }
+
     /** While connected, the car's GPS becomes the phone's location (needs AARE as mock location app). */
     var carGpsForPhone: Boolean
         get() = prefs.getBoolean("car_gps", true)
@@ -846,6 +933,19 @@ class Settings(context: Context) {
     var railWidgets: List<String>
         get() = prefs.getString("rail_widgets", null)?.split(',')?.filter { it.isNotBlank() } ?: listOf("clock", "battery", "weather")
         set(v) = prefs.edit { putString("rail_widgets", v.joinToString(",")) }
+
+    /**
+     * The control panel's buttons, in order: ids from `PanelButton` (ui.car), and "home:" with a home
+     * action's own; null until the user changes them.
+     */
+    var panelButtons: List<String>?
+        get() = prefs.getString("panel_buttons", null)?.split('\n')?.filter { it.isNotBlank() }
+        set(v) = prefs.edit { putString("panel_buttons", v?.joinToString("\n")) }
+
+    /** What the car info card shows, in order: ids from `CarInfo` (ui.car); null until the user chooses. */
+    var carInfo: List<String>?
+        get() = prefs.getString("car_info", null)?.split(',')?.filter { it.isNotBlank() }
+        set(v) = prefs.edit { putString("car_info", v?.joinToString(",")) }
 
     /** The car launcher's order: app keys (package names, or the built-in apps' ids), first first. */
     var appOrder: List<String>

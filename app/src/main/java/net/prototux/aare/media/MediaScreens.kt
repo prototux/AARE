@@ -9,9 +9,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -63,21 +67,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 import kotlinx.coroutines.delay
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.buttonColors
 
 /**
  * Full-screen UI of one media app: a top bar (back, title or tabs, search, now playing) over the
  * browse tree, the now-playing view, the queue or the search keyboard.
  */
 @Composable
-internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)? = null) {
+internal fun MediaAppScreen(
+    hub: DefaultMediaHub, app: MediaApp, driving: Boolean, modifier: Modifier,
+    onShowVideo: (() -> Unit)? = null, onOpenApp: (() -> Unit)? = null,
+) {
     val openedAtMove = remember(app.service) { CarFocusVisibility.knobMoves }
     val screenFocus = remember(app.service) { FocusRequester() }
     var screenHasFocus by remember(app.service) { mutableStateOf(false) }
@@ -119,6 +129,20 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
             ui.opened = true
         }
     }
+    // No library to show, and since the last time its player went too: what can be done with it, not an empty player.
+    LaunchedEffect(ui) {
+        if (connection.status.value is MediaConnection.Status.ControlsOnly && connection.state.value.info == null && ui.view != MediaView.BROWSE) {
+            ui.view = MediaView.BROWSE
+            ui.playerShown = false
+        }
+    }
+    // No library to show: to its player, as soon as there is one.
+    LaunchedEffect(ui, status, hasInfo) {
+        if (status is MediaConnection.Status.ControlsOnly && hasInfo && !ui.playerShown) {
+            ui.playerShown = true
+            if (ui.view == MediaView.BROWSE) ui.view = MediaView.NOW_PLAYING
+        }
+    }
     // While connecting, the screen has nothing to focus and the knob's focus can fall back to the
     // rail; once content arrives (outside Now playing, which focuses play/pause itself), it's
     // pulled back in, unless the knob has moved since.
@@ -147,7 +171,7 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
     // First for the knob (a turn either way reaches the screen below), drawn on top.
     if (floating) FloatingBar(ui, Modifier.zIndex(1f))
     Column(Modifier.fillMaxSize()) {
-        if (!floating) TopBar(app, ui, status, source, onShowVideo)
+        if (!floating) TopBar(app, ui, status, source, onShowVideo, onOpenApp.takeUnless { driving })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(
                 targetState = ui.view,
@@ -155,8 +179,10 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
                 label = "media-view",
             ) { view ->
                 when (view) {
-                    MediaView.BROWSE -> BrowseBody(hub, ui, status, source)
-                    MediaView.NOW_PLAYING -> NowPlayingView(hub, connection, source, driving, floatingBar = floating) { ui.view = it }
+                    MediaView.BROWSE -> BrowseBody(hub, ui, status, source, driving, onOpenApp)
+                    MediaView.NOW_PLAYING -> NowPlayingView(
+                        hub, connection, source, driving, floatingBar = floating, canBrowse = status !is MediaConnection.Status.ControlsOnly,
+                    ) { ui.view = it }
                     MediaView.QUEUE -> QueueView(connection, source) { ui.view = MediaView.NOW_PLAYING }
                     MediaView.SEARCH -> SearchView(ui, driving)
                 }
@@ -178,8 +204,12 @@ private fun FloatingBar(ui: MediaUi, modifier: Modifier) {
 }
 
 @Composable
-private fun TopBar(app: MediaApp, ui: MediaUi, status: MediaConnection.Status, source: SourceState, onShowVideo: (() -> Unit)?) {
+private fun TopBar(
+    app: MediaApp, ui: MediaUi, status: MediaConnection.Status, source: SourceState,
+    onShowVideo: (() -> Unit)?, onOpenApp: (() -> Unit)?,
+) {
     val d = LocalCarDimens.current
+    val controlsOnly = status is MediaConnection.Status.ControlsOnly
     Row(
         Modifier.fillMaxWidth().height(d.touchTarget + 16.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -203,14 +233,16 @@ private fun TopBar(app: MediaApp, ui: MediaUi, status: MediaConnection.Status, s
                 else -> Title(app.label)
             }
         }
-        if (onShowVideo != null && ui.view != MediaView.SEARCH) {
+        if (controlsOnly && onOpenApp != null && ui.view != MediaView.SEARCH) {
+            CircleButton(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.media_action_open_app, app.label), onClick = onOpenApp)
+        } else if (onShowVideo != null && ui.view != MediaView.SEARCH) {
             CircleButton(Icons.Rounded.OndemandVideo, stringResource(R.string.media_action_show_video), onClick = onShowVideo)
         }
         val ready = status as? MediaConnection.Status.Ready
         if (ready?.searchSupported == true && ui.view == MediaView.BROWSE) {
             CircleButton(Icons.Rounded.Search, stringResource(R.string.media_action_search), onClick = { ui.opened = true; ui.view = MediaView.SEARCH })
         }
-        if (ui.view == MediaView.NOW_PLAYING) {
+        if (ui.view == MediaView.NOW_PLAYING && !controlsOnly) {
             CircleButton(Icons.Rounded.LibraryMusic, stringResource(R.string.media_action_browse), onClick = { ui.opened = true; ui.view = MediaView.BROWSE })
         } else if (ui.view == MediaView.BROWSE && source.info != null) {
             NowPlayingChip(source) { ui.opened = true; ui.view = MediaView.NOW_PLAYING }
@@ -238,16 +270,17 @@ internal fun AppBadge(app: MediaApp, sizeDp: Int) {
 @Composable
 private fun NowPlayingChip(source: SourceState, onClick: () -> Unit) {
     val info = source.info ?: return
+    val (bg, fg) = buttonColors(solid = true, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     Row(
-        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.secondaryContainer)
+        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(bg)
             .carClickable(MaterialTheme.shapes.extraLarge, onClick = onClick).padding(start = 8.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.size(48.dp), CircleShape)
         Spacer(Modifier.width(12.dp))
-        Icon(
+        ButtonIcon(
             if (info.playing) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow, stringResource(R.string.media_now_playing_label),
-            tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(32.dp),
+            tint = fg, modifier = Modifier.size(32.dp),
         )
     }
 }
@@ -255,7 +288,10 @@ private fun NowPlayingChip(source: SourceState, onClick: () -> Unit) {
 // ---------------------------------------------------------------- browse
 
 @Composable
-private fun BrowseBody(hub: DefaultMediaHub, ui: MediaUi, status: MediaConnection.Status, source: SourceState) {
+private fun BrowseBody(
+    hub: DefaultMediaHub, ui: MediaUi, status: MediaConnection.Status, source: SourceState,
+    driving: Boolean, onOpenApp: (() -> Unit)?,
+) {
     val level = ui.level
     Column(Modifier.fillMaxSize()) {
         val error = (status as? MediaConnection.Status.Failed)?.error ?: source.error
@@ -270,7 +306,45 @@ private fun BrowseBody(hub: DefaultMediaHub, ui: MediaUi, status: MediaConnectio
             level != null -> BrowseLevel(hub, ui, level)
             status is MediaConnection.Status.Connecting -> Placeholder(stringResource(R.string.media_connecting_to, ui.connection.app.label), loading = true)
             status is MediaConnection.Status.Failed -> Unit
+            status is MediaConnection.Status.ControlsOnly -> NoLibrary(ui, source, driving, onOpenApp)
             else -> Placeholder(stringResource(R.string.common_loading), loading = true)
+        }
+    }
+}
+
+/**
+ * An app that opens its library to Android Auto alone: what can be done with it from here, in the
+ * place of a list. [onOpenApp] is null when phone apps can't open on the car screen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NoLibrary(ui: MediaUi, source: SourceState, driving: Boolean, onOpenApp: (() -> Unit)?) {
+    val app = ui.connection.app
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        AppBadge(app, 96)
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(R.string.media_no_library, app.label), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(if (onOpenApp != null) R.string.media_no_library_open_app else R.string.media_no_library_controls),
+            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (source.info != null) {
+                Pill(stringResource(R.string.media_now_playing_label), selected = true, onClick = { ui.view = MediaView.NOW_PLAYING }, icon = Icons.Rounded.GraphicEq)
+            } else {
+                Pill(stringResource(R.string.media_action_play), selected = true, icon = Icons.Rounded.PlayArrow,
+                    onClick = { ui.playerShown = true; ui.connection.playPause(); ui.view = MediaView.NOW_PLAYING })
+            }
+            if (onOpenApp != null && !driving) {
+                Pill(stringResource(R.string.media_action_open_app, app.label), selected = false, onClick = onOpenApp, icon = Icons.AutoMirrored.Rounded.OpenInNew)
+            }
         }
     }
 }

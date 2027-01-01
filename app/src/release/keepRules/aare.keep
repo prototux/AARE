@@ -1,0 +1,17 @@
+# Names stay as they are: stack traces in bug reports and the connection log can be read without a mapping file.
+-dontobfuscate
+
+# Started by name in another process, by Shizuku (bindUserService) or app_process (RootHelper).
+-keep class net.prototux.aare.launch.LaunchHostService { <init>(...); }
+-keep class net.prototux.aare.car.ShellBluetoothService { <init>(...); }
+-keep class net.prototux.aare.transport.wireless.ShellWifiService { <init>(...); }
+-keep class net.prototux.aare.setup.ShellSetupService { <init>(...); }
+-keep class net.prototux.aare.audio.ShellAudioService { <init>(...); }
+-keep class net.prototux.aare.launch.LaunchMain { public static void main(java.lang.String[]); }
+-keep class net.prototux.aare.audio.SuAudioMain { public static void main(java.lang.String[]); }
+
+# protobuf-javalite finds the fields of a message by their names.
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+
+# Car apps send their templates as class and field names (androidx.car.app's Bundler), also ones AARE's code doesn't name.
+-keep class androidx.car.app.** { *; }

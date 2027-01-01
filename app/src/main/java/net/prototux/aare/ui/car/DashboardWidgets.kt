@@ -68,10 +68,10 @@ internal fun weatherIcon(w: Weather): ImageVector = when (w.code) {
 
 /** The temperature and sky, next to the clock like Android Auto's. */
 @Composable
-internal fun WeatherChip(weather: Weather?) {
+internal fun WeatherChip(weather: Weather?, size: StatusSize = StatusSize.SMALL) {
     val w = weather ?: return
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(weatherIcon(w), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+        Icon(weatherIcon(w), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size.weather))
         Text("${w.temperature}${w.unit}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }

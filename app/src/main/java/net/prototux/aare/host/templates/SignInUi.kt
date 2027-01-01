@@ -72,7 +72,7 @@ private fun SignInBody(t: SignInTemplate) {
         is InputSignInMethod -> {
             val state = rememberInputState(method)
             methodUi = { InputMethodField(method, state) }
-            if (state.editing) keyboardSlot = { CarKeyboard(keyboardMode(method.keyboardType), state.sink, Icons.AutoMirrored.Rounded.KeyboardReturn) }
+            if (state.editing) keyboardSlot = { CarKeyboard(keyboardMode(method.keyboardType), state.sink, Icons.AutoMirrored.Rounded.KeyboardReturn, latin = method.inputType == InputSignInMethod.INPUT_TYPE_PASSWORD) }
         }
         is PinSignInMethod -> methodUi = { PinCode(method.pinCode.plain()) }
         is QRCodeSignInMethod -> methodUi = { QrCodeView(method.uri.toString()) }

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- launch/CarInputMethod: a keyboard for the apps on the car's screen alone, so it has nothing to set up. -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android" />

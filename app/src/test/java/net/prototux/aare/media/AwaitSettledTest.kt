@@ -32,6 +32,12 @@ class AwaitSettledTest {
         assertTrue(elapsedMs(start) < 5_000)
     }
 
+    /** An app that keeps its library to itself still plays: "resume music" must not give up on it. */
+    @Test
+    fun controlsOnlyIsTrue() = runBlocking {
+        assertTrue(awaitSettled(MutableStateFlow(MediaConnection.Status.ControlsOnly), 10_000))
+    }
+
     @Test
     fun failedIsFalse() = runBlocking {
         val status = MutableStateFlow<MediaConnection.Status>(MediaConnection.Status.Connecting)

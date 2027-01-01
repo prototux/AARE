@@ -33,14 +33,19 @@ internal class SensorRequests(
         pump()
     }
 
-    /** The car answered the request in flight (whatever the status: a refused sensor stays silent). */
-    @Synchronized fun answered() {
-        if (pending == null) {
+    /**
+     * The car answered the request in flight (whatever the status: a refused sensor stays silent).
+     * Returns the sensor that request was for, null if none was waiting for an answer.
+     */
+    @Synchronized fun answered(): SensorType? {
+        val type = pending
+        if (type == null) {
             log("sensor answer with no request pending")
-            return
+            return null
         }
         pending = null
         pump()
+        return type
     }
 
     @Synchronized fun stop() {

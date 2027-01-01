@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.buttonColors
+import net.prototux.aare.ui.theme.buttonStyle
 
 /**
  * TabTemplate: app icon and tabs in the header, the active tab's template below. Selecting a tab
@@ -82,17 +84,16 @@ internal fun TabTemplateView(t: TabTemplate) {
 @Composable
 private fun TabChip(tab: Tab, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val bg = if (selected) scheme.secondaryContainer else Color.Transparent
-    val fg = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+    val (bg, fg) = buttonColors(selected, if (selected) scheme.secondaryContainer else Color.Transparent, if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
     Row(
         Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(bg)
             .carClickable(MaterialTheme.shapes.extraLarge, onClick = onClick)
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CarIconView(tab.icon, 30.dp, monochromeTint = fg)
+        CarIconView(tab.icon, 30.dp, monochromeTint = fg, on = bg)
         Spacer(Modifier.width(10.dp))
-        CarTextView(tab.title, style = MaterialTheme.typography.labelLarge, color = fg)
+        CarTextView(tab.title, style = buttonStyle(MaterialTheme.typography.labelLarge), color = fg, button = true)
     }
 }
 

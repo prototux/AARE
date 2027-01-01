@@ -51,8 +51,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
+            // R8 drops the code and resources nothing uses, most of Compose's icons and Material: a third of
+            // the size, and less to load at the start of a drive. What it can't see is used: src/release/keepRules.
             optimization {
-                enable = false
+                enable = true
             }
         }
     }

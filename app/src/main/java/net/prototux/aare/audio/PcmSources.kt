@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
@@ -338,13 +339,16 @@ internal interface AudioHelper {
  */
 internal object ShellAudio : AudioHelper {
     override val name = "Shizuku"
+    private const val PROCESS = "audio"
+    private val leftOverEnded = AtomicBoolean(false)
     private val lease = HelperLease<Context, IShellAudio>(
         newBinding = { context ->
-            val args = ShizukuHelper.args(context, ShellAudioService::class.java, "audio")
-            // Leave the helper running when the last user goes (it ends with AARE's process):
-            // removing it and binding again straight away, as a failover does, can leave the
-            // new bind never connecting.
-            HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface, remove = false)) {
+            // Before AARE's first of its own: the one before this fix ran on, days old, through every update.
+            if (leftOverEnded.compareAndSet(false, true)) {
+                runCatching { ShizukuHelper.endLeftOver(context, ShellAudioService::class.java, PROCESS) }.onFailure { Log.w(TAG, "left-over helper", it) }
+            }
+            val args = ShizukuHelper.args(context, ShellAudioService::class.java, PROCESS)
+            HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface)) {
                 // Its pipes close with it, so each stream reads -1 and its output fails over.
                 DiagLog.add("car audio: the Shizuku helper stopped")
             }
@@ -352,6 +356,7 @@ internal object ShellAudio : AudioHelper {
         timeoutMs = 5_000,
         available = { Privileged.now(it).shellAudioHelper },
         onFailed = { b -> b.bindError?.let { Log.w(TAG, "Shizuku bind", it) } },
+        lingerMs = 5_000,
     )
 
     /** The helper, bound if needed; null if Shizuku can't start it. Pair with [release]. */
@@ -387,8 +392,30 @@ internal object RootAudio : AudioHelper {
     override fun release(service: IShellAudio) = lease.release(service)
 }
 
-/** A PCM pipe from [ShellAudioService] in [helper]; [open] asks it for the stream. */
-abstract class ShellPipeSource internal constructor(private val context: Context, private val helper: AudioHelper) : PcmSource {
+/**
+ * Whose a helper's streams are. The helper knows a stream by its key alone, and starting one ends the
+ * one before it: a source released late, after the next has taken its key, must not end that one's.
+ */
+internal class StreamOwners {
+    private val owners = HashMap<Pair<Any, Int>, Any>()
+
+    @Synchronized fun <T> start(helper: Any, key: Int, owner: Any, start: () -> T): T {
+        owners[helper to key] = owner
+        return start()
+    }
+
+    /** Runs [stop] if the stream is still [owner]'s. */
+    @Synchronized fun stop(helper: Any, key: Int, owner: Any, stop: () -> Unit) {
+        if (owners[helper to key] !== owner) return
+        owners.remove(helper to key)
+        stop()
+    }
+}
+
+private val streams = StreamOwners()
+
+/** A PCM pipe from [ShellAudioService] in [helper]; [open] asks it for the stream, which it knows by [key]. */
+abstract class ShellPipeSource internal constructor(private val context: Context, private val helper: AudioHelper, private val key: Int) : PcmSource {
     private var service: IShellAudio? = null
     private var stream: InputStream? = null
 
@@ -400,7 +427,7 @@ abstract class ShellPipeSource internal constructor(private val context: Context
     override fun start(): Boolean {
         val s = helper.acquire(context) ?: run { failure = "the ${helper.name} helper could not be started"; return false }
         service = s
-        val pfd = runCatching { open(s) }.onFailure { Log.w(TAG, "${helper.name} capture", it) }.getOrNull()
+        val pfd = runCatching { streams.start(s, key, this) { open(s) } }.onFailure { Log.w(TAG, "${helper.name} capture", it) }.getOrNull()
         if (pfd == null) {
             val why = runCatching { s.lastFailure() }.getOrNull()
             DiagLog.add("car audio: ${helper.name} capture refused${why?.let { " ($it)" }.orEmpty()}")
@@ -421,7 +448,7 @@ abstract class ShellPipeSource internal constructor(private val context: Context
     override fun release() {
         val s = service ?: return
         service = null
-        runCatching { close(s) }
+        runCatching { streams.stop(s, key, this) { close(s) } }
         runCatching { stream?.close() }
         stream = null
         helper.release(s)
@@ -430,7 +457,7 @@ abstract class ShellPipeSource internal constructor(private val context: Context
 
 /** The phone's whole output, recorded by [ShellAudioService] in [helper]: navigation voice mixed into the music. */
 class OutputSource internal constructor(context: Context, helper: AudioHelper, private val rate: Int, private val channels: Int) :
-    ShellPipeSource(context, helper) {
+    ShellPipeSource(context, helper, key = 0) {
     override fun open(service: IShellAudio): ParcelFileDescriptor? = service.start(rate, channels)
     override fun close(service: IShellAudio) = service.stop()
 }
@@ -443,11 +470,15 @@ class PolicySource internal constructor(
     private val rate: Int,
     private val channels: Int,
     private val volume: Int = AudioPolicyCapture.VOLUME_AS_IS,
-) : ShellPipeSource(context, helper) {
-    // One stream per car channel in the helper, told apart by their usages.
-    private val key = usages.sorted().hashCode()
+) : ShellPipeSource(context, helper, streamKey(usages)) {
+    private val key = streamKey(usages)
     override fun open(service: IShellAudio): ParcelFileDescriptor? = service.startPolicy(key, rate, channels, usages, volume)
     override fun close(service: IShellAudio) = service.stopPolicy(key)
+
+    private companion object {
+        /** One stream per car channel in the helper, told apart by their usages. */
+        fun streamKey(usages: IntArray) = usages.sorted().hashCode()
+    }
 }
 
 private const val TAG = "AareCapture"

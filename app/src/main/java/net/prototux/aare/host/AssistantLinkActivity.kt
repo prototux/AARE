@@ -7,6 +7,7 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
+import net.prototux.aare.ui.car.NoticeAction
 import org.json.JSONObject
 
 /**
@@ -68,6 +69,6 @@ class AssistantLinkActivity : Activity() {
     /** Never acts straight from a link: the driver taps the action on the car screen first. */
     private fun confirm(rt: CarRuntime, kind: String, title: String, button: String, act: () -> Unit) {
         DiagLog.add("assistant link: $kind, asking the driver")
-        rt.notice(title, getString(R.string.notif_asked_by_link), durationMs = 10_000, actions = listOf(button to act))
+        rt.notice(title, getString(R.string.notif_asked_by_link), durationMs = 10_000, actions = listOf(NoticeAction(button, run = act)))
     }
 }

@@ -13,8 +13,10 @@ class StyleSwatchTest {
             val night = theme.night
             // A glass theme's background is transparent: the dot shows its backdrop instead.
             val background = if (night.background.alpha == 1f) night.background else theme.nightBackdrop.first()
-            assertEquals(listOf(background, night.primary), styleSwatch("${it.themeId}/${it.layout.id}"))
-            assertEquals(listOf(background, night.primary), styleSwatch(it.themeId))
+            // Colors that flow are what that style is about.
+            val colors = theme.nightGlass?.flow?.let { flow -> listOf(flow.one, flow.two, flow.rim) } ?: listOf(background, night.primary)
+            assertEquals(colors, styleSwatch("${it.themeId}/${it.layout.id}"))
+            assertEquals(colors, styleSwatch(it.themeId))
         }
         CarAccents.all.forEach { assertEquals(listOf(it.dark.primary), styleSwatch(it.id)) }
     }

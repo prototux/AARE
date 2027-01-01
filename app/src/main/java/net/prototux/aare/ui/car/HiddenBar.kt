@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LocalCarDimens
 import kotlin.math.roundToInt
+import net.prototux.aare.ui.theme.buttonColors
 
 /** How long the hidden bar stays once brought back, after the last touch in it. */
 private const val BAR_REVEAL_MS = 4_000L
@@ -121,8 +122,7 @@ private fun BarRevealButton(
     val travelY = (with(density) { area.height.toPx() } - buttonPx - marginPx * 2).coerceAtLeast(0f)
     val scale by animateFloatAsState(if (dragged != null) 1.1f else 1f, tween(120), label = "bar button scale")
     val opacity = if (dragged != null) 0.9f else 0.6f
-    val fill = MaterialTheme.colorScheme.primaryContainer
-    val ink = MaterialTheme.colorScheme.onPrimaryContainer
+    val (fill, ink) = buttonColors(solid = true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
     Box(
         modifier
             .offset { IntOffset((marginPx + shown.x * travelX).roundToInt(), (marginPx + shown.y * travelY).roundToInt()) }

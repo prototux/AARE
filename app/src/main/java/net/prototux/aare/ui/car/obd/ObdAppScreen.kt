@@ -45,6 +45,7 @@ import net.prototux.aare.obdapp.ObdAppSettings
 import net.prototux.aare.obdapp.ObdHistory
 import java.text.DateFormat
 import java.util.Date
+import net.prototux.aare.ui.theme.buttonColors
 
 private enum class ObdTab(val label: Int) {
     DASH(R.string.obd_tab_dash), TRIP(R.string.obd_tab_trip), TRACK(R.string.obd_tab_track), LAP(R.string.obd_tab_lap),
@@ -343,15 +344,16 @@ private fun CardPicker(settings: ObdAppSettings, wide: Boolean, onDone: () -> Un
         @Composable { m: Modifier ->
             val place = picked.indexOf(v)
             val selected = place >= 0
+            val scheme = MaterialTheme.colorScheme
+            val (bg, fg) = buttonColors(selected, if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh, if (selected) scheme.onPrimaryContainer else scheme.onSurface)
             Row(
-                m.themed(MaterialTheme.shapes.small, if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                m.themed(MaterialTheme.shapes.small, bg)
                     .carClickable(MaterialTheme.shapes.small) {
                         picked = if (selected) picked - v else if (picked.size < CardValue.MAX) picked + v else picked
                         settings.cardValues = picked
                     }.padding(horizontal = sdp(12f)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                 Icon(v.icon, null, tint = fg, modifier = Modifier.size(sdp(26f)))
                 Text(stringResource(v.label), fontSize = ssp(17f), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = sdp(8f)))

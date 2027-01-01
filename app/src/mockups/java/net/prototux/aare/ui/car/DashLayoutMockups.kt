@@ -45,7 +45,7 @@ class DashLayoutMockups {
         listOf(0.45f, 0.35f, 0.2f),
     )
 
-    /** The newer cards: the trip, a clock, the phone, the speed, car health and the OBD card. */
+    /** The newer cards: the trip, a clock, the phone, the speed, car info and the OBD card. */
     private val newCards = DashNode.Split(
         SplitAxis.HORIZONTAL,
         listOf(

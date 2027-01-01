@@ -27,8 +27,9 @@ object SetupPermissions {
 
 /**
  * The commands the Shizuku setup runs as the shell ([ShellSetupService]), and nothing else: grant
- * AARE's runtime permissions and its notification access, and disable or enable Google's Android
- * Auto for the user (never uninstall it, never clear its data). Each is an argv, run without a shell.
+ * AARE's runtime permissions and its notification access, compile AARE's code, and disable or enable
+ * Google's Android Auto for the user (never uninstall it, never clear its data). Each is an argv, run
+ * without a shell.
  */
 object ShizukuSetup {
     const val ANDROID_AUTO = "com.google.android.projection.gearhead"
@@ -52,6 +53,12 @@ object ShizukuSetup {
     fun disableAndroidAuto(userId: Int) = listOf("pm", "disable-user", "--user", "$userId", ANDROID_AUTO)
 
     fun enableAndroidAuto(userId: Int) = listOf("pm", "enable", "--user", "$userId", ANDROID_AUTO)
+
+    /**
+     * Compiles all of [pkg]'s code, whatever it is now. Not only what a profile names ("speed-profile"): right
+     * after an update there is none yet, and Android then says "Success" for having compiled nothing.
+     */
+    fun compile(pkg: String) = listOf("cmd", "package", "compile", "-m", "speed", "-f", pkg)
 
     /**
      * Whether a command worked. pm and cmd print their errors ("Error: …", "Exception occurred…",

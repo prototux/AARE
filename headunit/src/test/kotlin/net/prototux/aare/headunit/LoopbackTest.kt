@@ -16,6 +16,7 @@ import aap_protobuf.service.media.sink.message.VideoConfigurationOuterClass.Vide
 import aap_protobuf.service.media.video.message.VideoFocusModeOuterClass.VideoFocusMode
 import aap_protobuf.service.phonestatus.message.PhoneStatusInputOuterClass.PhoneStatusInput
 import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
+import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
 import aap_protobuf.service.wifiprojection.message.WifiCredentialsRequestOuterClass.WifiCredentialsRequest
 import aap_protobuf.service.wifiprojection.message.WifiCredentialsResponseOuterClass.WifiCredentialsResponse
 import aap_protobuf.shared.InstrumentClusterInputOuterClass.InstrumentClusterInput
@@ -23,10 +24,13 @@ import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import net.prototux.aare.aap.AapLog
 import net.prototux.aare.aap.AapMessage
 import net.prototux.aare.aap.AapSession
+import net.prototux.aare.aap.ControlMsg
 import net.prototux.aare.aap.PhoneDescription
 import net.prototux.aare.aap.PhoneIdentity
 import net.prototux.aare.aap.Priority
+import net.prototux.aare.aap.SensorMsg
 import net.prototux.aare.aap.ServiceChannel
+import net.prototux.aare.aap.SessionOptions
 import net.prototux.aare.aap.SocketTransport
 import net.prototux.aare.aap.WifiProjectionMsg
 import net.prototux.aare.aap.cert.SelfSignedCertificate
@@ -77,6 +81,29 @@ class LoopbackTest {
         l.bluetooth.requestPairing(PHONE_BT_ADDRESS)
         l.roundTrip()
         assertNull(l.pairing.poll())
+    }
+
+    /** Every sensor is asked for, the ones the car doesn't list last, and each answer finds its sensor. */
+    @Test
+    fun sensorsTheCarDoesNotListAreRefused() {
+        val l = connect()
+        l.awaitRunning()
+        l.awaitTrue("answer for every sensor") { l.sensorAnswers.size == SensorType.values().size }
+        val answers = l.sensorAnswers.toList()
+        assertTrue(answers.all { (_, status, listed) -> status == if (listed) MessageStatus.STATUS_SUCCESS else MessageStatus.STATUS_INVALID_SENSOR })
+        assertTrue("listed ones first", answers.dropWhile { it.third }.none { it.third })
+        assertTrue(SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA in answers.filter { !it.third }.map { it.first })
+    }
+
+    /** A recording has the car's description and its sensors, not its pings. */
+    @Test
+    fun theTapSeesWhatTheCarSends() {
+        val l = connect()
+        l.awaitRunning()
+        l.awaitTrue("sensor batch") { l.tapped.any { it.first == "sensors" && it.second == SensorMsg.BATCH } }
+        val description = l.tapped.first { it.first == null && it.second == ControlMsg.SERVICE_DISCOVERY_RESPONSE }.third
+        assertEquals(l.discovery, ServiceDiscoveryResponse.parseFrom(description))
+        assertTrue(l.tapped.none { it.first == null && (it.second == ControlMsg.PING_REQUEST || it.second == ControlMsg.PING_RESPONSE) })
     }
 
     @Test
@@ -186,6 +213,9 @@ class LoopbackTest {
     private class Link(sim: Sim) {
         val errors = CopyOnWriteArrayList<String>()
         val audioFocus = LinkedBlockingQueue<AudioFocusNotification>()
+        val sensorAnswers = LinkedBlockingQueue<Triple<SensorType, MessageStatus, Boolean>>()
+        /** What the session's tap got from the car: channel, message id, body. */
+        val tapped = LinkedBlockingQueue<Triple<String?, Int, ByteArray>>()
         val navFocus = LinkedBlockingQueue<NavFocusNotification>()
         val pairing = LinkedBlockingQueue<Pair<Boolean, Boolean>>()
         val phoneInputs = LinkedBlockingQueue<PhoneStatusInput>()
@@ -219,7 +249,8 @@ class LoopbackTest {
                 override fun w(msg: String, t: Throwable?) {}
                 override fun e(msg: String, t: Throwable?) { errors += msg }
             }
-            phone = AapSession(SocketTransport(phoneSocket), PHONE, PhoneDescription("Test phone", "AARE"), Callbacks(), log)
+            phone = AapSession(SocketTransport(phoneSocket), PHONE, PhoneDescription("Test phone", "AARE"), Callbacks(), log,
+                SessionOptions(tap = { received, channel, _, id, body -> if (received) tapped += Triple(channel, id, body) }))
             hu = HeadUnit(SocketTransport(huSocket), HU, HeadUnit.Options(sim = sim), object : HeadUnit.Listener {
                 override fun status(text: String) {}
                 override fun videoStarted(width: Int, height: Int) {}
@@ -297,7 +328,8 @@ class LoopbackTest {
                 })
                 s.hasSensorSourceService() -> SensorChannel(s, object : SensorChannel.Listener {
                     override fun onSensors(batch: SensorBatch) {}
-                })
+                    override fun onSensorAnswer(type: SensorType, status: MessageStatus, listed: Boolean) { sensorAnswers += Triple(type, status, listed) }
+                }, askUnlisted = true)
                 s.hasNavigationStatusService() -> NavigationStatusChannel(s)
                 s.hasMediaPlaybackService() -> MediaPlaybackChannel(s)
                 s.hasPhoneStatusService() -> PhoneStatusChannel(s) { phoneInputs += it }

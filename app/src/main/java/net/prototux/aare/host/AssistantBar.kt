@@ -3,13 +3,7 @@ package net.prototux.aare.host
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarText
 import androidx.car.app.model.MessageTemplate
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,11 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,9 +40,15 @@ import net.prototux.aare.R
 import net.prototux.aare.media.Pill
 import net.prototux.aare.ui.car.AppIcon
 import net.prototux.aare.ui.car.CarAppEntry
-import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.carClickable
-import net.prototux.aare.ui.car.barTucked
+import net.prototux.aare.ui.car.LocalBarRoom
+import net.prototux.aare.ui.car.Voice
+import net.prototux.aare.ui.car.VoicePulse
+import net.prototux.aare.ui.car.assistantLight
+import net.prototux.aare.ui.car.comesUp
+import net.prototux.aare.ui.car.rememberVoicePulse
+import net.prototux.aare.ui.car.voiceRings
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
@@ -86,14 +84,15 @@ internal fun AssistantBar(
         }
     }
 
-    Box(modifier.then(assistantBarPadding(runtime.ui)).rotaryArea(floating = true)) {
+    val pulse = rememberVoicePulse(if (listening) Voice.LISTENS else Voice.QUIET)
+    Box(modifier.assistantBarPlace().comesUp().rotaryArea(floating = true)) {
         Column(
             Modifier.widthIn(max = 960.dp).fillMaxWidth().clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest).assistantLight(pulse)
                 .carClickable(MaterialTheme.shapes.large, onClick = onExpand).padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ListeningIcon(entry, listening)
+                WithRings(pulse) { AppIcon(entry, 48) }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     val title = message?.header?.title?.text() ?: message?.title?.text() ?: entry.label
@@ -102,7 +101,7 @@ internal fun AssistantBar(
                     if (text.isNotBlank()) {
                         Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     } else if (listening) {
-                        Text(stringResource(R.string.assistant_listening), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.assistant_listening), style = MaterialTheme.typography.titleMedium)
                     }
                 }
                 // Stop: it stops the assistant, not only the bar (see CarRuntime.stopAssistant).
@@ -128,21 +127,25 @@ internal fun AssistantBar(
  * It closes by itself when the session ends.
  */
 @Composable
-internal fun PhoneAssistantBar(shown: PhoneAssistantShown, runtime: CarRuntime, modifier: Modifier, onStop: () -> Unit, bigStop: Boolean) {
+internal fun PhoneAssistantBar(shown: PhoneAssistantShown, modifier: Modifier, onStop: () -> Unit, bigStop: Boolean) {
     val (icon, text) = when (shown.state) {
         PhoneAssistantSession.State.LISTENING -> Icons.Rounded.Mic to R.string.assistant_listening
         PhoneAssistantSession.State.SPEAKING -> Icons.Rounded.RecordVoiceOver to R.string.assistant_speaking
         else -> Icons.Rounded.PhoneAndroid to R.string.assistant_on_phone
     }
-    val listening = shown.state == PhoneAssistantSession.State.LISTENING
+    val pulse = rememberVoicePulse(when (shown.state) {
+        PhoneAssistantSession.State.LISTENING -> Voice.LISTENS
+        PhoneAssistantSession.State.SPEAKING -> Voice.SPEAKS
+        else -> Voice.QUIET
+    })
     // Its own knob area, floating over the screen like the car app assistant's bar: a tilt reaches Stop.
-    Box(modifier.then(assistantBarPadding(runtime.ui)).rotaryArea(floating = true)) {
+    Box(modifier.assistantBarPlace().comesUp().rotaryArea(floating = true)) {
         Row(
             Modifier.widthIn(max = 960.dp).fillMaxWidth().clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 20.dp, vertical = 16.dp),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest).assistantLight(pulse).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ListeningRing(listening) {
+            WithRings(pulse) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                     Icon(icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
@@ -150,25 +153,16 @@ internal fun PhoneAssistantBar(shown: PhoneAssistantShown, runtime: CarRuntime, 
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(shown.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(text), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(text), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             AssistantStopButton(bigStop, onStop)
         }
     }
 }
 
-/** Where the assistant bars sit: along the bottom, clear of the rail. */
+/** Where the assistant bars sit: along the bottom, clear of the layout's bar. */
 @Composable
-private fun assistantBarPadding(ui: CarUiState): Modifier {
-    val d = LocalCarDimens.current
-    return when {
-        // The bar is hidden behind its button: nothing to keep clear of.
-        ui.barTucked -> Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-        ui.railBottom -> Modifier.padding(bottom = d.railWidth + 12.dp, start = 12.dp, end = 12.dp)
-        ui.railOnRight -> Modifier.padding(end = d.railWidth + 12.dp, start = 12.dp, bottom = 12.dp)
-        else -> Modifier.padding(start = d.railWidth + 12.dp, end = 12.dp, bottom = 12.dp)
-    }
-}
+internal fun Modifier.assistantBarPlace(): Modifier = padding(LocalBarRoom.current).padding(12.dp)
 
 /**
  * The assistant bars' stop: big and red unless the voice button itself is the stop button
@@ -181,30 +175,18 @@ private fun AssistantStopButton(bigStop: Boolean, onStop: () -> Unit) {
     Box(Modifier.size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onStop), contentAlignment = Alignment.Center) {
         if (bigStop) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onError)
+                ButtonIcon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), MaterialTheme.colorScheme.onError, Modifier.size(36.dp))
             }
         } else {
-            Icon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            ButtonIcon(Icons.Rounded.Close, stringResource(R.string.assistant_stop), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+/** [content], 48 dp, with rings going out from it while the assistant listens or speaks. */
 @Composable
-private fun ListeningIcon(entry: CarAppEntry, listening: Boolean) {
-    ListeningRing(listening) { AppIcon(entry, 48) }
-}
-
-/** A 64 dp ring around [content] (48 dp) that pulses while the assistant listens. */
-@Composable
-private fun ListeningRing(listening: Boolean, content: @Composable () -> Unit) {
-    val pulse = if (listening) {
-        val p by rememberInfiniteTransition(label = "listen").animateFloat(1f, 1.18f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "pulse")
-        p
-    } else 1f
-    val ring = if (listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
-    Box(Modifier.size(64.dp).scale(pulse).border(3.dp, ring, CircleShape).padding(6.dp), contentAlignment = Alignment.Center) {
-        content()
-    }
+private fun WithRings(pulse: VoicePulse, content: @Composable () -> Unit) {
+    Box(Modifier.size(64.dp).voiceRings(pulse, MaterialTheme.colorScheme.primary, core = 48f / 64), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable

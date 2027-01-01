@@ -1,5 +1,7 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.ui.theme.CarThemes
+
 /** A place in the dashboard's order: one of AARE's cards ([DashCard]) or one of the user's own ([FaceCard]). */
 sealed interface DashItem {
     /** Stored in the settings and in saved layouts: never change it once released. */
@@ -54,6 +56,11 @@ enum class DashCard(override val id: String) : DashItem {
 
         /** Before the dashboard was configurable: the map, the music, the next event, else the latest notification. */
         val DEFAULT = listOf(MAP, MEDIA, CALENDAR, NOTIFICATION)
+        /** With cards over the map, or a theme that has the detailed ones: those first. */
+        private val DETAILED = listOf(MAP, WEATHER, CALENDAR, MEDIA)
+        /** The cards of a style until the user chooses their own. */
+        fun defaultFor(themeId: String, layout: CarLayout): List<DashCard> =
+            if (layout.floats || CarThemes.byId(themeId).richCards) DETAILED else DEFAULT
     }
 }
 

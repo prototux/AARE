@@ -1,5 +1,7 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.runtime.CompositionLocalProvider
+import net.prototux.aare.ui.theme.ButtonIcon
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import androidx.compose.ui.res.stringResource
@@ -44,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import net.prototux.aare.ui.theme.buttonColors
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarTheme
@@ -99,12 +102,16 @@ internal fun DockShell(
                 }
             }
             OverMap { DashLayoutPicker(state, actions) }
-            overlay(Modifier.align(Alignment.BottomCenter))
+            CompositionLocalProvider(LocalBarRoom provides barRoom(if (state.barTucked) 0.dp else DOCK_SIZE, bottom = portrait, onRight = state.driverOnRight)) {
+                overlay(Modifier.align(Alignment.BottomCenter))
+            }
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
         }
     }
 }
+
+private val DOCK_SIZE = 96.dp
 
 @Composable
 private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = false) = CarTheme(night = true) {
@@ -114,31 +121,35 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     val voice: @Composable () -> Unit = {
         val scheme = MaterialTheme.colorScheme
         val stop = state.voiceButtonIsStop
-        Box(Modifier.size(52.dp).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> scheme.secondaryContainer })
+        val (idle, onIdle) = buttonColors(solid = false, scheme.secondaryContainer, scheme.onSecondaryContainer)
+        val (on, onOn) = buttonColors(solid = true, scheme.primary, scheme.onPrimary)
+        val pulse = rememberVoicePulse(if (state.listensInApp) Voice.LISTENS else Voice.QUIET)
+        Box(Modifier.size(52.dp).voiceRings(pulse, if (stop) scheme.error else on, core = 1f).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> on; else -> idle })
             .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
-            if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
-            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer)
+            if (stop) ButtonIcon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
+            else ButtonIcon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) onOn else onIdle)
         }
     }
     // The home button: the app grid, or the dashboard when already on it.
     val homeButton: @Composable () -> Unit = {
         val home = state.screen == CarScreen.Launcher
-        Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
+        val (bg, fg) = buttonColors(solid = false, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(bg)
             // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
             .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null) {
                 if (home) actions.goHome() else actions.openLauncher()
             }, contentAlignment = Alignment.Center) {
-            Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            ButtonIcon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home), tint = fg)
         }
     }
     if (horizontal) {
         Row(
             // carBackdrop: a glass theme's dock is transparent, over its night backdrop (the dock is always night).
-            Modifier.fillMaxWidth().height(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
+            Modifier.fillMaxWidth().height(DOCK_SIZE).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { if (state.chrome.clock) Clock(); PhoneStatusIcons(state.chrome) }
+            WarmUpSign(Modifier.padding(start = 12.dp))
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
@@ -149,12 +160,13 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         return@CarTheme
     }
     Column(
-        Modifier.fillMaxHeight().width(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
+        Modifier.fillMaxHeight().width(DOCK_SIZE).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.chrome.clock) Clock()
         PhoneStatusIcons(state.chrome)
         WeatherChip(state.weather.takeIf { state.weatherInBar })
+        WarmUpSign(Modifier.padding(top = 6.dp))
         // Only the apps are weighted: on a short screen they scroll, and voice and home keep their size.
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(

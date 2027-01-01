@@ -21,6 +21,9 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.telecom.TelecomManager
 import android.util.Log
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import androidx.core.graphics.drawable.toBitmap
@@ -32,6 +35,7 @@ import net.prototux.aare.host.AppQuirks
 import net.prototux.aare.media.ArtLoader
 import net.prototux.aare.permissions.Capability
 import java.util.Locale
+import net.prototux.aare.ui.car.NoticeAction
 
 /** One conversation, from a messaging app's MessagingStyle (or CarExtender) notification. */
 class Conversation(
@@ -140,9 +144,9 @@ class CarNotificationListener : NotificationListenerService() {
         val last = c.messages.last()
         // Never one the user wrote either: an auto-reply would otherwise show as from the contact.
         if (!seen.isNews(sbn.key, last) || last.fromUser) return
-        val actions = buildList<Pair<String, () -> Unit>> {
-            add(getString(R.string.msg_action_read_aloud) to { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
-            if (c.markRead != null) add(getString(R.string.msg_action_mark_read) to { markRead(sbn.key, c.markRead) })
+        val actions = buildList {
+            add(NoticeAction(getString(R.string.msg_action_read_aloud), Icons.Rounded.RecordVoiceOver) { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
+            if (c.markRead != null) add(NoticeAction(getString(R.string.msg_action_mark_read), Icons.Rounded.DoneAll) { markRead(sbn.key, c.markRead) })
         }
         val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
         val title = if (last.sender.isNotEmpty() && last.sender != c.title) "${c.title} · ${last.sender}" else c.title.ifEmpty { app }
@@ -456,7 +460,7 @@ class CarNotificationListener : NotificationListenerService() {
         val title: String,
         val text: String,
         val icon: Bitmap?,
-        val actions: List<Pair<String, () -> Unit>>,
+        val actions: List<NoticeAction>,
         val group: Boolean,
         val packageName: String,
         /** Reads the message aloud (through the media stream, so it reaches the car). */

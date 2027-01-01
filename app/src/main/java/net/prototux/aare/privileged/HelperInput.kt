@@ -1,5 +1,6 @@
 package net.prototux.aare.privileged
 
+import net.prototux.aare.BuildConfig
 import net.prototux.aare.audio.AudioPolicyCapture
 import net.prototux.aare.audio.CaptureMethods
 
@@ -13,15 +14,41 @@ object HelperInput {
     /** Whether [name] has the form of an Android package name (whether it is installed is the helper's to ask). */
     fun packageName(name: String?): Boolean = name != null && PACKAGE_NAME.matches(name)
 
-    // KeyEvent.ACTION_DOWN, ACTION_UP; MotionEvent.ACTION_DOWN, ACTION_UP, ACTION_MOVE, ACTION_CANCEL
+    private val CLASS_NAME = Regex("\\.?[A-Za-z][A-Za-z0-9_$]*(\\.[A-Za-z0-9_$]+)*")
+
+    /** Whether [name] has the form of a component's name, "package/class". */
+    fun component(name: String?): Boolean =
+        name != null && '/' in name && packageName(name.substringBefore('/')) && CLASS_NAME.matches(name.substringAfter('/'))
+
+    /** The only keyboard a helper turns on or off: AARE's own. */
+    fun carInputMethod(id: String?): Boolean = component(id) && id!!.substringBefore('/') == BuildConfig.APPLICATION_ID
+
+    // KeyEvent.ACTION_DOWN, ACTION_UP
     private val KEY_ACTIONS = setOf(0, 1)
-    private val TOUCH_ACTIONS = setOf(0, 1, 2, 3)
+    private const val MAX_FINGERS = 10
 
     /** A key press or release of a real key: 1 (KEYCODE_UNKNOWN is 0) up to [maxKeyCode] (KeyEvent.getMaxKeyCode). */
     fun key(action: Int, keyCode: Int, maxKeyCode: Int): Boolean = action in KEY_ACTIONS && keyCode in 1..maxKeyCode
 
-    /** One finger's down, move, up or cancel, at finite coordinates. */
-    fun touch(action: Int, x: Float, y: Float): Boolean = action in TOUCH_ACTIONS && x.isFinite() && y.isFinite()
+    /**
+     * A touch of up to [MAX_FINGERS] fingers, each with an id of its own and finite coordinates: the only one's down
+     * or up, one of several's (its index is in the action, as in a MotionEvent's), or all of theirs moved or cancelled.
+     */
+    fun touch(action: Int, ids: IntArray, xs: FloatArray, ys: FloatArray): Boolean {
+        val n = ids.size
+        if (n !in 1..MAX_FINGERS || xs.size != n || ys.size != n) return false
+        if (ids.any { it !in 0..31 } || ids.toSet().size != n || !(xs + ys).all { it.isFinite() }) return false
+        val index = action ushr 8
+        return when (action and 0xff) {
+            0, 1 -> n == 1 && index == 0 // MotionEvent.ACTION_DOWN, ACTION_UP
+            2, 3 -> index == 0 // ACTION_MOVE, ACTION_CANCEL
+            5, 6 -> n > 1 && index < n // ACTION_POINTER_DOWN, ACTION_POINTER_UP
+            else -> false
+        }
+    }
+
+    /** A margin along a display's edges: from none to 200 pixels, which leaves an app room on any car's screen. */
+    fun edgeMargin(px: Int): Boolean = px in 0..200
 
     /**
      * [v] kept on a display [size] pixels across: a drag that leaves the car's view goes on along

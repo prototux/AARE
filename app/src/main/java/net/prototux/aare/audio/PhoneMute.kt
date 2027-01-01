@@ -44,7 +44,7 @@ class PhoneMute(context: Context) {
     /** Mutes ([on]) or restores the phone's media volume. Idempotent. Main thread. */
     fun set(on: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        if (on == wanted) { if (!on) restore(am, prefs, RESTORED); return }
+        if (on == wanted) { if (!on) unmute(RESTORED); return }
         wanted = on
         if (on) {
             runCatching { am.registerAudioPlaybackCallback(playback, main) }
@@ -53,8 +53,15 @@ class PhoneMute(context: Context) {
             runCatching { am.unregisterAudioPlaybackCallback(playback) }
             main.removeCallbacks(muteAgain)
             heldOpen = false
-            restore(am, prefs, RESTORED)
+            unmute(RESTORED)
         }
+    }
+
+    /** Puts the volume back, unless a newer session keeps the phone muted by now: a session can end after the next began. True if it did. */
+    private fun unmute(why: String?): Boolean {
+        if (mutedBy != null && mutedBy !== this) return false
+        mutedBy = null
+        return restore(am, prefs, why)
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -64,7 +71,7 @@ class PhoneMute(context: Context) {
             main.removeCallbacks(muteAgain)
             if (!heldOpen) {
                 heldOpen = true
-                if (restore(am, prefs, null)) DiagLog.add("car audio: an app that can't be captured is playing, phone volume back on")
+                if (unmute(null)) DiagLog.add("car audio: an app that can't be captured is playing, phone volume back on")
             }
         } else if (heldOpen) {
             // Not at once: a voice reading aloud can drop its player between sentences.
@@ -76,6 +83,7 @@ class PhoneMute(context: Context) {
     }
 
     private fun mute() {
+        mutedBy = this
         if (prefs.contains(KEY_VOLUME)) return
         val v = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrNull() ?: return
         // Already silent: nothing to undo later.
@@ -91,6 +99,9 @@ class PhoneMute(context: Context) {
         private const val KEY_VOLUME = "media_volume_before_car"
         private const val RESTORED = "car audio: phone media volume restored"
         private const val MUTE_AGAIN_MS = 1_500L
+
+        /** The session that muted the phone last. Main thread. */
+        private var mutedBy: PhoneMute? = null
 
         /** Media the car would get as silence: sound screen capture may take, from an app that refuses it. */
         @RequiresApi(Build.VERSION_CODES.Q)

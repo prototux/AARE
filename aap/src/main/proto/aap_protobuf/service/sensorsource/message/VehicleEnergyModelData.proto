@@ -3,20 +3,25 @@ syntax="proto2";
 package aap_protobuf.service.sensorsource.message;
 
 // AARE: SensorBatch field 23. Names from the labels logged for it; field
-// 1's name is AARE's ("no vehicle info" when it is missing). Fields 1, 2 and 6 of VehicleInfo are
-// not in the base schema.
+// 1's name is AARE's ("no vehicle info" when it is missing). The parts AARE has no use for (road
+// load, losses, regeneration, auxiliary drain, charging curves: fields 2 to 8) stay unknown fields.
 message VehicleEnergyModelData {
   optional VehicleInfo vehicle_info = 1;
+  optional ChargingTime current_charging_time = 9;
+  optional BatteryPreconditioning battery_preconditioning = 10;
 
   message VehicleInfo {
+    optional Int32Value mass_kg = 2;
     optional Int32Value battery_level_wh = 3;
     optional Int32Value battery_capacity_wh = 4;
     optional HvacStatus hvac_status = 5;
     optional float external_temp_celsius = 7;
     optional float battery_temp_celsius = 8;
+    optional uint32 max_charging_rate_watts = 10;
+    optional bool heat_pump = 11;
   }
 
-  // AARE: Wire-identical to google.protobuf.Int32Value.
+  // AARE: Wire-identical to google.protobuf.Int32Value. Field 2 is the value's standard deviation.
   message Int32Value {
     optional int32 value = 1;
   }
@@ -25,5 +30,24 @@ message VehicleEnergyModelData {
     UNKNOWN_HVAC_STATUS = 0;
     OFF_HVAC_STATUS = 1;
     ON_HVAC_STATUS = 2;
+  }
+
+  // AARE: While plugged in.
+  message ChargingTime {
+    optional int32 target_level_wh = 1;
+    optional Int32Value remaining_seconds = 2;
+  }
+
+  // AARE: How the car warms its battery before fast charging.
+  message BatteryPreconditioning {
+    repeated TargetTemperature targets = 1;
+    optional uint32 power_watts = 2;
+    optional uint32 minimum_level_wh = 4;
+
+    // AARE: The battery temperature the car aims for at a charger of this power.
+    message TargetTemperature {
+      optional uint32 charger_watts = 1;
+      optional float battery_temp_celsius = 2;
+    }
   }
 }

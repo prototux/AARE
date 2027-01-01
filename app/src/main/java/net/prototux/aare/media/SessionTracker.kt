@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
+import android.media.Rating
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -121,6 +122,17 @@ internal class SessionTracker(
     }
 }
 
+/** Whether [a] and [b] show the same: a platform session's cover is a new Bitmap at every reading. */
+internal fun samePicture(a: Bitmap?, b: Bitmap?): Boolean = a === b ||
+    (a != null && b != null && a.width == b.width && a.height == b.height && runCatching { a.sameAs(b) }.getOrDefault(false))
+
+/** A session's [rating] of its song. Null unless it is a thumb up or down: stars and a heart have no dislike. */
+internal fun songRating(rating: Rating?): SongRating? = when {
+    rating?.ratingStyle != Rating.RATING_THUMB_UP_DOWN -> null
+    !rating.isRated -> SongRating.NONE
+    else -> if (rating.isThumbUp) SongRating.LIKED else SongRating.DISLIKED
+}
+
 /** One platform media session, as a [PlaybackSource]. */
 internal class SessionSource(
     private val context: Context,
@@ -143,6 +155,7 @@ internal class SessionSource(
 
     private var artKey: String? = null
     private var artBitmap: Bitmap? = null
+    private var givenBitmap: Bitmap? = null
     private var artJob: Job? = null
 
     private val callback = object : MediaController.Callback() {
@@ -164,8 +177,12 @@ internal class SessionSource(
         controller.unregisterCallback(callback)
         artJob?.cancel()
         noticeJob?.cancel()
+        press.cancel()
+        song.of(null)
     }
 
+    private val song = WholeSong(scope) { update() }
+    private val press = PlayPress(scope, packageName, state)
     private var noticeMessage: String? = null
     private var noticeSince = 0L
     private var noticeJob: Job? = null
@@ -190,6 +207,7 @@ internal class SessionSource(
                 // PlaybackState samples its position at lastPositionUpdateTime (elapsedRealtime)
                 sampledAtMs = ps?.lastPositionUpdateTime?.takeIf { t -> t > 0 } ?: SystemClock.elapsedRealtime(),
                 playWanted = st in PLAYING_STATES,
+                rating = if (actions and PlaybackState.ACTION_SET_RATING != 0L) songRating(it.getRating(MediaMetadata.METADATA_KEY_USER_RATING)) else null,
             )
         }
         // STATE_ERROR is fatal. Non-fatal errors ("sign in to see your library") keep the state and
@@ -211,9 +229,10 @@ internal class SessionSource(
             MediaError(message ?: context.getString(R.string.media_error_reported, label), actionLabel, intent)
         } else null
         val (reservePrevious, reserveNext) = reservesSkipSlots(controller.extras)
+        val shown = song.of(info)
         _state.value = SourceState(
-            info = info,
-            showPause = st in PLAYING_STATES,
+            info = shown,
+            showPause = shown?.playWanted ?: (st in PLAYING_STATES),
             canPrevious = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             reservePrevious = reservePrevious,
@@ -240,9 +259,15 @@ internal class SessionSource(
         }
     }
 
-    /** Metadata bitmaps are already scaled down by the system; URIs are loaded in the background. */
+    /**
+     * Metadata bitmaps are already scaled down by the system; URIs are loaded in the background. The system hands
+     * out a new copy of the bitmap each time, on every play, pause and seek: the one shown stays while the picture
+     * is the same, or the car's screen would cut, shrink and upload it again.
+     */
     private fun artFor(md: MediaMetadata): Bitmap? {
-        BITMAP_KEYS.firstNotNullOfOrNull { md.getBitmap(it) }?.let { return it }
+        BITMAP_KEYS.firstNotNullOfOrNull { md.getBitmap(it) }?.let { new ->
+            return (givenBitmap?.takeIf { samePicture(it, new) } ?: new).also { givenBitmap = it }
+        }
         val uri = URI_KEYS.firstNotNullOfOrNull { md.getString(it)?.takeIf(String::isNotBlank) }?.let(Uri::parse)
         val key = ArtLoader.artKey(uri, null, packageName, MediaKeys.ART_SIZE_PX)
         if (key == artKey) return artBitmap
@@ -264,15 +289,38 @@ internal class SessionSource(
     // ------------------------------------------------------------- transport
 
     override fun playPause() {
-        if (controller.playbackState?.state in PLAYING_STATES) controller.transportControls.pause()
-        else controller.transportControls.play()
+        // As the button shows it: between two songs the player says paused, and a press then is to pause.
+        val play = !_state.value.showPause
+        song.asked()
+        scope.logAsked(this, play)
+        if (play) press.play { controller.transportControls.play() }
+        else {
+            press.cancel()
+            controller.transportControls.pause()
+        }
     }
 
-    override fun pause() = controller.transportControls.pause()
-    override fun next() = controller.transportControls.skipToNext()
-    override fun previous() = controller.transportControls.skipToPrevious()
+    override fun pause() {
+        if (_state.value.showPause) scope.logAsked(this, play = false)
+        song.asked()
+        press.cancel()
+        controller.transportControls.pause()
+    }
+    override fun next() {
+        song.skipped()
+        controller.transportControls.skipToNext()
+    }
+    override fun previous() {
+        song.skipped()
+        controller.transportControls.skipToPrevious()
+    }
     override fun seekTo(positionMs: Long) = controller.transportControls.seekTo(positionMs)
-    override fun skipTo(entry: QueueEntry) = controller.transportControls.skipToQueueItem(entry.id)
+    override fun skipTo(entry: QueueEntry) {
+        song.skipped()
+        controller.transportControls.skipToQueueItem(entry.id)
+    }
+    override fun rate(rating: SongRating) = controller.transportControls.setRating(
+        if (rating == SongRating.NONE) Rating.newUnratedRating(Rating.RATING_THUMB_UP_DOWN) else Rating.newThumbRating(rating == SongRating.LIKED))
 
     companion object {
         private const val MAX_ACTIONS = 4

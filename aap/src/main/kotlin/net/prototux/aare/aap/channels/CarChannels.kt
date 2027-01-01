@@ -20,7 +20,9 @@ import aap_protobuf.service.navigationstatus.message.NavigationNextTurnEventOute
 import aap_protobuf.service.navigationstatus.message.NavigationStateOuterClass.NavigationState
 import aap_protobuf.service.navigationstatus.message.NavigationStatusOuterClass.NavigationStatus
 import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
+import aap_protobuf.service.sensorsource.message.SensorErrorOuterClass.SensorError
 import aap_protobuf.service.sensorsource.message.SensorRequestOuterClass.SensorRequest
+import aap_protobuf.service.sensorsource.message.SensorResponseOuterClass.SensorResponse
 import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
 import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import net.prototux.aare.aap.AapMessage
@@ -91,9 +93,17 @@ class InputChannel(service: Service, private val listener: Listener) : ServiceCh
  * dashboard and the car data pages read them), driving status first. The requests go out one at
  * a time (see [SensorRequests]).
  */
-class SensorChannel(service: Service, private val listener: Listener) : ServiceChannel(service, "sensors") {
+class SensorChannel(
+    service: Service, private val listener: Listener,
+    /** Also ask for the sensors the car doesn't list, after the ones it does: some cars may give more than they say. */
+    askUnlisted: Boolean = false,
+) : ServiceChannel(service, "sensors") {
     interface Listener {
         fun onSensors(batch: SensorBatch)
+        /** The car's answer to the request for [type]; [listed]: it says it has that sensor. */
+        fun onSensorAnswer(type: SensorType, status: MessageStatus, listed: Boolean) {}
+        /** The car says a sensor doesn't work. */
+        fun onSensorError(error: SensorError) {}
     }
 
     /** Sensors of a type this build doesn't know read back as the default (LOCATION): skip them. */
@@ -101,7 +111,7 @@ class SensorChannel(service: Service, private val listener: Listener) : ServiceC
 
     private val requests = SensorRequests(
         // Driving status and the ones that drive the UI first, then whatever else the car offers.
-        order = (WANTED.filter { it in available } + available.filter { it !in WANTED }).distinct(),
+        order = (WANTED.filter { it in available } + available + if (askUnlisted) SensorType.values().toList() else emptyList()).distinct(),
         periodOf = { type ->
             // min_update_period's unit isn't documented by AAP; assumed milliseconds. High-rate
             // sensors would otherwise flood the channel, so throttle just those.
@@ -118,7 +128,13 @@ class SensorChannel(service: Service, private val listener: Listener) : ServiceC
         when (msg.id) {
             SensorMsg.BATCH -> listener.onSensors(SensorBatch.parseFrom(msg.bodyBytes()))
             // A refused sensor just stays silent; either answer lets the next request go.
-            SensorMsg.RESPONSE, SensorMsg.ERROR -> requests.answered()
+            SensorMsg.RESPONSE -> requests.answered()?.let {
+                listener.onSensorAnswer(it, SensorResponse.parseFrom(msg.bodyBytes()).status, it in available)
+            }
+            SensorMsg.ERROR -> {
+                requests.answered()
+                listener.onSensorError(SensorError.parseFrom(msg.bodyBytes()))
+            }
         }
     }
 
@@ -154,7 +170,7 @@ class SensorChannel(service: Service, private val listener: Listener) : ServiceC
  * set or the other by the head unit's version, never both: a VW Play (protocol 1.5) answered two
  * refused messages on every update when it got both.
  */
-class NavigationStatusChannel(service: Service) : ServiceChannel(service, "navstatus") {
+open class NavigationStatusChannel(service: Service) : ServiceChannel(service, "navstatus") {
     /** An unknown cluster type reads back as the default (IMAGE): only trust one the car set. */
     val wantsImages = service.navigationStatusService.let {
         it.hasType() && it.type == NavigationStatusService.InstrumentClusterType.IMAGE
@@ -181,7 +197,7 @@ class NavigationStatusChannel(service: Service) : ServiceChannel(service, "navst
         }
     }
 
-    fun status(s: NavigationStatus.NavigationStatusEnum) = synchronized(lock) {
+    open fun status(s: NavigationStatus.NavigationStatusEnum): Unit = synchronized(lock) {
         // A step held back for the rate limit must not light the cluster up again after navigation
         // ended, nor show the abandoned route's maneuver while rerouting.
         if (s != NavigationStatus.NavigationStatusEnum.ACTIVE) pending = null
@@ -191,16 +207,16 @@ class NavigationStatusChannel(service: Service) : ServiceChannel(service, "navst
     }
 
     /** The head unit reads NavigationState and CurrentPosition (protocol 1.6+), not the old events. */
-    private val modern: Boolean get() = session.headUnitAtLeast(1, 6)
+    val modern: Boolean get() = session.headUnitAtLeast(1, 6)
 
     /**
      * Sends the current step, rate-limited to what the head unit asked for. A step inside the
      * window is held and sent when it ends (newest wins), so the cluster never stays on a stale one.
      */
-    fun update(
+    open fun update(
         state: NavigationState?, position: NavigationCurrentPosition?,
         turn: NavigationNextTurnEvent?, distance: NavigationNextTurnDistanceEvent?, force: Boolean = false,
-    ) = synchronized(lock) {
+    ): Unit = synchronized(lock) {
         val step = Step(state, position, turn, distance)
         val wait = lastSentMs + minIntervalMs - now()
         if (!force && wait > 0) {

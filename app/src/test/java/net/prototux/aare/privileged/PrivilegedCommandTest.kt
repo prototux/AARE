@@ -15,6 +15,7 @@ class PrivilegedCommandTest {
 
     @Test fun wakeup() {
         assertEquals(listOf("/system/bin/cmd", "power", "wakeup"), PrivilegedCommand.Wakeup.argv)
+        assertEquals(listOf("dumpsys", "SurfaceFlinger", "--events"), PrivilegedCommand.DrawSignals.argv)
     }
 
     @Test fun locationBridge() {
@@ -33,20 +34,22 @@ class PrivilegedCommandTest {
         assertEquals(listOf("cmd", "voiceinteraction", "show"), PrivilegedCommand.ShowVoiceSession.argv)
         assertEquals(listOf("cmd", "voiceinteraction", "hide"), PrivilegedCommand.HideVoiceSession.argv)
         assertEquals(
-            listOf("am", "start", "-a", "android.intent.action.VOICE_COMMAND", "-p", "com.example.voice", "-f", "0x10000000"),
+            listOf("am", "start", "-a", "android.intent.action.VOICE_COMMAND", "-p", "com.example.voice", "-f", "0x10000000", "--display", "0"),
             PrivilegedCommand.VoiceCommand("com.example.voice").argv,
         )
+        // An assistant that answers the assist intent only.
+        assertEquals("android.intent.action.ASSIST", PrivilegedCommand.VoiceCommand("com.example.voice", assist = true).argv[3])
     }
 
     @Test fun aPackageIsOneArgumentWhateverItHolds() {
         // The helper refuses such a name first (HelperInput); even so it could never become more arguments.
         val argv = PrivilegedCommand.VoiceCommand("x; reboot -n").argv
-        assertEquals(8, argv.size)
+        assertEquals(10, argv.size)
         assertEquals("x; reboot -n", argv[5])
     }
 
     @Test fun everyCommandHasATimeout() {
-        val all = listOf(PrivilegedCommand.LocationEnabled(true), PrivilegedCommand.Wakeup, PrivilegedCommand.StartLocationBridge("a.b"),
+        val all = listOf(PrivilegedCommand.LocationEnabled(true), PrivilegedCommand.Wakeup, PrivilegedCommand.DrawSignals, PrivilegedCommand.StartLocationBridge("a.b"),
             PrivilegedCommand.ActiveVoiceService, PrivilegedCommand.ShowVoiceSession, PrivilegedCommand.HideVoiceSession,
             PrivilegedCommand.VoiceCommand("a.b"))
         for (c in all) assertTrue(c.argv.toString(), c.timeoutMs in 1..15_000)

@@ -16,8 +16,21 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-/** The weather where the car is, for the rail. */
-data class Weather(val temperature: Int, val unit: String, val code: Int, val day: Boolean)
+/** The weather where the car is, for the rail and the weather card. */
+data class Weather(
+    val temperature: Int,
+    val unit: String,
+    val code: Int,
+    val day: Boolean,
+    /** Today's highest and lowest; null when the service didn't say. */
+    val high: Int? = null,
+    val low: Int? = null,
+    /** The coming hours, one by one from the next full hour. */
+    val hours: List<WeatherHour> = emptyList(),
+)
+
+/** The forecast for the hour from [startMs]; [rainChance] in percent, null when unknown. */
+data class WeatherHour(val startMs: Long, val temperature: Int, val code: Int, val day: Boolean, val rainChance: Int?)
 
 /** The next calendar event, for the dashboard. */
 data class NextEvent(val title: String, val startMs: Long, val allDay: Boolean, val location: String)
@@ -114,11 +127,32 @@ fun labelAgenda(events: List<NextEvent>, nowMs: Long, zone: TimeZone): List<Agen
 internal fun usesFahrenheit(locale: Locale = Locale.getDefault()): Boolean = locale.country in setOf("US", "LR", "MM")
 
 /**
+ * Open-Meteo's answer ([json]). Only the current weather is needed: a forecast that is missing, or an
+ * hour of it without a temperature, is left out. Hours that began before [nowMs] are left out too.
+ */
+internal fun parseWeather(json: JSONObject, fahrenheit: Boolean, nowMs: Long): Weather {
+    fun JSONObject.round(key: String, i: Int): Int? =
+        optJSONArray(key)?.takeIf { i < it.length() && !it.isNull(i) }?.let { Math.round(it.getDouble(i)).toInt() }
+    val current = json.getJSONObject("current")
+    val daily = json.optJSONObject("daily")
+    val hourly = json.optJSONObject("hourly")
+    val hours = (0 until (hourly?.optJSONArray("time")?.length() ?: 0)).mapNotNull { i ->
+        val start = hourly!!.getJSONArray("time").getLong(i) * 1000
+        val temperature = hourly.round("temperature_2m", i)
+        if (start <= nowMs || temperature == null) null
+        else WeatherHour(start, temperature, hourly.round("weather_code", i) ?: 3, hourly.round("is_day", i) != 0, hourly.round("precipitation_probability", i))
+    }
+    return Weather(Math.round(current.getDouble("temperature_2m")).toInt(), if (fahrenheit) "°F" else "°", current.getInt("weather_code"),
+        current.optInt("is_day", 1) == 1, daily?.round("temperature_2m_max", 0), daily?.round("temperature_2m_min", 0), hours)
+}
+
+/**
  * What Android Auto shows around the map: the weather and the next calendar event. The weather
  * comes from Open-Meteo (no account, no Google), asked for an approximate position only.
  */
 object DashboardInfo {
     private const val TAG = "AareDashboard"
+    private const val FORECAST_HOURS = 14
 
     /** Blocking: call off the main thread. */
     fun weather(location: Location): Weather? = runCatching {
@@ -127,14 +161,15 @@ object DashboardInfo {
         val lon = "%.1f".format(Locale.ROOT, location.longitude)
         val fahrenheit = usesFahrenheit()
         val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,weather_code,is_day" + if (fahrenheit) "&temperature_unit=fahrenheit" else "")
+            "&current=temperature_2m,weather_code,is_day" +
+            "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=$FORECAST_HOURS" +
+            "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timeformat=unixtime&timezone=auto" +
+            if (fahrenheit) "&temperature_unit=fahrenheit" else "")
         val c = url.openConnection() as HttpURLConnection
         c.connectTimeout = 8_000
         c.readTimeout = 8_000
         try {
-            val current = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONObject("current")
-            Weather(Math.round(current.getDouble("temperature_2m")).toInt(), if (fahrenheit) "°F" else "°", current.getInt("weather_code"),
-                current.optInt("is_day", 1) == 1)
+            parseWeather(JSONObject(c.inputStream.bufferedReader().use { it.readText() }), fahrenheit, System.currentTimeMillis())
         } finally {
             c.disconnect()
         }

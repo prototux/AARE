@@ -5,7 +5,7 @@ import android.os.Parcelable
 
 /**
  * Writer for Google Play Services' "SafeParcelable" wire format, the encoding its car-projection
- * objects (DrawingSpec, CarInfo, CarUiInfo) use. These classes aren't in the Android SDK, so the
+ * objects (see [ProjectedProtocol]) use. These classes aren't in the Android SDK, so the
  * host writes their parcels by hand.
  *
  * A SafeParcelable is a header followed by tagged fields. The header is the magic `0x4245` (20293)
@@ -36,6 +36,13 @@ internal object SafeParcel {
     /** Back-patches the object's total size. */
     fun end(p: Parcel, start: Int) = patchSize(p, start)
 
+    /** An object of the fields [body] writes. */
+    inline fun write(p: Parcel, body: SafeParcel.() -> Unit) {
+        val start = begin(p)
+        body()
+        end(p, start)
+    }
+
     fun intField(p: Parcel, id: Int, value: Int) {
         p.writeInt(id or INLINE)
         p.writeInt(value)
@@ -47,6 +54,9 @@ internal object SafeParcel {
 
     fun parcelableField(p: Parcel, id: Int, value: Parcelable, flags: Int = 0) =
         sizedField(p, id) { value.writeToParcel(p, flags) }
+
+    /** A field whose value [body] writes itself. */
+    fun objectField(p: Parcel, id: Int, body: () -> Unit) = sizedField(p, id, body)
 
     /** Writes a length-prefixed field: the tag, a placeholder size, [body], then the patched size. */
     private inline fun sizedField(p: Parcel, id: Int, body: () -> Unit) {

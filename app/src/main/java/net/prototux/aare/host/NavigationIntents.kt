@@ -52,6 +52,17 @@ fun mapsUrlOf(geo: String): String? {
 }
 
 /**
+ * [data], a navigation request in any of its forms ([isNavigationData]), as Google Maps' own
+ * `google.navigation:q=...`, which starts the guidance. As it is when it names no place.
+ */
+fun googleNavigationOf(data: String): String {
+    if (hasFormat(data, "google.navigation")) return data
+    // "0,0" stands for no place, in a geo: URI.
+    location(data)?.takeIf { it != 0.0 to 0.0 }?.let { (lat, lng) -> return "google.navigation:q=$lat,$lng" }
+    return query(data)?.let { "google.navigation:q=" + it.replace(WHITESPACE, "+") } ?: data
+}
+
+/**
  * The request a navigation car app gets for an intent with [action] and [data],
  * converted. [locationAlias]: the intent has [EXTRA_LOCATION_ALIAS]. [wazeFormat]: the
  * target is Waze at a version that takes its own format (see [AppQuirks.WAZE_NAVIGATION_FORMAT]).

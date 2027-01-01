@@ -48,6 +48,8 @@ class WirelessException(
     val quickTry: Boolean = false,
     /** Nothing on the head unit took the Bluetooth connection: often it hasn't finished starting up. */
     val serviceUnreachable: Boolean = false,
+    /** The phone is on the head unit's Wi-Fi, but nothing listens where it said its server is. */
+    val serverRefused: Boolean = false,
 ) : IOException(message, cause)
 
 /** Runtime permissions the user has not granted (yet). Request [missing] and try again. */
@@ -89,6 +91,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         val preApproveWifi: ((WifiCredentials) -> AutoCloseable?)? = null,
         /** Wait for the head unit's network to show up in a scan before requesting it (vehicles.json `changingWifi`). */
         val awaitWifiScan: Boolean = false,
+        /** How strong the head unit's network is while the phone is on it, in dBm, each time Android says so. On its thread. */
+        val onWifiSignal: ((ssid: String, bssid: String?, dbm: Int) -> Unit)? = null,
     )
 
     private val context = context.applicationContext
@@ -210,7 +214,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             try {
                 val socket = openRfcomm(adapter)
                 val net = HeadUnitNetwork(context, log, options.joinTimeoutMs, options.matchBssid, options.preApproveWifi,
-                    awaitScan = options.awaitWifiScan).also { network = it }
+                    awaitScan = options.awaitWifiScan, onSignal = options.onWifiSignal).also { network = it }
                 val (ip, port) = bootstrap(socket, net)
                 val headUnitNetwork = net.network ?: throw WirelessException("lost the head unit's network")
                 val tcpSocket = connectTcp(headUnitNetwork, ip, port)
@@ -223,7 +227,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 val t = WirelessTransport(SocketTransport(tcpSocket, name), ::abort)
                 transport = t
                 // A dead Wi-Fi link otherwise only shows up as a TCP timeout much later.
-                net.onLost = { t.close() }
+                net.loss.then { t.close() }
                 if (aborted.get()) throw WirelessException("cancelled")
                 log.i("wireless: connected, $name")
                 return t
@@ -358,7 +362,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     if (attempt < options.tcpAttempts) Thread.sleep(1_000)
                 }
             }
-            throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last)
+            throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last,
+                serverRefused = last?.let(::isRefused) == true)
         }
 
         private fun checkNotAborted() {
@@ -462,5 +467,11 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             val bind = t.message?.startsWith("Binding socket to network") == true
             bind && ((t is ErrnoException && t.errno == OsConstants.EPERM) || t.message?.contains("EPERM") == true)
         }
+
+        /**
+         * Whether [e] is a connection turned away, as nothing listens there: "failed to connect to … after 10000ms:
+         * isConnected failed: ECONNREFUSED (Connection refused)", which comes at once, whatever it says.
+         */
+        internal fun isRefused(e: Throwable): Boolean = generateSequence(e) { it.cause }.any { it.message?.contains("ECONNREFUSED") == true }
     }
 }

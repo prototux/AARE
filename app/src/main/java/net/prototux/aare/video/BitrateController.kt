@@ -11,8 +11,12 @@ import net.prototux.aare.aap.channels.VideoChannel
  * Wireless links (Wi-Fi + TCP) are the main case: when the link slows down, the socket backs up,
  * acks come late, frames pile up behind the ack window and finally get dropped (a key frame
  * resync, a visible freeze). Lowering the bitrate early avoids that. We step down fast (-25% after
- * about 1.5 s of congestion) and up slowly (+10% after 10 s without any), between a floor and the
- * bitrate the stream started with, which stays the ceiling.
+ * about 1.5 s of congestion) and up after 10 s without any, between a floor and the bitrate the
+ * stream started with, which stays the ceiling. The first step up is a small one (+10%), the ones
+ * after it bigger: the first seconds after a start jam the link of a head unit that is still busy
+ * starting, and with small steps alone the picture was coarse for 3.5 minutes after them. Congestion
+ * on the way up means that the link carries no more: small steps only from there on, until the full
+ * bitrate has gone through once.
  *
  * No key frame is asked for after a step down: the rate control adapts within a few frames, and a
  * key frame is the biggest frame there is, the worst thing to send into a congested link. When the
@@ -36,6 +40,8 @@ class BitrateController(
         val upAfterMs: Long = 10_000,
         val downFactor: Double = 0.75,
         val upFactor: Double = 1.10,
+        /** The second step up in a row, and each one after it. */
+        val fastUpFactors: List<Double> = listOf(1.25, 1.5),
         /** A backlog overflow (frames dropped) counts as this much extra congestion. */
         val overflowPenaltyMs: Long = 750,
         /** Mean frames waiting for the ack window: 2 is about 70 ms of added latency at 30 fps. */
@@ -52,8 +58,11 @@ class BitrateController(
     /** What one window of frames showed. */
     data class Tick(val durationMs: Long, val congested: Boolean, val overflowed: Boolean)
 
-    /** The bitrate, and how long the link has been congested or calm (ms, leaky). */
-    data class State(val bitrate: Int, val congestedMs: Long = 0, val calmMs: Long = 0)
+    /**
+     * The bitrate, and how long the link has been congested or calm (ms, leaky). [raises]: steps up since the last
+     * one down; [limited]: congested on the way up, so it is known to carry less than the start's bitrate.
+     */
+    data class State(val bitrate: Int, val congestedMs: Long = 0, val calmMs: Long = 0, val raises: Int = 0, val limited: Boolean = false)
 
     /** The lowest bitrate we go to: a quarter of the start, at least [Params.minFloor], at most the start. */
     val floor: Int = floorFor(startBitrate, params)
@@ -82,7 +91,7 @@ class BitrateController(
             // Time hidden or stalled says nothing about the link: start over (keeping the bitrate).
             windowStart = -1
             lastFrame = -1
-            state = State(state.bitrate)
+            state = state.copy(congestedMs = 0, calmMs = 0)
             if (!active) return
         }
         if (windowStart < 0) {
@@ -133,16 +142,19 @@ class BitrateController(
             if (tick.congested || tick.overflowed) {
                 val congestedMs = s.congestedMs + tick.durationMs + if (tick.overflowed) p.overflowPenaltyMs else 0L
                 if (congestedMs >= p.downAfterMs && s.bitrate > floor) {
-                    return State(maxOf(floor, (s.bitrate * p.downFactor).toInt()))
+                    return State(maxOf(floor, (s.bitrate * p.downFactor).toInt()), limited = s.limited || s.raises > 0)
                 }
-                return State(s.bitrate, congestedMs.coerceAtMost(p.downAfterMs), 0)
+                return s.copy(congestedMs = congestedMs.coerceAtMost(p.downAfterMs), calmMs = 0)
             }
             val congestedMs = maxOf(0L, s.congestedMs - tick.durationMs / 2)
             val calmMs = s.calmMs + tick.durationMs
             if (calmMs >= p.upAfterMs && s.bitrate < start) {
-                return State(minOf(start, (s.bitrate * p.upFactor).toInt()), congestedMs, 0)
+                val factor = if (s.limited || s.raises == 0) p.upFactor else p.fastUpFactors[minOf(s.raises, p.fastUpFactors.size) - 1]
+                val up = minOf(start, (s.bitrate * factor).toInt())
+                // Up there again: what comes next is a new jam.
+                return if (up == start) State(up, congestedMs) else State(up, congestedMs, raises = s.raises + 1, limited = s.limited)
             }
-            return State(s.bitrate, congestedMs, calmMs.coerceAtMost(p.upAfterMs))
+            return s.copy(congestedMs = congestedMs, calmMs = calmMs.coerceAtMost(p.upAfterMs))
         }
     }
 }
