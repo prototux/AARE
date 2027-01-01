@@ -881,6 +881,37 @@ order per app are the ones of before.
   while the old stop hangs. Not checked on a phone: the timing against a real helper,
   and that releasing a replaced `Surface` leaves the display's picture alone.
 
+## A launched app's picture: never a black screen that waits for a touch
+
+A launched app is on a display of its own, and a media app's video stays there through a drive and gets a new surface when its screen
+comes back. Three things left the screen black (found in #650, in a car and then in the simulator):
+
+- **The same size again.** The display gets a new surface and no new size. Android 17 sends no picture into it until the app draws
+  one, and an app that stands still draws none: black until a touch. The helper makes the display 2 pixels shorter for 100 ms then
+  (`LaunchHostService.resize`), which always brings a picture.
+- **The app had gone.** Its own Back closed it, or it was opened on the phone during the drive, which moves it there. It is opened
+  again on the car's display (`LaunchHostService.relaunchIfGone`).
+- **The display is off.** The app's display is a screen of its own to Android, which turns it off after the phone's screen timeout without a
+  touch. Waze asks for a screen that stays on, but that counts only while Waze is in front. In a drive the phone's call screen came up over
+  it, ten seconds later Android turned the display off, and nothing in the car turned it on. At a desk the phone's "Stay awake while
+  charging" hides it. The helper holds a wake lock for that display alone, in every drive (`LaunchHostService.holdAwake`), and takes it anew
+  with each surface, which turns on a display that is off all the same. The phone's own screen still goes off as it likes: the lock is only
+  held for a display that Android really gave a display group of its own (`hasOwnGroup`). In the phone's group it would keep the phone's
+  screen on, so there only "No-sleep mode for standalone apps" holds it, as before.
+
+`PictureWatch` notes each surface in the connection log ("app picture"): how long its first picture took, or that the screen was black, and
+then it asks for the picture once more. If none comes in three seconds, the app is opened on a new display, once until a picture is seen.
+
+## A call's screen belongs on the phone
+
+Android opens what comes up by itself on the display touched last. In a drive that is the car's, so the phone's call screen or an alarm
+covered Waze. The helper moves such a screen to the phone (`LaunchHostService.sendToPhone`): one of another app, over the app the driver
+opened, that is made to show over the lock screen or to turn the screen on. What the driver opens from the app itself, such as a link,
+stays with it. Calling apps that set this only while they run are not recognized; their screen stays in the car.
+
+Not done: a display that never takes the focus (`OWN_FOCUS` with `STEAL_TOP_FOCUS_DISABLED`). Android then opens these screens on the phone
+by itself, but the car's on-screen keyboard no longer comes up in the app: no search in Waze.
+
 ## Car microphone for phone apps
 
 Opt-in (`Settings.carMicForPhoneApps`, off by default), Shizuku on Android 10+. The Shizuku helper
@@ -1064,6 +1095,19 @@ as it arrives and only then decode it, so the phone never notices.
   frames that come a little early are dropped now and then. No car has been tried.
 - Not done: telling the virtual display itself to refresh more slowly (Android 14+). It would save
   the phone the drawing too, but frames drawn between two of its beats can get lost (see #650).
+
+The limit spares the car, not the phone: with its screen on at 120 Hz it still drew 120 frames a second
+and threw half of them away. So the car screen's UI now has a clock of its own (`CarFrameClock`, from
+#650) that skips every other beat of such a screen, and a launched app's new picture waits for the
+UI's next frame, 8 ms at most (`AppPictureView`).
+
+- 60 for every car, also one that offers 30: the encoder takes its 30 out of them as before.
+- `"limitFrameRate": false` turns this off too: a car with it still gets a frame at each refresh.
+- The encoder's limit stays a hair above the offered rate. #650 had it a tenth above, as the UI's 60
+  frames come so close to it that one is dropped now and then, as on a phone with a 60 Hz screen. But
+  a phone whose screen runs at 90 or 144 Hz would then send a car 66 a second where it takes 60.
+- Not done: asking a launched app's own display for 60. It still draws as often as the phone's screen
+  refreshes; only the car's picture is drawn less often.
 
 ## Two APKs: the normal one for Android 7, a legacy one for Android 6
 

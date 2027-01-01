@@ -1095,8 +1095,9 @@ class CarSession(
             // The switch says whether it records: left on, it would promise a video that isn't being made.
             onRecordingOver = { main.post { if (!closed) settings.recordCarScreen = false } },
         )
+        val limitFrameRate = vehicleOverride?.limitFrameRate != false
         enc = VideoEncoder(w, h, fps, kind = videoCodec, constantBitrate = settings.constantBitrateVideo,
-            headersOnce = vehicleOverride?.videoHeadersOnce == true, limitFrameRate = vehicleOverride?.limitFrameRate != false,
+            headersOnce = vehicleOverride?.videoHeadersOnce == true, limitFrameRate = limitFrameRate,
             softwareH264 = settings.forceH264 && settings.softwareH264Encoder, sink = capture)
         enc.start()
         encoder = enc
@@ -1106,7 +1107,7 @@ class CarSession(
         showLayout(layout, dpi, rightHandDrive)
         applyChrome(config)
         // Assigned before show(), so that a failing show() still has teardownVideo() release the display.
-        val pd = ProjectionDisplay(context, w, h, dpi, enc.inputSurface) {
+        val pd = ProjectionDisplay(context, w, h, dpi, enc.inputSurface, limitFrameRate) {
             val l = projectionLayout.value ?: layout
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 runtime.Root(Modifier.paddingPx(start = l.padLeft, top = l.padTop, end = l.padRight, bottom = l.padBottom).pixelAspect(aspect))

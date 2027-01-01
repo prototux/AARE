@@ -32,7 +32,7 @@ object AboutThanks {
                 "s-ratashnyuk", "jameswynn", "pafolol", "jooray", "KrishnaX12",
                 "freezed23", "MattMaaaan", "l0rdg3x", "akanshu-sapra", "filipeniquini",
                 "jhahvhi", "PCCV", "Charlie284", "nightlys", "Pirrotto",
-                "FedericoGritti", "poodle64", "jdarowski", "Mister-Link",
+                "FedericoGritti", "poodle64", "jdarowski", "Mister-Link", "NazariiStrohush",
             ),
         ),
         ThanksGroup(
