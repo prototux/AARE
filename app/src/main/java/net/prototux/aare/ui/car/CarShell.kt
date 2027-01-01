@@ -732,7 +732,7 @@ internal fun Dashboard(
                             val compact = if (fit) card.height < 140f else strip && leaf.id != big
                             val shown = leaf.cards.filter(hasContent)
                             if (turns.isNotEmpty() && leaf.cardId == turns.first()) CardStack(
-                                turns, turns,
+                                turns, turnsByItself(turns),
                                 current = { state.dashTurnCard?.takeIf { it in turns } ?: turns.first() },
                                 onCurrent = { state.dashTurnCard = it },
                                 seconds = state.dashRotateSeconds, modifier = Modifier.fillMaxSize(),
@@ -747,7 +747,7 @@ internal fun Dashboard(
                                 }
                                 if (shown.size == 1) slot(shown[0], Modifier.fillMaxSize())
                                 else CardStack(
-                                    shown, shown,
+                                    shown, turnsByItself(shown),
                                     current = { state.dashSlotCards[leaf.id]?.takeIf { it in shown } ?: shown.first() },
                                     onCurrent = { state.dashSlotCards[leaf.id] = it },
                                     // Not while editing: the cards would change under the editor's veil.

@@ -157,6 +157,13 @@ internal fun dashboardTurns(order: List<String>, leaves: List<String>, visible: 
     return if (rest.isEmpty()) emptyList() else listOf(holder) + rest
 }
 
+/**
+ * Those of the [cards] sharing a place that change by themselves. Not the video: it stays while it's
+ * the one shown, and is never turned to. Its card going off screen sends the picture to the floating
+ * window, or closes a paused video, which is right for a swipe but not every few seconds.
+ */
+internal fun turnsByItself(cards: List<String>): List<String> = cards - DashCard.VIDEO.id
+
 /** The card of [turning] that comes after [current] when the cards change by themselves, round and round; null to stay. */
 internal fun <T> nextInTurn(turning: List<T>, current: T): T? {
     val i = turning.indexOf(current)
