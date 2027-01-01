@@ -2811,3 +2811,13 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 - The car only says when it *takes* the sound, so the phone answers its own requests for the focus.
 - The music's stream stays open and silent between songs, as opening it can take a car seconds. A prompt's is closed each time: the
   car keeps its own sound low as long as it's open.
+
+### Meeting on the car's network
+
+- Once the phone is on the car's Wi-Fi it announces itself there, and the car invites it with a small HTTP request
+  (`meeting/InvitationServer`). `meeting/Meeting.kt` decides when to connect, and where.
+- **An invitation is followed at once**: many cars only take a connection right after it. Without one the phone tries **once** by
+  itself, after 4 s. Some cars refuse the first connection on purpose and invite again about 20 s later, so a failed one waits 30 s
+  for the next invitation instead of trying again and again.
+- An invitation during a session means the car wants a new one.
+- Invitations and announcements that carry another receiver's number are left alone.

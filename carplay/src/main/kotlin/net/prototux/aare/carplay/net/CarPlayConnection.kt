@@ -46,10 +46,10 @@ internal interface ConnectionListener : SessionListener {
     fun onSound(sound: SoundSender)
 }
 
-/** A [CarPlaySession] over real connections to the car at [address], with the threads they need. */
+/** A [CarPlaySession] over real connections to the car at the first of [addresses] that answers, with the threads they need. */
 internal class CarPlayConnection(
     private val network: CarNetwork,
-    private val address: InetAddress,
+    private val addresses: List<InetAddress>,
     private val port: Int,
     private val settings: SessionSettings,
     private val listener: ConnectionListener,
@@ -61,6 +61,8 @@ internal class CarPlayConnection(
     private val open = ArrayList<Closeable>()
     private val sounds = HashMap<SoundUse, SoundSender>()
     private var car: CarInfo? = null
+    /** The one that answered. */
+    private lateinit var address: InetAddress
     private lateinit var session: CarPlaySession
     /** Wishes are carried out here, so that nobody who has one waits for the connection: the app's threads hold locks that its listener needs. */
     private val wishes = Executors.newSingleThreadExecutor { thread(start = false, name = "car-wishes", isDaemon = true) { it.run() } }
@@ -69,7 +71,7 @@ internal class CarPlayConnection(
     fun start() = thread(name = "car-control", isDaemon = true) {
         try {
             val clock = keep(network.datagrams())
-            val control = keep(network.connect(address, port, CONNECT_MS))
+            val control = keep(reach())
             thread(name = "car-clock", isDaemon = true) { answerClock(clock) }
             lock.withLock {
                 if (ended) return@thread
@@ -83,6 +85,12 @@ internal class CarPlayConnection(
             finish(SessionEnd("no connection to the car: ${e.message}"))
         }
     }.let {}
+
+    private fun reach(): Socket {
+        var why: IOException? = null
+        for (one in addresses) try { return network.connect(one, port, CONNECT_MS).also { address = one } } catch (e: IOException) { why = e }
+        throw why ?: IOException("it gave no address")
+    }
 
     /** Something the user or the phone wants of the running session, soon; nothing when there is none. Never waits. */
     fun tell(what: CarPlaySession.(now: Long) -> Unit) = wish { if (!ended && ::session.isInitialized) { session.what(now()); changed.signalAll() } }

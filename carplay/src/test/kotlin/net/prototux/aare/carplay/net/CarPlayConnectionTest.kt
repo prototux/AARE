@@ -3,6 +3,7 @@ package net.prototux.aare.carplay.net
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.security.SecureRandom
@@ -34,8 +35,11 @@ class CarPlayConnectionTest {
     private lateinit var sound: SoundSender
     private lateinit var end: SessionEnd
 
+    /** Given first by some cars, and never answering. */
+    private val nobody = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 2))
+
     private val network = object : CarNetwork {
-        override fun connect(address: InetAddress, port: Int, timeoutMs: Int) = Socket().apply { connect(InetSocketAddress(address, port), timeoutMs) }
+        override fun connect(address: InetAddress, port: Int, timeoutMs: Int) = if (address == nobody) throw java.net.ConnectException("refused") else Socket().apply { connect(InetSocketAddress(address, port), timeoutMs) }
         override fun datagrams() = DatagramSocket()
     }
 
@@ -59,7 +63,8 @@ class CarPlayConnectionTest {
         override fun onNote(line: String) {}
     }
 
-    private val connection = CarPlayConnection(network, server.address, server.port, SessionSettings(
+    private val connection = connectionTo(server.port)
+    private fun connectionTo(port: Int) = CarPlayConnection(network, listOf(nobody, server.address), port, SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity("5B4A7E6C-0000-4000-8000-000000000001", Signatures.newSecret(SecureRandom())),
         null, null, emptyList(), SessionHabits()), listener)
 
@@ -141,8 +146,8 @@ class CarPlayConnectionTest {
 
     @Test
     fun nobodyThere() {
-        server.close()
-        connection.start()
+        // Not the made-up car's: one that just closed can still take a last connection.
+        connectionTo(ServerSocket(0, 1, server.address).use { it.localPort }).start()
         expect("ended")
         assertTrue(end.why, end.why.startsWith("no connection to the car"))
     }
