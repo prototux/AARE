@@ -122,6 +122,7 @@
     <string name="dash_card_map">Hartă</string>
     <string name="dash_card_media">Muzică</string>
     <string name="dash_card_calendar">Următorul eveniment din calendar</string>
+    <string name="dash_card_month">Luna aceasta</string>
     <string name="dash_cards_hint_turns">Primul card primește cel mai mult spațiu, al doilea se vede mereu, iar celelalte alternează: glisează ca să le vezi.</string>
     <string name="dash_stack_previous">Cardul anterior</string>
     <string name="dash_stack_next">Cardul următor</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Cardurile fără loc se schimbă pe rând</string>
     <string name="dash_take_turns_subtitle">Pe ultimul loc, câte unul: glisează pentru a le vedea</string>
+    <string name="dash_layout_shared_title">Mai multe carduri în acest loc</string>
+    <string name="dash_layout_shared_hint">Câte unul: glisează pentru a le vedea pe celelalte</string>
+    <string name="dash_layout_shared_empty">Un card fără nimic de arătat își cedează locul următorului.</string>
+    <string name="dash_layout_shared_choose">Alege cardurile</string>
     <string name="dash_no_events">Niciun eveniment</string>
     <string name="faces_page_title">Ceas și carduri personalizate</string>
     <string name="faces_section_own">Carduri personalizate</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Temperatura exterioară</string>
     <string name="rail_widget_battery">Bateria telefonului</string>
     <string name="rail_widget_weather">Vremea</string>
+    <string name="rail_buttons_title">Butoanele din colț</string>
+    <string name="rail_buttons_hint">La capătul barei (sau al barei de activități) dinspre șofer, primul în colț. Aplicații/Acasă rămâne mereu. Butonul de aspect apare după ce salvezi un aspect al tabloului de bord.</string>
+    <string name="rail_button_layouts">Aspectul tabloului de bord</string>
     <string name="setup_choice_wallpaper">Fundal</string>
     <string name="setup_wallpaper_none">Niciunul</string>
     <string name="setup_wallpaper_photo">Fotografie</string>

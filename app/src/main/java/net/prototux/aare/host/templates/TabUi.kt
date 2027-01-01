@@ -1,5 +1,6 @@
 package net.prototux.aare.host.templates
 
+import androidx.car.app.model.Action
 import androidx.car.app.model.Tab
 import androidx.car.app.model.TabTemplate
 import androidx.compose.foundation.background
@@ -46,7 +47,7 @@ internal fun TabTemplateView(t: TabTemplate) {
             Modifier.fillMaxWidth().height(d.touchTarget + 20.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            t.headerAction?.let {
+            t.headerActionOrNull?.let {
                 ActionView(it, ActionLook.Header)
                 Spacer(Modifier.width(12.dp))
             }
@@ -101,6 +102,9 @@ private fun TabChip(tab: Tab, selected: Boolean, onClick: () -> Unit) {
  * the getter throws then instead of returning null.
  */
 internal val TabTemplate.activeTabOrNull: String? get() = runCatching { activeTabContentId }.getOrNull()
+
+/** The header's action, or null: a loading template may come without one, and the getter throws then too. */
+internal val TabTemplate.headerActionOrNull: Action? get() = runCatching { headerAction }.getOrNull()
 
 /** The active tab's contents, or null while the template is loading (the getter throws then too). */
 internal val TabTemplate.tabContentsOrNull get() = runCatching { tabContents }.getOrNull()

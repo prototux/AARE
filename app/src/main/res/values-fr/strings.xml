@@ -122,6 +122,7 @@
     <string name="dash_card_map">Plan</string>
     <string name="dash_card_media">Musique</string>
     <string name="dash_card_calendar">Prochain événement de l\'agenda</string>
+    <string name="dash_card_month">Ce mois-ci</string>
     <string name="dash_cards_hint_turns">La première carte a le plus de place, la deuxième reste toujours visible et les autres se relaient : balayez pour les voir.</string>
     <string name="dash_stack_previous">Carte précédente</string>
     <string name="dash_stack_next">Carte suivante</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Les cartes sans place se relaient</string>
     <string name="dash_take_turns_subtitle">À la dernière place, une à la fois : balayez pour les voir</string>
+    <string name="dash_layout_shared_title">Plusieurs cartes à cette place</string>
+    <string name="dash_layout_shared_hint">Une à la fois : balayez pour voir les autres</string>
+    <string name="dash_layout_shared_empty">Une carte sans rien à montrer laisse sa place à la suivante.</string>
+    <string name="dash_layout_shared_choose">Choisir les cartes</string>
     <string name="dash_no_events">Aucun événement</string>
     <string name="faces_page_title">Horloge et cartes personnalisées</string>
     <string name="faces_section_own">Cartes personnalisées</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Température extérieure</string>
     <string name="rail_widget_battery">Batterie du téléphone</string>
     <string name="rail_widget_weather">Météo</string>
+    <string name="rail_buttons_title">Boutons du coin</string>
+    <string name="rail_buttons_hint">À l\'extrémité de la barre (ou de la barre des tâches) côté conducteur, le premier dans le coin. Applications/Accueil reste toujours. Le bouton de disposition apparaît dès que vous avez enregistré une disposition du tableau de bord.</string>
+    <string name="rail_button_layouts">Disposition du tableau de bord</string>
     <string name="setup_choice_wallpaper">Fond d\'écran</string>
     <string name="setup_wallpaper_none">Aucun</string>
     <string name="setup_wallpaper_photo">Photo</string>

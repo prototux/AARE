@@ -37,6 +37,8 @@ class CarAudioOut(
      * for a while instead of cutting (see [onCongested]). Off for USB, prompts and AARE's player.
      */
     private val holdThroughStalls: Boolean = false,
+    /** [isPlaying] changed (on the audio thread). */
+    private val onPlayingChanged: () -> Unit = {},
 ) {
     /** How a capture ended by itself. */
     enum class Ended {
@@ -73,6 +75,13 @@ class CarAudioOut(
     private var stallArmed = true
     /** Whether we're actually feeding the car sound right now (read from [onUnderflow], written by the capture thread). */
     @Volatile private var playing = false
+    /** Whether a stream to the car is open with sound in it (or within [silenceMs] of its last sound). */
+    val isPlaying: Boolean get() = playing
+    private fun setPlaying(on: Boolean) {
+        if (playing == on) return
+        playing = on
+        onPlayingChanged()
+    }
     /** When playback last stopped (elapsedRealtime): some head units underflow right after, not mid-stream. */
     @Volatile private var stoppedAtMs = 0L
     /**
@@ -178,13 +187,13 @@ class CarAudioOut(
                 frames += chunk / (2 * channels)
                 if (!playing && lastSound == now) {
                     focus.request(true)
-                    playing = true
+                    setPlaying(true)
                 } else if (playing && now - lastSound > silenceMs) {
                     noteDropped()
                     noteStream(now)
                     channel.stopPlayback()
                     focus.request(false)
-                    playing = false
+                    setPlaying(false)
                     stoppedAtMs = now
                     queued.clear()
                     if (!guidance) PcmTap.ring?.clear()
@@ -249,7 +258,7 @@ class CarAudioOut(
             Log.w(TAG, "audio capture stopped", e)
         } finally {
             if (playing) { runCatching { noteStream(clock()); channel.stopPlayback() }; focus.request(false); stoppedAtMs = clock() }
-            playing = false
+            setPlaying(false)
             queued.clear()
             if (!guidance) PcmTap.close(this)
             source.release()

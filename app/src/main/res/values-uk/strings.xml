@@ -122,6 +122,7 @@
     <string name="dash_card_map">Мапа</string>
     <string name="dash_card_media">Музика</string>
     <string name="dash_card_calendar">Наступна подія календаря</string>
+    <string name="dash_card_month">Цей місяць</string>
     <string name="dash_cards_hint_turns">Перша картка отримує найбільше місця, друга видна завжди, а решта змінюють одна одну: проведіть пальцем, щоб їх побачити.</string>
     <string name="dash_stack_previous">Попередня картка</string>
     <string name="dash_stack_next">Наступна картка</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d с</string>
     <string name="dash_take_turns_title">Картки без місця чергуються</string>
     <string name="dash_take_turns_subtitle">На останньому місці, по одній: проведіть, щоб побачити їх</string>
+    <string name="dash_layout_shared_title">Кілька карток на цьому місці</string>
+    <string name="dash_layout_shared_hint">По одній: проведіть, щоб побачити інші</string>
+    <string name="dash_layout_shared_empty">Картка, якій нічого показати, поступається місцем наступній.</string>
+    <string name="dash_layout_shared_choose">Вибрати картки</string>
     <string name="dash_no_events">Немає подій</string>
     <string name="faces_page_title">Годинник і власні картки</string>
     <string name="faces_section_own">Власні картки</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Температура надворі</string>
     <string name="rail_widget_battery">Батарея телефона</string>
     <string name="rail_widget_weather">Погода</string>
+    <string name="rail_buttons_title">Кнопки в куті</string>
+    <string name="rail_buttons_hint">На кінці панелі (або панелі завдань) з боку водія, перша — у куті. «Застосунки/Головний екран» залишається завжди. Кнопка макета з’являється, коли збережено макет панелі приладів.</string>
+    <string name="rail_button_layouts">Макет панелі приладів</string>
     <string name="setup_choice_wallpaper">Шпалери</string>
     <string name="setup_wallpaper_none">Немає</string>
     <string name="setup_wallpaper_photo">Фото</string>

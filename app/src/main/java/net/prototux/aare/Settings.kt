@@ -708,7 +708,14 @@ class Settings(context: Context) {
     /** The Bluetooth LE knob the user paired (knob.BleKnob), by address; null: none. */
     var bleKnobAddress: String?
         get() = prefs.getString("ble_knob_address", null)
-        set(v) = prefs.edit { if (v == null) remove("ble_knob_address") else putString("ble_knob_address", v) }
+        set(v) = prefs.edit {
+            if (v != bleKnobAddress) remove("ble_knob_tilts") // another knob: not known yet
+            if (v == null) remove("ble_knob_address") else putString("ble_knob_address", v)
+        }
+    /** That knob has tilted (sent a D-pad direction) at some time: known from its first turn in the next sessions. */
+    var bleKnobTilts: Boolean
+        get() = prefs.getBoolean("ble_knob_tilts", false)
+        set(v) = prefs.edit { putBoolean("ble_knob_tilts", v) }
     /** That knob's name when it was paired, for the settings page. */
     var bleKnobName: String?
         get() = prefs.getString("ble_knob_name", null)
@@ -824,9 +831,17 @@ class Settings(context: Context) {
         prefs.edit { putStringSet("known_cars", cars.map { (n, t) -> "$n\t$t" }.toSet()) }
     }
 
-    /** Also forgets who its head unit said it was (KnownHeadUnits). */
+    /** Also forgets who its head unit said it was (KnownHeadUnits) and its dashboard layouts. */
     fun forgetCar(name: String) {
-        prefs.edit { putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet()) }
+        val layouts = net.prototux.aare.ui.car.DashLayoutStore.fromJson(dashboardLayouts)
+        val kept = layouts.forgetCar(name)
+        prefs.edit {
+            putStringSet("known_cars", (knownCars - name).map { (n, t) -> "$n\t$t" }.toSet())
+            // Layouts from a newer AARE read as none here: left alone (kept is the same store then).
+            if (kept !== layouts) putString("dashboard_layouts", kept.toJson())
+        }
+        // The pictures only its layouts used go too (kept is a store this AARE reads whole).
+        if (kept !== layouts) kotlin.concurrent.thread { net.prototux.aare.ui.car.CardImages.prune(appContext, kept.imageIds()) }
         KnownHeadUnits(appContext).forgetCar(name)
     }
 
@@ -846,6 +861,11 @@ class Settings(context: Context) {
     var railWidgets: List<String>
         get() = prefs.getString("rail_widgets", null)?.split(',')?.filter { it.isNotBlank() } ?: listOf("clock", "battery", "weather")
         set(v) = prefs.edit { putString("rail_widgets", v.joinToString(",")) }
+
+    /** The buttons at the driver's end of the rail, the one in the corner first: ids from `RailEndButton` (ui.car). */
+    var railButtons: List<String>
+        get() = prefs.getString("rail_buttons", null)?.split(',')?.filter { it.isNotBlank() } ?: listOf("mic", "apps")
+        set(v) = prefs.edit { putString("rail_buttons", v.joinToString(",")) }
 
     /** The car launcher's order: app keys (package names, or the built-in apps' ids), first first. */
     var appOrder: List<String>

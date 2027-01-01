@@ -122,6 +122,7 @@
     <string name="dash_card_map">Mapa</string>
     <string name="dash_card_media">Muzyka</string>
     <string name="dash_card_calendar">Następne wydarzenie w kalendarzu</string>
+    <string name="dash_card_month">Ten miesiąc</string>
     <string name="dash_cards_hint_turns">Pierwsza karta dostaje najwięcej miejsca, druga jest zawsze widoczna, a pozostałe się zmieniają: przesuń, aby je zobaczyć.</string>
     <string name="dash_stack_previous">Poprzednia karta</string>
     <string name="dash_stack_next">Następna karta</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Karty bez miejsca zmieniają się kolejno</string>
     <string name="dash_take_turns_subtitle">Na ostatnim miejscu, po jednej: przesuń, aby je zobaczyć</string>
+    <string name="dash_layout_shared_title">Kilka kart w tym miejscu</string>
+    <string name="dash_layout_shared_hint">Po jednej: przesuń, aby zobaczyć pozostałe</string>
+    <string name="dash_layout_shared_empty">Karta, która nie ma nic do pokazania, ustępuje miejsca następnej.</string>
+    <string name="dash_layout_shared_choose">Wybierz karty</string>
     <string name="dash_no_events">Brak wydarzeń</string>
     <string name="faces_page_title">Zegar i własne karty</string>
     <string name="faces_section_own">Własne karty</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Temperatura zewnętrzna</string>
     <string name="rail_widget_battery">Bateria telefonu</string>
     <string name="rail_widget_weather">Pogoda</string>
+    <string name="rail_buttons_title">Przyciski w rogu</string>
+    <string name="rail_buttons_hint">Na końcu listwy (lub paska zadań) od strony kierowcy, pierwszy w rogu. Aplikacje/Ekran główny zostaje zawsze. Przycisk układu pojawia się po zapisaniu układu panelu.</string>
+    <string name="rail_button_layouts">Układ panelu</string>
     <string name="setup_choice_wallpaper">Tapeta</string>
     <string name="setup_wallpaper_none">Brak</string>
     <string name="setup_wallpaper_photo">Zdjęcie</string>

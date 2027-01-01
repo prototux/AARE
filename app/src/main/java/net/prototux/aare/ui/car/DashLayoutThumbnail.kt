@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CarRepair
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Event
@@ -62,6 +63,7 @@ internal fun dashCardIcon(cardId: String): ImageVector = when (cardId) {
     DashCard.VEHICLE.id -> Icons.Rounded.DirectionsCar
     DashCard.QUEUE.id -> Icons.AutoMirrored.Rounded.QueueMusic
     DashCard.VISUALIZER.id -> Icons.Rounded.GraphicEq
+    DashCard.MONTH.id -> Icons.Rounded.CalendarMonth
     else -> Icons.Rounded.Widgets
 }
 

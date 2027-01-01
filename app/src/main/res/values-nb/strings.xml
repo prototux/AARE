@@ -122,6 +122,7 @@
     <string name="dash_card_map">Kart</string>
     <string name="dash_card_media">Musikk</string>
     <string name="dash_card_calendar">Neste kalenderhendelse</string>
+    <string name="dash_card_month">Denne måneden</string>
     <string name="dash_cards_hint_turns">Det første kortet får mest plass, det andre vises alltid, og resten bytter på: sveip for å se dem.</string>
     <string name="dash_stack_previous">Forrige kort</string>
     <string name="dash_stack_next">Neste kort</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Kort uten plass bytter på</string>
     <string name="dash_take_turns_subtitle">På den siste plassen, ett om gangen: sveip for å se dem</string>
+    <string name="dash_layout_shared_title">Flere kort på denne plassen</string>
+    <string name="dash_layout_shared_hint">Ett om gangen: sveip for å se de andre</string>
+    <string name="dash_layout_shared_empty">Et kort uten noe å vise gir plassen sin til det neste.</string>
+    <string name="dash_layout_shared_choose">Velg kort</string>
     <string name="dash_no_events">Ingen hendelser</string>
     <string name="faces_page_title">Klokke og egne kort</string>
     <string name="faces_section_own">Egne kort</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Utetemperatur</string>
     <string name="rail_widget_battery">Telefonens batteri</string>
     <string name="rail_widget_weather">Vær</string>
+    <string name="rail_buttons_title">Hjørneknapper</string>
+    <string name="rail_buttons_hint">I førerens ende av stolpen (eller oppgavelinjen), den første i hjørnet. Apper/Hjem blir alltid værende. Oppsettknappen vises når du har lagret et dashbordoppsett.</string>
+    <string name="rail_button_layouts">Dashbordoppsett</string>
     <string name="setup_choice_wallpaper">Bakgrunnsbilde</string>
     <string name="setup_wallpaper_none">Ingen</string>
     <string name="setup_wallpaper_photo">Foto</string>

@@ -217,6 +217,8 @@ class ProjectionService : Service() {
         val s = session
         session = null
         s?.stop()
+        // Its teardown would pause the music too, but only after the hub below is gone.
+        s?.pauseMediaBeforeRelease()
         // Sessions borrow this hub (ownsMedia = false): only the service can release its browser and listeners.
         media.release()
         net.prototux.aare.mirror.PhoneMirror.release()
@@ -818,9 +820,10 @@ class ProjectionService : Service() {
             // A USB link that dropped while still plugged in usually comes back: retry a few times.
             // Not a refused certificate: it would be refused again until the user trusts it.
             // The budget counts drops in a row, not per plug-in: a head unit that drops each link at once is not retried forever.
-            if (SystemClock.elapsedRealtime() - sessionStart > USB_RETRY_RESET_MS) usbRetries = 0
+            // Nor does a long wait for a silent head unit count as a session that worked.
+            if (session.reachedServiceDiscovery && SystemClock.elapsedRealtime() - sessionStart > USB_RETRY_RESET_MS) usbRetries = 0
             val acc = usbAccessory
-            if (acc != null && pinRefusal == null && usbRetries++ < 3) {
+            if (acc != null && pinRefusal == null && usbRetries++ < USB_RETRIES) {
                 awaitUsbHeadUnit(UsbReattach.id(acc))
             } else {
                 usbAccessory = null
@@ -1122,6 +1125,8 @@ class ProjectionService : Service() {
         internal const val NOTIFICATION_ID = 1
         // 2 = wireless re-connect, 3 = trust prompt (TrustReceiver); 4 = certificate download prompt.
         private const val CERT_DOWNLOAD_NOTIFICATION_ID = 4
+        /** Reconnects in a row after a dropped USB link: slow head units restart their USB more than once while they start up. */
+        private const val USB_RETRIES = 5
         /** A USB session that lasted this long had recovered: its drop starts a new retry budget. */
         private const val USB_RETRY_RESET_MS = 60_000L
         /** Wireless attempts after a car that wasn't ready yet, waiting this much longer each time. */
@@ -1162,9 +1167,13 @@ class ProjectionService : Service() {
          */
         fun probeUsb(context: Context) {
             if (_state.value.connected) return
-            val usb = context.getSystemService(UsbManager::class.java) ?: return
-            val accessory = runCatching { usb.accessoryList }.getOrNull()?.firstOrNull { UsbAccessoryTransport.isAndroidAuto(it) } ?: return
-            startUsb(context, accessory)
+            startUsb(context, attachedHeadUnit(context) ?: return)
+        }
+
+        /** The head unit plugged in now, if Android lists one (the USB permission may be missing). */
+        fun attachedHeadUnit(context: Context): UsbAccessory? {
+            val usb = context.getSystemService(UsbManager::class.java) ?: return null
+            return runCatching { usb.accessoryList }.getOrNull()?.firstOrNull { UsbAccessoryTransport.isAndroidAuto(it) }
         }
 
         fun startUsb(context: Context, accessory: UsbAccessory) {

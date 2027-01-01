@@ -139,7 +139,7 @@ stand-in for the navigation app's map. `tools/mockups.sh` renders them and copie
 
 The dashboard is an ordered list of cards (`DashCard`: map, music, next calendar event, latest
 notification, weather, smart home, the OBD2 car card, the next turn and arrival, clock, phone,
-speed, car health and music queue), each shown or hidden and moved up or down in the settings, in
+speed, car health, music queue, visualizer and the month), each shown or hidden and moved up or down in the settings, in
 the car and on the phone. By default the screen shape decides the arrangement
 (`dashboardSlots`, now also written as `defaultDashLayout`), and the order only decides which card
 goes where: the first gets the big space, the others fill what is left (3 cards at most; 2 on small
@@ -167,6 +167,12 @@ screen: several layouts per car, to switch between.
   in the layout editor on the car (Settings, *Personalize layout*) or on the phone (Car screen,
   Dashboard layout: Custom), which draws the car's screen to scale: resize by dragging a divider (or
   grabbing it with the knob and turning), swap, add and remove cards, *hide when empty* per card.
+- *Several cards in this place*, per slot, chosen on the phone (`DashNode.Leaf.more`): they show one
+  at a time, with a swipe and, if chosen, by themselves, like the automatic dashboard's cards taking
+  turns (the same `CardStack`). Cards with nothing to show are skipped; the slot is empty when all
+  are. The map never shares its slot: its surface would be torn down on every change. The first card
+  is saved where a slot's only card always was, so an older AARE shows that one.
+- A layout's gap, border and corners go from 0; the theme's, the default, is a mark the slider sticks to.
 - Layouts are saved per head unit (`HeadUnitKey`: its name and screen size in dp), several per car,
   named, one of them active (`DashLayoutStore`, the `dashboard_layouts` setting, in the backup). A
   different car or a resized screen gets its own, or the automatic one.
@@ -184,7 +190,8 @@ screen: several layouts per car, to switch between.
   no dashboard, so neither there.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
-  a media card too narrow for previous, play/pause and next shows play/pause alone.
+  a media card too narrow for previous, play/pause and next shows play/pause alone, and one too low
+  for its cover row (800x480 with three cards) drops that row, on either layout.
 - **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
   version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
   read and write it; a change that older apps can't read gets a new version. A setting without a
@@ -221,7 +228,7 @@ screen: several layouts per car, to switch between.
 - *Cards without room take turns* (off by default, automatic dashboard only): the cards the screen
   has no room for share its last place, one at a time, with a swipe and, if chosen, by themselves
   every few seconds (*Change cards automatically*). The map never takes turns: its surface would be
-  torn down on every change. Saved layouts place every card themselves, so they don't need it.
+  torn down on every change. Saved layouts have their own, per slot (*Several cards in this place*).
 - Lines in the automatic card list part the big card, the small one above and those below, as on
   the usual three-place screen. Below, the first shown takes the place, the others show only in the
   place of a card with nothing to show, or take turns there with the setting on.
@@ -566,6 +573,20 @@ only lists what the feature asked for — clock, outside temperature, phone batt
 `NetworkStatusIcons` (wifi/signal) was split out of it and kept as unconditional rail chrome next
 to the chosen widgets, rather than inventing a "network" widget nobody asked to configure or
 folding wifi/signal into the "battery" pick where turning battery off would silently drop them too.
+
+## Rail buttons: the driver's end can be chosen, Apps/Home always stays
+
+The buttons at the driver's end of the rail or the taskbar are a list, the one in the corner first
+(`Settings.railButtons`, `RailEndButton`): the voice button, Apps/Home and one for the dashboard's
+layout picker, which only a held button or the car's Home key opened before. The default is the
+voice button and Apps/Home, as it was.
+
+- **Apps/Home can be moved but not left out**: it's the only way home on a car with touch alone.
+- The voice button left out comes back while it's the one that stops the assistant.
+- The layout button shows once there's a saved layout to pick, as the picker does.
+- A third button on a side rail takes its room from the rest as a shorter screen would
+  (`sideRailFit`). Like the rail's apps and widgets, this is the Taskbar look's only: the Dock and
+  Classic keep their own bars.
 
 ## Outside temperature: the car's sensor is always Celsius, shown with an explicit unit
 
@@ -1553,6 +1574,19 @@ new at each connection, so they asked for *Trust* every time (#452).
 - Rejected: dropping the serial for every car (two cars of the same make and model would then share
   one key, for no gain on cars whose serial is stable).
 
+## Slow USB head units: a longer wait before giving up
+
+A head unit opens the conversation with its version request. A Mazda 6 took up to 25 s to send it
+over USB, and AARE had already given up after 15 s.
+
+- **45 s over USB, still 15 s on every other link:** the head unit server's LAN listener and the
+  wireless retries are built around the short wait.
+- The wait doesn't outlive the cable: unplugging ends the read, and with it the session. A head unit
+  that attaches again replaces a session it never answered (`replacesSession`).
+- After a dropped link the head unit has 30 s to come back (was 10 s), five times in a row (was three).
+- The count starts afresh only after a session that got as far as the head unit's list of services:
+  a long wait alone isn't a link that worked, and would retry for ever.
+
 ## The notification's Stop becomes Disconnect during a drive; the capture consent outlives it
 
 Screen capture is the only car-audio method without root or Shizuku, and Android asks for its consent
@@ -2154,6 +2188,13 @@ the rail, each dashboard card, the dock, the bottom bar, the call strip, a banne
 - **A turn moves within the area and loops at its ends** (`rotaryWrap`), but only once the car has
   sent both a turn and a tilt (`CarFocusVisibility.tilt`). A knob that only turns and presses has
   no other way out of an area, so its turns keep walking the whole screen, as before.
+- **A tilt is remembered**, so turns loop from the first one in the next sessions, without tilting
+  the knob again after every connection: per head unit with its touch calibration
+  (`KnownHeadUnits.tilts`, forgotten with the car), and for the Bluetooth knob with its pairing
+  (`Settings.bleKnobTilts`, forgotten with the knob). The Bluetooth knob's counts from its first event, not
+  when the session starts: the knob may be off, and the car's own may only turn. The keys a car
+  says it has aren't used: that a car names the D-pad doesn't tell that its knob tilts. A direction
+  the user gave another action (*Car buttons*) isn't a tilt: it doesn't move the focus.
 - **Every car gets the areas as focus groups**, D-pad-only ones too: the order a D-pad or a turn
   walks items in may differ where it used to cross an area's edge midway. Nothing else changes for
   them.
@@ -2202,3 +2243,23 @@ that `isEncrypted()` (a system API, called by reflection; if it can't be called 
 dropped, and the log says so once): Android doesn't encrypt a link to a bonded LE device unless the device asks,
 so a device that copies the knob's address would otherwise get its keys through. The template
 firmware asks for encryption as the phone connects and sends nothing before. See `knob/`.
+
+## Car audio: a phone that pauses AARE at an unlock
+
+Samsung phones pause every app that isn't on screen for about a second while they animate an unlock,
+an app launch, an unfold or the notification shade (`dumpsys activity mars history`, "OLAF"). AARE is
+paused with them, a foreground service included, so the car's sound skips. Apps playing sound are
+spared: while the car gets sound, AARE plays near-silence of its own (`UnlockFreezeGuard`).
+
+- **For as long as the car gets sound**, not in pulses: a 1 s pulse every 2 minutes left AARE paused
+  45 s after one.
+- **A car quirk, `keepAwakeSound`**: Automatic is on for Samsung phones only, the only ones known to
+  do this. It is the phone's quirk, not the car's, but the page has the choice it needs: On lets the
+  owner of another phone try it, and Off is there if it ever gets in the way.
+- **The connection log says when AARE stood still** (`PauseWatch`), on any phone and whatever the quirk
+  says: a paused app logs nothing about it, and such a skip looked like a stalled Wi-Fi link. A very
+  busy phone can cause one too, so the line names both.
+- **AARE's own sound stays in the capture** (no `excludeUid`), near-silence included: a web page open
+  on the car's screen plays as AARE. The near-silence is below the level that opens or holds a stream.
+- Rejected: asking users to exempt AARE from battery optimisation. The pauses came with AARE's battery
+  use set to Unrestricted too.

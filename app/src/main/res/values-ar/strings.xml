@@ -120,6 +120,7 @@
     <string name="dash_card_map">الخريطة</string>
     <string name="dash_card_media">الموسيقى</string>
     <string name="dash_card_calendar">حدث التقويم التالي</string>
+    <string name="dash_card_month">هذا الشهر</string>
     <string name="dash_cards_hint_turns">تحصل البطاقة الأولى على أكبر مساحة، وتظهر الثانية دائمًا، وتتناوب البقية: مرّر لرؤيتها.</string>
     <string name="dash_stack_previous">البطاقة السابقة</string>
     <string name="dash_stack_next">البطاقة التالية</string>
@@ -129,6 +130,10 @@
     <string name="dash_rotate_seconds">%1$d ث</string>
     <string name="dash_take_turns_title">البطاقات التي لا مكان لها تتناوب</string>
     <string name="dash_take_turns_subtitle">في المكان الأخير، واحدة تلو الأخرى: اسحب لرؤيتها</string>
+    <string name="dash_layout_shared_title">عدة بطاقات في هذا المكان</string>
+    <string name="dash_layout_shared_hint">واحدة تلو الأخرى: اسحب لرؤية البقية</string>
+    <string name="dash_layout_shared_empty">البطاقة التي ليس لديها ما تعرضه تترك مكانها للتالية.</string>
+    <string name="dash_layout_shared_choose">اختيار البطاقات</string>
     <string name="dash_no_events">لا توجد أحداث</string>
     <string name="faces_page_title">الساعة والبطاقات المخصصة</string>
     <string name="faces_section_own">البطاقات المخصصة</string>
@@ -159,6 +164,9 @@
     <string name="rail_widget_temperature">درجة الحرارة الخارجية</string>
     <string name="rail_widget_battery">بطارية الهاتف</string>
     <string name="rail_widget_weather">الطقس</string>
+    <string name="rail_buttons_title">أزرار الزاوية</string>
+    <string name="rail_buttons_hint">في طرف الشريط (أو شريط المهام) الأقرب إلى السائق، وأولها في الزاوية. يبقى زر التطبيقات/الرئيسية دائمًا. يظهر زر التخطيط بعد حفظ تخطيط للوحة المعلومات.</string>
+    <string name="rail_button_layouts">تخطيط لوحة المعلومات</string>
     <string name="setup_choice_wallpaper">الخلفية</string>
     <string name="setup_wallpaper_none">بلا</string>
     <string name="setup_wallpaper_photo">صورة</string>

@@ -341,6 +341,7 @@
     <string name="dash_card_map">지도</string>
     <string name="dash_card_media">음악</string>
     <string name="dash_card_calendar">다음 캘린더 일정</string>
+    <string name="dash_card_month">이번 달</string>
     <string name="dash_cards_hint_turns">첫 번째 카드가 가장 넓고, 두 번째는 항상 보이며, 나머지는 번갈아 표시됩니다: 스와이프해서 보세요.</string>
     <string name="dash_stack_previous">이전 카드</string>
     <string name="dash_stack_next">다음 카드</string>
@@ -350,6 +351,10 @@
     <string name="dash_rotate_seconds">%1$d초</string>
     <string name="dash_take_turns_title">자리가 없는 카드는 번갈아 표시</string>
     <string name="dash_take_turns_subtitle">마지막 자리에 한 번에 하나씩: 스와이프해서 보세요</string>
+    <string name="dash_layout_shared_title">이 자리에 여러 카드</string>
+    <string name="dash_layout_shared_hint">한 번에 하나씩: 스와이프해서 나머지를 보세요</string>
+    <string name="dash_layout_shared_empty">표시할 내용이 없는 카드는 자리를 다음 카드에 양보해요.</string>
+    <string name="dash_layout_shared_choose">카드 선택</string>
     <string name="dash_no_events">일정 없음</string>
     <string name="faces_page_title">시계 및 사용자 지정 카드</string>
     <string name="faces_section_own">사용자 지정 카드</string>
@@ -381,6 +386,9 @@
     <string name="rail_widget_temperature">외부 온도</string>
     <string name="rail_widget_battery">휴대전화 배터리</string>
     <string name="rail_widget_weather">날씨</string>
+    <string name="rail_buttons_title">모서리 버튼</string>
+    <string name="rail_buttons_hint">레일(또는 작업 표시줄)의 운전석 쪽 끝에 있으며, 첫 번째 버튼이 모서리에 놓여요. 앱/홈은 항상 표시돼요. 레이아웃 버튼은 대시보드 레이아웃을 저장하면 나타나요.</string>
+    <string name="rail_button_layouts">대시보드 레이아웃</string>
     <string name="setup_choice_wallpaper">배경화면</string>
     <string name="setup_wallpaper_none">없음</string>
     <string name="setup_wallpaper_photo">사진</string>

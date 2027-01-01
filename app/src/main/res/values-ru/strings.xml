@@ -122,6 +122,7 @@
     <string name="dash_card_map">Карта</string>
     <string name="dash_card_media">Музыка</string>
     <string name="dash_card_calendar">Следующее событие календаря</string>
+    <string name="dash_card_month">Этот месяц</string>
     <string name="dash_cards_hint_turns">Первая карточка получает больше всего места, вторая видна всегда, остальные сменяют друг друга: проведите пальцем, чтобы их увидеть.</string>
     <string name="dash_stack_previous">Предыдущая карточка</string>
     <string name="dash_stack_next">Следующая карточка</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d с</string>
     <string name="dash_take_turns_title">Карточки без места сменяют друг друга</string>
     <string name="dash_take_turns_subtitle">На последнем месте, по одной: проведите, чтобы увидеть их</string>
+    <string name="dash_layout_shared_title">Несколько карточек на этом месте</string>
+    <string name="dash_layout_shared_hint">По одной: проведите, чтобы увидеть остальные</string>
+    <string name="dash_layout_shared_empty">Карточка, которой нечего показать, уступает место следующей.</string>
+    <string name="dash_layout_shared_choose">Выбрать карточки</string>
     <string name="dash_no_events">Нет событий</string>
     <string name="faces_page_title">Часы и свои карточки</string>
     <string name="faces_section_own">Свои карточки</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Температура снаружи</string>
     <string name="rail_widget_battery">Батарея телефона</string>
     <string name="rail_widget_weather">Погода</string>
+    <string name="rail_buttons_title">Кнопки в углу</string>
+    <string name="rail_buttons_hint">На конце панели (или панели задач) со стороны водителя, первая — в углу. «Приложения/Главный экран» остаётся всегда. Кнопка макета появляется, когда сохранён макет панели приборов.</string>
+    <string name="rail_button_layouts">Макет панели приборов</string>
     <string name="setup_choice_wallpaper">Обои</string>
     <string name="setup_wallpaper_none">Нет</string>
     <string name="setup_wallpaper_photo">Фото</string>

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Mic
@@ -204,14 +205,29 @@ internal fun ContentArea(
     val focusEntry = remember { FocusRequester() }
     var contentFocused by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current.inputMode
-    LaunchedEffect(state.screen) { runCatching { focusEntry.requestFocus() } }
+    // The old screen fades out for a moment and can catch this first request, or the new one isn't
+    // there yet: the focus then stays where it was (the rail, after opening an app from it) and the
+    // next knob turn moves there. On a knob car, ask again until the new screen holds it.
+    // Only until it lands once, and not from a picker, a capture or a floating pane (a call, a
+    // banner, an assistant bar) that took the knob meanwhile.
+    LaunchedEffect(state.screen) {
+        runCatching { focusEntry.requestFocus() }
+        repeat(SCREEN_FOCUS_TRIES) {
+            delay(SCREEN_FOCUS_RETRY_MS)
+            if (contentFocused) return@LaunchedEffect
+            val elsewhere = state.layoutPickerOpen || CarKnobCapture.handler != null || RotaryAreas.focused()?.floating == true
+            if (CarFocusVisibility.rotary && !elsewhere) runCatching { focusEntry.requestFocus() }
+        }
+    }
     LaunchedEffect(inputMode) { if (!contentFocused) runCatching { focusEntry.requestFocus() } }
     // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
     // or a banner: some area holds it then), put it back. Not while the layout picker is open: it
-    // sits over the screen outside any area and keeps the knob to itself.
-    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen) {
+    // sits over the screen outside any area and keeps the knob to itself. An assistant bar closing
+    // with the knob on it leaves the focus nowhere too: checked again then.
+    val assistantShown = state.assistantAppId != null || state.assistantStandalonePkg != null || state.phoneAssistant != null
+    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen, assistantShown) {
         if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen) return@LaunchedEffect
         delay(FOCUS_LOST_GRACE_MS)
         if (RotaryAreas.focused() == null) {
@@ -332,7 +348,8 @@ internal fun Modifier.onTouched(onTouch: () -> Unit): Modifier = pointerInput(Un
 
 /**
  * The rail, laid out like Android Auto's taskbar: the voice button at the driver's end with the
- * menu button (the app grid on the home screen, home anywhere else) next to it, the apps in the
+ * menu button (the app grid on the home screen, home anywhere else) next to it, or the buttons
+ * chosen for that end ([RailEndButton]), the apps in the
  * middle (navigation, media, phone, settings), the clock and the phone's status at the far end.
  */
 @Composable
@@ -421,6 +438,14 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
         else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), false, touch, iconSize, onLongClick = pick) { actions.goHome() }
     }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
+    val layouts: @Composable () -> Unit = {
+        RailButton(Icons.Rounded.Dashboard, stringResource(R.string.rail_button_layouts), false, touch, iconSize) { state.openLayoutPicker(actions) }
+    }
+    // The driver's end, the corner first.
+    val ends = state.railButtons.forDisplay(canPickLayout = state.canPickDashLayout(), stopNeeded = state.voiceButtonIsStop)
+    val endButton: @Composable (RailEndButton) -> Unit = {
+        when (it) { RailEndButton.MIC -> mic(); RailEndButton.APPS -> menu(); RailEndButton.LAYOUTS -> layouts() }
+    }
     val bell = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
     val container = MaterialTheme.colorScheme.surfaceContainerLowest
     // One poll of the phone's status for the whole rail: its battery widget and network icons share it.
@@ -435,7 +460,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val driverEnd: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(appSpacing), verticalAlignment = Alignment.CenterVertically) {
-                if (state.driverOnRight) { menu(); mic() } else { mic(); menu() }
+                (if (state.driverOnRight) ends.asReversed() else ends).forEach { endButton(it) }
             } }
             // On a tight bar the weather gives up its spot first; the clock and battery stay.
             val widgets = if (tightBar) railWidgets - RailWidget.WEATHER else railWidgets
@@ -453,7 +478,8 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             if (state.driverOnRight) driverEnd() else status()
         }
     } else {
-        val fit = sideRailFit(area.height - 32.dp)
+        // Made for two buttons at the end: each one more takes its room from the rest, one fewer leaves it.
+        val fit = sideRailFit(area.height - 32.dp - (touch + 8.dp) * (ends.size - 2))
         Column(
             Modifier.fillMaxHeight().width(railSize).background(container).padding(vertical = outerPadding).rotaryArea(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -467,7 +493,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             }
             NotificationBell(state) { bell() }
             // The apps are the only weighted child, so they are measured last and are the part that
-            // gives up space: menu and mic (the only way home on touch-only units) keep their size.
+            // gives up space: the end's buttons (Apps, the only way home on touch-only units) keep their size.
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
@@ -475,9 +501,10 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { apps(fit.recentSlots, fit.settings, fit.phone) }
             }
-            menu()
-            Spacer(Modifier.height(8.dp))
-            mic()
+            ends.asReversed().forEachIndexed { i, button ->
+                if (i > 0) Spacer(Modifier.height(8.dp))
+                endButton(button)
+            }
         }
     }
 }
@@ -598,7 +625,7 @@ internal fun Dashboard(
             DashCard.HOME.id -> !state.home.isEmpty
             DashCard.CAR.id -> obdReading
             DashCard.TRIP.id -> state.guiding()
-            DashCard.CLOCK.id, DashCard.PHONE.id -> true
+            DashCard.CLOCK.id, DashCard.PHONE.id, DashCard.MONTH.id -> true
             DashCard.SPEED.id -> car.speed != null
             DashCard.VEHICLE.id -> car.hasVehicleData()
             DashCard.QUEUE.id -> state.mediaQueue.isNotEmpty()
@@ -651,7 +678,7 @@ internal fun Dashboard(
         // A card set to hide when empty that always shows a little (the phone, between calls) shrinks to a strip
         // instead. Not in the editor, which shows every card at its size.
         val minimized = if (editor != null) emptySet() else resolved.leaves()
-            .filter { it.hideWhenEmpty && it.cardId in MINIMIZING_CARDS && state.call == null }.mapTo(HashSet()) { it.id }
+            .filter { it.hideWhenEmpty && it.shrinksWhenEmpty && state.call == null }.mapTo(HashSet()) { it.id }
         val tree = minimizeLeaves(resolved, minimized, cw, ch, spacing.gapDp)
         val ox = pad + spacing.inset
         val oy = pad + spacing.inset
@@ -696,13 +723,30 @@ internal fun Dashboard(
                         ) {
                             // A strip too low for the full card (a small screen's second card) gets the compact one.
                             val compact = if (fit) card.height < 140f else strip && leaf.id != big
+                            val shown = leaf.cards.filter(hasContent)
                             if (turns.isNotEmpty() && leaf.cardId == turns.first()) CardStack(
                                 turns, turns,
                                 current = { state.dashTurnCard?.takeIf { it in turns } ?: turns.first() },
                                 onCurrent = { state.dashTurnCard = it },
                                 seconds = state.dashRotateSeconds, modifier = Modifier.fillMaxSize(),
                             ) { id, m -> DashSlot(id, primaryMap = false, state, actions, navMap, m, compact = compact) }
-                            else if (hasContent(leaf.cardId)) DashSlot(leaf.cardId, leaf.id == primaryMap, state, actions, navMap, Modifier.fillMaxSize(), compact = compact)
+                            // A saved layout's slot: its card, or those sharing it that have something to show.
+                            else if (shown.isNotEmpty()) {
+                                // The art goes by the card showing, not by the slot's first.
+                                val slot: @Composable (String, Modifier) -> Unit = { id, m ->
+                                    CompositionLocalProvider(LocalCardArt provides (if (leaf.showArt && cardTakesArt(id)) leaf.artOpacity / 100f else 0f)) {
+                                        DashSlot(id, leaf.id == primaryMap, state, actions, navMap, m, compact = compact)
+                                    }
+                                }
+                                if (shown.size == 1) slot(shown[0], Modifier.fillMaxSize())
+                                else CardStack(
+                                    shown, shown,
+                                    current = { state.dashSlotCards[leaf.id]?.takeIf { it in shown } ?: shown.first() },
+                                    onCurrent = { state.dashSlotCards[leaf.id] = it },
+                                    // Not while editing: the cards would change under the editor's veil.
+                                    seconds = if (editor != null) 0 else leaf.rotateSeconds, modifier = Modifier.fillMaxSize(), card = slot,
+                                )
+                            }
                             // A calendar kept on screen with nothing today: the coming week's first event, else "No events".
                             else if (leaf.cardId == DashCard.CALENDAR.id && state.laterEvents.isNotEmpty())
                                 Card(Modifier.fillMaxSize()) { CalendarAgendaCard(state.laterEvents, actions::navigateTo, Modifier.fillMaxSize()) }
@@ -783,6 +827,7 @@ private fun DashSlot(
         DashCard.VEHICLE -> VehicleCard(CarData.state.collectAsState().value, modifier)
         DashCard.QUEUE -> QueueCard(state, actions, modifier)
         DashCard.VISUALIZER -> VisualizerCard(state, actions, modifier)
+        DashCard.MONTH -> MonthCard(modifier)
     }
 }
 
@@ -1034,9 +1079,12 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
         // A narrow card (a saved layout): less padding and smaller art. The buttons keep their full
         // size: without room for three, only play/pause shows.
         val narrow = LocalDashFit.current && !compact && maxWidth < 280.dp
-        val pad = cardPad(if (narrow) 14.dp else 24.dp)
         val touch = LocalCarDimens.current.touchTarget
-        val skips = !LocalDashFit.current || mediaSkipsFit(maxWidth - pad * 2, touch)
+        // A low card (800x480 with three cards): the cover row goes, as the buttons, last in the
+        // column, would be squeezed instead. The cover still shows behind the card.
+        val low = !compact && mediaCardLow(maxHeight, touch)
+        val pad = cardPad(if (low) 12.dp else if (narrow) 14.dp else 24.dp)
+        val skips = mediaSkipsFit(maxWidth - pad * 2, touch)
         if (np?.art != null && !compact) {
             Image(np.art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.35f)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer))))
@@ -1065,7 +1113,7 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             }
         } else {
             Column(Modifier.fillMaxSize().padding(pad)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!low) Row(verticalAlignment = Alignment.CenterVertically) {
                     Art(np, if (narrow) 56 else 72)
                     Spacer(Modifier.width(if (narrow) 10.dp else 16.dp))
                     if (media != null) AppIcon(media, if (narrow) 24 else 28)
@@ -1115,6 +1163,12 @@ private fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean = 
 
 /** Whether previous, play/pause and next all fit across [width] at full touch size [touch]; else only play/pause shows. */
 internal fun mediaSkipsFit(width: Dp, touch: Dp): Boolean = width >= touch * 3
+
+/** Whether a media card of [height] has no room for its cover row above the text, the progress and full-size buttons. */
+internal fun mediaCardLow(height: Dp, touch: Dp): Boolean = height < MEDIA_CARD_ABOVE_BUTTONS + touch
+
+/** The full card without its buttons: 48 dp of padding, the cover's 72, about 62 of text, and 30 of progress bar and gaps. */
+private val MEDIA_CARD_ABOVE_BUTTONS = 212.dp
 
 @Composable
 fun RoundIcon(icon: ImageVector, label: String, filled: Boolean, size: Dp = LocalCarDimens.current.touchTarget, onClick: () -> Unit) {
@@ -1196,6 +1250,9 @@ private const val NOTICE_KNOB_MS = 15_000L
 
 /** How long focus may be nowhere (an app swapping its items) before it's put back into the content. */
 private const val FOCUS_LOST_GRACE_MS = 150L
+/** After a screen change, how often and how many times the content asks again for the focus. */
+private const val SCREEN_FOCUS_RETRY_MS = 250L
+private const val SCREEN_FOCUS_TRIES = 6
 
 @Composable
 internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {

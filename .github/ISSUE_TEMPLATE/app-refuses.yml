@@ -1,0 +1,93 @@
+name: App refuses AARE
+description: An app with a car version doesn't accept AARE (an error, or an empty library).
+title: "[App] <app name> refuses AARE"
+labels: ["app report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Some apps check who opens their car version and only accept Google's Android Auto. On a rooted phone,
+        AARE's [Xposed module](https://github.com/prototux/AARE/blob/main/xposed/README.md) gets many of them to
+        accept AARE. Your report helps to add more apps, **even if your phone isn't rooted**.
+
+        If AARE doesn't list the app at all, it probably has no car version: ask in **Discussions** instead.
+        If the app opens in AARE but something in it is broken, use the **Bug report**.
+  - type: input
+    id: app
+    attributes:
+      label: App and version
+      description: Its name, its version, and where you got it (Play Store, F-Droid, Aurora, APK…).
+      placeholder: Spotify 9.1.2, from the Play Store
+    validations:
+      required: true
+  - type: input
+    id: package
+    attributes:
+      label: Package name or link
+      description: The app's page on the Play Store or F-Droid is fine, its address has the package name.
+      placeholder: com.spotify.music
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: What AARE shows
+      multiple: true
+      options:
+        - It "only accepts Google's Android Auto"
+        - It "did not accept the connection" or "refused the connection"
+        - The app opens, but its library is empty
+        - It asks me to use Android Auto, or to open the app on the phone
+        - The app closes or never finishes loading
+        - Something else (describe below)
+    validations:
+      required: true
+  - type: dropdown
+    id: root
+    attributes:
+      label: Root and the Xposed module
+      options:
+        - My phone isn't rooted
+        - Rooted, I haven't tried the module
+        - Rooted, the module is on for this app and it still refuses
+        - Rooted, the module is on for this app and it works (please add it to the list)
+    validations:
+      required: true
+  - type: dropdown
+    id: android-auto
+    attributes:
+      label: Does the app work in Android Auto?
+      options:
+        - I don't know, or I don't use it
+        - "Yes"
+        - "No"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 10, Android 16 (GrapheneOS), no Google services
+    validations:
+      required: true
+  - type: input
+    id: aare-version
+    attributes:
+      label: AARE version
+      placeholder: v1.6.0
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The exact message, a picture of the screen, whether you're signed in to the app, and whether it needs a paid account.
+  - type: textarea
+    id: log
+    attributes:
+      label: Logs
+      description: |
+        If you can, right after opening the app in AARE: the output of `adb logcat -d -s AareCarApp AareMedia`.
+        With the Xposed module, also its lines tagged `AARE` from your Xposed manager's log, and that manager's name and version.
+        Remove anything private first.
+      render: text

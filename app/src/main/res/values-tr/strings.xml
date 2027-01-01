@@ -341,6 +341,7 @@
     <string name="dash_card_map">Harita</string>
     <string name="dash_card_media">Müzik</string>
     <string name="dash_card_calendar">Sonraki takvim etkinliği</string>
+    <string name="dash_card_month">Bu ay</string>
     <string name="dash_cards_hint_turns">İlk kart en çok yeri alır, ikincisi her zaman görünür, diğerleri sırayla gösterilir: görmek için kaydırın.</string>
     <string name="dash_stack_previous">Önceki kart</string>
     <string name="dash_stack_next">Sonraki kart</string>
@@ -350,6 +351,10 @@
     <string name="dash_rotate_seconds">%1$d sn</string>
     <string name="dash_take_turns_title">Yeri olmayan kartlar sırayla gösterilir</string>
     <string name="dash_take_turns_subtitle">Son yerde, birer birer: görmek için kaydırın</string>
+    <string name="dash_layout_shared_title">Bu yerde birden fazla kart</string>
+    <string name="dash_layout_shared_hint">Birer birer: diğerlerini görmek için kaydırın</string>
+    <string name="dash_layout_shared_empty">Gösterecek bir şeyi olmayan kart yerini bir sonrakine bırakır.</string>
+    <string name="dash_layout_shared_choose">Kartları seç</string>
     <string name="dash_no_events">Etkinlik yok</string>
     <string name="faces_page_title">Saat ve özel kartlar</string>
     <string name="faces_section_own">Özel kartlar</string>
@@ -381,6 +386,9 @@
     <string name="rail_widget_temperature">Dış sıcaklık</string>
     <string name="rail_widget_battery">Telefon pili</string>
     <string name="rail_widget_weather">Hava durumu</string>
+    <string name="rail_buttons_title">Köşe düğmeleri</string>
+    <string name="rail_buttons_hint">Kenar çubuğunun (veya görev çubuğunun) sürücü tarafındaki ucunda, ilki köşede. Uygulamalar/Ana ekran her zaman kalır. Düzen düğmesi, bir pano düzeni kaydettiğinizde görünür.</string>
+    <string name="rail_button_layouts">Pano düzeni</string>
     <string name="setup_choice_wallpaper">Duvar kağıdı</string>
     <string name="setup_wallpaper_none">Yok</string>
     <string name="setup_wallpaper_photo">Fotoğraf</string>

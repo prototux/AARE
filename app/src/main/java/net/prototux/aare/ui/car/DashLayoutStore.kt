@@ -135,6 +135,13 @@ internal data class DashLayoutStore(
         return known.copy(entries = known.entries + (key to current.copy(contentWidthDp = widthDp, contentHeightDp = heightDp)))
     }
 
+    /**
+     * Removes every screen size remembered for the car named [headUnitName] (the "Your cars" name)
+     * and their saved layouts: what forgetting the car does. This store when there's none.
+     */
+    fun forgetCar(headUnitName: String): DashLayoutStore =
+        entries.filterKeys { it.headUnitName != headUnitName }.let { if (it.size == entries.size) this else copy(entries = it) }
+
     /** Removes a remembered head unit entry and all of its saved layouts. */
     fun forgetHeadUnit(key: HeadUnitKey): DashLayoutStore =
         if (key in entries) copy(entries = entries - key) else this
@@ -282,13 +289,13 @@ internal data class DashLayoutStore(
         )
         val saved = entries[key]?.activeLayout ?: return automatic(DashLayoutSource.AUTOMATIC)
         val leaves = saved.root.leaves()
-        if (leaves.none { isKnownCard(it.cardId) }) {
+        if (leaves.none { it.cards.any(isKnownCard) }) {
             return automatic(DashLayoutSource.FALLBACK_UNKNOWN_CARDS)
         }
-        val knownTree = if (leaves.all { isKnownCard(it.cardId) }) {
+        val knownTree = if (leaves.all { it.cards.all(isKnownCard) }) {
             saved.root
         } else {
-            resolveEmptyCards(saved.root, isKnownCard, EmptyCardPolicy.COLLAPSE)
+            resolveEmptyCards(keepCards(saved.root, isKnownCard), isKnownCard, EmptyCardPolicy.COLLAPSE)
         }
         // Checked at the layout's own Gap and Border, the room its cards are laid out in.
         val spacing = dashSpacing(saved.gapDp, saved.marginDp, gutterDp)
@@ -408,6 +415,9 @@ internal data class DashLayoutStore(
                 .apply { node.barColors?.let { put("bars", it) } }
                 .apply { node.borderArgb?.let { if (node.borderDp > 0) { put("bd", encodeColor(it)); put("bdW", node.borderDp) } } }
                 .apply { if (node.padDp > 0) put("pad", node.padDp) }
+                // An AARE from before shared slots shows the first card alone.
+                .apply { if (node.more.isNotEmpty()) put("more", JSONArray(node.more)) }
+                .apply { if (node.rotateSeconds > 0) put("rot", node.rotateSeconds) }
             is DashNode.Split -> {
                 val weights = JSONArray()
                 for (w in node.weights) {
@@ -455,6 +465,9 @@ internal data class DashLayoutStore(
                         padDp = clampCardPad(obj.optInt("pad", 0)),
                         borderArgb = borderColor?.takeIf { borderWidth > 0 },
                         borderDp = borderWidth,
+                    ).withCards(
+                        listOf(cardId) + (obj.optJSONArray("more")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? String } }).orEmpty(),
+                        rotateSeconds = obj.optInt("rot", 0),
                     )
                 }
                 "h", "v" -> {
@@ -488,6 +501,12 @@ internal data class DashLayoutStore(
         private fun JSONObject.optPositiveInt(key: String): Int? =
             (opt(key) as? Number)?.toInt()?.takeIf { it > 0 }
     }
+}
+
+/** Each slot with only the cards [keep] takes; one with none of them stays as it is, for [resolveEmptyCards] to drop. */
+private fun keepCards(node: DashNode, keep: (String) -> Boolean): DashNode = when (node) {
+    is DashNode.Leaf -> node.withCards(node.cards.filter(keep))
+    is DashNode.Split -> node.copy(children = node.children.map { keepCards(it, keep) })
 }
 
 /** Ensures every leaf in [root] has a unique id so Compose `key(leaf.id)` never collides. */

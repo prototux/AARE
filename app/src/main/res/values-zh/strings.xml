@@ -120,6 +120,7 @@
     <string name="dash_card_map">地图</string>
     <string name="dash_card_media">音乐</string>
     <string name="dash_card_calendar">下一个日历活动</string>
+    <string name="dash_card_month">本月</string>
     <string name="dash_cards_hint_turns">第一张卡片占用最多空间，第二张始终显示，其余的轮流显示：滑动即可查看。</string>
     <string name="dash_stack_previous">上一张卡片</string>
     <string name="dash_stack_next">下一张卡片</string>
@@ -129,6 +130,10 @@
     <string name="dash_rotate_seconds">%1$d 秒</string>
     <string name="dash_take_turns_title">放不下的卡片轮流显示</string>
     <string name="dash_take_turns_subtitle">在最后一个位置逐个显示：滑动查看</string>
+    <string name="dash_layout_shared_title">此位置放多张卡片</string>
+    <string name="dash_layout_shared_hint">逐个显示：滑动查看其他卡片</string>
+    <string name="dash_layout_shared_empty">没有内容可显示的卡片会把位置让给下一张。</string>
+    <string name="dash_layout_shared_choose">选择卡片</string>
     <string name="dash_no_events">没有活动</string>
     <string name="faces_page_title">时钟和自定义卡片</string>
     <string name="faces_section_own">自定义卡片</string>
@@ -159,6 +164,9 @@
     <string name="rail_widget_temperature">车外温度</string>
     <string name="rail_widget_battery">手机电量</string>
     <string name="rail_widget_weather">天气</string>
+    <string name="rail_buttons_title">角落按钮</string>
+    <string name="rail_buttons_hint">位于状态栏（或任务栏）靠近驾驶员的一端，第一个在角落。“应用/主页”始终保留。保存仪表盘布局后会显示布局按钮。</string>
+    <string name="rail_button_layouts">仪表盘布局</string>
     <string name="setup_choice_wallpaper">壁纸</string>
     <string name="setup_wallpaper_none">无</string>
     <string name="setup_wallpaper_photo">照片</string>

@@ -122,6 +122,7 @@
     <string name="dash_card_map">Bản đồ</string>
     <string name="dash_card_media">Nhạc</string>
     <string name="dash_card_calendar">Sự kiện lịch tiếp theo</string>
+    <string name="dash_card_month">Tháng này</string>
     <string name="dash_cards_hint_turns">Thẻ đầu tiên có nhiều chỗ nhất, thẻ thứ hai luôn hiển thị, các thẻ còn lại thay phiên nhau: vuốt để xem.</string>
     <string name="dash_stack_previous">Thẻ trước</string>
     <string name="dash_stack_next">Thẻ tiếp theo</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d giây</string>
     <string name="dash_take_turns_title">Các thẻ không có chỗ sẽ thay phiên</string>
     <string name="dash_take_turns_subtitle">Ở vị trí cuối, lần lượt từng thẻ: vuốt để xem</string>
+    <string name="dash_layout_shared_title">Nhiều thẻ ở vị trí này</string>
+    <string name="dash_layout_shared_hint">Lần lượt từng thẻ: vuốt để xem các thẻ khác</string>
+    <string name="dash_layout_shared_empty">Thẻ không có gì để hiển thị sẽ nhường chỗ cho thẻ tiếp theo.</string>
+    <string name="dash_layout_shared_choose">Chọn thẻ</string>
     <string name="dash_no_events">Không có sự kiện</string>
     <string name="faces_page_title">Đồng hồ và thẻ tùy chỉnh</string>
     <string name="faces_section_own">Thẻ tùy chỉnh</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Nhiệt độ bên ngoài</string>
     <string name="rail_widget_battery">Pin điện thoại</string>
     <string name="rail_widget_weather">Thời tiết</string>
+    <string name="rail_buttons_title">Nút ở góc</string>
+    <string name="rail_buttons_hint">Ở đầu thanh công cụ (hoặc thanh tác vụ) phía người lái, nút đầu tiên nằm ở góc. Ứng dụng/Trang chủ luôn được giữ lại. Nút bố cục hiện ra khi bạn đã lưu một bố cục bảng điều khiển.</string>
+    <string name="rail_button_layouts">Bố cục bảng điều khiển</string>
     <string name="setup_choice_wallpaper">Hình nền</string>
     <string name="setup_wallpaper_none">Không có</string>
     <string name="setup_wallpaper_photo">Ảnh</string>

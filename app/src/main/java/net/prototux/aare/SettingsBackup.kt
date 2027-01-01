@@ -106,6 +106,7 @@ object SettingsBackup {
         "rail_apps" to Type.STRING,
         "compact_rail" to Type.BOOLEAN,
         "rail_widgets" to Type.STRING,
+        "rail_buttons" to Type.STRING,
         "split_screen" to Type.BOOLEAN,
         "car_text_size" to Type.STRING,
         "car_control_size" to Type.STRING,
@@ -182,7 +183,7 @@ object SettingsBackup {
         "wireless_handshakes", // what worked with each car's adapter, by Bluetooth address
         "car_audio_full_volume_left", // recovery state for an interrupted capture
         "obd_adapter_address", // a Bluetooth device paired with this phone
-        "ble_knob_address", "ble_knob_name", // the same
+        "ble_knob_address", "ble_knob_name", "ble_knob_tilts", // the same
         "obd_simulated", // debug builds only
         "developer_mode", // writes log files on this phone
         "developer_log_privacy", // the developer log's privacy filter: switched off by hand only, like developer_mode on

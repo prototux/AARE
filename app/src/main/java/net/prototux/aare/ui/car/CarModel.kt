@@ -2,12 +2,14 @@ package net.prototux.aare.ui.car
 
 import net.prototux.aare.Settings
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import net.prototux.aare.car.CarChrome
@@ -54,7 +56,35 @@ class NowPlaying(
 
 /** A track of the playing app's queue, for the dashboard's queue card. */
 @Immutable
-data class QueueTrack(val id: Long, val title: String, val subtitle: String, val current: Boolean)
+data class QueueTrack(
+    val id: Long,
+    val title: String,
+    val subtitle: String,
+    val current: Boolean,
+    val art: Bitmap? = null,
+    val artUri: Uri? = null,
+    val artData: ByteArray? = null,
+    val owner: String? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is QueueTrack) return false
+        return id == other.id && title == other.title && subtitle == other.subtitle && current == other.current &&
+            art == other.art && artUri == other.artUri && artData.contentEquals(other.artData) && owner == other.owner
+    }
+
+    override fun hashCode(): Int {
+        var r = id.hashCode()
+        r = 31 * r + title.hashCode()
+        r = 31 * r + subtitle.hashCode()
+        r = 31 * r + current.hashCode()
+        r = 31 * r + (art?.hashCode() ?: 0)
+        r = 31 * r + (artUri?.hashCode() ?: 0)
+        r = 31 * r + (artData?.contentHashCode() ?: 0)
+        r = 31 * r + (owner?.hashCode() ?: 0)
+        return r
+    }
+}
 
 /** The car UI's navigation: the dashboard, the app grid, or one app full screen. */
 sealed interface CarScreen {
@@ -188,6 +218,8 @@ class CarUiState {
     var barRevealed by mutableStateOf(false)
     /** The rail's status widgets, in order (a setting). */
     var railWidgets by mutableStateOf(RailWidget.DEFAULT)
+    /** The buttons at the driver's end of the rail, the one in the corner first (a setting). */
+    var railButtons by mutableStateOf(RailEndButton.DEFAULT)
     /** The rail's chosen apps, in order (a setting; empty = the rail's built-in set). */
     var railApps by mutableStateOf<List<String>>(emptyList())
     /** A narrower rail: smaller icons, tighter spacing (a setting). */
@@ -211,7 +243,7 @@ class CarUiState {
 
     /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
     fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
-        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { add(it.cardId) } }
+        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { addAll(it.cards) } }
     }
 
     /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
@@ -232,6 +264,8 @@ class CarUiState {
     var dashRotateSeconds by mutableStateOf(0)
     /** The id of the card showing among those taking turns; null: the first of them. */
     var dashTurnCard by mutableStateOf<String?>(null)
+    /** The id of the card showing in each shared slot of a saved layout, by slot id; none: its first. */
+    val dashSlotCards = mutableStateMapOf<String, String>()
     /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
     var screenWidthDp by mutableStateOf(0)
     var screenHeightDp by mutableStateOf(0)

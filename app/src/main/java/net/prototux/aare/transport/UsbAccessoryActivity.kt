@@ -5,6 +5,7 @@ import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.os.Bundle
 import androidx.core.content.IntentCompat
+import net.prototux.aare.DiagLog
 import net.prototux.aare.service.ProjectionService
 
 /**
@@ -29,7 +30,15 @@ class UsbAccessoryActivity : Activity() {
         // Any app can start this activity, with an extra of a class AARE doesn't have: reading it throws.
         val accessory = runCatching {
             intent?.let { IntentCompat.getParcelableExtra(it, UsbManager.EXTRA_ACCESSORY, android.hardware.usb.UsbAccessory::class.java) }
-        }.getOrNull() ?: return
-        ProjectionService.startUsb(this, accessory)
+        }.getOrNull()
+        if (accessory != null) {
+            ProjectionService.startUsb(this, accessory)
+            return
+        }
+        // Started without saying which accessory: Android still lists the one that is plugged in.
+        val attached = ProjectionService.attachedHeadUnit(this)
+        DiagLog.add("USB: attached without naming the accessory; Android lists ${if (attached != null) "a head unit" else "no head unit"}")
+        // As when the app is opened: a running session keeps its link.
+        if (attached != null && !ProjectionService.state.value.connected) ProjectionService.startUsb(this, attached)
     }
 }

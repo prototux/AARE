@@ -122,6 +122,7 @@
     <string name="dash_card_map">Kartta</string>
     <string name="dash_card_media">Musiikki</string>
     <string name="dash_card_calendar">Seuraava kalenteritapahtuma</string>
+    <string name="dash_card_month">Tämä kuukausi</string>
     <string name="dash_cards_hint_turns">Ensimmäinen kortti saa eniten tilaa, toinen näkyy aina ja muut vuorottelevat: pyyhkäise nähdäksesi ne.</string>
     <string name="dash_stack_previous">Edellinen kortti</string>
     <string name="dash_stack_next">Seuraava kortti</string>
@@ -131,6 +132,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Kortit, joille ei ole tilaa, vuorottelevat</string>
     <string name="dash_take_turns_subtitle">Viimeisellä paikalla yksi kerrallaan: pyyhkäise nähdäksesi ne</string>
+    <string name="dash_layout_shared_title">Useita kortteja tällä paikalla</string>
+    <string name="dash_layout_shared_hint">Yksi kerrallaan: pyyhkäise nähdäksesi muut</string>
+    <string name="dash_layout_shared_empty">Kortti, jolla ei ole näytettävää, antaa paikkansa seuraavalle.</string>
+    <string name="dash_layout_shared_choose">Valitse kortit</string>
     <string name="dash_no_events">Ei tapahtumia</string>
     <string name="faces_page_title">Kello ja omat kortit</string>
     <string name="faces_section_own">Omat kortit</string>
@@ -161,6 +166,9 @@
     <string name="rail_widget_temperature">Ulkolämpötila</string>
     <string name="rail_widget_battery">Puhelimen akku</string>
     <string name="rail_widget_weather">Sää</string>
+    <string name="rail_buttons_title">Kulman painikkeet</string>
+    <string name="rail_buttons_hint">Listan (tai tehtäväpalkin) kuljettajan puoleisessa päässä, ensimmäinen kulmassa. Sovellukset/Koti pysyy aina. Asettelupainike näkyy, kun olet tallentanut kojelaudan asettelun.</string>
+    <string name="rail_button_layouts">Kojelaudan asettelu</string>
     <string name="setup_choice_wallpaper">Taustakuva</string>
     <string name="setup_wallpaper_none">Ei mitään</string>
     <string name="setup_wallpaper_photo">Valokuva</string>

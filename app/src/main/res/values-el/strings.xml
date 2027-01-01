@@ -341,6 +341,7 @@
     <string name="dash_card_map">Χάρτης</string>
     <string name="dash_card_media">Μουσική</string>
     <string name="dash_card_calendar">Επόμενο συμβάν ημερολογίου</string>
+    <string name="dash_card_month">Αυτός ο μήνας</string>
     <string name="dash_cards_hint_turns">Η πρώτη κάρτα παίρνει τον περισσότερο χώρο, η δεύτερη φαίνεται πάντα και οι υπόλοιπες εναλλάσσονται: σύρετε για να τις δείτε.</string>
     <string name="dash_stack_previous">Προηγούμενη κάρτα</string>
     <string name="dash_stack_next">Επόμενη κάρτα</string>
@@ -350,6 +351,10 @@
     <string name="dash_rotate_seconds">%1$d δ</string>
     <string name="dash_take_turns_title">Οι κάρτες χωρίς χώρο εναλλάσσονται</string>
     <string name="dash_take_turns_subtitle">Στην τελευταία θέση, μία τη φορά: σύρετε για να τις δείτε</string>
+    <string name="dash_layout_shared_title">Πολλές κάρτες σε αυτή τη θέση</string>
+    <string name="dash_layout_shared_hint">Μία τη φορά: σύρετε για να δείτε τις άλλες</string>
+    <string name="dash_layout_shared_empty">Μια κάρτα χωρίς περιεχόμενο παραχωρεί τη θέση της στην επόμενη.</string>
+    <string name="dash_layout_shared_choose">Επιλογή καρτών</string>
     <string name="dash_no_events">Δεν υπάρχουν συμβάντα</string>
     <string name="faces_page_title">Ρολόι και προσαρμοσμένες κάρτες</string>
     <string name="faces_section_own">Προσαρμοσμένες κάρτες</string>
@@ -381,6 +386,9 @@
     <string name="rail_widget_temperature">Εξωτερική θερμοκρασία</string>
     <string name="rail_widget_battery">Μπαταρία τηλεφώνου</string>
     <string name="rail_widget_weather">Καιρός</string>
+    <string name="rail_buttons_title">Κουμπιά γωνίας</string>
+    <string name="rail_buttons_hint">Στην άκρη της γραμμής (ή της γραμμής εργασιών) προς τον οδηγό, το πρώτο στη γωνία. Το κουμπί Εφαρμογές/Αρχική μένει πάντα. Το κουμπί διάταξης εμφανίζεται μόλις αποθηκεύσετε μια διάταξη του πίνακα ελέγχου.</string>
+    <string name="rail_button_layouts">Διάταξη του πίνακα ελέγχου</string>
     <string name="setup_choice_wallpaper">Ταπετσαρία</string>
     <string name="setup_wallpaper_none">Καμία</string>
     <string name="setup_wallpaper_photo">Φωτογραφία</string>

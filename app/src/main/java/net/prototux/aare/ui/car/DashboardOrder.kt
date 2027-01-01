@@ -43,7 +43,9 @@ enum class DashCard(override val id: String) : DashItem {
     /** The playing app's queue: what's next, press a track to play it. */
     QUEUE("queue"),
     /** The music visualizer on its own, while music plays. */
-    VISUALIZER("visualizer");
+    VISUALIZER("visualizer"),
+    /** This month's calendar page, today marked. */
+    MONTH("month");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */

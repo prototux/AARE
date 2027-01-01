@@ -103,6 +103,7 @@ import net.prototux.aare.ui.car.HomeTileUi
 import net.prototux.aare.ui.car.HomeUi
 import net.prototux.aare.ui.car.NotificationsScreen
 import net.prototux.aare.ui.car.NowPlaying
+import net.prototux.aare.ui.car.RailEndButton
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.orderKey
 import net.prototux.aare.ui.car.CarDataScreen
@@ -498,6 +499,7 @@ class CarRuntime(
         ui.weatherInBar = settings.showWeather
         ui.chrome = CarChrome.shown(settings.carChrome, headUnitChrome)
         ui.railWidgets = RailWidget.parse(settings.railWidgets)
+        ui.railButtons = RailEndButton.parse(settings.railButtons)
         ui.railApps = settings.railApps
         ui.compactRail = settings.compactRail
         ui.railSpacing = settings.railSpacing
@@ -565,6 +567,7 @@ class CarRuntime(
             "car_theme", "rail_position", "style_theme", "style_layout", "style_accent", "dark_bar", "hide_bar", "bar_button_x", "bar_button_y", "dashboard_cards", "dashboard_map_big", "dashboard_layouts", "dashboard_custom", "dashboard_take_turns", "dashboard_rotate_seconds", "clock_face", "show_weather", "car_chrome", "ignore_driving",
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
+            "rail_buttons" -> main.post { applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order", "standalone_driving_rules",
             "standalone_apps", "standalone_app_pkgs", "browser", "car_data_app", "videos" -> main.post { refreshApps() }
@@ -636,7 +639,9 @@ class CarRuntime(
             }
         }
         scope.launch {
-            media.queue.collect { q -> ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current) } }
+            media.queue.collect { q ->
+                ui.mediaQueue = q.map { QueueTrack(it.id, it.title, it.subtitle, it.current, it.art, it.artUri, it.artData, it.owner) }
+            }
         }
         scope.launch {
             media.playback.collectLatest { p ->
@@ -799,20 +804,23 @@ class CarRuntime(
         var lastWeather = 0L
         while (true) {
             val now = System.currentTimeMillis()
-            // For the bar's clock or the dashboard's weather card.
-            if (!weatherWanted()) ui.weather = null
-            else if (now - lastWeather > 30 * 60_000) {
+            // For the bar's clock or the dashboard's weather card. While nothing shows it, it isn't
+            // fetched, but the last one is kept: switching to a layout without the card and back
+            // showed "nothing to show" until the next fetch, up to 30 minutes later.
+            if (weatherWanted() && now - lastWeather > 30 * 60_000) {
                 val where = carLocation ?: DashboardInfo.phoneLocation(context)
                 if (where != null) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.weather(where) }?.let { ui.weather = it; lastWeather = now }
                 }
             }
-            ui.nextEvents = if (calendarWanted())
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) } else emptyList()
+            // The same for the calendar: the last events stay while no layout shows them.
+            if (calendarWanted())
+                ui.nextEvents = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, settings.calendarAgendaCount) }
             // Nothing in the next 12 hours: a week ahead, for a card kept on screen when empty. An
             // agenda (more than one event) already looks a week ahead.
-            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1 || !ui.dashboardUses(DashCard.CALENDAR)) emptyList()
-                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, 1, weekAhead = true) }
+            if (ui.dashboardUses(DashCard.CALENDAR))
+                ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1) emptyList()
+                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, 1, weekAhead = true) }
             // Every 5 minutes, or sooner when a layout starts (or stops) showing the weather or the calendar.
             val uses = { weatherWanted() to calendarWanted() }
             val before = uses()
@@ -1379,9 +1387,14 @@ class CarRuntime(
         val baseDensity = LocalDensity.current
         // No bars while driving (the sound tap is let go too).
         val dashCardHooks = androidx.compose.runtime.remember {
-            DashCardHooks(icon = icons::load, visualizer = { mod, channel, bars ->
-                if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true, channel = channel, bars = bars)
-            })
+            DashCardHooks(
+                icon = icons::load,
+                visualizer = { mod, channel, bars ->
+                    if (!ui.drivingRestricted) media.CardVisual(mod, ownCard = true, channel = channel, bars = bars)
+                },
+                cachedMediaArt = media::cachedArt,
+                loadMediaArt = media::loadArt,
+            )
         }
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         CompositionLocalProvider(
@@ -1515,6 +1528,15 @@ class CarRuntime(
          * during a drive doesn't take the car away). Main thread.
          */
         val active: CarRuntime? get() = running.lastOrNull { it.primary } ?: running.lastOrNull()
+
+        /**
+         * The saved-layout key of the car connected now: null with no car, before its name and
+         * screen size are known, or for the on-phone preview. Main thread. Its name and size are
+         * Compose state; which runtime is the car's isn't, so a reader also watches the connection
+         * state (ProjectionService.state) to see a car come or go.
+         */
+        internal val connectedHeadUnitKey: net.prototux.aare.ui.car.HeadUnitKey?
+            get() = running.lastOrNull { it.primary }?.ui?.headUnitKey
     }
 }
 

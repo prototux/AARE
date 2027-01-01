@@ -25,6 +25,12 @@ class UsbReattachTest {
         assertEquals(Step.ASK, next(present = true, permitted = false, elapsedMs = UsbReattach.GIVE_UP_MS + 1))
     }
 
+    /** A slow head unit back long after its USB restarted is still taken. */
+    @Test fun slowHeadUnitIsWaitedFor() {
+        assertEquals(Step.WAIT, next(present = false, permitted = false, elapsedMs = 25_000))
+        assertEquals(Step.OPEN, next(present = true, permitted = true, elapsedMs = 25_500))
+    }
+
     /** Unplugged: it never comes back. */
     @Test fun neverBackGivesUp() {
         assertEquals(Step.WAIT, next(present = false, permitted = false, elapsedMs = UsbReattach.GIVE_UP_MS - 1))

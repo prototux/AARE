@@ -14,7 +14,7 @@ import org.json.JSONObject
  * Who each head unit said it was in its last session, by Bluetooth address, on this phone only.
  * Some quirks are needed before a session tells us who the car is: projection doesn't start
  * wireless projection with head units known not to support it, looked up the same way (vehicles.json
- * `wireless: false`). Also each head unit's "Car quirks" page choices and touch calibration. Forgetting a car or its
+ * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration and whether its knob tilts. Forgetting a car or its
  * certificate forgets it here too, and only the [MAX] most recently seen head units are kept.
  */
 class KnownHeadUnits(context: Context) {
@@ -68,6 +68,16 @@ class KnownHeadUnits(context: Context) {
         trim()
     }
 
+    /** Whether [address]'s own knob or buttons have ever tilted (sent a D-pad direction), see CarFocusVisibility.tilt. */
+    fun tilts(address: String): Boolean = prefs.getBoolean(key(address) + TILTS, false)
+
+    /** [address] has sent a tilt: known from the start of its next sessions. [carName]: see [put]. */
+    fun markTilts(address: String, carName: String) {
+        if (address.isBlank()) return
+        prefs.edit { putBoolean(key(address) + TILTS, true); putString(key(address) + CAR, carName); seen(address) }
+        trim()
+    }
+
     /** Head units with a saved touch calibration: address to the car list's name for it. */
     fun calibrated(): Map<String, String> = prefs.all.keys.filter { it.endsWith(CALIBRATION) }
         .map { it.removeSuffix(CALIBRATION) }.associateWith { carName(it) ?: it }
@@ -118,6 +128,7 @@ class KnownHeadUnits(context: Context) {
         private const val SEEN = "#seen"
         private const val QUIRK = "#quirk_"
         private const val CALIBRATION = "#touch_calibration"
+        private const val TILTS = "#tilts"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */
         const val MAX = 32
 
