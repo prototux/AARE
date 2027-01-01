@@ -642,7 +642,7 @@ class DashLayoutTest {
         val store = DashLayoutStore()
             .saveLayout(mazda, original)
             .saveLayout(dhu, NamedDashLayout(nextLayoutId(emptyList()), "Mine", leaf), activate = false)
-        val (next, id) = store.copyLayout(original, dhu, "A copy")!!
+        val (next, id) = store.copyLayout(original, mazda, dhu, "A copy")!!
         val copy = next.forHeadUnit(dhu).layouts.single { it.id == id }
         assertEquals("A copy", copy.name)
         assertFalse(copy.favorite)
@@ -653,7 +653,20 @@ class DashLayoutTest {
         assertEquals(id, next.forHeadUnit(dhu).activeLayoutId)
         assertEquals(store.forHeadUnit(mazda), next.forHeadUnit(mazda))
         // A car that can't hold layouts: nothing copied.
-        assertNull(store.copyLayout(original, HeadUnitKey("", 0, 0), "x"))
+        assertNull(store.copyLayout(original, mazda, HeadUnitKey("", 0, 0), "x"))
+    }
+
+    @Test
+    fun copyingALayoutKeepsItsDensityOnlyOnTheSameScreen() {
+        val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
+        val dhu = HeadUnitKey("Desktop Head Unit", 800, 480)
+        val original = NamedDashLayout("l1", "Dense", mapLeaf, densityDpi = 200)
+        val store = DashLayoutStore().saveLayout(mazda, original).rememberHeadUnit(dhu)
+        fun copiedTo(to: HeadUnitKey) = store.copyLayout(original, mazda, to, "Copy")!!.let { (next, id) ->
+            next.forHeadUnit(to).layouts.single { it.id == id }
+        }
+        assertEquals(200, copiedTo(mazda).densityDpi)
+        assertNull(copiedTo(dhu).densityDpi)
     }
 
     @Test

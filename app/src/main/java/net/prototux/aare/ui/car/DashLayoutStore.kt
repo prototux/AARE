@@ -287,13 +287,15 @@ internal data class DashLayoutStore(
     }
 
     /**
-     * Copies [layout] to head unit [to] (its own or another remembered one) as a new, unstarred layout
-     * named [name], made active there. Returns the store and the copy's id, or null when [to] can't
+     * Copies [layout] of head unit [from] to [to] (the same or another remembered one) as a new, unstarred
+     * layout named [name], made active there. Its screen density was picked for [from]'s screen, so a
+     * copy on another one starts at Auto. Returns the store and the copy's id, or null when [to] can't
      * hold layouts (see [saveLayout]).
      */
-    fun copyLayout(layout: NamedDashLayout, to: HeadUnitKey, name: String): Pair<DashLayoutStore, String>? {
+    fun copyLayout(layout: NamedDashLayout, from: HeadUnitKey, to: HeadUnitKey, name: String): Pair<DashLayoutStore, String>? {
         val id = nextLayoutId(forHeadUnit(to).layouts.map { it.id })
-        val next = saveLayout(to, layout.copy(id = id, name = name, favorite = false), activate = true)
+        val density = layout.densityDpi.takeIf { to == from }
+        val next = saveLayout(to, layout.copy(id = id, name = name, favorite = false, densityDpi = density), activate = true)
         return if (next === this) null else next to id
     }
 

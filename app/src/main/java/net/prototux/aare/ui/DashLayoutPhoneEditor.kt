@@ -529,13 +529,13 @@ private fun PhoneEditor(settings: Settings) {
 
     val formatName: (Int) -> String = { n -> ctx.getString(R.string.dash_layout_name, n) }
 
-    /** Everything but the star (its cards, corners, gap, border and rail) goes to [to]. Opens on the copy. */
-    fun copyLayoutTo(layout: NamedDashLayout, to: HeadUnitKey) {
+    /** Everything but the star (and, on another car, the screen density) goes to [to]. Opens on the copy. */
+    fun copyLayoutTo(layout: NamedDashLayout, from: HeadUnitKey, to: HeadUnitKey) {
         // On another car it keeps its name while that car has none by that name.
         val taken = store.forHeadUnit(to).layouts.map { it.name }
         val name = if (layout.name !in taken) layout.name
             else copyLayoutName(layout.name, taken) { ctx.getString(R.string.dash_layout_copy_name, it) }
-        val (next, id) = store.copyLayout(layout, to, name) ?: return
+        val (next, id) = store.copyLayout(layout, from, to, name) ?: return
         persist(next)
         editorTarget = EditorTarget(to, id)
     }
@@ -583,7 +583,7 @@ private fun PhoneEditor(settings: Settings) {
                     onAddStarter = { layout -> persist(store.saveLayout(key, layout, activate = true)) },
                     onCopy = { layout ->
                         // With more than one car remembered, ask which one it goes to.
-                        if (headUnits.size > 1) copyTarget = CopyTarget(key, layout) else copyLayoutTo(layout, key)
+                        if (headUnits.size > 1) copyTarget = CopyTarget(key, layout) else copyLayoutTo(layout, key, key)
                     },
                     onRename = { layout -> renameTarget = RenameTarget(key, layout.id, layout.name) },
                     onDelete = { layout -> removeTarget = RemoveTarget(key, layout.id, layout.name) },
@@ -654,7 +654,7 @@ private fun PhoneEditor(settings: Settings) {
         CopyLayoutDialog(
             headUnits = store.knownHeadUnits(),
             initial = ct.from,
-            onConfirm = { to -> copyTarget = null; copyLayoutTo(ct.layout, to) },
+            onConfirm = { to -> copyTarget = null; copyLayoutTo(ct.layout, ct.from, to) },
             onDismiss = { copyTarget = null },
         )
     }
