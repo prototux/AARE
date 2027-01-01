@@ -386,7 +386,20 @@ class ProjectionService : Service() {
         WirelessConnector(this, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.instanceId, instanceId = settings.instanceId, deviceName = phoneName,
             phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
-            preApproveWifi = { credentials -> approveWifi(address, credentials) }, awaitWifiScan = changingWifi))
+            preApproveWifi = { credentials -> approveWifi(address, credentials) }, awaitWifiScan = changingWifi,
+            wppTcp = wppTcp(handshake, changingWifi)))
+
+    /**
+     * What "Faster wireless reconnect" (opt-in) needs; null when it is off, and for the cars it can't
+     * work with: the adapter handshake has its own fixed messages, and a car that names its Wi-Fi anew
+     * each time has no network to come back to. A head unit certificate that isn't trusted yet gets
+     * the usual Trust prompt; the connection carries on over Bluetooth meanwhile.
+     */
+    private fun wppTcp(handshake: WirelessHandshake, changingWifi: Boolean): WirelessConnector.WppTcp? {
+        if (!settings.wppOverTcp || handshake == WirelessHandshake.ADAPTER || changingWifi) return null
+        return WirelessConnector.WppTcp(identity = { certs.pick(settings.certificateIndex).identity }, pins = PinnedHeadUnits(this),
+            onUntrusted = { refusal -> main.post { if (!destroyed) untrustedWpp(refusal) } })
+    }
 
     /**
      * The handshake for a connection to [address] (Wireless compatibility), logged with why when it
@@ -762,9 +775,9 @@ class ProjectionService : Service() {
                 settings.rememberWirelessHandshake(address, handshake)
             }
             // A head unit name comes with service discovery, after the phone accepted the head unit's
-            // certificate: nothing is left to trust.
+            // certificate: nothing is left to trust, but for a WPP-over-TCP certificate refused before this session.
             _state.update { it.copy(status = status, headUnit = session.headUnitName, video = session.videoDescription,
-                pendingTrust = it.pendingTrust.takeIf { session.headUnitName.isBlank() }) }
+                pendingTrust = it.pendingTrust.takeIf { p -> session.headUnitName.isBlank() || p?.peerKey?.startsWith(WirelessConnector.WPP_PIN_PREFIX) == true }) }
             updateNotification(status)
         }
 
@@ -1013,6 +1026,16 @@ class ProjectionService : Service() {
             .setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.notif_action_trust), trust).build())
             .build())
+    }
+
+    /**
+     * WPP over TCP refused the head unit's certificate (new or changed): the same Trust prompt as for
+     * AAP. The connection goes on over Bluetooth; once trusted, the next one uses TCP.
+     */
+    private fun untrustedWpp(refusal: PinRefusal) {
+        log("wireless: the head unit showed a setup certificate that isn't trusted yet: SHA-256 ${refusal.fingerprint}")
+        notifyUntrusted(refusal)
+        _state.update { it.copy(pendingTrust = refusal) }
     }
 
     private fun updateNotification(text: String) {

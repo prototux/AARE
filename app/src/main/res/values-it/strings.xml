@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Integrata</string>
     <string name="setup_choice_wireless_compat_adapter">Adattatore</string>
     <string name="setup_hint_wireless_compat">Le head unit integrate e gli adattatori wireless aftermarket (collegati all\'USB dell\'auto) si aspettano che il telefono risponda in ordini diversi. Automatica usa l\'ordine standard, o quello dell\'adattatore per un\'auto che l\'ultima volta si è connessa così. Scegli Adattatore se il tuo adattatore wireless non si connette; Integrata torna all\'ordine standard per tutte le auto.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Riconnessione wireless più veloce</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Per le auto che lo offrono: dopo una prima connessione wireless, si riconnette tramite il Wi-Fi dell\'auto senza il passaggio di configurazione via Bluetooth. Conserva la password Wi-Fi dell\'auto su questo telefono. Autorizza l\'auto una volta dalla notifica. Un\'auto in cui continua a non riuscire torna al Bluetooth. Android 11 e successivi.</string>
     <string name="setup_toggle_resume_music_title">Riprendi la musica</string>
     <string name="setup_toggle_resume_music_subtitle">Avvia l\'ultima app musicale usata quando l\'auto si connette</string>
     <string name="setup_toggle_calls_speaker_title">Chiamate sull\'altoparlante del telefono</string>

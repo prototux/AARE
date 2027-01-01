@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Inbyggd</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Inbyggda head units och eftermonterade trådlösa adaptrar (i bilens USB) förväntar sig att telefonen svarar i olika ordning. Automatiskt använder standardordningen, eller adapterordningen för en bil som senast anslöt med den. Välj Adapter om din trådlösa adapter inte ansluter; Inbyggd går tillbaka till standardordningen för alla bilar.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Snabbare trådlös återanslutning</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">För bilar som erbjuder det: efter en första trådlös anslutning återansluter telefonen via bilens Wi-Fi utan installationssteget via Bluetooth. Sparar bilens Wi-Fi-lösenord på den här telefonen. Lita på bilen en gång från aviseringen. En bil där det fortsätter att misslyckas går tillbaka till Bluetooth. Android 11 och senare.</string>
     <string name="setup_toggle_resume_music_title">Återuppta musik</string>
     <string name="setup_toggle_resume_music_subtitle">Startar den senast spelade musikappen när bilen ansluter</string>
     <string name="setup_toggle_calls_speaker_title">Samtal via telefonens högtalare</string>

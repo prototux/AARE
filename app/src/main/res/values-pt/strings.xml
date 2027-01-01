@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Integrada</string>
     <string name="setup_choice_wireless_compat_adapter">Adaptador</string>
     <string name="setup_hint_wireless_compat">As unidades principais integradas e os adaptadores sem fios de terceiros (ligados à USB do carro) esperam que o telemóvel responda por ordens diferentes. Automático usa a ordem padrão, ou a do adaptador para um carro que se ligou assim da última vez. Escolha Adaptador se o seu adaptador sem fios não ligar; Integrada volta à ordem padrão para todos os carros.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Religação sem fios mais rápida</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Para carros que o oferecem: após uma primeira ligação sem fios, volta a ligar pelo Wi-Fi do carro sem o passo de configuração por Bluetooth. Guarda a palavra-passe Wi-Fi do carro neste telemóvel. Confie no carro uma vez a partir da notificação. Um carro em que continua a falhar volta ao Bluetooth. Android 11 e posterior.</string>
     <string name="setup_toggle_resume_music_title">Retomar a música</string>
     <string name="setup_toggle_resume_music_subtitle">Iniciar a última aplicação de música quando o carro se ligar</string>
     <string name="setup_toggle_calls_speaker_title">Chamadas no altifalante do telemóvel</string>

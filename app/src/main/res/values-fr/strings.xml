@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Intégré</string>
     <string name="setup_choice_wireless_compat_adapter">Adaptateur</string>
     <string name="setup_hint_wireless_compat">Les autoradios intégrés et les adaptateurs sans fil du commerce (branchés sur l\'USB de la voiture) attendent que le téléphone réponde dans des ordres différents. Automatique utilise l\'ordre standard, ou celui de l\'adaptateur pour une voiture qui s\'est connectée ainsi la dernière fois. Choisissez Adaptateur si votre adaptateur sans fil ne se connecte pas ; Intégré revient à l\'ordre standard pour toutes les voitures.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Reconnexion sans fil plus rapide</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Pour les voitures qui le proposent : après une première connexion sans fil, reconnexion via le Wi-Fi de la voiture sans l\'étape de configuration Bluetooth. Garde le mot de passe Wi-Fi de la voiture sur ce téléphone. Faites confiance à la voiture une fois depuis la notification. Une voiture où cela échoue à répétition repasse en Bluetooth. Android 11 et plus.</string>
     <string name="setup_toggle_resume_music_title">Reprendre la musique</string>
     <string name="setup_toggle_resume_music_subtitle">Relancer la dernière application de musique à la connexion de la voiture</string>
     <string name="setup_toggle_calls_speaker_title">Appels sur le haut-parleur du téléphone</string>

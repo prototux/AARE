@@ -284,6 +284,55 @@ only adds a fallback or only applies after a failure.
   would come after hours, the watchdog notices a dead link much sooner.
 - USB accessories are matched by model only ("Android Auto", "Android Open Automotive Protocol"):
   some head units send another manufacturer. A failed openAccessory is retried once after 500 ms.
+- **WPP over TCP is opt-in** (setting "Faster wireless reconnect", off by default).
+  Off, nothing is stored or used and WifiSetupInfo and `wpp_info` are only logged: Bluetooth every
+  time. Switching it either way forgets every stored configuration and remembered failure. When on:
+
+  - *What is stored.* Per head unit (Bluetooth address): the WPP-over-TCP endpoint, the access
+    point's credentials and the head unit's WPP version, from one of two sources.
+    `WifiVersionRequest.wpp_info` over RFCOMM is kept for wireless adapters, head units whose
+    `head_unit_model` contains "[AAR]", WPP 4.2+, and WPP 4.1 when the car make contains google,
+    gmc, buick, cadillac, chevrolet, chevy or bmw (any case); with the credentials that got the
+    phone onto the network, unless the access point is DYNAMIC, for use from the next connection.
+    A `WifiSetupInfo` (message 11, WPP 4.5+, RFCOMM only: version, `setup_token`, endpoint, access
+    point) is kept when its version is 4.5+ (or absent), one of its channels is usable, its
+    credentials are usable and the endpoint is an IPv4 literal with a port in 0-65535; then
+    RFCOMM is dropped and the attempt goes on over TCP at once. One that fails a check is ignored
+    and the exchange carries on over RFCOMM.
+  - *A TCP attempt*, made instead of RFCOMM while a configuration is stored (Android 11+): join the
+    stored network (10 s at most), TCP to the endpoint (the network's DHCP server for 0.0.0.0),
+    10 s per try, 3 tries 1 s apart, no Nagle delay, then TLS 1.2 with the phone as the TLS
+    server, the AAP session's phone certificate, and a client certificate required. The WPP
+    exchange then runs inside TLS as over RFCOMM, minus the WifiInfoRequest (the phone is on the
+    network already); the version response to a WPP 4.5+ head unit carries the `setup_token` of
+    its WifiSetupInfo, once.
+  - *Failures.* A failure on the TCP path (join, TCP, TLS, WPP) counts against the head unit at
+    its WPP version; a TCP attempt that works clears the count. Only 3 failures in a row turn TCP
+    off for it, so one slow access point join costs one try, not the feature: the configuration
+    is then forgotten and nothing is stored or tried over TCP for it, and its WifiSetupInfo is
+    declined, until it reports another version or the setting is switched. A
+    WifiConnectionRejection (1 MOBILE_DEVICE_ID_NOT_FOUND, 2 INVALID_SETUP_TOKEN) turns it off at
+    once: the head unit does not know the phone. The same attempt goes on over RFCOMM, also right
+    after a WifiSetupInfo hand-off, and declines another WifiSetupInfo in that attempt.
+  - *Trust.* The head unit's TLS certificate is pinned, as for AAP, not checked against Google's
+    CA (open-source head units cannot chain to it), under its own key `wpp:<Bluetooth address>`,
+    so a WPP certificate that differs from the AAP one does not disturb the AAP pin. Never on
+    first use (owner's decision): a certificate not trusted yet, or changed, fails the TLS
+    handshake and gets the "New head unit" (or "certificate changed") notification and Trust
+    button, as a refused AAP certificate does; that is not counted as a failure, the attempt goes
+    on over RFCOMM and the next connection tries TCP again. A head unit that only accepts Google's
+    phone certificate refuses a self-signed one here as it does for AAP.
+  - *The car's Wi-Fi password is stored*, in app-private preferences (the app opts out of backups):
+    without it the phone cannot reach the endpoint before any Bluetooth exchange (owner's
+    decision).
+    Forgetting the head unit under *Trusted head units* forgets it, with the WPP certificate.
+  - *Never used* with the wireless adapter handshake (its messages are fixed) or with a car that
+    names its Wi-Fi anew each time (`changingWifi`): there is no network to come back to.
+  - A phone VPN that blocks the car's Wi-Fi ends the attempt with its own message and counts for
+    nothing: Bluetooth would end the same way.
+  - The TLS socket has a read timeout for the handshake only; afterwards the WPP link has none,
+    like the RFCOMM one (pings keep it alive).
+
 
 ## Mazda Connect (Visteon): the video starts once the car hands over its screen (#457)
 

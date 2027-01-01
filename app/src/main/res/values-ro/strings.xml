@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Integrată</string>
     <string name="setup_choice_wireless_compat_adapter">Adaptor</string>
     <string name="setup_hint_wireless_compat">Unitățile centrale integrate și adaptoarele wireless aftermarket (conectate la USB-ul mașinii) așteaptă ca telefonul să răspundă în ordini diferite. Automat folosește ordinea standard sau ordinea adaptorului pentru o mașină care s-a conectat ultima dată așa. Alege Adaptor dacă adaptorul wireless nu se conectează; Integrată revine la ordinea standard pentru toate mașinile.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Reconectare wireless mai rapidă</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Pentru mașinile care o oferă: după o primă conexiune wireless, reconectare prin Wi-Fi-ul mașinii fără pasul de configurare prin Bluetooth. Păstrează parola Wi-Fi a mașinii pe acest telefon. Acceptați mașina o dată din notificare. O mașină la care eșuează în continuare revine la Bluetooth. Android 11 și versiuni ulterioare.</string>
     <string name="setup_toggle_resume_music_title">Reiau muzica</string>
     <string name="setup_toggle_resume_music_subtitle">Pornește ultima aplicație muzicală redată când se conectează mașina</string>
     <string name="setup_toggle_calls_speaker_title">Apeluri prin difuzorul telefonului</string>

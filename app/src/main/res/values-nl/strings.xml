@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Ingebouwd</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Ingebouwde head units en losse draadloze adapters (in de USB-poort van de auto) verwachten dat de telefoon in een andere volgorde antwoordt. Automatisch gebruikt de standaardvolgorde, of de adaptervolgorde voor een auto die de vorige keer zo verbonden was. Kies Adapter als uw draadloze adapter geen verbinding maakt; Ingebouwd zet alle auto\'s terug op de standaardvolgorde.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Sneller draadloos opnieuw verbinden</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Voor auto\'s die het aanbieden: na een eerste draadloze verbinding opnieuw verbinden via de Wi-Fi van de auto, zonder de instelstap via Bluetooth. Bewaart het Wi-Fi-wachtwoord van de auto op deze telefoon. Vertrouw de auto één keer vanuit de melding. Een auto waarbij het blijft mislukken, gaat terug naar Bluetooth. Android 11 en hoger.</string>
     <string name="setup_toggle_resume_music_title">Muziek hervatten</string>
     <string name="setup_toggle_resume_music_subtitle">Start de laatst gebruikte muziekapp wanneer de auto verbinding maakt</string>
     <string name="setup_toggle_calls_speaker_title">Gesprekken via de luidspreker van de telefoon</string>
