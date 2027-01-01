@@ -1057,6 +1057,8 @@ class CarSession(
             upstream = projectionSink,
             isRecordingWanted = { recordCarScreen },
             requestKeyFrame = { encoder?.requestKeyFrame() },
+            // The switch says whether it records: left on, it would promise a video that isn't being made.
+            onRecordingOver = { main.post { if (!closed) settings.recordCarScreen = false } },
         )
         enc = VideoEncoder(w, h, fps, kind = videoCodec, constantBitrate = settings.constantBitrateVideo,
             headersOnce = vehicleOverride?.videoHeadersOnce == true, limitFrameRate = vehicleOverride?.limitFrameRate != false,

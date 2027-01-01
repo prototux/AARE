@@ -148,6 +148,8 @@ internal class CarScreenCaptureSink(
     private val upstream: VideoEncoder.Sink,
     private val isRecordingWanted: () -> Boolean,
     private val requestKeyFrame: () -> Unit,
+    /** The recording ended by itself (it couldn't start, or the phone is nearly full). Encoder thread. */
+    private val onRecordingOver: () -> Unit,
     private val newRecorder: () -> CarScreenRecorder = { CarScreenRecorder(context) },
 ) : VideoEncoder.Sink {
 
@@ -296,6 +298,7 @@ internal class CarScreenCaptureSink(
                         } else null
                     }
                     failedRec?.stop()
+                    if (failedRec != null) onRecordingOver()
                 }
             }
         }
