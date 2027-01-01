@@ -289,6 +289,9 @@ class CarSession(
     val carSaidGoodbye: Boolean get() = aap.headUnitSaidGoodbye
     val carGoodbyeReason: ByeByeReason? get() = aap.headUnitGoodbyeReason
 
+    /** AARE refused the head unit, for its certificate or for having none. */
+    val refusedHeadUnit: Boolean get() = aap.refusedHeadUnit
+
     /** The head unit listed its services: the connection itself worked, whatever happens next. */
     val reachedServiceDiscovery: Boolean get() = aap.discovery != null
 

@@ -617,8 +617,8 @@ dashboard uses the calendar; an agenda (more than one event) already looks a wee
 
 ## Reconnecting a wireless link that dropped
 
-A wireless session that reached the car screen and then failed without a bye-bye from either side
-is reconnected by itself: 5 single attempts, after 3, 6, 9, 12 and 15 s (`WirelessReconnect`),
+A wireless session that failed without a bye-bye from either side is reconnected by itself: 5 single
+attempts, after 3, 6, 9, 12 and 15 s (`WirelessReconnect`),
 apart from the initial connect's "car not ready yet" retries. A Disconnect, the car's bye-bye and
 the phone's Stop all say goodbye first, so they are never reconnected.
 
@@ -627,6 +627,12 @@ the phone's Stop all say goodbye first, so they are never reconnected.
   doesn't count: some adapters hang up their Bluetooth link right after the bootstrap.
 - A reconnected session that drops again within a minute continues the same budget, so a link
   that keeps failing is not reconnected forever.
+- **Also when it failed before the car screen was up** (it used to take one that had been there): some
+  cars close their first session while they are still starting, and the drive then began without
+  projection until the driver connected by hand. Not after a refused certificate, which needs the user,
+  nor after a goodbye from the car, however early. A hang-up during the TLS handshake that AARE takes
+  for a dropped link (`keepAfterHangUp`, once in a row) counts as one here too. Only a session that
+  was on the car screen starts a fresh budget, so a car that never gets there gets 5 attempts in all.
 - **The phone is kept awake** (a partial wake lock) while a wireless link is made or made again, the
   waits between the tries included: with the screen off and no charger it could sleep through them, and
   the reconnect came late or never. The lock ends with the series, is taken anew for each try and runs

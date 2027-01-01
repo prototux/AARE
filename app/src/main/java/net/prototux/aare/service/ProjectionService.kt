@@ -43,6 +43,7 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.aap.AapSession
 import net.prototux.aare.aap.CertificateRefusal
 import net.prototux.aare.aap.PinRefusal
 import net.prototux.aare.aap.Transport
@@ -801,7 +802,8 @@ class ProjectionService : Service() {
             val datesRefused = certificateRefusal?.notYetValid == true || certificateRefusal?.expired == true
             if (datesRefused) certNotice(getString(R.string.notif_cert_dates_title), why, retry = false)
             if (certificateRefusal == null) handshakeHangUps = 0
-            if (certificateRefusal != null && keepAfterHangUp(certificateRefusal)) {
+            val hangUpOnly = certificateRefusal != null && keepAfterHangUp(certificateRefusal)
+            if (hangUpOnly) {
                 log("head unit ${certificateRefusal}; offering \"${_state.value.certificate}\" again, as every head unit " +
                     "accepts a valid Google-issued certificate: this looks like a dropped link, not a refusal")
             } else if (certificateRefusal != null) {
@@ -826,9 +828,10 @@ class ProjectionService : Service() {
             // After a drive is when a phone without the app open learns its certificate is about to expire.
             CertificateUpdates.refresh(this@ProjectionService)
             watchedAddress?.let { address ->
-                reconnectsUsed = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - sessionStart, reconnectsUsed)
-                val dropped = WirelessReconnect.linkDropped(session.closedDuring, session.closeError,
-                    reconnecting = reconnectsUsed > 0, refused = pinRefusal != null || certificateRefusal != null)
+                reconnectsUsed = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - sessionStart,
+                    onCarScreen = session.closedDuring == AapSession.State.RUNNING, used = reconnectsUsed)
+                val dropped = WirelessReconnect.linkDropped(session.closeError, goodbye = session.carSaidGoodbye,
+                    refused = session.refusedHeadUnit || certificateRefusal != null && !hangUpOnly)
                 if (dropped && reconnectsUsed == 0) reconnectDroppedAt = SystemClock.elapsedRealtime()
                 if (reconnectWanted(address, dropped)) reconnectWireless(address) else if (reconnectJob?.isActive != true) endReconnecting(null)
             }

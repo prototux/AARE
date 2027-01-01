@@ -187,6 +187,8 @@ class AapSession(
 
     /** Set when the session ended because the head unit's certificate is not trusted (yet). */
     val pinRefusal: PinRefusal? get() = cryptor.pinRefusal
+    /** The phone refused the head unit: [pinRefusal], or it presented no certificate at all. */
+    val refusedHeadUnit: Boolean get() = cryptor.peerRefused
 
     @Volatile private var tlsUp = false
     private val reader = FrameReader(transport.input, log) { if (tlsUp) cryptor else null }
