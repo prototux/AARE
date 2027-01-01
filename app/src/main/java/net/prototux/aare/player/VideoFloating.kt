@@ -412,8 +412,8 @@ private val DOCK_PUSH = 56.dp
  * opens the full player ([onExpand]). With the video elsewhere (floating, or in the full player
  * beside another app), it shows the title, and a tap brings the video into the card. With nothing
  * playing it says so (and adds no knob stop). A card too small for every button at full touch size
- * shows two, pause and close: the tap on the picture is full screen's. Leaving the dashboard while the video is here, it
- * floats on (or closes, paused).
+ * shows two, pause and close: a tap on the picture is full screen already. Driving, those two are
+ * always there. Leaving the dashboard while the video is here, it floats on (or closes, paused).
  */
 @Composable
 internal fun VideoCard(driving: Boolean, onExpand: () -> Unit, modifier: Modifier) {
@@ -450,18 +450,20 @@ internal fun VideoCard(driving: Boolean, onExpand: () -> Unit, modifier: Modifie
                 Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(32.dp))
                 Text(stringResource(R.string.dash_video_none), color = Color.White.copy(alpha = 0.7f))
             }
-            here && !driving && session.error == null -> SessionPicture(VideoFit.FIT, 0, Modifier.fillMaxSize())
+            here && driving -> Unit // its title comes with the buttons, below
+            here && session.error == null -> SessionPicture(VideoFit.FIT, 0, Modifier.fillMaxSize())
             else -> NoPicture(item, driving)
         }
         if (item != null) {
             Box(Modifier.fillMaxSize().carClickable(RoundedCornerShape(16.dp)) {
                 when {
                     !here -> { session.mode = VideoSession.Mode.CARD; wokeAt = System.nanoTime() }
-                    awake -> onExpand()
+                    awake || driving -> onExpand()
                     else -> wokeAt = System.nanoTime()
                 }
             })
-            if (here) AnimatedVisibility(awake, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            if (here && driving) TwoButtons(item.title, cardWidth, cardHeight) { session.playPause() }
+            else if (here) AnimatedVisibility(awake, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                 if (cornerBtn < touch) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                     TwoButtons(title = null, cardWidth, cardHeight) {
                         session.playPause()
