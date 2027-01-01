@@ -719,6 +719,16 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                     callsToCar = it; settings.callsToCar = it
                 }
             }
+            var bluetoothOn by remember { mutableStateOf(settings.bluetoothOnInCar) }
+            Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
+                bluetoothOn = it; settings.bluetoothOnInCar = it
+            }
+            if (bluetoothOn) {
+                var bluetoothOff by remember { mutableStateOf(settings.bluetoothOffAfterCar) }
+                Toggle(stringResource(R.string.setup_toggle_bluetooth_off_title), stringResource(R.string.setup_toggle_bluetooth_off_subtitle), bluetoothOff) {
+                    bluetoothOff = it; settings.bluetoothOffAfterCar = it
+                }
+            }
             Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
                 autoPair = it; settings.autoPairCarBluetooth = it
             }

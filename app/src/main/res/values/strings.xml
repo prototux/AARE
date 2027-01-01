@@ -283,6 +283,10 @@
     <string name="setup_toggle_resume_after_call_subtitle">After a call on the phone, or an assistant listening, ask the car for the sound again and play on what it paused. For cars that keep the call\'s sound until asked. Android 12 and later. Takes effect at the next connection.</string>
     <string name="setup_toggle_calls_to_car_title">Move calls to the car</string>
     <string name="setup_toggle_calls_to_car_subtitle">While connected to a car, a call is moved to the car\'s hands-free link as soon as it\'s available, also when you get in already on a call. Not used while calls are on the phone\'s speaker. Takes effect from the next connection.</string>
+    <string name="setup_toggle_bluetooth_on_title">Bluetooth on when connected</string>
+    <string name="setup_toggle_bluetooth_on_subtitle">Turns the phone\'s Bluetooth on when a car that takes calls connects. With Shizuku or root; without them, a notification asks.</string>
+    <string name="setup_toggle_bluetooth_off_title">Bluetooth off when disconnected</string>
+    <string name="setup_toggle_bluetooth_off_subtitle">Turns it off again after the drive, only if AARE turned it on.</string>
     <string name="setup_toggle_auto_pair_title">Pair the car\'s Bluetooth automatically</string>
     <string name="setup_toggle_auto_pair_subtitle">For calls: when a car the phone isn\'t paired with asks to pair over Android Auto, pair with that car through Shizuku instead of Android\'s dialog, if the code matches the one the car sent. Never any other device. Needs Shizuku running and AARE allowed in it.</string>
     <string name="setup_bt_address_label">Phone Bluetooth address (optional)</string>
@@ -1080,6 +1084,8 @@
     <string name="notif_cert_expiring_title">Certificate expiring soon</string>
     <string name="notif_cert_expiring_text">%1$s expires on %2$s. Cars that only accept Google\'s certificate will refuse AARE after that: download a newer one.</string>
     <string name="notif_cert_expired_title">Certificate expired</string>
+    <string name="notif_bluetooth_off_title">Bluetooth is off</string>
+    <string name="notif_bluetooth_off_text">Calls stay on the phone until Bluetooth is on. Tap to turn it on.</string>
     <string name="notif_cert_expired_text">%1$s expired on %2$s. Cars that only accept Google\'s certificate refuse AARE now: download a newer one.</string>
     <string name="notif_cert_download_title">Head unit rejected AARE\'s certificate</string>
     <string name="notif_cert_download_message">This head unit only accepts Google\'s certificate. Download the one from the latest Android Auto app, then reconnect.</string>
