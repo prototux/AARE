@@ -83,9 +83,9 @@ internal object VideoSession {
     /** Opens the same video anew after an error ([PlayPress.REOPEN]). */
     private var reopen: (() -> Unit)? = null
 
-    /** Plays [item], or keeps playing it if it's the one already open. */
+    /** Plays [item], or keeps playing it if it's the one already open. One that failed is opened anew, where it stopped. */
     fun open(context: Context, item: VideoItem, settings: Settings, queue: List<VideoItem> = this.queue) {
-        if (this.item?.uri == item.uri && player != null) {
+        if (this.item?.uri == item.uri && player != null && error == null) {
             if (queue.isNotEmpty()) this.queue = queue
             return
         }
@@ -271,7 +271,7 @@ internal object VideoSession {
     }
 
     /** Whether the video is meant to play (playing, or about to once it has loaded). */
-    val wantsToPlay: Boolean get() = player?.playWhenReady == true && player?.playbackState != Player.STATE_ENDED
+    val wantsToPlay: Boolean get() = player?.let { playsOn(it.playWhenReady, ended = it.playbackState == Player.STATE_ENDED, failed = error != null) } == true
 
     /** What a press of play/pause does now ([playPress]), or null with no video open. */
     fun press(): PlayPress? = player?.let { p ->
@@ -357,6 +357,12 @@ internal object VideoSession {
  * it took the sound from the video, and is what the driver hears.
  */
 internal fun videoTakesKeys(open: Boolean, videoPlays: Boolean, musicPlays: Boolean): Boolean = open && (videoPlays || !musicPlays)
+
+/**
+ * Whether a video goes on by itself. The player's own "play when ready" ([playWhenReady]) stays on
+ * when the video [ended] or [failed]: there is nothing left to float then, only a black window.
+ */
+internal fun playsOn(playWhenReady: Boolean, ended: Boolean, failed: Boolean): Boolean = playWhenReady && !ended && !failed
 
 /** The channel [by] places after the one at [uri] in [channels], round and round; null with no other. */
 internal fun channelAfter(channels: List<VideoItem>, uri: String, by: Int): VideoItem? {

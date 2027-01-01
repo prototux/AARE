@@ -299,11 +299,8 @@ internal fun VideoFloating(
                     )
                 },
         ) {
-            if (driving) {
-                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(32.dp))
-                    Text(item.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+            if (driving || session.error != null) {
+                NoPicture(item, driving)
             } else if (session.mode == VideoSession.Mode.FLOATING) {
                 // Over a map's surface wherever the window floats, see VideoFrame.
                 SessionPicture(VideoFit.FIT, 0, Modifier.fillMaxSize(), overlay = true)
@@ -345,6 +342,17 @@ internal fun VideoFloating(
                 }
             }
         }
+    }
+}
+
+/** In the picture's place: the video's title, or parked, why it can't play (play tries again). */
+@Composable
+private fun NoPicture(item: VideoItem, driving: Boolean) {
+    val error = VideoSession.error
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(32.dp))
+        Text(if (error != null && !driving) stringResource(R.string.video_error, error) else item.title,
+            color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -411,11 +419,8 @@ internal fun VideoCard(driving: Boolean, onExpand: () -> Unit, modifier: Modifie
                 Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(32.dp))
                 Text(stringResource(R.string.dash_video_none), color = Color.White.copy(alpha = 0.7f))
             }
-            here && !driving -> SessionPicture(VideoFit.FIT, 0, Modifier.fillMaxSize())
-            else -> Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(32.dp))
-                Text(item.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            here && !driving && session.error == null -> SessionPicture(VideoFit.FIT, 0, Modifier.fillMaxSize())
+            else -> NoPicture(item, driving)
         }
         if (item != null) {
             Box(Modifier.fillMaxSize().carClickable(RoundedCornerShape(16.dp)) {

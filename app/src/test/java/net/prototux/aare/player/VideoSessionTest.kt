@@ -21,6 +21,15 @@ class VideoSessionTest {
     }
 
     @Test
+    fun onlyAVideoThatGoesOnIsKeptOnLeaving() {
+        assertTrue(playsOn(playWhenReady = true, ended = false, failed = false))
+        assertFalse(playsOn(playWhenReady = false, ended = false, failed = false))
+        // "Play when ready" is still on after the end, and after an error.
+        assertFalse(playsOn(playWhenReady = true, ended = true, failed = false))
+        assertFalse(playsOn(playWhenReady = true, ended = false, failed = true))
+    }
+
+    @Test
     fun channelsGoRoundAndRound() {
         val channels = listOf("a", "b", "c").map { VideoItem("https://example.invalid/$it", it, liveChannelId = it) }
         assertEquals("b", channelAfter(channels, channels[0].uri, 1)?.title)
