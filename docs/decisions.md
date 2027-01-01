@@ -912,6 +912,9 @@ as it arrives and only then decode it, so the phone never notices.
   the system can do it). The newest dropped frame isn't lost: it is repeated once the picture rests.
 - It changes what every head unit receives from a phone that draws faster than the car's rate, so a
   vehicles.json key turns it off: `"limitFrameRate": false`.
+- Measured with the desktop head unit and a 60 Hz phone, the car screen moving all the time: a car
+  offering 30 got 59 frames a second before and 30 after. A car offering 60 got 59 before and 57 after:
+  frames that come a little early are dropped now and then. No car has been tried.
 - Not done: telling the virtual display itself to refresh more slowly (Android 14+). It would save
   the phone the drawing too, but frames drawn between two of its beats can get lost (see #650).
 
