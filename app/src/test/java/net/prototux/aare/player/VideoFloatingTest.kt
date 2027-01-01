@@ -25,7 +25,7 @@ class VideoFloatingTest {
 
     @Test
     fun narrowScreenAllowsShrinkingBelowMinimumFloor() {
-        // When 60% of the width is smaller than the 240 dp floor, the minimum gives way instead of throwing.
+        // When 60% of the width is smaller than the 256 dp floor, the minimum gives way instead of throwing.
         val restW = floatingRestWidthDp(maxWidthDp = 300f, maxHeightDp = 600f, ratio = 16f / 9f, sizeIndex = 0)
         assertEquals(180f, restW, 1e-3f)
     }

@@ -268,7 +268,7 @@ internal fun VideoFloating(
         // Meet the car's touch target (76 dp) whenever the window has room, shrinking cleanly on compact sizes.
         val cornerBtn = minOf(touch, minOf(w / 3.4f, h / 2.2f)).coerceAtLeast(44.dp)
         val playBtn = minOf(touch, minOf(w / 2.6f, h / 1.8f)).coerceAtLeast(52.dp)
-        val moveBtn = minOf(touch, (w - 28.dp) / 3f, h * 0.52f).coerceAtLeast(44.dp)
+        val moveBtn = minOf(touch, (w - 28.dp) / 3f, h - 12.dp).coerceAtLeast(44.dp)
 
         Box(
             Modifier
@@ -329,7 +329,7 @@ internal fun VideoFloating(
                     if (h >= MOVE_HINT_MIN_H) Text(if (docking) dockLabel.orEmpty() else stringResource(R.string.video_floating_move_hint),
                         color = Color.White, textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp))
+                        modifier = Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = 10.dp, end = 12.dp))
                     // For touch: smaller, bigger, done (dragging moves it).
                     Row(Modifier.align(Alignment.BottomCenter).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FloatingButton(Icons.Rounded.Remove, stringResource(R.string.video_floating_smaller), size = moveBtn) { resize(-1) }
@@ -398,7 +398,8 @@ private const val FLOAT_BUTTONS_MS = 3_000L
 internal val SIZE_SHARES = floatArrayOf(0.22f, 0.3f, 0.4f)
 /** Move mode ends by itself after this long without input. */
 private const val MOVE_IDLE_MS = 8_000L
-internal const val MIN_WIDTH_DP = 240f
+/** Room for the three move buttons at full touch size (76 dp). */
+internal const val MIN_WIDTH_DP = 256f
 /** Below this the move hint would run into the move buttons: they say enough on their own. */
 private val MOVE_HINT_MIN_H = 140.dp
 private val MARGIN = 16.dp
@@ -410,7 +411,8 @@ private val DOCK_PUSH = 56.dp
  * picture; a tap brings up the buttons for a few seconds, and a tap on the picture while they show
  * opens the full player ([onExpand]). With the video elsewhere (floating, or in the full player
  * beside another app), it shows the title, and a tap brings the video into the card. With nothing
- * playing it says so (and adds no knob stop). Leaving the dashboard while the video is here, it
+ * playing it says so (and adds no knob stop). A card too small for every button at full touch size
+ * shows two, pause and close: the tap on the picture is full screen's. Leaving the dashboard while the video is here, it
  * floats on (or closes, paused).
  */
 @Composable
@@ -439,8 +441,10 @@ internal fun VideoCard(driving: Boolean, onExpand: () -> Unit, modifier: Modifie
     val here = item != null && session.mode == VideoSession.Mode.CARD
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
         val touch = LocalCarDimens.current.touchTarget
-        val cornerBtn = minOf(touch, minOf(maxWidth / 3.4f, maxHeight / 2.2f)).coerceAtLeast(44.dp)
-        val playBtn = minOf(touch, minOf(maxWidth / 2.6f, maxHeight / 1.8f)).coerceAtLeast(52.dp)
+        val cardWidth = maxWidth
+        val cardHeight = maxHeight
+        val cornerBtn = minOf(touch, minOf(cardWidth / 3.4f, cardHeight / 2.2f))
+        val playBtn = minOf(touch, minOf(cardWidth / 2.6f, cardHeight / 1.8f))
         when {
             item == null -> Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Rounded.Movie, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(32.dp))
@@ -458,7 +462,12 @@ internal fun VideoCard(driving: Boolean, onExpand: () -> Unit, modifier: Modifie
                 }
             })
             if (here) AnimatedVisibility(awake, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
+                if (cornerBtn < touch) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
+                    TwoButtons(title = null, cardWidth, cardHeight) {
+                        session.playPause()
+                        wokeAt = System.nanoTime()
+                    }
+                } else Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
                     FloatingButton(Icons.Rounded.Close, stringResource(R.string.video_floating_close), Modifier.align(Alignment.TopEnd).padding(6.dp), size = cornerBtn) { session.close() }
                     FloatingButton(Icons.Rounded.OpenInFull, stringResource(R.string.video_floating_expand), Modifier.align(Alignment.TopStart).padding(6.dp), size = cornerBtn, onClick = onExpand)
                     FloatingButton(if (session.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
