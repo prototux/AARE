@@ -213,6 +213,7 @@ internal val DEFAULT_MIN_SIZES = DashMinSizes(
         DashCard.QUEUE.id to CardMinSize(minWidth = 130f, minHeight = 80f),
         DashCard.VISUALIZER.id to CardMinSize(minWidth = 80f, minHeight = 50f),
         DashCard.MONTH.id to CardMinSize(minWidth = 140f, minHeight = 140f),
+        DashCard.VIDEO.id to CardMinSize(minWidth = 160f, minHeight = 90f),
     ),
     fallback = DEFAULT_CARD_MIN_SIZE,
 )

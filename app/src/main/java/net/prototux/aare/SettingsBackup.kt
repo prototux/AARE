@@ -65,6 +65,7 @@ object SettingsBackup {
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_take_turns" to Type.BOOLEAN,
         "dashboard_rotate_seconds" to Type.INT,
+        "media_card_buttons_sink" to Type.BOOLEAN,
         "clock_face" to Type.STRING,
         "dashboard_media_first" to Type.BOOLEAN, // before dashboard_cards, same
         "show_calendar" to Type.BOOLEAN, // before dashboard_cards, same
@@ -83,6 +84,7 @@ object SettingsBackup {
         "browser" to Type.BOOLEAN,
         "browser_url" to Type.STRING,
         "videos" to Type.BOOLEAN,
+        "video_small_window" to Type.BOOLEAN,
         "video_sync_ms" to Type.INT,
         "video_fit" to Type.STRING,
         "video_zoom_pct" to Type.INT,

@@ -1176,6 +1176,7 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
+    var cardButtonsSink by remember { mutableStateOf(settings.mediaCardButtonsSink) }
     var wallpaper by remember { mutableStateOf(settings.wallpaper) }
     var mapInset by remember { mutableStateOf(settings.mapCardBottomInset) }
     val scope = rememberCoroutineScope()
@@ -1322,6 +1323,10 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
                 agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
             }
             Text(stringResource(R.string.setup_agenda_count_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Toggle(stringResource(R.string.dash_media_buttons_sink_title), stringResource(R.string.dash_media_buttons_sink_subtitle), cardButtonsSink) {
+                cardButtonsSink = it; settings.mediaCardButtonsSink = it
+            }
         }
         Section(stringResource(R.string.setup_section_driving)) {
             Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {
@@ -1473,6 +1478,7 @@ private fun AppsCard(settings: Settings) {
     var browser by remember { mutableStateOf(settings.browser) }
     var browserUrl by remember { mutableStateOf(settings.browserUrl) }
     var videos by remember { mutableStateOf(settings.videos) }
+    var videoWindow by remember { mutableStateOf(settings.videoSmallWindow) }
     var videosAllowed by remember { mutableStateOf(net.prototux.aare.player.LocalVideos.granted(ctx)) }
     val videoPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         videosAllowed = ok
@@ -1560,6 +1566,9 @@ private fun AppsCard(settings: Settings) {
             if (videos) {
                 Check(stringResource(R.string.videos_check_permission_title), stringResource(R.string.videos_check_permission_subtitle), videosAllowed) {
                     videoPermission.launch(net.prototux.aare.player.LocalVideos.permission)
+                }
+                Toggle(stringResource(R.string.videos_small_window_title), stringResource(R.string.videos_small_window_subtitle), videoWindow) {
+                    videoWindow = it; settings.videoSmallWindow = it
                 }
                 JellyfinSettings(settings)
             }

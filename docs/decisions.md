@@ -1750,6 +1750,10 @@ options on:
   Jellyfin, including the server's HLS re-encodes. It's AndroidX's player, already used through
   `media3-session` for the media controls, so it adds no new vendor. Android's `MediaPlayer` gives
   no access to its decoded sound, which `CarVideoPlayer` taps to send to the car's media channel.
+- **A video left for another app stops**, keeping its place, unless *Keep videos playing in a small
+  window* is on (`video_small_window`, off by default): the window can cover part of the map, so it has
+  to be chosen. The dashboard's Video card is put there by hand, so it takes the video either way
+  (`placeAfterLeaving`); leaving the dashboard then stops it.
 
 ## One privileged state for Shizuku and root
 
@@ -2242,6 +2246,8 @@ log sees.
   screen copies each accepted chunk into a small ring; guidance is never tapped.
 - **Off by default**, and each place is switched on its own (now playing, full screen, the
   dashboard's media card). With them off, the screens are as before.
+- **The dashboard's media card keeps its buttons** unless *Hide the media card's buttons* is on
+  (`media_card_buttons_sink`, off by default): a hidden button takes two taps, which has to be chosen.
 - **Nothing moves while driving** (`ui.drivingRestricted`): now playing shows the plain player with
   its controls always there and the usual top bar, the media card has no bars, and the tap is let
   go. The full screen is parked or passenger mode only. The animated player buttons (the island,

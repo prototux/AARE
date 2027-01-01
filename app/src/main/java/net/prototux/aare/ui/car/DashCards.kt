@@ -97,6 +97,10 @@ internal class DashCardHooks(
     val cachedMediaArt: (Uri?, ByteArray?, String?, Int) -> Bitmap? = { _, _, _, _ -> null },
     /** Loads artwork for a media queue track off the main thread; null when unavailable. */
     val loadMediaArt: suspend (Uri?, ByteArray?, String?, Int) -> Bitmap? = { _, _, _, _ -> null },
+    /** The video card (when a video is docked there or playing). */
+    val video: @Composable (Modifier) -> Unit = {},
+    /** Whether a video is open (drives the video card's shown/empty state). */
+    val hasVideo: () -> Boolean = { false },
 )
 
 internal val LocalDashCardHooks = staticCompositionLocalOf { DashCardHooks() }
