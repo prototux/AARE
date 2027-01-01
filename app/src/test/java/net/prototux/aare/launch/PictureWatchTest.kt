@@ -102,6 +102,17 @@ class PictureWatchTest {
     }
 
     @Test
+    fun anAppThatCouldNotBeStartedIsNotTriedAgain() {
+        watch.handed(800, 480, starting = true)
+        watch.notStarted()
+        runTo(10_000)
+        runTo(13_000)
+        assertEquals(emptyList<String>(), logged)
+        assertEquals(0, asked)
+        assertEquals(0, startedOver)
+    }
+
+    @Test
     fun aScreenLeftBeforeItsPictureIsToldAndNotAskedFor() {
         watch.handed(800, 480, starting = false)
         now = 200

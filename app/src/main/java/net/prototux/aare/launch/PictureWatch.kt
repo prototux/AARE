@@ -52,6 +52,11 @@ internal class PictureWatch(
         log("app picture ($name, ${w.size}, ${w.asked}): ${if (w.black) "came at last, after" else "shown after"} ${seconds(w)}")
     }
 
+    /** The app could not be started: no picture will come, and the screen says why. Trying again is the driver's. */
+    fun notStarted() {
+        waiting = null
+    }
+
     /** The view leaves the screen. */
     fun gone() {
         val w = waiting ?: return

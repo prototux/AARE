@@ -119,13 +119,12 @@ class LaunchSessionTest {
         fun picture(width: Int = 800, height: Int = 480) = Picture(Surface(SurfaceTexture(0)), width, height)
 
         /** A surface comes on screen with its picture. */
-        fun show(picture: Picture = picture(), resumeAfterDrive: Boolean = false) {
+        fun show(picture: Picture = picture(), resumeAfterDrive: Boolean = false): Boolean =
             session.surfaceAvailable(
                 LaunchEvent.SurfaceAvailable(model.show(), resumeAfterDrive), picture, DPI,
                 start = { helper, p -> helper.keyboardInCar(true); helper.start(p.surface, p.width, p.height, DPI, "org.example", false) },
                 onStarted = { started += it },
             )
-        }
 
         fun tap(at: Long) {
             session.touch(at, at, MotionEvent.ACTION_DOWN, 1f, 1f, 0)
@@ -489,6 +488,15 @@ class LaunchSessionTest {
         calls.clear()
         a.show(a.picture(1024, 600), resumeAfterDrive = true)
         assertEquals(listOf("a resize 1024x600"), calls)
+    }
+
+    /** What the watch over its picture goes by: an app being started gets longer to draw one. */
+    @Test
+    fun onlyAnAppThatKeepsItsDisplayRunsOn() {
+        val a = Screen("a")
+        assertEquals("started first", false, a.show(resumeAfterDrive = true))
+        assertEquals(true, a.show(resumeAfterDrive = true))
+        assertEquals("started again after a drive", false, a.show())
     }
 
     @Test

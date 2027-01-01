@@ -241,15 +241,17 @@ internal fun LaunchedAppSurface(
     }
     /** Gives the app's display [st], the texture of this surface's view, [w] x [h] on the screen. With [anew], a new display, whatever the app does. */
     fun handOver(st: SurfaceTexture, w: Int, h: Int, anew: Boolean = false) {
-        watch.handed(w, h, starting = anew || !model.started)
-        session.surfaceAvailable(
+        val runsOn = session.surfaceAvailable(
             LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive && !anew, latestAudioOnly && !anew),
             Picture(Surface(st), w, h), latestDpi,
             start = { helper, picture -> latestStart(helper, picture.surface, picture.width, picture.height) },
-            onStarted = { latestOnStarted(it) },
+            onStarted = { if (!it) watch.notStarted(); latestOnStarted(it) },
         )
+        // An app that is opened again after a drive is being started, though it was before.
+        watch.handed(w, h, starting = !runsOn)
     }
-    startOver[0] = { shown[0]?.let { view -> view.surfaceTexture?.let { handOver(it, view.width, view.height, anew = true) } } }
+    // Not while its first start still waits for the helper (a root prompt): it would be started twice.
+    startOver[0] = { if (model.started) shown[0]?.let { view -> view.surfaceTexture?.let { handOver(it, view.width, view.height, anew = true) } } }
     DisposableEffect(model) {
         number.set(model.show())
         onDispose {

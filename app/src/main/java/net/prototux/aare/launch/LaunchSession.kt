@@ -82,6 +82,7 @@ internal class LaunchSession(
     /**
      * A surface has its picture: the app is started on it ([start], on the worker: the display's
      * id or a [LaunchCode]; [onStarted] hears on [main] whether it did), or gets it as its new one.
+     * Returns whether it runs on so, rather than being started.
      */
     fun surfaceAvailable(
         event: LaunchEvent.SurfaceAvailable,
@@ -89,10 +90,11 @@ internal class LaunchSession(
         dpi: Int,
         start: (LaunchHelper, Picture) -> Int,
         onStarted: (Boolean) -> Unit,
-    ) {
+    ): Boolean {
         var taken = false
+        var runsOn = false
         for (effect in send(event)) when (effect) {
-            LaunchEffect.Resize -> { resize(picture, dpi); taken = true }
+            LaunchEffect.Resize -> { resize(picture, dpi); taken = true; runsOn = true }
             is LaunchEffect.SpawnWorker -> {
                 handOver(picture) { steps(send(LaunchEvent.WorkerStarted(effect.surface)), picture, start, onStarted) }
                 taken = true
@@ -101,6 +103,7 @@ internal class LaunchSession(
         }
         // A surface no call takes is let go at once, as [handOver] does with one it could not queue.
         if (!taken) releaseSurface(picture.surface)
+        return runsOn
     }
 
     /** The surface changed size: the display follows, if [send] says so. */
