@@ -82,6 +82,8 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
+    /** A touch panel declared as large as the video frame reports pixels of the visible area inside the margins (AARE's default: of the frame). */
+    val touchOnVisibleArea: Boolean? = null,
     /** Send no more video frames a second than the configuration in use says (AARE's default: yes). */
     val limitFrameRate: Boolean? = null,
     /**
@@ -135,6 +137,7 @@ data class VehicleOverride(
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
         limitFrameRate = limitFrameRate ?: base.limitFrameRate,
+        touchOnVisibleArea = touchOnVisibleArea ?: base.touchOnVisibleArea,
         askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
@@ -159,6 +162,7 @@ data class VehicleOverride(
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
         "askAfterCallDelayMs" to askAfterCallDelayMs,
         "keepAwakeSound" to keepAwakeSound,
+        "touchOnVisibleArea" to touchOnVisibleArea,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -555,6 +559,7 @@ object VehicleOverrides {
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
                 askAfterCallDelayMs = int(a, "askAfterCallDelayMs"),
                 keepAwakeSound = bool(a, "keepAwakeSound"),
+                touchOnVisibleArea = bool(a, "touchOnVisibleArea"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
