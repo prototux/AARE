@@ -128,7 +128,7 @@ internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) ->
             // A later day's event says which day; today's keeps the card's usual time (or "Today").
             CalendarCard(first.event, onNavigate, { onDismiss(first.event) }, Modifier.fillMaxSize(), whenLabel = agendaWhen(first, context).takeIf { first.day != AgendaDay.Today })
         } else {
-            AgendaRows(items.take(rows), rowHeight, context, onNavigate, onDismiss)
+            AgendaRows(items.take(rows), rowHeight, maxWidth, context, onNavigate, onDismiss)
         }
     }
 }
@@ -141,7 +141,7 @@ internal fun agendaRowsThatFit(height: Dp, rowHeight: Dp, padding: Dp, spacing: 
     ((height - padding * 2 + spacing) / (rowHeight + spacing)).toInt().coerceAtLeast(0)
 
 @Composable
-private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context, onNavigate: (String) -> Unit, onDismiss: (NextEvent) -> Unit) {
+private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, width: Dp, context: Context, onNavigate: (String) -> Unit, onDismiss: (NextEvent) -> Unit) {
     Column(Modifier.padding(cardPadding(start = 20.dp, top = AGENDA_PADDING, end = 8.dp, bottom = AGENDA_PADDING)), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
         items.forEach { item ->
             Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -149,14 +149,19 @@ private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context,
                     Text(agendaWhen(item, context), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(item.event.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (item.event.location.isNotBlank()) {
+                val hasPlace = item.event.location.isNotBlank()
+                if (hasPlace) {
                     RoundIcon(Icons.Rounded.Navigation, stringResource(R.string.dash_event_navigate), filled = false) { onNavigate(item.event.location) }
                 }
-                RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { onDismiss(item.event) }
+                if (dismissFits(width - 28.dp - if (hasPlace) rowHeight else 0.dp, rowHeight))
+                    RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { onDismiss(item.event) }
             }
         }
     }
 }
+
+/** Whether a dismiss button [touch] wide leaves an event's text enough of [width] to read. Without room, the event has none. */
+internal fun dismissFits(width: Dp, touch: Dp): Boolean = width - touch >= 110.dp
 
 /** "Today", "Tomorrow", or the weekday: the day of an event. */
 internal fun agendaDay(item: AgendaItem, context: Context): String =
@@ -183,11 +188,14 @@ internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, onDism
     BoxWithConstraints(modifier) {
         val narrow = LocalDashFit.current && maxWidth < 220.dp
         val touch = LocalCarDimens.current.touchTarget
-        val endPad = if (narrow) 4.dp else 24.dp
+        // On a round card the button moves in with the text, clear of the corner.
+        val inset = LocalCardInset.current
+        val endPad = maxOf(if (narrow) 4.dp else 24.dp, inset.horizontal)
+        val dismissable = dismissFits(maxWidth - maxOf(if (narrow) 14.dp else 24.dp, inset.horizontal) - inset.horizontal, touch)
         // Overlay the 76 dp dismiss button in the top-end corner so the header row keeps its
         // original height (a short card with a 2-line title and location stays unclipped), while
         // reserving horizontal space beside the time and title so text never draws under the X.
-        val clearDismiss = (touch - endPad).coerceAtLeast(0.dp)
+        val clearDismiss = if (dismissable) (touch + inset.horizontal - endPad).coerceAtLeast(0.dp) else 0.dp
         Column(
             Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
             verticalArrangement = Arrangement.Center,
@@ -215,7 +223,7 @@ internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, onDism
                 }
             }
         }
-        Box(Modifier.align(Alignment.TopEnd)) {
+        if (dismissable) Box(Modifier.align(Alignment.TopEnd).padding(cardPadding(0.dp))) {
             RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false, onClick = onDismiss)
         }
     }
