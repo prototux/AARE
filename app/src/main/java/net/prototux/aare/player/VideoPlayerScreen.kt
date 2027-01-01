@@ -338,15 +338,20 @@ fun VideoPlayerScreen(
         settings.videoFit = fit.id
         pokes++
     }
+    fun press() = playPress(player.playWhenReady, ended = player.playbackState == Player.STATE_ENDED, heldBack = CarVideoPlayer.heldBack(player))
     fun playPause() {
-        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-        // Held back by another app's sound (the keyboard's voice typing can keep it for a minute):
-        // play means play, so take the phone's audio focus back instead of toggling.
-        if (CarVideoPlayer.heldBack(player)) CarVideoPlayer.retakeFocus(player)
-        else {
-            // Live: play again means now, not where it was paused.
-            if (item.live && !player.playWhenReady) player.seekToDefaultPosition()
-            player.playWhenReady = !player.playWhenReady
+        when (press()) {
+            PlayPress.PAUSE -> player.playWhenReady = false
+            PlayPress.PLAY -> {
+                // Live: play again means now, not where it was paused.
+                if (item.live) player.seekToDefaultPosition()
+                player.playWhenReady = true
+            }
+            PlayPress.REPLAY -> {
+                if (item.live) player.seekToDefaultPosition() else player.seekTo(0)
+                if (CarVideoPlayer.heldBack(player)) CarVideoPlayer.retakeFocus(player) else player.playWhenReady = true
+            }
+            PlayPress.RETAKE -> CarVideoPlayer.retakeFocus(player)
         }
         pokes++
     }
@@ -370,7 +375,7 @@ fun VideoPlayerScreen(
                 }
                 when (code) {
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) playPause()
-                    KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && (!player.playWhenReady || CarVideoPlayer.heldBack(player))) playPause()
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && press() != PlayPress.PAUSE) playPause()
                     KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down && player.playWhenReady) { player.playWhenReady = false; pokes++ }
                     KeyEvent.KEYCODE_MEDIA_REWIND -> if (down) seek(-SEEK_MS)
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (down) seek(SEEK_MS)
@@ -521,6 +526,27 @@ private fun SeekBar(position: Long, duration: Long, onSeekTo: (Long) -> Unit, on
         drawLine(fill, Offset(inset, y), Offset(inset + w * fraction, y), strokeWidth = stroke, cap = StrokeCap.Round)
         if (highlight) drawCircle(Color.White, radius = 10.dp.toPx(), center = Offset(inset + w * fraction, y))
     }
+}
+
+/** What a press of play/pause does. */
+internal enum class PlayPress {
+    PAUSE, PLAY,
+    /** Play again from the start. */
+    REPLAY,
+    /** Play on, taking the phone's sound back from the app that has it. */
+    RETAKE,
+}
+
+/**
+ * What a press of play/pause does now. The player's own "play when ready" ([playWhenReady]) isn't
+ * enough: it stays on when a video [ended], and while another app's sound holds it back ([heldBack]:
+ * the keyboard's voice typing can for a minute). Play means play then, not pause.
+ */
+internal fun playPress(playWhenReady: Boolean, ended: Boolean, heldBack: Boolean): PlayPress = when {
+    ended -> PlayPress.REPLAY
+    heldBack -> PlayPress.RETAKE
+    playWhenReady -> PlayPress.PAUSE
+    else -> PlayPress.PLAY
 }
 
 private const val SEEK_MS = 10_000L
