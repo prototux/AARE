@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Indbygget</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Indbyggede head units og eftermonterede trådløse adaptere (sat i bilens USB) forventer, at telefonen svarer i forskellig rækkefølge. Automatisk bruger standardrækkefølgen eller adapterrækkefølgen for en bil, der sidst oprettede forbindelse med den. Vælg Adapter, hvis din trådløse adapter ikke vil oprette forbindelse; Indbygget går tilbage til standardrækkefølgen for alle biler.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Hurtigere trådløs genforbindelse</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Til biler, der tilbyder det: efter den første trådløse forbindelse genforbindes der over bilens Wi-Fi uden opsætningstrinnet via Bluetooth. Gemmer bilens Wi-Fi-adgangskode på denne telefon. Stol på bilen én gang fra notifikationen. En bil, hvor det bliver ved med at mislykkes, går tilbage til Bluetooth. Android 11 og nyere.</string>
     <string name="setup_toggle_resume_music_title">Genoptag musik</string>
     <string name="setup_toggle_resume_music_subtitle">Starter den sidst afspillede musik-app, når bilen opretter forbindelse</string>
     <string name="setup_toggle_calls_speaker_title">Opkald via telefonens højttaler</string>

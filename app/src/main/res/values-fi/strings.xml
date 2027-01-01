@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Sisäänrakennettu</string>
     <string name="setup_choice_wireless_compat_adapter">Sovitin</string>
     <string name="setup_hint_wireless_compat">Sisäänrakennetut soittolaitteet ja jälkiasennetut langattomat sovittimet (kytketty auton USB-liitäntään) odottavat puhelimen vastaavan eri järjestyksessä. Automaattinen käyttää vakiojärjestystä tai sovitinjärjestystä autolle, joka viimeksi yhdisti sillä. Valitse Sovitin, jos langaton sovittimesi ei yhdistä; Sisäänrakennettu palauttaa vakiojärjestyksen kaikille autoille.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Nopeampi langaton uudelleenyhdistäminen</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Autoille, jotka tarjoavat sen: ensimmäisen langattoman yhteyden jälkeen yhdistetään uudelleen auton Wi-Fin kautta ilman Bluetooth-asetusvaihetta. Tallentaa auton Wi-Fi-salasanan tähän puhelimeen. Luota autoon kerran ilmoituksesta. Auto, jossa se epäonnistuu toistuvasti, palaa Bluetoothiin. Android 11 tai uudempi.</string>
     <string name="setup_toggle_resume_music_title">Jatka musiikkia</string>
     <string name="setup_toggle_resume_music_subtitle">Käynnistä viimeksi soitettu musiikkisovellus, kun auto yhdistetään</string>
     <string name="setup_toggle_calls_speaker_title">Puhelut puhelimen kaiuttimesta</string>

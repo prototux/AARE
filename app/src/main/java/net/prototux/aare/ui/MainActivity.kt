@@ -653,6 +653,7 @@ internal fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
 @Composable
 private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var wireless by remember { mutableStateOf(settings.wireless) }
+    var wppOverTcp by remember { mutableStateOf(settings.wppOverTcp) }
     var wirelessCompat by remember { mutableStateOf(settings.wirelessCompatibility) }
     var checkUpdates by remember { mutableStateOf(settings.checkUpdates) }
     // What "Check now" found, shown next to it; [checking] while it asks.
@@ -697,6 +698,14 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                 ), wirelessCompat) { wirelessCompat = it; settings.wirelessCompatibility = it }
                 Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
+                // Needs Android 11, and the standard order of the setup messages.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wirelessCompat != HandshakeChoice.ADAPTER) {
+                    Toggle(stringResource(R.string.setup_toggle_wpp_over_tcp_title), stringResource(R.string.setup_toggle_wpp_over_tcp_subtitle), wppOverTcp) {
+                        wppOverTcp = it; settings.wppOverTcp = it
+                        // Either way: off drops what was stored (the cars' Wi-Fi passwords too), on gives cars that failed before another try.
+                        net.prototux.aare.transport.wireless.WppTcpConfigs(ctx).forgetAll()
+                    }
+                }
             }
             Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
             Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
@@ -982,6 +991,8 @@ private fun AndroidAutoCard(refresh: Int) {
 private fun headUnitLabel(ctx: android.content.Context, key: String): String = when {
     key == "tcp" -> ctx.getString(R.string.huserver_label)
     key.startsWith("usb:") -> key.removePrefix("usb:").replace('|', ' ').trim().ifBlank { key }
+    // The certificate the paired car showed for WPP over TCP (see WirelessConnector); a protocol name, not translated.
+    key.startsWith("wpp:") -> headUnitLabel(ctx, key.removePrefix("wpp:")) + " (WPP)"
     else -> runCatching { ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.getRemoteDevice(key)?.name }.getOrNull() ?: key
 }
 

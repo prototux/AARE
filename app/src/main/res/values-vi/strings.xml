@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Tích hợp</string>
     <string name="setup_choice_wireless_compat_adapter">Bộ chuyển đổi</string>
     <string name="setup_hint_wireless_compat">Đầu đĩa tích hợp và bộ chuyển đổi không dây gắn thêm (cắm vào cổng USB của xe) cần điện thoại trả lời theo thứ tự khác nhau. Tự động dùng thứ tự chuẩn, hoặc thứ tự bộ chuyển đổi cho xe lần trước đã kết nối theo cách đó. Chọn Bộ chuyển đổi nếu bộ chuyển đổi không dây của bạn không kết nối được; Tích hợp đưa mọi xe về thứ tự chuẩn.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Kết nối lại không dây nhanh hơn</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Cho xe có hỗ trợ: sau lần kết nối không dây đầu tiên, kết nối lại qua Wi-Fi của xe mà không cần bước thiết lập qua Bluetooth. Lưu mật khẩu Wi-Fi của xe trên điện thoại này. Tin tưởng xe một lần từ thông báo. Xe mà việc này liên tục thất bại sẽ quay lại dùng Bluetooth. Android 11 trở lên.</string>
     <string name="setup_toggle_resume_music_title">Tiếp tục nhạc</string>
     <string name="setup_toggle_resume_music_subtitle">Bật lại ứng dụng nhạc vừa phát khi xe kết nối</string>
     <string name="setup_toggle_calls_speaker_title">Gọi điện qua loa ngoài của điện thoại</string>

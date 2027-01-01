@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Wbudowana</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Wbudowane jednostki centralne i dodatkowe adaptery bezprzewodowe (podłączone do USB samochodu) oczekują odpowiedzi telefonu w innej kolejności. Automatycznie używa standardowej kolejności albo kolejności adaptera dla samochodu, który ostatnio połączył się w ten sposób. Wybierz Adapter, jeśli Twój adapter bezprzewodowy się nie łączy; Wbudowana przywraca standardową kolejność dla wszystkich samochodów.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Szybsze ponowne łączenie bezprzewodowe</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Dla samochodów, które to oferują: po pierwszym połączeniu bezprzewodowym ponowne łączenie przez Wi-Fi samochodu bez kroku konfiguracji przez Bluetooth. Przechowuje hasło Wi-Fi samochodu na tym telefonie. Zaufaj samochodowi raz z powiadomienia. Samochód, w którym to stale zawodzi, wraca do Bluetooth. Android 11 i nowsze.</string>
     <string name="setup_toggle_resume_music_title">Wznów muzykę</string>
     <string name="setup_toggle_resume_music_subtitle">Uruchom ostatnią odtwarzaną aplikację muzyczną po połączeniu z samochodem</string>
     <string name="setup_toggle_calls_speaker_title">Połączenia przez głośnik telefonu</string>

@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Встроенное</string>
     <string name="setup_choice_wireless_compat_adapter">Адаптер</string>
     <string name="setup_hint_wireless_compat">Встроенные головные устройства и дополнительные беспроводные адаптеры (подключённые к USB автомобиля) ожидают ответов телефона в разном порядке. «Автоматически» использует стандартный порядок или порядок адаптера для автомобиля, который в прошлый раз подключился с ним. Выберите «Адаптер», если беспроводной адаптер не подключается; «Встроенное» возвращает стандартный порядок для всех автомобилей.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Быстрое беспроводное переподключение</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Для машин, которые это поддерживают: после первого беспроводного подключения переподключение идёт по Wi-Fi машины без шага настройки через Bluetooth. Пароль Wi-Fi машины хранится на этом телефоне. Один раз доверьтесь машине из уведомления. Машина, с которой это постоянно не удаётся, возвращается к Bluetooth. Android 11 и новее.</string>
     <string name="setup_toggle_resume_music_title">Возобновлять музыку</string>
     <string name="setup_toggle_resume_music_subtitle">Запускать последнее воспроизводимое музыкальное приложение при соединении с автомобилем</string>
     <string name="setup_toggle_calls_speaker_title">Звонки через динамик телефона</string>

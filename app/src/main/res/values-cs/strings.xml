@@ -59,6 +59,8 @@
     <string name="setup_choice_wireless_compat_builtin">Vestavěná</string>
     <string name="setup_choice_wireless_compat_adapter">Adaptér</string>
     <string name="setup_hint_wireless_compat">Vestavěné hlavní jednotky a dodatečné bezdrátové adaptéry (zapojené do USB auta) očekávají odpovědi telefonu v různém pořadí. Automaticky používá standardní pořadí, nebo pořadí adaptéru pro auto, které se s ním naposledy připojilo. Zvolte Adaptér, pokud se váš bezdrátový adaptér nepřipojí; Vestavěná vrátí standardní pořadí pro všechna auta.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Rychlejší bezdrátové opětovné připojení</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Pro auta, která to nabízejí: po prvním bezdrátovém připojení se znovu připojí přes Wi-Fi auta bez kroku nastavení přes Bluetooth. Ukládá heslo k Wi-Fi auta v tomto telefonu. Autu jednou důvěřujte z oznámení. Auto, u kterého to opakovaně selhává, se vrátí k Bluetooth. Android 11 a novější.</string>
     <string name="setup_toggle_resume_music_title">Obnovit hudbu</string>
     <string name="setup_toggle_resume_music_subtitle">Spustit poslední přehrávanou hudební aplikaci při připojení auta</string>
     <string name="setup_toggle_calls_speaker_title">Hovory přes reproduktor telefonu</string>
