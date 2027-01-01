@@ -567,6 +567,20 @@ only lists what the feature asked for — clock, outside temperature, phone batt
 to the chosen widgets, rather than inventing a "network" widget nobody asked to configure or
 folding wifi/signal into the "battery" pick where turning battery off would silently drop them too.
 
+## Rail buttons: the driver's end can be chosen, Apps/Home always stays
+
+The buttons at the driver's end of the rail or the taskbar are a list, the one in the corner first
+(`Settings.railButtons`, `RailEndButton`): the voice button, Apps/Home and one for the dashboard's
+layout picker, which only a held button or the car's Home key opened before. The default is the
+voice button and Apps/Home, as it was.
+
+- **Apps/Home can be moved but not left out**: it's the only way home on a car with touch alone.
+- The voice button left out comes back while it's the one that stops the assistant.
+- The layout button shows once there's a saved layout to pick, as the picker does.
+- A third button on a side rail takes its room from the rest as a shorter screen would
+  (`sideRailFit`). Like the rail's apps and widgets, this is the Taskbar look's only: the Dock and
+  Classic keep their own bars.
+
 ## Outside temperature: the car's sensor is always Celsius, shown with an explicit unit
 
 The fetched weather already carries the right symbol for the phone's locale (°F in the US...), but

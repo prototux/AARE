@@ -183,6 +183,8 @@ import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
 import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.DashboardCardsEditor
+import net.prototux.aare.ui.car.RailButtonsEditor
+import net.prototux.aare.ui.car.RailEndButton
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.RailWidgetsEditor
 import net.prototux.aare.ui.car.StyleChoices
@@ -1657,6 +1659,7 @@ private fun RailAppsSection(settings: Settings, l: LauncherLists, hidden: Set<St
     var compact by remember { mutableStateOf(settings.compactRail) }
     var spacing by remember { mutableStateOf(settings.railSpacing) }
     var chosen by remember { mutableStateOf(settings.railApps) }
+    var buttons by remember { mutableStateOf(RailEndButton.parse(settings.railButtons)) }
     fun setChosen(keys: List<String>) { chosen = keys; settings.railApps = keys }
     val chosenIndex = chosen.withIndex().associate { (i, k) -> k to i }
     val sorted = candidates.sortedWith(compareBy({ chosenIndex[it.first] ?: Int.MAX_VALUE }, { it.second.lowercase() }))
@@ -1679,6 +1682,9 @@ private fun RailAppsSection(settings: Settings, l: LauncherLists, hidden: Set<St
             TextButton(onClick = { setSpacing(null) }, enabled = spacing != null) { Text(stringResource(R.string.setup_rail_spacing_reset)) }
         }
         Spacer(Modifier.height(8.dp))
+        RailButtonsEditor(buttons, 48.dp) { buttons = it; settings.railButtons = it.map(RailEndButton::id) }
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.dash_menu_apps), style = MaterialTheme.typography.titleMedium)
         val drag = remember { RowDrag() }
         val shownChosen = sorted.map { it.first }.filter { it in chosenIndex }
         sorted.forEach { (key, label, icon) -> key(key) {
