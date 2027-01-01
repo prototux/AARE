@@ -555,12 +555,15 @@ class CarSession(
     /** Plays on what a recording paused, once no call or assistant answer runs on the phone. */
     private val resumeAfterRecording: Runnable = Runnable {
         if (closed || !pausedForRecording) return@Runnable
-        // An assistant's spoken answer or a call still going: music now would talk over it.
+        // An assistant's spoken answer or a call still going: music now would talk over it. The call
+        // state counts on its own too: a call an assistant just placed (or one ringing) can show
+        // there before the audio mode leaves normal, and music played then is lost under the call.
         val mode = context.getSystemService(android.media.AudioManager::class.java)?.mode
-        if (mode != null && mode != android.media.AudioManager.MODE_NORMAL) {
+        val callOn = Calls.state(context) != android.telephony.TelephonyManager.CALL_STATE_IDLE
+        if (callOn || (mode != null && mode != android.media.AudioManager.MODE_NORMAL)) {
             // A call (ringing, on the phone or an app's): the full-screen visualizer stays closed after it.
-            if (mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
-                mode == android.media.AudioManager.MODE_RINGTONE || Calls.state(context) != android.telephony.TelephonyManager.CALL_STATE_IDLE
+            if (callOn || mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
+                mode == android.media.AudioManager.MODE_RINGTONE
             ) runtime.voiceCancelled()
             main.postDelayed(resumeAfterRecording, CALL_CHECK_MS)
             return@Runnable
@@ -626,6 +629,8 @@ class CarSession(
             // The car took the audio (radio, a call...): pause the phone's media like Android Auto
             // does, and play again when a transient loss ends.
             notification.unsolicited && (state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS || state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT) -> main.post {
+                // The car took the sound itself (its own prompt after the call...): it's left to the car.
+                afterCall.cancel()
                 val playing = media.playback.value?.playWanted == true
                 pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
@@ -641,6 +646,8 @@ class CarSession(
             // voice: the car often hands the sound back by answering the prompt's own requests, and
             // the music would stay paused for the rest of the drive.
             state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN || state == AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY -> main.post {
+                // The car handed the sound back: no ask after the call (a later loss is a new pause).
+                afterCall.cancel()
                 if (pausedByCar || pausedForCall) {
                     val resume = pausedForCall || resumesAfterCarPause(notification.unsolicited, pausedForGuidance)
                     pausedByCar = false
@@ -672,12 +679,18 @@ class CarSession(
      */
     // Lazy: the listener type is Android 12+, and it is only used there.
     private val modeChanged by lazy { AudioManager.OnModeChangedListener { mode ->
+        afterCall.cancel()
         // Only what the car's loss paused: music merely playing on may have lost the car to its radio.
         if (closed || mode != AudioManager.MODE_NORMAL || audioFocus.mediaFocus || !(pausedForCall || pausedByCar)) return@OnModeChangedListener
         // The call may have begun just after the car's loss: what it paused plays on with the answer.
         pausedForCall = pausedForCall || pausedByCar
-        audioFocus.askAgainAfterCall()
+        afterCall.callEnded(vehicleOverride?.askAfterCallDelayMs ?: 0)
     } }
+
+    private val afterCall = AfterCallAsk({ r, ms -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) }) {
+        // modeChanged made it pausedForCall: anything else paused the music after the call.
+        if (!closed && !audioFocus.mediaFocus && pausedForCall) audioFocus.askAgainAfterCall()
+    }
 
     override fun onClosed(session: AapSession, reason: String, error: Throwable?) {
         closeError = error
@@ -1672,9 +1685,12 @@ class CarSession(
      * gets the copy (the copy is taken before the volume). Main thread.
      */
     private fun updatePhoneMute() {
-        val copying = !closed && audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null &&
-            audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
-        phoneMute.set(copying && settings.mutePhoneWhileCapturing)
+        val media = audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null
+        val copying = !closed && media && audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
+        // A video's sound taking the channel over from the capture: the phone stays muted. The music
+        // the video pauses fades out meanwhile, and would be heard from the phone for a moment.
+        val videoAfterCopy = !closed && media && playerHasMedia && phoneMute.on
+        phoneMute.set((copying || videoAfterCopy) && settings.mutePhoneWhileCapturing)
     }
 
     /** The car's media channel, once set up (main thread). */
@@ -1709,6 +1725,10 @@ class CarSession(
                         DiagLog.add("car video: ${if (CarPlayerAudio.active) "not playing" else "closed"}, the capture has the media channel")
                         startAudio(ch)
                     }
+                    // Unmuted unless the capture came back: it may not (car audio off, no consent),
+                    // and the phone would stay muted with nothing in the car. After startAudio, so a
+                    // capture back at once keeps the phone muted without a moment's unmute.
+                    updatePhoneMute()
                 }
             }
         }
@@ -1717,7 +1737,7 @@ class CarSession(
     private fun startPlayerAudio(channel: AudioChannel) {
         val cfg = channel.config ?: return
         audioOuts.remove(channel.streamType)?.stop()
-        // The capture's stream is gone: nothing to mute the phone for.
+        // The capture's stream is gone; the phone stays muted if it was (updatePhoneMute).
         audioMethods.remove(channel.streamType)
         playerHasMedia = true
         DiagLog.add("car video: the player's sound goes to the car's media channel (${cfg.samplingRate} Hz x ${cfg.numberOfChannels})")
@@ -1728,6 +1748,7 @@ class CarSession(
             main.post {
                 if (audioOuts.remove(channel.streamType, out)) {
                     playerHasMedia = false
+                    updatePhoneMute()
                     DiagLog.add("car video: the player's sound stream stopped")
                 }
             }
@@ -1969,7 +1990,7 @@ class CarSession(
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
         // A capture waiting for its restart still counts as feeding it.
         val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
+        val paused = pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)
@@ -1982,7 +2003,8 @@ class CarSession(
         pendingRestarts.values.forEach { main.removeCallbacks(it.task) }; pendingRestarts.clear()
         audioOuts.values.forEach { it.stop() }; audioOuts.clear()
         readyAudio.clear(); audioMethods.clear()
-        phoneMute.set(false)
+        // Muted until the pause's fade-out is over: that fade would otherwise play from the phone.
+        phoneMute.set(false, restoreAfterMs = if (paused) PAUSE_FADE_MS else 0L)
         playerHasMedia = false
         if (CarPlayerAudio.listener === playerAudioListener) { CarPlayerAudio.listener = null; CarPlayerAudio.mediaFormat = null }
         mediaChannel = null
@@ -2001,6 +2023,7 @@ class CarSession(
         settings.unregisterListener(phoneAppsMicSetting)
         phoneAppsMic?.stop(); phoneAppsMic = null
         // Throws when never added: a session that closed before it got that far, or with the setting off.
+        afterCall.cancel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { context.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(modeChanged) }
         micRouter.shutdown()
         // The captures closed with the session (above): the loop back's volume is as it was,
@@ -2068,6 +2091,8 @@ class CarSession(
         private const val CALL_CHECK_MS = 1_000L
         /** How long the phone's apps must stop recording before the music plays again: Claude's voice input reopens the mic within ~4 s. */
         private const val RECORDING_DONE_HOLD_MS = 5_000L
+        /** How long a player's pause takes to fade out, kept silent on the phone when a session ends (see teardown). */
+        private const val PAUSE_FADE_MS = 1_000L
         /** Encoder restarts allowed in [RESTART_WINDOW_MS], for this display and the cluster's. */
         internal const val MAX_RESTARTS = 3
         internal const val RESTART_WINDOW_MS = 10_000L

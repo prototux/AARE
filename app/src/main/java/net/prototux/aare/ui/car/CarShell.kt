@@ -204,14 +204,29 @@ internal fun ContentArea(
     val focusEntry = remember { FocusRequester() }
     var contentFocused by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current.inputMode
-    LaunchedEffect(state.screen) { runCatching { focusEntry.requestFocus() } }
+    // The old screen fades out for a moment and can catch this first request, or the new one isn't
+    // there yet: the focus then stays where it was (the rail, after opening an app from it) and the
+    // next knob turn moves there. On a knob car, ask again until the new screen holds it.
+    // Only until it lands once, and not from a picker, a capture or a floating pane (a call, a
+    // banner, an assistant bar) that took the knob meanwhile.
+    LaunchedEffect(state.screen) {
+        runCatching { focusEntry.requestFocus() }
+        repeat(SCREEN_FOCUS_TRIES) {
+            delay(SCREEN_FOCUS_RETRY_MS)
+            if (contentFocused) return@LaunchedEffect
+            val elsewhere = state.layoutPickerOpen || CarKnobCapture.handler != null || RotaryAreas.focused()?.floating == true
+            if (CarFocusVisibility.rotary && !elsewhere) runCatching { focusEntry.requestFocus() }
+        }
+    }
     LaunchedEffect(inputMode) { if (!contentFocused) runCatching { focusEntry.requestFocus() } }
     // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
     // or a banner: some area holds it then), put it back. Not while the layout picker is open: it
-    // sits over the screen outside any area and keeps the knob to itself.
-    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen) {
+    // sits over the screen outside any area and keeps the knob to itself. An assistant bar closing
+    // with the knob on it leaves the focus nowhere too: checked again then.
+    val assistantShown = state.assistantAppId != null || state.assistantStandalonePkg != null || state.phoneAssistant != null
+    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen, assistantShown) {
         if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen) return@LaunchedEffect
         delay(FOCUS_LOST_GRACE_MS)
         if (RotaryAreas.focused() == null) {
@@ -1196,6 +1211,9 @@ private const val NOTICE_KNOB_MS = 15_000L
 
 /** How long focus may be nowhere (an app swapping its items) before it's put back into the content. */
 private const val FOCUS_LOST_GRACE_MS = 150L
+/** After a screen change, how often and how many times the content asks again for the focus. */
+private const val SCREEN_FOCUS_RETRY_MS = 250L
+private const val SCREEN_FOCUS_TRIES = 6
 
 @Composable
 internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Modifier) {
