@@ -30,7 +30,7 @@ object CaptureFolder {
         val resolver = context.contentResolver
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         if (tree != null) runCatching { resolver.takePersistableUriPermission(tree, flags) }.onFailure {
-            DiagLog.add("car capture: can't keep access to the chosen folder (${it.javaClass.simpleName}: ${it.message})")
+            DiagLog.add("car capture: can't keep access to the chosen folder (${it.javaClass.simpleName})")
             return false
         }
         // Let go of the old folder, so AARE doesn't hold on to folders it no longer uses.
@@ -45,7 +45,8 @@ object CaptureFolder {
 
     /**
      * Moves [file] to the picked folder, if there is one; call off the main thread. Returns where
-     * it is now, for the log and the message: "<folder>/<name>", or the name in AARE's folder.
+     * it is now, for the message on screen: "<folder>/<name>", or the name in AARE's folder. Not for
+     * the connection log, nor are the errors' own texts, which name the folder: people post that log.
      */
     fun deliver(context: Context, file: File, mime: String): String {
         val tree = chosen(context) ?: return file.name
@@ -63,7 +64,7 @@ object CaptureFolder {
             file.delete()
             deliveredLabel(label(tree), file.name)
         }.getOrElse {
-            DiagLog.add("car capture: couldn't save ${file.name} to the chosen folder (${it.javaClass.simpleName}: ${it.message}); it's in AARE's folder")
+            DiagLog.add("car capture: couldn't save ${file.name} to the chosen folder (${it.javaClass.simpleName}); it's in AARE's folder")
             file.name
         }
     }

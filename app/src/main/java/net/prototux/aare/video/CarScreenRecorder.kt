@@ -164,7 +164,8 @@ internal class CarScreenRecorder(context: Context) {
         val out = file ?: return
         file = null // delivered below: nothing may delete it any more
         val sizeKb = out.length() / 1024
-        DiagLog.add("car screen recording saved: ${CaptureFolder.deliver(app, out, "video/mp4")} ($sizeKb KB)")
+        CaptureFolder.deliver(app, out, "video/mp4")
+        DiagLog.add("car screen recording saved: ${out.name} ($sizeKb KB)")
     }
 
     private fun fail(why: String) {

@@ -81,11 +81,10 @@ object CarScreenshot {
                 } finally {
                     bitmap.recycle()
                 }
-                CaptureFolder.deliver(app, file, "image/png")
+                CaptureFolder.deliver(app, file, "image/png").also { DiagLog.add("car screenshot saved: ${file.name}") }
             }
             busy.set(false)
-            result.onSuccess { DiagLog.add("car screenshot saved: $it") }
-                .onFailure { DiagLog.add("car screenshot failed (${it.javaClass.simpleName}: ${it.message})") }
+            result.onFailure { DiagLog.add("car screenshot failed (${it.javaClass.simpleName}: ${it.message})") }
             Handler(Looper.getMainLooper()).post {
                 Toast.makeText(app, result.fold({ app.getString(R.string.capture_screenshot_saved, it) },
                     { app.getString(R.string.capture_screenshot_failed) }), Toast.LENGTH_SHORT).show()
