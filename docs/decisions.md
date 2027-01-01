@@ -2761,3 +2761,13 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 - A pairing that the car no longer knows is told apart from one that failed (`Step.Failed.forget`): only then is it made anew.
 - Bouncy Castle's tables for post-quantum encryption are large and not needed: the app leaves them out when it starts using
   this module.
+
+### Screen, sound and the picture
+
+- **The car always gets the screen or the sound when it asks** (`session/Ownership.kt`): it may be the reversing camera. It
+  comes back when the last loan ended, and a car may end one under another name than it began with.
+- The phone says who has what after every change, and once before the first picture: some cars refuse the picture otherwise.
+- **The picture's configuration goes ahead of every whole picture**, not only the first: cars forget it while they show
+  something else, and it costs a few bytes.
+- Encrypted pictures are counted on both sides, so a frame can only be dropped before it is encrypted (`video/VideoMessages.kt`).
+- A screen's and a control's id go back as the car wrote them: a number for some cars, a text for others.
