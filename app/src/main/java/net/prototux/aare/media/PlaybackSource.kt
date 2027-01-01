@@ -1,6 +1,7 @@
 package net.prototux.aare.media
 
 import android.app.PendingIntent
+import android.graphics.Bitmap
 import android.net.Uri
 import kotlinx.coroutines.flow.StateFlow
 
@@ -49,7 +50,35 @@ internal class CustomAction(val id: String, val label: String, val icon: IconRef
 /** Where an icon comes from: a drawable of [packageName] (ours when null), or a URI that [packageName] supplied. */
 internal data class IconRef(val packageName: String?, val resId: Int, val uri: Uri? = null)
 
-internal data class QueueEntry(val id: Long, val title: String, val subtitle: String, val current: Boolean)
+internal data class QueueEntry(
+    val id: Long,
+    val title: String,
+    val subtitle: String,
+    val current: Boolean,
+    val art: Bitmap? = null,
+    val artUri: Uri? = null,
+    val artData: ByteArray? = null,
+    val owner: String? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is QueueEntry) return false
+        return id == other.id && title == other.title && subtitle == other.subtitle && current == other.current &&
+            art == other.art && artUri == other.artUri && artData.contentEquals(other.artData) && owner == other.owner
+    }
+
+    override fun hashCode(): Int {
+        var r = id.hashCode()
+        r = 31 * r + title.hashCode()
+        r = 31 * r + subtitle.hashCode()
+        r = 31 * r + current.hashCode()
+        r = 31 * r + (art?.hashCode() ?: 0)
+        r = 31 * r + (artUri?.hashCode() ?: 0)
+        r = 31 * r + (artData?.contentHashCode() ?: 0)
+        r = 31 * r + (owner?.hashCode() ?: 0)
+        return r
+    }
+}
 
 /** An error to show in a card, with the app's optional fix-it action (e.g. "Sign in"). */
 internal data class MediaError(val message: String, val actionLabel: String? = null, val action: PendingIntent? = null)

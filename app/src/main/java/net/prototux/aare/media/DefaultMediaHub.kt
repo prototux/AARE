@@ -1,6 +1,8 @@
 package net.prototux.aare.media
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -87,7 +89,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             val q = pick?.second?.queue.orEmpty()
             if (q != _queue.value) {
                 _queue.value = q
-                _publicQueue.value = q.map { MediaQueueItem(it.id, it.title, it.subtitle, it.current) }
+                _publicQueue.value = q.map { MediaQueueItem(it.id, it.title, it.subtitle, it.current, it.art, it.artUri, it.artData, it.owner) }
             }
         }
     }
@@ -134,6 +136,12 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         val entry = _queue.value.firstOrNull { it.id == id } ?: return
         _current.value?.skipTo(entry)
     }
+
+    override fun cachedArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? =
+        art.cached(ArtLoader.artKey(uri, data, owner, maxPx))
+
+    override suspend fun loadArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? =
+        art.art(uri, data, owner, maxPx)
 
     @Composable
     override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
