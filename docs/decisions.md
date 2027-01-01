@@ -2168,6 +2168,9 @@ leave its map at the old size, and restarting one that didn't need it only costs
 It reads the version the app catalog saw (it is asked at every surface), the map header rule a
 fresh one, once per connection: with an upper bound, an app updated past it is still restarted
 until the catalog is built again.
+An app is restarted for its map's size at most until its process has had 40 sessions (`AppSessionCount`). Each session
+leaves a display open in the app, the library never closes it, and Android refuses an app its 51st: OsmAnd then crashed in
+the middle of a drive. Past 40 the map keeps its size, until the app's process is a new one.
 A session restarted for a quirk writes one line to the diagnostics log, with the package and the
 quirk's name, so a report shows which workaround ran.
 
