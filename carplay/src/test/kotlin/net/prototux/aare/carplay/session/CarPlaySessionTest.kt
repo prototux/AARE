@@ -23,13 +23,13 @@ class CarPlaySessionTest {
     /** A phone and a car with two cables between them, and a clock that only moves when told. */
     private inner class Drive(
         val car: SessionCar = SessionCar(), known: PairedCar? = null, expectedKey: ByteArray? = null, habits: SessionHabits = SessionHabits(),
-    ) : SessionListener {
+    ) : SessionOpener, SessionListener {
         val heard = ArrayList<String>()
         var paired: PairedCar? = null
         var end: SessionEnd? = null
         var now = 0L
         val session = CarPlaySession(PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), identity, known, expectedKey, listOf("viewAreas"), 4000, habits,
-            this, car::hearsControl, car::hearsEvents)
+            this, this, car::hearsControl, car::hearsEvents)
 
         init { session.open(now); talk() }
 
@@ -51,14 +51,15 @@ class CarPlaySessionTest {
         fun heardSince(what: () -> Unit): List<String> { val before = heard.size; what(); return heard.drop(before) }
 
         override fun onPaired(car: PairedCar) { paired = car; heard += "paired" }
-        override fun onSession(eventPort: Int, keepAlivePort: Int?) { heard += "session $eventPort $keepAlivePort"; session.eventsOpen(now) }
+        override fun openEvents(eventPort: Int, keepAlivePort: Int?) { heard += "session $eventPort $keepAlivePort"; session.eventsOpen(now) }
         override fun onCar(car: CarInfo, controls: List<InputDevice>) { heard += "car ${car.screen!!.width} ${controls.size}" }
-        override fun onScreen(display: CarDisplay, port: Int, messages: VideoMessages) { heard += "screen $port"; session.screenOpen(now) }
+        override fun openScreen(display: CarDisplay, port: Int, messages: VideoMessages) { heard += "screen $port"; session.screenOpen(now) }
         override fun onRunning() { heard += "running" }
         override fun onScreenOwner(phone: Boolean) { heard += if (phone) "screen: phone" else "screen: car" }
         override fun onSoundOwner(phone: Boolean) { heard += if (phone) "sound: phone" else "sound: car" }
         override fun onKeyFrameNeeded(cluster: Boolean) { heard += if (cluster) "key frame, cluster" else "key frame" }
-        override fun onSound(stream: SoundStream) { heard += "sound ${stream.use} ${stream.format.sampleRate} ${stream.ports.data}" }
+        override fun openSound(stream: SoundStream) { heard += "sound ${stream.use} ${stream.format.sampleRate} ${stream.ports.data}" }
+        override fun closeSound(use: SoundUse) { heard += "silence $use" }
         override fun onNoSound(use: SoundUse, why: String) { heard += "no sound $use" }
         override fun onInput(event: InputEvent) { heard += "input ${event.javaClass.simpleName}" }
         override fun onVoiceButton() { heard += "voice" }
@@ -145,7 +146,7 @@ class CarPlaySessionTest {
     fun aCarThatWantsToBeginOnce() {
         val drive = Drive(habits = SessionHabits(beginsOnce = true, controlsAreOn = true))
         assertEquals(listOf("SETUP /", "SETUP /", "RECORD /"), drive.car.asked.takeLast(3))
-        assertEquals(listOf("screen 7110", "sound MUSIC 48000 7100", "running"), drive.heard.takeLast(3))
+        assertEquals(listOf("screen 7110", "running", "sound MUSIC 48000 7100"), drive.heard.takeLast(3))
         // Without sound it begins all the same.
         assertEquals(listOf("no sound MUSIC", "running"), Drive(SessionCar().apply { info = info - "audioFormats" }, habits = SessionHabits(beginsOnce = true)).heard.takeLast(2))
     }
@@ -220,7 +221,7 @@ class CarPlaySessionTest {
         assertEquals(listOf("sound MUSIC 48000 7100"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
         assertEquals(listOf("SETUP /", "RECORD /"), drive.car.asked.takeLast(2))
         assertEquals(listOf("no sound PROMPT"), drive.heardSince { drive.session.openSound(SoundUse.PROMPT, drive.now); drive.talk() })
-        drive.session.closeSound(SoundUse.MUSIC, drive.now); drive.talk()
+        assertEquals(listOf("silence MUSIC"), drive.heardSince { drive.session.closeSound(SoundUse.MUSIC, drive.now); drive.session.closeSound(SoundUse.MUSIC, drive.now); drive.talk() })
         assertEquals("TEARDOWN /", drive.car.asked.last())
         drive.car.refuses["SETUP /"] = 400
         assertEquals(listOf("no sound MUSIC"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })

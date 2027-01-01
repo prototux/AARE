@@ -2792,3 +2792,12 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 - A touch more than a second after the car took the screen means the phone has it again: some cars give it back without a word.
 - An unanswered question ends the session, except on the connection where the car does the asking: not every car answers there.
 - What one kind of car wants differently is a `SessionHabits` value, and the defaults fit most.
+
+### Its connections
+
+- `net/CarPlayConnection.kt` runs a session over real sockets. They all come from `CarNetwork`, which the app binds to the car's
+  Wi-Fi: on the phone's default network they would go out to the internet.
+- **The picture is dropped early rather than sent late** (`ScreenSender`): at most four frames wait, then all of them go and the
+  encoder is asked for a whole picture.
+- **Sound leaves at the speed it's played, and never catches up** (`SoundSender`): a packet every few milliseconds, silence when there
+  is nothing to play. After the phone was held up it goes on from there, as a burst would stay in the car as a delay.

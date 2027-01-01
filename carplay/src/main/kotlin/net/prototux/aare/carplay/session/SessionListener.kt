@@ -26,15 +26,22 @@ internal class SessionEnd(
     val waitSeconds: Int = 0,
 )
 
+/** What a [CarPlaySession] needs opened. It mustn't be held up, so connect on another thread. */
+internal interface SessionOpener {
+    /** Connect to the car's [eventPort], then call [CarPlaySession.eventsOpen]. To [keepAlivePort] a few bytes must go every 5 s (UDP). */
+    fun openEvents(eventPort: Int, keepAlivePort: Int?)
+    /** Connect to [port] for the picture, then call [CarPlaySession.screenOpen]. Nothing is drawn before [SessionListener.onRunning]. */
+    fun openScreen(display: CarDisplay, port: Int, messages: VideoMessages)
+    /** [CarPlaySession.openSound] worked: the car takes packets from now on. */
+    fun openSound(stream: SoundStream)
+    fun closeSound(use: SoundUse)
+}
+
 /** What happens in a [CarPlaySession]. It mustn't be held up. */
 internal interface SessionListener {
     /** The car is a new one, or had forgotten the phone: keep it in place of what was known. */
     fun onPaired(car: PairedCar)
-    /** Connect to the car's [eventPort], then call [CarPlaySession.eventsOpen]. To [keepAlivePort] a few bytes must go every 5 s (UDP). */
-    fun onSession(eventPort: Int, keepAlivePort: Int?)
     fun onCar(car: CarInfo, controls: List<InputDevice>)
-    /** Connect to [port] for the picture, then call [CarPlaySession.screenOpen]. Nothing is drawn before [onRunning]. */
-    fun onScreen(display: CarDisplay, port: Int, messages: VideoMessages)
     fun onRunning()
 
     /** The phone's picture is shown, or the car's own screen. Keep the connection for it alive either way. */
@@ -43,9 +50,7 @@ internal interface SessionListener {
     fun onSoundOwner(phone: Boolean)
     /** The next picture must be a whole one, with its configuration ahead. */
     fun onKeyFrameNeeded(cluster: Boolean)
-    /** [CarPlaySession.openSound] worked. */
-    fun onSound(stream: SoundStream)
-    /** ...or not: the car has no format for it, or refused. */
+    /** [CarPlaySession.openSound] didn't work: the car has no format for it, or refused. */
     fun onNoSound(use: SoundUse, why: String)
 
     fun onInput(event: InputEvent)
