@@ -45,7 +45,9 @@ enum class DashCard(override val id: String) : DashItem {
     /** The music visualizer on its own, while music plays. */
     VISUALIZER("visualizer"),
     /** This month's calendar page, today marked. */
-    MONTH("month");
+    MONTH("month"),
+    /** A video docked from the floating player. */
+    VIDEO("video");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */

@@ -1,0 +1,53 @@
+package net.prototux.aare.ui.car
+
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MediaIslandTest {
+
+    @Test
+    fun islandShowsOnlyWhenParkedWithRoom() {
+        val touch = 76.dp
+        // Wide card, parked, track loaded: island enabled, with or without the visualizer behind it.
+        assertTrue(
+            mediaCardUsesIsland(
+                driving = false,
+                compact = false,
+                narrow = false,
+                hasNowPlaying = true,
+                skipsFit = true,
+                contentWidth = 320.dp,
+                touch = touch,
+            ),
+        )
+        // Driving: never hides buttons behind an island (pause stays one tap).
+        assertFalse(
+            mediaCardUsesIsland(
+                driving = true,
+                compact = false,
+                narrow = false,
+                hasNowPlaying = true,
+                skipsFit = true,
+                contentWidth = 320.dp,
+                touch = touch,
+            ),
+        )
+        // Compact or narrow card or no track: keeps fixed buttons.
+        assertFalse(mediaCardUsesIsland(false, compact = true, false, true, true, 320.dp, touch))
+        assertFalse(mediaCardUsesIsland(false, false, narrow = true, true, true, 320.dp, touch))
+        assertFalse(mediaCardUsesIsland(false, false, false, hasNowPlaying = false, true, 320.dp, touch))
+        assertFalse(mediaCardUsesIsland(false, false, false, true, skipsFit = false, 320.dp, touch))
+        // Width fits 3 bare buttons (228 dp) but not the island's pill padding (276 dp): keeps fixed buttons.
+        assertFalse(mediaCardUsesIsland(false, false, false, true, true, 240.dp, touch))
+        assertTrue(mediaCardUsesIsland(false, false, false, true, true, 276.dp, touch))
+    }
+
+    @Test
+    fun islandStaysUpWhilePaused() {
+        assertTrue(cardIslandUp(awake = false, playing = false))
+        assertTrue(cardIslandUp(awake = true, playing = true))
+        assertFalse(cardIslandUp(awake = false, playing = true))
+    }
+}
