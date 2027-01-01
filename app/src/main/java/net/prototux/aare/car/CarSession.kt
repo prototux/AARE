@@ -248,13 +248,19 @@ class CarSession(
      */
     fun pauseMediaBeforeRelease() {
         mediaReleasing = true
-        // Like the teardown: a capture waiting for its restart still counts as feeding the car.
-        val restarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts)
+        pausedBeforeRelease = pauseWhatFeedsTheCar()
     }
 
     /** Set by [pauseMediaBeforeRelease]: the car gets no more playback status (main thread). */
     private var mediaReleasing = false
+    /** [pauseMediaBeforeRelease] paused the music: the teardown still has its fade-out to wait for (main thread). */
+    private var pausedBeforeRelease = false
+
+    /** Pauses the music if the car plays it; whether it did. A capture waiting for its restart still counts as feeding the car. */
+    private fun pauseWhatFeedsTheCar(): Boolean {
+        val restarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
+        return pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts)
+    }
 
     /** Ends this wireless session because the user turned wireless off. */
     fun stopWirelessDisabled() = aap.stopWirelessDisabled()
@@ -1988,9 +1994,7 @@ class CarSession(
         settings.unregisterListener(captureSettings)
         privilegedWatch?.close(); privilegedWatch = null
         // Session ending while music fed the car: pause it, so it doesn't jump to the phone speaker.
-        // A capture waiting for its restart still counts as feeding it.
-        val mediaRestarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        val paused = pauseIfFeedingCar(media, feedingCar = audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || mediaRestarts)
+        val paused = pauseWhatFeedsTheCar() || pausedBeforeRelease
         audioFocus.close()
         main.removeCallbacks(videoFocusCheck)
         main.removeCallbacks(startFocusCheck)
