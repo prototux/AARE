@@ -1,13 +1,19 @@
 package net.prototux.aare.media
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.media.browse.MediaBrowser as FwBrowser
 import android.media.session.MediaController as FwController
 import android.os.Bundle
+import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.service.media.MediaBrowserService
 import android.util.Log
+import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -48,6 +54,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 
 /**
@@ -136,8 +143,13 @@ internal class MediaConnection(
         }
     }
 
+    /** The app turned our browser away: there is nothing to browse, but [play] can still start its player. */
+    var refused = false
+        private set
+
     private suspend fun doConnect() {
         _status.value = Status.Connecting
+        refused = false
         val future = try {
             val token = SessionToken(context, app.service)
             library = token.type == SessionToken.TYPE_LIBRARY_SERVICE
@@ -164,6 +176,7 @@ internal class MediaConnection(
             // SecurityException: the app rejected us (caller validation); not worth retrying alone
             Log.w(TAG, "connect ${app.packageName} failed: $e")
             MediaController.releaseFuture(future)
+            refused = e is SecurityException
             fail(context.getString(if (e is SecurityException) R.string.media_error_refused else R.string.media_error_connect, app.label))
             return
         }
@@ -176,6 +189,46 @@ internal class MediaConnection(
         watched.forEach { subscribe(b, it) }
         updateState()
         loadRoot(b)
+    }
+
+    /**
+     * The app has no player to control: a press of play, for it alone, as a headset sends. It starts
+     * and goes on with what it last played. Its media service is held meanwhile: Android refuses a
+     * background app starting to play, unless one that may do so itself (this one, projecting) is
+     * bound to it. A stopped app takes a second or two to get there: [wanted] is asked again then.
+     */
+    private fun startPlayer(wanted: () -> Boolean) {
+        val press = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName)
+        val receiver = context.packageManager.queryBroadcastReceivers(press, 0).firstOrNull()?.activityInfo
+        if (receiver == null) {
+            DiagLog.add("music: $packageName has no player running, and takes no play button")
+            return
+        }
+        press.component = ComponentName(receiver.packageName, receiver.name)
+        var pressed = false
+        fun send() {
+            if (pressed) return
+            pressed = true
+            if (!wanted()) return
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                context.sendBroadcast(Intent(press).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY)))
+            }
+        }
+        val hold = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) = send()
+            override fun onNullBinding(name: ComponentName?) = send()
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        val service = Intent(MediaBrowserService.SERVICE_INTERFACE).setComponent(app.service)
+        val held = runCatching { context.bindService(service, hold, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
+        if (!held) send()
+        scope.launch {
+            try {
+                delay(START_HOLD_MS)
+            } finally {
+                runCatching { context.unbindService(hold) }
+            }
+        }
     }
 
     private suspend fun loadRoot(b: MediaBrowser) {
@@ -375,9 +428,24 @@ internal class MediaConnection(
 
     // ------------------------------------------------------------- transport (PlaybackSource)
 
-    override fun playPause() {
-        val b = browser ?: return connect()
-        if (Util.shouldShowPlayButton(b)) Util.handlePlayButtonAction(b) else pause()
+    override fun playPause(): Boolean {
+        val b = browser ?: run { connect(); return false }
+        val play = Util.shouldShowPlayButton(b)
+        if (play) Util.handlePlayButtonAction(b) else pause()
+        return play
+    }
+
+    override fun play() {
+        browser?.let { if (Util.shouldShowPlayButton(it)) Util.handlePlayButtonAction(it) }
+    }
+
+    /**
+     * Asks it to play, and never pauses it: nothing for one that plays already. One that has to be
+     * started first isn't asked once the music is no longer [wanted].
+     */
+    fun play(wanted: () -> Boolean) {
+        val b = browser ?: return if (refused) startPlayer(wanted) else Unit
+        if (Util.shouldShowPlayButton(b)) Util.handlePlayButtonAction(b)
     }
 
     override fun pause() {
@@ -597,6 +665,9 @@ internal class MediaConnection(
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val SEARCH_NOTIFY_TIMEOUT_MS = 3_000L
         private const val NOTICE_MS = 10_000L
+
+        /** How long the app is held for its player to start (see [startPlayer]). */
+        private const val START_HOLD_MS = 10_000L
         private const val MAX_RECONNECTS = 5
         private const val MAX_ACTIONS = 4
         private const val MAX_QUEUE = 200

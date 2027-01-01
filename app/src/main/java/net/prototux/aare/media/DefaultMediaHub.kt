@@ -2,6 +2,7 @@ package net.prototux.aare.media
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.net.Uri
 import net.prototux.aare.DiagLog
 import androidx.compose.runtime.Composable
@@ -145,6 +146,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun select(app: MediaApp) {
+        press.cancel()
         val c = _connection.value
         if (c != null && c.app.service == app.service) {
             c.connect()
@@ -167,7 +169,47 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     private fun target(): PlaybackSource? = _current.value ?: _connection.value
 
     override fun playPause() {
-        target()?.playPause()
+        // The press is on its way: a second play now could be taken for a pause.
+        if (!start.onItsWay) target()?.playPause()
+    }
+
+    override var startWith: () -> MediaApp? = { null }
+    private val start = PlayerStart(this.scope, _playback)
+
+    private fun startPlayer() {
+        val app = startWith() ?: _connection.value?.app
+        if (app == null) {
+            DiagLog.add("music: play was pressed, but nothing is loaded and no media app is chosen")
+            return
+        }
+        val mayPlay = { _connection.value?.app?.service == app.service && !inCall() }
+        start.start(app.packageName,
+            // One that turns our browser away still takes a press of play.
+            connect = { select(app); awaitConnection(CONNECT_MS) || _connection.value?.refused == true },
+            mayPlay = mayPlay,
+            play = { _connection.value?.play(wanted = { start.onItsWay && mayPlay() }) })
+    }
+
+    private val press = PlayPress(this.scope, mayAsk = {
+        !inCall() && (tracker.sources.value + listOfNotNull(_connection.value)).none { it.state.value.info?.playWanted == true }
+    })
+
+    /** A call on the phone or in an app: a player can start under it. */
+    private fun inCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
+
+    override fun playPausePressed() {
+        _current.value?.let(::pressed) ?: startPlayer()
+    }
+
+    /** The driver pressed [source]'s play or pause button. */
+    internal fun pressed(source: PlaybackSource) {
+        press.cancel()
+        if (source.playPause()) press.pressed(source.packageName, source.state, source::play)
+    }
+
+    override fun forgetPress() {
+        press.cancel()
+        start.cancel()
     }
 
     override fun next() {
@@ -179,6 +221,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun pause() {
+        forgetPress()
         target()?.pause()
     }
 
@@ -237,6 +280,11 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         _current.value = null
         _playback.value = null
         scope.cancel()
+    }
+
+    private companion object {
+        /** For an app that isn't running to start and answer. */
+        const val CONNECT_MS = 10_000L
     }
 }
 

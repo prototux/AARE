@@ -101,6 +101,23 @@ interface MediaHub {
     suspend fun awaitConnection(timeoutMs: Long): Boolean = false
 
     fun playPause()
+
+    /**
+     * [playPause], by the driver's own press rather than AARE's, followed up until the music plays: a player that takes
+     * it and stays paused is asked once more ([PlayPress]), and with nothing loaded an app is started ([PlayerStart]).
+     */
+    fun playPausePressed() = playPause()
+
+    /**
+     * The sound is wanted for something else, or the drive is over: a [playPausePressed] the player has not
+     * answered yet is no longer followed up. [pause] does this too; for where nothing plays that could be paused.
+     */
+    fun forgetPress() {}
+
+    /** The app that [playPausePressed] starts when nothing is loaded: the one the host's media card names. */
+    var startWith: () -> MediaApp?
+        get() = { null }
+        set(_) {}
     fun next()
     fun previous()
     fun pause()

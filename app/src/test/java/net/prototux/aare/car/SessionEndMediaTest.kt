@@ -22,6 +22,8 @@ class SessionEndMediaTest {
         override fun next() {}
         override fun previous() {}
         override fun pause() { pauses++ }
+        var forgotten = 0
+        override fun forgetPress() { forgotten++ }
         @Composable
         override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) {}
         override fun release() {}
@@ -62,6 +64,14 @@ class SessionEndMediaTest {
         assertEquals(1, media.pauses)
         pauseIfFeedingCar(media, feedingCar = false, mayPlayOn = true)
         assertEquals(1, media.pauses)
+    }
+
+    /** Pressed right before the car went: the music would start on the phone's speaker. */
+    @Test
+    fun aPressStillWaitingEndsWithTheDrive() {
+        val media = FakeMediaHub(info(playing = false))
+        pauseIfFeedingCar(media, feedingCar = false)
+        assertEquals(1, media.forgotten)
     }
 
     @Test

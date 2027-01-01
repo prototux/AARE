@@ -2415,6 +2415,19 @@ for the knob's focus to land on, so a car driven by a knob could not use them. O
 - Not driven in a car yet: built against the head unit's input reports, not tried on a car whose
   knob tilts.
 
+## Play with no player running
+
+Play, on the card or the wheel, went to the player that is loaded, or else to the one whose page was opened. At the start of a drive there is neither: Android had ended YouTube Music's
+process an hour before, and the press did nothing until the app was opened. Now it starts the app the card names (`PlayerStart`), which takes one or two seconds. AARE's
+connection to the app's media service is what lets it play from the background. An app that turns AARE's media browser away, as YouTube Music does, has no such connection: it gets a
+press of play for it alone, as a headset sends, and AARE holds its media service for ten seconds around it (`MediaConnection.startPlayer`).
+
+Only the driver's own press does that (the car's keys, the card, the voice tool's "play": `MediaHub.playPausePressed`), never what AARE plays again by itself after a call, a prompt or a
+recording. The app can take up to ten seconds to answer, so it is asked again then whether the music is still wanted: not once the driver paused, the car took the sound, a microphone
+opened, another app plays or was picked, a call is on, or the drive ended (`MediaHub.forgetPress`).
+
+The car's own play key (`KEYCODE_MEDIA_PLAY`) starts no app with nothing loaded, as before: some cars send it by themselves.
+
 ## Media: one app plays at a time; talking apps and the car's mic pause it only if chosen
 
 Three rules for what the phone plays while connected (`othersToPause` and `talkOver` in
@@ -2437,6 +2450,16 @@ Three rules for what the phone plays while connected (`othersToPause` and `talkO
   assistant listening. It plays on 3 s after the mic closes (an assistant's answer starts about
   1.5 s after). Apart from "Pause while an app records", which is for the phone's own apps on the
   phone's mic.
+
+## A press on play that the player loses
+
+After six hours without playing YouTube Music took the press, got its last song back and stayed paused. Only the driver's second press, 3.8 s later, made it play: one of 16 presses that
+day. A player that took the press now is asked once more after 1.5 s, unless it plays, loads, says what is wrong or was paused meanwhile (`PlayPress`). Play is no toggle, so one that
+was about to start isn't stopped by it.
+
+Only the driver's own presses are made again (the car's keys, the card, the now-playing screen, the voice tool's "play": `MediaHub.playPausePressed`), never what AARE plays again by itself after
+a call, a prompt or a recording. A press no longer counts once the car takes the sound, a microphone opens, another app is picked or the drive ends (`MediaHub.forgetPress`), and
+right before the second try nothing else may play and no call be on. What AARE can't see is a pause made on the phone or a headset while the player says "paused" all along.
 
 ## Bluetooth knob protocol (PR #460)
 

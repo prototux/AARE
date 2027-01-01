@@ -95,7 +95,7 @@ object CarTools {
     private fun media(rt: CarRuntime, action: String): JSONObject {
         val playing = rt.media.playback.value?.playWanted == true
         when (action) {
-            "play" -> if (!playing) rt.media.playPause()
+            "play" -> if (!playing) rt.media.playPausePressed()
             "pause" -> if (playing) rt.media.playPause()
             "next" -> rt.media.next()
             "previous" -> rt.media.previous()
