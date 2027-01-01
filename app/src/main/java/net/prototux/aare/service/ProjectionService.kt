@@ -1167,9 +1167,13 @@ class ProjectionService : Service() {
          */
         fun probeUsb(context: Context) {
             if (_state.value.connected) return
-            val usb = context.getSystemService(UsbManager::class.java) ?: return
-            val accessory = runCatching { usb.accessoryList }.getOrNull()?.firstOrNull { UsbAccessoryTransport.isAndroidAuto(it) } ?: return
-            startUsb(context, accessory)
+            startUsb(context, attachedHeadUnit(context) ?: return)
+        }
+
+        /** The head unit plugged in now, if Android lists one (the USB permission may be missing). */
+        fun attachedHeadUnit(context: Context): UsbAccessory? {
+            val usb = context.getSystemService(UsbManager::class.java) ?: return null
+            return runCatching { usb.accessoryList }.getOrNull()?.firstOrNull { UsbAccessoryTransport.isAndroidAuto(it) }
         }
 
         fun startUsb(context: Context, accessory: UsbAccessory) {
