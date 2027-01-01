@@ -24,6 +24,8 @@ import net.prototux.aare.BuildConfig
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.CarData
+import net.prototux.aare.link.CarVector
+import net.prototux.aare.link.TurnSignal
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.car.dtcText
 
@@ -92,7 +94,7 @@ internal fun CarDataCard() {
         if (car.advertised.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.car_data_advertised), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(car.advertised.map { it.name.removePrefix("SENSOR_") }.sorted().joinToString(", "),
+            Text(car.advertised.map { it.name }.sorted().joinToString(", "),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -127,7 +129,7 @@ internal fun CarDataCard() {
             }
             if (open.isEmpty()) stringResource(R.string.car_data_closed) else open.joinToString(", ") })
         DataRow(stringResource(R.string.car_data_lights), car.lights?.let { l ->
-            listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != CarData.Turn.NONE }?.name?.lowercase(),
+            listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != TurnSignal.NONE }?.name?.lowercase(),
                 if (l.value.hazard == true) stringResource(R.string.car_data_hazard) else null).joinToString(" · ").ifBlank { null } })
         DataRow(stringResource(R.string.car_data_passenger), yesNo(car.passengerPresent?.value))
         DataRow(stringResource(R.string.car_data_toll), yesNo(car.tollCardPresent?.value))
@@ -143,5 +145,5 @@ internal fun CarDataCard() {
     }
 }
 
-private fun xyz(v: CarData.Vector3): String? =
+private fun xyz(v: CarVector): String? =
     listOf(v.x, v.y, v.z).let { if (it.all { c -> c == null }) null else it.joinToString(", ") { c -> c?.let { "%.2f".format(it) } ?: "–" } }

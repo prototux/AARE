@@ -1,10 +1,10 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
 import android.location.Location
 import android.os.SystemClock
 import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.channels.SensorChannel
+import net.prototux.aare.link.CarReadings
+import net.prototux.aare.link.CarReadingsListener
 
 /** What the car measures in a [CarSession], and what the phone does with it: location, night, driving limits, Do Not Disturb. */
 internal class SessionSensors(shared: SessionShared) : SessionPart(shared) {
@@ -29,23 +29,23 @@ internal class SessionSensors(shared: SessionShared) : SessionPart(shared) {
     }
     private var movingLogged = false
 
-    val sensorListener = object : SensorChannel.Listener {
-        override fun onSensors(batch: SensorBatch) {
-            CarData.update(batch) // every sensor, for car apps and the assistant
+    val readingsListener = object : CarReadingsListener {
+        override fun onReadings(readings: CarReadings) {
+            CarData.update(readings) // every sensor, for car apps and the assistant
             // "Use the car's GPS" off: car apps keep the phone's GPS too. A change mid-drive is pushed below.
             val shared = settings.carGpsForPhone
             val sharingChanged = shared != runtime.carLocationShared
             runtime.carLocationShared = shared
             var location = sharingChanged
             var compass = false
-            batch.locationDataList.lastOrNull()?.let { l ->
+            readings.location?.let { l ->
                 runtime.carLocation = Location("car").apply {
-                    latitude = l.latitudeE7 / 1e7
-                    longitude = l.longitudeE7 / 1e7
-                    if (l.hasAccuracyE3()) accuracy = l.accuracyE3 / 1e3f
-                    if (l.hasAltitudeE2()) altitude = l.altitudeE2 / 1e2
-                    if (l.hasSpeedE3()) speed = l.speedE3 / 1e3f
-                    if (l.hasBearingE6()) bearing = l.bearingE6 / 1e6f
+                    latitude = l.latitude
+                    longitude = l.longitude
+                    l.accuracyM?.let { accuracy = it }
+                    l.altitudeM?.let { altitude = it }
+                    l.speedMps?.let { speed = it }
+                    l.bearingDeg?.let { bearing = it }
                     time = System.currentTimeMillis()
                     elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                 }.also {
@@ -53,22 +53,22 @@ internal class SessionSensors(shared: SessionShared) : SessionPart(shared) {
                     if (shared) locationFeed.push(it) else locationFeed.stop()
                     if (!firstFixLogged) {
                         firstFixLogged = true
-                        DiagLog.add("car gps: first fix, accuracy ${if (l.hasAccuracyE3()) "${l.accuracyE3 / 1e3f} m" else "not given"}, ${if (shared) "shared with car apps" else "not shared (Use the car's GPS is off)"}")
+                        DiagLog.add("car gps: first fix, accuracy ${l.accuracyM?.let { "$it m" } ?: "not given"}, ${if (shared) "shared with car apps" else "not shared (Use the car's GPS is off)"}")
                     }
                 }
                 // Not shared: apps were told once (sharingChanged); nothing to push on every fix.
                 if (shared) location = true
             }
-            batch.compassDataList.lastOrNull()?.let { runtime.carHeading = it.bearingE6 / 1e6f; compass = true }
+            readings.compass?.let { runtime.carHeading = it.bearingDeg; compass = true }
             if (location || compass) runtime.carSensorsChanged(location, compass)
-            batch.nightModeDataList.lastOrNull()?.let { n ->
-                main.post { runtime.carNightMode(n.nightMode) }
+            readings.nightMode?.let { night ->
+                main.post { runtime.carNightMode(night) }
             }
-            batch.drivingStatusDataList.lastOrNull()?.let { d ->
-                main.post { runtime.carDriving(d.status != 0) }
+            readings.drivingStatus?.let { status ->
+                main.post { runtime.carDriving(status != 0) }
             }
-            val wheels = batch.speedDataList.lastOrNull()?.let { it.speedE3 / 1e3f }
-            val carGps = batch.locationDataList.lastOrNull()?.takeIf { it.hasSpeedE3() }?.let { it.speedE3 / 1e3f }
+            val wheels = readings.speed?.metersPerSecond
+            val carGps = readings.location?.speedMps
             if (wheels != null || carGps != null) main.post {
                 wheels?.let { moving.reading(MovingBySpeed.Source.WHEELS, it) }
                 carGps?.let { moving.reading(MovingBySpeed.Source.CAR_GPS, it) }
