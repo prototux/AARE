@@ -47,7 +47,7 @@ class CarPlayConnectionTest {
         override fun onSound(sound: SoundSender) { this@CarPlayConnectionTest.sound = sound; heard += "sound" }
         override fun onNoSound(use: SoundUse, why: String) { heard += "no sound" }
         override fun onScreenOwner(phone: Boolean) { heard += "screen: ${if (phone) "phone" else "car"}" }
-        override fun onSoundOwner(phone: Boolean) {}
+        override fun onSoundOwner(phone: Boolean, forNow: Boolean) {}
         override fun onKeyFrameNeeded(cluster: Boolean) { heard += "key frame" }
         override fun onInput(event: InputEvent) {}
         override fun onVoiceButton() {}
@@ -69,11 +69,11 @@ class CarPlayConnectionTest {
     private fun expect(vararg what: String) = what.forEach { assertEquals(it, heard.poll(5, TimeUnit.SECONDS)) }
     private fun until(what: String, true_: () -> Boolean) { val end = System.nanoTime() + 5_000_000_000; while (!true_()) { assertTrue(what, System.nanoTime() < end); Thread.sleep(5) } }
 
-    private fun run() { connection.start(); expect("paired", "car", "screen", "running") }
+    private fun bring() { connection.start(); expect("paired", "car", "screen", "running") }
 
     @Test
     fun aPictureAndTheCamera() {
-        run()
+        bring()
         screen.configure(byteArrayOf(0, 0, 0, 1, 0x67, 0x64, 0, 0x28, 1, 0, 0, 0, 1, 0x68, 1), 0, 15)
         val picture = byteArrayOf(0, 0, 0, 1, 0x65, 1, 2, 3)
         screen.send(picture, 0, picture.size, System.nanoTime(), whole = true)
@@ -94,7 +94,7 @@ class CarPlayConnectionTest {
 
     @Test
     fun soundInRealTime() {
-        run()
+        bring()
         connection.tell { now -> openSound(SoundUse.MUSIC, now) }
         expect("sound")
         val before = System.nanoTime()
@@ -121,7 +121,7 @@ class CarPlayConnectionTest {
 
     @Test
     fun theCarsClock() {
-        run()
+        bring()
         val port = synchronized(server.car) { server.car.bodies["SETUP /setup"]!!.int("timingPort")!! }
         val answer = ByteBuffer.wrap(server.askTime(port))
         assertEquals(42L, answer.getLong(8)); assertTrue(answer.getLong(16) <= answer.getLong(24))
@@ -131,7 +131,7 @@ class CarPlayConnectionTest {
 
     @Test
     fun theCarHangsUp() {
-        run()
+        bring()
         server.hangUp()
         expect("ended")
         assertTrue(end.why, end.why.startsWith("the c"))

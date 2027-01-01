@@ -79,7 +79,7 @@ internal class CarPlaySession(
     fun tick(now: Long): Long {
         this.now = now
         if (stage == LinkStage.ENDED) return NEVER
-        if (now >= endsAt) end("closed")
+        if (now >= endsAt) end("closed", wanted = true)
         control.overdue(now)?.let { end("the car didn't answer $it") }
         // There it's the car that asks. Not every one answers what the phone says in between.
         events.overdue(now)?.let { listener.onNote("the car didn't answer $it among its own requests") }
@@ -225,6 +225,8 @@ internal class CarPlaySession(
 
     // ------------------------------------------------------------------ whose screen and sound it is
 
+    fun takeScreen(now: Long) = takeBack(Resource.SCREEN, now)
+
     /** Music was started on the phone while the car had the sound. */
     fun takeSound(now: Long) = takeBack(Resource.SOUND, now)
 
@@ -235,6 +237,12 @@ internal class CarPlaySession(
     fun phoneDoes(activity: Activity, active: Boolean, now: Long) {
         this.now = now
         if (ownership.phoneDoes(activity, active) && stage == LinkStage.RUNNING) tellOwners(activity.name.lowercase())
+    }
+
+    /** The car's music makes way for a prompt, or comes back. */
+    fun lowerMusic(lower: Boolean, now: Long) {
+        this.now = now
+        if (stage == LinkStage.RUNNING) control.ask("POST /command", now, if (lower) PhoneCommand.lowerMusic() else PhoneCommand.restoreMusic())
     }
 
     private fun takeBack(what: Resource, now: Long) {
@@ -255,7 +263,7 @@ internal class CarPlaySession(
             listener.onScreenOwner(owner == Owner.PHONE)
             if (owner == Owner.PHONE) wholePicture()
         }
-        ownership.owner(Resource.SOUND).let { if (it != sound) listener.onSoundOwner(it == Owner.PHONE) }
+        ownership.owner(Resource.SOUND).let { if (it != sound) listener.onSoundOwner(it == Owner.PHONE, ownership.borrowed(Resource.SOUND)) }
     }
 
     /** And once more a moment later: a car that just changed its screen may miss the first. */
@@ -302,17 +310,18 @@ internal class CarPlaySession(
     /** Ends it in order, which takes a moment: one car crashed when the phone only left. */
     fun close(now: Long) {
         this.now = now
-        if (stage != LinkStage.RUNNING) return end("closed")
+        if (stage != LinkStage.RUNNING) return end("closed", wanted = true)
         if (endsAt != NEVER) return
         endsAt = now + GOODBYE_MS
         ownership.allToCar()
-        tellOwners("end") { control.ask("TEARDOWN /", this.now) { end("closed") } }
+        tellOwners("end") { control.ask("TEARDOWN /", this.now) { end("closed", wanted = true) } }
     }
 
-    private fun end(why: String, carSaidGoodbye: Boolean = false, waitSeconds: Int = 0) {
+    private fun end(why: String, carSaidGoodbye: Boolean = false, wanted: Boolean = false, waitSeconds: Int = 0) {
         if (stage == LinkStage.ENDED) return
+        val during = stage
         stage = LinkStage.ENDED
-        listener.onEnded(SessionEnd(why, carSaidGoodbye, waitSeconds))
+        listener.onEnded(SessionEnd(why, during, carSaidGoodbye, wanted, waitSeconds))
     }
 
     /** What the car answered about [what], null when it said no or nothing readable. */

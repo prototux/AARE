@@ -7,6 +7,8 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.Socket
 import java.security.SecureRandom
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
@@ -28,7 +30,7 @@ import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
 
 /** Who the phone is, and what it knows of the car it connects to. See [CarPlaySession]. */
-internal class SessionSettings(
+class SessionSettings(
     val phone: PhoneDescription,
     val identity: PhoneIdentity,
     val known: PairedCar?,
@@ -60,6 +62,8 @@ internal class CarPlayConnection(
     private val sounds = HashMap<SoundUse, SoundSender>()
     private var car: CarInfo? = null
     private lateinit var session: CarPlaySession
+    /** Wishes are carried out here, so that nobody who has one waits for the connection: the app's threads hold locks that its listener needs. */
+    private val wishes = Executors.newSingleThreadExecutor { thread(start = false, name = "car-wishes", isDaemon = true) { it.run() } }
 
     /** Connects and begins, on a thread of its own. However it goes, [SessionListener.onEnded] comes once, at the end. */
     fun start() = thread(name = "car-control", isDaemon = true) {
@@ -80,17 +84,14 @@ internal class CarPlayConnection(
         }
     }.let {}
 
-    /** Something the user or the phone wants of the running session; nothing when there is none. */
-    fun tell(what: CarPlaySession.(now: Long) -> Unit) = lock.withLock {
-        if (ended || !::session.isInitialized) return@withLock
-        session.what(now())
-        changed.signalAll()
-    }
+    /** Something the user or the phone wants of the running session, soon; nothing when there is none. Never waits. */
+    fun tell(what: CarPlaySession.(now: Long) -> Unit) = wish { if (!ended && ::session.isInitialized) { session.what(now()); changed.signalAll() } }
 
-    /** Ends it in order. */
-    fun close() {
-        lock.withLock { if (::session.isInitialized) { session.close(now()); changed.signalAll(); return } }
-        finish(SessionEnd("closed"))
+    /** Ends it in order. Never waits. */
+    fun close() = wish { if (::session.isInitialized) { session.close(now()); changed.signalAll() } else finish(SessionEnd("closed", wanted = true)) }
+
+    private fun wish(what: () -> Unit) {
+        try { wishes.execute { lock.withLock(what) } } catch (_: RejectedExecutionException) { /* it ended */ }
     }
 
     // ------------------------------------------------------------------ connections
@@ -110,7 +111,7 @@ internal class CarPlayConnection(
             lock.withLock {
                 if (ended) return@withLock
                 val screen = ScreenSender(socket, messages, display.width, display.height, car?.wantsVideoStats ?: false,
-                    onKeyFrameNeeded = { lock.withLock { if (!ended) listener.onKeyFrameNeeded(cluster = display.cluster) } }, onLost = ::lost)
+                    onKeyFrameNeeded = { wish { if (!ended) listener.onKeyFrameNeeded(cluster = display.cluster) } }, onLost = ::lost)
                 open += Closeable(screen::close)
                 screen.start()
                 listener.onScreen(display, screen)
@@ -169,6 +170,7 @@ internal class CarPlayConnection(
             open.forEach { try { it.close() } catch (_: IOException) {} }
             changed.signalAll()
             listener.onEnded(end)
+            wishes.shutdown()
         }
     }
 

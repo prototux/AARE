@@ -2801,3 +2801,13 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   encoder is asked for a whole picture.
 - **Sound leaves at the speed it's played, and never catches up** (`SoundSender`): a packet every few milliseconds, silence when there
   is nothing to play. After the phone was held up it goes on from there, as a burst would stay in the car as a delay.
+
+### As the app sees it
+
+- `link/CarPlayLink.kt` is the only class the app needs: it fills in `:link`'s common interface, so a session doesn't know which
+  protocol it runs over.
+- **The app's threads never wait for the connection.** What the app wants is queued (`CarPlayConnection.tell`) and carried out on a
+  thread of its own: the app calls with locks held that its listeners need too, so waiting could stop both for good.
+- The car only says when it *takes* the sound, so the phone answers its own requests for the focus.
+- The music's stream stays open and silent between songs, as opening it can take a car seconds. A prompt's is closed each time: the
+  car keeps its own sound low as long as it's open.

@@ -8,7 +8,7 @@ import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.link.SoundFormat
 
 /** Who the phone says it is. Cars only know one maker's phones, and some check that the versions belong together. */
-internal class PhoneDescription(
+class PhoneDescription(
     val name: String,
     /** Its real Bluetooth address: some cars turn down any other. */
     val bluetoothAddress: String,
