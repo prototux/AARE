@@ -1,8 +1,8 @@
 package net.prototux.aare.tts
 
-import net.prototux.aare.aap.pcm.PacedPcmQueue
-import net.prototux.aare.aap.pcm.PcmFormat
 import net.prototux.aare.audio.PcmSource
+import net.prototux.aare.link.pcm.PacedPcmQueue
+import net.prototux.aare.link.pcm.PcmFormat
 
 /**
  * Where AARE's voice engine ([CarTtsService]) sends speech while a car is connected: the car's

@@ -131,4 +131,6 @@ interface CarNotices {
     fun guiding(byPhone: Boolean)
     /** [secondsLeft] is null when not known. */
     fun battery(percent: Int, critical: Boolean, secondsLeft: Int?)
+    /** The phone listens to the driver, or stopped. */
+    fun listening(on: Boolean)
 }

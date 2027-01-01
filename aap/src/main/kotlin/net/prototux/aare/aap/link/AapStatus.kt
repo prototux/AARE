@@ -32,6 +32,7 @@ class AapNotices(private val session: AapSession) : CarNotices {
     override fun guiding(byPhone: Boolean) =
         session.requestNavFocus(if (byPhone) NavFocusType.NAV_FOCUS_PROJECTED else NavFocusType.NAV_FOCUS_NATIVE)
     override fun battery(percent: Int, critical: Boolean, secondsLeft: Int?) = session.sendBatteryStatus(percent, critical, secondsLeft)
+    override fun listening(on: Boolean) = session.voiceSession(on)
 }
 
 /**

@@ -1,6 +1,5 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.media.sink.message.AudioStreamTypeOuterClass.AudioStreamType
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.SystemClock
@@ -10,9 +9,6 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.aap.channels.AudioChannel
-import net.prototux.aare.aap.pcm.PcmFormat
-import net.prototux.aare.audio.AudioChannelSink
 import net.prototux.aare.audio.AudioPolicySource
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
@@ -32,6 +28,11 @@ import net.prototux.aare.audio.RootAudio
 import net.prototux.aare.audio.ShellAudio
 import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.audio.StartSilence
+import net.prototux.aare.link.CarSoundFocus
+import net.prototux.aare.link.CarSpeaker
+import net.prototux.aare.link.CarSpeakerListener
+import net.prototux.aare.link.SoundStream
+import net.prototux.aare.link.pcm.PcmFormat
 import net.prototux.aare.player.CarPlayerAudio
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.tts.CarVoice
@@ -41,9 +42,9 @@ import net.prototux.aare.tts.CarVoice
  * happens when one stops, AARE's own video player on the music channel, and the car's audio focus.
  * Where the sound plays instead is [soundOutput]. What pauses the music is in [MusicPauses].
  */
-internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
+internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : SessionPart(shared) {
 
-    val audio = ArrayList<AudioChannel>()
+    val audio = ArrayList<CarSpeaker>()
 
     /**
      * The car channel a kind of audio goes to: the first one the car lists. Some cars offer two of
@@ -51,12 +52,11 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
      * made their captures stop each other (Shizuku records once for the whole phone, and an output
      * replaced by the second channel releases that recording), so the car only got silence.
      */
-    fun isPrimary(channel: AudioChannel) = audio.firstOrNull { it.streamType == channel.streamType } === channel
+    fun isPrimary(channel: CarSpeaker) = audio.firstOrNull { it.stream == channel.stream } === channel
 
-    private val audioOuts = java.util.concurrent.ConcurrentHashMap<AudioStreamType, CarAudioOut>()
+    private val audioOuts = java.util.concurrent.ConcurrentHashMap<SoundStream, CarAudioOut>()
     /** The car's audio focus for the music and navigation voice streams. */
-    val audioFocus = CarAudioFocus({ type, priority -> aap.requestAudioFocus(type, priority) },
-        object : CarAudioFocus.Scheduler {
+    val audioFocus = CarAudioFocus(focus, object : CarAudioFocus.Scheduler {
             override fun at(timeMs: Long, task: Runnable) { main.postAtTime(task, timeMs) }
             override fun cancel(task: Runnable) = main.removeCallbacks(task)
         }, SystemClock::uptimeMillis)
@@ -75,29 +75,30 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
         main.post { if (!closed && forcedOutput == null) forcedOutput = ForcedOutput(context, soundOutput).also { it.start() } }
     }
 
-    val audioListener = object : AudioChannel.Listener {
-        override fun onAudioReady(channel: AudioChannel, config: aap_protobuf.service.media.shared.message.AudioConfigurationOuterClass.AudioConfiguration) {
-            val type = channel.streamType
-            if (type != AudioStreamType.AUDIO_STREAM_MEDIA && type != AudioStreamType.AUDIO_STREAM_GUIDANCE) return
-            if (!isPrimary(channel)) return
+    val audioListener = object : CarSpeakerListener {
+        override fun onReady(speaker: CarSpeaker) {
+            val format = speaker.format ?: return
+            val type = speaker.stream
+            if (type != SoundStream.MEDIA && type != SoundStream.GUIDANCE) return
+            if (!isPrimary(speaker)) return
             // Navigation voice through AARE's voice engine doesn't depend on capturing the phone's sound.
-            val wanted = settings.carAudio || (type == AudioStreamType.AUDIO_STREAM_GUIDANCE && settings.carVoice)
-            DiagLog.add("car audio: car offers ${type.name.removePrefix("AUDIO_STREAM_").lowercase()} at ${config.samplingRate} Hz x ${config.numberOfChannels}${if (wanted) "" else " (not used: car audio is off)"}")
+            val wanted = settings.carAudio || (type == SoundStream.GUIDANCE && settings.carVoice)
+            DiagLog.add("car audio: car offers ${type.name.lowercase()} at ${format.sampleRate} Hz x ${format.channels}${if (wanted) "" else " (not used: car audio is off)"}")
             main.post {
                 if (closed) return@post
-                readyAudio += channel
+                readyAudio += speaker
                 // AARE's own video player needs no capture: its sound takes the media channel while it's playing.
-                if (type == AudioStreamType.AUDIO_STREAM_MEDIA) {
-                    mediaChannel = channel
-                    CarPlayerAudio.mediaFormat = PcmFormat(config.samplingRate, config.numberOfChannels)
+                if (type == SoundStream.MEDIA) {
+                    mediaChannel = speaker
+                    CarPlayerAudio.mediaFormat = PcmFormat(format.sampleRate, format.channels)
                     CarPlayerAudio.listener = playerAudioListener
-                    if (CarPlayerAudio.wantsChannel) { startPlayerAudio(channel); return@post }
+                    if (CarPlayerAudio.wantsChannel) { startPlayerAudio(speaker); return@post }
                 }
                 if (!wanted) return@post
-                startAudio(channel)
+                startAudio(speaker)
             }
         }
-        override fun onUnderflow(channel: AudioChannel) { if (isPrimary(channel)) audioOuts[channel.streamType]?.onUnderflow() }
+        override fun onUnderflow(speaker: CarSpeaker) { if (isPrimary(speaker)) audioOuts[speaker.stream]?.onUnderflow() }
     }
 
     /** Capture methods that failed in this session: the next best one is used instead. */
@@ -108,9 +109,9 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
      */
     private val workedCapture = HashSet<CaptureMethod>()
     /** Audio channels the car has set up (main thread): restarted when the capture consent changes. */
-    private val readyAudio = HashSet<AudioChannel>()
+    private val readyAudio = HashSet<CarSpeaker>()
     /** The method each running [CarAudioOut] uses (main thread). */
-    private val audioMethods = HashMap<AudioStreamType, CaptureMethod>()
+    private val audioMethods = HashMap<SoundStream, CaptureMethod>()
 
     /**
      * The screen-capture consent was given or taken back (from [ProjectionService]). The car may
@@ -125,16 +126,16 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
         // (its limiter keeps the restart counted). Media only, as the loop: screen capture feeds no other channel.
         cancelRestart(CaptureMethod.PLAYBACK_CAPTURE)
         for (ch in readyAudio) {
-            if (ch.streamType != AudioStreamType.AUDIO_STREAM_MEDIA) continue
+            if (ch.stream != SoundStream.MEDIA) continue
             // Another method's restart is about to start this channel, with what's best then.
             if (pendingRestarts.values.any { ch in it.channels }) continue
-            val method = audioMethods[ch.streamType]
+            val method = audioMethods[ch.stream]
             // Better methods (root, Shizuku) don't need the consent: leave them running.
-            if (audioOuts[ch.streamType] != null && method != CaptureMethod.PLAYBACK_CAPTURE) continue
+            if (audioOuts[ch.stream] != null && method != CaptureMethod.PLAYBACK_CAPTURE) continue
             DiagLog.add("car audio: screen-capture consent ${if (projection() != null) "given" else "gone"}, restarting media")
             // Stop the old stream first: with no method left, startAudio returns without replacing it.
-            audioOuts.remove(ch.streamType)?.stop()
-            audioMethods.remove(ch.streamType)
+            audioOuts.remove(ch.stream)?.stop()
+            audioMethods.remove(ch.stream)
             if (projection() == null) publishCapture(active = null)
             startAudio(ch)
         }
@@ -173,7 +174,7 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
         val before = replanSeen ?: now
         replanSeen = now
         // A stream of the video player that failed is left silent, and a split method's restart starts the other channel again.
-        val nothingPlaying = media?.config != null && awaitsStart(media) && !CarPlayerAudio.wantsChannel &&
+        val nothingPlaying = media?.format != null && awaitsStart(media) && !CarPlayerAudio.wantsChannel &&
             pendingRestarts.values.none { it.both || media in it.channels }
         val replan = CaptureReplan.decide(closed, nothingPlaying, before.first, now.first, settings.carAudio, before.second, now.second, failedCapture)
         failedCapture -= replan.clear
@@ -181,8 +182,8 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
         DiagLog.add("car audio: ${replan.what}, starting the capture")
         startAudio(media)
         // A split method took the music: navigation voice goes to its own channel, as at connection.
-        if (audioMethods[media.streamType] !in CaptureOrder.POLICY) return
-        readyAudio.firstOrNull { g -> g.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE && mayCapture(g) && audioMethods[g.streamType] == null &&
+        if (audioMethods[media.stream] !in CaptureOrder.POLICY) return
+        readyAudio.firstOrNull { g -> g.stream == SoundStream.GUIDANCE && mayCapture(g) && audioMethods[g.stream] == null &&
             pendingRestarts.values.none { g in it.channels } }?.let(::startAudio)
     }
 
@@ -193,17 +194,17 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
      * covers navigation guidance (and the car has its own guidance channel), AARE's voice engine
      * takes it instead.
      */
-    private fun startAudio(channel: AudioChannel) {
+    private fun startAudio(channel: CarSpeaker) {
         if (closed) return
-        val cfg = channel.config ?: return
-        val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
+        val format = channel.format ?: return
+        val guidance = channel.stream == SoundStream.GUIDANCE
         val singleChannel = vehicleOverride?.singleChannelCapture == true
         val p = projection()
         val best = if (settings.carAudio) CaptureMethods.best(context, p, failedCapture) else null
         val method = when (val plan = CaptureOrder.plan(best, guidance, singleChannel)) {
             CaptureOrder.Plan.Skip -> {
                 if (guidance && settings.carVoice && !singleChannel) {
-                    startOut(channel, CarVoice.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), null)
+                    startOut(channel, CarVoice.Source(PcmFormat(format.sampleRate, format.channels)), null)
                 }
                 return
             }
@@ -219,12 +220,12 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
         }
         // The music channel's method is the one the car audio screen shows.
         if (!guidance) publishCapture(active = method)
-        val rate = cfg.samplingRate
-        val ch = cfg.numberOfChannels
+        val rate = format.sampleRate
+        val ch = format.channels
         val source: PcmSource = when (method) {
             CaptureMethod.AUDIO_POLICY, CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY -> {
                 val usages = CaptureOrder.policyUsages(guidance, singleChannel,
-                    carHasGuidance = audio.any { it.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE })
+                    carHasGuidance = audio.any { it.stream == SoundStream.GUIDANCE })
                 when (method) {
                     CaptureMethod.AUDIO_POLICY -> AudioPolicySource(context, usages, rate, ch, captureVolume())
                     CaptureMethod.SHIZUKU_POLICY -> PolicySource(context, ShellAudio, usages, rate, ch, captureVolume())
@@ -253,11 +254,11 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
         if (!guidance && musicRestMs > 0) CarAudioOut.RESTING_CAR_SILENCE_MS else CarAudioOut.SILENCE_MS
 
     /** Runs [source] to [channel], replacing what ran there. [method] is null for AARE's voice engine. */
-    private fun startOut(channel: AudioChannel, source: PcmSource, method: CaptureMethod?) {
-        val guidance = channel.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE
-        audioOuts.remove(channel.streamType)?.stop()
+    private fun startOut(channel: CarSpeaker, source: PcmSource, method: CaptureMethod?) {
+        val guidance = channel.stream == SoundStream.GUIDANCE
+        audioOuts.remove(channel.stream)?.stop()
         // The phone-mute bookkeeping counts capture methods only: AARE's voice engine isn't one.
-        if (method != null) audioMethods[channel.streamType] = method else audioMethods.remove(channel.streamType)
+        if (method != null) audioMethods[channel.stream] = method else audioMethods.remove(channel.stream)
         if (method == null) {
             // Whether AARE is the phone's voice engine: otherwise this stream stays silent unless an
             // app picks AARE's engine itself, and the log shouldn't suggest prompts go through it.
@@ -270,27 +271,27 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
         // capture streams only, as before AARE's voice engine had a stream of its own.
-        out = CarAudioOut(source, AudioChannelSink(channel), if (guidance) audioFocus.guidance else audioFocus.media, silence,
+        out = CarAudioOut(source, channel, if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
             holdThroughStalls = wireless && method != null, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia }, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
                 // nothing would ever stop.
-                if (closed || !audioOuts.remove(channel.streamType, out)) return@post
-                audioMethods.remove(channel.streamType)
+                if (closed || !audioOuts.remove(channel.stream, out)) return@post
+                audioMethods.remove(channel.stream)
                 updatePhoneMute()
                 if (method == null) { DiagLog.add("car voice: the guidance stream stopped"); return@post }
                 captureEnded(channel, method, ended, source.failure)
             }
         }, onStarted = { if (method != null) main.post { workedCapture += method; captureWorks(method) } })
-        audioOuts[channel.streamType] = out.also { it.start() }
-        if (channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA) playerHasMedia = false
+        audioOuts[channel.stream] = out.also { it.start() }
+        if (channel.stream == SoundStream.MEDIA) playerHasMedia = false
         updatePhoneMute()
     }
 
     /** [method]'s capture to [channel] ended by itself, for [why]: what [CaptureRecovery] says follows (main thread). */
-    private fun captureEnded(channel: AudioChannel, method: CaptureMethod, ended: CarAudioOut.Ended, why: String?) {
+    private fun captureEnded(channel: CarSpeaker, method: CaptureMethod, ended: CarAudioOut.Ended, why: String?) {
         val limiter = restartLimits.getOrPut(method) { CaptureRestartLimiter(SystemClock::elapsedRealtime) }
         val next = CaptureRecovery.decide(method, ended, hadWorked = method in workedCapture,
             forced = settings.forcedCaptureMethod != null, restart = limiter.next(), restartPending = method in pendingRestarts)
@@ -315,44 +316,44 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
     }
 
     /** [method] is out for the rest of the session: [channel] starts with the next best one, if any. */
-    private fun leaveMethod(channel: AudioChannel, method: CaptureMethod, moveOther: Boolean, remember: Boolean, why: String?) {
+    private fun leaveMethod(channel: CarSpeaker, method: CaptureMethod, moveOther: Boolean, remember: Boolean, why: String?) {
         failedCapture += method
         if (remember) captureFailed(method, why)
         // A restart of the method still waiting (this channel was started and refused meanwhile)
         // has nothing to start again: its channels move now, not a second time after its delay.
         val waiting = cancelRestart(method)?.channels.orEmpty()
         startAudio(channel)
-        waiting.filter { it.streamType != channel.streamType && awaitsStart(it) }.forEach(::startAudio)
+        waiting.filter { it.stream != channel.stream && awaitsStart(it) }.forEach(::startAudio)
         // Split capture gone: the other channel goes to the next method too (the mixed
         // stream needs the media channel alone, or nav voice would play twice).
         if (moveOther) restartOthers(waiting + channel)
     }
 
     /** Starts the running channels not in [done] again with what's best now, the video player's excepted. */
-    private fun restartOthers(done: Set<AudioChannel>) {
-        audio.filter { other -> done.none { it.streamType == other.streamType } && mayCapture(other) && audioOuts.containsKey(other.streamType) }.forEach { other ->
-            audioOuts.remove(other.streamType)?.stop()
-            audioMethods.remove(other.streamType)
+    private fun restartOthers(done: Set<CarSpeaker>) {
+        audio.filter { other -> done.none { it.stream == other.stream } && mayCapture(other) && audioOuts.containsKey(other.stream) }.forEach { other ->
+            audioOuts.remove(other.stream)?.stop()
+            audioMethods.remove(other.stream)
             startAudio(other)
         }
     }
 
     /** Whether a capture may take [channel]: the car's first of its type, and not the video player's right now. */
-    private fun mayCapture(channel: AudioChannel) =
-        isPrimary(channel) && !(channel.streamType == AudioStreamType.AUDIO_STREAM_MEDIA && playerHasMedia)
+    private fun mayCapture(channel: CarSpeaker) =
+        isPrimary(channel) && !(channel.stream == SoundStream.MEDIA && playerHasMedia)
 
     /** Whether a waiting restart still has [channel] to start: nothing (a new offer from the car, the video player) took it meanwhile. */
-    private fun awaitsStart(channel: AudioChannel) = mayCapture(channel) && !audioOuts.containsKey(channel.streamType)
+    private fun awaitsStart(channel: CarSpeaker) = mayCapture(channel) && !audioOuts.containsKey(channel.stream)
 
     /** A restart of a method that died, waiting for its delay, with the channels that ended meanwhile. */
     private class PendingRestart(val task: Runnable, val both: Boolean) {
-        val channels = LinkedHashSet<AudioChannel>()
+        val channels = LinkedHashSet<CarSpeaker>()
     }
     /** At most one waiting restart per method (main thread): a split method's two channels share it. */
     private val pendingRestarts = HashMap<CaptureMethod, PendingRestart>()
     private val restartLimits = HashMap<CaptureMethod, CaptureRestartLimiter>()
 
-    private fun restartLater(channel: AudioChannel, method: CaptureMethod, restart: CaptureRecovery.Action.Restart) {
+    private fun restartLater(channel: CarSpeaker, method: CaptureMethod, restart: CaptureRecovery.Action.Restart) {
         val pending = PendingRestart({ restartCapture(method) }, restart.both)
         pending.channels += channel
         pendingRestarts[method] = pending
@@ -389,8 +390,8 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
      * gets the copy (the copy is taken before the volume). Main thread.
      */
     fun updatePhoneMute() {
-        val media = audioOuts[AudioStreamType.AUDIO_STREAM_MEDIA] != null
-        val copying = !closed && media && audioMethods[AudioStreamType.AUDIO_STREAM_MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
+        val media = audioOuts[SoundStream.MEDIA] != null
+        val copying = !closed && media && audioMethods[SoundStream.MEDIA] == CaptureMethod.PLAYBACK_CAPTURE
         // A video's sound taking the channel over from the capture: the phone stays muted. The music
         // the video pauses fades out meanwhile, and would be heard from the phone for a moment.
         val videoAfterCopy = !closed && media && playerHasMedia && phoneMute.on
@@ -398,7 +399,7 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
     }
 
     /** The car's media channel, once set up (main thread). */
-    private var mediaChannel: AudioChannel? = null
+    private var mediaChannel: CarSpeaker? = null
     /** True while [audioOuts] holds the video player's own stream on the media channel (main thread). */
     private var playerHasMedia = false
 
@@ -411,7 +412,7 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
                 if (CarPlayerAudio.wantsChannel) {
                     if (!playerHasMedia) startPlayerAudio(ch)
                 } else if (playerHasMedia) {
-                    audioOuts.remove(AudioStreamType.AUDIO_STREAM_MEDIA)?.stop()
+                    audioOuts.remove(SoundStream.MEDIA)?.stop()
                     playerHasMedia = false
                     if (settings.carAudio) {
                         DiagLog.add("car video: ${if (CarPlayerAudio.active) "not playing" else "closed"}, the capture has the media channel")
@@ -426,27 +427,27 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
         }
     }
 
-    private fun startPlayerAudio(channel: AudioChannel) {
-        val cfg = channel.config ?: return
-        audioOuts.remove(channel.streamType)?.stop()
+    private fun startPlayerAudio(channel: CarSpeaker) {
+        val format = channel.format ?: return
+        audioOuts.remove(channel.stream)?.stop()
         // The capture's stream is gone; the phone stays muted if it was (updatePhoneMute).
-        audioMethods.remove(channel.streamType)
+        audioMethods.remove(channel.stream)
         playerHasMedia = true
-        DiagLog.add("car video: the player's sound goes to the car's media channel (${cfg.samplingRate} Hz x ${cfg.numberOfChannels})")
+        DiagLog.add("car video: the player's sound goes to the car's media channel (${format.sampleRate} Hz x ${format.channels})")
         val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
-        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(cfg.samplingRate, cfg.numberOfChannels)), AudioChannelSink(channel), audioFocus.media, silence,
+        out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(format.sampleRate, format.channels)), channel, audioFocus.media, silence,
             silenceMs = silenceMs(guidance = false), restMs = musicRestMs, hushed = { hushMedia }, onFailed = { _ ->
             main.post {
-                if (audioOuts.remove(channel.streamType, out)) {
+                if (audioOuts.remove(channel.stream, out)) {
                     playerHasMedia = false
                     updatePhoneMute()
                     DiagLog.add("car video: the player's sound stream stopped")
                 }
             }
         }, onPlayingChanged = carSoundChanged)
-        audioOuts[channel.streamType] = out.also { it.start() }
+        audioOuts[channel.stream] = out.also { it.start() }
         updatePhoneMute()
     }
 
@@ -484,8 +485,8 @@ internal class SessionSound(shared: SessionShared) : SessionPart(shared) {
 
     /** The car gets the phone's music. A capture waiting for its restart still counts. */
     val feedsMusic: Boolean get() {
-        val restarts = pendingRestarts.values.any { p -> p.channels.any { it.streamType == AudioStreamType.AUDIO_STREAM_MEDIA } }
-        return audioOuts.containsKey(AudioStreamType.AUDIO_STREAM_MEDIA) || restarts
+        val restarts = pendingRestarts.values.any { p -> p.channels.any { it.stream == SoundStream.MEDIA } }
+        return audioOuts.containsKey(SoundStream.MEDIA) || restarts
     }
 
     /** [fadingOut]: the music was just paused, its player still fades out. */

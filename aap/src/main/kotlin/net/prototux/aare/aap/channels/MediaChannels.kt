@@ -29,6 +29,14 @@ import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import net.prototux.aare.aap.link.toSoundFormat
+import net.prototux.aare.aap.link.toSoundStream
+import net.prototux.aare.link.CarMic
+import net.prototux.aare.link.CarMicListener
+import net.prototux.aare.link.CarSpeaker
+import net.prototux.aare.link.CarSpeakerListener
+import net.prototux.aare.link.SoundFormat
+import net.prototux.aare.link.SoundStream
 
 /**
  * Common part of the phone→head unit media streams (video and audio sinks on the head unit):
@@ -755,25 +763,20 @@ class VideoChannel(
 /** One of the head unit's audio outputs: media, guidance (navigation voice), system sounds, telephony. */
 class AudioChannel(
     service: Service,
-    private val listener: Listener? = null,
+    private val listener: CarSpeakerListener? = null,
     /** Allow drop overflow mode on this head unit (see [dropsOverflow]); off by default. */
     private val allowDropOverflow: Boolean = false,
 ) :
-    MediaSinkChannel(service, "audio:${service.mediaSinkService.audioType}", MediaCodecType.MEDIA_CODEC_AUDIO_PCM) {
-
-    interface Listener {
-        fun onAudioReady(channel: AudioChannel, config: AudioConfiguration)
-        /** The car ran out of sound to play on this stream (reader thread). */
-        fun onUnderflow(channel: AudioChannel) {}
-    }
+    MediaSinkChannel(service, "audio:${service.mediaSinkService.audioType}", MediaCodecType.MEDIA_CODEC_AUDIO_PCM), CarSpeaker {
 
     val streamType: AudioStreamType = service.mediaSinkService.audioType
+    override val stream: SoundStream = streamType.toSoundStream()
     override val dataPriority = Priority.AUDIO
     override val maxUnwritten get() = MAX_UNWRITTEN
     override val dropsOverflow: Boolean get() = allowDropOverflow && session.headUnitAtLeast(5, 0)
     override fun startMediaOptions() = StartMediaOptions.audio(streamType, session.headUnitVersion?.first ?: 0)
     /** Underflows the car reported on this stream (0x800B). */
-    @Volatile var underflows = 0
+    @Volatile override var underflows = 0
         private set
 
     override fun onOtherMessage(msg: AapMessage) {
@@ -785,32 +788,27 @@ class AudioChannel(
     /** The configuration this stream plays, the one its START announces (see [chooseConfig]). */
     val config: AudioConfiguration?
         get() = service.mediaSinkService.audioConfigsList.getOrNull(configIndex)
+    override val format: SoundFormat? get() = config?.toSoundFormat()
+    override val idleMs: Long? get() = stoppedAtNs?.let { (System.nanoTime() - it) / 1_000_000 }
 
     private val configIndex: Int
         get() = chooseConfig(streamType, service.mediaSinkService.audioConfigsList, configIndices, session.headUnitAtLeast(1, 6))
-    @Volatile var droppedChunks = 0L
+    @Volatile override var droppedChunks = 0L
         private set
 
     override fun onConfig(cfg: Config) {
-        if (ready) config?.let { listener?.onAudioReady(this, it) }
+        if (ready && config != null) listener?.onReady(this)
     }
 
-    /** Opens a playback session on the head unit (call when sound starts). */
-    fun startPlayback() {
+    override fun startPlayback() {
         if (ready && !started) startStream(configIndex)
     }
 
-    /** Closes the session (call after a short silence, so the head unit can restore its own audio). */
-    fun stopPlayback() = stopStream()
+    override fun stopPlayback() = stopStream()
 
-    /** Whether [sendPcm] would send a chunk now rather than drop it. */
-    val hasRoom: Boolean get() = started && linkKeepsUp() && (ackless || unacked.get() < maxUnacked + SLACK)
+    override val hasRoom: Boolean get() = started && linkKeepsUp() && (ackless || unacked.get() < maxUnacked + SLACK)
 
-    /**
-     * Sends a PCM chunk (10 bytes of headroom before [offset]). Returns false, dropping the chunk,
-     * when the head unit or the link to it is too far behind: audio must stay in real time.
-     */
-    fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
+    override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
         if (!started) return false
         if (!linkKeepsUp()) { droppedChunks++; return false }
         if (!ackless && unacked.get() >= maxUnacked + SLACK) { droppedChunks++; noteAttempt(); return false }
@@ -847,33 +845,15 @@ class AudioChannel(
     }
 }
 
-/** The car's microphone, as what listens through it sees it. */
-interface CarMic {
-    /** The car accepted the channel: the microphone can be asked for. */
-    val opened: Boolean
-    /** It is on: the car granted it, or just sends its sound. */
-    val open: Boolean
-    val config: AudioConfiguration?
-    fun openMic()
-    fun closeMic()
-}
-
 /** The car's microphone (a media source on the head unit). */
 class MicrophoneChannel(
     service: Service,
-    private val listener: Listener,
+    private val listener: CarMicListener,
     /** Send SETUP when the channel opens; a head unit can be told not to get it (vehicles.json micSetup). */
     private val sendSetup: Boolean = true,
 ) : ServiceChannel(service, "mic"), CarMic {
 
-    interface Listener {
-        fun onMicReady(config: AudioConfiguration?) {}
-        fun onMicOpened(ok: Boolean) {}
-        /** PCM from the car (usually 16 kHz mono 16-bit). Called on the reader thread. */
-        fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long)
-    }
-
-    override val config: AudioConfiguration? = service.mediaSourceService.audioConfig
+    override val format: SoundFormat? = service.mediaSourceService.audioConfig.toSoundFormat()
     @Volatile override var open = false
         private set
     /** We asked for the mic and haven't closed it since: a late answer must not reopen it. */
@@ -901,7 +881,6 @@ class MicrophoneChannel(
 
     override fun onMessage(msg: AapMessage) {
         when (msg.id) {
-            MediaMsg.CONFIG -> listener.onMicReady(config)
             MediaMsg.MICROPHONE_RESPONSE -> {
                 // An answer to a request since closed (or to the close itself) changes nothing.
                 if (!requested) return
@@ -924,7 +903,7 @@ class MicrophoneChannel(
                 }
                 if (open) listener.onMicData(msg.body, msg.bodyOffset + 8, msg.bodyLength - 8, ts)
             }
-            MediaMsg.CODEC_CONFIG -> Unit
+            MediaMsg.CONFIG, MediaMsg.CODEC_CONFIG -> Unit
         }
     }
 

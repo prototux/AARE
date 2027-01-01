@@ -3,9 +3,9 @@ package net.prototux.aare.player
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import net.prototux.aare.aap.pcm.PacedPcmQueue
-import net.prototux.aare.aap.pcm.PcmFormat
 import net.prototux.aare.audio.PcmSource
+import net.prototux.aare.link.pcm.PacedPcmQueue
+import net.prototux.aare.link.pcm.PcmFormat
 
 /**
  * The sound of AARE's own video player, straight to the car's media channel: no screen capture,

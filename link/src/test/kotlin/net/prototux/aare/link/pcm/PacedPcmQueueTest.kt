@@ -1,4 +1,4 @@
-package net.prototux.aare.aap.pcm
+package net.prototux.aare.link.pcm
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

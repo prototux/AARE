@@ -53,7 +53,10 @@ import net.prototux.aare.aap.link.AapNotices
 import net.prototux.aare.aap.link.AapPhoneDisplay
 import net.prototux.aare.aap.link.AapReadings
 import net.prototux.aare.aap.link.AapRouteDisplay
+import net.prototux.aare.aap.link.AapSoundFocus
+import net.prototux.aare.aap.link.AudioSinks
 import net.prototux.aare.aap.link.toCarAbout
+import net.prototux.aare.aap.link.toCarFocus
 import net.prototux.aare.aap.link.toCarPhoneButton
 import net.prototux.aare.car.VideoChoice.videoType
 import net.prototux.aare.host.CarRuntime
@@ -105,12 +108,13 @@ class CarSession(
         versionRequestTimeoutMs = if (wireless) SessionOptions.VERSION_REQUEST_TIMEOUT_MS else SessionOptions.USB_VERSION_REQUEST_TIMEOUT_MS)).also { shared.aap = it }
 
     private val video = SessionVideo(shared)
-    private val sound = SessionSound(shared)
+    private val sound = SessionSound(shared, AapSoundFocus(aap))
     private val pauses = MusicPauses(shared, sound)
-    private val microphone = SessionMicrophone(shared, pauses)
+    private val notices = AapNotices(aap)
+    private val microphone = SessionMicrophone(shared, pauses, notices)
     private val input = SessionInput(shared, video, pauses)
     private val sensors = SessionSensors(shared)
-    private val carStatus = SessionStatus(shared, AapNotices(aap))
+    private val carStatus = SessionStatus(shared, notices)
     private val bluetooth = SessionBluetooth(shared)
     private val messages = SessionMessages(shared, sensors.drivingMode)
     /** The instrument cluster's video, when the car has a cluster display. */
@@ -346,12 +350,12 @@ class CarSession(
                 channels += PassiveChannel(s, kind)
             }
         }
-        Log.i(TAG, "audio: " + sound.audio.joinToString { ch ->
+        Log.i(TAG, "audio: " + channels.filterIsInstance<AudioChannel>().joinToString { ch ->
             "${ch.streamType.name.removePrefix("AUDIO_STREAM_")}#${ch.id} " +
                 ch.service.mediaSinkService.audioConfigsList.joinToString("|") { "${it.samplingRate}/${it.numberOfBits}/${it.numberOfChannels}" } +
                 if (sound.isPrimary(ch)) "" else " (not used: a second channel of this kind)"
         })
-        if (sound.soundOutput.throughCar) AudioSinks.silent(sound.audio.map { it.streamType })?.let(DiagLog::add)
+        if (sound.soundOutput.throughCar) SilentCar.says(sound.audio.map { it.stream })?.let(DiagLog::add)
         // Some head units hold back the streams until every channel they listed is open: say which
         // ones AARE leaves closed, so a car that shows nothing can be read from the connection log.
         val unopened = response.channelsList.filter { s -> channels.none { it.id == s.id } }
@@ -388,7 +392,7 @@ class CarSession(
         }
     }
 
-    override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) = pauses.onAudioFocus(notification)
+    override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) = pauses.onAudioFocus(notification.toCarFocus())
 
     override fun onClosed(session: AapSession, reason: String, error: Throwable?) {
         closeError = error

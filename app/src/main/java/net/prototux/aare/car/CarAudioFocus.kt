@@ -1,12 +1,12 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
-import aap_protobuf.service.control.message.AudioFocusRequestTypeOuterClass.AudioFocusRequestType
-import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
 import android.util.Log
 import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.Priority
 import net.prototux.aare.audio.CarAudioOut
+import net.prototux.aare.link.CarFocus
+import net.prototux.aare.link.CarSoundFocus
+import net.prototux.aare.link.FocusRequest
+import net.prototux.aare.link.FocusState
 
 /**
  * The car's audio focus for AARE's two streams: music, full focus while it plays ([media]), and
@@ -14,11 +14,10 @@ import net.prototux.aare.audio.CarAudioOut
  * ([guidance]). Takes the car's answers ([onCarFocus]) and asks again when it gives none. The media
  * pauses the car causes stay with the session.
  *
- * [send] sends a focus request at a send priority (AapSession.requestAudioFocus); [clock] is
- * the [scheduler]'s (uptimeMillis on the main handler, in a session).
+ * [car] takes the requests; [clock] is the [scheduler]'s (uptimeMillis on the main handler, in a session).
  */
 internal class CarAudioFocus(
-    private val send: (AudioFocusRequestType, Int) -> Unit,
+    private val car: CarSoundFocus,
     private val scheduler: Scheduler,
     private val clock: () -> Long,
 ) {
@@ -62,9 +61,9 @@ internal class CarAudioFocus(
                 mediaPlaying = playing
                 if (playing) mediaRetry.onRequested(clock()) else mediaRetry.onWithdrawn()
                 scheduleCheck()
-                if (playing) send(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.CONTROL)
+                if (playing) car.request(FocusRequest.MUSIC, afterSound = false)
                 // Comes right after the stream's STOP: keep it behind STOP and the last data.
-                else if (!guidancePlaying) send(AudioFocusRequestType.AUDIO_FOCUS_RELEASE, Priority.AUDIO)
+                else if (!guidancePlaying) car.request(FocusRequest.RELEASE, afterSound = true)
             }
         }
         override val granted: Boolean get() = mediaFocus
@@ -75,11 +74,11 @@ internal class CarAudioFocus(
         override fun request(playing: Boolean) {
             guidanceAnswered = false
             guidancePlaying = playing
-            send(when {
-                playing -> AudioFocusRequestType.AUDIO_FOCUS_GAIN_TRANSIENT_MAY_DUCK
-                mediaPlaying -> AudioFocusRequestType.AUDIO_FOCUS_GAIN
-                else -> AudioFocusRequestType.AUDIO_FOCUS_RELEASE
-            }, if (playing) Priority.CONTROL else Priority.AUDIO)
+            car.request(when {
+                playing -> FocusRequest.PROMPT
+                mediaPlaying -> FocusRequest.MUSIC
+                else -> FocusRequest.RELEASE
+            }, afterSound = !playing)
         }
         override val granted: Boolean get() = mediaFocus || guidanceFocusState || guidanceAnswered
     }
@@ -89,9 +88,9 @@ internal class CarAudioFocus(
      * the vehicles.json rule that a GAIN_TRANSIENT means music too. [askAgainWhenRefused]: the
      * vehicles.json rule that a LOSS answering the music's own request is a refusal for now.
      */
-    fun onCarFocus(notification: AudioFocusNotification, mediaOnGainTransient: Boolean, askAgainWhenRefused: Boolean = false) {
-        val state = notification.focusState
-        val answersGuidance = !notification.unsolicited && guidancePlaying
+    fun onCarFocus(word: CarFocus, mediaOnGainTransient: Boolean, askAgainWhenRefused: Boolean = false) {
+        val state = word.state
+        val answersGuidance = !word.unsolicited && guidancePlaying
         val musicAllowed = mediaAllowed(state, gainTransientIsMedia(answersGuidance, quirk = mediaOnGainTransient))
         var refused = false
         var askAgain = false
@@ -100,8 +99,8 @@ internal class CarAudioFocus(
             // A plain LOSS answering the music's own pending request, still wanted: the car said no
             // for now. Not a LOSS nobody asked for (a car that leaves out "unsolicited"), nor the
             // answer to a rearm's RELEASE.
-            refused = askAgainWhenRefused && !notification.unsolicited && !guidancePlaying && mediaPlaying && mediaRetry.awaitingAnswer &&
-                state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS && !mediaRetry.takeRearmRelease()
+            refused = askAgainWhenRefused && !word.unsolicited && !guidancePlaying && mediaPlaying && mediaRetry.awaitingAnswer &&
+                state == FocusState.LOSS && !mediaRetry.takeRearmRelease()
             mediaRetry.onAnswered().also {
                 if (refused) askAgain = mediaRetry.onRefused(clock())
                 if (musicAllowed) mediaRetry.onGranted()
@@ -112,9 +111,9 @@ internal class CarAudioFocus(
         if (refused) DiagLog.add(if (askAgain) "audio focus: the car refused the music, asking again shortly" else "audio focus: the car refused the music again, not asking any more")
         if (answersGuidance) {
             // A call or the car's own source taking over arrives as LOSS_TRANSIENT: not a grant.
-            guidanceAnswered = state != AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT
-            DiagLog.add("guidance focus: car answered ${state.name.removePrefix("AUDIO_FOCUS_STATE_")}")
-        } else DiagLog.add("audio focus: car ${if (notification.unsolicited) "says" else "answered"} ${state.name.removePrefix("AUDIO_FOCUS_STATE_")}")
+            guidanceAnswered = state != FocusState.LOSS_TRANSIENT
+            DiagLog.add("guidance focus: car answered $state")
+        } else DiagLog.add("audio focus: car ${if (word.unsolicited) "says" else "answered"} $state")
         mediaFocus = musicAllowed
         guidanceFocusState = guidanceAllowed(state)
     }
@@ -127,8 +126,8 @@ internal class CarAudioFocus(
         DiagLog.add("audio focus: asking again after the phone's call")
         mediaRetry.onRequested(clock(), withRelease = true)
         scheduleCheck()
-        send(AudioFocusRequestType.AUDIO_FOCUS_RELEASE, Priority.AUDIO)
-        send(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.AUDIO)
+        car.request(FocusRequest.RELEASE, afterSound = true)
+        car.request(FocusRequest.MUSIC, afterSound = true)
     }
 
     /** The session ends: no more asking. */
@@ -154,13 +153,12 @@ internal class CarAudioFocus(
                 mediaRetry.postpone(now)
                 FocusRetry.Action.None
             } else mediaRetry.due(now)
-            // Gains at the release's priority: the send queue is ordered by priority, and one at the
-            // default could overtake a release still queued.
+            // Gains behind the sound too, as the release: one that isn't could overtake a release still queued.
             when (step) {
-                FocusRetry.Action.Ask -> send(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.AUDIO)
+                FocusRetry.Action.Ask -> car.request(FocusRequest.MUSIC, afterSound = true)
                 FocusRetry.Action.Rearm -> {
-                    send(AudioFocusRequestType.AUDIO_FOCUS_RELEASE, Priority.AUDIO)
-                    send(AudioFocusRequestType.AUDIO_FOCUS_GAIN, Priority.AUDIO)
+                    car.request(FocusRequest.RELEASE, afterSound = true)
+                    car.request(FocusRequest.MUSIC, afterSound = true)
                 }
                 else -> {}
             }
@@ -178,10 +176,10 @@ internal class CarAudioFocus(
         private const val TAG = "AareAudioFocus"
 
         /** Whether the car's focus [state] lets music play. */
-        fun mediaAllowed(state: AudioFocusStateType, gainTransientIsMedia: Boolean): Boolean = when (state) {
-            AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN, AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY,
-            AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT_CAN_DUCK -> true
-            AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT -> gainTransientIsMedia
+        fun mediaAllowed(state: FocusState, gainTransientIsMedia: Boolean): Boolean = when (state) {
+            FocusState.GAIN, FocusState.GAIN_MEDIA_ONLY,
+            FocusState.LOSS_TRANSIENT_CAN_DUCK -> true
+            FocusState.GAIN_TRANSIENT -> gainTransientIsMedia
             else -> false
         }
 
@@ -194,9 +192,9 @@ internal class CarAudioFocus(
         fun gainTransientIsMedia(answersGuidance: Boolean, quirk: Boolean): Boolean = quirk || !answersGuidance
 
         /** Whether the car's focus [state] lets navigation voice play (besides [mediaAllowed]). */
-        fun guidanceAllowed(state: AudioFocusStateType): Boolean = when (state) {
-            AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT_GUIDANCE_ONLY, AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_TRANSIENT,
-            AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT_CAN_DUCK -> true
+        fun guidanceAllowed(state: FocusState): Boolean = when (state) {
+            FocusState.GAIN_TRANSIENT_GUIDANCE_ONLY, FocusState.GAIN_TRANSIENT,
+            FocusState.LOSS_TRANSIENT_CAN_DUCK -> true
             else -> false
         }
     }

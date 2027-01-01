@@ -2698,6 +2698,9 @@ touchpad); the translation is next to the protocol (`aap/link/AapInput.kt`), whe
 Then what the car measures and says about itself (`CarReadings.kt`, translated in `aap/link/AapCarData.kt`).
 Then what the car shows by itself, the route, what plays and the phone's calls (`CarStatus.kt`, `aap/link/AapRoute.kt` and
 `AapStatus.kt`): one small display each, null in a car that can't show it.
+Then the sound (`CarSound.kt`, `aap/link/AapSound.kt`): the car's speakers and microphone, which the protocol's channels are
+themselves, and who may play. The car's words for that stay Android's audio focus, as cars use them each in their own way and
+the rules for it (`CarAudioFocus`, `MusicPauses`) are the app's.
 
 - Values stay what the car sent, in neutral names: making up for a car's odd reports (`TouchGesture`, `TouchMapper`, the
   empty gauges and stand-in battery levels in `CarData`) is done once, in the app, for every protocol.
