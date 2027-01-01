@@ -1409,11 +1409,16 @@ class CarSession(
      */
     private var carListsKnob = false
 
-    /** The knob's press on the dashboard: a long one is the layout switch (knob cars only, so D-pad cars keep theirs). */
+    /**
+     * The knob's press on the dashboard, with Settings.dashboardLayoutHold: a long one is the layout
+     * switch (knob cars only, so D-pad cars keep theirs). Not while a call rings: a press answers it.
+     * A key with an action of its own for holding it ([keyHolds]) never gets here held.
+     */
     private val dashboardKnobPress = DashboardKnobPress(
         active = {
             val ui = runtime.ui
-            (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard && ui.canPickDashLayout() && CarKnobCapture.handler == null
+            settings.dashboardLayoutHold && (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard &&
+                ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null
         },
         onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },
         pass = { dispatchCarKey(it) },

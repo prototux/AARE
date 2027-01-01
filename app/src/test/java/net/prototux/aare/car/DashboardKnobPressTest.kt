@@ -60,4 +60,30 @@ class DashboardKnobPressTest {
         assertEquals(0, switches)
         assertTrue(passed.isEmpty())
     }
+
+    /** The knob's button with an action of its own for holding it ("Car buttons"), as CarSession chains the two. */
+    @Test
+    fun anActionForHoldingTheButtonWinsAndNoPressIsLostOrDoubled() {
+        val dispatched = mutableListOf<CarKey>()
+        val actions = mutableListOf<CarKeyAction>()
+        val dashboard = DashboardKnobPress({ active }, { switches++ }, { dispatched += it })
+        fun act(key: CarKey) { if (!dashboard.onKey(key)) dispatched += key }
+        val holds = KeyHolds(place = { "dashboard" }, pass = ::act, onHold = { actions += it })
+        fun key(key: CarKey, hold: CarKeyAction?) { if (!holds.onKey(key, hold)) act(key) }
+
+        for (on in listOf(true, false)) for (hold in listOf(CarKeyAction.BACK, null)) {
+            active = on; switches = 0; dispatched.clear(); actions.clear()
+            key(down(), hold); key(up, hold)
+            assertEquals("short, $on, $hold", listOf(down(), up), dispatched)
+            assertEquals(0, switches + actions.size)
+
+            dispatched.clear()
+            val long = down(repeat = 1, long = true)
+            key(down(), hold); key(long, hold); key(up, hold)
+            assertEquals("held, $on, $hold", listOfNotNull(hold), actions)
+            assertEquals("held, $on, $hold", if (on && hold == null) 1 else 0, switches)
+            // Without either, the card gets its own long press.
+            assertEquals("held, $on, $hold", if (!on && hold == null) listOf(down(), long, up) else emptyList<CarKey>(), dispatched)
+        }
+    }
 }

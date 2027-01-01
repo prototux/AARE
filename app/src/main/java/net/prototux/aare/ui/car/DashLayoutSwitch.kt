@@ -73,8 +73,8 @@ import net.prototux.aare.ui.theme.OverMap
 
 /**
  * Switching the dashboard's layout without the editor, once a car has a saved layout: Home pressed on
- * the dashboard, a long press of the knob there, a long press on the rail's Apps/Home button or the
- * Dock's, or the rail's layout button (a setting, for touch screens). It offers Automatic and the
+ * the dashboard, a long press of the knob there (a setting), a long press on the rail's Apps/Home
+ * button or the Dock's, or the rail's layout button (where the rail has one). It offers Automatic and the
  * starred layouts (all saved ones while none is starred). Home from an app still goes straight to
  * the dashboard. The wheel's "Next layout" key (`CarKeyAction.NEXT_LAYOUT`) switches straight on.
  *
@@ -165,8 +165,7 @@ internal fun CarUiState.toggleLayoutPicker(actions: CarActions) {
 
 /**
  * The layout switch (Home or a long knob press on the dashboard, a long press on Apps/Home, the
- * rail's layout button): with preview
- * on, opens the shelf, or with it open tries the next layout; with preview off, the next layout.
+ * rail's layout button): with preview on, opens the shelf, or with it open tries the next layout; with preview off, the next layout.
  * From elsewhere it first goes to the dashboard.
  */
 internal fun CarUiState.layoutSwitchPressed(actions: CarActions, now: Long = SystemClock.uptimeMillis()) {

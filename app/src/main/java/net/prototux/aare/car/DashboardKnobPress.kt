@@ -1,8 +1,8 @@
 package net.prototux.aare.car
 
 /**
- * The knob's press on the dashboard, while [active] (a knob car, the dashboard, a layout to switch
- * to, nothing else driving the knob): it waits for its up. A short press works the card under the
+ * The knob's press on the dashboard, while [active] (the setting for it, a knob car, the dashboard, a
+ * layout to switch to, nothing else driving the knob): it waits for its up. A short press works the card under the
  * knob as before (its down is [pass]ed with the up after it); a long one (the key injector's) is
  * [onLongPress], the layout switch, and its up goes nowhere. When things moved on during the
  * press (an app opened, the shelf took the knob), the press is dropped rather than replayed there.

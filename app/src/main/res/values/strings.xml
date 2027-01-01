@@ -513,7 +513,9 @@
     <string name="dash_layout_automatic">Automatic</string>
     <string name="dash_layout_switch">Dashboard layout</string>
     <string name="dash_layout_preview_title">Preview layouts when switching</string>
-    <string name="dash_layout_preview_subtitle">Hold the knob on the dashboard (or press Home there) to see your starred layouts: turning tries each one, pressing keeps it, Back goes back. Off: it switches straight to the next layout.</string>
+    <string name="dash_layout_preview_subtitle">Press Home on the dashboard to see your starred layouts: turning tries each one, pressing keeps it, Back goes back. Off: it switches straight to the next layout.</string>
+    <string name="dash_layout_hold_title">Hold the knob to switch layouts</string>
+    <string name="dash_layout_hold_subtitle">On the dashboard, holding the knob switches layouts, as Home does. A short press there then works when you let go.</string>
     <string name="dash_layout_starter_commute">Commute</string>
     <string name="dash_layout_starter_music">Music first</string>
     <string name="dash_layout_add_column">Add column</string>

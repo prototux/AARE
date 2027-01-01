@@ -59,6 +59,7 @@ object SettingsBackup {
         "dashboard_cards" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
         "dashboard_layout_preview" to Type.BOOLEAN, // the layout switch previews each layout
+        "dashboard_layout_hold" to Type.BOOLEAN, // holding the knob on the dashboard switches layouts
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_take_turns" to Type.BOOLEAN,
         "dashboard_rotate_seconds" to Type.INT,
