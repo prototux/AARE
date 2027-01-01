@@ -114,6 +114,7 @@ import net.prototux.aare.audio.PhoneRecording
 import net.prototux.aare.aap.pcm.PcmFormat
 import net.prototux.aare.tts.CarVoice
 import net.prototux.aare.player.CarPlayerAudio
+import net.prototux.aare.player.VideoFloatingPlace
 import net.prototux.aare.player.VideoSession
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
@@ -1463,7 +1464,7 @@ class CarSession(
         active = {
             val ui = runtime.ui
             settings.dashboardLayoutHold && (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard &&
-                ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null
+                ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null && !VideoFloatingPlace.holdMoves
         },
         onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },
         pass = { dispatchCarKey(it) },

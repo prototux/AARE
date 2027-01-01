@@ -44,6 +44,20 @@ class VideoFloatingTest {
     }
 
     @Test
+    fun onALayoutDrawnSmallerTheMinimumGrowsWithTheButtons() {
+        // Half the car's density: twice the dp on screen, and a button takes twice as many of them.
+        fun small(driving: Boolean, scale: Float) =
+            floatingTargetWidthDp(maxWidthDp = 1600f, maxHeightDp = 900f, ratio = 16f / 9f, sizeIndex = 0, expanded = false, driving = driving, touchScale = scale)
+        for (driving in listOf(false, true)) {
+            assertEquals(352f, small(driving, 1f), 1e-3f)
+            assertEquals(512f, small(driving, 2f), 1e-3f)
+            assertTrue("three buttons side by side", (small(driving, 2f) - 28f) / 3f >= 76f * 2f)
+        }
+        // A narrow screen still wins over the minimum.
+        assertEquals(180f, floatingRestWidthDp(maxWidthDp = 300f, maxHeightDp = 600f, ratio = 16f / 9f, sizeIndex = 0, touchScale = 2f), 1e-3f)
+    }
+
+    @Test
     fun whileDrivingItIsSmallAndNeverGrows() {
         fun width(size: Int, expanded: Boolean, driving: Boolean) =
             floatingTargetWidthDp(maxWidthDp = 1200f, maxHeightDp = 700f, ratio = 16f / 9f, sizeIndex = size, expanded = expanded, driving = driving)

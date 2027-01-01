@@ -79,6 +79,7 @@ import net.prototux.aare.ui.car.carClickable
 import net.prototux.aare.ui.car.rotaryArea
 import net.prototux.aare.ui.car.splitScreenFits
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTouchScale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -88,6 +89,8 @@ internal object VideoFloatingPlace {
     var bottom by mutableStateOf(true)
     /** 0 small, 1 medium, 2 large: see [SIZE_SHARES]. */
     var size by mutableIntStateOf(1)
+    /** The knob is in the window, parked: holding it moves the window, and isn't the dashboard's layout switch. */
+    var holdMoves = false
 
     /** The corner as 0..3: top left, top right, bottom right, bottom left (clockwise, as the knob turns). */
     var corner: Int
@@ -130,13 +133,14 @@ internal fun nextFloatingStop(corner: Int, docking: Boolean, canDock: Boolean, d
 /**
  * Resting width (dp) of the floating window on a [maxWidthDp] × [maxHeightDp] usable area with
  * aspect [ratio] at preset [sizeIndex]. Never taller than the screen (e.g. a square video at Large
- * on a wide, short screen), and the minimum gives way on a narrow screen.
+ * on a wide, short screen), and the minimum gives way on a narrow screen. The minimum is the
+ * buttons' room, so it grows with them on a layout drawn smaller ([touchScale], LocalCarTouchScale).
  */
-internal fun floatingRestWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: Float, sizeIndex: Int): Float {
+internal fun floatingRestWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: Float, sizeIndex: Int, touchScale: Float = 1f): Float {
     val r = ratio.coerceIn(1f, 2.4f)
     val maxRestW = minOf(maxWidthDp * 0.6f, maxHeightDp * r).coerceAtLeast(0f)
     val share = SIZE_SHARES[sizeIndex.coerceIn(0, SIZE_SHARES.lastIndex)]
-    return (maxWidthDp * share).coerceIn(minOf(MIN_WIDTH_DP, maxRestW), maxRestW)
+    return (maxWidthDp * share).coerceIn(minOf(MIN_WIDTH_DP * touchScale, maxRestW), maxRestW)
 }
 
 /**
@@ -144,10 +148,10 @@ internal fun floatingRestWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: F
  * axis. While [driving] the small size, whichever was picked, and it never grows: there's no picture
  * then, and what it covers may be the map.
  */
-internal fun floatingTargetWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: Float, sizeIndex: Int, expanded: Boolean, driving: Boolean = false): Float {
+internal fun floatingTargetWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: Float, sizeIndex: Int, expanded: Boolean, driving: Boolean = false, touchScale: Float = 1f): Float {
     val r = ratio.coerceIn(1f, 2.4f)
-    if (driving) return floatingRestWidthDp(maxWidthDp, maxHeightDp, r, sizeIndex = 0)
-    val restW = floatingRestWidthDp(maxWidthDp, maxHeightDp, r, sizeIndex)
+    if (driving) return floatingRestWidthDp(maxWidthDp, maxHeightDp, r, sizeIndex = 0, touchScale)
+    val restW = floatingRestWidthDp(maxWidthDp, maxHeightDp, r, sizeIndex, touchScale)
     return if (expanded) minOf(restW * 2f, maxWidthDp * 0.75f, maxHeightDp * r).coerceAtLeast(0f) else restW
 }
 
@@ -204,6 +208,10 @@ internal fun VideoFloating(
         if (!docking) VideoFloatingPlace.corner = next.corner
     }
     LaunchedEffect(driving) { if (driving) { moving = false; docking = false } }
+    DisposableEffect(focused, driving) {
+        VideoFloatingPlace.holdMoves = focused && !driving
+        onDispose { VideoFloatingPlace.holdMoves = false }
+    }
     fun resize(d: Int) { VideoFloatingPlace.size = (VideoFloatingPlace.size + d).coerceIn(0, SIZE_SHARES.size - 1) }
     androidx.activity.compose.BackHandler(enabled = moving) {
         moving = false
@@ -241,7 +249,7 @@ internal fun VideoFloating(
     BoxWithConstraints(modifier.fillMaxSize().padding(start = insetStart + MARGIN, end = insetEnd + MARGIN, top = MARGIN, bottom = insetBottom + MARGIN)) {
         val density = LocalDensity.current
         val ratio = if (driving) 16f / 9f else session.ratio.coerceIn(1f, 2.4f)
-        val target = floatingTargetWidthDp(maxWidth.value, maxHeight.value, ratio, VideoFloatingPlace.size, expanded = big && !moving, driving = driving).dp
+        val target = floatingTargetWidthDp(maxWidth.value, maxHeight.value, ratio, VideoFloatingPlace.size, expanded = big && !moving, driving = driving, touchScale = LocalCarTouchScale.current).dp
         val w by animateDpAsState(target, spring(dampingRatio = 0.8f, stiffness = 400f), label = "floatSize")
         val h = w / ratio
         // Never below 0: the size spring overshoots a little, and a drag's range must not be empty.
