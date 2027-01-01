@@ -647,8 +647,8 @@ internal fun Dashboard(
         val h = maxHeight.value - 2 * pad
         val key = state.headUnitKey
         // The phone's layout editor draws at this size: the screen minus the rail and margins.
-        // Remembered at the car's own density, so only measured there: the rail and margins stay the
-        // same in dp at another density, so this area can't be scaled back from it. A layout with its
+        // Remembered at the car's own density, so only measured there: the rail and margins don't
+        // scale with the density, so this area can't be scaled back from it. A layout with its
         // own density is drawn at that size scaled (contentSizeAt). Nothing measured yet: scaled, for a start.
         val drawnAt = state.densityDpi
         val carDpi = state.carDensityDpi

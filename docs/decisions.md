@@ -194,6 +194,14 @@ screen: several layouts per car, to switch between.
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
   a media card too narrow for previous, play/pause and next shows play/pause alone, and one too low
   for its cover row (800x480 with three cards) drops that row, on either layout.
+- A layout can have a screen density of its own (100 to 320 dpi), for more or larger cards than the
+  car's density gives. It's in use while the layout shows, for the whole screen, car apps included;
+  a *vehicles.json* density wins. Without one the picture is the same to the pixel: the car's margins
+  are laid out in pixels, and the display's own density is left alone.
+- **A lower density doesn't shrink what is touched**: 76 dp at the car's own density stays the
+  smallest target (`carTouchScale`), so targets, and the rail if it would be narrower than one, get
+  more dp instead. Rejected: a narrower range of densities, which would also have cut the useful ones
+  on cars that report a high density.
 - **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
   version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
   read and write it; a change that older apps can't read gets a new version. A setting without a

@@ -34,9 +34,12 @@ class AppWheelTest {
     }
 
     @Test fun rowsStayReadableOnShortAndTallScreens() {
-        assertEquals(76.dp, wheelRowHeight(240.dp))
-        assertEquals(100.dp, wheelRowHeight(550.dp))
-        assertEquals(116.dp, wheelRowHeight(1200.dp))
+        assertEquals(76.dp, wheelRowHeight(240.dp, touch = 76.dp))
+        assertEquals(100.dp, wheelRowHeight(550.dp, touch = 76.dp))
+        assertEquals(116.dp, wheelRowHeight(1200.dp, touch = 76.dp))
+        // Larger targets, as on a layout with a lower density: never under one, however large.
+        assertEquals(110.dp, wheelRowHeight(550.dp, touch = 110.dp))
+        assertEquals(150.dp, wheelRowHeight(1200.dp, touch = 150.dp))
     }
 
     @Test fun aLookIsKeptAsOneSettingAndUnknownPartsFallBack() {

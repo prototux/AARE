@@ -128,6 +128,8 @@ import net.prototux.aare.ui.theme.CarTextSize
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
 import net.prototux.aare.ui.theme.LocalCarControlScale
+import net.prototux.aare.ui.theme.LocalCarTouchScale
+import net.prototux.aare.ui.theme.carTouchScale
 import net.prototux.aare.ui.theme.forPhone
 import net.prototux.aare.ui.theme.withAccent
 
@@ -1488,6 +1490,8 @@ class CarRuntime(
             // The density the car screen is drawn at: the car's, or the shown layout's own (applyDensity).
             LocalDensity provides Density(drawnDensity(baseDensity.density, ui.carDensityDpi, ui.densityDpi), baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
+            // From the layout itself on the phone's preview, which has no density of the car's to draw at.
+            LocalCarTouchScale provides carTouchScale(ui.carDensityDpi, if (ui.densityDpi > 0) ui.densityDpi else ui.layoutDensityDpi ?: 0),
             LocalDashCardHooks provides dashCardHooks,
             LocalMediaCardBackdrop provides cardBackdrop,
         ) {

@@ -1,6 +1,9 @@
 package net.prototux.aare.ui.theme
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.car.DASH_DENSITY_MAX
+import net.prototux.aare.ui.car.DASH_DENSITY_MIN
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -48,5 +51,28 @@ class CarScaleTest {
             assertEquals(12.dp * size.scale, scaled.gutter)
             assertEquals(36.dp * size.scale, scaled.iconSize)
         }
+    }
+
+    /** At a lower density than the car's, 76 dp would be a smaller spot on the same screen. */
+    @Test
+    fun aLayoutsLowerDensityKeepsTouchTargetsTheirSizeOnTheScreen() {
+        fun px(size: Dp, dpi: Int) = size.value * dpi / 160
+        for (carDpi in listOf(120, 160, 240)) for (drawn in DASH_DENSITY_MIN..DASH_DENSITY_MAX step 10) for (size in CarControlSize.entries) {
+            val dimens = CarDimens().scaled(size.scale, carTouchScale(carDpi, drawn))
+            val least = px(76.dp, carDpi) - 0.01f
+            assertTrue("$carDpi, $drawn, ${size.id}: ${dimens.touchTarget}", px(dimens.touchTarget, drawn) >= least)
+            assertTrue("$carDpi, $drawn, ${size.id}: ${dimens.railWidth}", px(dimens.railWidth, drawn) >= least && dimens.railWidth >= dimens.touchTarget)
+        }
+    }
+
+    @Test
+    fun withoutALayoutsDensityNothingIsScaled() {
+        assertEquals(1f, carTouchScale(160, 160), 0f)
+        // Drawn larger than the car does, the targets are already larger on the screen.
+        assertEquals(1f, carTouchScale(160, 240), 0f)
+        assertEquals(1f, carTouchScale(0, 0), 0f)
+        assertEquals(1f, carTouchScale(0, 120), 0f)
+        val dimens = CarDimens()
+        assertSame(dimens, dimens.scaled(1f, carTouchScale(160, 160)))
     }
 }
