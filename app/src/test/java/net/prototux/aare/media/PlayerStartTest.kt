@@ -67,6 +67,15 @@ class PlayerStartTest {
         assertEquals(0, plays)
     }
 
+    /** A stopped app gets its press of play a second or two after it was asked, and only while it is on its way. */
+    @Test
+    fun aPauseBeforeItPlaysEndsTheWay() = press {
+        delay(80)
+        assertEquals(1, plays)
+        it.cancel()
+        assertFalse(it.onItsWay)
+    }
+
     @Test
     fun somethingElsePlayingMeanwhileIsLeftAlone() {
         press { playback.value = told(playWanted = true) }

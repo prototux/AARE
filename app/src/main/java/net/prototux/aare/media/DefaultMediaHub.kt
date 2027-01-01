@@ -186,11 +186,12 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             DiagLog.add("music: play was pressed, but nothing is loaded and no media app is chosen")
             return
         }
+        val mayPlay = { _connection.value?.app?.service == app.service && !inCall() }
         start.start(app.packageName,
             // One that turns our browser away still takes a press of play.
             connect = { select(app); awaitConnection(CONNECT_MS) || _connection.value?.refused == true },
-            mayPlay = { _connection.value?.app?.service == app.service && !inCall() },
-            play = { _connection.value?.play() })
+            mayPlay = mayPlay,
+            play = { _connection.value?.play(wanted = { start.onItsWay && mayPlay() }) })
     }
 
     /** A call on the phone or in an app: a player can start under it. */

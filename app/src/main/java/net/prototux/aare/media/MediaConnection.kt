@@ -195,9 +195,9 @@ internal class MediaConnection(
      * The app has no player to control: a press of play, for it alone, as a headset sends. It starts
      * and goes on with what it last played. Its media service is held meanwhile: Android refuses a
      * background app starting to play, unless one that may do so itself (this one, projecting) is
-     * bound to it.
+     * bound to it. A stopped app takes a second or two to get there: [wanted] is asked again then.
      */
-    private fun startPlayer() {
+    private fun startPlayer(wanted: () -> Boolean) {
         val press = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName)
         val receiver = context.packageManager.queryBroadcastReceivers(press, 0).firstOrNull()?.activityInfo
         if (receiver == null) {
@@ -209,6 +209,7 @@ internal class MediaConnection(
         fun send() {
             if (pressed) return
             pressed = true
+            if (!wanted()) return
             for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
                 context.sendBroadcast(Intent(press).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY)))
             }
@@ -432,9 +433,12 @@ internal class MediaConnection(
         if (Util.shouldShowPlayButton(b)) Util.handlePlayButtonAction(b) else pause()
     }
 
-    /** Asks it to play, and never pauses it: nothing for one that plays already. */
-    fun play() {
-        val b = browser ?: return if (refused) startPlayer() else Unit
+    /**
+     * Asks it to play, and never pauses it: nothing for one that plays already. One that has to be
+     * started first isn't asked once the music is no longer [wanted].
+     */
+    fun play(wanted: () -> Boolean) {
+        val b = browser ?: return if (refused) startPlayer(wanted) else Unit
         if (Util.shouldShowPlayButton(b)) Util.handlePlayButtonAction(b)
     }
 
