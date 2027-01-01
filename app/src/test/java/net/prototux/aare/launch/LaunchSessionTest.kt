@@ -48,6 +48,8 @@ class LaunchSessionTest {
         /** A stop waits for it: a helper that hangs. */
         var stopMayEnd: CountDownLatch? = null
         var startResult = 7
+        /** What a resize finds: the app gone from its display. */
+        var leftDisplay = false
 
         private fun note(call: String) { calls += "$name $call" }
 
@@ -71,7 +73,7 @@ class LaunchSessionTest {
         }
         override fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int = start(surface, width, height, dpi, pkg, false)
         override fun keyboardInCar(inCar: Boolean) = note("keyboardInCar $inCar")
-        override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) = note("resize ${width}x$height")
+        override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean { note("resize ${width}x$height"); return leftDisplay }
         override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) = note("touch $action@$eventTime")
         override fun key(eventTime: Long, action: Int, keyCode: Int) = note("key $action")
         override fun view(uri: String, pkg: String): Boolean { note("view $uri"); return connected }
@@ -117,13 +119,12 @@ class LaunchSessionTest {
         fun picture(width: Int = 800, height: Int = 480) = Picture(Surface(SurfaceTexture(0)), width, height)
 
         /** A surface comes on screen with its picture. */
-        fun show(picture: Picture = picture(), resumeAfterDrive: Boolean = false) {
+        fun show(picture: Picture = picture(), resumeAfterDrive: Boolean = false): Boolean =
             session.surfaceAvailable(
                 LaunchEvent.SurfaceAvailable(model.show(), resumeAfterDrive), picture, DPI,
                 start = { helper, p -> helper.keyboardInCar(true); helper.start(p.surface, p.width, p.height, DPI, "org.example", false) },
                 onStarted = { started += it },
             )
-        }
 
         fun tap(at: Long) {
             session.touch(at, at, MotionEvent.ACTION_DOWN, 1f, 1f, 0)
@@ -487,6 +488,26 @@ class LaunchSessionTest {
         calls.clear()
         a.show(a.picture(1024, 600), resumeAfterDrive = true)
         assertEquals(listOf("a resize 1024x600"), calls)
+    }
+
+    /** What the watch over its picture goes by: an app being started gets longer to draw one. */
+    @Test
+    fun onlyAnAppThatKeepsItsDisplayRunsOn() {
+        val a = Screen("a")
+        assertEquals("started first", false, a.show(resumeAfterDrive = true))
+        assertEquals(true, a.show(resumeAfterDrive = true))
+        assertEquals("started again after a drive", false, a.show())
+    }
+
+    @Test
+    fun anAppThatHadLeftItsDisplayIsLogged() {
+        val a = Screen("a")
+        a.show(resumeAfterDrive = true)
+        a.show(resumeAfterDrive = true)
+        assertEquals(emptyList<String>(), a.logged)
+        a.helper.leftDisplay = true
+        a.show(resumeAfterDrive = true)
+        assertEquals(listOf("launched app: org.example had left the car's screen, opened there again"), a.logged)
     }
 
     @Test

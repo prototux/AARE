@@ -3,9 +3,11 @@ package net.prototux.aare.launch
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.net.Uri
@@ -15,6 +17,7 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.PowerManager
 import android.util.Log
+import android.view.Display
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -49,10 +52,16 @@ class LaunchHostService : ILaunchHost.Stub {
     /** The display's size, which touches are kept within. */
     @Volatile private var width = 0
     @Volatile private var height = 0
+    private var dpi = 0
     /** Input with no display to take it was logged, once until the next display. */
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
+    private val moves = TaskMoves(::taskMoved, ::sendToPhone)
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
+    /** Android gave the display a group of its own: what keeps it on, or turns it on, leaves the phone's screen alone. */
+    @Volatile private var ownGroup = false
+    /** The app [start] opened on the display. Null for an assistant, which closes when it is done. */
+    @Volatile private var launched: String? = null
     private var screenOffReceiver: BroadcastReceiver? = null
     private var receiverContext: Context? = null
 
@@ -84,16 +93,20 @@ class LaunchHostService : ILaunchHost.Stub {
         stop()
         val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
-        shown(vd, width, height)
+        val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
+        shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
-        if (keepDisplayAwake) enableKeepAwakeFallback(ctx, displayId)
+        // In the phone's own group it would keep the phone's screen on too: only for who asked for that.
+        if (ownGroup || keepDisplayAwake) holdAwake(ctx, displayId)
+        if (keepDisplayAwake) wakePhoneWithDisplay(ctx, displayId)
         if (!launch(ctx, packageName, displayId)) {
             // No empty display, which the car would show as a black screen: the caller says why instead.
             Log.w(TAG, "created display ${displayId} but could not launch $packageName on it")
             stop()
             return LaunchCode.NOT_STARTED
         }
+        launched = packageName
+        moves.start()
         return displayId
     }
 
@@ -101,9 +114,10 @@ class LaunchHostService : ILaunchHost.Stub {
         stop()
         val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
-        shown(vd, width, height)
+        val vd = createDisplay(ctx, surface, width, height, dpi, keepsLayout(ctx, packageName)) ?: return LaunchCode.NO_DISPLAY
+        shown(vd, width, height, dpi)
         keyboard(displayId, keyboardInCar)
+        if (ownGroup) holdAwake(ctx, displayId)
         if (!launchAssistant(ctx, packageName, displayId)) {
             // No empty display: the caller opens the assistant on the phone instead.
             Log.w(TAG, "created display $displayId but could not open $packageName's assistant on it")
@@ -113,12 +127,99 @@ class LaunchHostService : ILaunchHost.Stub {
         return displayId
     }
 
-    override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) {
-        val vd = display ?: return dropped("resize")
-        runCatching { vd.resize(width, height, dpi) }
+    override fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean {
+        val vd = display ?: run { dropped("resize"); return false }
+        // The driver looks at it: on, should it be off in spite of [holdAwake], or the app draws nothing.
+        if (ownGroup) {
+            if (runCatching { vd.display.state }.getOrNull() == Display.STATE_OFF) Log.w(TAG, "display $displayId was off: turned on")
+            callerContext()?.let { holdAwake(it, displayId) }
+        }
+        // A display given a new surface but no new size gets no picture (seen on Android 17) until its
+        // app draws one, which a video that is paused does not: the car's screen would stay black
+        // until a touch. So it is another size for a moment, too little to see.
+        val same = width == this.width && height == this.height && dpi == this.dpi
+        runCatching { vd.resize(width, if (same) height - NUDGE_PX else height, dpi) }
         runCatching { vd.surface = surface }
         this.width = width
         this.height = height
+        this.dpi = dpi
+        val reopened = relaunchIfGone()
+        if (same) {
+            // Long enough for the window manager to take the first size in, rather than see no change at all.
+            runCatching { Thread.sleep(NUDGE_MS) }
+            runCatching { vd.resize(width, height, dpi) }
+        }
+        return reopened
+    }
+
+    /**
+     * The app is no longer on its display (its own Back closed it, or it was opened on the phone,
+     * which moves it there): a screen that shows the display again would stay black, so it is
+     * opened again there. Whether it was gone.
+     */
+    private fun relaunchIfGone(): Boolean {
+        val pkg = launched ?: return false
+        val id = displayId.takeIf { it >= 0 } ?: return false
+        if (tasksOn(id)?.isEmpty() != true) return false
+        val ctx = callerContext() ?: return false
+        Log.i(TAG, "$pkg had left display $id: opened again (${launch(ctx, pkg, id)})")
+        return true
+    }
+
+    /**
+     * Whether [pkg] keeps the layout it was started with when it comes to a display of another
+     * density: it says it sees to that itself, so Android doesn't build its screen anew, and then it
+     * doesn't all the way. YouTube and YouTube Music do, and were on the phone with the car's tiny
+     * player and cut-off buttons after a drive. Such an app is closed with the car's display
+     * ([createDisplay]), and opened anew when it goes to the phone earlier ([taskMoved]). Its
+     * service, and so what it plays, goes on. The others (Waze) move to the phone as they are.
+     */
+    private fun keepsLayout(ctx: Context, pkg: String): Boolean = runCatching {
+        val main = ctx.packageManager.getLaunchIntentForPackage(pkg)?.component ?: return false
+        seesToDensity(ctx.packageManager.getActivityInfo(main, 0).configChanges)
+    }.getOrDefault(false)
+
+    /** Task [task] is on [display] now: the launched app's, opened on the phone during the drive, may need the phone's layout. */
+    private fun taskMoved(task: Int, display: Int) {
+        val pkg = launched ?: return
+        if (display != Display.DEFAULT_DISPLAY || this.display == null) return
+        runCatching {
+            val info = rootTasks().firstOrNull { it.javaClass.getField("taskId").getInt(it) == task } ?: return
+            if ((info.javaClass.getField("topActivity").get(info) as? ComponentName)?.packageName != pkg) return
+            val ctx = callerContext() ?: return
+            if (keepsLayout(ctx, pkg)) Log.i(TAG, "$pkg went to the phone: opened anew there, for the phone's layout (${launch(ctx, pkg, display)})")
+        }.onFailure { Log.w(TAG, "task $task moved to the phone: ${(it.cause ?: it).message}") }
+    }
+
+    /**
+     * A call's screen or an alarm that came up on the app's display goes to the phone's screen, where
+     * it belongs. Android opens what opens by itself on the display touched last, which in a drive is
+     * the car's: Waze lay under the phone's call screen. What the driver opened from the app itself
+     * (a link, a number to call) stays with it.
+     */
+    private fun sendToPhone() {
+        val pkg = launched ?: return
+        val id = displayId.takeIf { display != null && it >= 0 } ?: return
+        val ctx = callerContext() ?: return
+        for (info in tasksOn(id).orEmpty()) runCatching {
+            val top = info.javaClass.getField("topActivity").get(info) as? ComponentName ?: return@runCatching
+            if (top.packageName == pkg || !opensByItself(ctx.packageManager.getActivityInfo(top, 0).flags)) return@runCatching
+            val int = Int::class.javaPrimitiveType
+            val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+            atm.javaClass.getMethod("moveRootTaskToDisplay", int, int).invoke(atm, info.javaClass.getField("taskId").getInt(info), Display.DEFAULT_DISPLAY)
+            Log.i(TAG, "${top.packageName} came up over $pkg: sent to the phone's screen")
+        }.onFailure { Log.w(TAG, "a screen over $pkg not sent to the phone: ${(it.cause ?: it).message}") }
+    }
+
+    /** The root tasks with an app on display [id]; null when the system doesn't say. */
+    private fun tasksOn(id: Int): List<Any>? = runCatching {
+        rootTasks().filter { it.javaClass.getField("displayId").getInt(it) == id && it.javaClass.getField("topActivity").get(it) != null }
+    }.onFailure { Log.w(TAG, "tasks on display $id: ${(it.cause ?: it).message}") }.getOrNull()
+
+    /** Every root task, from top to bottom, across displays (ActivityTaskManager.RootTaskInfo). */
+    private fun rootTasks(): List<Any> {
+        val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+        return (atm.javaClass.getMethod("getAllRootTaskInfos").invoke(atm) as List<*>).filterNotNull()
     }
 
     override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
@@ -150,11 +251,14 @@ class LaunchHostService : ILaunchHost.Stub {
     }
 
     /** [vd] now takes the app and its input, at [w] x [h]. */
-    private fun shown(vd: VirtualDisplay, w: Int, h: Int) {
+    private fun shown(vd: VirtualDisplay, w: Int, h: Int, dpi: Int) {
         display = vd
         displayId = vd.display.displayId
+        ownGroup = hasOwnGroup(vd.display.flags)
+        if (!ownGroup) Log.w(TAG, "display $displayId is in the phone's own display group: it goes off with the phone's screen")
         width = w
         height = h
+        this.dpi = dpi
         droppedLogged = false
     }
 
@@ -186,9 +290,7 @@ class LaunchHostService : ILaunchHost.Stub {
      */
     private fun focusPhone(id: Int) = runCatching {
         val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
-        // Root tasks from top to bottom, across displays.
-        val tasks = atm.javaClass.getMethod("getAllRootTaskInfos").invoke(atm) as List<*>
-        val next = nextFocus(tasks.mapNotNull { t -> t?.let { it.javaClass.getField("displayId").getInt(it) } }, id)
+        val next = nextFocus(rootTasks().map { it.javaClass.getField("displayId").getInt(it) }, id)
         // The task manager's call where it has one, else the window manager's (gone in Android 17).
         runCatching { atm.javaClass.getMethod("focusTopTask", Int::class.javaPrimitiveType).invoke(atm, next) }.getOrElse { first ->
             Log.i(TAG, "focusTopTask: ${(first.cause ?: first).message}")
@@ -210,11 +312,15 @@ class LaunchHostService : ILaunchHost.Stub {
         }
         screenOffReceiver = null
         receiverContext = null
+        moves.stop()
+        display?.let { focusPhone(displayId); runCatching { it.release() } }
+        // After the display: before it, one long untouched would go to sleep first, and its app with it.
         displayWakeLock?.let { lock -> runCatching { if (lock.isHeld) lock.release() } }
         displayWakeLock = null
-        display?.let { focusPhone(displayId); runCatching { it.release() } }
         display = null
         displayId = -1
+        ownGroup = false
+        launched = null
     }
 
     override fun destroy() {
@@ -225,14 +331,24 @@ class LaunchHostService : ILaunchHost.Stub {
     // ---------------------------------------------------------------- privileged plumbing (reflection)
 
     /**
-     * Hold the hosted display awake. Some Android 17 devices still suspend it with the physical
-     * display, so wake the phone after a power-off event or when starting while it is already off.
+     * Keeps display [id] on for as long as it is there. It is a screen of its own to Android, which
+     * turns it off after the phone's screen timeout without a touch. An app that asks for a screen that
+     * stays on (Waze) prevents that only while it is in front: a call's screen came up over it in a
+     * drive, the display went off ten seconds later, and nothing in the car turned it on again: black
+     * for the rest of the drive, whatever was opened. The phone's own screen is let be, as long as the
+     * display has a group of its own ([ownGroup]): Android keeps a group on or off as one.
+     *
+     * Once more for the same display turns it on, if it is off.
      */
     // BlockedPrivateApi: this runs in the privileged helper, which exempts PowerManager from the
     // hidden API checks when it starts (exemptHiddenApis); lint only sees the app's target SDK.
     @SuppressLint("BlockedPrivateApi")
     @Suppress("DEPRECATION")
-    private fun enableKeepAwakeFallback(ctx: Context, id: Int) {
+    private fun holdAwake(ctx: Context, id: Int) {
+        displayWakeLock?.let { lock ->
+            runCatching { lock.acquire() }.onFailure { Log.w(TAG, "display $id not woken: ${it.message}") }
+            return
+        }
         runCatching {
             val pm = ctx.getSystemService(PowerManager::class.java)
             val method = PowerManager::class.java.getDeclaredMethod(
@@ -241,14 +357,20 @@ class LaunchHostService : ILaunchHost.Stub {
                 String::class.java,
                 Int::class.javaPrimitiveType,
             ).apply { isAccessible = true }
-            val lock = method.invoke(pm, PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "aare:standalone-display", id)
-                as PowerManager.WakeLock
+            val wakeup = if (ownGroup) PowerManager.ACQUIRE_CAUSES_WAKEUP else 0
+            val lock = method.invoke(pm, PowerManager.SCREEN_BRIGHT_WAKE_LOCK or wakeup, "aare:launched-app", id) as PowerManager.WakeLock
             lock.setReferenceCounted(false)
             lock.acquire()
             displayWakeLock = lock
             Log.i(TAG, "holding display wake lock for display $id")
         }.onFailure { Log.w(TAG, "display wake lock failed for display $id", it) }
+    }
 
+    /**
+     * Some Android 17 devices still suspend display [id] with the phone's own, so wake the phone
+     * after a power-off event, or when starting while it is already off.
+     */
+    private fun wakePhoneWithDisplay(ctx: Context, id: Int) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == Intent.ACTION_SCREEN_OFF) wakePhysicalDisplay(id)
@@ -279,13 +401,17 @@ class LaunchHostService : ILaunchHost.Stub {
         }.apply { name = "AARE-display-wakeup"; isDaemon = true }.start()
     }
 
-    /** Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it. */
-    private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
+    /**
+     * Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it.
+     * With [closeApps], the apps on it are closed when it goes; else they go to the phone's screen, behind what is there.
+     */
+    private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, closeApps: Boolean): VirtualDisplay? {
         val dm = displayManager(ctx) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
         for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
-            val vd = runCatching { dm.createVirtualDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, flags) }
+            val all = if (closeApps) flags or FLAG_DESTROY_CONTENT_ON_REMOVAL else flags
+            val vd = runCatching { dm.createVirtualDisplay("AARE app", w, h, dpi.coerceAtLeast(120), surface, all) }
                 .onFailure { Log.w(TAG, "createVirtualDisplay(flags=$flags) failed: ${it.message}") }
                 .getOrNull()
             if (vd != null) return vd
@@ -497,13 +623,16 @@ class LaunchHostService : ILaunchHost.Stub {
                 "Landroid/app/ProfilerInfo;", "Landroid/hardware/input/InputManager;", "Landroid/hardware/input/InputManagerGlobal;",
                 "Landroid/hardware/display/DisplayManager;", "Landroid/os/PowerManager;",
                 "Landroid/view/MotionEvent;", "Landroid/view/KeyEvent;",
-                "Landroid/os/ServiceManager;", "Landroid/view/IWindowManager", "Landroid/app/ActivityTaskManager", "Landroid/app/IActivityTaskManager", "Landroid/app/TaskInfo;",
+                "Landroid/os/ServiceManager;", "Landroid/view/IWindowManager", "Landroid/app/ActivityTaskManager", "Landroid/app/IActivityTaskManager", "Landroid/app/TaskInfo;", "Landroid/app/ITaskStackListener",
             )
         }
     }
 
     private companion object {
         const val TAG = "AareLaunchHost"
+        /** How much shorter the display is for [NUDGE_MS], to have a picture drawn into a new surface of the same size. */
+        const val NUDGE_PX = 2
+        const val NUDGE_MS = 100L
         const val SOURCE_TOUCHSCREEN = 0x00001002 // InputDevice.SOURCE_TOUCHSCREEN
         const val SOURCE_KEYBOARD = 0x00000101 // InputDevice.SOURCE_KEYBOARD
         const val INJECT_INPUT_EVENT_MODE_ASYNC = 0
@@ -515,12 +644,33 @@ class LaunchHostService : ILaunchHost.Stub {
         const val FLAG_PUBLIC = 1 shl 0
         const val FLAG_PRESENTATION = 1 shl 1
         const val FLAG_OWN_CONTENT_ONLY = 1 shl 3 // without it an empty public display mirrors the phone's screen
+        const val FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 shl 8 // hidden, API 28+
         const val FLAG_TRUSTED = 1 shl 10 // hidden, API 29+
         const val FLAG_OWN_DISPLAY_GROUP = 1 shl 11 // hidden, API 31+
         const val FLAG_ALWAYS_UNLOCKED = 1 shl 12 // hidden, API 30+
         const val FULL_FLAGS = FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY or FLAG_TRUSTED or FLAG_OWN_DISPLAY_GROUP or FLAG_ALWAYS_UNLOCKED
     }
 }
+
+/** Whether an activity that handles [configChanges] itself is not built anew by Android on a display of another density. */
+internal fun seesToDensity(configChanges: Int): Boolean = configChanges and ActivityInfo.CONFIG_DENSITY != 0
+
+/**
+ * Whether a display with these [flags] (Display.getFlags) is in a display group of its own, as it was asked to be.
+ * From the display itself: Android can leave that out of what was asked for and make the display all the same.
+ */
+internal fun hasOwnGroup(flags: Int): Boolean = flags and DISPLAY_FLAG_OWN_DISPLAY_GROUP != 0
+
+private const val DISPLAY_FLAG_OWN_DISPLAY_GROUP = 1 shl 8 // Display.FLAG_OWN_DISPLAY_GROUP, hidden, API 31+
+
+/**
+ * Whether an activity with these [flags] (ActivityInfo) is made to come up by itself: it shows over
+ * the lock screen or turns the screen on, as a call's screen and an alarm do.
+ */
+internal fun opensByItself(flags: Int): Boolean = flags and (FLAG_SHOW_WHEN_LOCKED or FLAG_TURN_SCREEN_ON) != 0
+
+private const val FLAG_SHOW_WHEN_LOCKED = 0x800000 // ActivityInfo.FLAG_SHOW_WHEN_LOCKED, hidden
+private const val FLAG_TURN_SCREEN_ON = 0x1000000 // ActivityInfo.FLAG_TURN_SCREEN_ON, hidden
 
 /** How the launch helper names itself to system services. */
 internal enum class CallerIdentity {
