@@ -2695,8 +2695,9 @@ The app is to speak more than one protocol, so it gets one description of a car 
 module `:link`, plain Kotlin with nothing of any protocol in it. Each protocol module translates to and from it, and the
 app knows only `:link`. It is filled one area at a time, the car's controls first (`CarInput.kt`: touch, buttons, knob,
 touchpad); the translation is next to the protocol (`aap/link/AapInput.kt`), where it can be tested without Android.
+Then what the car measures and says about itself (`CarReadings.kt`, translated in `aap/link/AapCarData.kt`).
 
-- Values stay what the car sent, in neutral names: making up for a car's odd reports (`TouchGesture`, `TouchMapper`) is
-  done once, in the app, for every protocol.
+- Values stay what the car sent, in neutral names: making up for a car's odd reports (`TouchGesture`, `TouchMapper`, the
+  empty gauges and stand-in battery levels in `CarData`) is done once, in the app, for every protocol.
 - Key codes are Android's. `CarKeyCodes` has those only cars have.
 - Nothing changes for the cars that work: the same messages go out, in the same order.

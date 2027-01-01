@@ -28,6 +28,8 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.DtcCodes
+import net.prototux.aare.link.CarVector
+import net.prototux.aare.link.TurnSignal
 import net.prototux.aare.obd.ObdReader
 import net.prototux.aare.obd.ObdReadings
 import net.prototux.aare.service.ProjectionService
@@ -106,7 +108,7 @@ private fun carDataLines(car: CarData.State, proj: ProjectionService.State): Lis
         }
         if (open.isEmpty()) stringResource(R.string.car_data_closed) else open.joinToString(", ") })
     add(stringResource(R.string.car_data_lights), car.lights?.let { l ->
-        listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != CarData.Turn.NONE }?.name?.lowercase(),
+        listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != TurnSignal.NONE }?.name?.lowercase(),
             if (l.value.hazard == true) stringResource(R.string.car_data_hazard) else null).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_passenger), yesNo(car.passengerPresent?.value))
     add(stringResource(R.string.car_data_toll), yesNo(car.tollCardPresent?.value))
@@ -132,7 +134,7 @@ internal fun dtcText(bytes: ByteArray?): String? {
     return DtcCodes.describeAll(context, bytes, catalogue).joinToString("\n")
 }
 
-private fun xyz(v: CarData.Vector3): String? =
+private fun xyz(v: CarVector): String? =
     listOf(v.x, v.y, v.z).let { if (it.all { c -> c == null }) null else it.joinToString(", ") { c -> c?.let { "%.2f".format(it) } ?: "–" } }
 
 /**

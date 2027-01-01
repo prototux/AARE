@@ -48,6 +48,8 @@ import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.aap.link.AapControls
 import net.prototux.aare.aap.link.AapInputReports
+import net.prototux.aare.aap.link.AapReadings
+import net.prototux.aare.aap.link.toCarAbout
 import net.prototux.aare.car.VideoChoice.videoType
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
@@ -234,7 +236,7 @@ class CarSession(
             .onFailure { Log.w(TAG, "can't read the touch calibration", it) }.getOrNull()
         val tilts = runCatching { KnownHeadUnits(context).tilts(shared.carKey) }.getOrDefault(false)
         if (tilts) main.post { if (!shared.closed) { input.carTilts = true; net.prototux.aare.ui.car.CarFocusVisibility.tilt = true } }
-        CarData.discovered(response, owner = this, forceElectric = shared.vehicleOverride?.forceElectric == true)
+        CarData.discovered(response.toCarAbout(), owner = this, forceElectric = shared.vehicleOverride?.forceElectric == true)
         val rhd = response.driverPosition == DriverPosition.DRIVER_POSITION_RIGHT
         val quirks = shared.vehicleOverride
         main.post {
@@ -302,7 +304,7 @@ class CarSession(
                 }
                 s.hasMediaSourceService() -> microphone.mic = MicrophoneChannel(s, microphone.micListener, sendSetup = quirks?.micSetup ?: true).also { channels += it }
                 s.hasInputSourceService() -> inputServices += s
-                s.hasSensorSourceService() -> channels += SensorChannel(s, sensors.sensorListener)
+                s.hasSensorSourceService() -> channels += SensorChannel(s, AapReadings(sensors.readingsListener))
                 s.hasNavigationStatusService() -> carStatus.navStatus = NavigationStatusChannel(s).also { channels += it }
                 s.hasMediaPlaybackService() -> carStatus.playback = MediaPlaybackChannel(s).also { channels += it }
                 s.hasPhoneStatusService() -> carStatus.phoneStatus = PhoneStatusChannel(s) { carStatus.phoneBridge?.onInput(it) }.also { channels += it }

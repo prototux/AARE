@@ -1,8 +1,9 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.sensorsource.message.FuelDataOuterClass.FuelData
-import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
-import aap_protobuf.service.sensorsource.message.VehicleEnergyModelDataOuterClass.VehicleEnergyModelData
+import net.prototux.aare.link.CarEnergyModel
+import net.prototux.aare.link.CarFuel
+import net.prototux.aare.link.CarReadings
+import net.prototux.aare.link.CarSensor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -13,22 +14,17 @@ class CarDataTest {
 
     @Test
     fun energyModelChargeIsStoredOverCapacity() {
-        assertEquals(50f, CarData.EnergyModel(30_000, 60_000, null, null, null).batteryPercent!!, 0.01f)
-        assertNull(CarData.EnergyModel(30_000, null, null, null, null).batteryPercent)
-        assertNull(CarData.EnergyModel(30_000, 0, null, null, null).batteryPercent)
+        assertEquals(50f, CarEnergyModel(30_000, 60_000, null, null, null).batteryPercent!!, 0.01f)
+        assertNull(CarEnergyModel(30_000, null, null, null, null).batteryPercent)
+        assertNull(CarEnergyModel(30_000, 0, null, null, null).batteryPercent)
     }
 
     @Before @After
     fun forget() = CarData.reset()
 
-    private fun wh(value: Int) = VehicleEnergyModelData.Int32Value.newBuilder().setValue(value)
-    private fun battery(left: Int?, full: Int, at: Long, outside: Float? = null) = CarData.update(SensorBatch.newBuilder().addVehicleEnergyModelData(
-        VehicleEnergyModelData.newBuilder().setVehicleInfo(VehicleEnergyModelData.VehicleInfo.newBuilder()
-            // A level without a value is what a Lightning sends for one it doesn't know.
-            .setBatteryLevelWh(left?.let(::wh) ?: VehicleEnergyModelData.Int32Value.newBuilder()).setBatteryCapacityWh(wh(full))
-            .apply { if (outside != null) externalTempCelsius = outside })).build(), at)
-    private fun gauge(level: Int, range: Int, at: Long, low: Boolean? = false) = CarData.update(SensorBatch.newBuilder().addFuelData(
-        FuelData.newBuilder().setFuelLevel(level).setRange(range).apply { if (low != null) lowFuelWarning = low }).build(), at)
+    private fun battery(left: Int?, full: Int, at: Long, outside: Float? = null) =
+        CarData.update(CarReadings(energyModel = CarEnergyModel(left, full, null, outside, null)), at)
+    private fun gauge(level: Int, range: Int, at: Long, low: Boolean? = false) = CarData.update(CarReadings(fuel = CarFuel(level, range, low)), at)
 
     private val model get() = CarData.state.value.energyModel!!.value
     private val fuel get() = CarData.state.value.fuel!!.value
@@ -77,6 +73,16 @@ class CarDataTest {
         assertNull(model.batteryWh)
         gauge(50, 200, at = 15_000)
         assertEquals(50_000, model.batteryWh)
+    }
+
+    @Test
+    fun newsOfOneSensorLeavesTheOthersAlone() {
+        gauge(50, 200, at = 5)
+        assertEquals(setOf(CarSensor.RPM), CarData.update(CarReadings(rpm = 900f), 9))
+        assertEquals(50, fuel.levelPercent)
+        assertEquals(5L, CarData.state.value.fuel!!.atMillis)
+        assertEquals(CarData.Timed(900f, 9), CarData.state.value.rpm)
+        assertEquals(emptySet<CarSensor>(), CarData.update(CarReadings(unused = mapOf(CarSensor.TRAILER to 0)), 10))
     }
 
     @Test
