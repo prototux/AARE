@@ -382,6 +382,14 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("dashboard_take_turns", false)
         set(v) = prefs.edit { putBoolean("dashboard_take_turns", v) }
 
+    /**
+     * The dashboard's media card hides its buttons after a few seconds while music plays; a touch, the
+     * knob or a new track brings them back. Not while driving. Off: they're always there, as before.
+     */
+    var mediaCardButtonsSink: Boolean
+        get() = prefs.getBoolean("media_card_buttons_sink", false)
+        set(v) = prefs.edit { putBoolean("media_card_buttons_sink", v) }
+
     /** Seconds before the cards taking turns change by themselves; 0: only with a swipe. */
     var dashboardRotateSeconds: Int
         get() = prefs.getInt("dashboard_rotate_seconds", 0).let { if (it <= 0) 0 else it.coerceIn(3, 600) }
@@ -685,6 +693,15 @@ class Settings(context: Context) {
     var videos: Boolean
         get() = prefs.getBoolean("videos", false)
         set(v) = prefs.edit { putBoolean("videos", v) }
+
+    /**
+     * A playing video goes on in a small window over the car screen when it's left for another app.
+     * Off: leaving it stops it and keeps its place, as before; the dashboard's Video card, which is put
+     * there by hand, still takes it.
+     */
+    var videoSmallWindow: Boolean
+        get() = prefs.getBoolean("video_small_window", false)
+        set(v) = prefs.edit { putBoolean("video_small_window", v) }
 
     /** The Videos player's sound sync, in ms: positive plays the sound later against the picture, negative earlier. */
     var videoSyncMs: Int

@@ -93,7 +93,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -2173,6 +2172,7 @@ private fun cardLabel(cardId: String): String = when (cardId) {
     DashCard.MONTH.id -> stringResource(R.string.dash_card_month)
     DashCard.VEHICLE.id -> stringResource(R.string.dash_card_vehicle)
     DashCard.QUEUE.id -> stringResource(R.string.dash_card_queue)
+    DashCard.VIDEO.id -> stringResource(R.string.dash_card_video)
     // One of the user's cards, by its own name.
     else -> LocalOwnCards.current[cardId] ?: cardId
 }

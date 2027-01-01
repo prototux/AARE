@@ -114,6 +114,8 @@ import net.prototux.aare.audio.PhoneRecording
 import net.prototux.aare.aap.pcm.PcmFormat
 import net.prototux.aare.tts.CarVoice
 import net.prototux.aare.player.CarPlayerAudio
+import net.prototux.aare.player.VideoFloatingPlace
+import net.prototux.aare.player.VideoSession
 import net.prototux.aare.R
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
@@ -1412,6 +1414,8 @@ class CarSession(
         }
         // A screen taking car keys itself (the video player) gets them before the default actions; Home and Back always stay with the shell.
         if (code != KeyEvent.KEYCODE_HOME && code != KeyEvent.KEYCODE_BACK && runtime.screenInput?.onKey(code, down, longPress) == true) return
+        // A video playing on in its window or the dashboard's card, with no player screen to take them.
+        if (videoTakes(code, down)) return
         if (code == KeyEvent.KEYCODE_DPAD_CENTER && dashboardKnobPress.onKey(key)) return
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, key.longPress)
@@ -1460,7 +1464,7 @@ class CarSession(
         active = {
             val ui = runtime.ui
             settings.dashboardLayoutHold && (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard &&
-                ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null
+                ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null && !VideoFloatingPlace.holdMoves
         },
         onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },
         pass = { dispatchCarKey(it) },
@@ -1477,8 +1481,19 @@ class CarSession(
         if (key.code == KeyEvent.KEYCODE_DPAD_CENTER && !key.down && touchpad != null) input?.sendFeedback(FeedbackEvent.FEEDBACK_SELECT)
     }
 
+    /** Whether AARE's own video took this media key (see [VideoSession.onMediaKey]). */
+    private fun videoTakes(code: Int, down: Boolean): Boolean =
+        VideoSession.onMediaKey(context, settings, code, down, musicPlays = media.playback.value?.playWanted == true)
+
     /** A remapped key's action (see [resolveCarKeyAction]), the same ones the keys above reach by default. */
     private fun performCarKeyAction(action: CarKeyAction) {
+        val videoKey = when (action) {
+            CarKeyAction.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            CarKeyAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+            CarKeyAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> null
+        }
+        if (videoKey != null && videoTakes(videoKey, down = false)) return
         when (action) {
             CarKeyAction.HOME -> runtime.actions.goHome()
             CarKeyAction.HOME_APPS -> runtime.ui.homeOrApps(runtime.actions)

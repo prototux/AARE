@@ -271,6 +271,8 @@ class CarUiState {
     var dashTakeTurns by mutableStateOf(false)
     /** Seconds before the cards taking turns change by themselves; 0: only with a swipe (a setting). */
     var dashRotateSeconds by mutableStateOf(0)
+    /** The media card's buttons hide after a few seconds while music plays (a setting, off by default). */
+    var mediaCardButtonsSink by mutableStateOf(false)
     /** The id of the card showing among those taking turns; null: the first of them. */
     var dashTurnCard by mutableStateOf<String?>(null)
     /** The id of the card showing in each shared slot of a saved layout, by slot id; none: its first. */

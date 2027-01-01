@@ -82,6 +82,7 @@ class DashCardColorsTest {
         assertEquals(2, resolveCardColor(null, 2))
         assertNull(resolveCardColor(null, null))
         assertFalse(cardTakesColor(DashCard.MAP.id))
+        assertFalse(cardTakesColor(DashCard.VIDEO.id))
         assertTrue(cardTakesColor(DashCard.CLOCK.id))
         assertTrue(cardTakesArt(DashCard.VISUALIZER.id))
         assertFalse(cardTakesArt(DashCard.CLOCK.id))

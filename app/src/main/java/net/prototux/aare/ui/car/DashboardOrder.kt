@@ -45,7 +45,9 @@ enum class DashCard(override val id: String) : DashItem {
     /** The music visualizer on its own, while music plays. */
     VISUALIZER("visualizer"),
     /** This month's calendar page, today marked. */
-    MONTH("month");
+    MONTH("month"),
+    /** A video docked from the floating player. */
+    VIDEO("video");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */
@@ -154,6 +156,13 @@ internal fun dashboardTurns(order: List<String>, leaves: List<String>, visible: 
     val rest = order.filter { it != DashCard.MAP.id && it !in leaves && visible(it) }
     return if (rest.isEmpty()) emptyList() else listOf(holder) + rest
 }
+
+/**
+ * Those of the [cards] sharing a place that change by themselves. Not the video: it stays while it's
+ * the one shown, and is never turned to. Its card going off screen closes the video, or sends it
+ * to the floating window, which is right for a swipe but not every few seconds.
+ */
+internal fun turnsByItself(cards: List<String>): List<String> = cards - DashCard.VIDEO.id
 
 /** The card of [turning] that comes after [current] when the cards change by themselves, round and round; null to stay. */
 internal fun <T> nextInTurn(turning: List<T>, current: T): T? {
