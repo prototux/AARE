@@ -121,6 +121,9 @@ internal fun CarUiState.dashLayoutChoices(): List<String?> {
 internal fun CarUiState.canPickDashLayout(): Boolean =
     layout != CarLayout.CLASSIC && !editingLayout && savedDashLayouts().isNotEmpty()
 
+/** The shelf is open, over the dashboard: on another screen it has nothing to say, even before it's closed. */
+internal val CarUiState.layoutShelfOpen: Boolean get() = layoutPickerOpen && screen == CarScreen.Dashboard
+
 /** Preview off: the name of the layout just switched to is showing (and the knob switches layouts). */
 internal fun CarUiState.layoutNameShowing(now: Long = SystemClock.uptimeMillis()): Boolean = now < layoutNameUntil
 
@@ -277,6 +280,8 @@ internal fun BoxScope.DashLayoutShelf(state: CarUiState, actions: CarActions, wi
     val open = state.layoutPickerOpen && state.screen == CarScreen.Dashboard && state.canPickDashLayout() && !state.ringing
     // Leaving the dashboard, a call ringing (or the last saved layout going) closes it, the layout as it was.
     LaunchedEffect(open, state.layoutPickerOpen) { if (!open) state.layoutPickerOpen = false }
+    // The dashboard can be gone before that runs: an app opened by a wheel key or by voice.
+    DisposableEffect(Unit) { onDispose { state.layoutPickerOpen = false } }
     if (open) {
         BackHandler { state.layoutPickerOpen = false }
         // The knob drives the shelf while open (outside AnimatedVisibility so closing releases it at once).

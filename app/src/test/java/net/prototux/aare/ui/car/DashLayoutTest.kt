@@ -1281,6 +1281,12 @@ class DashLayoutTest {
         state.homePressed(fake.actions, touchscreen = true, rotary = true)
         assertFalse(state.layoutPickerOpen)
         assertNull(state.activeDashLayoutId())
+        // An app opened by a wheel key with the shelf open: nothing waits for it there.
+        state.layoutSwitchPressed(fake.actions)
+        assertTrue(state.layoutShelfOpen)
+        state.screen = CarScreen.App("maps")
+        assertFalse(state.layoutShelfOpen)
+        state.layoutPickerOpen = false
         // From the app list, Home goes back to the dashboard and opens nothing.
         state.screen = CarScreen.Launcher
         state.homePressed(fake.actions, touchscreen = true, rotary = true)

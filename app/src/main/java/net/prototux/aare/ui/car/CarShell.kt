@@ -220,16 +220,16 @@ internal fun ContentArea(
     // banner, an assistant bar) that took the knob meanwhile.
     LaunchedEffect(state.screen) {
         // Not while the layout shelf is open on a knob car: it holds the knob (see DashLayoutShelf).
-        if (!state.layoutPickerOpen) runCatching { focusEntry.requestFocus() }
+        if (!state.layoutShelfOpen) runCatching { focusEntry.requestFocus() }
         repeat(SCREEN_FOCUS_TRIES) {
             delay(SCREEN_FOCUS_RETRY_MS)
             if (contentFocused) return@LaunchedEffect
-            val elsewhere = state.layoutPickerOpen || CarKnobCapture.handler != null || RotaryAreas.focused()?.floating == true
+            val elsewhere = state.layoutShelfOpen || CarKnobCapture.handler != null || RotaryAreas.focused()?.floating == true
             if (CarFocusVisibility.rotary && !elsewhere) runCatching { focusEntry.requestFocus() }
         }
     }
     // Nor with the layout shelf open, which then takes the knob itself.
-    LaunchedEffect(inputMode) { if (!contentFocused && !state.layoutPickerOpen) runCatching { focusEntry.requestFocus() } }
+    LaunchedEffect(inputMode) { if (!contentFocused && !state.layoutShelfOpen) runCatching { focusEntry.requestFocus() } }
     // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
@@ -237,8 +237,8 @@ internal fun ContentArea(
     // keeps the knob to itself. An assistant bar closing with the knob on it leaves the focus
     // nowhere too: checked again then.
     val assistantShown = state.assistantAppId != null || state.assistantStandalonePkg != null || state.phoneAssistant != null
-    LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen, assistantShown) {
-        if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen) return@LaunchedEffect
+    LaunchedEffect(contentFocused, state.screen, state.layoutShelfOpen, assistantShown) {
+        if (contentFocused || !CarFocusVisibility.rotary || state.layoutShelfOpen) return@LaunchedEffect
         delay(FOCUS_LOST_GRACE_MS)
         if (RotaryAreas.focused() == null) {
             val ok = runCatching { focusEntry.requestFocus() }.getOrDefault(false)

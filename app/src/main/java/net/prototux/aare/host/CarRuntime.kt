@@ -83,6 +83,7 @@ import net.prototux.aare.ui.car.AppListStyle
 import net.prototux.aare.ui.car.drawnDensity
 import net.prototux.aare.ui.car.resolveCarDensity
 import net.prototux.aare.ui.car.layoutDensityDpi
+import net.prototux.aare.ui.car.layoutShelfOpen
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarActions
 import net.prototux.aare.ui.car.CarAppEntry
@@ -193,7 +194,7 @@ class CarRuntime(
 
     override val driving: Boolean get() = ui.drivingRestricted
     override val night: Boolean get() = ui.night
-    override val tryingLayouts: Boolean get() = ui.layoutPickerOpen
+    override val tryingLayouts: Boolean get() = ui.layoutShelfOpen
     override var screenWidthDp by mutableIntStateOf(1280)
     override var screenHeightDp by mutableIntStateOf(720)
     override var densityDpi by mutableIntStateOf(160)
