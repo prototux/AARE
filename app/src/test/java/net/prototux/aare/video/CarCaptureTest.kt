@@ -66,6 +66,23 @@ class CarCaptureTest {
     }
 
     @Test
+    fun recordingStopsBeforeThePhoneIsFull() {
+        assertTrue(roomToRecord(20_000_000_000L))
+        assertTrue(roomToRecord(1_000_000_000L))
+        assertFalse(roomToRecord(999_999_999L))
+        // What File.usableSpace says when it can't tell.
+        assertFalse(roomToRecord(0L))
+    }
+
+    @Test
+    fun aMoveThatWouldFillThePhoneIsntTried() {
+        assertTrue(copyFits("primary:Movies/AARE", size = 300_000_000L, usable = 900_000_000L))
+        assertFalse(copyFits("primary:Movies/AARE", size = 3_000_000_000L, usable = 900_000_000L))
+        // A memory card has its own space.
+        assertTrue(copyFits("1234-5678:AARE", size = 3_000_000_000L, usable = 900_000_000L))
+    }
+
+    @Test
     fun idleStreamDoesNoWork() {
         val state = CaptureStreamState()
         val d1 = state.onFrame(recordingWanted = false, screenshotWanted = false, keyFrame = false)

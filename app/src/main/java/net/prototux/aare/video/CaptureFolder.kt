@@ -50,6 +50,7 @@ object CaptureFolder {
     fun deliver(context: Context, file: File, mime: String): String {
         val tree = chosen(context) ?: return file.name
         return runCatching {
+            check(copyFits(DocumentsContract.getTreeDocumentId(tree), file.length(), file.usableSpace)) { "no room to copy it" }
             val resolver = context.contentResolver
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val doc = DocumentsContract.createDocument(resolver, parent, mime, file.name) ?: error("the folder refused a new file")
@@ -71,6 +72,14 @@ object CaptureFolder {
 /** A folder's tree document id ("primary:Movies/AARE") as a short name: the path, or the storage for its root. */
 internal fun treeLabel(treeDocumentId: String): String =
     treeDocumentId.substringAfter(':').ifEmpty { treeDocumentId.substringBefore(':') }
+
+/**
+ * Whether moving a file of [size] bytes leaves the phone some space: a move is a copy first, so on
+ * the phone's own storage ("primary:", where AARE's folder is) the file takes its size twice for a
+ * while. Other storage (a card, a cloud folder) doesn't count against [usable], the phone's free space.
+ */
+internal fun copyFits(treeDocumentId: String, size: Long, usable: Long): Boolean =
+    !treeDocumentId.startsWith("primary:") || usable - size >= 100_000_000L
 
 /** Display path for a saved capture: "<folder>/<file>" when delivered to a picked folder, else just the file name. */
 internal fun deliveredLabel(folderLabel: String?, fileName: String): String =

@@ -36,7 +36,8 @@ internal class CarScreenRecorder(context: Context) {
     private val queue = ArrayBlockingQueue<Event>(MAX_QUEUED_FRAMES + 1)
     private val queuedFrames = AtomicInteger(0)
     private val stopped = AtomicBoolean(false)
-    private val failed = AtomicBoolean(false)
+    /** It takes no more frames: it couldn't start, or it ended early, with what it had saved if it could be. */
+    private val over = AtomicBoolean(false)
 
     // Owned exclusively by the writer thread.
     private var file: File? = null
@@ -44,17 +45,18 @@ internal class CarScreenRecorder(context: Context) {
     private var track = -1
     private var firstUs = -1L
     private var lastWrittenUs = 0L
+    private var roomCheckedUs = 0L
 
     private val worker = thread(name = "aare-recording", start = true) { runWriter() }
 
     /**
      * Queues one encoded access unit for writing; non-blocking.
      * - [EnqueueResult.QUEUED]: accepted for background writing.
-     * - [EnqueueResult.FAILED]: permanent failure (unsupported codec, disk full, muxer error).
+     * - [EnqueueResult.FAILED]: it's over for good (unsupported codec, phone nearly full, muxer error).
      * - [EnqueueResult.DROPPED]: transient drop (queue full, format not ready yet, or already stopped).
      */
     fun enqueue(bytes: ByteArray, ptsUs: Long, keyFrame: Boolean, format: MediaFormat?): EnqueueResult {
-        if (failed.get()) return EnqueueResult.FAILED
+        if (over.get()) return EnqueueResult.FAILED
         if (format == null || stopped.get()) return EnqueueResult.DROPPED
         if (queuedFrames.incrementAndGet() > MAX_QUEUED_FRAMES) {
             queuedFrames.decrementAndGet()
@@ -82,14 +84,14 @@ internal class CarScreenRecorder(context: Context) {
                 when (ev) {
                     is Event.Frame -> {
                         queuedFrames.decrementAndGet()
-                        if (!failed.get()) writeFrame(ev)
+                        if (!over.get()) writeFrame(ev)
                     }
                     Event.Stop -> break
                 }
             }
             finish()
         } catch (_: InterruptedException) {
-            fail("interrupted")
+            end("interrupted")
         } finally {
             queue.clear()
             queuedFrames.set(0)
@@ -97,12 +99,14 @@ internal class CarScreenRecorder(context: Context) {
     }
 
     private fun begin(format: MediaFormat) {
-        if (muxer != null || failed.get()) return
+        if (muxer != null || over.get()) return
         var m: MediaMuxer? = null
         runCatching {
-            val out = File(app.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: app.filesDir, captureFileName("mp4"))
+            val dir = app.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: app.filesDir
+            dir.mkdirs()
+            if (!roomToRecord(dir.usableSpace)) { fail("didn't start: less than 1 GB free on the phone"); return }
+            val out = File(dir, captureFileName("mp4"))
             file = out
-            out.parentFile?.mkdirs()
             val created = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             m = created // before addTrack/start, so a failure there still releases it
             track = created.addTrack(format)
@@ -133,7 +137,18 @@ internal class CarScreenRecorder(context: Context) {
             set(0, frame.bytes.size, relUs, if (frame.keyFrame) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
         }
         runCatching { m.writeSampleData(track, ByteBuffer.wrap(frame.bytes), info) }
-            .onFailure { fail("stopped (${it.message})") }
+            .onFailure { end("stopped (${it.message})"); return }
+        if (relUs - roomCheckedUs >= ROOM_CHECK_US) {
+            roomCheckedUs = relUs
+            if (!roomToRecord(file?.usableSpace ?: 0L)) end("stopped: less than 1 GB free on the phone")
+        }
+    }
+
+    /** Ends it early: what was recorded until now is saved, if the muxer can still finish the file. */
+    private fun end(why: String) {
+        over.set(true)
+        DiagLog.add("car screen recording $why")
+        finish()
     }
 
     private fun finish() {
@@ -146,14 +161,14 @@ internal class CarScreenRecorder(context: Context) {
             fail("couldn't be finished (${finished.exceptionOrNull()?.message})")
             return
         }
-        if (failed.get()) return
         val out = file ?: return
+        file = null // delivered below: nothing may delete it any more
         val sizeKb = out.length() / 1024
         DiagLog.add("car screen recording saved: ${CaptureFolder.deliver(app, out, "video/mp4")} ($sizeKb KB)")
     }
 
     private fun fail(why: String) {
-        if (failed.getAndSet(true)) return
+        over.set(true)
         DiagLog.add("car screen recording $why")
         muxer?.let { m -> muxer = null; runCatching { m.release() } }
         file?.delete() // empty or unfinished: it wouldn't play
@@ -162,8 +177,13 @@ internal class CarScreenRecorder(context: Context) {
     companion object {
         /** ~1.5-3 s of headroom at 30-60 fps before dropping recording frames on a stalled disk. */
         private const val MAX_QUEUED_FRAMES = 90
+        /** How often, in recorded time, the free space is looked at. */
+        private const val ROOM_CHECK_US = 5_000_000L
     }
 }
+
+/** Whether the phone has room to go on recording. A video takes up to 1 MB a second, and a full phone breaks more than the recording. */
+internal fun roomToRecord(usableBytes: Long): Boolean = usableBytes >= 1_000_000_000L
 
 /** Monotonically non-decreasing relative MP4 sample timestamp (guards against clock-offset jitter). */
 internal fun nextSamplePtsUs(firstUs: Long, lastWrittenUs: Long, ptsUs: Long): Long =
