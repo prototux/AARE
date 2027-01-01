@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.LocalCarTouchScale
 import net.prototux.aare.ui.theme.OverMap
 
 /**
@@ -247,10 +248,24 @@ internal class LayoutKnobKeys(
 /** The room left between the shelf tab and the screen's corners, along the edge it's docked to. */
 private val SHELF_TAB_INSET = 28.dp
 
-/** How much room the shelf takes: below the dashboard, or beside it (first) on a very wide screen. */
-internal fun dashShelfSize(widthDp: Float, heightDp: Float): Pair<Boolean, Float> {
+/**
+ * How much room the shelf takes: below the dashboard, or beside it (first) on a very wide screen.
+ * As large on the glass whatever density the layout shown has ([touchScale], see `carTouchScale`).
+ */
+internal fun dashShelfSize(widthDp: Float, heightDp: Float, touchScale: Float = 1f): Pair<Boolean, Float> {
     val side = widthDp > heightDp * 2.1f
-    return side to if (side) (widthDp * 0.2f).coerceIn(200f, 320f) else (heightDp * 0.27f).coerceIn(130f, 210f)
+    return side to if (side) (widthDp * 0.2f).coerceIn(200f * touchScale, 320f * touchScale)
+        else (heightDp * 0.27f).coerceIn(130f * touchScale, 210f * touchScale)
+}
+
+/**
+ * How small the dashboard is laid out to leave room for the shelf, which sits on the screen's edge, in
+ * the margin [padDp] too: the cards keep [gutterDp] clear of it. A dashboard hardly larger than the shelf
+ * goes under it in part rather than to nothing.
+ */
+internal fun dashPreviewScale(side: Boolean, shelfSize: Float, widthDp: Float, heightDp: Float, padDp: Float, gutterDp: Float): Float {
+    val room = if (side) widthDp else heightDp
+    return if (room <= 0f) 1f else ((room + padDp - shelfSize - gutterDp) / room).coerceIn(0.25f, 1f)
 }
 
 /**
@@ -280,7 +295,7 @@ internal fun BoxScope.DashLayoutShelf(state: CarUiState, actions: CarActions, wi
     if (open) Box(Modifier.matchParentSize().pointerInput(Unit) {
         awaitEachGesture { awaitFirstDown().consume(); state.layoutPickerOpen = false }
     })
-    val (side, size) = dashShelfSize(widthDp, heightDp)
+    val (side, size) = dashShelfSize(widthDp, heightDp, LocalCarTouchScale.current)
     AnimatedVisibility(
         open,
         Modifier.align(if (side) Alignment.CenterEnd else Alignment.BottomCenter),

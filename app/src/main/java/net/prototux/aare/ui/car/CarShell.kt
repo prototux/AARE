@@ -131,6 +131,7 @@ import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarTouchScale
 import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.SegmentFont
 import net.prototux.aare.ui.theme.appIconFilter
@@ -681,8 +682,11 @@ internal fun Dashboard(
         val custom = if (previewing) state.layoutPreviewId != null else state.dashboardCustom
         val store = if (previewing) state.dashLayouts.selectLayout(key!!, state.layoutPreviewId) else state.dashLayouts
         val automatic = defaultDashLayout(w, h, gutter.value, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
+        // A layout only tried isn't drawn at its own density yet: whether its cards have room is asked at that one.
+        val (fitW, fitH) = if (previewing) contentSizeAt(w, h, state.densityDpi, store.forHeadUnit(key!!).activeLayout.let { it?.densityDpi ?: state.carDensityDpi.takeIf { dpi -> dpi > 0 } })
+            else w to h
         val saved = if (editor != null || key == null || !custom) null
-            else store.resolveLayout(key, w, h, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
+            else store.resolveLayout(key, fitW, fitH, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
                 emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig)
         val resolved = editor?.tree ?: saved?.root ?: automatic
         val spacing = editSpacing ?: saved?.layoutId?.let { id -> store.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
@@ -704,9 +708,8 @@ internal fun Dashboard(
         // The shelf open: the dashboard is laid out smaller, the screen's shape kept, to make room
         // for it under it or, on a very wide screen, beside it. Laid out, not drawn smaller: the
         // map is the navigation app's own surface, which a drawing transform doesn't move.
-        val (shelfSide, shelfSize) = dashShelfSize(w, h)
-        // The shelf sits on the screen's edge, in the margin too: the cards keep a gutter clear of it.
-        val k = if (!previewing) 1f else if (shelfSide) (w + pad - shelfSize - gutter.value) / w else (h + pad - shelfSize - gutter.value) / h
+        val (shelfSide, shelfSize) = dashShelfSize(w, h, LocalCarTouchScale.current)
+        val k = if (previewing) dashPreviewScale(shelfSide, shelfSize, w, h, pad, gutter.value) else 1f
         val gw = cw * k
         val gh = ch * k
         // The Border shrinks with the preview too, so it stays clear of the shelf.

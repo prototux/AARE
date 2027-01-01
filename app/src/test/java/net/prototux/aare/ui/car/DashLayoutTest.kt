@@ -1311,6 +1311,22 @@ class DashLayoutTest {
     }
 
     @Test
+    fun theShelfLeavesRoomForTheDashboardOnAnyScreen() {
+        for (w in listOf(50f, 300f, 700f, 1500f, 2300f)) for (h in listOf(40f, 120f, 240f, 440f, 900f)) {
+            val (side, size) = dashShelfSize(w, h)
+            val k = dashPreviewScale(side, size, w, h, padDp = 12f, gutterDp = 12f)
+            assertTrue("$w x $h: $k", k in 0.25f..1f)
+        }
+        val (side, size) = dashShelfSize(700f, 440f)
+        assertFalse(side)
+        assertEquals(440f, dashPreviewScale(side, size, 700f, 440f, 12f, 12f) * 440f + size, 0.01f)
+        assertEquals(1f, dashPreviewScale(side = false, shelfSize = 130f, widthDp = 0f, heightDp = 0f, padDp = 12f, gutterDp = 12f), 0f)
+        // The same pixels at a lower density are more dp: the shelf takes as many of the pixels.
+        val (_, low) = dashShelfSize(700f * 1.6f, 440f * 1.6f, touchScale = 1.6f)
+        assertEquals(size * 1.6f, low, 0.01f)
+    }
+
+    @Test
     fun whileACallRingsTheSwitchStaysOutOfItsWay() {
         for (preview in listOf(true, false)) {
             val state = carWithLayouts(NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id))).apply { dashboardLayoutPreview = preview }
