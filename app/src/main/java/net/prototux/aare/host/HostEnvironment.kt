@@ -15,7 +15,7 @@ interface HostEnvironment {
 
     val night: Boolean
 
-    /** The area apps draw in, in dp, and its density. */
+    /** The car screen's content area, in dp, and its density. An app usually has only a part of it ([CarAppConnection.setSlot]). */
     val screenWidthDp: Int
     val screenHeightDp: Int
     val densityDpi: Int

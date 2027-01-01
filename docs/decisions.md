@@ -1193,6 +1193,8 @@ phone's apps were back on the phone's own position.
 
 `CarAppConnection.surfaceAvailable` only ever has one surface owner per connection (an onSurfaceDestroyed before a new onSurfaceAvailable), and an app is never in both panes, so two *different* hosted Car App Library apps (two `CarAppConnection`s, two bound services, two surfaces) run side by side without sharing anything.
 
+One app replacing another in the same place (the dock layout, the second pane, the dashboard's map card) is a new screen, keyed by its connection in `CarAppScreen`: a map surface reports to the app it was made for, so it is never kept for the next one. The cluster's map is keyed the same way.
+
 So split screen (`ui/car/CarSplit.kt`, `CarUiState.secondaryAppId`) puts built-in screens and hosted car apps in the second pane (`canOpenBeside`). The phone mirror and a launched phone app stay full screen only. A car app in the second pane gets Back like any other; when it finishes, the other pane's app is left alone on screen (`leftAlone`). The primary pane is unrestricted (today's one-app slot).
 
 Opened by a long-press on a rail app icon ("open beside"), not the launcher grid: the launcher is one screen away from the dashboard, not reachable without leaving the app that's already open, while the rail stays on screen the whole time.
@@ -2026,6 +2028,9 @@ then runs them. The calls to the app, their order and their thread (main) are un
   resize check is scheduled for apps that size their map once, at every surface.
 - **A new map size** (`resizeRestart`): a new session only when the app is ready and the size
   differs from its session's first.
+- **A new configuration** (`configurationDue`): only to an app that is up, and only when something in
+  it changed. Before its session exists an app answers one with a failure, which ends the start;
+  what changed while it started (the car's day signal) goes out when it is ready.
 - **The app died** (`afterDeath`): ignored when idle or failed; on screen, three reconnects, after
   1, 2 and 3 s, then given up; the count starts afresh after 60 s up; off screen nothing is counted.
 - The connection keeps its state, its threading and its host binders, and the checks that need a
@@ -2039,6 +2044,26 @@ then runs them. The calls to the app, their order and their thread (main) are un
 - Left for a later step: `MapSizedOnceTest` and `RetriesAfterCrashTest` still test
   `mapNeedsNewSession` and `retriesAfterCrash`, which now live in `CarAppSessionRules.kt`; they
   were left untouched here and can be folded into `CarAppSessionRulesTest`.
+
+## Car apps: the configuration follows the slot
+
+A hosted app was told two sizes that disagreed: its map surface and visible area were its slot's
+(full screen beside the bar, a split pane, the dashboard's map card), its configuration
+(`screenWidthDp`, `screenHeightDp`, orientation) the car screen's whole content area, never updated
+when the slot changed. An app that places things by its configuration put them outside the card.
+
+- **The slot's size, from its layout** (`CarAppConnection.setSlot`, called by `CarAppScreen`): the
+  configuration is the slot's from then on, before the slot's surface comes, and again when the app
+  moves to another slot. An app not drawn yet (or only in the assistant bar) has the whole area.
+- **Created with the whole area, then told its slot.** The library makes the app's display once, from
+  the configuration the app is created with, and its display metrics stay those for the session.
+  The first slot is often the dashboard's card: created with that one, an app that reads the metrics
+  would stay card-sized full screen, which works today.
+- Rejected: a new session for each slot, as for the apps that size their map once: it loses the
+  app's screens and its route.
+- Not changed: the cluster's session is still told the main screen's size.
+- Not verified on a phone or in a car: which apps place things by the configuration. An app that
+  reads its display metrics instead is helped by neither this nor what was there before.
 
 ## One lease for the shared audio helper, Shizuku or root
 
