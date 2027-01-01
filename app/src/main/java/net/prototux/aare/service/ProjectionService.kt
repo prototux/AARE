@@ -43,6 +43,7 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.aap.AapSession
 import net.prototux.aare.aap.CertificateRefusal
 import net.prototux.aare.aap.PinRefusal
 import net.prototux.aare.aap.Transport
@@ -164,6 +165,8 @@ class ProjectionService : Service() {
     private var bluetoothDownAt: Long? = null
     /** The running wireless session's head unit address and handshake, until it is remembered at service discovery. */
     private var sessionHandshake: Pair<String, WirelessHandshake>? = null
+    /** Android may have shown its "connect to device" dialog in the current wireless attempt (set on the connect thread). */
+    @Volatile private var wifiDialog = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -304,6 +307,7 @@ class ProjectionService : Service() {
         lastWirelessAddress = address
         log("wireless: connecting to $address")
         _state.update { it.copy(status = getString(R.string.notif_status_connecting_wirelessly)) }
+        val awake = connectingWakeLock()
         wirelessJob = scope.launch {
             // Right after the Bluetooth link comes up some cars accept the connection but don't
             // start Android Auto yet (the Mach-E hangs up after a few silent seconds, #74); a
@@ -311,6 +315,8 @@ class ProjectionService : Service() {
             var retries = 0
             var restartRedials = 0
             while (true) {
+                awake.acquire(CONNECTING_AWAKE_MS)
+                wifiDialog = false
                 try {
                     val transport = connector.connect(device)
                     startSession(transport, LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
@@ -319,9 +325,10 @@ class ProjectionService : Service() {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    val step = WirelessRetry.next(WirelessRetry.classify(e, changingWifi), retries, restartRedials, retryWhenNotReady,
+                    val step = WirelessRetry.next(WirelessRetry.classify(e, changingWifi, wifiDialog), retries, restartRedials, retryWhenNotReady,
                         hasSession = { session != null },
-                        budget = { wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) } })
+                        budget = { wirelessRetryBudget(changingWifi) { WirelessConnector.isConnected(device) } },
+                        carConnected = { carBluetoothConnected(address) })
                     when (step) {
                         // An adapter's quick first try is there to be redialled: at once, and not as one of the retries.
                         WirelessRetry.Step.RedialNow -> {
@@ -337,7 +344,7 @@ class ProjectionService : Service() {
                         }
                         is WirelessRetry.Step.RetryAfter -> {
                             retries++
-                            log("wireless: the car didn't start Android Auto yet; trying again in ${step.waitMs / 1000} s ($retries/${step.budget})")
+                            log("wireless: the car isn't ready yet; trying again in ${step.waitMs / 1000} s ($retries/${step.budget})")
                             delay(step.waitMs)
                             if (session == null) continue
                             return@launch
@@ -352,7 +359,7 @@ class ProjectionService : Service() {
                     }
                 }
             }
-        }
+        }.releasing(awake)
     }
 
     /** The frequencies of the Wi-Fi bands this phone supports, for the bootstrap's (logged only) channel check. */
@@ -430,8 +437,10 @@ class ProjectionService : Service() {
      */
     private fun reconnectWireless(address: String) {
         reconnectJob?.cancel()
+        val awake = connectingWakeLock()
         reconnectJob = scope.launch {
             while (true) {
+                awake.acquire(CONNECTING_AWAKE_MS)
                 // Checked before each announce and wait too: wireless turned off during an attempt
                 // ends the series now, so the idle stop can run, instead of after one more wait.
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
@@ -455,7 +464,7 @@ class ProjectionService : Service() {
                 if (session != null) return@launch
             }
             endReconnecting("no link after ${WirelessReconnect.ATTEMPTS} attempts")
-        }
+        }.releasing(awake)
     }
 
     /** Whether the car at [address] has a Bluetooth link now ([WirelessConnector.isConnected]). */
@@ -525,14 +534,15 @@ class ProjectionService : Service() {
     /**
      * Before the car's Wi-Fi request (on the connect thread): for a car associated as a companion
      * device, have the request approved without Android's dialog where that's possible. Null: Android
-     * decides as usual.
+     * decides as usual. Notes in [wifiDialog] whether Android may ask the driver.
      */
     private fun approveWifi(address: String, credentials: WifiCredentials): AutoCloseable? {
+        wifiDialog = true
         val associated = CarCompanion.addresses(this)
         if (associated.isEmpty()) return null
         return when (WifiApproval.way(associated, address, credentials.bssid, settings.companionWifiShizuku, Privileged.now(this).wifiApproval)) {
-            WifiApproval.Way.COMPANION -> { log("wireless: the car's access point is an associated device: Android approves it by itself"); null }
-            WifiApproval.Way.SHIZUKU -> ShellWifi.approve(this, DiagAapLog)
+            WifiApproval.Way.COMPANION -> { log("wireless: the car's access point is an associated device: Android approves it by itself"); wifiDialog = false; null }
+            WifiApproval.Way.SHIZUKU -> ShellWifi.approve(this, DiagAapLog)?.also { wifiDialog = false }
             WifiApproval.Way.DIALOG -> null
         }
     }
@@ -582,11 +592,15 @@ class ProjectionService : Service() {
 
     private fun openUsb(accessory: UsbAccessory, retryOpen: Boolean = true) {
         // A head unit back after a drop is announced twice (its re-attach, and our wait for it).
-        val current = session
-        if (current != null && UsbReattach.same(usbAccessory, accessory) &&
-            !replacesSession(LinkKind.USB, sessionInfo?.kind, current.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
-            log("USB: already connected to this head unit")
-            return
+        session?.let { current ->
+            if (usbReplaces(current)) {
+                // Before the open, not after: Android lets only one holder open the accessory.
+                log("replacing a USB link that never reached the head unit")
+                dropSilentSession(current)
+            } else if (UsbReattach.same(usbAccessory, accessory)) {
+                log("USB: already connected to this head unit")
+                return
+            }
         }
         usbAccessory = accessory
         val usb = getSystemService(UsbManager::class.java)
@@ -615,6 +629,20 @@ class ProjectionService : Service() {
             return
         }
         startSession(transport, LinkKind.USB, peerKey = usbPeerKey(accessory))
+    }
+
+    /** Whether a new USB link takes over from [current], the running session ([replacesSession]). */
+    private fun usbReplaces(current: CarSession): Boolean =
+        replacesSession(LinkKind.USB, sessionInfo?.kind, current.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)
+
+    /** Ends [old], which the head unit never answered, to make room for a new link; its onEnded is ignored. */
+    private fun dropSilentSession(old: CarSession) {
+        session = null
+        old.stop()
+        releaseWakeLock()
+        // The new link may still have to ask for the USB permission, or fail to open.
+        _state.update { it.copy(connected = false, status = getString(R.string.notif_status_not_connected)) }
+        updateNotification(getString(R.string.notif_status_not_connected))
     }
 
     /**
@@ -678,16 +706,10 @@ class ProjectionService : Service() {
         wirelessHandshake: WirelessHandshake? = null, lanOneShot: Boolean = false,
     ) {
         if (destroyed) { transport.close(); return }
-        session?.let { old ->
-            if (!replacesSession(kind, sessionInfo?.kind, old.reachedHeadUnit, SystemClock.elapsedRealtime() - sessionStart)) {
-                log("already connected; refusing ${transport.name}")
-                transport.close()
-                return
-            }
-            log("replacing a USB link that never reached the head unit with ${transport.name}")
-            session = null
-            old.stop()
-            releaseWakeLock()
+        if (session != null) {
+            log("already connected; refusing ${transport.name}")
+            transport.close()
+            return
         }
         userEnded = false
         // A wireless head unit's Bluetooth link, watched so a drop later can tell an ignition off.
@@ -749,7 +771,6 @@ class ProjectionService : Service() {
         override fun onEnded(session: CarSession, reason: String, certificateRefusal: CertificateRefusal?, pinRefusal: PinRefusal?) {
             if (destroyed || this@ProjectionService.session !== session) return
             this@ProjectionService.session = null
-            releaseWakeLock()
             if (lanSession && pinRefusal != null && tcpServerLan) {
                 // Refused at the handshake, before any car screen: keep listening so it can reconnect after Trust.
                 lanVersionDrops = 0
@@ -786,7 +807,8 @@ class ProjectionService : Service() {
             val datesRefused = certificateRefusal?.notYetValid == true || certificateRefusal?.expired == true
             if (datesRefused) certNotice(getString(R.string.notif_cert_dates_title), why, retry = false)
             if (certificateRefusal == null) handshakeHangUps = 0
-            if (certificateRefusal != null && keepAfterHangUp(certificateRefusal)) {
+            val hangUpOnly = certificateRefusal != null && keepAfterHangUp(certificateRefusal)
+            if (hangUpOnly) {
                 log("head unit ${certificateRefusal}; offering \"${_state.value.certificate}\" again, as every head unit " +
                     "accepts a valid Google-issued certificate: this looks like a dropped link, not a refusal")
             } else if (certificateRefusal != null) {
@@ -811,12 +833,15 @@ class ProjectionService : Service() {
             // After a drive is when a phone without the app open learns its certificate is about to expire.
             CertificateUpdates.refresh(this@ProjectionService)
             watchedAddress?.let { address ->
-                reconnectsUsed = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - sessionStart, reconnectsUsed)
-                val dropped = WirelessReconnect.linkDropped(session.closedDuring, session.closeError,
-                    reconnecting = reconnectsUsed > 0, refused = pinRefusal != null || certificateRefusal != null)
+                reconnectsUsed = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - sessionStart,
+                    onCarScreen = session.closedDuring == AapSession.State.RUNNING, used = reconnectsUsed)
+                val dropped = WirelessReconnect.linkDropped(session.closeError, goodbye = session.carSaidGoodbye,
+                    refused = session.refusedHeadUnit || certificateRefusal != null && !hangUpOnly)
                 if (dropped && reconnectsUsed == 0) reconnectDroppedAt = SystemClock.elapsedRealtime()
                 if (reconnectWanted(address, dropped)) reconnectWireless(address) else if (reconnectJob?.isActive != true) endReconnecting(null)
             }
+            // Not before a reconnect series holds its own: the phone could fall asleep in between.
+            releaseWakeLock()
             // A USB link that dropped while still plugged in usually comes back: retry a few times.
             // Not a refused certificate: it would be refused again until the user trusts it.
             // The budget counts drops in a row, not per plug-in: a head unit that drops each link at once is not retried forever.
@@ -1070,6 +1095,20 @@ class ProjectionService : Service() {
         wakeLock?.takeIf { it.isHeld }?.release()
     }
 
+    /**
+     * Keeps the phone awake while a wireless link is made or made again: unplugged and with the
+     * screen off it may otherwise sleep through the wait before a try, or through the handshake (a
+     * foreground service alone doesn't keep it awake). One per job ([releasing]), taken anew for
+     * each try and never longer than [CONNECTING_AWAKE_MS].
+     */
+    private fun connectingWakeLock(): PowerManager.WakeLock = getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aare:connecting").apply { setReferenceCounted(false) }
+
+    /** Releases [lock] when this job is over, however it ends. */
+    private fun Job.releasing(lock: PowerManager.WakeLock): Job = apply {
+        invokeOnCompletion { if (lock.isHeld) lock.release() }
+    }
+
     /** Nothing to keep the service for ([ServiceIdle.keepAlive]). */
     private fun idle() = !ServiceIdle.keepAlive(idleSnapshot())
 
@@ -1133,6 +1172,8 @@ class ProjectionService : Service() {
         internal const val WIRELESS_RETRIES = 2
         /** The same for a `changingWifi` screen that stays connected over Bluetooth: about three minutes in all. */
         internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
+        /** How long one wireless try, with the wait before or after it, may keep the phone awake: longer than the slowest one. */
+        internal const val CONNECTING_AWAKE_MS = 5 * 60_000L
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         const val ACTION_USB = "net.prototux.aare.USB"
@@ -1306,8 +1347,8 @@ internal const val REPLACE_AFTER_MS = 2_000L
 /**
  * Whether a failed wireless attempt was a car that isn't ready yet, which is retried: it hung up or
  * stayed silent while negotiating. For a `changingWifi` screen, also when nothing on it took the
- * Bluetooth connection: those screens are often still starting up then. Other cars give up on
- * that as before.
+ * Bluetooth connection: those screens are often still starting up then. For other cars that is a
+ * failed link, retried less often ([WirelessRetry.Failure.linkFailed]).
  */
 internal fun wirelessCarNotReady(e: Throwable, changingWifi: Boolean): Boolean =
     generateSequence(e) { it.cause }.any { it is WirelessBootstrapException && it.whileNegotiating } ||

@@ -48,6 +48,8 @@ class WirelessException(
     val quickTry: Boolean = false,
     /** Nothing on the head unit took the Bluetooth connection: often it hasn't finished starting up. */
     val serviceUnreachable: Boolean = false,
+    /** On the head unit's network, but its projection server took none of the TCP connections. */
+    val serverUnreachable: Boolean = false,
 ) : IOException(message, cause)
 
 /** Runtime permissions the user has not granted (yet). Request [missing] and try again. */
@@ -358,7 +360,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     if (attempt < options.tcpAttempts) Thread.sleep(1_000)
                 }
             }
-            throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last)
+            throw WirelessException("cannot connect to the head unit's Android Auto server at $ip:$port", last, serverUnreachable = true)
         }
 
         private fun checkNotAborted() {

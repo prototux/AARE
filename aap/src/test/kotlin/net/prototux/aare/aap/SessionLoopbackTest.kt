@@ -471,6 +471,8 @@ open class SessionLoopbackTest {
         hu.sayByeBye()
         assertTrue(closed.await(3, TimeUnit.SECONDS))
         assertEquals(null, closeError)
+        assertTrue(phone.headUnitSaidGoodbye)
+        assertEquals(ByeByeReason.USER_SELECTION, phone.headUnitGoodbyeReason)
     }
 
     @Test
@@ -504,6 +506,7 @@ open class SessionLoopbackTest {
         // close() is interruptible: it must still reach onClosed.
         assertTrue("onClosed after the grace period", closed.await(3, TimeUnit.SECONDS))
         assertEquals(null, closeError)
+        assertFalse("the phone's goodbye is not the car's", phone.headUnitSaidGoodbye)
     }
 
     @Test

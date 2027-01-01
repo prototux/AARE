@@ -25,6 +25,12 @@ internal object WirelessRetry {
         val setupRestarted: Boolean,
         /** A VPN kept the socket off the car's Wi-Fi. */
         val vpnBlocked: Boolean,
+        /**
+         * One step of the connection failed that may work a little later: nothing took the
+         * Bluetooth connection, the phone didn't get onto the car's Wi-Fi, or its server took no
+         * connection.
+         */
+        val linkFailed: Boolean,
     )
 
     sealed interface Step {
@@ -40,22 +46,29 @@ internal object WirelessRetry {
 
     /**
      * [quickTry] is read on [e] itself, as the connector throws it; the other flags anywhere in
-     * its causes.
+     * its causes. [wifiDialog]: Android may have asked the driver about the car's Wi-Fi. Then a
+     * failed join isn't tried again: the driver may have said no, and would be asked each time.
      */
-    fun classify(e: Throwable, changingWifi: Boolean): Failure {
+    fun classify(e: Throwable, changingWifi: Boolean, wifiDialog: Boolean): Failure {
         val chain = generateSequence(e) { it.cause }
         return Failure(
             carNotReady = wirelessCarNotReady(e, changingWifi),
             quickTry = e is WirelessException && e.quickTry,
             setupRestarted = chain.any { it is WirelessBootstrapException && it.setupRestarted },
             vpnBlocked = chain.any { it is WirelessVpnBlockedException },
+            linkFailed = chain.any {
+                it is WirelessException && (it.serviceUnreachable || it.serverUnreachable) ||
+                    it is WirelessBootstrapException && it.joinFailed && !wifiDialog
+            },
         )
     }
 
     /**
      * The step after [failure], with [retries] waits and [restartRedials] immediate redials done so
-     * far in this series. [hasSession] and [budget] are asked only when a rule gets to them, and
-     * [budget] (a Bluetooth check for some cars) not before the redials are ruled out.
+     * far in this series. [hasSession], [budget] and [carConnected] (over Bluetooth) are asked only
+     * when a rule gets to them, and [budget] (a Bluetooth check for some cars) not before the
+     * redials are ruled out. A failed link is waited for like a car that isn't ready, out of the
+     * same [retries], but only while the car is there, and never longer than the usual retry count.
      */
     fun next(
         failure: Failure,
@@ -64,6 +77,7 @@ internal object WirelessRetry {
         retryWhenNotReady: Boolean,
         hasSession: () -> Boolean,
         budget: () -> Int,
+        carConnected: () -> Boolean,
     ): Step {
         if (failure.carNotReady && failure.quickTry && !hasSession()) return Step.RedialNow
         if (failure.setupRestarted && restartRedials < RESTART_REDIALS && !hasSession()) return Step.RedialCountingRestart
@@ -71,6 +85,9 @@ internal object WirelessRetry {
         if (failure.carNotReady && retryWhenNotReady && retries < allowed && !hasSession()) {
             // The wait stops growing at the usual retry count, whatever the budget, as it always did.
             return Step.RetryAfter(RETRY_DELAY_MS * minOf(retries + 1, ProjectionService.WIRELESS_RETRIES), allowed)
+        }
+        if (failure.linkFailed && retryWhenNotReady && retries < ProjectionService.WIRELESS_RETRIES && !hasSession() && carConnected()) {
+            return Step.RetryAfter(RETRY_DELAY_MS * (retries + 1), ProjectionService.WIRELESS_RETRIES)
         }
         return Step.GiveUp(failure.vpnBlocked)
     }

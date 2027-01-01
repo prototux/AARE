@@ -302,6 +302,7 @@ class WirelessBootstrapTest {
         val e = failure as WirelessBootstrapException
         assertEquals(WppStatus.PHONE_WIFI_DISABLED, e.status)
         assertFalse("a Wi-Fi problem on the phone isn't the car not being ready", e.whileNegotiating)
+        assertFalse("nor one that waiting solves", e.joinFailed)
         assertNull(phone.ready.poll())
         assertNull("the phone closes the link after a failure", readWppFrame(phoneToHu.input))
     }
@@ -316,6 +317,7 @@ class WirelessBootstrapTest {
         assertEquals(WppStatus.WIFI_NETWORK_UNAVAILABLE, connectionStatus.status.number)
         assertFalse(connectionStatus.hasErrorMessage())
         awaitEnd()
+        assertTrue("the car's network may come up later", (failure as WirelessBootstrapException).joinFailed)
     }
 
     @Test(timeout = 10_000)

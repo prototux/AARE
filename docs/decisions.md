@@ -617,8 +617,8 @@ dashboard uses the calendar; an agenda (more than one event) already looks a wee
 
 ## Reconnecting a wireless link that dropped
 
-A wireless session that reached the car screen and then failed without a bye-bye from either side
-is reconnected by itself: 5 single attempts, after 3, 6, 9, 12 and 15 s (`WirelessReconnect`),
+A wireless session that failed without a bye-bye from either side is reconnected by itself: 5 single
+attempts, after 3, 6, 9, 12 and 15 s (`WirelessReconnect`),
 apart from the initial connect's "car not ready yet" retries. A Disconnect, the car's bye-bye and
 the phone's Stop all say goodbye first, so they are never reconnected.
 
@@ -627,6 +627,16 @@ the phone's Stop all say goodbye first, so they are never reconnected.
   doesn't count: some adapters hang up their Bluetooth link right after the bootstrap.
 - A reconnected session that drops again within a minute continues the same budget, so a link
   that keeps failing is not reconnected forever.
+- **Also when it failed before the car screen was up** (it used to take one that had been there): some
+  cars close their first session while they are still starting, and the drive then began without
+  projection until the driver connected by hand. Not after a refused certificate, which needs the user,
+  nor after a goodbye from the car, however early. A hang-up during the TLS handshake that AARE takes
+  for a dropped link (`keepAfterHangUp`, once in a row) counts as one here too. Only a session that
+  was on the car screen starts a fresh budget, so a car that never gets there gets 5 attempts in all.
+- **The phone is kept awake** (a partial wake lock) while a wireless link is made or made again, the
+  waits between the tries included: with the screen off and no charger it could sleep through them, and
+  the reconnect came late or never. The lock ends with the series, is taken anew for each try and runs
+  out by itself after 5 minutes (`CONNECTING_AWAKE_MS`). Waiting between drives still holds none.
 
 ## One-tap wireless: companion device association
 
@@ -2054,13 +2064,21 @@ log sees.
 - **The rules, in order:** an adapter's quick first try is redialled at once and counts for
   nothing; a head unit that restarted its setup is redialled at once, twice per series, then falls
   through to the next rule; a car that isn't ready yet waits 10 s, then 20 s each time, up to the
-  budget; anything else ends the series, with the VPN text when a VPN was in the way and the raw
+  budget; a link that failed (below) waits 10 s, then 20 s; anything else ends the series, with the VPN text when a VPN was in the way and the raw
   reason otherwise. With a session already there, nothing is retried.
 - **Kept as they were:** `quickTry` is read on the thrown exception only, the other flags anywhere
   in its causes. The budget (a Bluetooth check for `changingWifi` screens) is asked only once the
   two redials are ruled out, and then even when the series ends; the session is looked at only by
   the rule that needs it. Both are passed as functions for that reason. A reconnect
   (`retryWhenNotReady = false`) keeps the two immediate redials and only loses the waits.
+- **A failed link is tried again too, twice:** nothing took the Bluetooth connection, the phone didn't
+  get onto the car's Wi-Fi, or the car's server took no connection. One such failure used to end the
+  automatic connection, e.g. with a car whose Wi-Fi comes up late. Only while the car is connected over
+  Bluetooth, out of the same count as the "not ready" waits (so the two never add up), and not in a
+  reconnect series, which has its own five attempts. A failed join only where Android can't have shown
+  its dialog (a companion access point, Shizuku, Android 9 and older): the driver may have declined it,
+  and would be asked again each time. Not with the phone's Wi-Fi off, unusable credentials or a VPN in
+  the way: waiting doesn't help there.
 - **Stays in the service:** the pre-checks, the one connector per series, the counters, the status
   and log lines, the wait itself and the look at the session after it, and the reconnect job with
   its own budget (`WirelessReconnect`).
