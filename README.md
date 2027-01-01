@@ -8,14 +8,14 @@ Android Auto. Plug your phone into the car, or connect wirelessly, and get your 
 messages and voice assistant on the car's screen, with the apps *you* choose. No Google Play
 Services, no account.
 
-![The car screen: CoMaps guiding, the music, and the bar along the bottom](docs/screenshots/main.png)
+![The car screen: a navigation app guiding, the music, and the bar along the bottom](docs/screenshots/main.png)
 
 ## Highlights
 
 **Your apps on the car screen**
 
-- **Open navigation apps:** CoMaps, Organic Maps, OsmAnd and any app built with the AndroidX Car
-  App Library, F-Droid builds included.
+- **Open source navigation apps:** any app built with the AndroidX Car App Library, F-Droid builds
+  included.
 - **Any music app:** Tempus (Subsonic/Navidrome), podcasts, radio, local players: anything with a
   media library. Browse, search, see what's playing.
 - **Messages, hands-free:** WhatsApp, Signal, SMS and other messaging apps, read aloud, marked as
