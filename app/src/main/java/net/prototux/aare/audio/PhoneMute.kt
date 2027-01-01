@@ -53,7 +53,7 @@ class PhoneMute(context: Context) {
     fun set(on: Boolean, restoreAfterMs: Long = 0L) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         if (on) cancelPendingRestore()
-        if (on == wanted) { if (!on && pending == null) restore(am, prefs, RESTORED); return }
+        if (on == wanted) { if (!on && pending == null) unmute(RESTORED); return }
         wanted = on
         if (on) {
             runCatching { am.registerAudioPlaybackCallback(playback, main) }
@@ -62,10 +62,22 @@ class PhoneMute(context: Context) {
             runCatching { am.unregisterAudioPlaybackCallback(playback) }
             main.removeCallbacks(muteAgain)
             heldOpen = false
+            if (mutedByAnother) return
+            mutedBy = null
             // The session's end: the volume comes back over RAMP_MS rather than all at once.
             cancelPendingRestore()
             rampBack(am, prefs, restoreAfterMs)
         }
+    }
+
+    /** A newer session keeps the phone muted by now (a session can end after the next one began): the volume is its to put back. */
+    private val mutedByAnother: Boolean get() = mutedBy.let { it != null && it !== this }
+
+    /** Puts the volume back, unless it is another session's ([mutedByAnother]); true if it did. */
+    private fun unmute(why: String?): Boolean {
+        if (mutedByAnother) return false
+        mutedBy = null
+        return restore(am, prefs, why)
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -75,7 +87,7 @@ class PhoneMute(context: Context) {
             main.removeCallbacks(muteAgain)
             if (!heldOpen) {
                 heldOpen = true
-                if (restore(am, prefs, null)) DiagLog.add("car audio: an app that can't be captured is playing, phone volume back on")
+                if (unmute(null)) DiagLog.add("car audio: an app that can't be captured is playing, phone volume back on")
             }
         } else if (heldOpen) {
             // Not at once: a voice reading aloud can drop its player between sentences.
@@ -87,6 +99,7 @@ class PhoneMute(context: Context) {
     }
 
     private fun mute() {
+        mutedBy = this
         if (prefs.contains(KEY_VOLUME)) return
         val v = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrNull() ?: return
         // Already silent: nothing to undo later.
@@ -99,6 +112,9 @@ class PhoneMute(context: Context) {
     }
 
     companion object {
+        /** The session that muted the phone last, null once the volume is back (main thread). */
+        private var mutedBy: PhoneMute? = null
+
         /**
          * The volume coming back after a session ([set] with restoreAfterMs, then [rampBack]).
          * Process-wide: the next session's PhoneMute cancels it ([cancelPendingRestore]).

@@ -27,11 +27,13 @@ class WirelessRetryStepsTest {
 
     private fun classify(e: Throwable) = WirelessRetry.classify(e, changingWifi = false, wifiDialog = true)
 
+    private val allRetries = listOf(Step.RetryAfter(3_000, 3), Step.RetryAfter(7_000, 3), Step.RetryAfter(20_000, 3), Step.GiveUp(vpnBlocked = false))
+
     private val notAsked: () -> Boolean = { error("only a failed link asks whether the car is connected") }
 
     /** The steps of a whole series failing with [e] each time, counting as the service does. */
     private fun series(
-        e: Throwable, retryWhenNotReady: Boolean = true, budget: Int = 2, hasSession: Boolean = false,
+        e: Throwable, retryWhenNotReady: Boolean = true, budget: Int = 3, hasSession: Boolean = false,
         carConnected: Boolean = true, wifiDialog: Boolean = true,
     ): List<Step> {
         val steps = mutableListOf<Step>()
@@ -71,18 +73,19 @@ class WirelessRetryStepsTest {
     @Test fun aSetupRestartIsRedialledTwiceThenFallsThroughToTheNextRule() {
         assertEquals(listOf(Step.RedialCountingRestart, Step.RedialCountingRestart, Step.GiveUp(vpnBlocked = false)), series(restarted))
         assertEquals(
-            listOf(Step.RedialCountingRestart, Step.RedialCountingRestart, Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2),
-                Step.GiveUp(vpnBlocked = false)),
+            listOf(Step.RedialCountingRestart, Step.RedialCountingRestart) + allRetries,
             series(restartedNotReady))
     }
 
-    @Test fun aCarNotReadyWaitsTenThenTwentySecondsThenGivesUp() {
-        assertEquals(listOf(Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2), Step.GiveUp(vpnBlocked = false)), series(hungUp))
+    /** One soon, as most cars that hang up once take the next try, then 10 and 30 s on. */
+    @Test fun aCarNotReadyIsAskedAgainSoonThenLessOften() {
+        assertEquals(allRetries, series(hungUp))
+        assertEquals(listOf(3_000L, 10_000L, 30_000L), series(hungUp).filterIsInstance<Step.RetryAfter>().runningFold(0L) { at, s -> at + s.waitMs }.drop(1))
     }
 
     @Test fun aLongerBudgetKeepsWaitingTwentySeconds() {
-        val steps = series(hungUp, budget = 9)
-        assertEquals(listOf(10_000L) + List(8) { 20_000L }, steps.filterIsInstance<Step.RetryAfter>().map { it.waitMs })
+        val steps = series(hungUp, budget = 10)
+        assertEquals(listOf(3_000L, 7_000L) + List(8) { 20_000L }, steps.filterIsInstance<Step.RetryAfter>().map { it.waitMs })
         assertEquals(Step.GiveUp(vpnBlocked = false), steps.last())
     }
 
@@ -114,7 +117,7 @@ class WirelessRetryStepsTest {
         assertEquals(Step.GiveUp(vpnBlocked = false), WirelessRetry.next(classify(other), 0, 0, true, noSessionRead, { 2 }, notAsked))
         // Out of restart redials and out of retries: both rules stop before the session.
         assertEquals(Step.GiveUp(vpnBlocked = false),
-            WirelessRetry.next(classify(restartedNotReady), retries = 2, restartRedials = 2, retryWhenNotReady = true, noSessionRead, { 2 }, notAsked))
+            WirelessRetry.next(classify(restartedNotReady), retries = 3, restartRedials = 2, retryWhenNotReady = true, noSessionRead, { 3 }, notAsked))
     }
 
     @Test fun theBudgetIsAskedOnceTheRedialsAreRuledOutEvenToGiveUp() {
@@ -133,7 +136,7 @@ class WirelessRetryStepsTest {
     }
 
     @Test fun aVpnOnACarNotReadyIsRetriedFirstAndSaidAtTheEnd() {
-        assertEquals(listOf(Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2), Step.GiveUp(vpnBlocked = true)), series(vpnNotReady))
+        assertEquals(allRetries.dropLast(1) + Step.GiveUp(vpnBlocked = true), series(vpnNotReady))
     }
 
     @Test fun flagsAreFoundOnNestedCauses() {
@@ -156,12 +159,11 @@ class WirelessRetryStepsTest {
         assertTrue(WirelessRetry.classify(noBluetooth, changingWifi = true, wifiDialog = false).carNotReady)
     }
 
-    private val twoRetries = listOf(Step.RetryAfter(10_000, 2), Step.RetryAfter(20_000, 2), Step.GiveUp(vpnBlocked = false))
     private val gaveUp = listOf(Step.GiveUp(vpnBlocked = false))
 
-    @Test fun aFailedLinkIsTriedTwiceMoreWhileTheCarIsConnected() {
-        assertEquals(twoRetries, series(noBluetooth))
-        assertEquals(twoRetries, series(noServer))
+    @Test fun aFailedLinkIsTriedAgainWhileTheCarIsConnected() {
+        assertEquals(allRetries, series(noBluetooth))
+        assertEquals(allRetries, series(noServer))
         for (e in listOf(noBluetooth, noServer)) {
             assertEquals("the car is gone", gaveUp, series(e, carConnected = false))
             assertEquals("a reconnect has its own attempts", gaveUp, series(e, retryWhenNotReady = false))
@@ -170,16 +172,16 @@ class WirelessRetryStepsTest {
     }
 
     @Test fun aFailedJoinIsOnlyTriedAgainWhereAndroidAsksNothing() {
-        assertEquals(twoRetries, series(noWifi, wifiDialog = false))
+        assertEquals(allRetries, series(noWifi, wifiDialog = false))
         assertEquals(gaveUp, series(noWifi, wifiDialog = true))
         assertEquals("waiting doesn't turn the phone's Wi-Fi on", gaveUp, series(WirelessBootstrapException("Wi-Fi is off"), wifiDialog = false))
     }
 
     /** Both kinds of wait come out of one count: a car that fails in both ways isn't tried twice as often. */
     @Test fun failedLinksAndACarNotReadyShareTheirRetries() {
-        assertEquals(gaveUp.single(), WirelessRetry.next(classify(noServer), retries = 2, restartRedials = 0, retryWhenNotReady = true,
-            hasSession = { false }, budget = { 2 }, carConnected = { true }))
+        assertEquals(gaveUp.single(), WirelessRetry.next(classify(noServer), retries = 3, restartRedials = 0, retryWhenNotReady = true,
+            hasSession = { false }, budget = { 3 }, carConnected = { true }))
         // Nor does the longer budget of a changingWifi screen count for a failed link.
-        assertEquals(twoRetries, series(noServer, budget = 9))
+        assertEquals(allRetries, series(noServer, budget = 10))
     }
 }
