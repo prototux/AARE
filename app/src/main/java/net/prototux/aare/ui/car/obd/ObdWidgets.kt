@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car.obd
 
+import net.prototux.aare.R
 import net.prototux.aare.ui.car.carClickable
 import net.prototux.aare.ui.theme.LocalCarDimens
 
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -239,6 +241,13 @@ internal fun Note(text: String, modifier: Modifier = Modifier, maxLines: Int = 2
 
 @Composable
 internal fun Warning(text: String) = Note(text, maxLines = 1, color = ObdRed)
+
+/** The translated names, where the app has them. */
+@Composable
+internal fun speedUnit(u: ObdUnits) = stringResource(if (u.miles) R.string.dash_speed_mph else R.string.unit_kmh)
+
+@Composable
+internal fun economyUnit(u: ObdUnits) = if (u.miles) "mpg" else stringResource(R.string.obd_unit_kmpl)
 
 internal const val DASH = "--"
 
