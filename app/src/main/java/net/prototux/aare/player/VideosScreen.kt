@@ -134,8 +134,7 @@ internal fun VideosScreen(runtime: CarRuntime, driving: Boolean, settings: Setti
     if (page is VideoPage.Playing) {
         val queue = page.queue
         val step: ((Int) -> Unit)? = if (queue.size > 1) { d ->
-            val at = queue.indexOfFirst { it.uri == page.item.uri }.coerceAtLeast(0)
-            go(stack.dropLast(1) + VideoPage.Playing(queue[(at + d).mod(queue.size)], queue))
+            channelAfter(queue, page.item.uri, d)?.let { go(stack.dropLast(1) + VideoPage.Playing(it, queue)) }
         } else null
         // Not keyed on item.uri: VideoSession owns the player and state, so a channel step
         // replaces the stream in place without disposing the full view into the floating window.

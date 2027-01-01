@@ -518,7 +518,7 @@ internal fun playPress(playWhenReady: Boolean, ended: Boolean, heldBack: Boolean
 private const val SEEK_MS = 10_000L
 /** Clicks closer together than this keep a scrub's step growing. */
 private const val SCRUB_STREAK_MS = 700L
-private const val BIG_SEEK_MS = 60_000L
+internal const val BIG_SEEK_MS = 60_000L
 private const val CONTROLS_MS = 4_000L
 private const val SYNC_STEP_MS = 50
 private const val SYNC_MAX_MS = 2_000

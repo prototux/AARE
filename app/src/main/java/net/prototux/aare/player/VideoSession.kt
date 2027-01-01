@@ -1,6 +1,7 @@
 package net.prototux.aare.player
 
 import android.content.Context
+import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -309,9 +310,54 @@ internal object VideoSession {
         position = to
     }
 
+    /**
+     * The car's media keys while the video plays on in the floating window or the dashboard's card
+     * (the full player takes them itself, while it's on screen). False when they aren't for the
+     * video ([videoTakesKeys]): then they're the music's. [musicPlays]: the phone's own media does.
+     */
+    fun onMediaKey(context: Context, settings: Settings, code: Int, down: Boolean, musicPlays: Boolean): Boolean {
+        if (!videoTakesKeys(open = player != null, wantsToPlay, musicPlays)) return false
+        when (code) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) playPause()
+            KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && press() != PlayPress.PAUSE) playPause()
+            KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down) pause()
+            KeyEvent.KEYCODE_MEDIA_NEXT -> if (!down) skip(context, settings, 1)
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!down) skip(context, settings, -1)
+            else -> return false
+        }
+        return true
+    }
+
+    /** As the full player's next and previous keys: a minute on or back, or on Live TV the next or previous channel. */
+    private fun skip(context: Context, settings: Settings, by: Int) {
+        val now = item ?: return
+        if (!now.live) { seekBy(by * BIG_SEEK_MS); return }
+        val channels = queue
+        val next = channelAfter(channels, now.uri, by) ?: return
+        val place = mode
+        open(context, next, settings, channels)
+        mode = place
+        // The Videos app left on the old channel: it comes back on this one.
+        if (VideosMemory.stack.last() is VideoPage.Playing) VideosMemory.openPlaying(next, channels)
+    }
+
     /** Seeks [ms] forward (back if negative). Ignored for Live TV. */
     fun seekBy(ms: Long) {
         if (item?.live == true) return
         player?.let { seekTo(it.currentPosition + ms) }
     }
+}
+
+/**
+ * Whether the car's media keys are for the video rather than the phone's music: while the video
+ * plays, and while both are paused, as the video is what's on screen. Not once other music plays:
+ * it took the sound from the video, and is what the driver hears.
+ */
+internal fun videoTakesKeys(open: Boolean, videoPlays: Boolean, musicPlays: Boolean): Boolean = open && (videoPlays || !musicPlays)
+
+/** The channel [by] places after the one at [uri] in [channels], round and round; null with no other. */
+internal fun channelAfter(channels: List<VideoItem>, uri: String, by: Int): VideoItem? {
+    if (channels.size < 2) return null
+    val at = channels.indexOfFirst { it.uri == uri }.coerceAtLeast(0)
+    return channels[(at + by).mod(channels.size)]
 }
