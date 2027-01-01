@@ -192,6 +192,21 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("calls_to_car", false)
         set(v) = prefs.edit { putBoolean("calls_to_car", v) }
 
+    /** Turn the phone's Bluetooth on when a car that takes calls connects (PhoneBluetoothPower). Off by default. */
+    var bluetoothOnInCar: Boolean
+        get() = prefs.getBoolean("bluetooth_on_in_car", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_on_in_car", v) }
+
+    /** Turn Bluetooth off again after the drive, if AARE turned it on. */
+    var bluetoothOffAfterCar: Boolean
+        get() = prefs.getBoolean("bluetooth_off_after_car", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_off_after_car", v) }
+
+    /** AARE turned Bluetooth on and nobody turned it off since: kept here so a crash doesn't lose it. Not a user setting. */
+    var bluetoothTurnedOn: Boolean
+        get() = prefs.getBoolean("bluetooth_turned_on", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_turned_on", v) }
+
     /** Where the car screen's bar goes: next to the driver ([RAIL_AUTO]), [RAIL_LEFT], [RAIL_RIGHT] or [RAIL_BOTTOM]. */
     var railPosition: String
         get() = prefs.getString("rail_position", null)
@@ -793,6 +808,14 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("pause_for_car_mic", v) }
 
     /**
+     * A soft chime in the car when a car app (an assistant) starts and stops listening on the car's
+     * mic (`ListenTones`). Off by default: it uses the car's voice channel, and asks for the sound.
+     */
+    var listenChime: Boolean
+        get() = prefs.getBoolean("listen_chime", false)
+        set(v) = prefs.edit { putBoolean("listen_chime", v) }
+
+    /**
      * Pause the music while an app without a media browser plays (an app reading aloud, an
      * assistant answering), and play it again 2 s after it stops. Off by default.
      */
@@ -945,6 +968,11 @@ class Settings(context: Context) {
     var carKeyMap: Map<Int, String>
         get() = CarKeyMapCodec.decode(prefs.getStringSet("car_key_map", emptySet()).orEmpty())
         set(v) = prefs.edit { putStringSet("car_key_map", CarKeyMapCodec.encode(v)) }
+
+    /** The same for holding the key (`KeyHolds`): no entry, and holding it does what it did before. */
+    var carKeyHoldMap: Map<Int, String>
+        get() = CarKeyMapCodec.decode(prefs.getStringSet("car_key_hold_map", emptySet()).orEmpty())
+        set(v) = prefs.edit { putStringSet("car_key_hold_map", CarKeyMapCodec.encode(v)) }
 
     /** Stable random id sent to head units so they recognise this phone. */
     val instanceId: String

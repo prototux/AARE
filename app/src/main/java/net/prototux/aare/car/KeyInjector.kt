@@ -40,11 +40,15 @@ internal data class CarKey(
  * Keys in [carLongPressOnly] (HOME) get no hold: they go through as the car sends them, with its own
  * longpress flag. A car whose key-up comes late would otherwise turn a short HOME press into a long
  * one, which leaves the projection.
+ *
+ * A key the user gave an action for holding it ([timed]) is timed here in both cases: they asked for
+ * the long press, and not every car (or Bluetooth knob) sends the flag.
  */
 internal class KeyInjector(
     private val longPressTimeoutMs: Long,
     private val scheduler: Scheduler,
     private val carLongPressOnly: Set<Int> = emptySet(),
+    private val timed: (Int) -> Boolean = { false },
     private val emit: (CarKey) -> Unit,
 ) {
     interface Scheduler {
@@ -87,7 +91,7 @@ internal class KeyInjector(
     fun onKey(code: Int, down: Boolean, metaState: Int, carLongPress: Boolean) {
         val meta = metaStateFor(code, metaState)
         val now = scheduler.uptimeMillis()
-        if (code in carLongPressOnly) {
+        if (code in carLongPressOnly && (code in passedDown || !timed(code))) {
             val downTime = if (down) passedDown.getOrPut(code) { now } else passedDown.remove(code) ?: now
             emit(CarKey(code, down, meta, longPress = carLongPress, downTime = downTime))
             return
@@ -128,7 +132,7 @@ internal class KeyInjector(
         }
         if (hold == null) {
             val first = CarKey(code, true, meta, downTime = now)
-            held[code] = Hold(first).also { if (code !in FOCUS_KEYS) scheduler.postDelayed(it, longPressTimeoutMs) }
+            held[code] = Hold(first).also { if (code !in FOCUS_KEYS || timed(code)) scheduler.postDelayed(it, longPressTimeoutMs) }
             emit(first)
         } else {
             emit(CarKey(code, true, meta, repeat = ++hold.repeats, downTime = hold.first.downTime))
