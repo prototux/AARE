@@ -67,9 +67,21 @@ class SessionOptions(
      * matches what they asked for.
      */
     val echoHeadUnitVersion: Boolean = false,
+    /** How long the head unit has to send its version request before the session gives up. */
+    val versionRequestTimeoutMs: Long = VERSION_REQUEST_TIMEOUT_MS,
 ) {
     init {
         require(pins == null || peerKey != null) { "peerKey is required with pins" }
+    }
+
+    companion object {
+        const val VERSION_REQUEST_TIMEOUT_MS = 15_000L
+        /**
+         * Over USB some head units open the accessory long before they talk on it (a Mazda 6 took
+         * up to 25 s). Waiting costs little there: an unplugged cable ends the read at once, and a
+         * head unit that attaches again replaces the silent session.
+         */
+        const val USB_VERSION_REQUEST_TIMEOUT_MS = 45_000L
     }
 }
 
@@ -252,7 +264,7 @@ class AapSession(
         // The head unit opens with a version request; if nothing comes at all, give up.
         schedule({
             if (state == State.VERSION) fail("no version request from head unit", null)
-        }, 15, TimeUnit.SECONDS)
+        }, options.versionRequestTimeoutMs, TimeUnit.MILLISECONDS)
         log.i("session started on ${transport.name}")
     }
 

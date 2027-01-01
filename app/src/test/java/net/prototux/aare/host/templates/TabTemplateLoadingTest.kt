@@ -23,6 +23,13 @@ class TabTemplateLoadingTest {
         assertNull(t.tabContentsOrNull)
     }
 
+    /** The library only asks for a header action once the template isn't loading any more. */
+    @Test
+    fun aLoadingTemplateMayHaveNoHeaderAction() {
+        val t = TabTemplate.Builder(callback).setLoading(true).build()
+        assertNull(t.headerActionOrNull)
+    }
+
     @Test
     fun aLoadedTemplateGivesItsActiveTab() {
         fun tab(id: String) = Tab.Builder().setTitle(id).setIcon(CarIcon.APP_ICON).setContentId(id).build()
@@ -36,5 +43,6 @@ class TabTemplateLoadingTest {
             .build()
         assertEquals("home", t.activeTabOrNull)
         assertNotNull(t.tabContentsOrNull)
+        assertEquals(Action.APP_ICON, t.headerActionOrNull)
     }
 }
