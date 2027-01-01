@@ -119,6 +119,8 @@ class HeadUnitSimulator(
     private val plaintextDiscovery: Boolean = false,
     /** False: stays silent on video focus requests, like a car that waits for video first (#162). */
     private val answerVideoFocus: Boolean = true,
+    /** False: sends the microphone's sound when asked for it, without an answer first (#620). */
+    private val answerMic: Boolean = true,
 ) {
     /** False when encoding like a proto3 head unit: fields set to 0 are not written. */
     private val writeZeros = !omitZeroFields
@@ -365,7 +367,7 @@ class HeadUnitSimulator(
             MediaMsg.SETUP -> send(mic, MediaMsg.CONFIG, Config.newBuilder().setStatus(Config.Status.STATUS_READY).setMaxUnacked(1).build())
             MediaMsg.MICROPHONE_REQUEST -> {
                 val r = MicrophoneRequest.parseFrom(m.bodyBytes())
-                send(mic, MediaMsg.MICROPHONE_RESPONSE, MicrophoneResponse.newBuilder().apply { if (writeZeros) setStatus(0) }.setSessionId(1).build())
+                if (answerMic) send(mic, MediaMsg.MICROPHONE_RESPONSE, MicrophoneResponse.newBuilder().apply { if (writeZeros) setStatus(0) }.setSessionId(1).build())
                 if (r.open) sendMicChunk()
             }
         }

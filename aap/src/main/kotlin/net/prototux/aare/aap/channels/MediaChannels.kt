@@ -787,13 +787,24 @@ class AudioChannel(
     }
 }
 
+/** The car's microphone, as what listens through it sees it. */
+interface CarMic {
+    /** The car accepted the channel: the microphone can be asked for. */
+    val opened: Boolean
+    /** It is on: the car granted it, or just sends its sound. */
+    val open: Boolean
+    val config: AudioConfiguration?
+    fun openMic()
+    fun closeMic()
+}
+
 /** The car's microphone (a media source on the head unit). */
 class MicrophoneChannel(
     service: Service,
     private val listener: Listener,
     /** Send SETUP when the channel opens; a head unit can be told not to get it (vehicles.json micSetup). */
     private val sendSetup: Boolean = true,
-) : ServiceChannel(service, "mic") {
+) : ServiceChannel(service, "mic"), CarMic {
 
     interface Listener {
         fun onMicReady(config: AudioConfiguration?) {}
@@ -802,24 +813,27 @@ class MicrophoneChannel(
         fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long)
     }
 
-    val config: AudioConfiguration? = service.mediaSourceService.audioConfig
-    @Volatile var open = false
+    override val config: AudioConfiguration? = service.mediaSourceService.audioConfig
+    @Volatile override var open = false
         private set
     /** We asked for the mic and haven't closed it since: a late answer must not reopen it. */
     @Volatile private var requested = false
+    /** The car hasn't said yes or no to [requested] yet. */
+    @Volatile private var awaitingAnswer = false
     private var sessionId = 0
 
     override fun onOpened() {
         if (sendSetup) send(MediaMsg.SETUP, Setup.newBuilder().setType(MediaCodecType.MEDIA_CODEC_AUDIO_PCM).build())
     }
 
-    fun openMic() {
+    override fun openMic() {
+        awaitingAnswer = true
         requested = true
         send(MediaMsg.MICROPHONE_REQUEST, MicrophoneRequest.newBuilder().setOpen(true)
             .setAncEnabled(false).setEcEnabled(false).setMaxUnacked(2).build())
     }
 
-    fun closeMic() {
+    override fun closeMic() {
         requested = false
         open = false
         send(MediaMsg.MICROPHONE_REQUEST, MicrophoneRequest.newBuilder().setOpen(false).build())
@@ -831,6 +845,7 @@ class MicrophoneChannel(
             MediaMsg.MICROPHONE_RESPONSE -> {
                 // An answer to a request since closed (or to the close itself) changes nothing.
                 if (!requested) return
+                awaitingAnswer = false
                 val r = MicrophoneResponse.parseFrom(msg.bodyBytes())
                 open = r.status == 0
                 sessionId = r.sessionId
@@ -841,6 +856,12 @@ class MicrophoneChannel(
                 var ts = 0L
                 for (i in 0 until 8) ts = (ts shl 8) or (msg.body[msg.bodyOffset + i].toLong() and 0xff)
                 session.send(id, MediaMsg.ACK, Ack.newBuilder().setSessionId(sessionId).setAck(1).build(), priority = Priority.AUDIO)
+                // A head unit that starts sending without an answer: the sound is its yes.
+                if (requested && awaitingAnswer) {
+                    awaitingAnswer = false
+                    open = true
+                    listener.onMicOpened(true)
+                }
                 if (open) listener.onMicData(msg.body, msg.bodyOffset + 8, msg.bodyLength - 8, ts)
             }
             MediaMsg.CODEC_CONFIG -> Unit
