@@ -334,6 +334,10 @@ class CarAppConnection(
         val now = surface ?: return
         val first = sessionSurfaceSize ?: return
         if (!resizeRestart(status, first, now.size())) return
+        if (!AppSessionCount.shared.mayRestart(info.packageName)) {
+            DiagLog.add("car apps: ${info.packageName} keeps its map's size: restarted too often since it started")
+            return
+        }
         Log.i(TAG, "${info.packageName}: map surface now ${now.width}x${now.height}, was ${first.width}x${first.height}: restarting its session")
         DiagLog.add("car apps: ${info.packageName} restarted for a quirk (${TemplateQuirks.MAP_SIZED_ONCE_NAME})")
         if (navigating) { navigating = false; trip = null; env.navigationEnded(this) }
@@ -447,6 +451,7 @@ class CarAppConnection(
         val whole = AppConfig(wholeRoom(), env.densityDpi, env.night)
         toldConfig = whole
         call("onAppCreate", onSuccess = {
+            AppSessionCount.shared.started(info.packageName, app.asBinder())
             call("getManager(app)", onSuccess = { m ->
                 appManager = (m as? IInterface)?.let { IAppManager.Stub.asInterface(it.asBinder()) }
                 if (info.isNavigation) {
