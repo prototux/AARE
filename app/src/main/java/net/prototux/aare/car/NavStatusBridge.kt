@@ -1,39 +1,32 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.navigationstatus.message.NavigationCueOuterClass.NavigationCue
-import aap_protobuf.service.navigationstatus.message.NavigationCurrentPositionOuterClass.NavigationCurrentPosition
-import aap_protobuf.service.navigationstatus.message.NavigationDestinationDistanceOuterClass.NavigationDestinationDistance
-import aap_protobuf.service.navigationstatus.message.NavigationDestinationOuterClass.NavigationDestination
-import aap_protobuf.service.navigationstatus.message.NavigationDistanceOuterClass.NavigationDistance
-import aap_protobuf.service.navigationstatus.message.NavigationLaneOuterClass.NavigationLane
-import aap_protobuf.service.navigationstatus.message.NavigationManeuverOuterClass.NavigationManeuver
-import aap_protobuf.service.navigationstatus.message.NavigationNextTurnDistanceEventOuterClass.NavigationNextTurnDistanceEvent
-import aap_protobuf.service.navigationstatus.message.NavigationNextTurnEventOuterClass.NavigationNextTurnEvent
-import aap_protobuf.service.navigationstatus.message.NavigationRoadOuterClass.NavigationRoad
-import aap_protobuf.service.navigationstatus.message.NavigationStateOuterClass.NavigationState
-import aap_protobuf.service.navigationstatus.message.NavigationStatusOuterClass.NavigationStatus
-import aap_protobuf.service.navigationstatus.message.NavigationStepDistanceOuterClass.NavigationStepDistance
-import aap_protobuf.service.navigationstatus.message.NavigationStepOuterClass.NavigationStep
 import android.graphics.Bitmap
 import android.util.Log
 import androidx.car.app.model.Distance
 import androidx.car.app.navigation.model.Lane
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.Step
+import androidx.car.app.navigation.model.TravelEstimate
 import androidx.car.app.navigation.model.Trip
-import com.google.protobuf.ByteString
-import net.prototux.aare.aap.channels.NavigationStatusChannel
+import net.prototux.aare.link.CarRouteDisplay
+import net.prototux.aare.link.DistanceUnit
+import net.prototux.aare.link.Guidance
+import net.prototux.aare.link.LaneArrow
+import net.prototux.aare.link.LaneShape
+import net.prototux.aare.link.RouteDistance
+import net.prototux.aare.link.RouteEstimate
+import net.prototux.aare.link.RouteState
+import net.prototux.aare.link.RouteStep
+import net.prototux.aare.link.Turn
+import net.prototux.aare.link.TurnKind
 import net.prototux.aare.notify.PhoneGuidance
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * Sends the navigation app's trip to the head unit (instrument cluster, head-up display, the
- * car's own widgets). The Car App Library's maneuver types and distance units use the same
- * numbering as the protocol, so most of this is copying fields.
+ * car's own widgets), or a phone app's guidance when no hosted one guides.
  */
 class NavStatusBridge(
-    private val channel: NavigationStatusChannel,
+    private val display: CarRouteDisplay,
     private val turnImage: (Maneuver, Int, Int) -> ByteArray?,
     /** A bitmap (the phone navigation app's turn arrow) as a PNG of the given size. */
     private val png: (Bitmap, Int, Int) -> ByteArray?,
@@ -67,11 +60,11 @@ class NavStatusBridge(
             if (!hostedSteps) return
             if (!active) {
                 active = true
-                channel.status(NavigationStatus.NavigationStatusEnum.ACTIVE)
+                display.state(RouteState.GUIDING)
             }
             if (!rerouting) {
                 rerouting = true
-                channel.status(NavigationStatus.NavigationStatusEnum.REROUTING)
+                display.state(RouteState.REROUTING)
             }
             return
         }
@@ -82,7 +75,7 @@ class NavStatusBridge(
             if (active) {
                 active = false
                 rerouting = false
-                channel.status(NavigationStatus.NavigationStatusEnum.INACTIVE)
+                display.state(RouteState.ENDED)
             }
             return
         }
@@ -90,49 +83,16 @@ class NavStatusBridge(
         hostedSteps = true
         activate()
         val step = trip.steps.first()
-        val maneuver = step.maneuver
-        val stepEstimate = trip.stepTravelEstimates.firstOrNull()
-        val destEstimate = trip.destinationTravelEstimates.firstOrNull()
-        val road = step.road?.toString() ?: trip.currentRoad?.toString() ?: ""
-
-        val state = NavigationState.newBuilder()
-        trip.steps.take(3).forEach { state.addSteps(stepOf(it)) }
-        trip.destinations.forEach { d ->
-            state.addDestinations(NavigationDestination.newBuilder().setAddress(listOfNotNull(d.name, d.address).joinToString(", ")))
-        }
-
-        val position = NavigationCurrentPosition.newBuilder()
-        stepEstimate?.let { e ->
-            position.setStepDistance(NavigationStepDistance.newBuilder().apply {
-                e.remainingDistance?.let { setDistance(distanceOf(it)) }
-                // An unknown (-1) time is left out; 0 is sent, or the cluster keeps the last time it got.
-                if (e.remainingTimeSeconds >= 0) setTimeToStepSeconds(e.remainingTimeSeconds)
-            })
-        }
-        destEstimate?.let { e ->
-            position.addDestinationDistances(NavigationDestinationDistance.newBuilder()
-                .apply { e.remainingDistance?.let { setDistance(distanceOf(it)) } }
-                .setTimeToArrivalSeconds(e.remainingTimeSeconds)
-                .setEstimatedTimeAtArrival(e.arrivalTimeAtDestination?.let {
-                    DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.timeSinceEpochMillis))
-                } ?: ""))
-        }
-        trip.currentRoad?.let { position.setCurrentRoad(NavigationRoad.newBuilder().setName(it.toString())) }
-
-        // The older events most head units still use for their cluster.
-        val turn = legacyTurn(road, maneuver?.type, maneuver?.roundaboutExitNumber ?: 0, maneuver?.roundaboutExitAngle ?: 0)
-        image(maneuver?.type ?: Maneuver.TYPE_UNKNOWN) { w, h -> maneuver?.let { turnImage(it, w, h) } }?.let { turn.setImage(it) }
-        val distance = stepEstimate?.let { e ->
-            val d = e.remainingDistance ?: return@let null
-            NavigationNextTurnDistanceEvent.newBuilder()
-                .setDistanceMeters(metersOf(d).toInt())
-                .setTimeToTurnSeconds(e.remainingTimeSeconds.toInt().coerceAtLeast(0))
-                .setDisplayDistanceE3((d.displayDistance * 1000).toInt())
-                .setDisplayDistanceUnit(NavigationNextTurnDistanceEvent.DistanceUnits.forNumber(d.displayUnit)
-                    ?: NavigationNextTurnDistanceEvent.DistanceUnits.UNKNOWN_DISTANCE_UNIT)
-                .build()
-        }
-        channel.update(state.build(), position.build(), turn.build(), distance)
+        val currentRoad = trip.currentRoad?.toString()
+        display.show(Guidance(
+            title = step.road?.toString() ?: currentRoad ?: "",
+            steps = trip.steps.take(3).map(::stepOf),
+            toTurn = trip.stepTravelEstimates.firstOrNull()?.let(::estimateOf),
+            destinations = trip.destinations.map { listOfNotNull(it.name, it.address).joinToString(", ") },
+            toDestinations = listOfNotNull(trip.destinationTravelEstimates.firstOrNull()?.let(::estimateOf)),
+            currentRoad = currentRoad,
+            picture = picture(step.maneuver?.type ?: Maneuver.TYPE_UNKNOWN) { w, h -> step.maneuver?.let { turnImage(it, w, h) } },
+        ))
     }
 
     /**
@@ -147,7 +107,7 @@ class NavStatusBridge(
             else if (active) {
                 active = false
                 rerouting = false
-                channel.status(NavigationStatus.NavigationStatusEnum.INACTIVE)
+                display.state(RouteState.ENDED)
             }
         }.onFailure { Log.w(TAG, "phone guidance not sent", it) }
     }
@@ -157,100 +117,66 @@ class NavStatusBridge(
         if (active && !rerouting) return
         active = true
         rerouting = false
-        channel.status(NavigationStatus.NavigationStatusEnum.ACTIVE)
+        display.state(RouteState.GUIDING)
     }
 
     private fun sendPhone(g: PhoneGuidance) {
         activate()
-        val state = NavigationState.newBuilder()
-            .addSteps(NavigationStep.newBuilder().setCue(NavigationCue.newBuilder().addAlternateText(g.instruction)))
-        val position = NavigationCurrentPosition.newBuilder()
-        g.distance?.let { d ->
-            position.setStepDistance(NavigationStepDistance.newBuilder().setDistance(NavigationDistance.newBuilder()
-                .setMeters(d.meters).setDisplayValue(d.display)
-                .setDisplayUnits(NavigationDistance.DistanceUnits.forNumber(unitNumber(d)) ?: NavigationDistance.DistanceUnits.UNKNOWN_DISTANCE_UNIT)))
-        }
-        val turn = legacyTurn(g.instruction, null, 0, 0)
-        image(Maneuver.TYPE_UNKNOWN) { w, h -> g.arrow?.let { png(it, w, h) } }?.let { turn.setImage(it) }
-        val distance = g.distance?.let { d ->
-            NavigationNextTurnDistanceEvent.newBuilder()
-                .setDistanceMeters(d.meters)
-                // Required by the message; the notification gives no time to the turn.
-                .setTimeToTurnSeconds(0)
-                .setDisplayDistanceE3(((d.display.toDoubleOrNull() ?: 0.0) * 1000).toInt())
-                .setDisplayDistanceUnit(NavigationNextTurnDistanceEvent.DistanceUnits.forNumber(unitNumber(d))
-                    ?: NavigationNextTurnDistanceEvent.DistanceUnits.UNKNOWN_DISTANCE_UNIT)
-                .build()
-        }
-        channel.update(state.build(), position.build(), turn.build(), distance)
+        display.show(Guidance(
+            title = g.instruction,
+            steps = listOf(RouteStep(cue = g.instruction)),
+            // The notification gives no time to the turn.
+            toTurn = g.distance?.let { RouteEstimate(distanceOf(it), seconds = null) },
+            picture = picture(Maneuver.TYPE_UNKNOWN) { w, h -> g.arrow?.let { png(it, w, h) } },
+        ))
     }
 
     /**
-     * The turn picture for an image cluster: the app's [own], else AARE's arrow for the maneuver
+     * The turn's picture for a car that wants one: the app's [own], else AARE's arrow for the maneuver
      * type, drawn by default when the app gives none.
      */
-    private fun image(type: Int, own: (Int, Int) -> ByteArray?): ByteString? {
-        if (!channel.wantsImages) return null
-        val o = channel.imageOptions
-        val w = o.width.takeIf { it > 0 } ?: 64
-        val h = o.height.takeIf { it > 0 } ?: 64
-        return (own(w, h) ?: typeIcon(type, w, h, o.colourDepthBits))?.let { ByteString.copyFrom(it) }
+    private fun picture(type: Int, own: (Int, Int) -> ByteArray?): ByteArray? {
+        val size = display.picture ?: return null
+        return own(size.width, size.height) ?: typeIcon(type, size.width, size.height, size.colourDepthBits)
     }
-
-    /** The protocol's distance unit number (the same in both distance messages). */
-    private fun unitNumber(d: PhoneGuidance.Distance): Int = when (d.unit) {
-        PhoneGuidance.DistanceUnit.METERS -> 1
-        PhoneGuidance.DistanceUnit.KILOMETERS -> if ('.' in d.display) 3 else 2
-        PhoneGuidance.DistanceUnit.MILES -> if ('.' in d.display) 5 else 4
-        PhoneGuidance.DistanceUnit.FEET -> 6
-        PhoneGuidance.DistanceUnit.YARDS -> 7
-    }
-
-    /** A step with its lanes, sent when the navigation app gives them. */
-    private fun stepOf(s: Step): NavigationStep = NavigationStep.newBuilder().apply {
-        s.maneuver?.let { setManeuver(maneuverOf(it)) }
-        s.road?.let { setRoad(NavigationRoad.newBuilder().setName(it.toString())) }
-        s.lanes.forEach { addLanes(laneOf(it)) }
-        s.cue?.let { setCue(NavigationCue.newBuilder().addAlternateText(it.toString())) }
-    }.build()
-
-    /** A type the protocol doesn't have leaves the maneuver empty. */
-    private fun maneuverOf(m: Maneuver): NavigationManeuver = NavigationManeuver.newBuilder().apply {
-        val type = protocolType(m.type) ?: return@apply
-        setType(type)
-        if (m.roundaboutExitNumber > 0) setRoundaboutExitNumber(m.roundaboutExitNumber)
-        if (m.roundaboutExitAngle > 0) setRoundaboutExitAngle(m.roundaboutExitAngle)
-    }.build()
-
-    private fun distanceOf(d: Distance): NavigationDistance = NavigationDistance.newBuilder()
-        .setMeters(metersOf(d).toInt())
-        .setDisplayValue(formatDisplay(d))
-        .setDisplayUnits(NavigationDistance.DistanceUnits.forNumber(d.displayUnit) ?: NavigationDistance.DistanceUnits.UNKNOWN_DISTANCE_UNIT)
-        .build()
 
     companion object {
         private const val TAG = "AareNavStatus"
 
-        /**
-         * The protocol's NavigationType for a Maneuver.TYPE_*: the same numbers, roundabout enter
-         * and exit (43..46) included. Ferries with a side (47..50) go as the plain ferry (37, 38),
-         * as AARE always sent them: head units that work with that today keep showing a ferry.
-         * Null for a number the protocol doesn't have.
-         */
-        internal fun protocolType(type: Int): NavigationManeuver.NavigationType? = when (type) {
-            Maneuver.TYPE_FERRY_BOAT_LEFT, Maneuver.TYPE_FERRY_BOAT_RIGHT -> NavigationManeuver.NavigationType.FERRY_BOAT
-            Maneuver.TYPE_FERRY_TRAIN_LEFT, Maneuver.TYPE_FERRY_TRAIN_RIGHT -> NavigationManeuver.NavigationType.FERRY_TRAIN
-            else -> NavigationManeuver.NavigationType.forNumber(type)
-        }
+        internal fun stepOf(s: Step) = RouteStep(
+            turn = s.maneuver?.let { Turn(TurnKind.of(it.type), it.roundaboutExitNumber, it.roundaboutExitAngle) },
+            road = s.road?.toString(),
+            cue = s.cue?.toString(),
+            lanes = s.lanes.map(::laneOf),
+        )
 
-        /** The library's lane shapes are the protocol's plus one (its SHAPE_UNKNOWN is 1). */
-        internal fun laneOf(lane: Lane): NavigationLane = NavigationLane.newBuilder().apply {
-            lane.directions.forEach { d ->
-                addLaneDirections(NavigationLane.LaneDirection.newBuilder()
-                    .setShape(NavigationLane.LaneDirection.Shape.forNumber(d.shape - 1) ?: NavigationLane.LaneDirection.Shape.UNKNOWN)
-                    .setIsHighlighted(d.isRecommended))
-            }
-        }.build()
+        /** The library's shapes are ours plus one (its SHAPE_UNKNOWN is 1). */
+        internal fun laneOf(lane: Lane): List<LaneArrow> =
+            lane.directions.map { LaneArrow(LaneShape.entries.getOrNull(it.shape - 1) ?: LaneShape.UNKNOWN, it.isRecommended) }
+
+        internal fun estimateOf(e: TravelEstimate) = RouteEstimate(
+            distance = e.remainingDistance?.let(::distanceOf),
+            seconds = e.remainingTimeSeconds.takeIf { it >= 0 },
+            arrivalAtMillis = e.arrivalTimeAtDestination?.timeSinceEpochMillis,
+        )
+
+        internal fun distanceOf(d: Distance) = RouteDistance(
+            meters = metersOf(d).toInt(),
+            value = d.displayDistance,
+            text = formatDisplay(d),
+            unit = when (d.displayUnit) {
+                Distance.UNIT_METERS -> DistanceUnit.METERS
+                Distance.UNIT_KILOMETERS, Distance.UNIT_KILOMETERS_P1 -> DistanceUnit.KILOMETERS
+                Distance.UNIT_MILES, Distance.UNIT_MILES_P1 -> DistanceUnit.MILES
+                Distance.UNIT_FEET -> DistanceUnit.FEET
+                Distance.UNIT_YARDS -> DistanceUnit.YARDS
+                else -> DistanceUnit.UNKNOWN
+            },
+            tenths = d.displayUnit == Distance.UNIT_KILOMETERS_P1 || d.displayUnit == Distance.UNIT_MILES_P1,
+        )
+
+        internal fun distanceOf(d: PhoneGuidance.Distance) =
+            RouteDistance(d.meters, d.display.toDoubleOrNull() ?: 0.0, d.display, d.unit, tenths = '.' in d.display)
 
         fun metersOf(d: Distance): Double = d.displayDistance * when (d.displayUnit) {
             Distance.UNIT_KILOMETERS, Distance.UNIT_KILOMETERS_P1 -> 1000.0
@@ -263,76 +189,6 @@ class NavStatusBridge(
         fun formatDisplay(d: Distance): String = when (d.displayUnit) {
             Distance.UNIT_KILOMETERS_P1, Distance.UNIT_MILES_P1 -> "%.1f".format(d.displayDistance)
             else -> d.displayDistance.toLong().toString()
-        }
-
-        /** The turn's side: clockwise roundabouts (driven on the left) LEFT, counter-clockwise RIGHT. */
-        private val LEFT_TYPES = setOf(
-            Maneuver.TYPE_KEEP_LEFT, Maneuver.TYPE_TURN_SLIGHT_LEFT, Maneuver.TYPE_TURN_NORMAL_LEFT,
-            Maneuver.TYPE_TURN_SHARP_LEFT, Maneuver.TYPE_U_TURN_LEFT, Maneuver.TYPE_ON_RAMP_SLIGHT_LEFT,
-            Maneuver.TYPE_ON_RAMP_NORMAL_LEFT, Maneuver.TYPE_ON_RAMP_SHARP_LEFT, Maneuver.TYPE_ON_RAMP_U_TURN_LEFT,
-            Maneuver.TYPE_OFF_RAMP_SLIGHT_LEFT, Maneuver.TYPE_OFF_RAMP_NORMAL_LEFT, Maneuver.TYPE_FORK_LEFT,
-            Maneuver.TYPE_MERGE_LEFT, Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW,
-            Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW_WITH_ANGLE, Maneuver.TYPE_DESTINATION_LEFT,
-            Maneuver.TYPE_ROUNDABOUT_ENTER_CW, Maneuver.TYPE_ROUNDABOUT_EXIT_CW, Maneuver.TYPE_FERRY_BOAT_LEFT,
-            Maneuver.TYPE_FERRY_TRAIN_LEFT,
-        )
-        private val RIGHT_TYPES = setOf(
-            Maneuver.TYPE_KEEP_RIGHT, Maneuver.TYPE_TURN_SLIGHT_RIGHT, Maneuver.TYPE_TURN_NORMAL_RIGHT,
-            Maneuver.TYPE_TURN_SHARP_RIGHT, Maneuver.TYPE_U_TURN_RIGHT, Maneuver.TYPE_ON_RAMP_SLIGHT_RIGHT,
-            Maneuver.TYPE_ON_RAMP_NORMAL_RIGHT, Maneuver.TYPE_ON_RAMP_SHARP_RIGHT, Maneuver.TYPE_ON_RAMP_U_TURN_RIGHT,
-            Maneuver.TYPE_OFF_RAMP_SLIGHT_RIGHT, Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT, Maneuver.TYPE_FORK_RIGHT,
-            Maneuver.TYPE_MERGE_RIGHT, Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW,
-            Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW_WITH_ANGLE, Maneuver.TYPE_DESTINATION_RIGHT,
-            Maneuver.TYPE_ROUNDABOUT_ENTER_CCW, Maneuver.TYPE_ROUNDABOUT_EXIT_CCW, Maneuver.TYPE_FERRY_BOAT_RIGHT,
-            Maneuver.TYPE_FERRY_TRAIN_RIGHT,
-        )
-
-        internal fun sideOf(type: Int): NavigationNextTurnEvent.TurnSide = when (type) {
-            in LEFT_TYPES -> NavigationNextTurnEvent.TurnSide.LEFT
-            in RIGHT_TYPES -> NavigationNextTurnEvent.TurnSide.RIGHT
-            else -> NavigationNextTurnEvent.TurnSide.UNSPECIFIED
-        }
-
-        /**
-         * The deprecated event as head units below protocol 1.6 get it today: always the road ("" if
-         * unknown); the kind of turn and its side only with a maneuver ([type] null without one);
-         * the exit number and angle only when there is one.
-         */
-        internal fun legacyTurn(road: String, type: Int?, exitNumber: Int, exitAngle: Int): NavigationNextTurnEvent.Builder =
-            NavigationNextTurnEvent.newBuilder().setRoad(road).apply {
-                if (type != null) setEvent(legacyEvent(type)).setTurnSide(sideOf(type))
-                if (exitNumber > 0) setTurnNumber(exitNumber)
-                if (exitAngle > 0) setTurnAngle(exitAngle)
-            }
-
-        /** The deprecated event's coarser kind of turn for a Maneuver.TYPE_* (the side goes apart). */
-        internal fun legacyEvent(type: Int): NavigationNextTurnEvent.NextTurnEnum = when (type) {
-            Maneuver.TYPE_DEPART -> NavigationNextTurnEvent.NextTurnEnum.DEPART
-            Maneuver.TYPE_NAME_CHANGE -> NavigationNextTurnEvent.NextTurnEnum.NAME_CHANGE
-            Maneuver.TYPE_KEEP_LEFT, Maneuver.TYPE_KEEP_RIGHT,
-            Maneuver.TYPE_TURN_SLIGHT_LEFT, Maneuver.TYPE_TURN_SLIGHT_RIGHT,
-            -> NavigationNextTurnEvent.NextTurnEnum.SLIGHT_TURN
-            Maneuver.TYPE_TURN_NORMAL_LEFT, Maneuver.TYPE_TURN_NORMAL_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.TURN
-            Maneuver.TYPE_TURN_SHARP_LEFT, Maneuver.TYPE_TURN_SHARP_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.SHARP_TURN
-            Maneuver.TYPE_U_TURN_LEFT, Maneuver.TYPE_U_TURN_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.U_TURN
-            in Maneuver.TYPE_ON_RAMP_SLIGHT_LEFT..Maneuver.TYPE_ON_RAMP_U_TURN_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.ON_RAMP
-            in Maneuver.TYPE_OFF_RAMP_SLIGHT_LEFT..Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.OFF_RAMP
-            Maneuver.TYPE_FORK_LEFT, Maneuver.TYPE_FORK_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.FORK
-            Maneuver.TYPE_MERGE_LEFT, Maneuver.TYPE_MERGE_RIGHT, Maneuver.TYPE_MERGE_SIDE_UNSPECIFIED,
-            -> NavigationNextTurnEvent.NextTurnEnum.MERGE
-            Maneuver.TYPE_ROUNDABOUT_ENTER_CW, Maneuver.TYPE_ROUNDABOUT_ENTER_CCW,
-            -> NavigationNextTurnEvent.NextTurnEnum.ROUNDABOUT_ENTER
-            Maneuver.TYPE_ROUNDABOUT_EXIT_CW, Maneuver.TYPE_ROUNDABOUT_EXIT_CCW,
-            -> NavigationNextTurnEvent.NextTurnEnum.ROUNDABOUT_EXIT
-            in Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW..Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW_WITH_ANGLE,
-            -> NavigationNextTurnEvent.NextTurnEnum.ROUNDABOUT_ENTER_AND_EXIT
-            Maneuver.TYPE_STRAIGHT -> NavigationNextTurnEvent.NextTurnEnum.STRAIGHT
-            Maneuver.TYPE_FERRY_BOAT, Maneuver.TYPE_FERRY_BOAT_LEFT, Maneuver.TYPE_FERRY_BOAT_RIGHT,
-            -> NavigationNextTurnEvent.NextTurnEnum.FERRY_BOAT
-            Maneuver.TYPE_FERRY_TRAIN, Maneuver.TYPE_FERRY_TRAIN_LEFT, Maneuver.TYPE_FERRY_TRAIN_RIGHT,
-            -> NavigationNextTurnEvent.NextTurnEnum.FERRY_TRAIN
-            in Maneuver.TYPE_DESTINATION..Maneuver.TYPE_DESTINATION_RIGHT -> NavigationNextTurnEvent.NextTurnEnum.DESTINATION
-            else -> NavigationNextTurnEvent.NextTurnEnum.UNKNOWN
         }
     }
 }

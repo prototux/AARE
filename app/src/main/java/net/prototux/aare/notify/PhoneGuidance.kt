@@ -36,6 +36,7 @@ import androidx.core.graphics.drawable.toBitmap
 import java.io.FileNotFoundException
 import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
+import net.prototux.aare.link.DistanceUnit
 import net.prototux.aare.media.ArtLoader
 import net.prototux.aare.privileged.HiddenApi
 
@@ -61,7 +62,6 @@ class PhoneGuidance(
     val instruction: String,
 ) {
     class Distance(val meters: Int, val display: String, val unit: DistanceUnit)
-    enum class DistanceUnit { METERS, KILOMETERS, MILES, FEET, YARDS }
 
     companion object {
         private val DISTANCE = Regex("""(?<![\w.,])(\d+(?:[.,]\d+)?)\s?(km|m|mi|ft|yd)\b""", RegexOption.IGNORE_CASE)
@@ -146,7 +146,7 @@ class PhoneGuidance(
                 DistanceUnit.MILES -> 1609.344
                 DistanceUnit.FEET -> 0.3048
                 DistanceUnit.YARDS -> 0.9144
-                DistanceUnit.METERS -> 1.0
+                DistanceUnit.METERS, DistanceUnit.UNKNOWN -> 1.0
             }
             return Distance(meters.toInt(), m.groupValues[1].replace(',', '.'), unit)
         }

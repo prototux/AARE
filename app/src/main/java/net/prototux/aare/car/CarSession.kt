@@ -48,8 +48,13 @@ import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.aap.link.AapControls
 import net.prototux.aare.aap.link.AapInputReports
+import net.prototux.aare.aap.link.AapMediaDisplay
+import net.prototux.aare.aap.link.AapNotices
+import net.prototux.aare.aap.link.AapPhoneDisplay
 import net.prototux.aare.aap.link.AapReadings
+import net.prototux.aare.aap.link.AapRouteDisplay
 import net.prototux.aare.aap.link.toCarAbout
+import net.prototux.aare.aap.link.toCarPhoneButton
 import net.prototux.aare.car.VideoChoice.videoType
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.media.MediaHub
@@ -105,7 +110,7 @@ class CarSession(
     private val microphone = SessionMicrophone(shared, pauses)
     private val input = SessionInput(shared, video, pauses)
     private val sensors = SessionSensors(shared)
-    private val carStatus = SessionStatus(shared)
+    private val carStatus = SessionStatus(shared, AapNotices(aap))
     private val bluetooth = SessionBluetooth(shared)
     private val messages = SessionMessages(shared, sensors.drivingMode)
     /** The instrument cluster's video, when the car has a cluster display. */
@@ -305,9 +310,10 @@ class CarSession(
                 s.hasMediaSourceService() -> microphone.mic = MicrophoneChannel(s, microphone.micListener, sendSetup = quirks?.micSetup ?: true).also { channels += it }
                 s.hasInputSourceService() -> inputServices += s
                 s.hasSensorSourceService() -> channels += SensorChannel(s, AapReadings(sensors.readingsListener))
-                s.hasNavigationStatusService() -> carStatus.navStatus = NavigationStatusChannel(s).also { channels += it }
-                s.hasMediaPlaybackService() -> carStatus.playback = MediaPlaybackChannel(s).also { channels += it }
-                s.hasPhoneStatusService() -> carStatus.phoneStatus = PhoneStatusChannel(s) { carStatus.phoneBridge?.onInput(it) }.also { channels += it }
+                s.hasNavigationStatusService() -> carStatus.routeDisplay = AapRouteDisplay(NavigationStatusChannel(s).also { channels += it })
+                s.hasMediaPlaybackService() -> carStatus.mediaDisplay = AapMediaDisplay(MediaPlaybackChannel(s).also { channels += it })
+                s.hasPhoneStatusService() -> carStatus.phoneDisplay =
+                    AapPhoneDisplay(PhoneStatusChannel(s) { carStatus.phoneBridge?.onButton(it.toCarPhoneButton()) }.also { channels += it })
                 s.hasWifiProjectionService() -> channels += WifiProjectionChannel(s)
                 s.hasBluetoothService() -> channels += bluetooth.open(s)
             }

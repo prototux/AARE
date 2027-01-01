@@ -1,8 +1,5 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.phonestatus.message.PhoneStatusInputOuterClass.PhoneStatusInput
-import aap_protobuf.service.phonestatus.message.PhoneStatusOuterClass.PhoneStatus
-import aap_protobuf.shared.InstrumentClusterInputOuterClass.InstrumentClusterInput.InstrumentClusterAction
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
@@ -23,15 +20,17 @@ import android.provider.ContactsContract
 import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.google.protobuf.ByteString
 import net.prototux.aare.aap.AapSession
-import net.prototux.aare.aap.channels.PhoneStatusChannel
-import net.prototux.aare.aap.channels.sendBatteryStatus
+import net.prototux.aare.link.CallState
+import net.prototux.aare.link.CarNotices
+import net.prototux.aare.link.CarPhoneButton
+import net.prototux.aare.link.CarPhoneDisplay
+import net.prototux.aare.link.PhoneCall
+import net.prototux.aare.link.PhoneState
 
 /**
- * The phone's own state for the car: the current call and the signal on the phone status channel
- * (head units that draw their own phone screen or show calls in the cluster), and the battery
- * level and whether calls are possible on the control channel.
+ * The phone's own state for the car: the current call and the signal for cars that draw their own
+ * phone screen or show calls in the cluster, and the battery level for all of them.
  *
  * Android only tells a non-dialer app about one call (idle, ringing or off-hook), so at most one
  * call is reported. Everything runs on its own thread: contact lookups read the disk.
@@ -40,8 +39,9 @@ import net.prototux.aare.aap.channels.sendBatteryStatus
 class PhoneStatusBridge(
     private val context: Context,
     private val aap: AapSession,
-    /** Null when the head unit has no phone status service: battery and call availability still go out. */
-    private val channel: PhoneStatusChannel?,
+    private val notices: CarNotices,
+    /** Null when the car shows no calls: the battery still goes out. */
+    private val display: CarPhoneDisplay?,
 ) {
     private val thread = HandlerThread("aare-phonestatus").apply { start() }
     private val handler = Handler(thread.looper)
@@ -52,7 +52,7 @@ class PhoneStatusBridge(
     /** The first level heard and when (elapsedRealtime), to estimate the drain before Android 12. */
     private var firstBattery = -1
     private var firstBatteryAtMs = 0L
-    private var lastSent: PhoneStatus? = null
+    private var lastSent: PhoneState? = null
 
     private var callState = TelephonyManager.CALL_STATE_IDLE
     /** When the call went off-hook (elapsedRealtime), for its duration. */
@@ -110,15 +110,15 @@ class PhoneStatusBridge(
     }
 
     /** The car's own call buttons. Called on the session's reader thread. */
-    fun onInput(input: PhoneStatusInput) {
+    fun onButton(button: CarPhoneButton) {
         handler.post {
             val state = Calls.state(context)
-            Log.i(TAG, "car phone input ${input.input.action} (call state $state)")
-            when (input.input.action) {
-                InstrumentClusterAction.ENTER, InstrumentClusterAction.CALL -> if (state == TelephonyManager.CALL_STATE_RINGING) Calls.answer(context)
+            Log.i(TAG, "car phone input $button (call state $state)")
+            when (button) {
+                CarPhoneButton.ENTER, CarPhoneButton.CALL -> if (state == TelephonyManager.CALL_STATE_RINGING) Calls.answer(context)
                 // Only decline a ringing call: BACK must never hang up an active one just because
                 // the driver left the cluster screen.
-                InstrumentClusterAction.BACK -> if (state == TelephonyManager.CALL_STATE_RINGING) Calls.end(context)
+                CarPhoneButton.BACK -> if (state == TelephonyManager.CALL_STATE_RINGING) Calls.end(context)
                 // Placing a call from the car's input is left out: a stray press must never dial.
                 else -> Unit
             }
@@ -140,7 +140,7 @@ class PhoneStatusBridge(
         lastBattery = percent
         lastCritical = critical
         if (firstBattery < 0) { firstBattery = percent; firstBatteryAtMs = SystemClock.elapsedRealtime() }
-        aap.sendBatteryStatus(percent, critical, timeRemainingS(percent))
+        notices.battery(percent, critical, timeRemainingS(percent))
     }
 
     /**
@@ -163,7 +163,7 @@ class PhoneStatusBridge(
 
     private fun refresh() {
         if (!running || aap.isClosed) return
-        val ch = channel ?: return
+        val car = display ?: return
         val state = Calls.state(context)
         val now = SystemClock.elapsedRealtime()
         if (state != callState) {
@@ -186,30 +186,27 @@ class PhoneStatusBridge(
         }
         if (state == TelephonyManager.CALL_STATE_RINGING) heardNumber?.let { ringingNumber = it }
         else if (state == TelephonyManager.CALL_STATE_OFFHOOK && activeNumber == null) heardNumber?.let { activeNumber = it }
-        val status = PhoneStatus.newBuilder()
         // A signal strength is always sent: no SIM (or no reading) is 0 bars.
-        status.setSignalStrength(signal() ?: 0)
-        if (state != TelephonyManager.CALL_STATE_IDLE) status.addCalls(call(state, now))
-        val built = status.build()
-        if (built == lastSent) return
-        lastSent = built
-        ch.status(built)
+        val news = PhoneState(signal() ?: 0, if (state != TelephonyManager.CALL_STATE_IDLE) call(state, now) else null)
+        if (news == lastSent) return
+        lastSent = news
+        car.show(news)
     }
 
-    private fun call(state: Int, now: Long): PhoneStatus.Call {
+    private fun call(state: Int, now: Long): PhoneCall {
         val ringing = state == TelephonyManager.CALL_STATE_RINGING
         val muted = !ringing && runCatching { context.getSystemService(AudioManager::class.java).isMicrophoneMute }.getOrDefault(false)
-        val call = PhoneStatus.Call.newBuilder()
-            .setPhoneState(when { ringing -> PhoneStatus.State.INCOMING; muted -> PhoneStatus.State.MUTED; else -> PhoneStatus.State.IN_CALL })
-            .setCallDurationSeconds(if (ringing) 0 else ((now - callSinceMs) / 1000).toInt().coerceAtLeast(0))
         val number = if (ringing) ringingNumber else activeNumber
         val contact = number?.let(::lookup)
-        number?.let { call.setCallerNumber(it) }
-        // Without contacts access, the dialer's call notification still names the caller.
-        (contact?.name ?: net.prototux.aare.notify.CarNotificationListener.caller.value)?.let { call.setCallerId(it) }
-        contact?.type?.let { call.setCallerNumberType(it) }
-        contact?.photo?.let { call.setCallerThumbnail(ByteString.copyFrom(it)) }
-        return call.build()
+        return PhoneCall(
+            state = when { ringing -> CallState.RINGING; muted -> CallState.MUTED; else -> CallState.TALKING },
+            seconds = if (ringing) 0 else ((now - callSinceMs) / 1000).toInt().coerceAtLeast(0),
+            number = number,
+            // Without contacts access, the dialer's call notification still names the caller.
+            name = contact?.name ?: net.prototux.aare.notify.CarNotificationListener.caller.value,
+            numberType = contact?.type,
+            photo = contact?.photo,
+        )
     }
 
     /** Signal bars (0 to 4), as the status bar shows them; null without a SIM. TelephonyManager.signalStrength is Android 9+. */
