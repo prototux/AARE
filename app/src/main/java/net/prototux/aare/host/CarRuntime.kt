@@ -80,6 +80,7 @@ import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.player.VideosScreen
 import net.prototux.aare.ui.car.AppListLook
 import net.prototux.aare.ui.car.AppListStyle
+import net.prototux.aare.ui.car.drawnDensity
 import net.prototux.aare.ui.car.resolveCarDensity
 import net.prototux.aare.ui.car.layoutDensityDpi
 import net.prototux.aare.ui.car.BrowserScreen
@@ -1468,14 +1469,6 @@ class CarRuntime(
     /** The whole car screen. */
     @Composable
     fun Root(modifier: Modifier = Modifier) {
-        // [modifier] insets the UI into the car's visible area, in Dp at the car's density: applied
-        // out here, so a layout with its own density doesn't shrink or grow the margins (the UI would
-        // spill into them and the car would cut it off).
-        androidx.compose.foundation.layout.Box(modifier) { RootContent() }
-    }
-
-    @Composable
-    private fun RootContent() {
         val mediaApps by media.apps.collectAsState()
         // Ambient, not reset by a nested CarTheme (the dark-bar rail calls it again): see LocalCarControlScale.
         val baseDensity = LocalDensity.current
@@ -1493,7 +1486,7 @@ class CarRuntime(
         val cardBackdrop = remember<@Composable (Modifier) -> Unit> { { mod -> if (!ui.drivingRestricted) media.CardVisual(mod) } }
         CompositionLocalProvider(
             // The density the car screen is drawn at: the car's, or the shown layout's own (applyDensity).
-            LocalDensity provides Density(if (ui.densityDpi > 0) ui.densityDpi / 160f else baseDensity.density, baseDensity.fontScale * ui.textScale),
+            LocalDensity provides Density(drawnDensity(baseDensity.density, ui.carDensityDpi, ui.densityDpi), baseDensity.fontScale * ui.textScale),
             LocalCarControlScale provides ui.controlScale,
             LocalDashCardHooks provides dashCardHooks,
             LocalMediaCardBackdrop provides cardBackdrop,
@@ -1566,6 +1559,7 @@ class CarRuntime(
                                 bigStop = ui.assistantStopStyle != Settings.ASSISTANT_STOP_VOICE_BUTTON)
                         }
                     } },
+                    modifier = modifier,
                 )
             }
         }

@@ -579,6 +579,12 @@ internal const val DASH_DENSITY_STEP = 10
 internal fun resolveCarDensity(vehicleDpi: Int?, layoutDpi: Int?, carDpi: Int): Int = vehicleDpi ?: layoutDpi ?: carDpi
 
 /**
+ * The density the car UI is drawn with: the display's own ([base]), untouched, unless the layout
+ * shown has another than the car ([drawnDpi], [carDpi]; 0: not known yet).
+ */
+internal fun drawnDensity(base: Float, carDpi: Int, drawnDpi: Int): Float = if (drawnDpi <= 0 || drawnDpi == carDpi) base else drawnDpi / 160f
+
+/**
  * The dashboard area a layout is drawn in, in dp, at its own density: the area measured at the
  * car's density, scaled. Unknown densities: as measured.
  */

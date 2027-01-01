@@ -1189,6 +1189,16 @@ class DashLayoutTest {
     }
 
     @Test
+    fun withoutALayoutsDensityTheDisplaysOwnIsLeftAlone() {
+        // Not worked out again from the dpi: the display's is a float of its own.
+        val base = 140 * (1f / 160)
+        assertEquals(base, drawnDensity(base, carDpi = 140, drawnDpi = 140), 0f)
+        // Before the video is set up, and on the phone.
+        assertEquals(2.75f, drawnDensity(2.75f, carDpi = 0, drawnDpi = 0), 0f)
+        assertEquals(1.25f, drawnDensity(base, carDpi = 140, drawnDpi = 200), 0f)
+    }
+
+    @Test
     fun theLayoutsDensityAppliesOnlyWhileItShows() {
         val car = HeadUnitKey("Mazda Connect", 1700, 640)
         val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp }

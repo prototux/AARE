@@ -88,7 +88,7 @@ class CarPreviewActivity : ComponentActivity() {
                     // A layout with a density of its own shows more (or less) of the car's screen, as in the car.
                     val carDpi = runtime.ui.dashLayouts.forHeadUnit(target).carDensityDpi.takeIf { it > 0 } ?: DisplayMetrics.DENSITY_DEFAULT
                     val drawDpi = runtime.ui.layoutDensityDpi ?: carDpi
-                    CarSized(target.widthDp * carDpi / drawDpi, target.heightDp * carDpi / drawDpi) { runtime.Root(it) }
+                    CarSized(target.widthDp * carDpi / drawDpi, target.heightDp * carDpi / drawDpi) { Box(it) { runtime.Root() } }
                 }
             }
             if (!started) {
