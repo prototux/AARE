@@ -38,6 +38,14 @@ class AudioFocusQuirksTest {
         assertFalse(CarSession.waitsForCarAfterLoss(transient = false, playing = true, pausedForRecording = true))
     }
 
+    /** A car gain arriving while a mic is open (or waiting to resume) hands resume to the mic-close path. */
+    @Test fun gainWhileMicIsOpenDefersResumeUntilMicCloses() {
+        assertTrue(CarSession.defersGainToMic(resume = true, micOpen = true, pausedForRecording = false))
+        assertTrue(CarSession.defersGainToMic(resume = true, micOpen = false, pausedForRecording = true))
+        assertFalse(CarSession.defersGainToMic(resume = true, micOpen = false, pausedForRecording = false))
+        assertFalse(CarSession.defersGainToMic(resume = false, micOpen = true, pausedForRecording = true))
+    }
+
     @Test fun theOtherStatesAreUnchanged() {
         for (s in listOf(AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN, AudioFocusStateType.AUDIO_FOCUS_STATE_GAIN_MEDIA_ONLY,
             AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT_CAN_DUCK)) assertTrue(s.name, CarAudioFocus.mediaAllowed(s, false))
