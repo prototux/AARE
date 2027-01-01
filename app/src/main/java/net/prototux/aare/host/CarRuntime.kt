@@ -1468,7 +1468,7 @@ class CarRuntime(
     @Composable
     private fun MediaFullScreen(modifier: Modifier) {
         val openedOn = remember { ui.screen }
-        // The car's Back reaches Compose's handlers first (CarSession.back), and the media screen
+        // The car's Back reaches Compose's handlers first (SessionInput.back), and the media screen
         // under this one has its own (now playing -> browse): this one, composed later, comes first.
         androidx.activity.compose.BackHandler { media.exitFullScreen() }
         LaunchedEffect(ui.screen) { if (ui.screen != openedOn) media.exitFullScreen() }

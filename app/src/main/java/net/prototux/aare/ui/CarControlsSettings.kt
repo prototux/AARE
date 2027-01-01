@@ -137,7 +137,7 @@ internal fun BleKnobCard(settings: Settings) {
     }
 }
 
-/** Lets the user remap a key the car has sent (CarSession.onKey) to one of AARE's own actions. */
+/** Lets the user remap a key the car has sent (SessionInput.onKey) to one of AARE's own actions. */
 @Composable
 internal fun CarButtonsCard(settings: Settings) {
     val seen = remember { settings.carKeysSeen }

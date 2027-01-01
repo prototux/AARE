@@ -1020,7 +1020,7 @@ class Settings(context: Context) {
 
     /**
      * User-chosen remaps: a car key code to a `CarKeyAction` id. A key with no entry here keeps
-     * its normal behaviour (`CarSession.onKey`).
+     * its normal behaviour (`SessionInput.onKey`).
      */
     var carKeyMap: Map<Int, String>
         get() = CarKeyMapCodec.decode(prefs.getStringSet("car_key_map", emptySet()).orEmpty())

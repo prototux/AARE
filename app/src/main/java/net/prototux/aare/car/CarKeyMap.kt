@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import net.prototux.aare.R
 
 /**
- * What a remapped steering-wheel or dash button does (`CarSession.onKey`), one of AARE's own
+ * What a remapped steering-wheel or dash button does (`SessionInput.onKey`), one of AARE's own
  * actions. Stored by [id] in `Settings.carKeyMap`; a key with no entry there keeps its normal
  * behaviour, so an action here is never mandatory to pick.
  */
@@ -76,10 +76,10 @@ fun carKeyLabelRes(code: Int): Int? = when (code) {
     KeyEvent.KEYCODE_VOLUME_UP -> R.string.setup_car_key_volume_up
     KeyEvent.KEYCODE_VOLUME_DOWN -> R.string.setup_car_key_volume_down
     KeyEvent.KEYCODE_VOLUME_MUTE -> R.string.setup_car_key_mute
-    KeyEvent.KEYCODE_MUSIC, CarSession.KEYCODE_MEDIA -> R.string.setup_car_key_media
-    CarSession.KEYCODE_NAVIGATION -> R.string.setup_car_key_navigation
-    CarSession.KEYCODE_RADIO -> R.string.setup_car_key_radio
-    CarSession.KEYCODE_TEL -> R.string.setup_car_key_tel
+    KeyEvent.KEYCODE_MUSIC, CarKeyCodes.KEYCODE_MEDIA -> R.string.setup_car_key_media
+    CarKeyCodes.KEYCODE_NAVIGATION -> R.string.setup_car_key_navigation
+    CarKeyCodes.KEYCODE_RADIO -> R.string.setup_car_key_radio
+    CarKeyCodes.KEYCODE_TEL -> R.string.setup_car_key_tel
     in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 -> R.string.setup_car_key_button
     else -> null
 }
