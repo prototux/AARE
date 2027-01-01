@@ -190,7 +190,8 @@ screen: several layouts per car, to switch between.
   no dashboard, so neither there.
 - On a saved layout a card can be any size, so its text shrinks to fit (`LocalDashFit`); on the
   automatic layout the cards keep their fixed sizes. Buttons never shrink below the touch target:
-  a media card too narrow for previous, play/pause and next shows play/pause alone.
+  a media card too narrow for previous, play/pause and next shows play/pause alone, and one too low
+  for its cover row (800x480 with three cards) drops that row, on either layout.
 - **The format is public and versioned.** The `dashboard_layouts` setting is JSON with a format
   version `"v"` (`DashLayoutStore.FORMAT_VERSION`, 1 today), so other tools and the backup can
   read and write it; a change that older apps can't read gets a new version. A setting without a

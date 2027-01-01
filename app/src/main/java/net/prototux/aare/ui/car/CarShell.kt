@@ -1079,9 +1079,12 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
         // A narrow card (a saved layout): less padding and smaller art. The buttons keep their full
         // size: without room for three, only play/pause shows.
         val narrow = LocalDashFit.current && !compact && maxWidth < 280.dp
-        val pad = cardPad(if (narrow) 14.dp else 24.dp)
         val touch = LocalCarDimens.current.touchTarget
-        val skips = !LocalDashFit.current || mediaSkipsFit(maxWidth - pad * 2, touch)
+        // A low card (800x480 with three cards): the cover row goes, as the buttons, last in the
+        // column, would be squeezed instead. The cover still shows behind the card.
+        val low = !compact && mediaCardLow(maxHeight, touch)
+        val pad = cardPad(if (low) 12.dp else if (narrow) 14.dp else 24.dp)
+        val skips = mediaSkipsFit(maxWidth - pad * 2, touch)
         if (np?.art != null && !compact) {
             Image(np.art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.35f)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer))))
@@ -1110,7 +1113,7 @@ private fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             }
         } else {
             Column(Modifier.fillMaxSize().padding(pad)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!low) Row(verticalAlignment = Alignment.CenterVertically) {
                     Art(np, if (narrow) 56 else 72)
                     Spacer(Modifier.width(if (narrow) 10.dp else 16.dp))
                     if (media != null) AppIcon(media, if (narrow) 24 else 28)
@@ -1160,6 +1163,12 @@ private fun MediaButtons(np: NowPlaying?, actions: CarActions, skips: Boolean = 
 
 /** Whether previous, play/pause and next all fit across [width] at full touch size [touch]; else only play/pause shows. */
 internal fun mediaSkipsFit(width: Dp, touch: Dp): Boolean = width >= touch * 3
+
+/** Whether a media card of [height] has no room for its cover row above the text, the progress and full-size buttons. */
+internal fun mediaCardLow(height: Dp, touch: Dp): Boolean = height < MEDIA_CARD_ABOVE_BUTTONS + touch
+
+/** The full card without its buttons: 48 dp of padding, the cover's 72, about 62 of text, and 30 of progress bar and gaps. */
+private val MEDIA_CARD_ABOVE_BUTTONS = 212.dp
 
 @Composable
 fun RoundIcon(icon: ImageVector, label: String, filled: Boolean, size: Dp = LocalCarDimens.current.touchTarget, onClick: () -> Unit) {
