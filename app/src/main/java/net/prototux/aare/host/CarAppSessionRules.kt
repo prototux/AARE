@@ -45,6 +45,23 @@ internal fun visibilityCalls(
     else -> emptyList()
 }
 
+/** The room an app has on the screen, in dp: its configuration's screen size. */
+internal data class SlotRoom(val widthDp: Int, val heightDp: Int) {
+    val smallestDp: Int get() = minOf(widthDp, heightDp)
+    val landscape: Boolean get() = widthDp >= heightDp
+}
+
+/** What the host decides in an app's configuration. */
+internal data class AppConfig(val room: SlotRoom, val dpi: Int, val night: Boolean)
+
+/**
+ * Whether the app is given [now], having [told]. Only once it is up: an app whose session doesn't
+ * exist yet answers a configuration change with a failure, and a failure ends a start. What changed
+ * in the meantime goes out when it is ready.
+ */
+internal fun configurationDue(status: Status, told: AppConfig?, now: AppConfig): Boolean =
+    status == Status.READY && told != now
+
 /** A map surface's size, as the app is told it. */
 internal data class SurfaceSize(val width: Int, val height: Int, val dpi: Int)
 

@@ -161,6 +161,26 @@ class CarAppSessionRulesTest {
         assertFalse(resizeRestart(Status.READY, card, null))
     }
 
+    // ---- its configuration
+
+    private val day = AppConfig(SlotRoom(800, 480), 160, night = false)
+
+    @Test
+    fun aRunningAppIsToldOnlyWhatChanged() {
+        assertTrue(configurationDue(Status.READY, day, day.copy(night = true)))
+        assertTrue(configurationDue(Status.READY, day, day.copy(dpi = 200)))
+        assertTrue(configurationDue(Status.READY, day, day.copy(room = SlotRoom(416, 456))))
+        assertFalse(configurationDue(Status.READY, day, day.copy()))
+    }
+
+    @Test
+    fun anAppThatIsStartingOrStoppedIsNotTold() {
+        for (status in listOf(Status.IDLE, Status.CONNECTING, Status.FAILED)) {
+            assertFalse(configurationDue(status, day, day.copy(night = true)))
+            assertFalse(configurationDue(status, null, day))
+        }
+    }
+
     // ---- the app died
 
     @Test

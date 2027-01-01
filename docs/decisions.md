@@ -1947,6 +1947,9 @@ then runs them. The calls to the app, their order and their thread (main) are un
   resize check is scheduled for apps that size their map once, at every surface.
 - **A new map size** (`resizeRestart`): a new session only when the app is ready and the size
   differs from its session's first.
+- **A new configuration** (`configurationDue`): only to an app that is up, and only when something in
+  it changed. Before its session exists an app answers one with a failure, which ends the start;
+  what changed while it started (the car's day signal) goes out when it is ready.
 - **The app died** (`afterDeath`): ignored when idle or failed; on screen, three reconnects, after
   1, 2 and 3 s, then given up; the count starts afresh after 60 s up; off screen nothing is counted.
 - The connection keeps its state, its threading and its host binders, and the checks that need a

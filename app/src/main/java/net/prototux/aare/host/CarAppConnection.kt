@@ -149,6 +149,8 @@ class CarAppConnection(
     /** The size of the first surface this session of the app got ([TemplateQuirks.mapSizedOnce]). */
     private var sessionSurfaceSize: SurfaceSize? = null
     private val restartForSize = Runnable { restartIfResized() }
+    /** The configuration this session of the app was last given. */
+    private var toldConfig: AppConfig? = null
 
     private val hardwareSubscriptions = HashMap<Int, ICarHardwareResult>()
     /** The microphone the app has open, closed by [cleanup] so a released app doesn't keep the car's. */
@@ -263,10 +265,13 @@ class CarAppConnection(
         readyAt = 0L
     }
 
-    /** Pushes a new screen configuration (night mode or size changed). */
+    /** Gives a running app its new configuration, if it changed (night mode, the screen's size or density). */
     fun configurationChanged() {
         val app = carApp ?: return
-        call("onConfigurationChanged") { app.onConfigurationChanged(configuration(), it) }
+        val now = AppConfig(wholeRoom(), env.densityDpi, env.night)
+        if (!configurationDue(status, toldConfig, now)) return
+        toldConfig = now
+        call("onConfigurationChanged") { app.onConfigurationChanged(configuration(now), it) }
     }
 
     // ------------------------------------------------------------------ surface (main thread)
@@ -418,6 +423,8 @@ class CarAppConnection(
     private fun create(app: ICarApp) {
         val intent = pendingIntent ?: Intent(CarAppInfo.SERVICE_ACTION).setComponent(info.service)
         pendingIntent = null
+        val whole = AppConfig(wholeRoom(), env.densityDpi, env.night)
+        toldConfig = whole
         call("onAppCreate", onSuccess = {
             call("getManager(app)", onSuccess = { m ->
                 appManager = (m as? IInterface)?.let { IAppManager.Stub.asInterface(it.asBinder()) }
@@ -429,12 +436,13 @@ class CarAppConnection(
                 status = Status.READY
                 readyAt = android.os.SystemClock.elapsedRealtime()
                 screenStack = emptyList() // a new session: its first template is never a refresh
+                configurationChanged()
                 fetchTemplate()
                 applyVisibility()
                 // An intent that came in after onAppCreate took the pending one (still CONNECTING then).
                 pendingIntent?.let { pendingIntent = null; newIntent(it) }
             }) { app.getManager("app", it) }
-        }) { app.onAppCreate(carHost, intent, configuration(), it) }
+        }) { app.onAppCreate(carHost, intent, configuration(whole), it) }
     }
 
     private fun fetchTemplate() {
@@ -501,14 +509,17 @@ class CarAppConnection(
         }
     }
 
-    private fun configuration(): Configuration = Configuration(context.resources.configuration).apply {
-        screenWidthDp = env.screenWidthDp
-        screenHeightDp = env.screenHeightDp
-        smallestScreenWidthDp = minOf(env.screenWidthDp, env.screenHeightDp)
-        densityDpi = env.densityDpi
-        orientation = if (env.screenWidthDp >= env.screenHeightDp) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+    /** The car screen's whole content area. */
+    private fun wholeRoom() = SlotRoom(env.screenWidthDp, env.screenHeightDp)
+
+    private fun configuration(c: AppConfig): Configuration = Configuration(context.resources.configuration).apply {
+        screenWidthDp = c.room.widthDp
+        screenHeightDp = c.room.heightDp
+        smallestScreenWidthDp = c.room.smallestDp
+        densityDpi = c.dpi
+        orientation = if (c.room.landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-            (if (env.night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+            (if (c.night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
     }
 
     private fun onAppDied() {
