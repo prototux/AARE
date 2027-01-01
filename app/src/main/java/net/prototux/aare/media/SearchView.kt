@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.LocalCarTouchScale
 /**
  * Search entry. The car screen is a virtual display where the phone's IME does not appear, so
  * we draw our own keyboard; like Android Auto, it is locked while driving.
@@ -80,7 +81,7 @@ internal fun CarKeyboard(
 
 @Composable
 private fun KeyRow(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(max = 76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    Row(modifier.fillMaxWidth().heightIn(max = 76.dp * LocalCarTouchScale.current), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
 @Composable

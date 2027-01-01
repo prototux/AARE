@@ -40,11 +40,9 @@ import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +81,10 @@ import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.ui.car.homeOrApps
 import net.prototux.aare.ui.car.homePressed
+import net.prototux.aare.ui.car.CarKnobCapture
+import net.prototux.aare.ui.car.CarScreen
+import net.prototux.aare.ui.car.canPickDashLayout
+import net.prototux.aare.ui.car.layoutSwitchPressed
 import net.prototux.aare.ui.car.toggleLayoutPicker
 import net.prototux.aare.ui.car.switchToNextDashLayout
 import net.prototux.aare.PinnedHeadUnits
@@ -464,6 +466,10 @@ class CarSession(
             ?: inputServices.firstOrNull(::realTouch)
             ?: inputServices.firstOrNull()
         val hasTouch = mainInput?.let(::realTouch) == true
+        // A car that lists the rotary controller has a knob before its first turn (the layout switch's hold).
+        val listsKnob = mainInput?.inputSourceService?.keycodesSupportedList?.contains(KeyInjector.KEYCODE_ROTARY_CONTROLLER) == true
+        main.post { carListsKnob = listsKnob }
+        DiagLog.add("input: the car ${if (listsKnob) "lists" else "doesn't list"} a rotary controller")
         main.post { runtime.touchscreen = hasTouch; net.prototux.aare.ui.car.CarFocusVisibility.touchscreen = hasTouch }
         mainInput?.let { s ->
             InputChannel(s, inputListener).also { ch ->
@@ -945,13 +951,10 @@ class CarSession(
 
     /** Lays the car UI out in the frame: its size and density, and where touches land. */
     private fun showLayout(layout: ProjectionLayout, dpi: Int, rightHandDrive: Boolean) {
-        runtime.densityDpi = dpi
         // Non-square car pixels: laid out on the logical screen the car's pixels stretch back (PixelAspect).
         val (logicalWidth, logicalHeight) = PixelAspect.logicalSize(layout.contentWidth, layout.contentHeight, pixelAspect)
-        runtime.screenWidthDp = logicalWidth * 160 / dpi
-        runtime.screenHeightDp = logicalHeight * 160 / dpi
-        runtime.ui.screenWidthDp = runtime.screenWidthDp
-        runtime.ui.screenHeightDp = runtime.screenHeightDp
+        // The density drawn at follows the shown layout, unless vehicles.json sets one (CarRuntime.applyDensity).
+        runtime.showCarScreen(logicalWidth, logicalHeight, carDpi = dpi, vehicleDpi = vehicleOverride?.dpi)
         runtime.rightHandDrive = rightHandDrive
         projectionLayout.value = layout
         // Pass the declared panel as-is (0 when the head unit declares none); the mapper resolves
@@ -1062,13 +1065,9 @@ class CarSession(
         applyChrome(config)
         // Assigned before show(), so that a failing show() still has teardownVideo() release the display.
         val pd = ProjectionDisplay(context, w, h, dpi, enc.inputSurface) {
-            val d = LocalDensity.current
             val l = projectionLayout.value ?: layout
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                with(d) {
-                    runtime.Root(Modifier.padding(start = l.padLeft.toDp(), top = l.padTop.toDp(), end = l.padRight.toDp(), bottom = l.padBottom.toDp())
-                        .pixelAspect(aspect))
-                }
+                runtime.Root(Modifier.paddingPx(start = l.padLeft, top = l.padTop, end = l.padRight, bottom = l.padBottom).pixelAspect(aspect))
                 // Over the whole frame, margins included: its first step moves them.
                 CalibrationOverlay(Modifier.fillMaxSize())
             }
@@ -1374,6 +1373,7 @@ class CarSession(
         }
         // A screen taking car keys itself (the video player) gets them before the default actions; Home and Back always stay with the shell.
         if (code != KeyEvent.KEYCODE_HOME && code != KeyEvent.KEYCODE_BACK && runtime.screenInput?.onKey(code, down, longPress) == true) return
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER && dashboardKnobPress.onKey(key)) return
         when (code) {
             KeyEvent.KEYCODE_HOME -> homeKey.onKey(down, key.longPress)
             KeyEvent.KEYCODE_BACK -> if (!down) back()
@@ -1405,6 +1405,27 @@ class CarSession(
             else -> dispatchCarKey(key)
         }
     }
+
+    /**
+     * The car lists a rotary controller among its keys (main thread). The knob's first turn sets
+     * CarFocusVisibility.rotary; this lets a hold work before it, e.g. a press on the map card first thing.
+     */
+    private var carListsKnob = false
+
+    /**
+     * The knob's press on the dashboard, with Settings.dashboardLayoutHold: a long one is the layout
+     * switch (knob cars only, so D-pad cars keep theirs). Not while a call rings: a press answers it.
+     * A key with an action of its own for holding it ([keyHolds]) never gets here held.
+     */
+    private val dashboardKnobPress = DashboardKnobPress(
+        active = {
+            val ui = runtime.ui
+            settings.dashboardLayoutHold && (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard &&
+                ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null
+        },
+        onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },
+        pass = { dispatchCarKey(it) },
+    )
 
     /** A key for the car screen itself: the D-pad, Enter, letters... */
     private fun dispatchCarKey(key: CarKey) {

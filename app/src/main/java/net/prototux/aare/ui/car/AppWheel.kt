@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /** How the car's app list shows the apps (a setting). */
 enum class AppListStyle(val id: String) {
@@ -97,8 +98,8 @@ private fun wheelFalloff(rows: Float): Float {
 
 private const val WHEEL_REACH = 3f
 
-/** How tall a row is in a list [height] tall: about five fit, within sizes that read well and are easy to hit. */
-internal fun wheelRowHeight(height: Dp): Dp = (height / 5.5f).coerceIn(76.dp, 116.dp)
+/** How tall a row is in a list [height] tall: about five fit, within sizes that read well and are easy to hit (a [touch] target at least). */
+internal fun wheelRowHeight(height: Dp, touch: Dp): Dp = (height / 5.5f).coerceIn(touch, maxOf(116.dp, touch))
 
 /** The scroll, in pixels, that puts the row nearest to the middle exactly there (rows of [row] pixels, the first in the middle at 0). */
 internal fun wheelSnap(scroll: Float, row: Float): Float = if (row <= 0f) scroll else (scroll / row).roundToInt() * row
@@ -120,8 +121,9 @@ internal fun AppWheel(apps: List<CarAppEntry>, look: AppListLook, onOpen: (CarAp
         val shape = if (look.shape == AppListShape.SPLIT && maxWidth < 560.dp) AppListShape.LEFT else look.shape
         val arch = shape == AppListShape.ARCH
         val across = shape == AppListShape.CAROUSEL || arch
+        val touch = LocalCarDimens.current.touchTarget
         val slot = if (arch) (maxWidth * 0.26f).coerceIn(120.dp, 260.dp) else if (across) (maxHeight * 0.5f).coerceIn(130.dp, 240.dp)
-            else if (shape == AppListShape.LENS) (maxHeight / 6.2f).coerceIn(76.dp, 108.dp) else wheelRowHeight(maxHeight)
+            else if (shape == AppListShape.LENS) (maxHeight / 6.2f).coerceIn(touch, maxOf(108.dp, touch)) else wheelRowHeight(maxHeight, touch)
         val room = if (across) maxWidth else maxHeight
         val density = LocalDensity.current
         // Whole pixels, as the rows are laid out: else a long list would stop a little off.

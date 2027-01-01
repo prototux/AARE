@@ -1155,6 +1155,8 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
     var dashCustom by remember { mutableStateOf(settings.dashboardCustom) }
     var appList by remember { mutableStateOf(settings.appListStyle) }
     var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.appListLook)) }
+    var layoutPreview by remember { mutableStateOf(settings.dashboardLayoutPreview) }
+    var layoutHold by remember { mutableStateOf(settings.dashboardLayoutHold) }
     var passenger by remember { mutableStateOf(settings.ignoreDriving) }
     var weather by remember { mutableStateOf(settings.showWeather) }
     var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
@@ -1256,6 +1258,14 @@ private fun CarScreenSettings(settings: Settings, refresh: Int, openFaces: () ->
             Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
+            // How the car switches between saved layouts (see DashLayoutSwitch).
+            Toggle(stringResource(R.string.dash_layout_preview_title), stringResource(R.string.dash_layout_preview_subtitle), layoutPreview) {
+                layoutPreview = it; settings.dashboardLayoutPreview = it
+            }
+            Toggle(stringResource(R.string.dash_layout_hold_title), stringResource(R.string.dash_layout_hold_subtitle), layoutHold) {
+                layoutHold = it; settings.dashboardLayoutHold = it
+            }
+            Spacer(Modifier.height(8.dp))
             if (dashCustom) {
                 DashLayoutPhoneEditor(settings)
             } else {

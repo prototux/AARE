@@ -391,6 +391,22 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putString("dashboard_layouts", v) }
 
     /**
+     * The layout switch shows a shelf of the layouts and tries each one on the dashboard (the default);
+     * false switches straight to the next one and names it for a moment.
+     */
+    var dashboardLayoutPreview: Boolean
+        get() = prefs.getBoolean("dashboard_layout_preview", true)
+        set(v) = prefs.edit { putBoolean("dashboard_layout_preview", v) }
+
+    /**
+     * Holding the knob on the dashboard is the layout switch (`DashboardKnobPress`). Off by default: a
+     * short press then acts as the knob is let go, and no longer as it goes down.
+     */
+    var dashboardLayoutHold: Boolean
+        get() = prefs.getBoolean("dashboard_layout_hold", false)
+        set(v) = prefs.edit { putBoolean("dashboard_layout_hold", v) }
+
+    /**
      * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
      * Unset (before this switch existed): custom when a car already has a chosen layout.
      */
