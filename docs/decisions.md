@@ -2696,6 +2696,8 @@ module `:link`, plain Kotlin with nothing of any protocol in it. Each protocol m
 app knows only `:link`. It is filled one area at a time, the car's controls first (`CarInput.kt`: touch, buttons, knob,
 touchpad); the translation is next to the protocol (`aap/link/AapInput.kt`), where it can be tested without Android.
 Then what the car measures and says about itself (`CarReadings.kt`, translated in `aap/link/AapCarData.kt`).
+Then what the car shows by itself, the route, what plays and the phone's calls (`CarStatus.kt`, `aap/link/AapRoute.kt` and
+`AapStatus.kt`): one small display each, null in a car that can't show it.
 
 - Values stay what the car sent, in neutral names: making up for a car's odd reports (`TouchGesture`, `TouchMapper`, the
   empty gauges and stand-in battery levels in `CarData`) is done once, in the app, for every protocol.

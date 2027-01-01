@@ -1,26 +1,24 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.control.message.NavFocusTypeOuterClass.NavFocusType
-import aap_protobuf.service.mediaplayback.message.MediaPlaybackMetadataOuterClass.MediaPlaybackMetadata
-import aap_protobuf.service.mediaplayback.message.MediaPlaybackStatusOuterClass.MediaPlaybackStatus
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import com.google.protobuf.ByteString
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.prototux.aare.aap.AapSession
-import net.prototux.aare.aap.channels.MediaPlaybackChannel
-import net.prototux.aare.aap.channels.NavigationStatusChannel
-import net.prototux.aare.aap.channels.PhoneStatusChannel
+import net.prototux.aare.link.CarMediaDisplay
+import net.prototux.aare.link.CarNotices
+import net.prototux.aare.link.CarPhoneDisplay
+import net.prototux.aare.link.CarRouteDisplay
 import net.prototux.aare.notify.PhoneGuidance
 
 /** What a [CarSession] tells the car to show by itself: the route, what plays, calls, signal and battery. */
-internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
+internal class SessionStatus(shared: SessionShared, private val notices: CarNotices) : SessionPart(shared) {
 
-    var navStatus: NavigationStatusChannel? = null
-    var playback: MediaPlaybackChannel? = null
-    var phoneStatus: net.prototux.aare.aap.channels.PhoneStatusChannel? = null
+    /** What this car can show, null for what it can't. */
+    var routeDisplay: CarRouteDisplay? = null
+    var mediaDisplay: CarMediaDisplay? = null
+    var phoneDisplay: CarPhoneDisplay? = null
     /** Calls, signal, battery and call availability to the car (from onRunning). */
     @Volatile var phoneBridge: PhoneStatusBridge? = null
 
@@ -56,7 +54,7 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
             handBack = !now && navFocusProjected
             if (handBack) navFocusProjected = false
         }
-        if (handBack && aap.state == AapSession.State.RUNNING) aap.requestNavFocus(NavFocusType.NAV_FOCUS_NATIVE)
+        if (handBack && aap.state == AapSession.State.RUNNING) notices.guiding(byPhone = false)
         requestNavFocus()
     }
 
@@ -66,7 +64,7 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
             navFocusPending = false
             navFocusProjected = true
         }
-        aap.requestNavFocus(NavFocusType.NAV_FOCUS_PROJECTED)
+        notices.guiding(byPhone = true)
     }
 
     private fun turnImage(m: androidx.car.app.navigation.model.Maneuver, w: Int, h: Int): ByteArray? {
@@ -82,7 +80,7 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
     }.getOrNull()
 
     private fun startPlaybackStatus() {
-        val ch = playback ?: return
+        val display = mediaDisplay ?: return
         scope.launch {
             var lastTrack: List<Any?>? = null
             var lastArt: Bitmap? = null
@@ -97,15 +95,9 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
                 if (track != lastTrack || !sameArt(lastArt, p.art)) {
                     lastTrack = track
                     lastArt = p.art
-                    val meta = fillMediaMetadata(MediaPlaybackMetadata.newBuilder(), p)
-                    p.art?.let { art -> meta.setAlbumArt(ByteString.copyFrom(CarImage.toCarPng(art))) }
-                    ch.metadata(meta.build())
+                    display.track(p.toTrack(cover = p.art?.let { CarImage.toCarPng(it) }))
                 }
-                ch.status(MediaPlaybackStatus.newBuilder()
-                    .setState(if (p.playing) MediaPlaybackStatus.State.PLAYING else MediaPlaybackStatus.State.PAUSED)
-                    .setMediaSource(runtime.ui.app(runtime.ui.activeMediaAppId)?.label ?: p.packageName)
-                    .setPlaybackSeconds((p.positionMs / 1000).toInt().coerceAtLeast(0))
-                    .build())
+                display.playback(p.playing, p.positionMs, runtime.ui.app(runtime.ui.activeMediaAppId)?.label ?: p.packageName)
             }
         }
     }
@@ -127,7 +119,7 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
 
     /** The session runs: the route, if there is one. */
     fun startRoute() {
-        navStatus?.let { navBridge = NavStatusBridge(it, { m, w, h -> turnImage(m, w, h) }, ::png, turnIcons::png) }
+        routeDisplay?.let { navBridge = NavStatusBridge(it, { m, w, h -> turnImage(m, w, h) }, ::png, turnIcons::png) }
         navBridge?.updatePhone(runtime.ui.phoneGuidance)
         // A route that started before the session was running still gets the focus.
         requestNavFocus()
@@ -136,7 +128,7 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
     /** What plays, and the phone's calls, signal and battery. */
     fun startPlaybackAndPhone() {
         startPlaybackStatus()
-        phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
+        phoneBridge = PhoneStatusBridge(context, aap, notices, phoneDisplay).also { it.start() }
     }
 
     fun stop() {
