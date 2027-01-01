@@ -1,5 +1,12 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -179,7 +186,6 @@ fun CarShell(
                     if (state.railOnRight) Rail(state, actions, horizontal = false, area)
                 }
             }
-            OverMap { DashLayoutPicker(state, actions) }
             overlay(Modifier.align(Alignment.BottomCenter))
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
@@ -212,7 +218,8 @@ internal fun ContentArea(
     // Only until it lands once, and not from a picker, a capture or a floating pane (a call, a
     // banner, an assistant bar) that took the knob meanwhile.
     LaunchedEffect(state.screen) {
-        runCatching { focusEntry.requestFocus() }
+        // Not while the layout shelf is open on a knob car: it holds the knob (see DashLayoutShelf).
+        if (!state.layoutPickerOpen) runCatching { focusEntry.requestFocus() }
         repeat(SCREEN_FOCUS_TRIES) {
             delay(SCREEN_FOCUS_RETRY_MS)
             if (contentFocused) return@LaunchedEffect
@@ -220,14 +227,14 @@ internal fun ContentArea(
             if (CarFocusVisibility.rotary && !elsewhere) runCatching { focusEntry.requestFocus() }
         }
     }
-    // Nor with the layout picker open over it, which then takes the knob itself.
+    // Nor with the layout shelf open, which then takes the knob itself.
     LaunchedEffect(inputMode) { if (!contentFocused && !state.layoutPickerOpen) runCatching { focusEntry.requestFocus() } }
     // A screen whose app answers late (a media app's buttons, a hosted app's list) replaces the
     // item that held focus, and focus falls off the screen: the next knob turn would start from
     // the rail. On a knob car, when focus leaves the content for nowhere (not a tilt to the rail
-    // or a banner: some area holds it then), put it back. Not while the layout picker is open: it
-    // sits over the screen outside any area and keeps the knob to itself. An assistant bar closing
-    // with the knob on it leaves the focus nowhere too: checked again then.
+    // or a banner: some area holds it then), put it back. Not while the layout shelf is open: it
+    // keeps the knob to itself. An assistant bar closing with the knob on it leaves the focus
+    // nowhere too: checked again then.
     val assistantShown = state.assistantAppId != null || state.assistantStandalonePkg != null || state.phoneAssistant != null
     LaunchedEffect(contentFocused, state.screen, state.layoutPickerOpen, assistantShown) {
         if (contentFocused || !CarFocusVisibility.rotary || state.layoutPickerOpen) return@LaunchedEffect
@@ -434,14 +441,14 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
         settings?.takeIf { withSettings }?.let { RailApp(it, Icons.Rounded.Settings, on(it), touch, iconSize, logoSize, onLongClick = beside(it)) { actions.openApp(it) } }
     }
     val menu: @Composable () -> Unit = {
-        // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
-        val pick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null
+        // A long press: the layout switch (see DashLayoutSwitch), once there's a saved layout.
+        val pick = if (state.canPickDashLayout()) ({ state.layoutSwitchPressed(actions) }) else null
         if (state.screen == CarScreen.Dashboard) RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), false, touch, iconSize, onLongClick = pick) { actions.openLauncher() }
         else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), false, touch, iconSize, onLongClick = pick) { actions.goHome() }
     }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
     val layouts: @Composable () -> Unit = {
-        RailButton(Icons.Rounded.Dashboard, stringResource(R.string.rail_button_layouts), false, touch, iconSize) { state.openLayoutPicker(actions) }
+        RailButton(Icons.Rounded.Dashboard, stringResource(R.string.rail_button_layouts), false, touch, iconSize) { state.layoutSwitchPressed(actions) }
     }
     // The driver's end, the corner first.
     val ends = state.railButtons.forDisplay(canPickLayout = state.canPickDashLayout(), stopNeeded = state.voiceButtonIsStop)
@@ -652,11 +659,15 @@ internal fun Dashboard(
         // own density is drawn at that size scaled (contentSizeAt). Nothing measured yet: scaled, for a start.
         val drawnAt = state.densityDpi
         val carDpi = state.carDensityDpi
+        // Every car also starts with the ready-made layouts (Commute, Music first), starred, once.
+        val commute = stringResource(R.string.dash_layout_starter_commute)
+        val musicFirst = stringResource(R.string.dash_layout_starter_music)
         if (key != null && !state.preview) LaunchedEffect(key, w.roundToInt(), h.roundToInt(), drawnAt, carDpi) {
             val atCarDensity = drawnAt <= 0 || carDpi <= 0 || drawnAt == carDpi
             if (!atCarDensity && state.dashLayouts.forHeadUnit(key).contentWidthDp > 0) return@LaunchedEffect
             val k = if (atCarDensity) 1f else drawnAt.toFloat() / carDpi
             val next = state.dashLayouts.rememberContentSize(key, (w * k).roundToInt(), (h * k).roundToInt(), carDpi)
+                .withStarterLayouts(key, starterDashLayouts(commute, musicFirst))
             if (next !== state.dashLayouts) actions.saveDashLayouts(next.toJson())
         }
         // The layout editor (opened from the car's settings) lays its controls over the same cards.
@@ -669,18 +680,22 @@ internal fun Dashboard(
         // its place (one with nothing to show says so: the user put it there); otherwise
         // the automatic one: the screen's shape decides, the user's cards in order (Settings >
         // Dashboard), as many as there is room for, the first getting the big space.
+        // With the layout shelf open, the layout tried there (see DashLayoutShelf).
+        val previewing = editor == null && key != null && state.layoutPickerOpen
+        val custom = if (previewing) state.layoutPreviewId != null else state.dashboardCustom
+        val store = if (previewing) state.dashLayouts.selectLayout(key!!, state.layoutPreviewId) else state.dashLayouts
         val automatic = defaultDashLayout(w, h, gutter.value, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
-        val saved = if (editor != null || key == null || !state.dashboardCustom) null
-            else state.dashLayouts.resolveLayout(key, w, h, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
+        val saved = if (editor != null || key == null || !custom) null
+            else store.resolveLayout(key, w, h, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
                 emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig)
         val resolved = editor?.tree ?: saved?.root ?: automatic
-        val spacing = editSpacing ?: saved?.layoutId?.let { id -> state.dashLayouts.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
+        val spacing = editSpacing ?: saved?.layoutId?.let { id -> store.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
             ?.let { dashSpacing(it.gapDp, it.marginDp, gutter.value) } ?: dashSpacing(null, null, gutter.value)
         val cw = spacing.width(w)
         val ch = spacing.height(h)
         // The corners and background of the layout shown (null: the theme's), which each card can override.
         val shownLayout = if (editor != null) editor.active
-            else saved?.layoutId?.let { id -> state.dashLayouts.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
+            else saved?.layoutId?.let { id -> store.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
         val layoutCorner = shownLayout?.cornerDp
         val layoutColor = shownLayout?.cardColorArgb
         val layoutImage = shownLayout?.cardImageId
@@ -690,9 +705,18 @@ internal fun Dashboard(
         val minimized = if (editor != null) emptySet() else resolved.leaves()
             .filter { it.hideWhenEmpty && it.shrinksWhenEmpty && state.call == null }.mapTo(HashSet()) { it.id }
         val tree = minimizeLeaves(resolved, minimized, cw, ch, spacing.gapDp)
-        val ox = pad + spacing.inset
-        val oy = pad + spacing.inset
-        val geometry = remember(tree, cw, ch, spacing) { layoutGeometry(tree, cw, ch, spacing.gapDp) }
+        // The shelf open: the dashboard is laid out smaller, the screen's shape kept, to make room
+        // for it under it or, on a very wide screen, beside it. Laid out, not drawn smaller: the
+        // map is the navigation app's own surface, which a drawing transform doesn't move.
+        val (shelfSide, shelfSize) = dashShelfSize(w, h)
+        // The shelf sits on the screen's edge, in the margin too: the cards keep a gutter clear of it.
+        val k = if (!previewing) 1f else if (shelfSide) (w + pad - shelfSize - gutter.value) / w else (h + pad - shelfSize - gutter.value) / h
+        val gw = cw * k
+        val gh = ch * k
+        // The Border shrinks with the preview too, so it stays clear of the shelf.
+        val ox = pad + spacing.inset * k + if (shelfSide) 0f else (cw - gw) / 2
+        val oy = pad + spacing.inset * k + if (shelfSide) (ch - gh) / 2 else 0f
+        val geometry = remember(tree, gw, gh, spacing) { layoutGeometry(tree, gw, gh, spacing.gapDp) }
         val primaryMap = tree.leaves().firstOrNull { it.cardId == DashCard.MAP.id }?.id
         // A saved layout's cards fit their text and controls to any size (see LocalDashFit). The
         // automatic layout draws them exactly as before the editor, a small screen's strip compact.
@@ -702,16 +726,45 @@ internal fun Dashboard(
         val turns = if (editor != null || tree != automatic || !state.dashTakeTurns) emptyList()
             else dashboardTurns(state.dashboardCards.map { it.id }, tree.leaves().map { it.cardId }, hasContent)
         val big = geometry.leaves.maxByOrNull { it.rect.width * it.rect.height }?.leaf?.id
-        Box(Modifier.fillMaxSize().onFocusChanged { editor?.dashFocused = it.hasFocus }) {
+        // The shelf closing: the knob goes back to the card it was on (or into the cards).
+        val cardsFocus = remember { FocusRequester() }
+        val cardFocus = remember { HashMap<String, FocusRequester>() }
+        var lastFocusedCard by remember { mutableStateOf<String?>(null) }
+        var wasPreviewing by remember { mutableStateOf(false) }
+        LaunchedEffect(previewing) {
+            if (wasPreviewing && !previewing && !state.editingLayout && state.screen == CarScreen.Dashboard && CarFocusVisibility.keyInput) {
+                withFrameNanos { }
+                if (!state.editingLayout && state.screen == CarScreen.Dashboard) {
+                    val restored = lastFocusedCard?.let { cardFocus[it] }?.let { runCatching { it.requestFocus() }.getOrDefault(false) } == true
+                    if (!restored) runCatching { cardsFocus.requestFocus() }
+                }
+            }
+            wasPreviewing = previewing
+        }
+        Box(Modifier.fillMaxSize().focusRequester(cardsFocus).onFocusChanged { editor?.dashFocused = it.hasFocus }) {
             // All the cards side by side under one parent, keyed by card, the same with or without the
-            // editor: moving or resizing one, or opening the editor, doesn't re-create it, so the map
-            // card keeps the navigation app's surface.
+            // editor and from one layout to the next: moving or resizing one, opening the editor or
+            // switching layouts doesn't re-create it, so the map card keeps the navigation app's
+            // surface. A new layout moves each card from where it was (see morphFrom).
+            val seen = HashMap<String, Int>()
             geometry.leaves.forEachIndexed { i, (leaf, rect) ->
-                key(leaf.id) {
-                    // The card's own padding shrinks it inside its slot.
-                    val card = rect.padded(leaf.padDp)
+                val n = seen.merge(leaf.cardId, 1, Int::plus)!!
+                val cardKey = "${leaf.cardId}#$n"
+                key(cardKey) {
+                    val slotFocus = remember { FocusRequester() }
+                    DisposableEffect(cardKey) {
+                        cardFocus[cardKey] = slotFocus
+                        onDispose { if (cardFocus[cardKey] === slotFocus) cardFocus.remove(cardKey) }
+                    }
+                    // The card's own padding shrinks it inside its slot (smaller with the shelf's preview).
+                    val card = rect.padded((leaf.padDp * k).roundToInt())
                     val placed = DashRect(card.left + ox, card.top + oy, card.width, card.height)
-                    Box(Modifier.snapTo(placed).editorDrag(editor, leaf.id)) {
+                    Box(
+                        Modifier.snapTo(placed)
+                            .focusRequester(slotFocus)
+                            .onFocusChanged { if (it.hasFocus && !previewing) lastFocusedCard = cardKey }
+                            .morphFrom(placed, editor == null).editorDrag(editor, leaf.id),
+                    ) {
                         val corner = resolveCardCorner(leaf.cornerDp, layoutCorner)
                         val takesColor = cardTakesColor(leaf.cardId)
                         val image = rememberCardImage(resolveCardImage(leaf.imageId, layoutImage)?.takeIf { takesColor })
@@ -720,13 +773,14 @@ internal fun Dashboard(
                         CompositionLocalProvider(
                             LocalDashEditing provides (editor != null),
                             LocalDashFit provides fit,
+                            LocalDashPreviewing provides previewing,
                             LocalCardShape provides cardShape(corner, themeRadius),
                             // A picture is shaded by the card's colour, or enough for its text to read.
                             LocalCardColor provides color,
                             LocalCardImage provides image,
                             LocalCardChannel provides leaf.channel,
                             LocalCardBars provides leaf.barColors,
-                            LocalCardBorder provides leaf.borderArgb?.takeIf { leaf.borderDp > 0 }?.let { CardBorder(Color(it), leaf.borderDp.dp) },
+                            LocalCardBorder provides leaf.borderArgb?.takeIf { leaf.borderDp > 0 }?.let { CardBorder(Color(it), (leaf.borderDp * k).dp) },
                             LocalCardArt provides (if (leaf.showArt && cardTakesArt(leaf.cardId)) leaf.artOpacity / 100f else 0f),
                             LocalCardInset provides cardInsets(corner, card.width, card.height),
                             LocalOwnCards provides ownCards,
@@ -768,6 +822,11 @@ internal fun Dashboard(
             }
             if (editor != null) CompositionLocalProvider(LocalOwnCards provides ownCards) { EditorOverlay(editor, geometry, ox, pad) }
         }
+        if (editor == null && key != null) {
+            // The shelf docks to the screen's edge, like a tab pulled out; the name keeps the dashboard's margin.
+            DashLayoutShelf(state, actions, w, h, automatic)
+            Box(Modifier.fillMaxSize().padding(padding)) { DashLayoutName(state, actions) }
+        }
     }
 }
 
@@ -787,6 +846,45 @@ private fun Modifier.snapTo(rect: DashRect): Modifier = layout { measurable, _ -
 internal fun snapSpan(startDp: Float, lengthDp: Float, density: Float): Pair<Int, Int> {
     val start = (startDp * density).roundToInt()
     return start to ((startDp + lengthDp) * density).roundToInt() - start
+}
+
+/** A card's move into a new layout: it's laid out at once at [rect], and drawn sliding and scaling there from its old place. */
+private class CardMorph {
+    var last: DashRect? = null
+    var from: DashRect? = null
+    var target: DashRect? by mutableStateOf(null)
+    val t = Animatable(1f)
+    val appear = Animatable(0f)
+}
+
+@Composable
+private fun Modifier.morphFrom(rect: DashRect, enabled: Boolean): Modifier {
+    val m = remember { CardMorph() }
+    // A preview (the mockups) draws one frame: the cards as they end up, not fading in.
+    val still = LocalInspectionMode.current
+    if (m.last != rect) { m.from = if (enabled) m.last else null; m.last = rect }
+    LaunchedEffect(Unit) { m.appear.animateTo(1f, tween(LAYOUT_MORPH_MS)) }
+    LaunchedEffect(rect) {
+        if (m.from == null) { m.target = rect; return@LaunchedEffect }
+        m.t.snapTo(0f)
+        m.target = rect
+        m.t.animateTo(1f, tween(LAYOUT_MORPH_MS, easing = FastOutSlowInEasing))
+        m.from = null
+    }
+    return graphicsLayer {
+        val a = if (still) 1f else m.appear.value
+        alpha = a
+        val f = m.from
+        // Until the move starts (the first frame at the new place), still drawn at the old one.
+        val t = if (f == null) 1f else if (m.target == rect) m.t.value else 0f
+        transformOrigin = TransformOrigin(0f, 0f)
+        val grow = 0.94f + 0.06f * a
+        if (f == null || t >= 1f || rect.width <= 0f || rect.height <= 0f) { scaleX = grow; scaleY = grow; return@graphicsLayer }
+        scaleX = (f.width / rect.width + (1f - f.width / rect.width) * t) * grow
+        scaleY = (f.height / rect.height + (1f - f.height / rect.height) * t) * grow
+        translationX = ((f.left - rect.left) * (1f - t)).dp.toPx()
+        translationY = ((f.top - rect.top) * (1f - t)).dp.toPx()
+    }
 }
 
 /** One dashboard card in its slot ([modifier] sizes it); [compact] for a thin strip. */
@@ -853,6 +951,9 @@ internal val LocalDashEditing = staticCompositionLocalOf { false }
  */
 internal val LocalDashFit = staticCompositionLocalOf { false }
 
+/** True while the layout shelf previews layouts on the dashboard (see DashLayoutShelf). */
+internal val LocalDashPreviewing = staticCompositionLocalOf { false }
+
 /**
  * A card with nothing to show now (no event, no notification): in the layout editor, so it can be
  * moved; and on a saved layout where every card is empty, so the dashboard isn't blank.
@@ -894,6 +995,8 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     val ownBorder = LocalCardBorder.current
     val picture = remember(image) { image?.let(::BitmapPainter) }
     val editing = LocalDashEditing.current
+    // Under the layout shelf's preview the cards are only looked at: no glow, no knob area (the shelf has the knob).
+    val previewing = LocalDashPreviewing.current && CarFocusVisibility.rotary
     var focusState by remember { mutableStateOf(CardFocusState()) }
     var expiredGlowId by remember { mutableIntStateOf(0) }
     LaunchedEffect(focusState.glowId, CarFocusVisibility.keyInput, editing) {
@@ -904,9 +1007,9 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
         expiredGlowId = id
     }
     val savedLayout = LocalDashFit.current
-    val glowing by remember(editing, savedLayout) {
+    val glowing by remember(editing, savedLayout, previewing) {
         derivedStateOf {
-            cardShouldGlow(
+            !previewing && cardShouldGlow(
                 rotary = CarFocusVisibility.rotary,
                 savedLayout = savedLayout,
                 keyInput = CarFocusVisibility.keyInput,
@@ -919,7 +1022,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     }
     val glow by animateFloatAsState(if (glowing) 1f else 0f, tween(if (glowing) 120 else 350), label = "cardGlow")
     val color = MaterialTheme.colorScheme.primary
-    CompositionLocalProvider(LocalCardGlowing provides glowing) {
+    CompositionLocalProvider(LocalCardGlowing provides (glowing || previewing)) {
         Box(
             modifier
                 .onFocusChanged {
@@ -933,7 +1036,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                     )
                 }
                 // Its own knob area: turning stays on the card's buttons, a tilt goes to the next card.
-                .rotaryArea()
+                .let { if (previewing) it else it.rotaryArea() }
                 .clip(shape)
                 .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
                 .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
