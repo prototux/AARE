@@ -192,6 +192,21 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("calls_to_car", false)
         set(v) = prefs.edit { putBoolean("calls_to_car", v) }
 
+    /** Turn the phone's Bluetooth on when a car that takes calls connects (PhoneBluetoothPower). Off by default. */
+    var bluetoothOnInCar: Boolean
+        get() = prefs.getBoolean("bluetooth_on_in_car", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_on_in_car", v) }
+
+    /** Turn Bluetooth off again after the drive, if AARE turned it on. */
+    var bluetoothOffAfterCar: Boolean
+        get() = prefs.getBoolean("bluetooth_off_after_car", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_off_after_car", v) }
+
+    /** AARE turned Bluetooth on and nobody turned it off since: kept here so a crash doesn't lose it. Not a user setting. */
+    var bluetoothTurnedOn: Boolean
+        get() = prefs.getBoolean("bluetooth_turned_on", false)
+        set(v) = prefs.edit { putBoolean("bluetooth_turned_on", v) }
+
     /** Where the car screen's bar goes: next to the driver ([RAIL_AUTO]), [RAIL_LEFT], [RAIL_RIGHT] or [RAIL_BOTTOM]. */
     var railPosition: String
         get() = prefs.getString("rail_position", null)
