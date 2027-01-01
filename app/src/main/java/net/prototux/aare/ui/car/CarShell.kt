@@ -2,8 +2,8 @@ package net.prototux.aare.ui.car
 
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.Animatable
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
@@ -741,6 +741,12 @@ internal fun Dashboard(
             }
             wasPreviewing = previewing
         }
+        // Only another layout moves the cards to their places (see morphFrom). Any other change, the
+        // dashboard opening or a card with nothing to show going, is there at once.
+        val shownNow = previewing to if (previewing) state.layoutPreviewId else state.activeDashLayoutId()
+        val shownBefore = remember { arrayOf(shownNow) }
+        val switching = editor == null && shownBefore[0] != shownNow
+        SideEffect { shownBefore[0] = shownNow }
         Box(Modifier.fillMaxSize().focusRequester(cardsFocus).onFocusChanged { editor?.dashFocused = it.hasFocus }) {
             // All the cards side by side under one parent, keyed by card, the same with or without the
             // editor and from one layout to the next: moving or resizing one, opening the editor or
@@ -763,7 +769,7 @@ internal fun Dashboard(
                         Modifier.snapTo(placed)
                             .focusRequester(slotFocus)
                             .onFocusChanged { if (it.hasFocus && !previewing) lastFocusedCard = cardKey }
-                            .morphFrom(placed, editor == null).editorDrag(editor, leaf.id),
+                            .morphFrom(placed, switching).editorDrag(editor, leaf.id),
                     ) {
                         val corner = resolveCardCorner(leaf.cornerDp, layoutCorner)
                         val takesColor = cardTakesColor(leaf.cardId)
@@ -849,21 +855,20 @@ internal fun snapSpan(startDp: Float, lengthDp: Float, density: Float): Pair<Int
 }
 
 /** A card's move into a new layout: it's laid out at once at [rect], and drawn sliding and scaling there from its old place. */
-private class CardMorph {
+private class CardMorph(appears: Boolean) {
     var last: DashRect? = null
     var from: DashRect? = null
     var target: DashRect? by mutableStateOf(null)
     val t = Animatable(1f)
-    val appear = Animatable(0f)
+    val appear = Animatable(if (appears) 0f else 1f)
 }
 
+/** Moves a card to [rect] from where it was, or fades a new one in, when that comes with a switch of layouts ([switching]). */
 @Composable
-private fun Modifier.morphFrom(rect: DashRect, enabled: Boolean): Modifier {
-    val m = remember { CardMorph() }
-    // A preview (the mockups) draws one frame: the cards as they end up, not fading in.
-    val still = LocalInspectionMode.current
-    if (m.last != rect) { m.from = if (enabled) m.last else null; m.last = rect }
-    LaunchedEffect(Unit) { m.appear.animateTo(1f, tween(LAYOUT_MORPH_MS)) }
+private fun Modifier.morphFrom(rect: DashRect, switching: Boolean): Modifier {
+    val m = remember { CardMorph(appears = switching) }
+    if (m.last != rect) { m.from = if (switching) m.last else null; m.last = rect }
+    LaunchedEffect(Unit) { if (m.appear.value < 1f) m.appear.animateTo(1f, tween(LAYOUT_MORPH_MS)) }
     LaunchedEffect(rect) {
         if (m.from == null) { m.target = rect; return@LaunchedEffect }
         m.t.snapTo(0f)
@@ -872,7 +877,7 @@ private fun Modifier.morphFrom(rect: DashRect, enabled: Boolean): Modifier {
         m.from = null
     }
     return graphicsLayer {
-        val a = if (still) 1f else m.appear.value
+        val a = m.appear.value
         alpha = a
         val f = m.from
         // Until the move starts (the first frame at the new place), still drawn at the old one.
