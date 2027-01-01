@@ -66,7 +66,7 @@ class SessionEndMediaTest {
         assertEquals(1, media.pauses)
     }
 
-    /** Pressed right before the car went: the second try would start the music on the phone's speaker. */
+    /** Pressed right before the car went: the music would start on the phone's speaker. */
     @Test
     fun aPressStillWaitingEndsWithTheDrive() {
         val media = FakeMediaHub(info(playing = false))
