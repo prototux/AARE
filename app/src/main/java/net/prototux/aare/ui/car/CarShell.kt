@@ -728,9 +728,10 @@ internal fun Dashboard(
         var lastFocusedCard by remember { mutableStateOf<String?>(null) }
         var wasPreviewing by remember { mutableStateOf(false) }
         LaunchedEffect(previewing) {
-            if (wasPreviewing && !previewing && !state.editingLayout && state.screen == CarScreen.Dashboard && CarFocusVisibility.keyInput) {
+            // Not when a ringing call closed it: the knob is on its buttons.
+            if (wasPreviewing && !previewing && state.call?.ringing != true && !state.editingLayout && state.screen == CarScreen.Dashboard && CarFocusVisibility.keyInput) {
                 withFrameNanos { }
-                if (!state.editingLayout && state.screen == CarScreen.Dashboard) {
+                if (!state.editingLayout && state.screen == CarScreen.Dashboard && state.call?.ringing != true) {
                     val restored = lastFocusedCard?.let { cardFocus[it] }?.let { runCatching { it.requestFocus() }.getOrDefault(false) } == true
                     if (!restored) runCatching { cardsFocus.requestFocus() }
                 }

@@ -1311,6 +1311,22 @@ class DashLayoutTest {
     }
 
     @Test
+    fun whileACallRingsTheSwitchStaysOutOfItsWay() {
+        for (preview in listOf(true, false)) {
+            val state = carWithLayouts(NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id))).apply { dashboardLayoutPreview = preview }
+            val fake = SwitchActions(state)
+            state.call = CarCall(ringing = true, name = "Jo", sinceMs = 1_000)
+            state.homePressed(fake.actions, touchscreen = true, rotary = true)
+            assertFalse(state.layoutPickerOpen)
+            assertNull(state.activeDashLayoutId())
+            // Answered: it's there again, for the time of the call too.
+            state.call = CarCall(ringing = false, name = "Jo", sinceMs = 2_000)
+            state.homePressed(fake.actions, touchscreen = true, rotary = true)
+            assertEquals(preview, state.layoutPickerOpen)
+        }
+    }
+
+    @Test
     fun withoutPreviewTheSwitchGoesStraightToTheNextAndNamesIt() {
         val a = NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id))
         val b = NamedDashLayout("b", "B", DashNode.Leaf("media", DashCard.MEDIA.id))

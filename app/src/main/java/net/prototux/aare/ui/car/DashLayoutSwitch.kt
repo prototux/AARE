@@ -169,7 +169,7 @@ internal fun CarUiState.toggleLayoutPicker(actions: CarActions) {
  * From elsewhere it first goes to the dashboard.
  */
 internal fun CarUiState.layoutSwitchPressed(actions: CarActions, now: Long = SystemClock.uptimeMillis()) {
-    if (!canPickDashLayout()) return
+    if (!canPickDashLayout() || ringing) return
     if (screen != CarScreen.Dashboard) actions.goHome()
     if (!dashboardLayoutPreview) { switchToNextDashLayout(actions, now); return }
     if (!layoutPickerOpen) {
@@ -177,6 +177,9 @@ internal fun CarUiState.layoutSwitchPressed(actions: CarActions, now: Long = Sys
         layoutPickerOpen = true
     } else stepDashLayoutPreview(1, wrap = true)
 }
+
+/** A call rings: the knob is for answering it, so the shelf and the name close. */
+private val CarUiState.ringing: Boolean get() = call?.ringing == true
 
 /** With the shelf open: tries the layout [by] steps on; a turn stops at the ends, the switch goes round. */
 internal fun CarUiState.stepDashLayoutPreview(by: Int, wrap: Boolean) {
@@ -256,9 +259,9 @@ internal fun dashShelfSize(widthDp: Float, heightDp: Float): Pair<Boolean, Float
  */
 @Composable
 internal fun BoxScope.DashLayoutShelf(state: CarUiState, actions: CarActions, widthDp: Float, heightDp: Float, automatic: DashNode) {
-    val open = state.layoutPickerOpen && state.screen == CarScreen.Dashboard && state.canPickDashLayout()
-    // Leaving the dashboard (or the last saved layout going) closes it, the layout as it was.
-    LaunchedEffect(open) { if (!open) state.layoutPickerOpen = false }
+    val open = state.layoutPickerOpen && state.screen == CarScreen.Dashboard && state.canPickDashLayout() && !state.ringing
+    // Leaving the dashboard, a call ringing (or the last saved layout going) closes it, the layout as it was.
+    LaunchedEffect(open, state.layoutPickerOpen) { if (!open) state.layoutPickerOpen = false }
     if (open) {
         BackHandler { state.layoutPickerOpen = false }
         // The knob drives the shelf while open (outside AnimatedVisibility so closing releases it at once).
@@ -267,7 +270,7 @@ internal fun BoxScope.DashLayoutShelf(state: CarUiState, actions: CarActions, wi
                 onStep = { state.stepDashLayoutPreview(it, wrap = false) },
                 onConfirm = { state.keepDashLayoutPreview(actions) },
             )
-            val handler: (KeyEvent) -> Boolean? = keys::onKeyEvent
+            val handler: (KeyEvent) -> Boolean? = { if (state.ringing) null else keys.onKeyEvent(it) }
             CarKnobCapture.handler = handler
             onDispose { if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null }
         }
@@ -374,7 +377,7 @@ internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
         delay(left)
         visible = false
     }
-    val shown = visible && state.screen == CarScreen.Dashboard
+    val shown = visible && state.screen == CarScreen.Dashboard && !state.ringing
     if (shown) {
         BackHandler { state.layoutNameUntil = 0L }
         DisposableEffect(Unit) {
@@ -382,7 +385,7 @@ internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
                 onStep = { state.stepDashLayout(actions, it, wrap = false) },
                 onConfirm = { state.layoutNameUntil = 0L },
             )
-            val handler: (KeyEvent) -> Boolean? = keys::onKeyEvent
+            val handler: (KeyEvent) -> Boolean? = { if (state.ringing) null else keys.onKeyEvent(it) }
             CarKnobCapture.handler = handler
             onDispose { if (CarKnobCapture.handler === handler) CarKnobCapture.handler = null }
         }
