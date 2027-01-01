@@ -601,13 +601,13 @@ class DashLayoutTest {
         store = store.setFavorite(car, "b", true)
         state.dashLayouts = store
         assertEquals(listOf("b"), state.pickableDashLayouts().map { it.id })
-        // Automatic only while it's the one shown; the one shown stays, starred or not.
+        // Automatic always; the one shown stays, starred or not.
         assertEquals(listOf(null, "b"), state.dashLayoutChoices())
         state.dashboardCustom = true
         state.dashLayouts = store.selectLayout(car, "b")
-        assertEquals(listOf<String?>("b"), state.dashLayoutChoices())
+        assertEquals(listOf(null, "b"), state.dashLayoutChoices())
         state.dashLayouts = store.selectLayout(car, "a")
-        assertEquals(listOf<String?>("b", "a"), state.dashLayoutChoices())
+        assertEquals(listOf(null, "b", "a"), state.dashLayoutChoices())
         // The star is saved with the layouts.
         assertTrue(DashLayoutStore.fromJson(store.toJson()).forHeadUnit(car).layouts.single { it.id == "b" }.favorite)
     }

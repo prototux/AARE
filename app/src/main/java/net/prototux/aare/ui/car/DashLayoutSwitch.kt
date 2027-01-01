@@ -53,7 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 /**
  * The dashboard's quick layout switch: once a car has a saved layout, Home pressed on the dashboard
  * (the car's key, or a long press on the rail's Apps/Home button or the Dock's) opens a small
- * picker, the layouts starred in the editor (Automatic and all of them while none is), and picking
+ * picker, Automatic and the layouts starred in the editor (all of them while none is), and picking
  * one shows it at once, without the editor. Home from an app still goes straight to the dashboard.
  * The wheel's "Next layout" key (`CarKeyAction.NEXT_LAYOUT`) cycles the same choices.
  */
@@ -69,16 +69,14 @@ internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
 }
 
 /**
- * What the picker and "Next layout" go through, in order: the starred layouts, or Automatic (null)
- * and all of them while none is starred. The one shown now stays in it, starred or not, so it's
- * marked and switching starts from it.
+ * What the picker and "Next layout" go through, in order: Automatic (null), always, so the way back
+ * to it is in the car too, then the starred layouts, or all of them while none is starred. The one
+ * shown now stays in it, starred or not, so it's marked and switching starts from it.
  */
 internal fun CarUiState.dashLayoutChoices(): List<String?> {
     val active = activeDashLayoutId()
-    val saved = pickableDashLayouts()
-    val ids = saved.map { it.id }
-    return (if (active == null || saved.none { it.favorite }) listOf(null) else emptyList<String?>()) +
-        ids + listOfNotNull(active?.takeIf { it !in ids })
+    val ids = pickableDashLayouts().map { it.id }
+    return listOf<String?>(null) + ids + listOfNotNull(active?.takeIf { it !in ids })
 }
 
 /** The layout the dashboard shows now: a saved one's id, or null for Automatic. */
