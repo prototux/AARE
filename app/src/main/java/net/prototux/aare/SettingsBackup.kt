@@ -207,7 +207,7 @@ object SettingsBackup {
         "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too
         "update_latest_version", "update_latest_url", "update_last_check_ms", "update_dismissed_version",
         "cert_index", "cert_update_last_check_ms", "cert_expiry_notified", "cert_expiry_dismissed",
-        "old_android_notice_dismissed",
+        "old_android_notice_dismissed", "legacy_notice_dismissed",
     )
 
     /** [all]: a `SharedPreferences.getAll()` map. The file to export: [ALLOWED] keys only. */

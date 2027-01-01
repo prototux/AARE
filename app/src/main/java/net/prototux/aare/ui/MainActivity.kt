@@ -87,6 +87,7 @@ import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -439,29 +440,35 @@ private fun CertificateExpiryBanner() {
 }
 
 /**
- * Once per launch on Android 6 and 7 (minSdk 23; Android 8 is otherwise the baseline): what falls
- * back to an older, more limited method there. "Don't show again" persists in [Settings]; OK
- * alone shows it again next launch.
+ * Once per launch on Android 6 and 7 (Android 8 is otherwise the baseline): what falls back to an
+ * older, more limited method there. In the legacy version, on any Android: that it is best effort,
+ * and that newer phones have the normal one. "Don't show again" persists in [Settings], for each of
+ * the two; OK alone shows it again next launch.
  */
 @Composable
 private fun OldAndroidNotice(settings: Settings) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || settings.oldAndroidNoticeDismissed) return
+    val legacy = BuildConfig.LEGACY && !settings.legacyNoticeDismissed
+    val old = Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !settings.oldAndroidNoticeDismissed
+    if (!legacy && !old) return
     var open by remember { mutableStateOf(true) }
     if (!open) return
     var dontShowAgain by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text(stringResource(R.string.setup_old_android_title)) },
+        title = { Text(stringResource(if (legacy) R.string.setup_legacy_title else R.string.setup_old_android_title)) },
         text = {
-            Column {
-                Text(stringResource(R.string.setup_old_android_message), style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (legacy) Text(stringResource(R.string.setup_legacy_message), style = MaterialTheme.typography.bodyMedium)
+                if (legacy && old) Spacer(Modifier.height(12.dp))
+                if (old) Text(stringResource(R.string.setup_old_android_message), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Toggle(stringResource(R.string.setup_old_android_dont_show_again), "", dontShowAgain) { dontShowAgain = it }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                if (dontShowAgain) settings.oldAndroidNoticeDismissed = true
+                if (dontShowAgain && old) settings.oldAndroidNoticeDismissed = true
+                if (dontShowAgain && legacy) settings.legacyNoticeDismissed = true
                 open = false
             }) { Text(stringResource(R.string.common_ok)) }
         },
@@ -1436,7 +1443,8 @@ private fun SelectField(label: String?, options: List<Pair<String, String>>, sel
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        // Not ExposedDropdownMenu: it moved between the two Compose versions AARE is built with.
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.exposedDropdownSize()) {
             options.forEach { (value, label) ->
                 DropdownMenuItem(
                     text = { Text(label) },

@@ -1065,28 +1065,33 @@ as it arrives and only then decode it, so the phone never notices.
 - Not done: telling the virtual display itself to refresh more slowly (Android 14+). It would save
   the phone the drawing too, but frames drawn between two of its beats can get lost (see #650).
 
-## Android 6 is the oldest supported (minSdk 23)
+## Two APKs: the normal one for Android 7, a legacy one for Android 6
 
-Maintainer's decision (2027-01-01), undoing the move to Android 7 of 2026-12-22: nothing blocks
-Android 6, so it stays. No car session could start on it, but only because of AARE's own code: a
-recording listener every session built, and a few Java classes Android has from version 7 on
-(`CompletableFuture`, `ConcurrentHashMap.newKeySet`, `Map.merge`). Those are replaced.
+Maintainer's decisions (2027-01-01), replacing the move to Android 7 of 2026-12-22. Nothing but AARE's
+own code kept Android 6 from working: a recording listener every session built, and a few Java
+classes Android has from version 7 on (`CompletableFuture`, `ConcurrentHashMap.newKeySet`,
+`Map.merge`), now replaced. But newer versions of Compose, which draws AARE's screens, need Android 7.
+So from 2.0.0 on the same code makes two APKs (`productFlavors`):
 
-- **2.0.0 is the last version for Android 6** (maintainer's decision, 2027-01-01). Newer Compose
-  versions need Android 7, so Compose is held at the last one for Android 6 (BOM before 2026.12,
-  `dependabot.yml`) until 2.0.0 is out. 2.1.0 takes the Compose update, and moves `minSdk` to 24.
-- **The 2.0.0 release message has to say so**: Android 6 is retired in 2.1.0, because the library
-  that draws AARE's screens (Compose) needs Android 7 from its next versions on. Phones on Android 6
-  keep 2.0.0.
-- Shizuku's own manifest asks for Android 7: `overrideLibrary`, and its provider is off below that.
+- **`modern`**, for everyone: Android 7 and newer, the newest libraries. `aare-<version>.apk`.
+- **`legacy`**: Android 6, with the last Compose (BOM 2026.09) and core-ktx (1.19.1) that run there.
+  `aare-<version>-legacy.apk`. **Best effort**: it goes the day a library or Compose's own changes
+  would need code only for it. The release page, the README and a notice in the app say so.
+- Same app id, signature and version code: one installs over the other and keeps the settings.
+- The legacy version only announces an update when that release has a legacy APK.
+- Its two held versions are written in `app/build.gradle.kts`, not in the version catalog, where
+  Dependabot would raise them together with the normal ones.
+- Shizuku's own manifest asks for Android 7: the legacy manifest overrides it, and its provider is off
+  below that.
+- Code that only Android 7 and newer can run needs a version check, as for any other version.
 - Not on Android 6: touching the mirrored phone screen from the car (services can't touch the screen
   before Android 7), pausing music while a phone app records (Android doesn't say), and turning a
   photo taken sideways for the background.
 - What crashed or did nothing on Android 7 is fixed since 2026-12-22: the certificate download, the
   app list, the root check, dictation, the setup's permission list, and the car picture itself
   (#433). Answering a call from the car needs Android 8, so the button isn't shown below that.
-- CI runs lint's `NewApi` check on every pull request (`-Paare.apiCheck`), and only that one: it
-  finds calls the oldest Android doesn't have, which no unit test or newer phone shows. Missing
+- CI builds both, and runs lint's `NewApi` check on the legacy one (`lintLegacyDebug
+  -Paare.apiCheck`), and only that check: it finds calls the oldest Android doesn't have, which no unit test or newer phone shows. Missing
   translations don't fail it. It doesn't cover the `aap` module (plain JVM, no Android lint): there,
   compare with the "Added in API level" of the Java class.
 - Nobody has run this on an Android 6 or 7 phone yet.

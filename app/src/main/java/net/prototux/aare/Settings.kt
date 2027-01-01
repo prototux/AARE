@@ -1064,6 +1064,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("old_android_notice_dismissed", false)
         set(v) = prefs.edit { putBoolean("old_android_notice_dismissed", v) }
 
+    /** The same for the legacy version's notice: that it is best effort. */
+    var legacyNoticeDismissed: Boolean
+        get() = prefs.getBoolean("legacy_notice_dismissed", false)
+        set(v) = prefs.edit { putBoolean("legacy_notice_dismissed", v) }
+
     companion object {
         const val BROWSER_DEFAULT_URL = "https://duckduckgo.com/"
         const val HOME_ACTIONS_KEY = "home_actions"

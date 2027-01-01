@@ -1,5 +1,7 @@
 package net.prototux.aare
 
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +24,16 @@ class UpdateVersionTest {
     }
 
     @Test fun majorBumpBeatsEverything() = assertTrue(UpdateChecker.isNewer("2.0.0", "1.9.9"))
+}
+
+/** The legacy version isn't promised for every release: one without it is no update for its phones. */
+class UpdateLegacyTest {
+    private fun release(vararg files: String) =
+        JSONObject().put("assets", JSONArray(files.map { JSONObject().put("name", it) }))
+
+    @Test fun aReleaseWithALegacyApk() = assertTrue(UpdateChecker.hasLegacyApk(release("aare-2.1.0.apk", "aare-2.1.0-legacy.apk", "SHA256SUMS")))
+    @Test fun aReleaseWithoutOne() = assertFalse(UpdateChecker.hasLegacyApk(release("aare-2.1.0.apk", "aare-headunit-2.1.0.zip")))
+    @Test fun aReleaseWithoutFiles() = assertFalse(UpdateChecker.hasLegacyApk(JSONObject()))
 }
 
 class UpdateDueTest {

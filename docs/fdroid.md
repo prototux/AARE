@@ -16,6 +16,8 @@ submits it, and for each release after that.
   (checked on 2027-01-01 with the flag above, from two folders with another time zone, language and
   number of workers, on two computers with the same JDK). The flag changes the app, so F-Droid's APK is not the one in
   the GitHub releases: F-Droid signs its own, and going from one to the other means reinstalling.
+- **Two variants:** `modern` (Android 7 and newer) is the one to build. `legacy` is the same app for
+  Android 6, in best effort, in the GitHub releases only.
 - **No dependency block:** the list of libraries that only Google Play can read is left out of the APK.
 - **Nothing secret in the build:** no built-in certificate since 2.0; dependencies come from Google's
   Maven, Maven Central and the Gradle plugin portal only. Licence GPL-3.0-or-later.
@@ -45,7 +47,7 @@ Builds:
     commit: v2.0.0
     subdir: app
     gradle:
-      - yes
+      - modern
     gradleprops:
       - aare.updateCheck=false
 
