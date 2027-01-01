@@ -49,7 +49,12 @@ internal object PhoneCommand {
     fun showCar() = command("requestUI")
     /** Some cars send nothing of a control before this. On the connection for events, for each of [CarInfo.inputs]. */
     fun listenTo(input: CarInputDevice) = command("hidSetInputMode", mapOf("hidInputMode" to 0, "uuid" to input.id.toString()))
+    /** The music makes way for a prompt on its own stream, and comes back. */
+    fun lowerMusic() = command("duckAudio", mapOf("durationMs" to FADE_MS, "volume" to -20))
+    fun restoreMusic() = command("unduckAudio", mapOf("durationMs" to FADE_MS))
     fun accessory(bytes: ByteArray) = command("iAPSendMessage", mapOf("data" to bytes))
+
+    private const val FADE_MS = 500
 
     private fun command(type: String, params: Map<String, Any> = emptyMap()): Map<String, Any> = mapOf("type" to type, "params" to params)
 }
