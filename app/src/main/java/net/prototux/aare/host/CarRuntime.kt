@@ -55,6 +55,7 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
+import net.prototux.aare.car.awaitCallEnd
 import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.DashboardInfo
 import net.prototux.aare.car.NextEvent
@@ -938,6 +939,14 @@ class CarRuntime(
             kotlinx.coroutines.delay(1_500)
             val app = media.apps.value.firstOrNull { it.packageName == settings.lastMediaApp } ?: return@launch
             media.select(app)
+            // Played during a call, the music talks over it, or Android refuses it and nothing tries again.
+            if (Calls.hasSound(context)) {
+                DiagLog.add("resume music: a call is on, playing after it")
+                if (!awaitCallEnd(RESUME_AFTER_CALL_MS) { Calls.hasSound(context) }) {
+                    DiagLog.add("resume music: still in a call after ${RESUME_AFTER_CALL_MS / 60_000} min, not playing")
+                    return@launch
+                }
+            }
             // A play before the app is connected is dropped (playPause then only connects).
             val waitMs = 10_000L
             if (!media.awaitConnection(waitMs)) {
@@ -1499,6 +1508,8 @@ class CarRuntime(
         private const val TAG = "AareRuntime"
         /** How long an app's alert shows as a notice when it gives no duration. */
         private const val ALERT_NOTICE_MS = 10_000L
+        /** How long "resume music" waits for a call to end: a drive can well start on one. */
+        private const val RESUME_AFTER_CALL_MS = 30 * 60_000L
         fun carId(app: CarAppInfo) = "car:${app.service.flattenToShortString()}"
         fun mediaId(pkg: String) = "media:$pkg"
         fun messagingId(pkg: String) = "messages:$pkg"

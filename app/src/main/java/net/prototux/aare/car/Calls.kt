@@ -2,11 +2,14 @@ package net.prototux.aare.car
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Phone calls from the car through Android's telephony, so their sound goes through the car's
@@ -47,4 +50,15 @@ object Calls {
     @Suppress("DEPRECATION")
     fun state(context: Context): Int = runCatching { context.getSystemService(TelephonyManager::class.java).callState }
         .getOrDefault(TelephonyManager.CALL_STATE_IDLE)
+
+    /**
+     * Whether a call (ringing too) or an assistant's conversation has the phone's sound. The audio
+     * mode as well: an app's call shows only there.
+     */
+    fun hasSound(context: Context): Boolean = state(context) != TelephonyManager.CALL_STATE_IDLE ||
+        context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
 }
+
+/** Waits for a call to end, asking [inCall] every [everyMs]: true once it has, false if it still goes on after [limitMs]. */
+internal suspend fun awaitCallEnd(limitMs: Long, everyMs: Long = 1_000, inCall: () -> Boolean): Boolean =
+    withTimeoutOrNull(limitMs) { while (inCall()) delay(everyMs) } != null
