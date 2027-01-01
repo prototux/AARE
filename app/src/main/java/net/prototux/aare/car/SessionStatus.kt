@@ -5,15 +5,14 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import net.prototux.aare.aap.AapSession
 import net.prototux.aare.link.CarMediaDisplay
-import net.prototux.aare.link.CarNotices
+import net.prototux.aare.link.running
 import net.prototux.aare.link.CarPhoneDisplay
 import net.prototux.aare.link.CarRouteDisplay
 import net.prototux.aare.notify.PhoneGuidance
 
 /** What a [CarSession] tells the car to show by itself: the route, what plays, calls, signal and battery. */
-internal class SessionStatus(shared: SessionShared, private val notices: CarNotices) : SessionPart(shared) {
+internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
 
     /** What this car can show, null for what it can't. */
     var routeDisplay: CarRouteDisplay? = null
@@ -54,17 +53,17 @@ internal class SessionStatus(shared: SessionShared, private val notices: CarNoti
             handBack = !now && navFocusProjected
             if (handBack) navFocusProjected = false
         }
-        if (handBack && aap.state == AapSession.State.RUNNING) notices.guiding(byPhone = false)
+        if (handBack && link.running) link.notices.guiding(byPhone = false)
         requestNavFocus()
     }
 
     private fun requestNavFocus() {
         synchronized(navLock) {
-            if (!navFocusPending || aap.state != AapSession.State.RUNNING) return
+            if (!navFocusPending || !link.running) return
             navFocusPending = false
             navFocusProjected = true
         }
-        notices.guiding(byPhone = true)
+        link.notices.guiding(byPhone = true)
     }
 
     private fun turnImage(m: androidx.car.app.navigation.model.Maneuver, w: Int, h: Int): ByteArray? {
@@ -128,7 +127,7 @@ internal class SessionStatus(shared: SessionShared, private val notices: CarNoti
     /** What plays, and the phone's calls, signal and battery. */
     fun startPlaybackAndPhone() {
         startPlaybackStatus()
-        phoneBridge = PhoneStatusBridge(context, aap, notices, phoneDisplay).also { it.start() }
+        phoneBridge = PhoneStatusBridge(context, link, phoneDisplay).also { it.start() }
     }
 
     fun stop() {

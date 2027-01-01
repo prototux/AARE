@@ -1,5 +1,6 @@
 package net.prototux.aare.aap
 
+import net.prototux.aare.link.UntrustedCar
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -29,14 +30,6 @@ class MemoryPinStore : PinStore {
 fun fingerprint(certificate: X509Certificate): String =
     MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") { "%02x".format(it) }
 
-/** Why the phone refused a head unit's certificate: [fingerprint] is not trusted for [peerKey]. */
-class PinRefusal(
-    val peerKey: String,
-    val fingerprint: String,
-    /** The key already had trusted certificates, and this is not one of them. */
-    val changed: Boolean,
-)
-
 /**
  * Accepts the head unit certificate if its fingerprint is trusted for [peerKey]. With
  * [trustOnFirstUse], a key with nothing trusted yet trusts the first certificate it sees; otherwise
@@ -50,7 +43,7 @@ internal class PinningTrustManager(
     private val trustOnFirstUse: Boolean,
 ) : X509TrustManager {
     /** Set when the head unit's certificate was refused. */
-    @Volatile var refusal: PinRefusal? = null
+    @Volatile var refusal: UntrustedCar? = null
     /** Set when this side refused the head unit, whatever the reason. */
     @Volatile var refused = false
     /** Set when the head unit presented no certificate at all: there is nothing to trust. */
@@ -70,7 +63,7 @@ internal class PinningTrustManager(
                     actual in trusted -> Unit
                     trustOnFirstUse && trusted.isEmpty() -> pending = actual
                     else -> {
-                        refusal = PinRefusal(peerKey, actual, changed = trusted.isNotEmpty())
+                        refusal = UntrustedCar(peerKey, actual, changed = trusted.isNotEmpty())
                         throw CertificateException("head unit certificate for ${ProtocolTrace.peer(peerKey)} not trusted (SHA-256 $actual)")
                     }
                 }

@@ -2708,6 +2708,12 @@ Then the picture (`CarScreen.kt`, `aap/link/AapScreen.kt`): what a car offers to
 video channels are themselves. Which fields a head unit's protocol version lets us believe (what it draws itself, its pixels'
 shape) is settled in the translation; choosing among the offers and laying the picture out stay the app's.
 
+Last the connection itself (`CarLink.kt`, `aap/link/AapLink.kt`). A `CarLink` says how far it has come, who the car is and
+how it ended; going through what a car lists is the protocol module's, which hands each part to whoever takes it
+(`CarParts`), in the car's order, before any of it opens. `CarSession` names no protocol any more: a `CarConnector` opens
+the connection, and adding a protocol means writing one more of those and its module. A car's `vehicles.json` rules stay in
+the app and are handed over as plain answers (`AapRules`).
+
 - Values stay what the car sent, in neutral names: making up for a car's odd reports (`TouchGesture`, `TouchMapper`, the
   empty gauges and stand-in battery levels in `CarData`) is done once, in the app, for every protocol.
 - Key codes are Android's. `CarKeyCodes` has those only cars have.

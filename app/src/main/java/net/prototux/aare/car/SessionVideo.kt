@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
-import net.prototux.aare.aap.AapSession
 import net.prototux.aare.car.VideoChoice.chooseVideo
 import net.prototux.aare.car.VideoChoice.defaultDensity
 import net.prototux.aare.car.VideoChoice.describeOffers
@@ -25,6 +24,7 @@ import net.prototux.aare.link.ScreenArea
 import net.prototux.aare.link.ScreenFocus
 import net.prototux.aare.link.VideoCodecKind
 import net.prototux.aare.link.VideoOffer
+import net.prototux.aare.link.running
 import net.prototux.aare.ui.car.CalibrationOverlay
 import net.prototux.aare.video.BitrateController
 import net.prototux.aare.video.CarScreenCaptureSink
@@ -61,7 +61,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
      */
     fun exitToCar() {
         val ch = channel ?: return
-        if (aap.state != AapSession.State.RUNNING || !ch.opened) return
+        if (!link.running || !ch.opened) return
         DiagLog.add("asking the car for its own screen")
         // Before the request: a retry due now must not ask for the projection back.
         startFocusAsk?.stop()
@@ -102,7 +102,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
                     // Never crash the app over one car: end this session and say why.
                     Log.e(TAG, "can't start the projection", e)
                     status(context.getString(R.string.notif_status_cant_start_video, e.message))
-                    aap.stop()
+                    link.stop()
                 }
             }
         }
@@ -301,7 +301,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
                         // Same as a failed first start: end the session (onClosed tears it all down).
                         Log.e(TAG, "can't restart the projection", failure)
                         status(context.getString(R.string.notif_status_cant_start_video, failure.message))
-                        aap.stop()
+                        link.stop()
                     }
                 }
             }

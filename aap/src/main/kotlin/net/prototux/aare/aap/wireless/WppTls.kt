@@ -1,7 +1,7 @@
 package net.prototux.aare.aap.wireless
 
 import net.prototux.aare.aap.PhoneIdentity
-import net.prototux.aare.aap.PinRefusal
+import net.prototux.aare.link.UntrustedCar
 import net.prototux.aare.aap.PinStore
 import net.prototux.aare.aap.PinningTrustManager
 import java.io.IOException
@@ -74,5 +74,5 @@ object WppTls {
 }
 
 /** The head unit's WPP certificate is not trusted (yet): [refusal] says which one, for the user to trust. */
-class WppCertificateRefusedException(val refusal: PinRefusal, cause: Throwable) :
+class WppCertificateRefusedException(val refusal: UntrustedCar, cause: Throwable) :
     IOException("head unit WPP certificate not trusted (SHA-256 ${refusal.fingerprint})", cause)

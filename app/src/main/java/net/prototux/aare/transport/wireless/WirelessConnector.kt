@@ -18,7 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import net.prototux.aare.aap.AapLog
 import net.prototux.aare.aap.PhoneIdentity
-import net.prototux.aare.aap.PinRefusal
+import net.prototux.aare.link.UntrustedCar
 import net.prototux.aare.aap.PinStore
 import net.prototux.aare.aap.Promise
 import net.prototux.aare.aap.SocketTransport
@@ -118,7 +118,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
      * certificate the phone refused, for the user to trust (from the attempt's thread); the attempt
      * carries on over Bluetooth meanwhile.
      */
-    class WppTcp(val identity: () -> PhoneIdentity, val pins: PinStore, val onUntrusted: (PinRefusal) -> Unit = {})
+    class WppTcp(val identity: () -> PhoneIdentity, val pins: PinStore, val onUntrusted: (UntrustedCar) -> Unit = {})
 
     private val context = context.applicationContext
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter

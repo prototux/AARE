@@ -1,9 +1,9 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.control.message.ServiceDiscoveryResponseOuterClass.ServiceDiscoveryResponse
 import android.content.Context
 import android.util.Log
 import net.prototux.aare.Settings
+import net.prototux.aare.link.HeadUnitIdentity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -181,35 +181,6 @@ data class VehicleOverride(
 /** Where and why a vehicles.json doesn't parse, without any of its text: it may name the user's cars. */
 data class JsonProblem(val line: Int?, val column: Int?, val reason: String) {
     override fun toString(): String = if (line != null && column != null) "line $line, column $column: $reason" else reason
-}
-
-/**
- * Who a head unit says it is (service discovery), and the protocol version it asked for. Empty
- * strings for what it doesn't report; [protocol] is null when unknown.
- */
-data class HeadUnitIdentity(
-    val make: String,
-    val model: String,
-    /** The connection log's `head unit:` string: make, model, head unit make and model. */
-    val name: String,
-    val year: String = "",
-    val headUnitMake: String = "",
-    val headUnitModel: String = "",
-    val headUnitBuild: String = "",
-    val protocol: Pair<Int, Int>? = null,
-) {
-    companion object {
-        /** From service discovery: the head unit info block, or the older top-level fields when it's empty. */
-        fun of(r: ServiceDiscoveryResponse, name: String, protocol: Pair<Int, Int>?): HeadUnitIdentity {
-            val hu = r.headunitInfo
-            return HeadUnitIdentity(
-                make = hu.make.ifEmpty { r.make }, model = hu.model.ifEmpty { r.model }, name = name,
-                year = hu.year.ifEmpty { r.year }, headUnitMake = hu.headUnitMake.ifEmpty { r.headUnitMake },
-                headUnitModel = hu.headUnitModel.ifEmpty { r.headUnitModel },
-                headUnitBuild = hu.headUnitSoftwareBuild.ifEmpty { r.headUnitSoftwareBuild }, protocol = protocol,
-            )
-        }
-    }
 }
 
 /**

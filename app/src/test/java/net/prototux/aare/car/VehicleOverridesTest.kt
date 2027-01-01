@@ -1,5 +1,6 @@
 package net.prototux.aare.car
 
+import net.prototux.aare.link.HeadUnitIdentity
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

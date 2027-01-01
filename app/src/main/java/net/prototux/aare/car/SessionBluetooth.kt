@@ -1,11 +1,11 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.ServiceOuterClass.Service
 import android.bluetooth.BluetoothAdapter
 import android.os.Build
 import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
-import net.prototux.aare.aap.channels.BluetoothChannel
+import net.prototux.aare.link.CarBluetooth
+import net.prototux.aare.link.CarBluetoothListener
 import net.prototux.aare.privileged.Privileged
 
 /** The car's Bluetooth in a [CarSession]: pairing with it, telling it who the phone is, and where calls are heard. */
@@ -53,7 +53,7 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
     }
 
     /** The car's Bluetooth service, to announce the phone again once the session runs (vehicles.json `pairAgainWhenRunning`). */
-    private var bluetooth: BluetoothChannel? = null
+    @Volatile private var bluetooth: CarBluetooth? = null
 
     /**
      * The phone's own Bluetooth MAC for the car's pairing handshake, or null if unknown. Prefer the
@@ -83,23 +83,31 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
     private fun isValidBtMac(s: String?): Boolean =
         !s.isNullOrBlank() && s != "02:00:00:00:00:00" && s.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))
 
-    /** The car's Bluetooth channel for its service [s] (reader thread). */
-    fun open(s: Service): BluetoothChannel {
-        val carAddress = s.bluetoothService.carAddress.trim().uppercase()
-        carBtAddress = carAddress.takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
-        val phoneAddress = phoneBtAddress()
-        // Then the channel announces nothing (BluetoothChannel.onOpened), and some cars keep a black screen.
-        if (phoneAddress == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
+    /** What the car says while it pairs (reader thread). */
+    val listener = object : CarBluetoothListener {
+        override fun onPairingAnswer(alreadyPaired: Boolean, ok: Boolean) {
+            DiagLog.add("car bluetooth: pairing ${if (ok) "accepted" else "refused"}${if (alreadyPaired) " (already paired)" else ""}")
+            val carAddress = bluetooth?.carAddress?.trim()?.uppercase() ?: return
+            main.post { maybeAutoPair(carAddress, alreadyPaired) }
+        }
+        override fun onDigits(digits: String) { btPairing?.onAuthenticationData(digits) }
+    }
+
+    /** The phone's address for a car with Bluetooth, null when it isn't known (reader thread). */
+    fun addressForCar(): String? {
+        val address = phoneBtAddress()
+        // Then the car isn't told which phone this is, and some cars keep a black screen.
+        if (address == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
             "If the car's screen stays black or calls don't reach it, type the address in AARE's settings: Connection, \"Phone Bluetooth address\"")
-        val channel = BluetoothChannel(s, phoneAddress, object : BluetoothChannel.Listener {
-            override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) {
-                DiagLog.add("car bluetooth: pairing ${if (ok) "accepted" else "refused"}${if (alreadyPaired) " (already paired)" else ""}")
-                main.post { maybeAutoPair(carAddress, alreadyPaired) }
-            }
-            override fun onAuthenticationData(authData: String) { btPairing?.onAuthenticationData(authData) }
-        }).also { bluetooth = it; btPairing = BluetoothPairing(context, it, main).apply { start() } }
+        return address
+    }
+
+    /** The car has Bluetooth, about to open (reader thread). */
+    fun open(car: CarBluetooth) {
+        carBtAddress = car.carAddress.trim().uppercase().takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
+        bluetooth = car
+        btPairing = BluetoothPairing(context, car, main).apply { start() }
         main.post { if (!closed && settings.bluetoothOnInCar) bluetoothPower = PhoneBluetoothPower(context, settings) { announceAgain() }.also { it.start() } }
-        return channel
     }
 
     /** The session runs: some cars need to hear about the phone once more now (vehicles.json `pairAgainWhenRunning`). Reader thread. */

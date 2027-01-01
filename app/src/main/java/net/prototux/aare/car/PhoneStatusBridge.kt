@@ -20,9 +20,9 @@ import android.provider.ContactsContract
 import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.content.ContextCompat
-import net.prototux.aare.aap.AapSession
 import net.prototux.aare.link.CallState
-import net.prototux.aare.link.CarNotices
+import net.prototux.aare.link.CarLink
+import net.prototux.aare.link.LinkStage
 import net.prototux.aare.link.CarPhoneButton
 import net.prototux.aare.link.CarPhoneDisplay
 import net.prototux.aare.link.PhoneCall
@@ -38,8 +38,7 @@ import net.prototux.aare.link.PhoneState
 @SuppressLint("MissingPermission") // every permission is checked, or the call is wrapped
 class PhoneStatusBridge(
     private val context: Context,
-    private val aap: AapSession,
-    private val notices: CarNotices,
+    private val link: CarLink,
     /** Null when the car shows no calls: the battery still goes out. */
     private val display: CarPhoneDisplay?,
 ) {
@@ -140,7 +139,7 @@ class PhoneStatusBridge(
         lastBattery = percent
         lastCritical = critical
         if (firstBattery < 0) { firstBattery = percent; firstBatteryAtMs = SystemClock.elapsedRealtime() }
-        notices.battery(percent, critical, timeRemainingS(percent))
+        link.notices.battery(percent, critical, timeRemainingS(percent))
     }
 
     /**
@@ -162,7 +161,7 @@ class PhoneStatusBridge(
     // ------------------------------------------------------------------ calls and signal
 
     private fun refresh() {
-        if (!running || aap.isClosed) return
+        if (!running || link.stage == LinkStage.ENDED) return
         val car = display ?: return
         val state = Calls.state(context)
         val now = SystemClock.elapsedRealtime()

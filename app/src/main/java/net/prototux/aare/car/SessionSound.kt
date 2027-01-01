@@ -267,7 +267,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
                 else "car voice: ready on the car's guidance channel, but the phone's voice engine is ${engine ?: "unknown"}: only apps that pick AARE's engine themselves use it")
         }
         lateinit var out: CarAudioOut
-        val silence = StartSilence.configured(wireless, guidance, aap.headUnitVersion?.first,
+        val silence = StartSilence.configured(wireless, guidance, headUnit?.protocol?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
         // capture streams only, as before AARE's voice engine had a stream of its own.
@@ -434,7 +434,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         audioMethods.remove(channel.stream)
         playerHasMedia = true
         DiagLog.add("car video: the player's sound goes to the car's media channel (${format.sampleRate} Hz x ${format.channels})")
-        val silence = StartSilence.configured(wireless, guidance = false, aap.headUnitVersion?.first,
+        val silence = StartSilence.configured(wireless, guidance = false, headUnit?.protocol?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
         out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(format.sampleRate, format.channels)), channel, audioFocus.media, silence,
