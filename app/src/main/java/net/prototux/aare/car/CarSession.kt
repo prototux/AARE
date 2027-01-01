@@ -1822,8 +1822,10 @@ class CarSession(
         if (showsMessage(m.packageName, m.group, settings.groupMessages, settings.mutedMessageApps)) {
             val open = runtime.opener(m.packageName)
             runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
-            if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
-            if (settings.readMessagesAloud) m.readAloud()
+            if (announcesMessages(context.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter)) {
+                if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
+                if (settings.readMessagesAloud) m.readAloud()
+            }
         }
     }
 
@@ -2387,6 +2389,14 @@ internal fun autoReplies(packageName: String, muted: Set<String>) = packageName 
 
 /** Whether a message from [packageName] reaches the car screen: its app isn't [muted], and [groups] lets a [group]'s through. */
 internal fun showsMessage(packageName: String, group: Boolean, groups: Boolean, muted: Set<String>) = packageName !in muted && (!group || groups)
+
+/**
+ * Whether a message may pop up in the car and be read aloud, by the phone's Do Not Disturb
+ * ([filter], NotificationManager's): not in "Total silence" or "Alarms only", where the phone stays
+ * silent too. "Priority only" lets them through: it is what AARE's own Do Not Disturb sets.
+ */
+internal fun announcesMessages(filter: Int?): Boolean =
+    filter != android.app.NotificationManager.INTERRUPTION_FILTER_NONE && filter != android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS
 
 /** How long until video report [n] (0: the first) after the car gave its screen: soon at first, then one in 30 s. */
 internal fun videoReportDelayMs(n: Int): Long = longArrayOf(1_000, 2_000, 7_000, 10_000).getOrElse(n) { 30_000 }
