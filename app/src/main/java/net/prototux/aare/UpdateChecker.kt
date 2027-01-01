@@ -111,11 +111,19 @@ object UpdateChecker {
             if (c.responseCode != HttpURLConnection.HTTP_OK) return null
             val json = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             val tag = json.optString("tag_name").removePrefix("v").ifBlank { return null }
+            // Nothing newer for this phone then: the one it has is the latest it can install.
+            if (BuildConfig.LEGACY && !hasLegacyApk(json)) return Update(BuildConfig.VERSION_NAME, RELEASES)
             Update(tag, json.optString("html_url").ifBlank { RELEASES })
         } finally {
             c.disconnect()
         }
     }.onFailure { Log.i(TAG, "update check: ${it.message}") }.getOrNull()
+
+    /** Whether a [release] (GitHub's answer) comes with the legacy version: not promised for every one. */
+    internal fun hasLegacyApk(release: JSONObject): Boolean {
+        val files = release.optJSONArray("assets") ?: return false
+        return (0 until files.length()).any { files.optJSONObject(it)?.optString("name").orEmpty().endsWith("-legacy.apk") }
+    }
 
     /**
      * True when [latest] is a strictly higher semantic version than [installed], comparing numbers

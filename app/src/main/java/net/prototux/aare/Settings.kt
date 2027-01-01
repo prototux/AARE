@@ -1059,10 +1059,15 @@ class Settings(context: Context) {
         get() = prefs.getString("last_head_unit", null)
         set(v) = prefs.edit { putString("last_head_unit", v) }
 
-    /** "Don't show again" on the Android 7 notice (MainActivity). OK alone shows it again next launch. */
+    /** "Don't show again" on the Android 6/7 notice (MainActivity). OK alone shows it again next launch. */
     var oldAndroidNoticeDismissed: Boolean
         get() = prefs.getBoolean("old_android_notice_dismissed", false)
         set(v) = prefs.edit { putBoolean("old_android_notice_dismissed", v) }
+
+    /** The same for the legacy version's notice: that it is best effort. */
+    var legacyNoticeDismissed: Boolean
+        get() = prefs.getBoolean("legacy_notice_dismissed", false)
+        set(v) = prefs.edit { putBoolean("legacy_notice_dismissed", v) }
 
     companion object {
         const val BROWSER_DEFAULT_URL = "https://duckduckgo.com/"

@@ -20,8 +20,10 @@ import net.prototux.aare.aap.AapLog
 import net.prototux.aare.aap.PhoneIdentity
 import net.prototux.aare.aap.PinRefusal
 import net.prototux.aare.aap.PinStore
+import net.prototux.aare.aap.Promise
 import net.prototux.aare.aap.SocketTransport
 import net.prototux.aare.aap.Transport
+import net.prototux.aare.aap.concurrentSet
 import net.prototux.aare.aap.wireless.AA_WIRELESS_UUID
 import net.prototux.aare.aap.wireless.JoinResult
 import net.prototux.aare.aap.wireless.WifiCredentials
@@ -39,7 +41,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -213,7 +214,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
      * WifiStartRequest before the message timeout: they wait for the phone to ask, so this
      * connector's redials to them send one (see [WirelessBootstrap.Options.phoneStartDelayMs]).
      */
-    private val waitingForPhone: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val waitingForPhone: MutableSet<String> = concurrentSet()
 
     // ---- one connection attempt ----
 
@@ -437,7 +438,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             link: WirelessBootstrap.TcpLink?,
             stored: WppTcpConfig? = null,
         ): Outcome {
-            val ready = CompletableFuture<Outcome>()
+            val ready = Promise<Outcome>()
             // What the head unit offered for WPP over TCP (and its version), and the credentials that got us on its network.
             var offered: Pair<WppEndpoint, WppVersion>? = null
             var joinedWith: WifiCredentials? = stored?.credentials

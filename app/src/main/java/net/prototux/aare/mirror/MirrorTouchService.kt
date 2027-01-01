@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
 import android.content.ComponentName
 import android.graphics.Path
+import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,7 +66,8 @@ class MirrorTouchService : AccessibilityService() {
     private fun locked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     private fun stroke(points: List<Pair<Float, Float>>, durationMs: Long): Boolean {
-        if (points.isEmpty()) return false
+        // Android 6 has no way for a service to touch the screen: the mirror only shows it there.
+        if (points.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
         // Never drive a locked phone from the car, whatever the mirror shows.
         if (locked()) return false
         val path = Path().apply {

@@ -529,7 +529,7 @@ class CarSession(
             phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
             if (settings.pauseWhileRecording) {
                 val am = context.getSystemService(AudioManager::class.java)
-                am?.registerAudioRecordingCallback(recordings, main)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) am?.registerAudioRecordingCallback(recordings, main)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am != null) {
                     am.addOnModeChangedListener(context.mainExecutor, wakeWordModeListener)
                     wakeWordModeRegistered = true
@@ -701,15 +701,19 @@ class CarSession(
      * so it pauses, and plays on once the app is done (Settings.pauseWhileRecording). Android tells
      * every app about recordings, without their apps' names, so this needs no Shizuku. AARE's own
      * phone microphone (the car app's voice input) counts too: the music pauses for it as well.
+     * Android 6 tells nobody, and doesn't know the class: lazy, so it is never made there.
      */
-    private val recordings = object : android.media.AudioManager.AudioRecordingCallback() {
-        override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
-            if (closed) return
-            phoneRecording = PhoneAppsMic.anyTakesOver(
-                configs.map { PhoneRecording(-1, it.clientAudioSource, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && it.isClientSilenced) },
-                emptySet(),
-            )
-            onMicStateChanged()
+    @Suppress("NewApi") // registered on Android 7+ only
+    private val recordings by lazy {
+        object : android.media.AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
+                if (closed) return
+                phoneRecording = PhoneAppsMic.anyTakesOver(
+                    configs.map { PhoneRecording(-1, it.clientAudioSource, Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && it.isClientSilenced) },
+                    emptySet(),
+                )
+                onMicStateChanged()
+            }
         }
     }
 
@@ -2267,7 +2271,9 @@ class CarSession(
         drivingMode.stop()
         moving.stop()
         cluster?.stop()
-        context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
+        }
         main.removeCallbacks(recordingDone)
         main.removeCallbacks(resumeAfterRecording)
         hushMedia = false

@@ -1119,23 +1119,38 @@ So `CarData` leaves out what can't be meant: nothing left without the warning, a
 has, and the first energy model's level until a different one or 15 seconds have borne it out (the same again may be the stand-in
 repeated). An electric car that knows its battery at once shows it up to 15 seconds later than before.
 
-## Android 7 is the oldest supported (minSdk 24)
+## Two APKs: the normal one for Android 7, a legacy one for Android 6
 
-Maintainer's decision (2026-12-22), replacing the one below: `minSdk` goes from 23 to 24. No car
-session could start on Android 6 (the session itself, the protocol library and the Wi-Fi join all use
-classes Android has from version 7 on), nobody had reported it, and Shizuku and newer Compose
-releases need Android 7 anyway. Phones on Android 6 keep the version they have.
+Maintainer's decisions (2027-01-01), replacing the move to Android 7 of 2026-12-22. Nothing but AARE's
+own code kept Android 6 from working: a recording listener every session built, and a few Java
+classes Android has from version 7 on (`CompletableFuture`, `ConcurrentHashMap.newKeySet`,
+`Map.merge`), now replaced. But newer versions of Compose, which draws AARE's screens, need Android 7.
+So from 2.0.0 on the same code makes two APKs (`productFlavors`):
 
-- What crashed or did nothing on Android 7 is fixed: the certificate download, the app list, the
-  root check, dictation, the setup's permission list, and the car picture itself (#433). Answering a
-  call from the car needs Android 8, so the button isn't shown below that.
-- Shizuku's `overrideLibrary` and its provider's switch are gone: its own minimum is 24 too.
-- CI runs lint's `NewApi` check on every pull request (`-Paare.apiCheck`), and only that one: it
-  finds calls the oldest Android doesn't have, which no unit test or newer phone shows. Missing
-  translations don't fail it. It doesn't cover the `aap` module (plain JVM, no Android lint).
-- Nobody has run this on an Android 7 phone yet.
+- **`modern`**, for everyone: Android 7 and newer, the newest libraries. `aare-<version>.apk`.
+- **`legacy`**: Android 6, with the last Compose (BOM 2026.09) and core-ktx (1.19.1) that run there.
+  `aare-<version>-legacy.apk`. **Best effort**: it goes the day a library or Compose's own changes
+  would need code only for it. The release page, the README and a notice in the app say so.
+- Same app id, signature and version code: one installs over the other and keeps the settings.
+- The legacy version only announces an update when that release has a legacy APK.
+- Its two held versions are written in `app/build.gradle.kts`, not in the version catalog, where
+  Dependabot would raise them together with the normal ones.
+- Shizuku's own manifest asks for Android 7: the legacy manifest overrides it, and its provider is off
+  below that.
+- Code that only Android 7 and newer can run needs a version check, as for any other version.
+- Not on Android 6: touching the mirrored phone screen from the car (services can't touch the screen
+  before Android 7), pausing music while a phone app records (Android doesn't say), and turning a
+  photo taken sideways for the background.
+- What crashed or did nothing on Android 7 is fixed since 2026-12-22: the certificate download, the
+  app list, the root check, dictation, the setup's permission list, and the car picture itself
+  (#433). Answering a call from the car needs Android 8, so the button isn't shown below that.
+- CI builds both, and runs lint's `NewApi` check on the legacy one (`lintLegacyDebug
+  -Paare.apiCheck`), and only that check: it finds calls the oldest Android doesn't have, which no unit test or newer phone shows. Missing
+  translations don't fail it. It doesn't cover the `aap` module (plain JVM, no Android lint): there,
+  compare with the "Added in API level" of the Java class.
+- Nobody has run this on an Android 6 or 7 phone yet.
 
-## Android 6 and 7 supported (minSdk 23): superseded, see above
+## Android 6 and 7 supported (minSdk 23): the first round
 
 Maintainer's decision: lower `minSdk` from 26 (Android 8) to 23 (Android 6), so AARE installs on
 older phones too. Android 8 stays the better-supported baseline; a one-time notice on the home

@@ -493,10 +493,11 @@ class CarNotificationListener : NotificationListenerService() {
 
         /**
          * Access is granted but Android hasn't bound the listener (it can stay unbound after an
-         * update): ask for it again. Harmless when it's already connected.
+         * update): ask for it again. Harmless when it's already connected. Android 6 can't be asked:
+         * there, switching the access off and on does it.
          */
         fun rebind(context: Context) {
-            if (instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
                 runCatching { requestRebind(ComponentName(context, CarNotificationListener::class.java)) }
             }
         }

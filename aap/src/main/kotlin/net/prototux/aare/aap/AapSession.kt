@@ -204,7 +204,7 @@ class AapSession(
     private val channels = java.util.concurrent.ConcurrentHashMap<Int, ServiceChannel>()
     private var pendingOpens = 0
     /** Channels whose open request awaits its response. */
-    private val awaitingOpen = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    private val awaitingOpen = concurrentSet<Int>()
     /** Channels opened only once the sensor channel has been answered (see [sensorChannelFirst]). */
     private val deferredOpens = AtomicReference<List<ServiceChannel>?>(null)
     /** Channels the head unit refused or closed: their data is dropped (reader thread only). */

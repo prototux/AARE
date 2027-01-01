@@ -23,7 +23,7 @@ interface PinStore {
 class MemoryPinStore : PinStore {
     private val pins = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
     override fun get(peerKey: String): Set<String> = pins[peerKey].orEmpty()
-    override fun add(peerKey: String, sha256: String) { pins.merge(peerKey, setOf(sha256)) { a, b -> a + b } }
+    override fun add(peerKey: String, sha256: String) = synchronized(pins) { pins[peerKey] = get(peerKey) + sha256 }
 }
 
 fun fingerprint(certificate: X509Certificate): String =
