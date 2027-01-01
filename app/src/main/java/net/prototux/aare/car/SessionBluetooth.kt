@@ -55,22 +55,8 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
     /** The car's Bluetooth service, to announce the phone again once the session runs (vehicles.json `pairAgainWhenRunning`). */
     @Volatile private var bluetooth: CarBluetooth? = null
 
-    /**
-     * The phone's own Bluetooth MAC for the car's pairing handshake, or null if unknown. Prefer the
-     * user-set value; else try to read it (Android hides it from apps on most devices, returning
-     * null or the 02:00:00:00:00:00 placeholder — then we skip the handshake rather than send junk).
-     */
-    private fun phoneBtAddress(): String? {
-        val set = settings.phoneBluetoothAddress.trim()
-        val fromSecure = runCatching {
-            android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_address")
-        }.getOrNull()
-        val fromAdapter = runCatching {
-            if (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-                context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.address else null
-        }.getOrNull()
-        return listOf(set, fromSecure, fromAdapter).firstOrNull(::isValidBtMac)
-    }
+    /** For the car's pairing handshake: without it we skip that rather than send junk. */
+    private fun phoneBtAddress(): String? = PhoneBluetoothAddress.find(context, settings)
 
     /**
      * Bluetooth came on during the session (it was off when the car connected, or was switched off
@@ -79,9 +65,6 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
     private fun announceAgain() {
         if (!closed && bluetooth?.announceAgain() == true) DiagLog.add("car bluetooth: announcing the phone again, Bluetooth is on")
     }
-
-    private fun isValidBtMac(s: String?): Boolean =
-        !s.isNullOrBlank() && s != "02:00:00:00:00:00" && s.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))
 
     /** What the car says while it pairs (reader thread). */
     val listener = object : CarBluetoothListener {

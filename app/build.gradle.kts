@@ -110,6 +110,7 @@ android {
 dependencies {
     implementation(project(":link"))
     implementation(project(":aap"))
+    implementation(project(":carplay"))
     "modernImplementation"(platform(libs.androidx.compose.bom))
     "modernImplementation"(libs.androidx.core.ktx)
     // The last versions for Android 6. Not in the version catalog: Dependabot would raise them too.
