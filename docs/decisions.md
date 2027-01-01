@@ -2732,3 +2732,18 @@ written from scratch, plain Kotlin without Android, and tested against a made-up
   two together.
 - **Nothing personal is logged**: of a network its kind of security, of a property list the kinds of its values.
 - **Input devices** (`input/`) are read by their own description, never by name or by the length of a report.
+
+### Pairing and encryption
+
+Newer cars encrypt everything after a pairing (`pairing/`, `crypto/`, `session/SecureFrames.kt`). No Android version has all
+of what that needs: the cipher came with Android 9, the key agreement with 13, and the signatures are in none up to 16.
+
+- **Bouncy Castle** does what Android can't: signatures, the key agreement, and the cipher before Android 9. libsodium is
+  faster, but it is native code, which AARE has none of, and it would need a build for every kind of processor.
+- **The cipher is Android's own where there is one**, because pictures and sound go through it for the whole drive:
+  517 MB/s against 50 on a Mi 9T (16 KB at a time). Everything else runs once per connection and takes milliseconds.
+- The password step's proofs are ours: Bouncy Castle makes them in another way than cars do. They are checked with the
+  numbers of RFC 5054, the cipher with those of RFC 8439 and the signatures with those of RFC 8032.
+- A pairing that the car no longer knows is told apart from one that failed (`Step.Failed.forget`): only then is it made anew.
+- Bouncy Castle's tables for post-quantum encryption are large and not needed: the app leaves them out when it starts using
+  this module.
