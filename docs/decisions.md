@@ -2423,6 +2423,16 @@ Three rules for what the phone plays while connected (`othersToPause` and `talkO
   1.5 s after). Apart from "Pause while an app records", which is for the phone's own apps on the
   phone's mic.
 
+## A press on play that the player loses
+
+After six hours without playing YouTube Music took the press, got its last song back and stayed paused. Only the driver's second press, 3.8 s later, made it play: one of 16 presses that
+day. A player that took the press now is asked once more after 1.5 s, unless it plays, loads, says what is wrong or was paused meanwhile (`PlayPress`). Play is no toggle, so one that
+was about to start isn't stopped by it.
+
+Only the driver's own presses are made again (the car's keys, the card, the now-playing screen, the voice tool's "play": `MediaHub.playPausePressed`), never what AARE plays again by itself after
+a call, a prompt or a recording. A press no longer counts once the car takes the sound, a microphone opens, another app is picked or the drive ends (`MediaHub.forgetPress`), and
+right before the second try nothing else may play and no call be on. What AARE can't see is a pause made on the phone or a headset while the player says "paused" all along.
+
 ## Bluetooth knob protocol (PR #460)
 
 Knobs for head units without one speak a small protocol of AARE's own, version 1, documented in

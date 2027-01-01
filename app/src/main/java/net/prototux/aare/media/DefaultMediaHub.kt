@@ -2,6 +2,7 @@ package net.prototux.aare.media
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.net.Uri
 import net.prototux.aare.DiagLog
 import androidx.compose.runtime.Composable
@@ -145,6 +146,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun select(app: MediaApp) {
+        press.cancel()
         val c = _connection.value
         if (c != null && c.app.service == app.service) {
             c.connect()
@@ -170,6 +172,25 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         target()?.playPause()
     }
 
+    private val press = PlayPress(this.scope, mayAsk = {
+        !inCall() && (tracker.sources.value + listOfNotNull(_connection.value)).none { it.state.value.info?.playWanted == true }
+    })
+
+    /** A call on the phone or in an app: a player can start under it. */
+    private fun inCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
+
+    override fun playPausePressed() {
+        target()?.let(::pressed)
+    }
+
+    /** The driver pressed [source]'s play or pause button. */
+    internal fun pressed(source: PlaybackSource) {
+        press.cancel()
+        if (source.playPause()) press.pressed(source.packageName, source.state, source::play)
+    }
+
+    override fun forgetPress() = press.cancel()
+
     override fun next() {
         target()?.next()
     }
@@ -179,6 +200,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun pause() {
+        press.cancel()
         target()?.pause()
     }
 
