@@ -85,6 +85,11 @@ data class VehicleOverride(
     val startVideoOnFocus: Boolean? = null,
     /** The car's media key (65537) also asks the car for its screen (AARE's default: it only opens the media app). */
     val focusOnMediaKey: Boolean? = null,
+    /**
+     * After the phone's call, how long the car gets to hand the music's sound back by itself before
+     * AARE asks for it, in ms. 0 or unset: ask at once.
+     */
+    val askAfterCallDelayMs: Int? = null,
 ) {
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
@@ -118,6 +123,7 @@ data class VehicleOverride(
         askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
+        askAfterCallDelayMs = askAfterCallDelayMs ?: base.askAfterCallDelayMs,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -135,6 +141,7 @@ data class VehicleOverride(
         "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "startVideoOnFocus" to startVideoOnFocus,
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
+        "askAfterCallDelayMs" to askAfterCallDelayMs,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -525,6 +532,7 @@ object VehicleOverrides {
                 changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"), startVideoOnFocus = bool(a, "startVideoOnFocus"),
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
+                askAfterCallDelayMs = int(a, "askAfterCallDelayMs"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
@@ -542,7 +550,7 @@ object VehicleOverrides {
                 "dpi": 160, "widthMargin": 0, "heightMargin": 0, "maxHeight": 1080, "prefer60fps": true,
                 "skipServices": [], "openServices": [], "micSetup": true, "dropOverflow": false,
                 "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false,
-                "startVideoOnFocus": false, "askProjectionSeconds": 0
+                "startVideoOnFocus": false, "askProjectionSeconds": 0, "askAfterCallDelayMs": 0
               }
             }
           ]
