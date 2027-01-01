@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.prototux.aare.R
+import net.prototux.aare.Settings
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.CarKnobCapture
@@ -152,7 +153,7 @@ internal fun floatingTargetWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio:
 
 /**
  * The video in a small window floating over the car screen, after leaving the full player while it
- * plays ([VideoSession.Mode.FLOATING]). It sits in a corner; dragged, it follows the finger and
+ * plays ([VideoSession.Mode.FLOATING]), if that is on (Settings.videoSmallWindow, off by default). It sits in a corner; dragged, it follows the finger and
  * settles in the nearest corner, or, let go against the left or right edge, docks ([onDock]: into
  * a split pane beside the app, or the dashboard's video card) when it can.
  *
@@ -413,18 +414,17 @@ private val DOCK_PUSH = 56.dp
  * beside another app), it shows the title, and a tap brings the video into the card. With nothing
  * playing it says so (and adds no knob stop). A card too small for every button at full touch size
  * shows two, pause and close: a tap on the picture is full screen already. Driving, those two are
- * always there. Leaving the dashboard while the video is here, it floats on (or closes, paused).
+ * always there. Leaving the dashboard while the video is here, it closes, or floats on if it plays and
+ * the small window is on.
  */
 @Composable
-internal fun VideoCard(driving: Boolean, onExpand: () -> Unit, modifier: Modifier) {
+internal fun VideoCard(driving: Boolean, settings: Settings, onExpand: () -> Unit, modifier: Modifier) {
     val session = VideoSession
     DisposableEffect(Unit) {
         session.cardsOnScreen++
         onDispose {
             session.cardsOnScreen = (session.cardsOnScreen - 1).coerceAtLeast(0)
-            if (session.cardsOnScreen == 0 && session.mode == VideoSession.Mode.CARD) {
-                if (session.wantsToPlay) session.mode = VideoSession.Mode.FLOATING else session.close()
-            }
+            session.onViewGone(settings)
         }
     }
     val item = session.item

@@ -133,8 +133,8 @@ fun VideoPlayerScreen(
         session.open(context, item, settings, queue)
         session.mode = VideoSession.Mode.FULL
     }
-    // Leaving this view (Back, or another app) while the video plays: it carries on in the floating
-    // window. Paused or ended, it closes, keeping its place.
+    // Leaving this view (Back, or another app): the video closes, keeping its place, unless it plays
+    // and has somewhere to carry on (see placeAfterLeaving).
     // Keyed on nothing: a new item (the next live channel) replaces the video, it doesn't leave.
     // Only the last one on screen: when the app beside the video changes, the old pair of panes fades
     // out while the new one is up already, with a player in each. The old one's must not take the
@@ -144,9 +144,7 @@ fun VideoPlayerScreen(
         session.playersOnScreen++
         onDispose {
             session.playersOnScreen--
-            if (session.playersOnScreen == 0 && session.item?.uri == current.uri && session.mode == VideoSession.Mode.FULL) {
-                if (session.wantsToPlay) session.mode = VideoSession.Mode.FLOATING else session.close()
-            }
+            session.onViewGone(settings)
         }
     }
     val player = session.player?.takeIf { session.item?.uri == item.uri }

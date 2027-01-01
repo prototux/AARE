@@ -643,6 +643,15 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("videos", false)
         set(v) = prefs.edit { putBoolean("videos", v) }
 
+    /**
+     * A playing video goes on in a small window over the car screen when it's left for another app.
+     * Off: leaving it stops it and keeps its place, as before; the dashboard's Video card, which is put
+     * there by hand, still takes it.
+     */
+    var videoSmallWindow: Boolean
+        get() = prefs.getBoolean("video_small_window", false)
+        set(v) = prefs.edit { putBoolean("video_small_window", v) }
+
     /** The Videos player's sound sync, in ms: positive plays the sound later against the picture, negative earlier. */
     var videoSyncMs: Int
         get() = prefs.getInt("video_sync_ms", 0)

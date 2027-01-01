@@ -80,6 +80,7 @@ object SettingsBackup {
         "browser" to Type.BOOLEAN,
         "browser_url" to Type.STRING,
         "videos" to Type.BOOLEAN,
+        "video_small_window" to Type.BOOLEAN,
         "video_sync_ms" to Type.INT,
         "video_fit" to Type.STRING,
         "video_zoom_pct" to Type.INT,

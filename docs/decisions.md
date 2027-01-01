@@ -1653,6 +1653,10 @@ options on:
   Jellyfin, including the server's HLS re-encodes. It's AndroidX's player, already used through
   `media3-session` for the media controls, so it adds no new vendor. Android's `MediaPlayer` gives
   no access to its decoded sound, which `CarVideoPlayer` taps to send to the car's media channel.
+- **A video left for another app stops**, keeping its place, unless *Keep videos playing in a small
+  window* is on (`video_small_window`, off by default): the window can cover part of the map, so it has
+  to be chosen. The dashboard's Video card is put there by hand, so it takes the video either way
+  (`placeAfterLeaving`); leaving the dashboard then stops it.
 
 ## One privileged state for Shizuku and root
 

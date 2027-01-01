@@ -1,5 +1,6 @@
 package net.prototux.aare.player
 
+import net.prototux.aare.player.VideoSession.Mode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,14 +11,37 @@ class VideoSessionTest {
 
     @Test
     fun theCarsMediaKeysAreForWhatIsHeard() {
-        assertTrue(videoTakesKeys(open = true, videoPlays = true, musicPlays = false))
+        fun takes(videoPlays: Boolean, musicPlays: Boolean, mode: Mode? = Mode.FLOATING) =
+            videoTakesKeys(mode, window = true, videoPlays = videoPlays, musicPlays = musicPlays)
+        assertTrue(takes(videoPlays = true, musicPlays = false))
         // Both paused: play goes on with the video on screen.
-        assertTrue(videoTakesKeys(open = true, videoPlays = false, musicPlays = false))
+        assertTrue(takes(videoPlays = false, musicPlays = false))
         // Music started over a paused video: pause is for the music.
-        assertFalse(videoTakesKeys(open = true, videoPlays = false, musicPlays = true))
+        assertFalse(takes(videoPlays = false, musicPlays = true))
         // No video: as before there was one.
-        assertFalse(videoTakesKeys(open = false, videoPlays = false, musicPlays = false))
-        assertFalse(videoTakesKeys(open = false, videoPlays = false, musicPlays = true))
+        assertFalse(takes(videoPlays = false, musicPlays = false, mode = null))
+        assertFalse(takes(videoPlays = false, musicPlays = true, mode = null))
+    }
+
+    @Test
+    fun withoutTheSmallWindowOnlyAVideoInTheCardTakesTheKeys() {
+        fun takes(mode: Mode) = videoTakesKeys(mode, window = false, videoPlays = true, musicPlays = false)
+        assertFalse(takes(Mode.FULL))
+        assertFalse(takes(Mode.FLOATING))
+        assertTrue(takes(Mode.CARD))
+    }
+
+    @Test
+    fun leavingAVideoStopsItUnlessItHasAPlaceToGo() {
+        // By default: no window, whatever it does.
+        assertNull(placeAfterLeaving(playsOn = true, cardOnScreen = false, window = false))
+        assertEquals(Mode.FLOATING, placeAfterLeaving(playsOn = true, cardOnScreen = false, window = true))
+        // The dashboard's Video card was put there by hand: it takes the video either way.
+        assertEquals(Mode.CARD, placeAfterLeaving(playsOn = true, cardOnScreen = true, window = false))
+        assertEquals(Mode.CARD, placeAfterLeaving(playsOn = true, cardOnScreen = true, window = true))
+        // Paused, ended or failed: nothing goes on.
+        for (card in listOf(false, true)) for (window in listOf(false, true))
+            assertNull(placeAfterLeaving(playsOn = false, cardOnScreen = card, window = window))
     }
 
     @Test

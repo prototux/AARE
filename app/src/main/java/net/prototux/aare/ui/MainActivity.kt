@@ -1413,6 +1413,7 @@ private fun AppsCard(settings: Settings) {
     var browser by remember { mutableStateOf(settings.browser) }
     var browserUrl by remember { mutableStateOf(settings.browserUrl) }
     var videos by remember { mutableStateOf(settings.videos) }
+    var videoWindow by remember { mutableStateOf(settings.videoSmallWindow) }
     var videosAllowed by remember { mutableStateOf(net.prototux.aare.player.LocalVideos.granted(ctx)) }
     val videoPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         videosAllowed = ok
@@ -1500,6 +1501,9 @@ private fun AppsCard(settings: Settings) {
             if (videos) {
                 Check(stringResource(R.string.videos_check_permission_title), stringResource(R.string.videos_check_permission_subtitle), videosAllowed) {
                     videoPermission.launch(net.prototux.aare.player.LocalVideos.permission)
+                }
+                Toggle(stringResource(R.string.videos_small_window_title), stringResource(R.string.videos_small_window_subtitle), videoWindow) {
+                    videoWindow = it; settings.videoSmallWindow = it
                 }
                 JellyfinSettings(settings)
             }

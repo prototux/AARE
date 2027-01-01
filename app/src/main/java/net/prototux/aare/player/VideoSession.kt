@@ -1,6 +1,8 @@
 package net.prototux.aare.player
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -36,8 +38,8 @@ import net.prototux.aare.media.formatTime
  * ([VideoPlayerScreen], full screen or in a split pane), the floating window ([VideoFloating]) and
  * the dashboard's video card ([VideoCard]). [mode] says which of them has the picture; the others
  * show what's playing without it. It outlives the full player, so leaving that while the video
- * plays carries on in the floating window, and the picture moves between the views without
- * starting again. Works for local videos, Jellyfin VOD, and Jellyfin Live TV channels.
+ * plays can carry on in the dashboard's card, or in the floating window if that is on (a setting, see
+ * [placeAfterLeaving]), and the picture moves between the views without starting again. Works for local videos, Jellyfin VOD, and Jellyfin Live TV channels.
  *
  * Closing it ([close]) keeps a non-live video's place ([VideosMemory]), closes any server stream
  * or re-encode, and frees the player. Main thread.
@@ -76,6 +78,7 @@ internal object VideoSession {
     /** Full players on screen now: two while one app beside the video fades into another (see [VideoPlayerScreen]). */
     var playersOnScreen = 0
 
+    private val main = Handler(Looper.getMainLooper())
     private var scope: CoroutineScope? = null
     private var listener: Player.Listener? = null
     /** A Jellyfin re-encode or Live TV stream to close on the server when the video closes. */
@@ -303,6 +306,27 @@ internal object VideoSession {
 
     fun pause() { player?.playWhenReady = false }
 
+    /**
+     * The full player or the dashboard's card left the screen. If it was the last one showing the
+     * video, the video moves on or closes ([placeAfterLeaving]). Decided once this frame is done: the
+     * same change can bring another (the dashboard laid out anew, its card in another place).
+     */
+    fun onViewGone(settings: Settings) {
+        main.post {
+            val gone = when (mode) {
+                Mode.FULL -> playersOnScreen == 0
+                Mode.CARD -> cardsOnScreen == 0
+                Mode.FLOATING -> false
+            }
+            if (player == null || !gone) return@post
+            val place = placeAfterLeaving(wantsToPlay, cardOnScreen = cardsOnScreen > 0, window = settings.videoSmallWindow)
+            if (place != null) mode = place else close()
+        }
+    }
+
+    /** The small window was switched off: a video in it stops, keeping its place. */
+    fun closeWindow() { if (mode == Mode.FLOATING) close() }
+
     /** Seeks to [ms] from the start, within the video. Ignored for Live TV. */
     fun seekTo(ms: Long) {
         if (item?.live == true) return
@@ -315,11 +339,12 @@ internal object VideoSession {
 
     /**
      * The car's media keys while the video plays on in the floating window or the dashboard's card
-     * (the full player takes them itself, while it's on screen). False when they aren't for the
-     * video ([videoTakesKeys]): then they're the music's. [musicPlays]: the phone's own media does.
+     * (the full player takes them itself, while it's on screen; a key given one of these actions
+     * comes here from there too). False when they aren't for the video ([videoTakesKeys]): then
+     * they're the music's. [musicPlays]: the phone's own media does.
      */
     fun onMediaKey(context: Context, settings: Settings, code: Int, down: Boolean, musicPlays: Boolean): Boolean {
-        if (!videoTakesKeys(open = player != null, videoPlays = press() == PlayPress.PAUSE, musicPlays)) return false
+        if (!videoTakesKeys(mode.takeIf { player != null }, settings.videoSmallWindow, videoPlays = press() == PlayPress.PAUSE, musicPlays)) return false
         when (code) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) playPause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && press() != PlayPress.PAUSE) playPause()
@@ -352,11 +377,27 @@ internal object VideoSession {
 }
 
 /**
+ * Where a video goes when the last view showing it leaves the screen; null: it closes, keeping its
+ * place. Only one that plays on goes anywhere: to the dashboard's Video card if that is on screen
+ * now, else to the small [window] if the user wants it (Settings.videoSmallWindow).
+ */
+internal fun placeAfterLeaving(playsOn: Boolean, cardOnScreen: Boolean, window: Boolean): VideoSession.Mode? = when {
+    !playsOn -> null
+    cardOnScreen -> VideoSession.Mode.CARD
+    window -> VideoSession.Mode.FLOATING
+    else -> null
+}
+
+/**
  * Whether the car's media keys are for the video rather than the phone's music: while the video
  * plays, and while neither does, as the video is what's on screen. Not once something else plays and
  * the video is paused, or held back by it: that's what the driver hears.
+ *
+ * Only for a video in the dashboard's card, or with the small [window] on (Settings.videoSmallWindow);
+ * otherwise they go where they went before there was either. [mode]: where the video is, null with none open.
  */
-internal fun videoTakesKeys(open: Boolean, videoPlays: Boolean, musicPlays: Boolean): Boolean = open && (videoPlays || !musicPlays)
+internal fun videoTakesKeys(mode: VideoSession.Mode?, window: Boolean, videoPlays: Boolean, musicPlays: Boolean): Boolean =
+    mode != null && (window || mode == VideoSession.Mode.CARD) && (videoPlays || !musicPlays)
 
 /**
  * Whether a video goes on by itself. The player's own "play when ready" ([playWhenReady]) stays on

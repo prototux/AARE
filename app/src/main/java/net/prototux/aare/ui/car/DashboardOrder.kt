@@ -159,8 +159,8 @@ internal fun dashboardTurns(order: List<String>, leaves: List<String>, visible: 
 
 /**
  * Those of the [cards] sharing a place that change by themselves. Not the video: it stays while it's
- * the one shown, and is never turned to. Its card going off screen sends the picture to the floating
- * window, or closes a paused video, which is right for a swipe but not every few seconds.
+ * the one shown, and is never turned to. Its card going off screen closes the video, or sends it
+ * to the floating window, which is right for a swipe but not every few seconds.
  */
 internal fun turnsByItself(cards: List<String>): List<String> = cards - DashCard.VIDEO.id
 

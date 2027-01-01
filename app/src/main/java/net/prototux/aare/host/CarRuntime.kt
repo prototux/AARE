@@ -583,6 +583,7 @@ class CarRuntime(
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen" -> main.post { applyScreenSettings() }
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             "rail_buttons" -> main.post { applyScreenSettings() }
+            "video_small_window" -> main.post { if (!settings.videoSmallWindow) VideoSession.closeWindow() }
             // Apps shown or hidden from the phone: update the car's app list now.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order", "standalone_driving_rules",
             "standalone_apps", "standalone_app_pkgs", "browser", "car_data_app", "videos" -> main.post { refreshApps() }
@@ -1474,7 +1475,7 @@ class CarRuntime(
                 },
                 cachedMediaArt = media::cachedArt,
                 loadMediaArt = media::loadArt,
-                video = { mod -> VideoCard(ui.drivingRestricted, onExpand = ::expandVideo, modifier = mod) },
+                video = { mod -> VideoCard(ui.drivingRestricted, settings, onExpand = ::expandVideo, modifier = mod) },
                 hasVideo = { VideoSession.item != null },
             )
         }
