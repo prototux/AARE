@@ -92,12 +92,10 @@ class CarTtsService : TextToSpeechService() {
 
     override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String? {
         val want = locale(lang, country, variant)
-        val voices = engine()?.voices.orEmpty()
+        val fits = engine()?.voices.orEmpty().map { it to localeFit(it.locale, want) }.filter { (_, fit) -> fit > 0 }
+        val best = fits.maxOfOrNull { (_, fit) -> fit } ?: return null
         // Prefer voices that work offline: a prompt mustn't wait for the network.
-        fun pick(match: (Voice) -> Boolean) = voices.filter(match).minByOrNull { if (it.isNetworkConnectionRequired) 1 else 0 }?.name
-        return pick { it.locale == want }
-            ?: pick { it.locale.isO3LanguageOrEmpty() == want.isO3LanguageOrEmpty() && it.locale.country == want.country }
-            ?: pick { it.locale.isO3LanguageOrEmpty() == want.isO3LanguageOrEmpty() }
+        return fits.filter { (_, fit) -> fit == best }.minByOrNull { (voice, _) -> if (voice.isNetworkConnectionRequired) 1 else 0 }?.first?.name
     }
 
     // ------------------------------------------------------------------ speech
@@ -161,7 +159,21 @@ class CarTtsService : TextToSpeechService() {
         const val DRAIN_SLACK_NS = 3_000_000_000L
 
         fun locale(lang: String?, country: String?, variant: String?) = Locale(lang.orEmpty(), country.orEmpty(), variant.orEmpty())
-
-        fun Locale.isO3LanguageOrEmpty(): String = runCatching { isO3Language }.getOrDefault(language)
     }
 }
+
+/**
+ * How well a voice's language [has] fits the one asked for: 3 the same, 2 the same language and
+ * country, 1 only the same language, 0 another one. By their ISO 3 codes: the framework asks with
+ * those ("por", "BRA"), while engines name their voices with the short ones ("pt", "BR").
+ */
+internal fun localeFit(has: Locale, want: Locale): Int = when {
+    has.iso3Language() != want.iso3Language() -> 0
+    has.iso3Country() != want.iso3Country() -> 1
+    has.variant != want.variant -> 2
+    else -> 3
+}
+
+// Both throw for a code they don't know: compared as it is then.
+private fun Locale.iso3Language(): String = runCatching { isO3Language }.getOrDefault(language)
+private fun Locale.iso3Country(): String = runCatching { isO3Country }.getOrDefault(country)
