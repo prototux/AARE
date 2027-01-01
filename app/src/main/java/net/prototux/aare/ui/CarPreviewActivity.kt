@@ -53,7 +53,7 @@ import net.prototux.aare.ui.car.CarScreen
  * The car screen on the phone itself, without a car: to try apps, check the layout, or use
  * the phone as a car display. Hosted apps get the phone's microphone.
  *
- * As a car it knows (a pick when there are several): laid out at that car's screen size in dp,
+ * As a car it knows (a pick, with the phone's own screen as the other choice): laid out at that car's screen size in dp,
  * with that car's layouts, then drawn smaller to fit the phone, so cards and text wrap as they do
  * in the car. Fits any window, so it works in a pop-up or split-screen window too.
  */
@@ -76,9 +76,10 @@ class CarPreviewActivity : ComponentActivity() {
         runtime.ui.preview = true
         runtime.microphone = { sink, stopped -> mic.open(sink, stopped) }
         val cars = DashLayoutStore.fromJson(settings.dashboardLayouts).knownHeadUnits()
-        // No car known: the phone's own size, as before. One: that car. Several: ask first, so
-        // nothing (a hosted map) starts at a size it then has to leave.
-        if (cars.size <= 1) begin(cars.singleOrNull())
+        // No car known: the phone's own size, as before. Else ask first (one car too: using the phone
+        // as a screen of its own is the other choice), so nothing (a hosted map) starts at a size it
+        // then has to leave.
+        if (cars.isEmpty()) begin(null)
         setContent {
             Box(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding(), contentAlignment = Alignment.Center) {
                 val target = car
