@@ -49,6 +49,9 @@ open class SessionLoopbackTest {
     /** The protocol minor version the simulated head unit announces (1.x). */
     protected open val headUnitMinor = 6
 
+    /** Whether the simulated head unit answers a request for its microphone, or only sends its sound. */
+    protected open val answerMic = true
+
     /** Whether the phone opens the sensor channel before the others (a vehicles.json quirk). */
     protected open val sensorChannelFirst = false
 
@@ -83,7 +86,7 @@ open class SessionLoopbackTest {
         val phoneSocket = server.accept()
         server.close()
 
-        hu = HeadUnitSimulator(SocketTransport(huSocket), maxUnacked = 2, omitZeroFields = omitZeroFields, protocolMinor = headUnitMinor)
+        hu = HeadUnitSimulator(SocketTransport(huSocket), maxUnacked = 2, omitZeroFields = omitZeroFields, protocolMinor = headUnitMinor, answerMic = answerMic)
         val id = SelfSignedCertificate.generate("phone")
         phone = AapSession(
             InterruptibleCloseTransport(SocketTransport(phoneSocket)),
@@ -640,6 +643,11 @@ class ZeroOmittingSessionLoopbackTest : SessionLoopbackTest() {
  */
 class ProtocolOneFiveSessionLoopbackTest : SessionLoopbackTest() {
     override val headUnitMinor = 5
+}
+
+/** The same sessions against a head unit that sends its microphone's sound without answering the request. */
+class UnansweredMicSessionLoopbackTest : SessionLoopbackTest() {
+    override val answerMic = false
 }
 
 /** The same sessions with the sensor channel opened before the others (the vehicles.json quirk). */

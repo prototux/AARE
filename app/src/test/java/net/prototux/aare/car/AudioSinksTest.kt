@@ -5,6 +5,7 @@ import aap_protobuf.service.media.shared.message.MediaCodecTypeOuterClass.MediaC
 import aap_protobuf.service.media.sink.MediaSinkServiceOuterClass.MediaSinkService
 import aap_protobuf.service.media.sink.message.AudioStreamTypeOuterClass.AudioStreamType
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,5 +44,14 @@ class AudioSinksTest {
     @Test fun sinkWithoutCodecIsPcm() {
         val music = sink(4, media)
         assertFalse(AudioSinks.skip(music, listOf(music, sink(3, media, pcm))))
+    }
+
+    /** #620: a car with only SYSTEM_AUDIO got no sound, and the log didn't say why. */
+    @Test fun aCarWithoutAMusicSinkIsSaidToStaySilent() {
+        assertNull(AudioSinks.silent(listOf(media, guidance)))
+        assertTrue(AudioSinks.silent(listOf(guidance))!!.contains("no music"))
+        val system = AudioSinks.silent(listOf(AudioStreamType.AUDIO_STREAM_SYSTEM_AUDIO))!!
+        assertTrue(system, system.contains("no sound at all") && system.contains("SYSTEM_AUDIO"))
+        assertTrue(AudioSinks.silent(emptyList())!!.contains("none"))
     }
 }

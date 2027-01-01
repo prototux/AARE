@@ -54,7 +54,7 @@ class Conversation(
     val canReply: Boolean get() = reply?.remoteInputs?.isNotEmpty() == true
 
     /** What is read aloud: the latest messages, each with its sender. */
-    fun spoken(): String = messages.takeLast(5).joinToString(". ") { if (it.sender.isNotEmpty() && it.sender != title) "${it.sender}: ${it.text}" else it.text }
+    fun spoken(): String = messages.takeLast(MAX_TOGETHER).joinToString(". ") { if (it.sender.isNotEmpty() && it.sender != title) "${it.sender}: ${it.text}" else it.text }
         .let { "$title. $it" }
 }
 
@@ -137,17 +137,21 @@ class CarNotificationListener : NotificationListenerService() {
         }
         val sink = sink ?: return
         val c = parse(sbn) ?: return
-        val last = c.messages.last()
+        val news = seen.news(sbn.key, c.messages, carSinceMs)
+        val last = news.lastOrNull() ?: return
         // Never one the user wrote either: an auto-reply would otherwise show as from the contact.
-        if (!seen.isNews(sbn.key, last) || last.fromUser) return
+        if (last.fromUser) return
+        // Several messages can come in one update: one banner and one reading for all of them.
+        val readAloud = { speak(spokenTogether(news)) }
         val actions = buildList<Pair<String, () -> Unit>> {
-            add(getString(R.string.msg_action_read_aloud) to { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
+            add(getString(R.string.msg_action_read_aloud) to readAloud)
             if (c.markRead != null) add(getString(R.string.msg_action_mark_read) to { markRead(sbn.key, c.markRead) })
         }
         val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
-        val title = if (last.sender.isNotEmpty() && last.sender != c.title) "${c.title} · ${last.sender}" else c.title.ifEmpty { app }
+        val several = news.any { it.sender != last.sender }
+        val title = if (!several && last.sender.isNotEmpty() && last.sender != c.title) "${c.title} · ${last.sender}" else c.title.ifEmpty { app }
         val group = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(sbn.notification)?.isGroupConversation == true
-        sink(Message(sbn.key, title, last.text, c.icon, actions, group, sbn.packageName) { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
+        sink(Message(sbn.key, title, shownTogether(news, several), c.icon, actions, group, sbn.packageName, readAloud))
     }
 
     /**
@@ -169,7 +173,7 @@ class CarNotificationListener : NotificationListenerService() {
      */
     private fun markShadeSeen() {
         runCatching { activeNotifications }.getOrNull().orEmpty().forEach { sbn ->
-            parse(sbn, withIcon = false)?.let { seen.isNews(sbn.key, it.messages.last()) }
+            parse(sbn, withIcon = false)?.let { seen.news(sbn.key, it.messages, carSinceMs) }
         }
     }
 
@@ -472,9 +476,13 @@ class CarNotificationListener : NotificationListenerService() {
         @Volatile var sink: ((Message) -> Unit)? = null
             set(value) {
                 field = value
+                if (value != null) carSinceMs = System.currentTimeMillis()
                 // Posted, so it runs before any notification that comes in from now on.
                 if (value != null) instance?.run { mainHandler.post { markShadeSeen() } }
             }
+
+        /** When the car connected: a message from before is no news, even in a notification that is. */
+        @Volatile private var carSinceMs = 0L
 
         /** Set by the car session: a conversation (by notification key) was read or went away; main thread. */
         @Volatile var removed: ((String) -> Unit)? = null

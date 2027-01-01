@@ -17,12 +17,21 @@ internal interface PlaybackSource {
     val state: StateFlow<SourceState>
 
     fun playPause()
+    /** Pauses, or stops a player that can't pause (see [stopsToPause]). */
     fun pause()
     fun next()
     fun previous()
     fun seekTo(positionMs: Long)
     fun skipTo(entry: QueueEntry)
 }
+
+/**
+ * Whether pausing a player means stopping it: it offers Stop but no Pause, as some live radio does,
+ * and would ignore a pause. Only while it's [playing]: a player that is paused already offers no
+ * Pause either, and a stop could close it. One that offers neither gets the pause, as some apps
+ * don't say what they can do.
+ */
+internal fun stopsToPause(playing: Boolean, canPause: Boolean, canStop: Boolean): Boolean = playing && !canPause && canStop
 
 /** Everything the now-playing view shows for one source. */
 internal data class SourceState(

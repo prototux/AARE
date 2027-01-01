@@ -32,10 +32,18 @@ class AudioFocusQuirksTest {
 
     /** Voice typing paused the music just before the car took the audio: it still waits for the car's gain. */
     @Test fun aLossDuringARecordingPauseStillWaitsForTheCar() {
-        assertTrue(CarSession.waitsForCarAfterLoss(transient = true, playing = false, pausedForRecording = true))
-        assertTrue(CarSession.waitsForCarAfterLoss(transient = true, playing = true, pausedForRecording = false))
-        assertFalse(CarSession.waitsForCarAfterLoss(transient = true, playing = false, pausedForRecording = false))
-        assertFalse(CarSession.waitsForCarAfterLoss(transient = false, playing = true, pausedForRecording = true))
+        fun waits(transient: Boolean, playing: Boolean, pausedForRecording: Boolean) =
+            CarSession.waitsForCarAfterLoss(transient, playing, pausedForRecording, alreadyWaiting = false)
+        assertTrue(waits(transient = true, playing = false, pausedForRecording = true))
+        assertTrue(waits(transient = true, playing = true, pausedForRecording = false))
+        assertFalse(waits(transient = true, playing = false, pausedForRecording = false))
+        assertFalse(waits(transient = false, playing = true, pausedForRecording = true))
+    }
+
+    /** A call during the car's own prompt: the music the first loss paused still waits for the car's gain. */
+    @Test fun aSecondLossKeepsWaitingUntilTheCarTakesTheAudioForGood() {
+        assertTrue(CarSession.waitsForCarAfterLoss(transient = true, playing = false, pausedForRecording = false, alreadyWaiting = true))
+        assertFalse(CarSession.waitsForCarAfterLoss(transient = false, playing = false, pausedForRecording = false, alreadyWaiting = true))
     }
 
     /** A car gain arriving while a mic is open (or waiting to resume) hands resume to the mic-close path. */

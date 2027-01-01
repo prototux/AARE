@@ -471,6 +471,7 @@ class CarSession(
                 ch.service.mediaSinkService.audioConfigsList.joinToString("|") { "${it.samplingRate}/${it.numberOfBits}/${it.numberOfChannels}" } +
                 if (isPrimary(ch)) "" else " (not used: a second channel of this kind)"
         })
+        AudioSinks.silent(audio.map { it.streamType })?.let(DiagLog::add)
         // Some head units hold back the streams until every channel they listed is open: say which
         // ones AARE leaves closed, so a car that shows nothing can be read from the connection log.
         val unopened = response.channelsList.filter { s -> channels.none { it.id == s.id } }
@@ -711,11 +712,13 @@ class CarSession(
                 // The car took the sound itself (its own prompt after the call...): it's left to the car.
                 afterCall.cancel()
                 val playing = media.playback.value?.playWanted == true
-                pausedByCar = waitsForCarAfterLoss(state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT, playing, pausedForRecording)
+                val transient = state == AudioFocusStateType.AUDIO_FOCUS_STATE_LOSS_TRANSIENT
+                pausedByCar = waitsForCarAfterLoss(transient, playing, pausedForRecording, alreadyWaiting = pausedByCar)
                 if (pausedByCar && pausedForRecording) DiagLog.add("audio focus: the car took the audio while a recording paused the music, waiting for it back")
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
                 // for one: it plays on once that ends (see modeChanged), if chosen.
-                pausedForCall = settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall()
+                pausedForCall = (transient && pausedForCall) ||
+                    (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall())
                 pausedForGuidance = false
                 media.pause()
             }
@@ -1820,8 +1823,10 @@ class CarSession(
         if (showsMessage(m.packageName, m.group, settings.groupMessages, settings.mutedMessageApps)) {
             val open = runtime.opener(m.packageName)
             runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
-            if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
-            if (settings.readMessagesAloud) m.readAloud()
+            if (announcesMessages(context.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter)) {
+                if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
+                if (settings.readMessagesAloud) m.readAloud()
+            }
         }
     }
 
@@ -2265,9 +2270,11 @@ class CarSession(
          * Whether the car's loss leaves the music waiting for the car's gain. Voice typing over
          * Bluetooth pauses the music a moment before the car takes the audio for the phone's mic:
          * it was playing all the same, and without the wait the car never hands the audio back.
+         * [alreadyWaiting]: the car had paused it before (a call during the car's own prompt) and
+         * hasn't handed the audio back since.
          */
-        fun waitsForCarAfterLoss(transient: Boolean, playing: Boolean, pausedForRecording: Boolean): Boolean =
-            transient && (playing || pausedForRecording)
+        fun waitsForCarAfterLoss(transient: Boolean, playing: Boolean, pausedForRecording: Boolean, alreadyWaiting: Boolean): Boolean =
+            transient && (playing || pausedForRecording || alreadyWaiting)
 
         /**
          * Whether a car focus gain should defer resuming music to the mic-close path instead of
@@ -2383,6 +2390,14 @@ internal fun autoReplies(packageName: String, muted: Set<String>) = packageName 
 
 /** Whether a message from [packageName] reaches the car screen: its app isn't [muted], and [groups] lets a [group]'s through. */
 internal fun showsMessage(packageName: String, group: Boolean, groups: Boolean, muted: Set<String>) = packageName !in muted && (!group || groups)
+
+/**
+ * Whether a message may pop up in the car and be read aloud, by the phone's Do Not Disturb
+ * ([filter], NotificationManager's): not in "Total silence" or "Alarms only", where the phone stays
+ * silent too. "Priority only" lets them through: it is what AARE's own Do Not Disturb sets.
+ */
+internal fun announcesMessages(filter: Int?): Boolean =
+    filter != android.app.NotificationManager.INTERRUPTION_FILTER_NONE && filter != android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS
 
 /** How long until video report [n] (0: the first) after the car gave its screen: soon at first, then one in 30 s. */
 internal fun videoReportDelayMs(n: Int): Long = longArrayOf(1_000, 2_000, 7_000, 10_000).getOrElse(n) { 30_000 }

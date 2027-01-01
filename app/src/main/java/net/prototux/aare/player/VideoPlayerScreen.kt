@@ -133,6 +133,8 @@ fun VideoPlayerScreen(
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var error by remember { mutableStateOf<String?>(null) }
+    /** Times play opened the video anew after an error ([PlayPress.REOPEN]). */
+    var reopened by remember(item.uri) { mutableIntStateOf(0) }
     var buffering by remember { mutableStateOf(true) }
     /** Bumped on every key or touch: shows the controls for a while. */
     var pokes by remember { mutableIntStateOf(0) }
@@ -184,7 +186,11 @@ fun VideoPlayerScreen(
         }
     }
     // What to play: the URI, or for Jellyfin what the server says (the file, or a re-encode).
-    LaunchedEffect(item.uri) {
+    LaunchedEffect(item.uri, reopened) {
+        // Opened anew after an error: the server lets go of the old stream first (an IPTV account may allow only one).
+        encodings.remove(player)?.let { stop -> withContext(Dispatchers.IO + NonCancellable) { runCatching(stop) } }
+        // ... and carries on from where it stopped.
+        val stoppedAt = if (player.currentMediaItem != null) player.currentPosition else VideosMemory.resumeAt(item.uri)
         var url = item.uri
         var hls = false
         var headers: Map<String, String>? = null
@@ -256,13 +262,13 @@ fun VideoPlayerScreen(
             val http = SameHostHttpDataSource.Factory(h, java.net.URL(account?.server ?: url), account?.allowLanHttp == true)
             player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(media.build()))
         } else player.setMediaItem(media.build())
-        val resume = if (item.live) 0L else VideosMemory.resumeAt(item.uri)
+        val resume = if (item.live) 0L else stoppedAt
         if (resume > 0) {
             player.seekTo(resume)
             DiagLog.add("car video: carrying on from ${formatTime(resume)}")
         }
         player.prepare()
-        player.playWhenReady = item.live || VideosMemory.wasPlaying(item.uri)
+        player.playWhenReady = item.live || reopened > 0 || VideosMemory.wasPlaying(item.uri)
     }
     // A server re-encode ends with the video.
     DisposableEffect(player) {
@@ -338,15 +344,24 @@ fun VideoPlayerScreen(
         settings.videoFit = fit.id
         pokes++
     }
+    fun press() = playPress(player.playWhenReady, ended = player.playbackState == Player.STATE_ENDED, heldBack = CarVideoPlayer.heldBack(player), failed = error != null)
     fun playPause() {
-        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-        // Held back by another app's sound (the keyboard's voice typing can keep it for a minute):
-        // play means play, so take the phone's audio focus back instead of toggling.
-        if (CarVideoPlayer.heldBack(player)) CarVideoPlayer.retakeFocus(player)
-        else {
-            // Live: play again means now, not where it was paused.
-            if (item.live && !player.playWhenReady) player.seekToDefaultPosition()
-            player.playWhenReady = !player.playWhenReady
+        when (press()) {
+            PlayPress.PAUSE -> player.playWhenReady = false
+            PlayPress.PLAY -> {
+                // Live: play again means now, not where it was paused.
+                if (item.live) player.seekToDefaultPosition()
+                player.playWhenReady = true
+            }
+            PlayPress.REPLAY -> {
+                if (item.live) player.seekToDefaultPosition() else player.seekTo(0)
+                if (CarVideoPlayer.heldBack(player)) CarVideoPlayer.retakeFocus(player) else player.playWhenReady = true
+            }
+            PlayPress.RETAKE -> CarVideoPlayer.retakeFocus(player)
+            PlayPress.REOPEN -> {
+                error = null
+                reopened++
+            }
         }
         pokes++
     }
@@ -370,7 +385,7 @@ fun VideoPlayerScreen(
                 }
                 when (code) {
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) playPause()
-                    KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && (!player.playWhenReady || CarVideoPlayer.heldBack(player))) playPause()
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && press() != PlayPress.PAUSE) playPause()
                     KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (!down && player.playWhenReady) { player.playWhenReady = false; pokes++ }
                     KeyEvent.KEYCODE_MEDIA_REWIND -> if (down) seek(-SEEK_MS)
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> if (down) seek(SEEK_MS)
@@ -521,6 +536,31 @@ private fun SeekBar(position: Long, duration: Long, onSeekTo: (Long) -> Unit, on
         drawLine(fill, Offset(inset, y), Offset(inset + w * fraction, y), strokeWidth = stroke, cap = StrokeCap.Round)
         if (highlight) drawCircle(Color.White, radius = 10.dp.toPx(), center = Offset(inset + w * fraction, y))
     }
+}
+
+/** What a press of play/pause does. */
+internal enum class PlayPress {
+    PAUSE, PLAY,
+    /** Play again from the start. */
+    REPLAY,
+    /** Play on, taking the phone's sound back from the app that has it. */
+    RETAKE,
+    /** Open it anew after an error, and play on from where it stopped. */
+    REOPEN,
+}
+
+/**
+ * What a press of play/pause does now. The player's own "play when ready" ([playWhenReady]) isn't
+ * enough: it stays on when a video [ended], and while another app's sound holds it back ([heldBack]:
+ * the keyboard's voice typing can for a minute), and after an error ([failed]). Play means play then,
+ * not pause.
+ */
+internal fun playPress(playWhenReady: Boolean, ended: Boolean, heldBack: Boolean, failed: Boolean): PlayPress = when {
+    failed -> PlayPress.REOPEN
+    ended -> PlayPress.REPLAY
+    heldBack -> PlayPress.RETAKE
+    playWhenReady -> PlayPress.PAUSE
+    else -> PlayPress.PLAY
 }
 
 private const val SEEK_MS = 10_000L

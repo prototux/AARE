@@ -376,11 +376,18 @@ internal class MediaConnection(
     // ------------------------------------------------------------- transport (PlaybackSource)
 
     override fun playPause() {
-        browser?.let { Util.handlePlayPauseButtonAction(it) } ?: connect()
+        val b = browser ?: return connect()
+        if (Util.shouldShowPlayButton(b)) Util.handlePlayButtonAction(b) else pause()
     }
 
     override fun pause() {
-        browser?.pause()
+        val b = browser ?: return
+        val stop = stopsToPause(
+            playing = !Util.shouldShowPlayButton(b),
+            canPause = b.isCommandAvailable(Player.COMMAND_PLAY_PAUSE),
+            canStop = b.isCommandAvailable(Player.COMMAND_STOP),
+        )
+        if (stop) b.stop() else b.pause()
     }
 
     override fun next() {
