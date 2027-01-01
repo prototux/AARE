@@ -44,6 +44,14 @@ class VideoFloatingTest {
     }
 
     @Test
+    fun whileDrivingItIsSmallAndNeverGrows() {
+        fun width(size: Int, expanded: Boolean, driving: Boolean) =
+            floatingTargetWidthDp(maxWidthDp = 1200f, maxHeightDp = 700f, ratio = 16f / 9f, sizeIndex = size, expanded = expanded, driving = driving)
+        for (size in SIZE_SHARES.indices) for (expanded in listOf(false, true))
+            assertEquals(width(0, expanded = false, driving = false), width(size, expanded, driving = true), 1e-3f)
+    }
+
+    @Test
     fun knobStepsThroughCornersAndDockStop() {
         // Without docking: 4 corners wrap clockwise and counter-clockwise.
         assertEquals(FloatingMoveStop(3, false), nextFloatingStop(corner = 2, docking = false, canDock = false, delta = 1))

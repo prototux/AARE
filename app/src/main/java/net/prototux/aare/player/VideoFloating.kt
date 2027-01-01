@@ -138,9 +138,14 @@ internal fun floatingRestWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: F
     return (maxWidthDp * share).coerceIn(minOf(MIN_WIDTH_DP, maxRestW), maxRestW)
 }
 
-/** Target width (dp): doubles when [expanded], capped to fit the usable area without overflowing either axis. */
-internal fun floatingTargetWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: Float, sizeIndex: Int, expanded: Boolean): Float {
+/**
+ * Target width (dp): doubles when [expanded], capped to fit the usable area without overflowing either
+ * axis. While [driving] the small size, whichever was picked, and it never grows: there's no picture
+ * then, and what it covers may be the map.
+ */
+internal fun floatingTargetWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio: Float, sizeIndex: Int, expanded: Boolean, driving: Boolean = false): Float {
     val r = ratio.coerceIn(1f, 2.4f)
+    if (driving) return floatingRestWidthDp(maxWidthDp, maxHeightDp, r, sizeIndex = 0)
     val restW = floatingRestWidthDp(maxWidthDp, maxHeightDp, r, sizeIndex)
     return if (expanded) minOf(restW * 2f, maxWidthDp * 0.75f, maxHeightDp * r).coerceAtLeast(0f) else restW
 }
@@ -153,7 +158,8 @@ internal fun floatingTargetWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio:
  *
  * A tap brings up its buttons for a few seconds and doubles its size (as does the knob moving into
  * it); it shrinks back when they go. A tap on the picture while it's big opens the full player
- * ([onExpand]). While driving the picture is hidden, as on the full player, and the sound carries on.
+ * ([onExpand]). While driving the picture is hidden, as on the full player, and the sound carries on:
+ * it's small then, with only pause and close, always there, and moves by touch alone.
  *
  * [insetStart], [insetEnd], [insetBottom]: room kept for the rail.
  */
@@ -196,6 +202,7 @@ internal fun VideoFloating(
         docking = next.docking
         if (!docking) VideoFloatingPlace.corner = next.corner
     }
+    LaunchedEffect(driving) { if (driving) { moving = false; docking = false } }
     fun resize(d: Int) { VideoFloatingPlace.size = (VideoFloatingPlace.size + d).coerceIn(0, SIZE_SHARES.size - 1) }
     androidx.activity.compose.BackHandler(enabled = moving) {
         moving = false
@@ -232,8 +239,8 @@ internal fun VideoFloating(
 
     BoxWithConstraints(modifier.fillMaxSize().padding(start = insetStart + MARGIN, end = insetEnd + MARGIN, top = MARGIN, bottom = insetBottom + MARGIN)) {
         val density = LocalDensity.current
-        val ratio = session.ratio.coerceIn(1f, 2.4f)
-        val target = floatingTargetWidthDp(maxWidth.value, maxHeight.value, ratio, VideoFloatingPlace.size, expanded = big && !moving).dp
+        val ratio = if (driving) 16f / 9f else session.ratio.coerceIn(1f, 2.4f)
+        val target = floatingTargetWidthDp(maxWidth.value, maxHeight.value, ratio, VideoFloatingPlace.size, expanded = big && !moving, driving = driving).dp
         val w by animateDpAsState(target, spring(dampingRatio = 0.8f, stiffness = 400f), label = "floatSize")
         val h = w / ratio
         // Never below 0: the size spring overshoots a little, and a drag's range must not be empty.
@@ -299,8 +306,12 @@ internal fun VideoFloating(
                     )
                 },
         ) {
-            if (driving || session.error != null) {
-                NoPicture(item, driving)
+            if (driving) {
+                TwoButtons(item.title, w, h) { session.playPause() }
+                return@Box
+            }
+            if (session.error != null) {
+                NoPicture(item, driving = false)
             } else if (session.mode == VideoSession.Mode.FLOATING) {
                 // Over a map's surface wherever the window floats, see VideoFrame.
                 SessionPicture(VideoFit.FIT, 0, Modifier.fillMaxSize(), overlay = true)
@@ -341,6 +352,22 @@ internal fun VideoFloating(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Pause and close side by side at full touch size, under the [title] where there's room for it. */
+@Composable
+private fun TwoButtons(title: String?, width: Dp, height: Dp, onPlay: () -> Unit) {
+    val session = VideoSession
+    val size = minOf(LocalCarDimens.current.touchTarget, (width - 24.dp) / 2, height - 12.dp).coerceAtLeast(44.dp)
+    Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (title != null && height >= size + 44.dp) Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FloatingButton(if (session.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                stringResource(if (session.playing) R.string.video_pause else R.string.video_play), size = size, filled = true, onClick = onPlay)
+            FloatingButton(Icons.Rounded.Close, stringResource(R.string.video_floating_close), size = size) { session.close() }
         }
     }
 }
