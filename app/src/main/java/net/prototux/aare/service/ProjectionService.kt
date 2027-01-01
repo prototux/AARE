@@ -304,6 +304,7 @@ class ProjectionService : Service() {
         lastWirelessAddress = address
         log("wireless: connecting to $address")
         _state.update { it.copy(status = getString(R.string.notif_status_connecting_wirelessly)) }
+        val awake = connectingWakeLock()
         wirelessJob = scope.launch {
             // Right after the Bluetooth link comes up some cars accept the connection but don't
             // start Android Auto yet (the Mach-E hangs up after a few silent seconds, #74); a
@@ -311,6 +312,7 @@ class ProjectionService : Service() {
             var retries = 0
             var restartRedials = 0
             while (true) {
+                awake.acquire(CONNECTING_AWAKE_MS)
                 try {
                     val transport = connector.connect(device)
                     startSession(transport, LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
@@ -352,7 +354,7 @@ class ProjectionService : Service() {
                     }
                 }
             }
-        }
+        }.releasing(awake)
     }
 
     /** The frequencies of the Wi-Fi bands this phone supports, for the bootstrap's (logged only) channel check. */
@@ -430,8 +432,10 @@ class ProjectionService : Service() {
      */
     private fun reconnectWireless(address: String) {
         reconnectJob?.cancel()
+        val awake = connectingWakeLock()
         reconnectJob = scope.launch {
             while (true) {
+                awake.acquire(CONNECTING_AWAKE_MS)
                 // Checked before each announce and wait too: wireless turned off during an attempt
                 // ends the series now, so the idle stop can run, instead of after one more wait.
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
@@ -455,7 +459,7 @@ class ProjectionService : Service() {
                 if (session != null) return@launch
             }
             endReconnecting("no link after ${WirelessReconnect.ATTEMPTS} attempts")
-        }
+        }.releasing(awake)
     }
 
     /** Whether the car at [address] has a Bluetooth link now ([WirelessConnector.isConnected]). */
@@ -761,7 +765,6 @@ class ProjectionService : Service() {
         override fun onEnded(session: CarSession, reason: String, certificateRefusal: CertificateRefusal?, pinRefusal: PinRefusal?) {
             if (destroyed || this@ProjectionService.session !== session) return
             this@ProjectionService.session = null
-            releaseWakeLock()
             if (lanSession && pinRefusal != null && tcpServerLan) {
                 // Refused at the handshake, before any car screen: keep listening so it can reconnect after Trust.
                 lanVersionDrops = 0
@@ -829,6 +832,8 @@ class ProjectionService : Service() {
                 if (dropped && reconnectsUsed == 0) reconnectDroppedAt = SystemClock.elapsedRealtime()
                 if (reconnectWanted(address, dropped)) reconnectWireless(address) else if (reconnectJob?.isActive != true) endReconnecting(null)
             }
+            // Not before a reconnect series holds its own: the phone could fall asleep in between.
+            releaseWakeLock()
             // A USB link that dropped while still plugged in usually comes back: retry a few times.
             // Not a refused certificate: it would be refused again until the user trusts it.
             // The budget counts drops in a row, not per plug-in: a head unit that drops each link at once is not retried forever.
@@ -1082,6 +1087,20 @@ class ProjectionService : Service() {
         wakeLock?.takeIf { it.isHeld }?.release()
     }
 
+    /**
+     * Keeps the phone awake while a wireless link is made or made again: unplugged and with the
+     * screen off it may otherwise sleep through the wait before a try, or through the handshake (a
+     * foreground service alone doesn't keep it awake). One per job ([releasing]), taken anew for
+     * each try and never longer than [CONNECTING_AWAKE_MS].
+     */
+    private fun connectingWakeLock(): PowerManager.WakeLock = getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aare:connecting").apply { setReferenceCounted(false) }
+
+    /** Releases [lock] when this job is over, however it ends. */
+    private fun Job.releasing(lock: PowerManager.WakeLock): Job = apply {
+        invokeOnCompletion { if (lock.isHeld) lock.release() }
+    }
+
     /** Nothing to keep the service for ([ServiceIdle.keepAlive]). */
     private fun idle() = !ServiceIdle.keepAlive(idleSnapshot())
 
@@ -1145,6 +1164,8 @@ class ProjectionService : Service() {
         internal const val WIRELESS_RETRIES = 2
         /** The same for a `changingWifi` screen that stays connected over Bluetooth: about three minutes in all. */
         internal const val WIRELESS_RETRIES_WHILE_CONNECTED = 9
+        /** How long one wireless try, with the wait before or after it, may keep the phone awake: longer than the slowest one. */
+        internal const val CONNECTING_AWAKE_MS = 5 * 60_000L
         /** LAN sessions kept listening after dropping before the version exchange, before giving up on it. */
         private const val LAN_VERSION_DROP_RETRIES = 2
         const val ACTION_USB = "net.prototux.aare.USB"

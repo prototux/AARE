@@ -627,6 +627,10 @@ the phone's Stop all say goodbye first, so they are never reconnected.
   doesn't count: some adapters hang up their Bluetooth link right after the bootstrap.
 - A reconnected session that drops again within a minute continues the same budget, so a link
   that keeps failing is not reconnected forever.
+- **The phone is kept awake** (a partial wake lock) while a wireless link is made or made again, the
+  waits between the tries included: with the screen off and no charger it could sleep through them, and
+  the reconnect came late or never. The lock ends with the series, is taken anew for each try and runs
+  out by itself after 5 minutes (`CONNECTING_AWAKE_MS`). Waiting between drives still holds none.
 
 ## One-tap wireless: companion device association
 
