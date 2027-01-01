@@ -1,0 +1,260 @@
+package net.prototux.aare.carplay.session
+
+import java.security.SecureRandom
+import net.prototux.aare.carplay.crypto.Signatures
+import net.prototux.aare.carplay.input.InputDevice
+import net.prototux.aare.carplay.input.InputEvent
+import net.prototux.aare.carplay.pairing.PairedCar
+import net.prototux.aare.carplay.pairing.PairingCar
+import net.prototux.aare.carplay.pairing.PhoneIdentity
+import net.prototux.aare.carplay.sound.SoundUse
+import net.prototux.aare.carplay.video.VideoMessages
+import net.prototux.aare.link.LinkStage
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CarPlaySessionTest {
+    private val identity = PhoneIdentity("5B4A7E6C-0000-4000-8000-000000000001", Signatures.newSecret(SecureRandom()))
+
+    /** A phone and a car with two cables between them, and a clock that only moves when told. */
+    private inner class Drive(
+        val car: SessionCar = SessionCar(), known: PairedCar? = null, expectedKey: ByteArray? = null, habits: SessionHabits = SessionHabits(),
+    ) : SessionListener {
+        val heard = ArrayList<String>()
+        var paired: PairedCar? = null
+        var end: SessionEnd? = null
+        var now = 0L
+        val session = CarPlaySession(PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), identity, known, expectedKey, listOf("viewAreas"), 4000, habits,
+            this, car::hearsControl, car::hearsEvents)
+
+        init { session.open(now); talk() }
+
+        /** Until both have nothing more to say. */
+        fun talk() {
+            while (true) {
+                val control = car.control.removeFirstOrNull()
+                // In two pieces, as a network may.
+                if (control != null) { val half = control.size / 2; session.control(control, 0, half, now); session.control(control, half, control.size - half, now); continue }
+                val event = car.events.removeFirstOrNull() ?: break
+                session.events(event, 0, event.size, now)
+            }
+        }
+
+        fun pass(ms: Long) { val until = now + ms; while (now < until) { now = minOf(until, maxOf(now + 1, session.tick(now))); session.tick(now); talk() } }
+
+        fun says(type: String, params: Map<String, Any> = emptyMap(), beside: Map<String, Any> = emptyMap()) { car.asks(type, params, beside); talk() }
+        fun modes(transfer: Int, resource: Int = 1) = says("changeModes", mapOf("resources" to listOf(mapOf("resourceID" to resource, "transferType" to transfer, "borrowID" to "x"))))
+        fun heardSince(what: () -> Unit): List<String> { val before = heard.size; what(); return heard.drop(before) }
+
+        override fun onPaired(car: PairedCar) { paired = car; heard += "paired" }
+        override fun onSession(eventPort: Int, keepAlivePort: Int?) { heard += "session $eventPort $keepAlivePort"; session.eventsOpen(now) }
+        override fun onCar(car: CarInfo, controls: List<InputDevice>) { heard += "car ${car.screen!!.width} ${controls.size}" }
+        override fun onScreen(display: CarDisplay, port: Int, messages: VideoMessages) { heard += "screen $port"; session.screenOpen(now) }
+        override fun onRunning() { heard += "running" }
+        override fun onScreenOwner(phone: Boolean) { heard += if (phone) "screen: phone" else "screen: car" }
+        override fun onSoundOwner(phone: Boolean) { heard += if (phone) "sound: phone" else "sound: car" }
+        override fun onKeyFrameNeeded(cluster: Boolean) { heard += if (cluster) "key frame, cluster" else "key frame" }
+        override fun onSound(stream: SoundStream) { heard += "sound ${stream.use} ${stream.format.sampleRate} ${stream.ports.data}" }
+        override fun onNoSound(use: SoundUse, why: String) { heard += "no sound $use" }
+        override fun onInput(event: InputEvent) { heard += "input ${event.javaClass.simpleName}" }
+        override fun onVoiceButton() { heard += "voice" }
+        override fun onShowPhone(address: String?) { heard += "show $address" }
+        override fun onNight(on: Boolean) { heard += "night $on" }
+        override fun onLimited(on: Boolean) { heard += "limited $on" }
+        override fun onAccessory(bytes: ByteArray) { heard += "accessory ${bytes.size}" }
+        override fun onEnded(end: SessionEnd) { assertNull(this.end); this.end = end; heard += "ended" }
+        override fun onNote(line: String) {}
+    }
+
+    private val opening = listOf("SETUP /setup", "GET /info", "modesChanged", "SETUP /", "RECORD /")
+
+    // ------------------------------------------------------------------ to the first picture
+
+    @Test
+    fun aNewCar() {
+        val drive = Drive()
+        assertEquals(List(3) { "POST /pair-setup" } + List(2) { "POST /pair-verify" } + opening + "events: hidSetInputMode", drive.car.asked)
+        assertEquals(listOf("paired", "session 5001 5002", "car 1280 1", "screen 7110", "running"), drive.heard)
+        assertEquals(LinkStage.RUNNING, drive.session.stage)
+        assertArrayEquals(drive.car.pairing.publicKey, drive.paired!!.publicKey)
+        assertEquals("main", drive.car.bodies["SETUP /"]!!.dicts("streams").single().string("uuid"))
+    }
+
+    @Test
+    fun theSameCarAgain() {
+        val pairing = Drive().run { car.pairing }
+        val again = Drive(SessionCar(pairing), PairedCar(pairing.id, pairing.publicKey), expectedKey = pairing.publicKey)
+        assertEquals(List(2) { "POST /pair-verify" } + opening + "events: hidSetInputMode", again.car.asked)
+        assertNull(again.paired)
+    }
+
+    @Test
+    fun aCarThatForgotThePhone() {
+        val pairing = Drive().run { car.pairing }
+        pairing.phones.clear()
+        val again = Drive(SessionCar(pairing), PairedCar(pairing.id, pairing.publicKey))
+        assertEquals(LinkStage.RUNNING, again.session.stage); assertEquals("paired", again.heard.first())
+    }
+
+    @Test
+    fun anotherCarThanOnBluetooth() {
+        val drive = Drive(expectedKey = ByteArray(32))
+        assertEquals("another car answered than the one on Bluetooth", drive.end!!.why)
+        assertNull("nothing of it is kept", drive.paired)
+        // Known, but by another key than Bluetooth says: paired anew, not recognized.
+        val pairing = Drive().run { car.pairing }
+        assertEquals("POST /pair-setup", Drive(SessionCar(pairing), PairedCar("old", ByteArray(32)), pairing.publicKey).car.asked.first())
+    }
+
+    @Test
+    fun aCarThatKnowsItsScreenLater() {
+        val drive = Drive(SessionCar().apply { shy = 3 })
+        assertEquals(LinkStage.INTRODUCING, drive.session.stage)
+        drive.pass(1500)
+        assertEquals(LinkStage.RUNNING, drive.session.stage); assertEquals(4, drive.car.asked.count { it == "GET /info" })
+
+        val never = Drive(SessionCar().apply { shy = 99 })
+        never.pass(5000)
+        assertEquals("the car named no screen", never.end!!.why)
+    }
+
+    @Test
+    fun whatTheCarRefuses() {
+        assertEquals(5, Drive(SessionCar().apply { refuses["POST /pair-setup"] = 403 }).end!!.waitSeconds)
+        for (what in opening - "modesChanged" - "GET /info") assertTrue(what, Drive(SessionCar().apply { refuses[what] = 400 }).end!!.why.contains("400"))
+    }
+
+    @Test
+    fun aSilentCar() {
+        for (what in listOf("POST /pair-setup", "SETUP /setup", "modesChanged", "POST /feedback")) {
+            val drive = Drive(SessionCar().apply { ignores += what })
+            drive.pass(35_000)
+            assertEquals("the car didn't answer ${if (what == "modesChanged") "POST /command" else what}", drive.end!!.why)
+        }
+        // Among its own requests it doesn't have to.
+        val drive = Drive(SessionCar().apply { ignores += "events" })
+        drive.pass(35_000)
+        assertNull(drive.end)
+    }
+
+    @Test
+    fun aCarThatWantsToBeginOnce() {
+        val drive = Drive(habits = SessionHabits(beginsOnce = true, controlsAreOn = true))
+        assertEquals(listOf("SETUP /", "SETUP /", "RECORD /"), drive.car.asked.takeLast(3))
+        assertEquals(listOf("screen 7110", "sound MUSIC 48000 7100", "running"), drive.heard.takeLast(3))
+        // Without sound it begins all the same.
+        assertEquals(listOf("no sound MUSIC", "running"), Drive(SessionCar().apply { info = info - "audioFormats" }, habits = SessionHabits(beginsOnce = true)).heard.takeLast(2))
+    }
+
+    // ------------------------------------------------------------------ during the drive
+
+    @Test
+    fun theCarHearsFromThePhoneEverySecond() {
+        val drive = Drive()
+        drive.pass(10_000)
+        assertEquals(10, drive.car.asked.count { it == "POST /feedback" })
+    }
+
+    @Test
+    fun theReversingCamera() {
+        val drive = Drive()
+        assertEquals(listOf("screen: car"), drive.heardSince { drive.modes(3) })
+        // The answer says how it is now, and not only that it was heard.
+        val told = PropertyList.decode(drive.car.answers.last().body)!!
+        assertEquals(0, told.int("status")); assertEquals(2, told.dict("params")!!.dicts("resources").first().int("entity"))
+        assertEquals(listOf("screen: phone", "key frame"), drive.heardSince { drive.modes(4) })
+        assertEquals(listOf("key frame"), drive.heardSince { drive.pass(1500) })
+    }
+
+    @Test
+    fun theCameraAgainBeforeTheSecondKeyFrame() {
+        val drive = Drive()
+        drive.modes(3); drive.modes(4)
+        assertEquals(listOf("screen: car"), drive.heardSince { drive.modes(3); drive.pass(1500) })
+    }
+
+    @Test
+    fun aTouchGivesTheScreenBack() {
+        val drive = Drive()
+        fun touch(down: Int) = drive.says("hidSendReport", beside = mapOf("uuid" to 1, "hidReport" to byteArrayOf(down.toByte(), 10, 0, 10, 0)))
+        drive.modes(1)
+        // One that was on its way.
+        assertEquals(listOf("input Touch", "input Touch"), drive.heardSince { touch(1); touch(0) })
+        drive.pass(2000)
+        assertEquals(listOf("screen: phone", "key frame", "input Touch"), drive.heardSince { touch(1) })
+        assertEquals("modesChanged", drive.car.asked.last())
+        assertEquals(1, drive.car.bodies["modesChanged"]!!.dict("params")!!.dicts("resources").first().int("entity"))
+    }
+
+    @Test
+    fun theRadioAndBack() {
+        val drive = Drive()
+        assertEquals(listOf("sound: car"), drive.heardSince { drive.modes(1, resource = 2) })
+        assertEquals(listOf("sound: phone"), drive.heardSince { drive.session.takeSound(drive.now); drive.talk() })
+        drive.modes(1)
+        assertEquals(listOf("screen: phone", "key frame", "show maps:"), drive.heardSince { drive.says("requestUI", mapOf("url" to "maps:")) })
+        drive.session.showCar(drive.now); drive.talk()
+        assertEquals("requestUI", drive.car.asked.last())
+    }
+
+    @Test
+    fun whatElseTheCarAsks() {
+        val drive = Drive()
+        val before = drive.car.answers.size
+        assertEquals(listOf("key frame", "key frame, cluster", "night true", "limited true", "voice", "accessory 3"), drive.heardSince {
+            drive.says("forceKeyFrame"); drive.says("forceKeyFrame", mapOf("uuid" to "small"))
+            drive.says("setNightMode", mapOf("nightMode" to true)); drive.says("setLimitedUI", mapOf("limitedUI" to true))
+            for (action in 1..3) drive.says("requestSiri", mapOf("siriAction" to action))
+            drive.says("iAPSendMessage", mapOf("data" to ByteArray(3))); drive.says("somethingNew")
+        })
+        assertEquals("all were answered", 9, drive.car.answers.size - before)
+    }
+
+    @Test
+    fun soundStreams() {
+        val drive = Drive()
+        assertEquals(listOf("sound MUSIC 48000 7100"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
+        assertEquals(listOf("SETUP /", "RECORD /"), drive.car.asked.takeLast(2))
+        assertEquals(listOf("no sound PROMPT"), drive.heardSince { drive.session.openSound(SoundUse.PROMPT, drive.now); drive.talk() })
+        drive.session.closeSound(SoundUse.MUSIC, drive.now); drive.talk()
+        assertEquals("TEARDOWN /", drive.car.asked.last())
+        drive.car.refuses["SETUP /"] = 400
+        assertEquals(listOf("no sound MUSIC"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
+        assertNull(drive.end)
+    }
+
+    // ------------------------------------------------------------------ the end
+
+    @Test
+    fun thePhoneEndsIt() {
+        val drive = Drive()
+        drive.session.close(drive.now); drive.talk()
+        assertEquals(listOf("modesChanged", "TEARDOWN /"), drive.car.asked.takeLast(2)); assertFalse(drive.end!!.carSaidGoodbye)
+        assertEquals(listOf(2, 2), drive.car.bodies["modesChanged"]!!.dict("params")!!.dicts("resources").map { it.int("entity") })
+
+        val silent = Drive(SessionCar())
+        silent.car.ignores += "modesChanged"
+        silent.session.close(silent.now); silent.pass(1000)
+        assertEquals("closed", silent.end!!.why)
+    }
+
+    @Test
+    fun theCarEndsIt() {
+        val drive = Drive()
+        drive.car.request("TEARDOWN /"); drive.talk()
+        assertTrue(drive.end!!.carSaidGoodbye); assertEquals(200, drive.car.answers.last().status)
+        assertEquals(Long.MAX_VALUE, drive.session.tick(drive.now))
+    }
+
+    @Test
+    fun aBrokenConnection() {
+        val drive = Drive()
+        drive.session.control(ByteArray(40), 0, 40, drive.now)
+        assertEquals(LinkStage.ENDED, drive.session.stage)
+        drive.session.lost("twice"); drive.session.openSound(SoundUse.MUSIC, drive.now); drive.session.close(drive.now)
+    }
+}

@@ -2780,3 +2780,15 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 - Packets are made here but not timed: what leaves in a burst stays in the car as a delay until the stream ends, so the sender
   has to keep to real time.
 - Music gets at least 250 ms on its way, more than most cars say, because Wi-Fi stalls now and then.
+
+### The session
+
+- **`session/CarPlaySession.kt` knows the order of things, and no sockets**: it's told what arrives and what time it is, and says
+  what to open. So a whole drive runs in a test, against a made-up car (`SessionCar`), without waiting for real seconds.
+- A car that no longer knows the phone is paired again on the same connection. One that shows another key than it named over
+  Bluetooth is turned down, and nothing of it is kept.
+- After the screen came back from the car, a whole picture goes out at once and again a second later: staying black after the
+  reversing camera is what goes wrong most.
+- A touch more than a second after the car took the screen means the phone has it again: some cars give it back without a word.
+- An unanswered question ends the session, except on the connection where the car does the asking: not every car answers there.
+- What one kind of car wants differently is a `SessionHabits` value, and the defaults fit most.

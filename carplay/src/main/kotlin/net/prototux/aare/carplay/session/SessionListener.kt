@@ -1,0 +1,63 @@
+package net.prototux.aare.carplay.session
+
+import net.prototux.aare.carplay.input.InputDevice
+import net.prototux.aare.carplay.input.InputEvent
+import net.prototux.aare.carplay.pairing.PairedCar
+import net.prototux.aare.carplay.sound.SoundPackets
+import net.prototux.aare.carplay.sound.SoundUse
+import net.prototux.aare.carplay.video.VideoMessages
+import net.prototux.aare.link.SoundFormat
+
+/** What one kind of car turned out to want. The defaults fit most. */
+data class SessionHabits(
+    /** It ends the session when it's told twice to begin: the sound is opened first, then it's told once. */
+    val beginsOnce: Boolean = false,
+    /** Its controls work without being asked to, and it leaves when it is. */
+    val controlsAreOn: Boolean = false,
+)
+
+/** A sound stream the car opened. */
+internal class SoundStream(val use: SoundUse, val format: SoundFormat, val ports: SessionSetup.SoundPorts, val packets: SoundPackets)
+
+internal class SessionEnd(
+    val why: String,
+    val carSaidGoodbye: Boolean = false,
+    /** Trying again sooner would only make it worse. */
+    val waitSeconds: Int = 0,
+)
+
+/** What happens in a [CarPlaySession]. It mustn't be held up. */
+internal interface SessionListener {
+    /** The car is a new one, or had forgotten the phone: keep it in place of what was known. */
+    fun onPaired(car: PairedCar)
+    /** Connect to the car's [eventPort], then call [CarPlaySession.eventsOpen]. To [keepAlivePort] a few bytes must go every 5 s (UDP). */
+    fun onSession(eventPort: Int, keepAlivePort: Int?)
+    fun onCar(car: CarInfo, controls: List<InputDevice>)
+    /** Connect to [port] for the picture, then call [CarPlaySession.screenOpen]. Nothing is drawn before [onRunning]. */
+    fun onScreen(display: CarDisplay, port: Int, messages: VideoMessages)
+    fun onRunning()
+
+    /** The phone's picture is shown, or the car's own screen. Keep the connection for it alive either way. */
+    fun onScreenOwner(phone: Boolean)
+    /** Main sound: when it's the car's, music has to pause. */
+    fun onSoundOwner(phone: Boolean)
+    /** The next picture must be a whole one, with its configuration ahead. */
+    fun onKeyFrameNeeded(cluster: Boolean)
+    /** [CarPlaySession.openSound] worked. */
+    fun onSound(stream: SoundStream)
+    /** ...or not: the car has no format for it, or refused. */
+    fun onNoSound(use: SoundUse, why: String)
+
+    fun onInput(event: InputEvent)
+    fun onVoiceButton()
+    /** The driver chose the phone on the car's own screen, perhaps an app: "maps:". */
+    fun onShowPhone(address: String?)
+    fun onNight(on: Boolean)
+    fun onLimited(on: Boolean)
+    /** For the accessory link, which goes on in here. */
+    fun onAccessory(bytes: ByteArray)
+
+    /** Once, and nothing after it. */
+    fun onEnded(end: SessionEnd)
+    fun onNote(line: String)
+}
