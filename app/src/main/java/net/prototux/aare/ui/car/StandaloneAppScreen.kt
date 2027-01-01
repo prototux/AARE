@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import android.content.Context
 import android.graphics.SurfaceTexture
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +47,7 @@ import net.prototux.aare.launch.LaunchSession
 import net.prototux.aare.launch.Picture
 import net.prototux.aare.media.Placeholder
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.channels.Channel
 
 /**
  * Hosts an ordinary phone app on the car screen (NewPipe, an emulator, a browser app…). A
@@ -180,6 +183,20 @@ private fun failureText(failure: LaunchFailure?) = when (failure) {
 }
 
 /**
+ * Shows an app's picture, and has a new one drawn in the UI's next own frame. By itself the view would draw the
+ * car's screen again on whatever beat of the phone's the picture comes, often the one right after the UI's: a video
+ * and the map together did that 10 times a second, and of two frames so close the encoder drops one.
+ */
+private class AppPictureView(context: Context) : TextureView(context) {
+    /** Null while the view is being made, when it already asks to be drawn. */
+    var onChange: (() -> Unit)? = null
+
+    override fun invalidate() { onChange?.invoke() ?: super.invalidate() }
+
+    fun redraw() = super.invalidate()
+}
+
+/**
  * A launched app's picture and touches: a [TextureView] whose surface [start] hands to the helper
  * (once [session] connected it, on its worker), and the car's touches forwarded to the app's
  * display. [model] decides each step and [session] makes it; [onStarted] gets whether it started,
@@ -215,9 +232,12 @@ internal fun LaunchedAppSurface(
     val latestDpi by rememberUpdatedState(dpi)
     val latestResumeAfterDrive by rememberUpdatedState(resumeAfterDrive)
     val latestAudioOnly by rememberUpdatedState(audioOnly)
+    val changed = remember { Channel<AppPictureView>(Channel.CONFLATED) }
+    LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw() } }
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
-            TextureView(ctx).apply {
+            AppPictureView(ctx).apply {
+                onChange = { changed.trySend(this) }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
