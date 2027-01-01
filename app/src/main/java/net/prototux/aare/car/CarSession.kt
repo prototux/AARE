@@ -179,7 +179,7 @@ class CarSession(
     private var callToCar: CallToCar? = null
     /** The Bluetooth address the car announced on its Bluetooth channel, to tell its hands-free device from another. */
     @Volatile private var carBtAddress: String? = null
-    /** Keeps the phone's Bluetooth on while connected, as Android Auto does (main thread). */
+    /** Turns the phone's Bluetooth on for the drive (Settings.bluetoothOnInCar, main thread); null when off. */
     private var bluetoothPower: PhoneBluetoothPower? = null
     private val audio = ArrayList<AudioChannel>()
 
@@ -449,7 +449,7 @@ class CarSession(
                         }
                         override fun onAuthenticationData(authData: String) { btPairing?.onAuthenticationData(authData) }
                     }).also { bluetooth = it; btPairing = BluetoothPairing(context, it, main).apply { start() } }
-                    main.post { if (!closed) bluetoothPower = PhoneBluetoothPower(context) { announceAgain() }.also { it.start() } }
+                    main.post { if (!closed && settings.bluetoothOnInCar) bluetoothPower = PhoneBluetoothPower(context, settings) { announceAgain() }.also { it.start() } }
                 }
             }
         }

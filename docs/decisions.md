@@ -950,6 +950,21 @@ setPin when AARE's own setPin was refused. The helper can do nothing else.
 - On Android 10 and 11 the option does nothing (AARE uses Shizuku only on 12+), and the log says
   that is why.
 
+## Bluetooth on for the drive, opt-in (PR #292)
+
+Calls go to the car over Bluetooth hands-free, so with the phone's Bluetooth off they stay on the
+phone, and nothing says why. *Bluetooth on when connected* turns it on through Shizuku or root, or
+shows a notification with Android's own question.
+
+- Off by default: many keep Bluetooth off on purpose, and every car that takes calls would do it.
+- Once, when the car connects. Turned off during the drive, it was the user: only the notification.
+  Airplane mode counts as the user's choice too.
+- *Off when disconnected* only undoes AARE's own change. That AARE turned it on is saved
+  (`bluetooth_turned_on`), so after a crash the end of the next drive still turns it off; not
+  AARE's next start, which can be a reconnect in the middle of the drive. Never during a call.
+- The helper has a tag of its own in Shizuku: it ends after its one command, and would otherwise end
+  the one that answers the car's pairing.
+
 ## Video: no more frames than the head unit offered to take (2027-01)
 
 A head unit's video configuration says 30 or 60 frames a second. AARE gave that number to the encoder,
