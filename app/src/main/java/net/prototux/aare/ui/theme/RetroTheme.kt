@@ -48,9 +48,11 @@ val RetroTheme: CarThemeSpec = run {
         appIcon = RoundedCornerShape(4.dp),
         dimens = CarDimens(cardRadius = 2.dp),
         singleColor = CarAccents.GREEN.id,
-        cardBorder = 2.dp,
         glow = true,
-        tintIcons = true,
-        segmentClock = true,
+        skin = CarSkin(
+            numbers = Numbers.SEGMENTS,
+            card = CardLook(line = 2.dp),
+            icons = IconLook(IconDrawing.TINTED),
+        ),
     ).tinted(CarAccents.GREEN)
 }

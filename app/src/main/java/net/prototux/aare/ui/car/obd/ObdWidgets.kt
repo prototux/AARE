@@ -42,10 +42,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.theme.LocalCarColors
-import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.SegmentFont
 import kotlin.math.cos
 import kotlin.math.sin
+import net.prototux.aare.ui.theme.LocalCarSkin
+import net.prototux.aare.ui.theme.Numbers
 
 /** Red for the red zone, alerts and the shift light: the car theme's own red. */
 internal val ObdRed: Color @Composable get() = LocalCarColors.current.red
@@ -56,12 +57,12 @@ internal val ObdRed: Color @Composable get() = LocalCarColors.current.red
  */
 @Composable
 internal fun Modifier.themed(shape: Shape, color: Color): Modifier {
-    val border = LocalCarTheme.current.cardBorder
+    val border = LocalCarSkin.current.card.line
     return clip(shape).background(color).let { if (border > 0.dp) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
 }
 
 /** The font for a big number: the seven-segment one on themes with a digital-dash clock, else the theme's. */
-internal val numberFont: FontFamily? @Composable get() = if (LocalCarTheme.current.segmentClock) SegmentFont else null
+internal val numberFont: FontFamily? @Composable get() = if (LocalCarSkin.current.numbers == Numbers.SEGMENTS) SegmentFont else null
 
 /**
  * How much bigger or smaller than the reference screen (about 1000 × 600 dp of app area) this

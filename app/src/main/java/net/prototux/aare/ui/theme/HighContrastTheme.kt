@@ -106,6 +106,6 @@ val HighContrastTheme: CarThemeSpec = run {
             extraLarge = RoundedCornerShape(24.dp),
         ),
         dimens = CarDimens(cardRadius = 20.dp, iconSize = 40.dp),
-        cardBorder = 2.dp,
+        skin = CarSkin(card = CardLook(line = 2.dp)),
     )
 }
