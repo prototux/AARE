@@ -272,11 +272,11 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         lateinit var out: CarAudioOut
         val silence = StartSilence.configured(wireless, guidance, headUnit?.protocol?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
-        // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
+        // A car that acks late delays the music instead of cutting it (holdThroughStalls):
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, channel, if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
-            holdThroughStalls = wireless && method != null, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia },
+            holdThroughStalls = method != null, holdBeforeFirstAck = wireless, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia },
             // Android lowers the music for a prompt as it plays it. Screen capture copies it before that.
             lowered = { method == CaptureMethod.PLAYBACK_CAPTURE && audioFocus.promptOverMusic }, onFailed = { ended ->
             main.post {

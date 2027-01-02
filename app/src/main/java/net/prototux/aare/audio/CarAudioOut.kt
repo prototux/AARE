@@ -34,10 +34,15 @@ class CarAudioOut(
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val nanoClock: () -> Long = SystemClock::elapsedRealtimeNanos,
     /**
-     * A wireless session's music: when the link to the car stalls, keep up to [STALL_BACKLOG_MS]
-     * for a while instead of cutting (see [onCongested]). Off for USB, prompts and AARE's player.
+     * Captured music: when the car acks late, keep up to [STALL_BACKLOG_MS] for a while instead of
+     * cutting (see [onQueued]). Off for prompts and AARE's player.
      */
     private val holdThroughStalls: Boolean = false,
+    /**
+     * Hold also before the car has acked anything of a stream: a wireless link can stall right at its
+     * start. Over USB such a car may as well never ack, and is given up on as soon as before.
+     */
+    private val holdBeforeFirstAck: Boolean = false,
     /** [isPlaying] changed (on the audio thread). */
     private val onPlayingChanged: () -> Unit = {},
     /**
@@ -132,8 +137,8 @@ class CarAudioOut(
 
     /**
      * After sending what the car had room for, [queued] chunks are still waiting. More than the
-     * live backlog: the link to the car stalled (its ack window stays full), so keep up to
-     * [STALL_BACKLOG_MS] for [STALL_HOLD_MS], and a few seconds of slow Wi-Fi delays the music
+     * live backlog: the car or the link to it stalled (its ack window stays full), so keep up to
+     * [STALL_BACKLOG_MS] for [STALL_HOLD_MS], and a few slow seconds delay the music
      * instead of cutting it. One hold per stall: the next needs the queue to have caught up first
      * (down to half the live backlog), so a car that always keeps a backlog isn't kept late for good.
      * Only with [holdThroughStalls], and never for prompts (their backlog is already [MAX_QUEUED_MS]).
@@ -142,6 +147,7 @@ class CarAudioOut(
         if (!holdThroughStalls || channel.stream == SoundStream.GUIDANCE) return
         if (queued <= baseBacklog / 2) { stallArmed = true; return }
         if (queued <= baseBacklog || !stallArmed) return
+        if (!holdBeforeFirstAck && channel.streamAcks == 0) return
         stallArmed = false
         stallUntil = now + STALL_HOLD_MS
         DiagLog.add("car audio ($label): the link to the car is slow, holding up to $STALL_BACKLOG_MS ms for ${STALL_HOLD_MS / 1000} s (${channel.droppedChunks} chunks lost so far)")
@@ -402,8 +408,8 @@ class CarAudioOut(
         private const val UNDERFLOW_BACKLOG_MS = 500
         private const val UNDERFLOW_HOLD_MS = 30_000L
         /**
-         * Backlog through a stalled wireless link ([holdThroughStalls]): a Wi-Fi stall seen in the
-         * car held the car's acks for up to 350 ms several times in a row.
+         * Backlog through a stall ([holdThroughStalls]): a Wi-Fi link held the car's acks for up to
+         * 350 ms several times in a row, and a car on a cable for a second (#667).
          */
         private const val STALL_BACKLOG_MS = MAX_QUEUED_MS
         private const val STALL_HOLD_MS = 10_000L
