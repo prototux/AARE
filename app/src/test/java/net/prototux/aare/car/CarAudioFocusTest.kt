@@ -21,7 +21,8 @@ class CarAudioFocusTest {
         override fun cancel(task: Runnable) { tasks.remove(task) }
     }
     private var keepMs = 27_000L
-    private val focus = CarAudioFocus({ request, afterSound -> sent += request to afterSound }, scheduler, { keepMs }) { now }
+    private var alwaysAsk = false
+    private val focus = CarAudioFocus({ request, afterSound -> sent += request to afterSound }, scheduler, { keepMs }, { alwaysAsk }) { now }
 
     /** Moves the clock to [ms], running what falls due on the way, as the main handler would. */
     private fun advanceTo(ms: Long) {
@@ -135,6 +136,92 @@ class CarAudioFocusTest {
         focus.guidance.request(false)
         assertEquals(listOf(MUSIC to SOON, PROMPT to SOON,
             MUSIC to AFTER_SOUND), sent)
+    }
+
+    private fun musicPlays() {
+        focus.media.request(true)
+        car(FocusState.GAIN)
+    }
+
+    @Test fun aPromptOverMusicAsksForNothing() {
+        musicPlays()
+        focus.guidance.request(true)
+        assertTrue("it starts at once", focus.guidance.granted)
+        assertTrue("the music goes on", focus.media.granted)
+        assertTrue(focus.promptOverMusic)
+        focus.guidance.request(false)
+        assertFalse(focus.promptOverMusic)
+        advanceTo(60_000)
+        assertEquals(listOf(MUSIC), sentSince(0))
+    }
+
+    @Test fun withTheKeyAPromptOverMusicAsksAsBefore() {
+        alwaysAsk = true
+        musicPlays()
+        focus.guidance.request(true)
+        assertFalse(focus.promptOverMusic)
+        car(FocusState.GAIN_TRANSIENT_GUIDANCE_ONLY)
+        assertFalse("the car stops the music", focus.media.granted)
+        assertTrue(focus.guidance.granted)
+        focus.guidance.request(false)
+        assertEquals(listOf(MUSIC to SOON, PROMPT to SOON, MUSIC to AFTER_SOUND), sent)
+    }
+
+    @Test fun onlyAFullGainCoversAPrompt() {
+        for (word in listOf(FocusState.GAIN_MEDIA_ONLY, FocusState.LOSS_TRANSIENT_CAN_DUCK, FocusState.LOSS)) {
+            focus.media.request(true)
+            car(word, askAgain = false)
+            val before = sent.size
+            focus.guidance.request(true)
+            assertEquals(word.name, listOf(PROMPT), sentSince(before))
+            focus.guidance.request(false)
+            focus.media.request(false)
+        }
+    }
+
+    @Test fun aGainTheMusicDidNotAskForCoversNoPrompt() {
+        car(FocusState.GAIN, unsolicited = true)
+        focus.guidance.request(true)
+        focus.guidance.request(false)
+        assertEquals(listOf(PROMPT, RELEASE), sentSince(0))
+    }
+
+    @Test fun aPromptInASilenceHoldsTheFocusToItsEnd() {
+        musicGoesSilent()
+        advanceTo(20_000)
+        focus.guidance.request(true)
+        advanceTo(40_000)
+        assertEquals("the time is over, the prompt isn't", listOf(MUSIC), sentSince(0))
+        focus.guidance.request(false)
+        assertEquals(listOf(MUSIC, RELEASE), sentSince(0))
+        // Given back: the next prompt asks for itself.
+        car(FocusState.LOSS)
+        focus.guidance.request(true)
+        assertEquals(PROMPT, sent.last().first)
+    }
+
+    @Test fun musicEndingUnderAPromptThatAskedForNothing() {
+        keepMs = 0
+        musicPlays()
+        focus.guidance.request(true)
+        focus.media.request(false)
+        advanceTo(5_000)
+        assertEquals("the prompt still plays on it", listOf(MUSIC), sentSince(0))
+        focus.guidance.request(false)
+        assertEquals(listOf(MUSIC, RELEASE), sentSince(0))
+    }
+
+    @Test fun aPromptAsksForItselfWhenTheCarTakesTheMusicsFocus() {
+        musicPlays()
+        focus.guidance.request(true)
+        // Not the prompt's answer, it asked for nothing: no grant.
+        car(FocusState.LOSS)
+        assertFalse(focus.guidance.granted)
+        assertEquals(listOf(MUSIC, PROMPT), sentSince(0))
+        car(FocusState.LOSS)
+        assertTrue("now it is", focus.guidance.granted)
+        focus.guidance.request(false)
+        assertEquals("as any prompt that asked", listOf(MUSIC, PROMPT, MUSIC), sentSince(0))
     }
 
     @Test fun musicEndingDuringAPromptLeavesTheFocusToThePrompt() {

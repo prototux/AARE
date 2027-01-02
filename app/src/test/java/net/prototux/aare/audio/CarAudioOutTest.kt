@@ -2,6 +2,7 @@ package net.prototux.aare.audio
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import net.prototux.aare.DiagLog
@@ -132,6 +133,7 @@ class CarAudioOutTest {
         holdThroughStalls: Boolean = false,
         fadeIn: Boolean = false,
         restMs: Long = 0,
+        lowered: () -> Boolean = { false },
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
@@ -143,7 +145,7 @@ class CarAudioOutTest {
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { endings += it; failures.incrementAndGet(); failed.countDown() },
             clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls, fadeIn = fadeIn,
-            restMs = restMs)
+            restMs = restMs, lowered = lowered)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -161,6 +163,25 @@ class CarAudioOutTest {
         assertTrue("starts quiet: ${levels[0]}", levels[0] < 0x100)
         assertTrue("rising: $levels", levels[1] in (levels[0] + 1) until 0x4040)
         assertEquals(List(6) { 0x4040 }, levels.drop(4))
+    }
+
+    @Test fun musicIsLoweredUnderAPromptAndComesBack() {
+        val prompt = AtomicBoolean()
+        val (r, _) = run(sounds(0..39), lowered = prompt::get) { _, i -> prompt.set(i in 10..24) }
+        val levels = r.sink.levels.toList()
+        assertEquals("the stream goes on", 40, levels.size)
+        assertEquals(List(10) { 0x4040 }, levels.take(10))
+        // A fade, two messages long, not a step.
+        assertTrue("$levels", levels[11] in 0x1000 until 0x4040)
+        val low = (0x4040 * CarAudioOut.UNDER_PROMPT).toInt()
+        assertEquals(List(10) { low }, levels.subList(14, 24))
+        assertEquals(List(10) { 0x4040 }, levels.takeLast(10))
+        assertEquals(listOf(true, false), r.focus.requests)
+    }
+
+    @Test fun aPromptIsNeverLowered() {
+        val (r, _) = run(sounds(0..9), stream = SoundStream.GUIDANCE, lowered = { true })
+        assertEquals(List(10) { 0x4040 }, r.sink.levels.toList())
     }
 
     @Test fun promptsDontFadeIn() {

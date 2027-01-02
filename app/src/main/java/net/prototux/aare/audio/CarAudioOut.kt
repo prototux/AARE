@@ -45,6 +45,8 @@ class CarAudioOut(
      * reach the car. Fades back in when it turns false.
      */
     private val hushed: () -> Boolean = { false },
+    /** Play the sound at [UNDER_PROMPT] now (media only): a prompt plays over it, and nothing else lowers this copy of it. */
+    private val lowered: () -> Boolean = { false },
     /** Media only: each stream comes in over [FADE_MS] instead of at full level (off in tests that read the samples back). */
     private val fadeIn: Boolean = true,
     /**
@@ -198,7 +200,7 @@ class CarAudioOut(
         var priming = true
         // Asked for a stream that wasn't open at once: some cars answer later, and its start is then.
         var opening = false
-        // Gain of the hush fade (see [hushed]): 1 plays the sound as it is.
+        // Gain of the fade to [wantedGain]: 1 plays the sound as it is.
         var gain = 1f
         val fadeStep = 1f / (rate * FADE_MS / 1000f)
         fun queue(ts: Long) {
@@ -227,7 +229,7 @@ class CarAudioOut(
                 }
                 if (got < chunk) continue
                 // Before the silence check: hushed sound counts as quiet, and closes the stream like a pause.
-                if (!guidance) gain = fade(buf, 10, chunk, channels, gain, if (hushed()) 0f else 1f, fadeStep)
+                if (!guidance) gain = fade(buf, 10, chunk, channels, gain, wantedGain(), fadeStep)
                 noteAckMode()
                 val now = clock()
                 if (!isSilent(buf, 10, chunk)) lastSound = now
@@ -318,6 +320,12 @@ class CarAudioOut(
             source.release()
             if (died) onFailed(Ended.DIED)
         }
+    }
+
+    private fun wantedGain() = when {
+        hushed() -> 0f
+        lowered() -> UNDER_PROMPT
+        else -> 1f
     }
 
     @Volatile private var startedAtMs = 0L
@@ -411,6 +419,9 @@ class CarAudioOut(
 
         /** How long the hush fade takes, either way, and a media stream's fade-in at its start. */
         const val FADE_MS = 150
+
+        /** The music's level under a prompt, where AARE has to lower it itself: as low as Android puts a player. */
+        const val UNDER_PROMPT = 0.2f
 
         /**
          * Scales the 16-bit samples in [b] by a gain moving from [gain] towards [target] by [step]

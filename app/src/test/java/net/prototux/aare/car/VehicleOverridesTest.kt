@@ -288,6 +288,13 @@ class VehicleOverridesTest {
         assertEquals("unset: AARE's default", null, VehicleOverride().keepMusicFocusSeconds)
     }
 
+    @Test fun askFocusForPromptsOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Honda"},"apply":{"askFocusForPrompts":true}}]}""").single().override
+        assertEquals(true, rule.askFocusForPrompts)
+        assertEquals(true, VehicleOverride().over(rule).askFocusForPrompts)
+        assertEquals(null, VehicleOverride().askFocusForPrompts)
+    }
+
     @Test fun optInIsParsed() {
         val rules = VehicleOverrides.parse("""{"rules":[{"optIn":true,"match":{"make":"Ford"},"apply":{"dpi":1}},{"match":{"make":"Ford"},"apply":{"dpi":2}}]}""")
         assertEquals(listOf(true, false), rules.map { it.optIn })

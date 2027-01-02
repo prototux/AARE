@@ -61,7 +61,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
             override fun at(timeMs: Long, task: Runnable) { main.postAtTime(task, timeMs) }
             override fun cancel(task: Runnable) = main.removeCallbacks(task)
         }, keepMusicMs = { CarAudioFocus.keepMs(vehicleOverride?.keepMusicFocusSeconds, silenceMs(guidance = false)) },
-        clock = SystemClock::uptimeMillis)
+        alwaysAskForPrompts = { vehicleOverride?.askFocusForPrompts == true }, clock = SystemClock::uptimeMillis)
     /** The car's media sound is faded out ([CarAudioOut]'s hush) while a mic opens; read on the audio thread. */
     @Volatile var hushMedia = false
 
@@ -276,7 +276,9 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, channel, if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
-            holdThroughStalls = wireless && method != null, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia }, onFailed = { ended ->
+            holdThroughStalls = wireless && method != null, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia },
+            // Android lowers the music for a prompt as it plays it. Screen capture copies it before that.
+            lowered = { method == CaptureMethod.PLAYBACK_CAPTURE && audioFocus.promptOverMusic }, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -444,7 +446,9 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
         out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(format.sampleRate, format.channels)), channel, audioFocus.media, silence,
-            silenceMs = silenceMs(guidance = false), restMs = musicRestMs, hushed = { hushMedia }, onFailed = { _ ->
+            silenceMs = silenceMs(guidance = false), restMs = musicRestMs, hushed = { hushMedia },
+            // The player lowers itself for a prompt after this copy was taken.
+            lowered = { audioFocus.promptOverMusic }, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.stream, out)) {
                     playerHasMedia = false

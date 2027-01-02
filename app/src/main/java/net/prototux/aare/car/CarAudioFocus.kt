@@ -11,8 +11,8 @@ import net.prototux.aare.link.FocusState
 /**
  * The car's audio focus for AARE's two streams: music, full focus while it plays and through a
  * silence ([media]), and navigation voice, a transient focus that ducks the car's other sound, then
- * back to the music ([guidance]). Takes the car's answers ([onCarFocus]) and asks again when it gives
- * none. The media pauses the car causes stay with the session.
+ * back to the music ([guidance]), unless the music's own focus covers it. Takes the car's answers
+ * ([onCarFocus]) and asks again when it gives none. The media pauses the car causes stay with the session.
  *
  * [car] takes the requests; [clock] is the [scheduler]'s (uptimeMillis on the main handler, in a session).
  */
@@ -21,6 +21,8 @@ internal class CarAudioFocus(
     private val scheduler: Scheduler,
     /** How long the focus stays with the music once its stream has closed (see [keepMs]). 0: not at all. */
     private val keepMusicMs: () -> Long,
+    /** The vehicles.json rule `askFocusForPrompts`: a prompt asks even while the music has the car's focus. */
+    private val alwaysAskForPrompts: () -> Boolean,
     private val clock: () -> Long,
 ) {
     /** Runs a task at a time of [clock], or cancels it: the session's main handler. */
@@ -42,6 +44,10 @@ internal class CarAudioFocus(
     @Volatile private var guidanceAnswered = false
     @Volatile private var mediaPlaying = false
     @Volatile private var guidancePlaying = false
+    /** The prompt that plays asked the car for its focus: an answer is its own, and there is something to hand back at its end. */
+    @Volatile private var promptAsked = false
+    /** A prompt plays on the music's own focus: the car wasn't told, so it lowers nothing for it. */
+    val promptOverMusic: Boolean get() = guidancePlaying && !promptAsked
     @Volatile private var closed = false
 
     /**
@@ -53,6 +59,8 @@ internal class CarAudioFocus(
     private val mediaRetry = FocusRetry()
     /** The music asked for the focus and hasn't given it back since. */
     private var musicHeld = false
+    /** The car's last word was a full GAIN: enough for a prompt too. */
+    private var fullGain = false
     /** When the focus of music that went silent goes back to the car; null while it plays, or has none. */
     private var giveBackAtMs: Long? = null
     // Guards what is above: requests come from the capture threads, answers from the AAP reader, checks on main.
@@ -91,25 +99,42 @@ internal class CarAudioFocus(
         scheduleCheck()
         // Only what the car lets it have: after the car took the sound, or without an answer, it goes back at once.
         val keep = if (mediaFocus && !closed) keepMusicMs() else 0L
-        if (keep > 0) giveBackIn(keep)
+        // A prompt on the music's focus needs it to its end, whatever the time to keep it.
+        if (keep > 0 || promptOverMusic) giveBackIn(keep)
         else if (!guidancePlaying) giveBack()
     }
 
-    /** Navigation voice: transient focus that ducks the car's other sound, then back to the music if it plays. */
+    /**
+     * Navigation voice: transient focus that ducks the car's other sound, then back to the music if it
+     * plays. Nothing is asked while the music has the car's full focus: many cars answer with a word
+     * that stops the music for the whole prompt, which the phone only lowers.
+     */
     val guidance = object : CarAudioOut.Focus {
         override fun request(playing: Boolean) {
             synchronized(lock) {
                 guidanceAnswered = false
+                // Ahead of guidancePlaying: promptOverMusic is read on the music's thread.
+                if (playing) promptAsked = alwaysAskForPrompts() || !(musicHeld && fullGain)
                 guidancePlaying = playing
-                if (playing) car.request(FocusRequest.PROMPT, afterSound = false) else promptEnds()
+                if (playing) promptStarts() else promptEnds()
             }
         }
         override val granted: Boolean get() = mediaFocus || guidanceFocusState || guidanceAnswered
     }
 
     /** With [lock] held. */
+    private fun promptStarts() {
+        if (promptAsked) car.request(FocusRequest.PROMPT, afterSound = false)
+        else DiagLog.add("guidance focus: not asked, the music has the car's")
+    }
+
+    /** With [lock] held. */
     private fun promptEnds() {
-        if (mediaPlaying) car.request(FocusRequest.MUSIC, afterSound = true) else giveBack()
+        when {
+            !promptAsked -> giveBackWhenDue()
+            mediaPlaying -> car.request(FocusRequest.MUSIC, afterSound = true)
+            else -> giveBack()
+        }
     }
 
     /** With [lock] held, like the next three. */
@@ -156,7 +181,7 @@ internal class CarAudioFocus(
      */
     fun onCarFocus(word: CarFocus, mediaOnGainTransient: Boolean, askAgainWhenRefused: Boolean = false) {
         val state = word.state
-        val answersGuidance = !word.unsolicited && guidancePlaying
+        val answersGuidance = !word.unsolicited && guidancePlaying && promptAsked
         val musicAllowed = mediaAllowed(state, gainTransientIsMedia(answersGuidance, quirk = mediaOnGainTransient))
         var refused = false
         var askAgain = false
@@ -165,7 +190,7 @@ internal class CarAudioFocus(
             // A plain LOSS answering the music's own pending request, still wanted: the car said no
             // for now. Not a LOSS nobody asked for (a car that leaves out "unsolicited"), nor the
             // answer to a rearm's RELEASE.
-            refused = askAgainWhenRefused && !word.unsolicited && !guidancePlaying && mediaPlaying && mediaRetry.awaitingAnswer &&
+            refused = askAgainWhenRefused && !word.unsolicited && !answersGuidance && mediaPlaying && mediaRetry.awaitingAnswer &&
                 state == FocusState.LOSS && !mediaRetry.takeRearmRelease()
             mediaRetry.onAnswered().also {
                 if (refused) askAgain = mediaRetry.onRefused(clock())
@@ -182,14 +207,21 @@ internal class CarAudioFocus(
         } else DiagLog.add("audio focus: car ${if (word.unsolicited) "says" else "answered"} $state")
         synchronized(lock) {
             mediaFocus = musicAllowed
+            fullGain = state == FocusState.GAIN
             guidanceFocusState = guidanceAllowed(state)
             if (!musicAllowed && !answersGuidance) musicTaken()
         }
     }
 
-    /** The car has the sound for itself now: silent music keeps nothing of it. With [lock] held. */
+    /**
+     * The car has the sound for itself now: silent music keeps nothing of it, and a prompt that played
+     * on the music's focus asks for its own, like any prompt without music. With [lock] held.
+     */
     private fun musicTaken() {
-        if (giveBackAtMs != null && !guidancePlaying) giveBack()
+        if (promptOverMusic) {
+            promptAsked = true
+            car.request(FocusRequest.PROMPT, afterSound = false)
+        } else if (giveBackAtMs != null && !guidancePlaying) giveBack()
     }
 
     /**
