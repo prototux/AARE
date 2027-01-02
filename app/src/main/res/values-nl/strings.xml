@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Het telefoonscherm is gepauzeerd zolang de telefoon vergrendeld is. Ontgrendel de telefoon om het te tonen.</string>
     <string name="mirror_driving_no_accessibility">Het telefoonscherm is gepauzeerd tijdens het rijden. Om navigatie-apps tijdens het rijden te tonen, schakelt u AARE in bij de toegankelijkheidsinstellingen van de telefoon: zo weet AARE welke app open is.</string>
     <string name="mirror_driving_nav_only">Het telefoonscherm is gepauzeerd tijdens het rijden. Het toont alleen navigatie-apps.</string>
-    <string name="mirror_need_screen_capture">Het telefoonscherm heeft Android\'s schermopname-machtiging nodig. Open op de telefoon de Autoaudio-instellingen van AARE, tik op Schermopname-machtiging en kies Volledig scherm.</string>
-    <string name="mirror_capture_failed">Android heeft het delen van het telefoonscherm geweigerd. Tik op de telefoon opnieuw op Schermopname-machtiging in de Autoaudio-instellingen van AARE en kies Volledig scherm.</string>
     <string name="mirror_need_accessibility">Om de telefoon vanuit de auto te gebruiken, schakelt u AARE in bij de toegankelijkheidsinstellingen van de telefoon.</string>
 
     <!-- common: shared across screens -->
@@ -25,28 +23,15 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Autoscherm</string>
-    <string name="setup_page_car_screen_subtitle">Kleuren, balkpositie, telefoonscherm</string>
     <string name="setup_page_apps_title">Apps</string>
-    <string name="setup_page_apps_subtitle">Welke apps in de auto worden getoond</string>
-    <string name="setup_page_connection_title">Verbinding</string>
-    <string name="setup_page_connection_subtitle">Draadloos, videokwaliteit, uw auto\'s</string>
     <string name="setup_page_advanced_title">Geavanceerd</string>
-    <string name="setup_page_advanced_subtitle">Head-unit-server, certificaten, logboek</string>
-    <string name="setup_tagline">Opensource auto-projectie</string>
     <string name="setup_status_certificate">certificaat: %1$s</string>
-    <string name="setup_status_disconnected_hint">Sluit de telefoon aan op de Android Auto USB-poort van de auto, of maak draadloos verbinding met een gekoppelde auto.</string>
     <string name="setup_status_last_error">Laatste fout: %1$s</string>
     <string name="setup_trust_new_cert">Dit nieuwe certificaat van de head unit vertrouwen</string>
     <string name="setup_trust_head_unit">Deze head unit vertrouwen</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Voorbeeld autoscherm</string>
     <string name="setup_disconnect">Verbinding verbreken</string>
-    <string name="setup_finish_title">Installatie afronden</string>
-    <string name="setup_check_permissions_title">Machtigingen</string>
-    <string name="setup_check_permissions_subtitle">Microfoon, locatie, Bluetooth, Wi-Fi in de buurt, meldingen, oproepen, contacten en agenda</string>
     <string name="setup_check_notification_access_title">Meldingstoegang</string>
-    <string name="setup_check_notification_access_subtitle">Berichten, routebeschrijvingen van Google Maps en Waze, nu afspelend</string>
-    <string name="setup_check_audio_subtitle">Laat het geluid van de telefoon naar de auto gaan</string>
     <string name="setup_action_set_up">Instellen</string>
     <string name="setup_old_android_title">Draait op een oudere Android</string>
     <string name="setup_old_android_message">AARE draait ook op Android 6 en 7, maar Android 8 is de beter ondersteunde basis. Op Android 6 en 7 kunnen verbindingsmeldingen niet in hun eigen kanaal worden geplaatst, dus ze kunnen niet los van AAREs andere meldingen worden gedempt in de systeeminstellingen. Al het andere werkt op dezelfde manier, of valt automatisch terug op een oudere methode.</string>
@@ -349,7 +334,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Berichten</string>
-    <string name="msg_page_subtitle">Banners en voorlezen</string>
     <string name="msg_check_notification_access_subtitle">Nodig om berichten in de auto te zien</string>
     <string name="msg_toggle_banners_title">Berichtmeldingen tonen</string>
     <string name="msg_toggle_banners_subtitle">Een banner op het autoscherm voor elk nieuw bericht</string>
@@ -369,7 +353,6 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Autoaudio</string>
-    <string name="audio_page_subtitle">Hoe het geluid van de telefoon naar de auto gaat</string>
     <string name="audio_toggle_enable_title">Telefoonaudio in de auto</string>
     <string name="audio_toggle_enable_subtitle">Muziek, podcasts, de assistent en, afhankelijk van de methode, navigatiestem</string>
     <string name="audio_using_method">Gebruikt: %1$s</string>
@@ -402,12 +385,10 @@
     <string name="phone_toggle_enable_subtitle">Het eigen scherm van de telefoon, voor apps die AARE niet kan hosten (Google Maps, Waze). Gepauzeerd zolang de telefoon vergrendeld is, en tijdens het rijden, behalve wanneer een navigatie-app de weg wijst. Niet aangeboden op de head-unit-server, behalve als daar ingeschakeld</string>
     <string name="phone_check_touch_title">Aanraken op het telefoonscherm</string>
     <string name="phone_check_touch_subtitle">Schakel AARE in bij Toegankelijkheid. Sideloaded apps hebben mogelijk eerst "Beperkte instellingen toestaan" nodig in de app-info van AARE</string>
-    <string name="phone_hint_touch_capture">De afbeelding gebruikt de schermopname-machtiging (pagina Autoaudio, kies Volledig scherm).</string>
     <string name="phone_app_row_subtitle">Het eigen scherm van de telefoon, voor apps die AARE niet kan hosten</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Spraakassistent</string>
-    <string name="assistant_page_subtitle">Wat de spraakknop opent</string>
     <string name="assistant_same_as_phone">Hetzelfde als de telefoon</string>
     <string name="assistant_no_default">Geen standaardassistent ingesteld op de telefoon</string>
     <string name="assistant_has_car_app_subtitle">Op het autoscherm, met de microfoon van de auto</string>
@@ -609,8 +590,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Auto-gegevens</string>
     <string name="setup_page_car_data_subtitle">Snelheid, versnelling en sensoren live vanuit de auto</string>
-    <string name="setup_page_about_title">Over</string>
-    <string name="setup_page_about_subtitle">Wat AARE is, de projectlinks, en wie heeft helpen bouwen</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Maak verbinding met een auto om de gegevens te zien.</string>
@@ -747,7 +726,6 @@
     <string name="ble_knob_connected">Verbonden</string>
     <string name="ble_knob_not_connected">Niet verbonden: AARE maakt verbinding tijdens het projecteren</string>
     <string name="ble_knob_forget">Draaiknop vergeten</string>
-    <string name="ble_knob_buttons_hint">Zodra je ze één keer hebt ingedrukt, staan de knoppen onder Geavanceerd → Knoppen in de auto, waar je elke knop een actie kunt geven.</string>
     <string name="ble_knob_none_found">Geen draaiknop gevonden. Staat hij aan en in de buurt?</string>
     <string name="ble_knob_scan_failed">Kon niet naar draaiknoppen zoeken: controleer de Bluetooth-toestemming en of Bluetooth (en op Android 11 en ouder locatie) aan staat.</string>
     <string name="ble_knob_pairing">Koppelen…</string>
@@ -851,7 +829,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Thuis</string>
     <string name="home_page_title">Thuisacties</string>
-    <string name="home_page_subtitle">Smart-home-knoppen en -waarden in de auto, via MQTT of HTTP</string>
     <string name="home_toggle_title">Thuisacties tonen in de auto</string>
     <string name="home_toggle_subtitle">Een Thuis-app en dashboardkaart. AARE maakt alleen verbinding met uw servers terwijl het autoscherm aan staat.</string>
     <string name="home_intro">Acties zijn knoppen die een MQTT-bericht publiceren of een HTTP-verzoek versturen (de garage openen, het licht aandoen). Tegels tonen een waarde van een MQTT-topic of een HTTP-antwoord. Home Assistant werkt via zijn REST API, een webhook of MQTT.</string>
@@ -954,7 +931,6 @@
     <string name="home_preset_http_webhook_subtitle">Verzendt een POST naar een adres</string>
     <string name="home_preset_http_json">HTTP JSON-waarde</string>
     <string name="home_preset_http_json_subtitle">Een tegel met één waarde uit een JSON-antwoord, periodiek opgevraagd</string>
-    <string name="home_car_empty">Stel thuisacties in op de telefoon: AARE > Thuisacties.</string>
     <string name="home_confirm_question">%1$s nu?</string>
     <string name="home_confirm_run">Uitvoeren</string>
     <string name="home_action_done">Klaar</string>
@@ -969,8 +945,6 @@
     <string name="home_error_http_lan_off">gewone http:// is uit: schakel \"Gewone http toestaan op mijn thuisnetwerk\" in voor de HTTP-server</string>
     <string name="home_error_tls">het certificaat van de server wordt niet vertrouwd</string>
     <string name="home_error_generic">er is iets misgegaan</string>
-    <string name="shizuku_setup_title">Verleen AAREs machtigingen met Shizuku</string>
-    <string name="shizuku_setup_subtitle">Één tik verleent wat nog ontbreekt, zonder het eigen dialoogvenster van elke machtiging: microfoon, locatie, contacten, oproepenlijst, agenda, telefoongesprekken, apparaten in de buurt (Bluetooth, Wi-Fi), lokaal netwerk, meldingen en meldingstoegang</string>
     <string name="shizuku_setup_working">Wordt verleend…</string>
     <string name="shizuku_setup_result_title">Verleend met Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Alles was al verleend.</string>

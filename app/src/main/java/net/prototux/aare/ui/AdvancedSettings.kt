@@ -243,3 +243,13 @@ internal fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
         )
     }
 }
+
+/** What this connection agreed on, for a question or a bug report: how, the video, and which certificate. Nothing without a car. */
+@Composable
+internal fun ConnectionNowCard(state: ProjectionService.State) {
+    if (!state.connected) return
+    val lines = listOf(state.status, state.transport, state.video, stringResource(R.string.setup_status_certificate, state.certificate))
+    Section(stringResource(R.string.settings_section_connection_now)) {
+        Text(lines.filter { it.isNotBlank() }.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

@@ -12,45 +12,30 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,25 +44,31 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import net.prototux.aare.BuildConfig
+import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.UpdateChecker
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.cert.CertificateUpdates
-import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.ui.home.ConnectionNotes
+import net.prototux.aare.ui.home.HomeScreen
+import net.prototux.aare.ui.home.HomeTiles
+import net.prototux.aare.ui.home.HomeTop
 import net.prototux.aare.ui.theme.PhoneTheme
-import rikka.shizuku.Shizuku
+
 
 /** The phone side: what's connected, what's set up, and the settings. */
 class MainActivity : ComponentActivity() {
@@ -92,7 +83,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applyDebugExtras(intent)
-        setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { Home() } } }
+        setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { PhoneScreens() } } }
         if (savedInstanceState == null)
             net.prototux.aare.audio.CaptureConsentActivity.takeBackIfSilent(this, ProjectionService.state.value.audioCapture, "AARE opened")
     }
@@ -115,38 +106,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** The settings pages, Android Auto style: one per topic, opened from the home page. */
-internal enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: ImageVector, val parent: Page? = null) {
-    CAR_SCREEN(R.string.setup_page_car_screen_title, R.string.setup_page_car_screen_subtitle, Icons.Rounded.Dashboard),
-    FACES(R.string.faces_page_title, R.string.faces_page_title, Icons.Rounded.Schedule, parent = CAR_SCREEN),
-    APPS(R.string.setup_page_apps_title, R.string.setup_page_apps_subtitle, Icons.Rounded.Apps),
-    ASSISTANT(R.string.assistant_settings_title, R.string.assistant_page_subtitle, Icons.Rounded.Mic),
-    MESSAGES(R.string.msg_settings_title, R.string.msg_page_subtitle, Icons.Rounded.Forum),
-    AUDIO(R.string.audio_settings_title, R.string.audio_page_subtitle, Icons.AutoMirrored.Rounded.VolumeUp),
-    CONNECTION(R.string.setup_page_connection_title, R.string.setup_page_connection_subtitle, Icons.Rounded.Bluetooth),
-    CONNECT_AS(R.string.connect_as_title, R.string.connect_as_subtitle, Icons.Rounded.Link),
-    CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.DirectionsCar),
-    HOME_ACTIONS(R.string.home_page_title, R.string.home_page_subtitle, Icons.Rounded.Home),
-    ADVANCED(R.string.setup_page_advanced_title, R.string.setup_page_advanced_subtitle, Icons.Rounded.Tune),
-    ABOUT(R.string.setup_page_about_title, R.string.setup_page_about_subtitle, Icons.Rounded.Info),
-    /** Opened from [AUDIO], not listed on the home screen. */
-    VISUALS(R.string.visuals_title, R.string.visualizer_toggle_subtitle, Icons.Rounded.GraphicEq, parent = AUDIO),
-}
-
+/** The phone's screens: home, All settings, and the settings pages. Back goes one step up. */
 @Composable
-private fun Home() {
+private fun PhoneScreens() {
     val ctx = LocalContext.current
     val settings = remember { Settings(ctx) }
-    val certs = remember { CertificateStore(ctx) }
     val state by ProjectionService.state.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
-    var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    var at by rememberSaveable(stateSaver = Place.Saver) { mutableStateOf(Place()) }
+    var query by rememberSaveable { mutableStateOf("") }
     // Bumped after a settings import: every card below is rebuilt and re-reads Settings, instead of
     // showing (and, on the next tap, writing back) the values it remembered from before.
     var settingsGeneration by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { ProjectionService.startIdleIfEnabled(ctx); ProjectionService.probeUsb(ctx); ProjectionService.probeWireless(ctx); CertificateUpdates.refresh(ctx) }
     // Re-check permissions, capture methods, Shizuku and root whenever the user comes back to the app.
-    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { Privileged.refresh(ctx); refresh++ }
@@ -154,98 +128,121 @@ private fun Home() {
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
-    BackHandler(enabled = page != null) { page = page?.parent }
+    // What was open and how far it was scrolled on the pages Back returns to; a page that is left forgets it.
+    val pages = rememberSaveableStateHolder()
+    val back = { if (at.page == null) query = ""; pages.removeState(at.toString()); at = at.up() }
+    BackHandler(enabled = at != Place()) { back() }
     OldAndroidNotice(settings)
 
-    key(settingsGeneration) { AnimatedContent(page, label = "page", transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }) { p ->
-        if (p == null) {
-            LazyColumn(
-                Modifier.fillMaxSize().systemBarsPadding(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+    key(settingsGeneration) { AnimatedContent(at, label = "page", transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }) { here -> pages.SaveableStateProvider(here.toString()) {
+        val page = here.page
+        when {
+            page != null -> PageFrame(stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
+                cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ }) { p, setting -> at = at.to(p, setting) })
+            here.list -> PageFrame(stringResource(R.string.settings_all_title), back, null,
+                listOf { AllSettings(settings, query, { query = it }) { p, setting -> at = at.to(p, setting) } })
+            // Not a list of items: a banner that isn't there takes no room in a column.
+            else -> Column(
+                Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { Header() }
-                item { UpdateBanner() }
-                item { CertificateExpiryBanner() }
-                item { StatusCard(state) }
-                item { Setup(state, refresh, { refresh++ }) { page = it } }
-                item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
-                        Page.entries.filter { it.parent == null }.forEach { CategoryRow(it) { page = it } }
-                    }
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { page = p.parent }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(p.titleRes), style = MaterialTheme.typography.titleLarge)
-                }
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    when (p) {
-                        Page.CAR_SCREEN -> {
-                            item { CarScreenSettings(settings, refresh) { page = Page.FACES } }
-                            item { TouchCalibrationCard() }
-                            item { BleKnobCard(settings) }
-                        }
-                        Page.FACES -> item { FacesSettings(settings) }
-                        Page.APPS -> item { AppsCard(settings) }
-                        Page.ASSISTANT -> item { AssistantCard(settings) }
-                        Page.MESSAGES -> item { MessageSettings(settings, refresh) }
-                        Page.AUDIO -> item { AudioSettings(settings, state, refresh, { refresh++ }) { page = Page.VISUALS } }
-                        Page.VISUALS -> item { VisualizerSection(settings) }
-                        Page.CONNECTION -> item { ConnectionSettings(settings, refresh) }
-                        Page.CONNECT_AS -> item { ConnectAsSettings(settings, refresh) }
-                        Page.CAR_DATA -> item { CarDataCard() }
-                        Page.HOME_ACTIONS -> item { HomeActionsSettings() }
-                        Page.ADVANCED -> {
-                            item { RootCard(settings) }
-                            item { HeadUnitServerSettings(settings) }
-                            item { CertificatesCard(certs, state) }
-                            item { VehicleOverridesCard() }
-                            item { CarQuirksCard(settings) }
-                            item { CarCaptureCard(settings) }
-                            item { LogCard() }
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) item { DeveloperLogCard() }
-                            item { SettingsBackupCard(settings) { settingsGeneration++ } }
-                            item { CarButtonsCard(settings) }
-                        }
-                        Page.ABOUT -> item { AboutScreen() }
-                    }
-                }
+                HomeTop { at = Place(list = true) }
+                UpdateBanner()
+                CertificateExpiryBanner()
+                HomeScreen(settings, state, refresh, { refresh++ }) { at = Place(it) }
+                ConnectionNotes(state)
+                HomeTiles { at = if (it == null) Place(list = true) else Place(it) }
             }
         }
-    } }
+    }} }
 }
 
-@Composable
-private fun CategoryRow(page: Page, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(page.icon, null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(18.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(page.titleRes), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(page.subtitleRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+/**
+ * Where the phone's screen is: home, All settings ([list]), or a [page], with the [setting] the search led to. [list]
+ * stays set on a page opened from there, and [from] is the page that led to this one, so that Back returns to them.
+ */
+private data class Place(val page: Page? = null, val list: Boolean = false, val setting: String? = null, val from: Page? = null) {
+    fun to(next: Page, setting: String?) = Place(next, list, setting, page)
+
+    fun up(): Place = when {
+        page == null -> Place()
+        from != null -> Place(from, list)
+        page.parent != null -> Place(page.parent, list)
+        else -> Place(list = list)
+    }
+
+    companion object {
+        val Saver = listSaver<Place, Any?>({ listOf(it.page?.name, it.list, it.setting, it.from?.name) }) { (page, list, setting, from) ->
+            Place(page?.let { Page.valueOf(it as String) }, list as Boolean, setting as String?, from?.let { Page.valueOf(it as String) })
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** The [Spotlight] for the setting called [setting] on [page]. */
 @Composable
-private fun Header() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+private fun rememberSpotlight(page: Page, setting: String): Spotlight {
+    val ctx = LocalContext.current
+    return remember(page, setting) {
+        val id = SettingsIndex.titles[page].orEmpty().firstOrNull { ctx.getString(it) == setting }
+        Spotlight(setting, SettingsIndex.shownBy[id]?.let(ctx::getString))
+    }
+}
+
+/** A page: its title with the way back, then its [cards]. With a [light] it scrolls to that setting, so all of it is laid out at once. */
+@Composable
+private fun PageFrame(title: String, onBack: () -> Unit, light: Spotlight?, cards: List<@Composable () -> Unit>) {
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
+            Spacer(Modifier.width(8.dp))
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.setup_tagline), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val padding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 24.dp)
+        if (light == null) LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            for (card in cards) item { card() }
+        } else CompositionLocalProvider(LocalSpotlight provides light) {
+            var lost by remember(light) { mutableStateOf(false) }
+            LaunchedEffect(light) { delay(PAGE_FADES_IN); lost = light.lost }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (lost) Text(stringResource(R.string.settings_not_shown), Modifier.padding(horizontal = 18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (card in cards) card()
+            }
         }
     }
+}
+
+/** What is on each page, top to bottom. */
+private fun cards(
+    page: Page, settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, onImported: () -> Unit,
+    open: (Page, String?) -> Unit,
+): List<@Composable () -> Unit> = when (page) {
+    Page.CARS -> listOf(
+        { ConnectionSettings(settings, refresh) },
+        { CarQuirksCard(settings) },
+        { CarButtonsCard(settings) },
+        { Rows { SettingsRow(Page.CAR_DATA.icon, stringResource(Page.CAR_DATA.titleRes), stringResource(R.string.setup_page_car_data_subtitle)) { open(Page.CAR_DATA, null) } } },
+    )
+    Page.CONNECT_AS -> listOf { ConnectAsSettings(settings, refresh) }
+    Page.CAR_SCREEN -> listOf({ CarScreenSettings(settings, refresh) { open(Page.FACES, null) } }, { TouchCalibrationCard() }, { BleKnobCard(settings) })
+    Page.APPS -> listOf { AppsCard(settings) }
+    Page.SOUND -> listOf { AudioSettings(settings, state, refresh, recheck) { open(Page.VISUALS, null) } }
+    Page.ASSISTANT -> listOf { AssistantCard(settings) }
+    Page.MESSAGES -> listOf({ MessageSettings(settings, refresh) }, { CallsSection(settings) })
+    Page.SMART_HOME -> listOf { HomeActionsSettings() }
+    Page.FIX -> listOf { FixProblem(open) }
+    Page.ADVANCED -> listOfNotNull(
+        if (state.connected) ({ ConnectionNowCard(state) }) else null,
+        { RootCard(settings) },
+        { HeadUnitServerSettings(settings) },
+        { val ctx = LocalContext.current; CertificatesCard(remember { CertificateStore(ctx) }, state) },
+        { VehicleOverridesCard() },
+        { CarCaptureCard(settings) },
+        { LogCard() },
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ({ DeveloperLogCard() }) else null,
+        { SettingsBackupCard(settings, onImported) },
+    )
+    Page.ABOUT -> listOf({ UpdatesSection(settings) }, { AboutScreen() })
+    Page.FACES -> listOf { FacesSettings(settings) }
+    Page.VISUALS -> listOf { VisualizerSection(settings) }
+    Page.CAR_DATA -> listOf { CarDataCard() }
 }

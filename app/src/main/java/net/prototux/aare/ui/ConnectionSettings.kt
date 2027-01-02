@@ -64,15 +64,13 @@ internal fun ConnectionSettings(settings: Settings, refresh: Int) {
     // A head unit trusted from the notification while this screen is open shows up right away.
     DisposableEffect(pinned) { onDispose(pinned.listen { pins = pinned.all }) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        KnownCarsSection(settings)
         ConnectingSection(settings, wireless) { wireless = it; settings.link.wireless = it }
         if (wireless && CarCompanion.supported(ctx)) CompanionCars(settings, pins.keys)
-        AndroidAutoCard(refresh)
-        // Builds without the check (stores that update the app themselves) have nothing to set here.
-        UpdatesSection(settings)
+        TrustedHeadUnitsSection(pins) { pinned.forget(it); pins = pinned.all }
         LocationSection(settings, refresh)
         VideoSection(settings)
-        KnownCarsSection(settings)
-        TrustedHeadUnitsSection(pins) { pinned.forget(it); pins = pinned.all }
+        AndroidAutoCard(refresh)
     }
 }
 
@@ -86,9 +84,6 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
     var pauseForCarMic by remember { mutableStateOf(settings.sound.pauseForCarMic) }
     var listenChime by remember { mutableStateOf(settings.sound.listenChime) }
     var pauseWhileAppTalks by remember { mutableStateOf(settings.sound.pauseWhileAppTalks) }
-    var callsOnSpeaker by remember { mutableStateOf(settings.calls.callsOnPhoneSpeaker) }
-    var resumeAfterCall by remember { mutableStateOf(settings.calls.resumeAfterCall) }
-    var callsToCar by remember { mutableStateOf(settings.calls.callsToCar) }
     var autoPair by remember { mutableStateOf(settings.link.autoPairCarBluetooth) }
     var btAddr by remember { mutableStateOf(settings.link.phoneBluetoothAddress) }
     Section(stringResource(R.string.setup_section_connecting)) {
@@ -123,19 +118,6 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
         Toggle(stringResource(R.string.setup_toggle_pause_while_app_talks_title), stringResource(R.string.setup_toggle_pause_while_app_talks_subtitle), pauseWhileAppTalks) {
             pauseWhileAppTalks = it; settings.sound.pauseWhileAppTalks = it
         }
-        Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker) {
-            callsOnSpeaker = it; settings.calls.callsOnPhoneSpeaker = it
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall) {
-                resumeAfterCall = it; settings.calls.resumeAfterCall = it
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
-            Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
-                callsToCar = it; settings.calls.callsToCar = it
-            }
-        }
         var bluetoothOn by remember { mutableStateOf(settings.calls.bluetoothOnInCar) }
         Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
             bluetoothOn = it; settings.calls.bluetoothOnInCar = it
@@ -150,15 +132,16 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
             autoPair = it; settings.link.autoPairCarBluetooth = it
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(btAddr, { btAddr = it; settings.link.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),
+        OutlinedTextField(btAddr, { btAddr = it; settings.link.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth().spotlight(stringResource(R.string.setup_bt_address_label)),
             label = { Text(stringResource(R.string.setup_bt_address_label)) },
             supportingText = { Text(stringResource(R.string.setup_bt_address_hint)) },
             singleLine = true)
     }
 }
 
+/** Builds without the check (stores that update the app themselves) have nothing to set here. */
 @Composable
-private fun UpdatesSection(settings: Settings) {
+internal fun UpdatesSection(settings: Settings) {
     val ctx = LocalContext.current
     var checkUpdates by remember { mutableStateOf(settings.app.checkUpdates) }
     // What "Check now" found, shown next to it; [checking] while it asks.

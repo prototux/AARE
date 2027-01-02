@@ -2934,3 +2934,25 @@ interface is in [assistant-tools.md](assistant-tools.md), since assistants are w
   by" means, else the first playable result of its library. AARE waits for the player to really start, so the assistant
   doesn't say it plays when it doesn't.
 - Only the chosen assistant may call any of this, and only while a car is connected, as before.
+
+## The phone's home screen: one card, one button
+
+The home screen was a status card, a checklist and twelve settings pages: complete, and a lot to take in for someone who
+only wants to plug the phone in. It now has one big card that says where things stand, with one button for what's next,
+four pages people look for, and *All settings*.
+
+- **One thing at a time** (`homeState`). A new phone is asked for permissions, notifications and sound one after the
+  other. With a known car the same words would read like starting over, so then it says what is missing.
+- **The picture is the car's own screen** (`CarPicture`), drawn by the code that draws the car's, from the same settings
+  (`applyLook`): what is changed in the settings shows there. It runs no app, and the map is a drawing. Several cars
+  take turns until one is picked; nothing moves with Android's animations off. Before the first car it's the logo.
+- **Sound played elsewhere needs no permission.** With Bluetooth, the phone's speaker or its jack picked for the sound,
+  the screen capture is no longer asked for.
+- **The search finds settings, not only pages.** `SettingsIndex` lists them by hand, since a page's settings are only
+  known by drawing it; a test reads the pages' code and fails when one is missing. A result opens its page, scrolls to
+  the setting and marks it for a moment. A setting that only shows while another is on leads to that one
+  (`SettingsIndex.shownBy`), and the page says so when there is neither.
+- ***Fix a problem*** starts from what happens in the car ("the screen stays black") and leads to the settings that
+  help. They stay where they are: a setting in two places would have two states on screen.
+- Calls moved from the connection page to *Messages and calls*, updates to *About AARE*, and the connection's technical
+  details (transport, video, certificate) from the home screen to *Advanced*.
