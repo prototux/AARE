@@ -94,14 +94,17 @@ internal fun TemplateContent(template: Template) {
 }
 
 /**
- * MediaPlaybackTemplate (experimental): the library only carries a header; the now-playing UI
- * itself comes from the app's media session, which the host shows elsewhere.
+ * MediaPlaybackTemplate (experimental): the library only carries a header. The host draws the player
+ * from the app's media session, and the back button when the app leaves it out (Spotify does).
  */
 @AndroidXOptIn(markerClass = [ExperimentalCarApi::class])
 @Composable
 private fun MediaPlaybackTemplateView(t: MediaPlaybackTemplate) {
     val host = LocalTemplateHost.current
-    TemplateScaffold(headerSpec(headerOrNull { t.header })) {
+    val header = headerSpec(headerOrNull { t.header })
+    val start = header.start?.takeIf { it.type != Action.TYPE_APP_ICON } ?: Action.BACK
+    TemplateScaffold(HeaderSpec(header.title, start, header.end)) {
+        host.mediaPlayer?.let { player -> player(Modifier.fillMaxSize()); return@TemplateScaffold }
         Column(
             Modifier.fillMaxSize().padding(32.dp),
             verticalArrangement = Arrangement.Center,
