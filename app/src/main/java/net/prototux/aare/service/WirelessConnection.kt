@@ -168,7 +168,8 @@ internal class WirelessConnection(
                             val byHand = wifiToJoinByHand(e, approval.asked)
                             state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why, joinByHand = byHand) }
                             if (byHand != null) notifications.offerJoinByHand(byHand) else notifications.clearJoinByHand()
-                            // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
+                            // No idle stop here, nor on the early returns above, for now: the next try would then mostly start
+                            // from the Bluetooth receiver with the service stopped, which nobody has checked on a phone.
                             return@launch
                         }
                     }

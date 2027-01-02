@@ -85,7 +85,7 @@ class WirelessPermissionException(val missing: List<String>) :
  * and is usually already connected for calls (HFP) when this runs.
  *
  * With [Options.wppTcp], on Android 11+, a head unit that offered WPP over TCP gets the same exchange
- * over TLS on its network instead (see [WppTcpConfigs], docs/decisions.md).
+ * over TLS on its network instead (see [WppTcpConfigs]).
  */
 @SuppressLint("MissingPermission") // every entry point calls requirePermissions()
 class WirelessConnector(context: Context, private val log: AapLog, private val options: Options = Options()) {
