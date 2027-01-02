@@ -70,6 +70,22 @@ object WppStatus {
     const val WIFI_NETWORK_UNAVAILABLE = -11
 }
 
+/** WifiStartRequest.reason: who wants the projection to start. */
+object WppStartReason {
+    /** The person asked for it on the head unit. */
+    const val USER_REQUEST = 0
+    const val AUTO_LAUNCH = 1
+    const val AUTOMATIC_RESTART = 2
+
+    fun name(reason: Int?): String = when (reason) {
+        null -> "no reason given"
+        USER_REQUEST -> "USER_REQUEST"
+        AUTO_LAUNCH -> "AUTO_LAUNCH"
+        AUTOMATIC_RESTART -> "AUTOMATIC_RESTART"
+        else -> "reason $reason"
+    }
+}
+
 /** WifiConnectionRejection.reason. */
 object WppRejectionReason {
     const val UNKNOWN = 0

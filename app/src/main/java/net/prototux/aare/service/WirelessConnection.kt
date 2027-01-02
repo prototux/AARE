@@ -50,6 +50,8 @@ internal class WirelessConnection(
     private val current: CurrentSession,
     private val awake: ServiceWakeLocks,
     private val approval: CarWifiApproval,
+    /** A connection is about to be made: a Bluetooth link still open to the car would be in its way. */
+    private val onConnecting: () -> Unit,
     private val protocols: (CarProtocol) -> WirelessProtocol,
 ) : ServicePart(shared) {
     private var job: Job? = null
@@ -82,6 +84,7 @@ internal class WirelessConnection(
             return
         }
         lastAddress = address
+        onConnecting()
         log("wireless: connecting to $address")
         state.update { it.copy(status = context.getString(R.string.notif_status_connecting_wirelessly)) }
         val lock = awake.connecting()

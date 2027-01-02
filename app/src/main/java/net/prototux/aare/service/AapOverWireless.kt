@@ -22,6 +22,7 @@ internal class AapOverWireless(
     private val aap: AapStarter,
     private val approval: CarWifiApproval,
     private val certs: CertificateStore,
+    private val button: CarConnectButton,
 ) : ServicePart(shared), WirelessProtocol {
     override fun prepare(adapter: BluetoothAdapter, device: BluetoothDevice): WirelessSeries? {
         val address = device.address
@@ -44,6 +45,7 @@ internal class AapOverWireless(
         val connector = connector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi)
         return WirelessSeries(connector.missingPermissions(), changingWifi) {
             aap.start(connector.connect(device), LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
+            button.watch(address, connector.setupLink)
         }
     }
 

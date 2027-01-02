@@ -18,6 +18,7 @@ internal class AfterSession(
     private val reconnects: ReconnectSeries,
     private val usb: UsbConnection,
     private val awake: ServiceWakeLocks,
+    private val button: CarConnectButton,
 ) : ServicePart(shared) {
     fun onEnded(session: CarSession, end: LinkEnd) {
         server.onSessionEnded(end)
@@ -34,5 +35,6 @@ internal class AfterSession(
         // Not before a reconnect series holds its own: the phone could fall asleep in between.
         awake.releaseSession()
         usb.onSessionEnded(session, untrusted = end.untrusted != null, reconnectingWirelessly = reconnects.running)
+        button.onSessionEnded()
     }
 }

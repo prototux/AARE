@@ -35,6 +35,7 @@ import net.prototux.aare.aap.wireless.WppStatus
 import net.prototux.aare.aap.wireless.WppTls
 import net.prototux.aare.aap.wireless.WppVersion
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -211,6 +212,10 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
 
     fun missingPermissions(): List<String> = requiredPermissions().filter { !granted(it) }
 
+    /** The link the last [connect] was set up over, as long as its session runs. */
+    @Volatile var setupLink: SetupLink? = null
+        private set
+
     /** A wireless adapter got its one quick first try (see [WirelessBootstrap.isDongle]); for this connector's attempts. */
     private val dongleQuickTryUsed = AtomicBoolean(false)
 
@@ -233,6 +238,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         private val aborted = AtomicBoolean(false)
         @Volatile private var rfcomm: BluetoothSocket? = null
         @Volatile private var bootstrap: WirelessBootstrap? = null
+        /** The link [bootstrap] runs on, which may stay when the session ends. */
+        @Volatile private var wppLink: SetupLink? = null
         @Volatile private var network: HeadUnitNetwork? = null
         /** The TLS socket of WPP over TCP. */
         @Volatile private var wpp: Socket? = null
@@ -304,15 +311,18 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         }
 
         /**
-         * Releases TCP, the WPP link (RFCOMM or TLS) and the network request (last, so a blocked join()
-         * wakes up). Safe to call more than once: every close is idempotent.
+         * Releases TCP, the WPP link (RFCOMM or TLS; not one that is [kept][SetupLink.keep]) and the
+         * network request (last, so a blocked join() wakes up). Safe to call more than once: every
+         * close is idempotent.
          */
         private fun releaseAll() {
             transport?.let { runCatching { it.close() } }
             tcp?.let { runCatching { it.close() } }
-            bootstrap?.close()
-            wpp?.let { runCatching { it.close() } }
-            rfcomm?.let { runCatching { it.close() } }
+            if (wppLink?.kept != true) {
+                bootstrap?.close()
+                wpp?.let { runCatching { it.close() } }
+                rfcomm?.let { runCatching { it.close() } }
+            }
             network?.release()
         }
 
@@ -336,6 +346,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             // Gone before the session could begin: a failed link like any other, and tried again like one.
             if (net.loss.happened) throw WirelessException("lost the head unit's network", serverUnreachable = true)
             if (aborted.get()) throw WirelessException("cancelled")
+            setupLink = wppLink
             log.i("wireless: connected, $name")
             return t
         }
@@ -398,7 +409,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 transport?.let { runCatching { it.close() } }
                 listOfNotNull(tcp, wpp).forEach { runCatching { it.close() } }
                 net.release()
-                bootstrap = null; transport = null; tcp = null; wpp = null; network = null
+                bootstrap = null; wppLink = null; transport = null; tcp = null; wpp = null; network = null
                 return null
             }
         }
@@ -493,8 +504,13 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     // It does not know this phone or its token: no more TCP at this version, not one more strike.
                     if (wppOverTcp) stored?.let { tcpConfigs.refused(device.address, it.version) }
                 }
+
+                override fun onStartRequest(reason: Int?) { wppLink?.onStartRequest?.invoke(reason) }
             }, log, bootstrapOptions(link))
             bootstrap = b
+            val socket: Closeable? = if (link == null) rfcomm else wpp
+            val its = SetupLink(b, overBluetooth = link == null) { runCatching { socket?.close() } }
+            wppLink = its
             thread(name = if (link == null) "aa-wireless-rfcomm" else "aa-wireless-wpp-tcp", isDaemon = true) {
                 try {
                     b.run()
@@ -508,6 +524,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                         tcp?.let { runCatching { it.close() } }
                     }
                 }
+                its.ended()
                 if (!ready.isDone) ready.completeExceptionally(WirelessException("bootstrap ended without result"))
             }
             return try {

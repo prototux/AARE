@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -77,6 +78,7 @@ class ProjectionService : Service() {
     private lateinit var usb: UsbConnection
     private lateinit var server: HeadUnitServer
     private lateinit var wireless: WirelessConnection
+    private lateinit var button: CarConnectButton
     private lateinit var reconnects: ReconnectSeries
     private lateinit var downloads: CertificateDownloads
     private lateinit var afterSession: AfterSession
@@ -112,14 +114,15 @@ class ProjectionService : Service() {
         shared = ServiceShared(this, settings, main, scope, notifications, _state, ::scheduleIdleStop)
         consent = CaptureConsent(shared, goForeground = { goForeground(mediaProjection = true) }, onChanged = { current.session?.onCaptureConsentChanged() })
         current = CurrentSession(shared, media, consent, awake,
-            onStarting = { kind, peerKey -> reconnects.onSessionStarting(kind, peerKey) }, onEnded = { session, end -> afterSession.onEnded(session, end) })
+            onStarting = { kind, peerKey -> button.letGo(); reconnects.onSessionStarting(kind, peerKey) }, onEnded = { session, end -> afterSession.onEnded(session, end) })
         val aap = AapStarter(shared, current, certs)
         usb = UsbConnection(shared, current, aap)
         server = HeadUnitServer(shared, current, aap)
+        button = CarConnectButton(CarButtonPart(shared, current, awake, connectTo = { wireless.connect(it) }), SystemClock::elapsedRealtime)
         val approval = CarWifiApproval(shared)
-        val aapOverWireless = AapOverWireless(shared, aap, approval, certs)
+        val aapOverWireless = AapOverWireless(shared, aap, approval, certs, button)
         val carPlayOverWireless = CarPlayOverWireless(shared, current, approval, onDialled = { wireless.connect(it) })
-        wireless = WirelessConnection(shared, current, awake, approval) { protocol ->
+        wireless = WirelessConnection(shared, current, awake, approval, onConnecting = { button.letGo() }) { protocol ->
             when (protocol) {
                 CarProtocol.AAP -> aapOverWireless
                 CarProtocol.CARPLAY -> carPlayOverWireless
@@ -127,7 +130,7 @@ class ProjectionService : Service() {
         }
         reconnects = ReconnectSeries(shared, current, wireless, awake)
         downloads = CertificateDownloads(shared, current, wireless, certs)
-        afterSession = AfterSession(shared, server, CertificateRefusals(shared, current, certs, downloads), reconnects, usb, awake)
+        afterSession = AfterSession(shared, server, CertificateRefusals(shared, current, certs, downloads), reconnects, usb, awake, button)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -154,6 +157,7 @@ class ProjectionService : Service() {
         // Pending retries and idle checks would run on a dead instance.
         main.removeCallbacksAndMessages(null)
         wireless.cancel()
+        button.letGo()
         reconnects.close()
         usb.close()
         current.close()
@@ -177,6 +181,7 @@ class ProjectionService : Service() {
     private fun wirelessTurnedOff() {
         reconnects.wirelessTurnedOff()
         wireless.wirelessTurnedOff()
+        button.letGo()
         current.wirelessTurnedOff()
     }
 
@@ -197,17 +202,20 @@ class ProjectionService : Service() {
         reconnecting = reconnects.running,
         consentHeld = consent.held,
         certDownloading = downloads.running,
+        waitingForButton = button.waiting,
     )
 
     /**
      * Ends the car connection but keeps the service while it holds the screen-capture consent, so
      * the next drive has car audio without asking again. Waiting costs next to nothing: no wakelock
-     * and no capture outside a session. Without the consent the service goes away as usual.
+     * and no capture outside a session. It also stays for the car's own connect button, while the
+     * car is near ([CarConnectButton]). Without either the service goes away as usual.
      */
     private fun disconnect() {
         usb.forget()
         reconnects.endedByUser()
         wireless.cancel()
+        button.disconnected()
         if (current.running) log(if (consent.held) "disconnected by the user; keeping the screen-capture consent" else "disconnected by the user")
         current.stop()
     }
@@ -216,6 +224,7 @@ class ProjectionService : Service() {
         // Before the session: its onEnded may come after the stop, and must not reconnect.
         usb.forget()
         reconnects.endedByUser()
+        button.letGo()
         current.stop()
         server.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
