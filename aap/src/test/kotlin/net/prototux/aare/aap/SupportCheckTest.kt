@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -30,6 +31,7 @@ class SupportCheckTest {
         val running = CountDownLatch(1)
         val closed = CountDownLatch(1)
         val discoveries = AtomicInteger()
+        val notes = CopyOnWriteArrayList<String>()
         @Volatile var closeReason: String? = null
         @Volatile var closeError: Throwable? = null
         val hu: HeadUnitSimulator
@@ -52,6 +54,7 @@ class SupportCheckTest {
             return emptyList()
         }
         override fun onSupportCheck(session: AapSession) = checked.countDown()
+        override fun onNote(session: AapSession, line: String) { notes += line }
         override fun onRunning(session: AapSession) = running.countDown()
         override fun onClosed(session: AapSession, reason: String, error: Throwable?) {
             closeReason = reason
@@ -152,6 +155,10 @@ class SupportCheckTest {
         link.assertToldYes()
         link.assertRuns()
         assertEquals("one link all along", 1L, link.closed.count)
+        assertEquals("the check, the way back and the real list: ${link.notes}", 3, link.notes.size)
+        assertTrue(link.notes[0], link.notes[0].startsWith("discovery: 0 services in ") && link.notes[0].endsWith("support check: yes"))
+        assertTrue(link.notes[1], link.notes[1].startsWith("the car connects for real on the link of its check, "))
+        assertTrue(link.notes[2], link.notes[2].endsWith("no support check"))
     }
 
     @Test

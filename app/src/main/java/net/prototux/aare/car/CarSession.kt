@@ -61,7 +61,7 @@ class CarSession(
     private val link: CarLink = connector.connect(this) { SessionRules(shared.vehicleOverride, sound.soundOutput.throughCar) }.also { shared.link = it }
     private val linkName = connector.name
 
-    private val video: SessionVideo = SessionVideo(shared) { shown -> bluetooth.onPicture(shown) }
+    private val video: SessionVideo = SessionVideo(shared, onPicture = { shown -> bluetooth.onPicture(shown) }, onScreen = { given -> bluetooth.onScreen(given) })
     private val sound = SessionSound(shared, link.soundFocus)
     private val pauses = MusicPauses(shared, sound)
     private val microphone = SessionMicrophone(shared, pauses)
@@ -227,6 +227,7 @@ class CarSession(
             carStatus.mediaDisplay = offer.media
             carStatus.phoneDisplay = offer.phone
             offer.bluetooth?.let(this@CarSession.bluetooth::open)
+                ?: DiagLog.add("car bluetooth: not announcing the phone to the car, no Bluetooth service of the car is open")
             // A car that lists the rotary controller has a knob before its first turn (the layout switch's hold).
             val listsKnob = offer.controls?.hasKnob == true
             main.post {

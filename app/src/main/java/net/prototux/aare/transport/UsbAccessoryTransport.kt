@@ -3,6 +3,8 @@ package net.prototux.aare.transport
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import net.prototux.aare.DiagLog
 import net.prototux.aare.aap.AapException
 import net.prototux.aare.aap.Transport
 import java.io.FileInputStream
@@ -17,7 +19,12 @@ import java.util.concurrent.atomic.AtomicInteger
  * manufacturer "Android", model "Android Auto" (see [isAndroidAuto]), then talk AAP over the
  * bulk endpoints.
  */
-class UsbAccessoryTransport(usb: UsbManager, val accessory: UsbAccessory) : Transport {
+class UsbAccessoryTransport(
+    usb: UsbManager,
+    val accessory: UsbAccessory,
+    /** When Android last announced the head unit (elapsedRealtime), null if it didn't. */
+    announcedAt: Long?,
+) : Transport {
     private val fd: ParcelFileDescriptor = usb.openAccessory(accessory)
         ?: throw AapException(cannotOpen(accessory.model, usb.hasPermission(accessory), held.get()))
     init { held.incrementAndGet() }
@@ -26,7 +33,7 @@ class UsbAccessoryTransport(usb: UsbManager, val accessory: UsbAccessory) : Tran
 
     // Reads from an accessory must use buffers of at least one USB bulk transfer (16 kB),
     // otherwise the kernel drops the rest of the transfer. FrameReader buffers 64 kB.
-    override val input: InputStream = FileInputStream(fd.fileDescriptor)
+    override val input: InputStream = UsbFirstWords(FileInputStream(fd.fileDescriptor), announcedAt, SystemClock::elapsedRealtime, DiagLog::add)
     // The accessory fd has no kernel send buffer (unlike a TCP socket). The buffer joins a frame's
     // header and body into one write; FrameWriter flushes after every frame, so each frame still
     // leaves as its own bulk transfer (some head units parse exactly one frame per transfer).

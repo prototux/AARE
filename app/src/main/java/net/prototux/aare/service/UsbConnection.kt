@@ -74,7 +74,7 @@ internal class UsbConnection(
             requestPermission(usb, accessory)
             return
         }
-        val transport = runCatching { UsbAccessoryTransport(usb, accessory) }.getOrElse { e ->
+        val transport = runCatching { UsbAccessoryTransport(usb, accessory, announcedAt) }.getOrElse { e ->
             // Opening right after the attach can fail; one more try after 500 ms works.
             if (retryOpen) {
                 log("USB: ${e.message}; trying again in 500 ms")

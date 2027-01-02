@@ -33,6 +33,7 @@ import net.prototux.aare.link.CarSpeaker
 import net.prototux.aare.link.CarSpeakerListener
 import net.prototux.aare.link.SoundStream
 import net.prototux.aare.link.pcm.PcmFormat
+import net.prototux.aare.media.PlaybackInfo
 import net.prototux.aare.player.CarPlayerAudio
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.settings.SoundPrefs
@@ -278,7 +279,8 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
             holdThroughStalls = method != null, holdBeforeFirstAck = wireless, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia },
             // Android lowers the music for a prompt as it plays it. Screen capture copies it before that.
-            lowered = { method == CaptureMethod.PLAYBACK_CAPTURE && audioFocus.promptOverMusic }, onFailed = { ended ->
+            lowered = { method == CaptureMethod.PLAYBACK_CAPTURE && audioFocus.promptOverMusic },
+            playerState = { describePlayer(media.playback.value) }, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -448,7 +450,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(format.sampleRate, format.channels)), channel, audioFocus.media, silence,
             silenceMs = silenceMs(guidance = false), restMs = musicRestMs, hushed = { hushMedia },
             // The player lowers itself for a prompt after this copy was taken.
-            lowered = { audioFocus.promptOverMusic }, onFailed = { _ ->
+            lowered = { audioFocus.promptOverMusic }, playerState = { describePlayer(media.playback.value) }, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.stream, out)) {
                     playerHasMedia = false
@@ -529,4 +531,12 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         /** How long a player's pause takes to fade out, kept silent on the phone when a session ends (see teardown). */
         private const val PAUSE_FADE_MS = 1_000L
     }
+}
+
+/** What the phone's player says of itself, for the log of music that went silent. Not which app or song it is. */
+internal fun describePlayer(info: PlaybackInfo?): String? = when {
+    info == null -> null
+    info.playing -> "its player says it plays"
+    info.playWanted -> "its player is loading"
+    else -> "its player is paused"
 }

@@ -177,7 +177,7 @@ class AapLink(
                 0 -> if (screen == null) {
                     mainDisplayId = s.mediaSinkService.displayId
                     val codec = parts.pickVideoCodec(s.mediaSinkService.videoConfigsList.toVideoOffers(session))
-                    screen = VideoChannel(s, AapScreenEvents(session, parts.screen), codec.toMediaCodecType(),
+                    screen = VideoChannel(s, AapScreenEvents(session, parts.screen, listener::onNote), codec.toMediaCodecType(),
                         allowDropOverflow = rules.dropOverflow, startOnFocus = rules.startVideoOnFocus).added()
                 }
                 1 -> if (cluster == null)

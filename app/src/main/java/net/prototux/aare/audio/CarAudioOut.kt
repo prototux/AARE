@@ -60,6 +60,8 @@ class CarAudioOut(
      * heard, but the stream that follows is whole. See [SlowTake] for what such a car does otherwise.
      */
     private val restMs: Long = 0,
+    /** Media only: what the phone's player says of itself, for the log of a stream that ends by silence; null without one. */
+    private val playerState: () -> String? = { null },
 ) {
     /** How a capture ended by itself. */
     enum class Ended {
@@ -248,7 +250,7 @@ class CarAudioOut(
                     // A longer silence is for a stream that is open. Without the car's focus there is
                     // none (a call): the focus is given back as usual, so the next sound asks for it.
                     noteDropped()
-                    noteStream(now)
+                    noteStream(now, bySilence = true)
                     channel.stopPlayback()
                     focus.request(false)
                     setPlaying(false)
@@ -339,13 +341,17 @@ class CarAudioOut(
     private var focusDropped = 0
     private var underflowsAtStart = 0
 
-    /** One connection-log line per stream: how the car kept up with it. */
-    private fun noteStream(now: Long) {
+    /**
+     * One connection-log line per stream: how the car kept up with it. Music that ends [bySilence] while its player says
+     * it plays wasn't paused: the sound didn't reach AARE.
+     */
+    private fun noteStream(now: Long, bySilence: Boolean = false) {
         if (!channel.started) return
         DiagLog.add("car audio ($label): stream ${(now - startedAtMs) / 1000.0} s, sent ${channel.streamSent}, " +
             "${channel.streamAcks} acks, window ${channel.maxUnacked}, longest ack wait ${channel.maxAckGapMs} ms, " +
             "backlog max $maxQueued, car underflows ${channel.underflows - underflowsAtStart}" +
-            if (focusDropped > 0) ", $focusDropped chunks muted (no focus)" else "")
+            (if (focusDropped > 0) ", $focusDropped chunks muted (no focus)" else "") +
+            if (bySilence && !guidance) ", ended by silence, ${playerState() ?: "no player known"}" else "")
     }
 
     private var lastAckless = false

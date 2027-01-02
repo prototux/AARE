@@ -201,6 +201,8 @@ class AapSession(
         private set
     /** Counts the support checks, as each takes the session back to its start: the timers of the time before don't count then. */
     @Volatile private var checks = 0
+    /** When the last one was (reader thread only). */
+    private var checkedMs = 0L
     @Volatile private var tlsStarted = false
     @Volatile var discovery: ServiceDiscoveryResponse? = null
         private set
@@ -603,7 +605,8 @@ class AapSession(
             ControlMsg.SERVICE_DISCOVERY_UPDATE -> onServiceUpdate(ServiceDiscoveryUpdate.parseFrom(msg.bodyBytes()))
             ControlMsg.CHANNEL_OPEN_RESPONSE -> log.w("channel open response on control channel")
             // It doesn't say which: the last ones sent are the suspects (#100: a protocol 1.3 unit).
-            ControlMsg.UNEXPECTED_MESSAGE -> log.w("head unit refused a message (unexpected message); last sent: " +
+            ControlMsg.UNEXPECTED_MESSAGE -> log.w("head unit refused a message (unexpected message, protocol " +
+                "${headUnitVersion?.let { (major, minor) -> "$major.$minor" } ?: "unknown"}); last sent: " +
                 synchronized(recentlySent) { recentlySent.joinToString() }.ifEmpty { "nothing logged" })
             else -> log.d("unhandled control message $msg")
         }
@@ -753,6 +756,7 @@ class AapSession(
     private fun answerSupportCheck() {
         log.i("head unit only checks whether the phone can project: saying yes, opening nothing")
         checks++
+        checkedMs = now()
         onlyChecked = true
         state = State.VERSION
         headUnitVersion = null
@@ -772,7 +776,7 @@ class AapSession(
 
     /** The head unit connects for real on the link of its check, and in the clear again. */
     private fun startOver() {
-        log.i("head unit starts over after its support check")
+        callbacks.onNote(this, "the car connects for real on the link of its check, ${now() - checkedMs} ms after it")
         queue.clear()
         tlsUp = false
         tlsStarted = false
