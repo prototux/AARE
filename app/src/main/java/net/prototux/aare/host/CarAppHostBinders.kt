@@ -15,9 +15,13 @@ import androidx.car.app.serialization.Bundleable
 /**
  * What the app calls in us. Its calls arrive on binder threads: each is passed on to the part it is for, on
  * the main thread, except the ones the app waits for (the microphone, a limit) and its car hardware.
+ *
+ * Each session has its own set ([forSession]): an app that is being restarted can still call in what its ended session
+ * was given, and that must not change the new one (its map would go to a callback nobody answers).
  */
 internal class CarAppHostBinders(
     shared: CarAppShared,
+    private val replies: ReplyGate,
     private val templates: CarAppTemplates,
     private val mapSurface: CarAppMapSurface,
     private val alerts: CarAppAlerts,
@@ -25,77 +29,88 @@ internal class CarAppHostBinders(
     private val microphone: CarAppMicrophone,
     private val hardware: CarAppHardware,
 ) : CarAppPart(shared) {
-    /** The one the app is created with: it asks it for the others. */
-    val carHost = object : ICarHost.Stub() {
-        override fun getInterfaceVersion(): Int = ICarHost.VERSION
+    /** What the app is created with in the running session. */
+    fun forSession(): ICarHost = Session(replies.current).carHost
 
-        override fun startCarApp(intent: Intent) {
-            main.post { env.startCarApp(app, intent) }
+    private inner class Session(private val session: ReplyGate.Token?) {
+        /** The one the app is created with: it asks it for the others. */
+        val carHost = object : ICarHost.Stub() {
+            override fun getInterfaceVersion(): Int = ICarHost.VERSION
+
+            override fun startCarApp(intent: Intent) {
+                post { env.startCarApp(app, intent) }
+            }
+
+            override fun getHost(type: String): IBinder = when (type) {
+                "app" -> appHost.asBinder()
+                "navigation" -> navigationHost.asBinder()
+                "constraints" -> constraintHost.asBinder()
+                "hardware" -> hardware.host.asBinder()
+                else -> throw IllegalArgumentException("Unknown host type: $type")
+            }
+
+            override fun finish() {
+                post { env.finish(app) }
+            }
         }
 
-        override fun getHost(type: String): IBinder = when (type) {
-            "app" -> appHost.asBinder()
-            "navigation" -> navigationHost.asBinder()
-            "constraints" -> constraintHost.asBinder()
-            "hardware" -> hardware.host.asBinder()
-            else -> throw IllegalArgumentException("Unknown host type: $type")
+        private val appHost = object : IAppHost.Stub() {
+            override fun getInterfaceVersion(): Int = IAppHost.VERSION
+
+            override fun invalidate() {
+                post { templates.fetch() }
+            }
+
+            override fun showToast(text: CharSequence, duration: Int) {
+                post { env.toast(app, text, duration == 1) }
+            }
+
+            override fun setSurfaceCallback(callback: ISurfaceCallback?) {
+                post { mapSurface.setCallback(callback) }
+            }
+
+            override fun sendLocation(location: Location) = Unit
+
+            override fun showAlert(alertBundle: Bundleable) {
+                val a = runCatching { alertBundle.get() as Alert }.getOrNull() ?: return
+                post { alerts.show(a) }
+            }
+
+            override fun dismissAlert(alertId: Int) {
+                post { alerts.withdraw(alertId) }
+            }
+
+            override fun openMicrophone(request: Bundleable): Bundleable? =
+                if (replies.isCurrent(session)) microphone.open(request) else null
         }
 
-        override fun finish() {
-            main.post { env.finish(app) }
-        }
-    }
+        private val navigationHost = object : INavigationHost.Stub() {
+            override fun getInterfaceVersion(): Int = INavigationHost.VERSION
 
-    private val appHost = object : IAppHost.Stub() {
-        override fun getInterfaceVersion(): Int = IAppHost.VERSION
+            override fun navigationStarted() {
+                post { guidance.started() }
+            }
 
-        override fun invalidate() {
-            main.post { templates.fetch() }
-        }
+            override fun navigationEnded() {
+                post { guidance.ended() }
+            }
 
-        override fun showToast(text: CharSequence, duration: Int) {
-            main.post { env.toast(app, text, duration == 1) }
-        }
-
-        override fun setSurfaceCallback(callback: ISurfaceCallback?) {
-            main.post { mapSurface.setCallback(callback) }
+            override fun updateTrip(tripBundle: Bundleable) {
+                val t = runCatching { tripBundle.get() as Trip }.getOrNull() ?: return
+                post { guidance.tripUpdated(t) }
+            }
         }
 
-        override fun sendLocation(location: Location) = Unit
+        private val constraintHost = object : IConstraintHost.Stub() {
+            override fun getInterfaceVersion(): Int = IConstraintHost.VERSION
 
-        override fun showAlert(alertBundle: Bundleable) {
-            val a = runCatching { alertBundle.get() as Alert }.getOrNull() ?: return
-            main.post { alerts.show(a) }
+            override fun getContentLimit(contentType: Int): Int = env.contentLimit(contentType)
+            override fun isAppDrivenRefreshEnabled(): Boolean = false
         }
 
-        override fun dismissAlert(alertId: Int) {
-            main.post { alerts.withdraw(alertId) }
+        /** Runs [call] on the main thread, unless the session is over by then. */
+        private fun post(call: () -> Unit) {
+            main.post { if (replies.isCurrent(session)) call() }
         }
-
-        override fun openMicrophone(request: Bundleable): Bundleable? = microphone.open(request)
-    }
-
-    private val navigationHost = object : INavigationHost.Stub() {
-        override fun getInterfaceVersion(): Int = INavigationHost.VERSION
-
-        override fun navigationStarted() {
-            main.post { guidance.started() }
-        }
-
-        override fun navigationEnded() {
-            main.post { guidance.ended() }
-        }
-
-        override fun updateTrip(tripBundle: Bundleable) {
-            val t = runCatching { tripBundle.get() as Trip }.getOrNull() ?: return
-            main.post { guidance.tripUpdated(t) }
-        }
-    }
-
-    private val constraintHost = object : IConstraintHost.Stub() {
-        override fun getInterfaceVersion(): Int = IConstraintHost.VERSION
-
-        override fun getContentLimit(contentType: Int): Int = env.contentLimit(contentType)
-        override fun isAppDrivenRefreshEnabled(): Boolean = false
     }
 }
