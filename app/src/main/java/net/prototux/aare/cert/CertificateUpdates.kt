@@ -13,6 +13,7 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.service.ServiceNotifications
 import java.text.DateFormat
 import java.util.Date
 import kotlin.concurrent.thread
@@ -35,7 +36,7 @@ object CertificateUpdates {
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     /** How long before the expiry the warning starts. */
     internal const val WARN_DAYS = 14
-    // ProjectionService uses 1-4 (see its companion).
+    // The service uses 1-4 (ServiceNotifications).
     private const val NOTIFICATION_ID = 5
 
     /** The Google-issued certificate [name] expires at [notAfter], or has ([expired]). */
@@ -118,8 +119,8 @@ object CertificateUpdates {
 
     private fun notify(context: Context, title: String, text: String, download: Boolean) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        ProjectionService.ensureChannel(context)
-        val builder = ProjectionService.notificationBuilder(context)
+        ServiceNotifications.ensureChannel(context)
+        val builder = ServiceNotifications.builder(context)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
