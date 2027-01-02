@@ -208,6 +208,7 @@ private fun PhoneScreens(asked: Place?, onThere: () -> Unit) {
                 val askedForAddress by ServiceNotifications.phoneAddressWanted.collectAsState()
                 val addressKnown = remember(refresh) { PhoneBluetoothAddress.find(ctx, settings) != null }
                 ConnectionNotes(state, askedForAddress && !addressKnown) { at = Place(Page.CONNECTION, setting = ctx.getString(R.string.setup_bt_address_label)) }
+                ThemeTakenBack(settings, refresh) { at = Place(Page.THEME) }
                 HomeTiles(tight) { at = if (it == null) Place(list = true) else Place(it) }
             }
         }

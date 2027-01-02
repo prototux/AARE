@@ -15,6 +15,8 @@ import net.prototux.aare.Settings
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.settings.BarPrefs
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.rememberThemeEdits
+import net.prototux.aare.ui.rememberThemeInUse
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /** What may change on the move: messages, sound, and Passenger mode as far as [passengerSwitchable] lets it. */
@@ -47,11 +49,11 @@ internal fun DrivingSection(settings: Settings, drivingRestricted: Boolean, onVi
 
 /** How the car screen looks: colors, bar, style, app list. */
 @Composable
-internal fun LookSection(settings: Settings) = SettingsCard {
+internal fun LookSection(settings: Settings, car: String?) = SettingsCard {
     var theme by remember { mutableStateOf(settings.look.carTheme) }
     var rail by remember { mutableStateOf(settings.bar.railPosition) }
-    var style by remember { mutableStateOf(settings.look.style) }
-    var accent by remember { mutableStateOf(settings.look.carAccent) }
+    val inUse = rememberThemeInUse(settings, car)
+    val edits = rememberThemeEdits(car)
     var darkBar by remember { mutableStateOf(settings.bar.darkBar) }
     var hideBar by remember { mutableStateOf(settings.bar.hideBar) }
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.bar.railWidgets)) }
@@ -67,10 +69,10 @@ internal fun LookSection(settings: Settings) = SettingsCard {
     // These bring their own spacing.
     Column {
         ThemeChoices(
-            style, accent,
+            inUse.style, inUse.file.accentId,
             select = { title, options, selected, onSelect -> CarSelect(title, options, selected, ::styleSwatch, onSelect) },
-            onStyle = { style = it; settings.look.style = it },
-            onAccent = { accent = it; settings.look.carAccent = it },
+            onStyle = { settings.look.useIn(car, it) },
+            onAccent = edits::accent,
         )
     }
     Choice(stringResource(R.string.app_list_style_title), listOf(AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
