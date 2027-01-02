@@ -275,7 +275,6 @@
     <string name="setup_car_key_tel">Telefoon</string>
     <string name="setup_car_key_button">Knop %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Niet aangesloten bij Google. Android Auto is een handelsmerk van Google LLC.</string>
-    <string name="setup_choice_style">Stijl</string>
     <string name="setup_choice_theme">Thema</string>
     <string name="setup_choice_layout">Indeling</string>
     <string name="setup_layout_taskbar">Taakbalk</string>
@@ -284,7 +283,6 @@
     <string name="setup_style_custom">Aangepast</string>
     <string name="theme_high_contrast">Hoog contrast</string>
     <string name="theme_night">Nacht</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Accentkleur</string>
     <string name="accent_theme">Van het thema</string>
     <string name="accent_phone">Van de telefoon</string>

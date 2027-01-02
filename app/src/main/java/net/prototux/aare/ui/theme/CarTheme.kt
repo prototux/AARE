@@ -141,9 +141,11 @@ val LocalCarColors = staticCompositionLocalOf { AareTheme.nightColors }
 data class CarThemeSpec(
     /** Stored in the settings: never change it once released. */
     val id: String,
-    /** Shown in the settings: a name like "AARE" or "CarPlay", or [nameRes] if set (a word to translate). */
+    /** Shown in the settings: a name like "AARE" or "Playful", or [nameRes] if set (a word to translate). */
     val name: String,
     @StringRes val nameRes: Int = 0,
+    /** What it looks like, in a sentence. */
+    @StringRes val aboutRes: Int,
     val day: ColorScheme,
     val night: ColorScheme,
     val dayColors: CarColors,

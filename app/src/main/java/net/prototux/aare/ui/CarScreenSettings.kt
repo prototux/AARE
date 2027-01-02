@@ -31,7 +31,8 @@ import net.prototux.aare.settings.LookPrefs
 import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.RailWidgetsEditor
-import net.prototux.aare.ui.car.StyleChoices
+import net.prototux.aare.ui.car.label
+import net.prototux.aare.ui.car.style
 import net.prototux.aare.ui.car.styleSwatch
 import net.prototux.aare.ui.home.CarPicture
 import net.prototux.aare.ui.home.HomeCar
@@ -39,11 +40,14 @@ import net.prototux.aare.ui.home.homeCars
 import net.prototux.aare.ui.theme.CarTextSize
 
 @Composable
-internal fun CarScreenSettings(settings: Settings, refresh: Int, openDashboard: () -> Unit) {
+internal fun CarScreenSettings(settings: Settings, refresh: Int, open: (Page) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Rows {
+            SettingsRow(Page.THEME.icon, stringResource(Page.THEME.titleRes), settings.look.style.label()) { open(Page.THEME) }
+            SettingsRow(Page.DASHBOARD.icon, stringResource(Page.DASHBOARD.titleRes), stringResource(R.string.dash_page_subtitle)) { open(Page.DASHBOARD) }
+        }
         LookSection(settings)
-        Rows { SettingsRow(Page.DASHBOARD.icon, stringResource(Page.DASHBOARD.titleRes), stringResource(R.string.dash_page_subtitle), openDashboard) }
-        CustomizeSection(settings)
+        BarSection(settings)
         DrivingSection(settings)
         PhoneScreenSection(settings, refresh)
     }
@@ -55,18 +59,13 @@ internal fun CarScreenSettings(settings: Settings, refresh: Int, openDashboard: 
  */
 @Composable
 internal fun DisplayPicture(settings: Settings) {
-    val ctx = LocalContext.current
     var changes by remember { mutableIntStateOf(0) }
     DisposableEffect(settings) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> changes++ }
         settings.registerListener(listener)
         onDispose { settings.unregisterListener(listener) }
     }
-    val car = remember {
-        val cars = homeCars(settings.cars.knownCars, DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts))
-        val last = lastCar(settings, KnownHeadUnits(ctx))
-        cars.firstOrNull { it.name == last?.trim() } ?: HomeCar("", null)
-    }
+    val car = rememberLastCar(settings)
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         CarPicture(car, settings, changes, 190.dp, Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
@@ -75,24 +74,24 @@ internal fun DisplayPicture(settings: Settings) {
     }
 }
 
+/** The car connected last, whose screen the pictures show. */
+@Composable
+internal fun rememberLastCar(settings: Settings): HomeCar {
+    val ctx = LocalContext.current
+    return remember {
+        val cars = homeCars(settings.cars.knownCars, DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts))
+        val last = lastCar(settings, KnownHeadUnits(ctx))
+        cars.firstOrNull { it.name == last?.trim() } ?: HomeCar("", null)
+    }
+}
+
 @Composable
 private fun LookSection(settings: Settings) {
     var theme by remember { mutableStateOf(settings.look.carTheme) }
     var nightSource by remember { mutableStateOf(settings.look.nightSource) }
-    var themeId by remember { mutableStateOf(settings.look.carThemeId) }
-    var layoutId by remember { mutableStateOf(settings.look.carLayoutId) }
-    var accent by remember { mutableStateOf(settings.look.carAccent) }
     var textSize by remember { mutableStateOf(settings.look.carTextSize) }
     var controlSize by remember { mutableStateOf(settings.look.carControlSize) }
     Section(stringResource(R.string.setup_section_look)) {
-        StyleChoices(
-            themeId, layoutId, accent,
-            choice = { title, options, selected, onSelect -> Choices(title, options, selected, onSelect) },
-            onChange = { t, l -> themeId = t; layoutId = l; settings.look.carThemeId = t; settings.look.carLayoutId = l },
-            onAccent = { accent = it; settings.look.carAccent = it },
-            select = { title, options, selected, onSelect -> Select(title, options, selected, ::styleSwatch, onSelect) },
-        )
-        Spacer(Modifier.height(12.dp))
         Choices(stringResource(R.string.setup_choice_colors), listOf(LookPrefs.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), LookPrefs.THEME_DARK to stringResource(R.string.setup_choice_dark), LookPrefs.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
             theme = it; settings.look.carTheme = it
         }
@@ -127,7 +126,7 @@ internal fun nightSources(): List<Pair<String, String>> = listOf(
 
 /** What the bar, the app list and the split screen do: folded, since most never change it. */
 @Composable
-private fun CustomizeSection(settings: Settings) {
+private fun BarSection(settings: Settings) {
     var rail by remember { mutableStateOf(settings.bar.railPosition) }
     var chrome by remember { mutableStateOf(settings.look.carChrome) }
     var darkBar by remember { mutableStateOf(settings.bar.darkBar) }
@@ -136,7 +135,7 @@ private fun CustomizeSection(settings: Settings) {
     var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.bar.railWidgets)) }
     var appList by remember { mutableStateOf(settings.apps.appListStyle) }
     var appLook by remember { mutableStateOf(net.prototux.aare.ui.car.AppListLook.parse(settings.apps.appListLook)) }
-    Folded(stringResource(R.string.look_customize), stringResource(R.string.look_customize_line), CUSTOMIZE) {
+    Folded(stringResource(R.string.look_bar_title), stringResource(R.string.look_customize_line), BAR) {
         Select(stringResource(R.string.setup_choice_bar), listOf(BarPrefs.RAIL_AUTO to stringResource(R.string.setup_choice_bar_auto), BarPrefs.RAIL_LEFT to stringResource(R.string.setup_choice_left), BarPrefs.RAIL_RIGHT to stringResource(R.string.setup_choice_right), BarPrefs.RAIL_BOTTOM to stringResource(R.string.setup_choice_bottom)), rail) {
             rail = it; settings.bar.railPosition = it
         }
@@ -167,8 +166,8 @@ private fun CustomizeSection(settings: Settings) {
     }
 }
 
-/** What is folded under *Customize*: a search for one of them opens it. */
-private val CUSTOMIZE = listOf(
+/** What is folded under *Bar and app list*: a search for one of them opens it. */
+private val BAR = listOf(
     R.string.setup_choice_bar, R.string.app_list_style_title, R.string.setup_choice_status_items, R.string.setup_toggle_dark_bar_title,
     R.string.setup_toggle_hide_bar_title, R.string.setup_toggle_split_screen_title,
 )

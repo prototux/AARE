@@ -275,7 +275,6 @@
     <string name="setup_car_key_tel">Puhelin</string>
     <string name="setup_car_key_button">Painike %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Ei liity Googleen. Android Auto on Google LLC:n tavaramerkki.</string>
-    <string name="setup_choice_style">Tyyli</string>
     <string name="setup_choice_theme">Teema</string>
     <string name="setup_choice_layout">Asettelu</string>
     <string name="setup_layout_taskbar">Tehtäväpalkki</string>
@@ -284,7 +283,6 @@
     <string name="setup_style_custom">Oma</string>
     <string name="theme_high_contrast">Korkea kontrasti</string>
     <string name="theme_night">Yö</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Korostusväri</string>
     <string name="accent_theme">Teeman</string>
     <string name="accent_phone">Puhelimen</string>

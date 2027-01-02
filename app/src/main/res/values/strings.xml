@@ -381,6 +381,7 @@
     <!-- Under the small picture of the car's screen on the Display page -->
     <string name="look_picture_hint">Changes as you choose</string>
     <string name="look_customize">Customize</string>
+    <string name="look_bar_title">Bar and app list</string>
     <string name="look_customize_line">Bar, app list, split screen, clock and battery</string>
     <string name="setup_choice_colors">Colors</string>
     <string name="setup_choice_colors_auto">Auto</string>
@@ -790,18 +791,37 @@
     <string name="setup_backup_import_failed">This file can\'t be imported: it isn\'t an AARE settings file, or it\'s too large.</string>
     <string name="setup_backup_export_failed">Couldn\'t save the settings file.</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Not affiliated with Google. Android Auto is a trademark of Google LLC.</string>
-    <string name="setup_choice_style">Style</string>
     <string name="setup_choice_theme">Theme</string>
     <string name="setup_choice_layout">Layout</string>
     <string name="setup_layout_taskbar">Taskbar</string>
     <string name="setup_layout_dock">Dock</string>
     <string name="setup_layout_classic">App grid</string>
     <string name="setup_style_custom">Custom</string>
+    <string name="theme_built_in">Built in</string>
+    <string name="theme_yours">Yours</string>
+    <string name="theme_older">Older looks</string>
+    <string name="theme_older_line">The themes of earlier versions</string>
+    <string name="theme_pictures_by_day">Show the pictures by day</string>
+    <string name="theme_pictures_by_night">Show the pictures by night</string>
+    <!-- The theme's name. -->
+    <string name="theme_customize">Customize %1$s</string>
+    <string name="theme_reset">Back to the theme\'s own look</string>
+    <!-- After a tap on another theme, with an Undo button: the user's theme was on a layout that isn't its own. -->
+    <string name="theme_mix_replaced">Your own mix was replaced</string>
+    <string name="theme_about_aare">AARE\'s own look: calm surfaces and a teal accent.</string>
+    <string name="theme_about_previous">In the style of Android Auto in 2022 and 2023: a taskbar, and cards next to the map.</string>
+    <string name="theme_about_legacy">In the style of Android Auto from 2019 on: a bar at the bottom, and your apps as the home screen.</string>
+    <string name="theme_about_playful">In the style of CarPlay: a dock, and pages of apps.</string>
+    <string name="theme_about_high_contrast">Bold text and strong outlines, easy to read in any light.</string>
+    <string name="theme_about_retro">One color on black, like an old display, with a seven-segment clock.</string>
+    <string name="theme_about_material_you">The colors of your phone\'s wallpaper.</string>
+    <string name="theme_about_night">One color on black, for driving in the dark.</string>
+    <string name="theme_about_frosted_glass">Light glass cards over a soft gradient.</string>
+    <string name="theme_about_dark_glass">Dark glass cards over a soft gradient.</string>
     <string name="theme_high_contrast">High contrast</string>
     <string name="theme_night">Night</string>
     <string name="theme_frosted_glass">Frosted glass</string>
     <string name="theme_dark_glass">Dark glass</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Accent color</string>
     <string name="accent_theme">Theme\'s</string>
     <string name="accent_phone">Phone\'s</string>

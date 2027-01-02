@@ -4,6 +4,7 @@ import java.io.InputStream
 import org.json.JSONArray
 import org.json.JSONObject
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.theme.CarThemes
 
 /**
  * AARE's settings ([Settings]' SharedPreferences) as JSON, for exporting to a file and
@@ -257,6 +258,10 @@ object SettingsBackup {
             // The photo behind "custom" isn't in the file, so it would leave the dashboard blank.
             if (value == null || (key == "wallpaper" && value == LookPrefs.WALLPAPER_CUSTOM)) skipped += key
             else values[key] = value
+        }
+        // A theme only a later version has: the one in use stays, on its layout.
+        if ((values["style_theme"] as? String)?.let(CarThemes::knows) == false) {
+            for (key in listOf("style_theme", "style_layout")) if (values.remove(key) != null) skipped += key
         }
         return Imported(values, skipped, blocked)
     }

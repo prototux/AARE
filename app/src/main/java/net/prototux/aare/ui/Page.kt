@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Speed
@@ -50,6 +51,10 @@ internal enum class Page(
     FIX(R.string.settings_page_fix_title, null, Icons.Rounded.Build, PageGroup.HELP),
     ADVANCED(R.string.setup_page_advanced_title, R.string.settings_page_advanced_subtitle, Icons.Rounded.Tune, PageGroup.HELP),
     ABOUT(R.string.settings_page_about_title, null, Icons.Rounded.Info, PageGroup.HELP),
+    /** Its line on Display is the theme in use. */
+    THEME(R.string.setup_choice_theme, null, Icons.Rounded.Palette, parent = CAR_SCREEN),
+    /** Everything a theme lets change. */
+    THEME_DETAILS(R.string.look_customize, null, Icons.Rounded.Tune, parent = THEME),
     DASHBOARD(R.string.setup_section_dashboard, R.string.dash_page_subtitle, Icons.Rounded.Widgets, parent = CAR_SCREEN),
     FACES(R.string.faces_page_title, null, Icons.Rounded.Schedule, parent = DASHBOARD),
     VISUALS(R.string.visuals_title, null, Icons.Rounded.GraphicEq, parent = SOUND),

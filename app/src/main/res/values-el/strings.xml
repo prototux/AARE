@@ -507,7 +507,6 @@
     <string name="setup_backup_import_failed">Αυτό το αρχείο δεν μπορεί να εισαχθεί: δεν είναι αρχείο ρυθμίσεων του AARE ή είναι πολύ μεγάλο.</string>
     <string name="setup_backup_export_failed">Δεν ήταν δυνατή η αποθήκευση του αρχείου ρυθμίσεων.</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Δεν συνδέεται με τη Google. Το Android Auto είναι εμπορικό σήμα της Google LLC.</string>
-    <string name="setup_choice_style">Στυλ</string>
     <string name="setup_choice_theme">Θέμα</string>
     <string name="setup_choice_layout">Διάταξη</string>
     <string name="setup_layout_taskbar">Γραμμή εργασιών</string>
@@ -518,7 +517,6 @@
     <string name="theme_night">Νύχτα</string>
     <string name="theme_frosted_glass">Αμμοβολημένο γυαλί</string>
     <string name="theme_dark_glass">Σκούρο γυαλί</string>
-    <string name="theme_retro">Ρετρό</string>
     <string name="setup_choice_accent">Χρώμα έμφασης</string>
     <string name="accent_theme">Του θέματος</string>
     <string name="accent_phone">Του τηλεφώνου</string>

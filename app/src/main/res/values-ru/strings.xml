@@ -275,7 +275,6 @@
     <string name="setup_car_key_tel">Телефон</string>
     <string name="setup_car_key_button">Кнопка %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Не связано с Google. Android Auto является товарным знаком Google LLC.</string>
-    <string name="setup_choice_style">Стиль</string>
     <string name="setup_choice_theme">Тема</string>
     <string name="setup_choice_layout">Макет</string>
     <string name="setup_layout_taskbar">Панель задач</string>
@@ -284,7 +283,6 @@
     <string name="setup_style_custom">Своя</string>
     <string name="theme_high_contrast">Высокая контрастность</string>
     <string name="theme_night">Ночь</string>
-    <string name="theme_retro">Ретро</string>
     <string name="setup_choice_accent">Акцентный цвет</string>
     <string name="accent_theme">Из темы</string>
     <string name="accent_phone">Из телефона</string>

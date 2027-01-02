@@ -5,6 +5,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.R
 
 /**
  * The look of Android Auto from 2019 to 2022, before the current design. Not affiliated with Google.
@@ -54,7 +55,8 @@ val AndroidAuto2019Theme: CarThemeSpec = run {
     )
     CarThemeSpec(
         id = "android_auto_2019",
-        name = "Android Auto (2019)",
+        name = "AutoDroid Legacy",
+        aboutRes = R.string.theme_about_legacy,
         day = scheme,
         night = scheme,
         dayColors = colors,

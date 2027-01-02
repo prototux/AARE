@@ -50,8 +50,7 @@ internal fun DrivingSection(settings: Settings, drivingRestricted: Boolean, onVi
 internal fun LookSection(settings: Settings) = SettingsCard {
     var theme by remember { mutableStateOf(settings.look.carTheme) }
     var rail by remember { mutableStateOf(settings.bar.railPosition) }
-    var themeId by remember { mutableStateOf(settings.look.carThemeId) }
-    var layoutId by remember { mutableStateOf(settings.look.carLayoutId) }
+    var style by remember { mutableStateOf(settings.look.style) }
     var accent by remember { mutableStateOf(settings.look.carAccent) }
     var darkBar by remember { mutableStateOf(settings.bar.darkBar) }
     var hideBar by remember { mutableStateOf(settings.bar.hideBar) }
@@ -67,11 +66,10 @@ internal fun LookSection(settings: Settings) = SettingsCard {
     }
     // These bring their own spacing.
     Column {
-        StyleChoices(
-            themeId, layoutId, accent,
-            choice = { title, options, selected, onSelect -> Choice(title, options, selected, onSelect) },
+        ThemeChoices(
+            style, accent,
             select = { title, options, selected, onSelect -> CarSelect(title, options, selected, ::styleSwatch, onSelect) },
-            onChange = { t, l -> themeId = t; layoutId = l; settings.look.carThemeId = t; settings.look.carLayoutId = l },
+            onStyle = { style = it; settings.look.style = it },
             onAccent = { accent = it; settings.look.carAccent = it },
         )
     }
