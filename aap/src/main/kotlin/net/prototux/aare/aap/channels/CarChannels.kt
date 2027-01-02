@@ -273,7 +273,9 @@ class WifiProjectionChannel(service: Service) : ServiceChannel(service, "wifi") 
  * While the car pairs, it sends the passkey or PIN it shows ([Listener.onAuthenticationData]); the
  * phone checks it against Android's pairing request and answers with [sendAuthenticationResult].
  */
-class BluetoothChannel(service: Service, private val phoneAddress: String?, private val listener: Listener) : ServiceChannel(service, "bluetooth") {
+class BluetoothChannel(service: Service, phoneAddress: String?, private val listener: Listener) : ServiceChannel(service, "bluetooth") {
+    @Volatile private var phoneAddress: String? = phoneAddress
+
     interface Listener {
         fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) {}
         /** The head unit can't pair now and wants to be asked again later ([announceAgain]), instead of [onPairingResponse]. Reader thread. */
@@ -309,6 +311,12 @@ class BluetoothChannel(service: Service, private val phoneAddress: String?, priv
         val address = phoneAddress ?: return false
         requestPairing(address)
         return true
+    }
+
+    /** Announces the phone by [address], found out only now that the session runs. Returns whether it was sent: not when the channel isn't open. */
+    fun announce(address: String): Boolean {
+        phoneAddress = address
+        return announceAgain()
     }
 
     fun requestPairing(phoneAddress: String) {

@@ -9,6 +9,7 @@ import net.prototux.aare.link.CarBluetooth
 import net.prototux.aare.link.CarBluetoothListener
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.service.ServiceNotifications
+import kotlin.concurrent.thread
 
 /**
  * The car's Bluetooth in a [CarSession]: pairing with it, telling it who the phone is ([onAnswered] when it answered,
@@ -62,6 +63,7 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
 
     /** For the car's pairing handshake: without it we skip that rather than send junk. */
     private fun phoneBtAddress(): String? = PhoneBluetoothAddress.find(context, settings)
+        ?: settings.link.phoneBluetoothAddressRead.takeIf { PhoneBluetoothAddress.isReal(it) && KnownHeadUnits(context).tellsPhoneAddress(carKey) }
 
     /**
      * Bluetooth came on during the session (it was off when the car connected, or was switched off
@@ -101,10 +103,28 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
 
     /**
      * The car shows the picture, or still doesn't well after it was asked to ([SessionVideo]): then it may be waiting to
-     * hear which phone this is (#476, #656), which only the user can tell AARE. Main thread.
+     * hear which phone this is (#476, #656). AARE reads the address itself if it can and tells the car at once; only
+     * the user can help otherwise. Main thread.
      */
     fun onPicture(shown: Boolean) {
         if (shown) return ServiceNotifications.phoneAddressNotNeeded(context)
+        if (carBtAddress == null || phoneBtAddress() != null) return
+        // Shizuku's helper takes a moment to start, and a root manager may ask the user first.
+        thread(isDaemon = true, name = "aare-phone-address") {
+            val address = PhoneBluetoothAddress.own(context, settings)
+            main.post { if (!closed) if (address != null) tell(address) else askUser() }
+        }
+    }
+
+    /** The car is told from the start of its next sessions, too. */
+    private fun tell(address: String) {
+        KnownHeadUnits(context).markTellsPhoneAddress(carKey, carName)
+        val told = bluetooth?.announce(address) == true
+        DiagLog.add("car bluetooth: the car doesn't show the picture; AARE read the phone's Bluetooth address itself and " +
+            if (told) "told the car" else "tells the car at the next connection")
+    }
+
+    private fun askUser() {
         val cars = KnownHeadUnits(context)
         if (!needsPhoneAddress(carHasBluetooth = carBtAddress != null, known = phoneBtAddress() != null, asked = cars.askedPhoneAddress(carKey))) return
         DiagLog.add("car bluetooth: the car doesn't show the picture and wasn't told which phone this is; asking for the phone's Bluetooth address")
@@ -117,7 +137,7 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
         val address = phoneBtAddress()
         // Then the car isn't told which phone this is, and some cars keep a black screen.
         if (address == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
-            "If the car's screen stays black or calls don't reach it, type the address in AARE's settings: My cars, \"Phone Bluetooth address\"")
+            "AARE looks for it if the car's screen stays black. If calls don't reach the car, type it in AARE's settings: My cars, \"Phone Bluetooth address\"")
         return address
     }
 

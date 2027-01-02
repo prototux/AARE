@@ -18,6 +18,7 @@ internal class AfterSession(
     private val reconnects: ReconnectSeries,
     private val usb: UsbConnection,
     private val awake: ServiceWakeLocks,
+    private val button: CarConnectButton,
 ) : ServicePart(shared) {
     fun onEnded(session: CarSession, end: LinkEnd) {
         server.onSessionEnded(end)
@@ -30,9 +31,10 @@ internal class AfterSession(
         notifications.showOngoing(context.getString(R.string.notif_status_not_connected))
         // After a drive is when a phone without the app open learns its certificate is about to expire.
         CertificateUpdates.refresh(context)
-        reconnects.onSessionEnded(end, phoneRefused)
+        reconnects.onSessionEnded(end, phoneRefused, restart = button.restarts())
         // Not before a reconnect series holds its own: the phone could fall asleep in between.
         awake.releaseSession()
         usb.onSessionEnded(session, end, reconnectingWirelessly = reconnects.running)
+        button.onSessionEnded()
     }
 }

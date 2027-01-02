@@ -9,6 +9,8 @@ interface CarBluetooth {
      * not open yet, or the phone's address isn't known.
      */
     fun announceAgain(): Boolean
+    /** Tells the car which phone this is once [phoneAddress] is known; [announceAgain] repeats that one. False when not open yet. */
+    fun announce(phoneAddress: String): Boolean
     /** Whether the digits the car sent [match] the phone's: once for each time it sent some. False when the car can't be told. */
     fun answerDigits(match: Boolean): Boolean
 }

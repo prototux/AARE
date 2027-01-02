@@ -89,7 +89,8 @@ internal class CurrentSession(
             wireless = kind.notUsb, peerKey = peerKey, listener = listener, mirror = mirror,
         )
         session = s
-        state.update { it.copy(connected = true, transport = connector.name, certificate = certificateName, lastError = null) }
+        state.update { it.copy(connected = true, transport = connector.name, certificate = certificateName, lastError = null, joinByHand = null) }
+        notifications.clearJoinByHand()
         s.start()
         startLocationBridge()
         // An update or a restart took the screen-capture consent with the service: take it back now if

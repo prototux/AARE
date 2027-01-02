@@ -40,8 +40,16 @@ internal object PhoneBluetoothAddress {
         return listOf(set, fromSecure, fromAdapter).firstOrNull(::isReal)
     }
 
+    /**
+     * Like [find], else read once through Shizuku or root and kept. Not simply part of [find]: what that returns is told to
+     * every car, and cars that work without it shouldn't start pairing because of an update. Not on the main thread, see [ask].
+     */
+    fun own(context: Context, settings: Settings): String? = find(context, settings)
+        ?: settings.link.phoneBluetoothAddressRead.takeIf(::isReal)
+        ?: ask(context)?.also { settings.link.phoneBluetoothAddressRead = it }
+
     /** Through Shizuku or root, where AARE may use them already. Blocks for some seconds at worst: not on the main thread. */
-    fun ask(context: Context): String? {
+    private fun ask(context: Context): String? {
         val rights = Privileged.now(context)
         return when {
             !rights.phoneAddress -> null
