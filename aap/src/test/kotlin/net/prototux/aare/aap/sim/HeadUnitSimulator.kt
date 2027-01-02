@@ -6,6 +6,7 @@ import aap_protobuf.service.bluetooth.message.BluetoothAuthenticationDataOuterCl
 import aap_protobuf.service.bluetooth.message.BluetoothAuthenticationResultOuterClass.BluetoothAuthenticationResult
 import aap_protobuf.service.bluetooth.message.BluetoothPairingMethodOuterClass.BluetoothPairingMethod
 import aap_protobuf.service.bluetooth.message.BluetoothPairingRequestOuterClass.BluetoothPairingRequest
+import aap_protobuf.service.bluetooth.message.BluetoothPairingResponseOuterClass.BluetoothPairingResponse
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusRequestOuterClass.AudioFocusRequest
 import aap_protobuf.service.control.message.AudioFocusRequestTypeOuterClass.AudioFocusRequestType
@@ -422,6 +423,10 @@ class HeadUnitSimulator(
     /** Asks the phone for a video focus mode, as some head units do. */
     fun requestFocus(mode: VideoFocusMode) = send(video, MediaMsg.VIDEO_FOCUS_REQUEST,
         VideoFocusRequestNotification.newBuilder().setMode(mode).build())
+
+    /** The car's answer to a pairing request. */
+    fun answerPairing(status: MessageStatus, alreadyPaired: Boolean = false) = send(bluetooth, BluetoothMsg.PAIRING_RESPONSE,
+        BluetoothPairingResponse.newBuilder().setStatus(status).setAlreadyPaired(alreadyPaired).build())
 
     /** The passkey or PIN the car shows while it pairs with the phone. */
     fun sendAuthenticationData(authData: String, method: BluetoothPairingMethod) = send(bluetooth, BluetoothMsg.AUTHENTICATION_DATA,

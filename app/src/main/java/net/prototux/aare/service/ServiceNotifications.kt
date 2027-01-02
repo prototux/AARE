@@ -11,6 +11,7 @@ import androidx.annotation.RequiresApi
 import net.prototux.aare.R
 import net.prototux.aare.link.UntrustedCar
 import net.prototux.aare.ui.MainActivity
+import net.prototux.aare.ui.Page
 
 /**
  * What [ProjectionService] shows among the phone's notifications: its ongoing one, and the prompts
@@ -87,6 +88,8 @@ internal class ServiceNotifications(
         // 3 = trust prompt (TrustReceiver), 5 = CertificateUpdates.
         private const val CAR_NEARBY_ID = 2
         private const val CERTIFICATE_ID = 4
+        // 6 = VoipCalls.
+        private const val PHONE_ADDRESS_ID = 7
 
         /**
          * The service's ongoing notification showing [text]. [keepingConsent]: no car, only a
@@ -129,6 +132,20 @@ internal class ServiceNotifications(
             context.getSystemService(NotificationManager::class.java).notify(CAR_NEARBY_ID, builder(context).setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.notif_car_nearby_title)).setContentText(context.getString(R.string.notif_car_nearby_text)).setContentIntent(pi).setAutoCancel(true).build())
         }
+
+        /** The car doesn't show the picture and may be waiting to hear which phone this is: a tap opens the setting for it. */
+        fun askPhoneAddress(context: Context) {
+            ensureChannel(context)
+            val open = PendingIntent.getActivity(context, PHONE_ADDRESS_ID,
+                MainActivity.openSetting(context, Page.CARS, R.string.setup_bt_address_label), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val text = context.getString(R.string.notif_phone_address_text)
+            context.getSystemService(NotificationManager::class.java).notify(PHONE_ADDRESS_ID, builder(context).setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.notif_phone_address_title)).setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build())
+        }
+
+        fun phoneAddressNotNeeded(context: Context) =
+            context.getSystemService(NotificationManager::class.java).cancel(PHONE_ADDRESS_ID)
 
         /** Ensures [CHANNEL] and [CHANNEL_WAITING] exist: a no-op below Android 8, which has no notification channels. */
         fun ensureChannel(context: Context) {

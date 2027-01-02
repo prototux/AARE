@@ -276,6 +276,8 @@ class WifiProjectionChannel(service: Service) : ServiceChannel(service, "wifi") 
 class BluetoothChannel(service: Service, private val phoneAddress: String?, private val listener: Listener) : ServiceChannel(service, "bluetooth") {
     interface Listener {
         fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) {}
+        /** The head unit can't pair now and wants to be asked again later ([announceAgain]), instead of [onPairingResponse]. Reader thread. */
+        fun onPairingDelayed() {}
         /** The passkey or PIN the head unit shows for the pairing in progress. Reader thread. */
         fun onAuthenticationData(authData: String) {}
     }
@@ -329,7 +331,8 @@ class BluetoothChannel(service: Service, private val phoneAddress: String?, priv
         when (msg.id) {
             BluetoothMsg.PAIRING_RESPONSE -> {
                 val r = BluetoothPairingResponse.parseFrom(msg.bodyBytes())
-                listener.onPairingResponse(r.alreadyPaired, r.status.number == 0)
+                if (r.status == MessageStatus.STATUS_BLUETOOTH_PAIRING_DELAYED) listener.onPairingDelayed()
+                else listener.onPairingResponse(r.alreadyPaired, r.status.number == 0)
             }
             BluetoothMsg.AUTHENTICATION_DATA -> {
                 // The pairing method it carries is ignored: Android's

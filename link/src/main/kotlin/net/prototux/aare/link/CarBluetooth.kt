@@ -16,6 +16,8 @@ interface CarBluetooth {
 /** Called on the connection's own thread. */
 interface CarBluetoothListener {
     fun onPairingAnswer(alreadyPaired: Boolean, ok: Boolean)
+    /** The car can't pair now: to be told again later ([CarBluetooth.announceAgain]). */
+    fun onPairingDelayed()
     /** The passkey or PIN the car shows for the pairing in progress. */
     fun onDigits(digits: String)
 }

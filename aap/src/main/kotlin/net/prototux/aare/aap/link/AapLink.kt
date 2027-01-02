@@ -270,5 +270,6 @@ private class AapBluetooth(private val channel: BluetoothChannel) : CarBluetooth
 
 private class AapBluetoothEvents(private val listener: CarBluetoothListener) : BluetoothChannel.Listener {
     override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) = listener.onPairingAnswer(alreadyPaired, ok)
+    override fun onPairingDelayed() = listener.onPairingDelayed()
     override fun onAuthenticationData(authData: String) = listener.onDigits(authData)
 }
