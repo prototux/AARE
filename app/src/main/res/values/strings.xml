@@ -301,7 +301,8 @@
     <string name="setup_toggle_auto_pair_title">Pair the car\'s Bluetooth automatically</string>
     <string name="setup_toggle_auto_pair_subtitle">Pairs for calls with the car you connect to, without Android\'s dialog. Only when that car asks for it over Android Auto and the code matches the one it sent. Never any other device. Needs Shizuku running and AARE allowed in it.</string>
     <string name="setup_bt_address_label">Phone Bluetooth address (optional)</string>
-    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. Find it in Settings &gt; About phone &gt; Status. Leave empty if your car already works.</string>
+    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. AARE finds the address itself with Shizuku or root, and asks you when a car needs it. It\'s in Settings &gt; About phone &gt; Status.</string>
+    <string name="setup_bt_address_found">AARE found it by itself and tells it to the cars that need it.</string>
     <string name="setup_section_updates">Updates</string>
     <string name="setup_toggle_updates_title">Check for updates</string>
     <string name="setup_toggle_updates_subtitle">Warn on the home screen when a newer release is on GitHub. Off never connects to the internet.</string>
@@ -1156,6 +1157,12 @@
     <string name="notif_cert_download_failed">Couldn\'t download the certificate: %1$s</string>
     <string name="notif_status_connecting_wirelessly">Connecting wirelessly…</string>
     <string name="notif_status_not_connected">Not connected</string>
+    <string name="join_wifi_title">Join the car\'s Wi-Fi by hand</string>
+    <string name="join_wifi_text">Android didn\'t join the car\'s Wi-Fi. Copy its password, pick %1$s in the Wi-Fi settings, then come back here. Other apps can see the password while it is on the clipboard.</string>
+    <string name="join_wifi_action">Copy and open Wi-Fi settings</string>
+    <string name="join_wifi_copied">Password copied. Pick %1$s, paste it, then come back</string>
+    <string name="join_wifi_clip">Wi-Fi password</string>
+    <string name="notif_status_waiting_for_button">Disconnected. The car\'s own connect button still works</string>
     <string name="wireless_error_vpn_blocks_car_wifi">the phone\'s VPN doesn\'t let AARE use the car\'s Wi-Fi: add AARE to the VPN app\'s excluded apps, or turn the VPN off</string>
     <string name="notif_status_reconnecting">Connection to the car lost, reconnecting (%1$d/%2$d)…</string>
     <string name="notif_keeping_consent_suffix">%1$s · keeping the screen-capture consent for car audio (Stop releases it)</string>

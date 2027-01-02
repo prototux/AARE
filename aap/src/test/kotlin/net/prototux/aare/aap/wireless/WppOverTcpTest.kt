@@ -2,6 +2,7 @@ package net.prototux.aare.aap.wireless
 
 import aap_protobuf.aaw.WifiConnectionRejectionOuterClass.WifiConnectionRejection
 import aap_protobuf.aaw.WifiInfoResponseOuterClass.WifiInfoResponse
+import aap_protobuf.aaw.WifiPing.WifiPingRequest
 import aap_protobuf.aaw.WifiSetupInfoOuterClass.WifiAccessPointInfo
 import aap_protobuf.aaw.WifiSetupInfoOuterClass.WifiSetupInfo
 import aap_protobuf.aaw.WifiStartRequestOuterClass.WifiStartRequest
@@ -143,6 +144,142 @@ class WppOverTcpTest {
         start(quiet)
         send(WppMessageId.SETUP_INFO, setupInfo())
         send(WppMessageId.START_REQUEST, WifiStartRequest.newBuilder().setIpAddress("10.0.0.1").setPort(5288).build())
+        expect(WppMessageId.INFO_REQUEST)
+        assertTrue(phone.setups.isEmpty())
+    }
+
+    // ---- what differs over TCP: the phone's address, and no connection status from WPP 4.5 on ----
+
+    private val phoneKnown = quiet.copy(instanceId = "phone-1", deviceName = "Phone", phoneBluetoothAddress = "00:11:22:33:44:55")
+    private val phoneKnownOverTcp = phoneKnown.copy(tcp = overTcp.tcp)
+
+    private fun addressAnswered(options: WirelessBootstrap.Options, major: Int, minor: Int): String? {
+        start(options)
+        send(WppMessageId.VERSION_REQUEST, versionRequest(major, minor))
+        val info = WifiVersionResponse.parseFrom(expect(WppMessageId.VERSION_RESPONSE).payload).deviceInfo
+        assertEquals("phone-1", info.deviceId)
+        return if (info.hasBluetoothAddress()) info.bluetoothAddress else null
+    }
+
+    @Test(timeout = 10_000)
+    fun thePhonesAddressIsSentOverTcp() = assertEquals("00:11:22:33:44:55", addressAnswered(phoneKnownOverTcp, 4, 0))
+
+    @Test(timeout = 10_000)
+    fun thePhonesAddressIsNotSentToOlderHeadUnits() = assertNull(addressAnswered(phoneKnownOverTcp, 3, 9))
+
+    @Test(timeout = 10_000)
+    fun thePhonesAddressIsNotSentOverBluetooth() = assertNull(addressAnswered(phoneKnown, 4, 5))
+
+    @Test(timeout = 10_000)
+    fun anUnknownAddressIsLeftOut() = assertNull(addressAnswered(phoneKnownOverTcp.copy(phoneBluetoothAddress = null), 4, 5))
+
+    /** What the phone sends after its start response, up to its answer to a ping. */
+    private fun afterTheStartResponse(options: WirelessBootstrap.Options, major: Int, minor: Int): List<Int> {
+        start(options)
+        send(WppMessageId.VERSION_REQUEST, versionRequest(major, minor))
+        expect(WppMessageId.VERSION_RESPONSE)
+        send(WppMessageId.START_REQUEST, startRequest)
+        if (options.tcp == null) {
+            expect(WppMessageId.INFO_REQUEST)
+            send(WppMessageId.INFO_RESPONSE, credentials)
+        }
+        expect(WppMessageId.START_RESPONSE)
+        assertEquals("10.0.0.1" to 5288, phone.ready.poll(2, TimeUnit.SECONDS))
+        send(WppMessageId.PING_REQUEST, WifiPingRequest.newBuilder().setTimestamp(1).build())
+        return generateSequence { read()!!.id }.takeWhile { it != WppMessageId.PING_RESPONSE }.toList()
+    }
+
+    @Test(timeout = 10_000)
+    fun noConnectionStatusOverTcpFrom45On() =
+        assertEquals(emptyList<Int>(), afterTheStartResponse(overTcp, 4, 5))
+
+    @Test(timeout = 10_000)
+    fun aConnectionStatusOverTcpBelow45() =
+        assertEquals(listOf(WppMessageId.CONNECTION_STATUS), afterTheStartResponse(overTcp, 4, 4))
+
+    @Test(timeout = 10_000)
+    fun aConnectionStatusOverBluetoothAsEver() =
+        assertEquals(listOf(WppMessageId.CONNECTION_STATUS), afterTheStartResponse(quiet, 4, 5))
+
+    // ---- over RFCOMM, a head unit that sends its WifiSetupInfo and nothing else (#694) ----
+
+    private val lone = quiet.copy(loneSetupInfoWaitMs = 400)
+
+    private val startRequest = WifiStartRequest.newBuilder().setIpAddress("10.0.0.1").setPort(5288).build()
+
+    private val credentials = WifiInfoResponse.newBuilder().setSsid("HU").setPassword("secret-passphrase")
+        .setSecurityMode(WppSecurityMode.WPA2_PERSONAL).build()
+
+    @Test(timeout = 10_000)
+    fun aLoneSetupInfoIsFollowedAfterAShortWait() {
+        start(lone)
+        send(WppMessageId.SETUP_INFO, setupInfo())
+        assertNull("followed before the head unit had its time", phone.setups.poll(200, TimeUnit.MILLISECONDS))
+        assertEquals(WppEndpoint("192.168.1.1", 7000), phone.setups.poll(2, TimeUnit.SECONDS)!!.endpoint)
+        awaitEnd()
+        assertNull(failure)
+        assertNull("the phone sent something before it closed the link", runCatching { read() }.getOrNull())
+        assertTrue(phone.joins.isEmpty())
+    }
+
+    @Test(timeout = 10_000)
+    fun aStartRequestAfterTheSetupInfoStaysOnBluetooth() {
+        start(lone)
+        send(WppMessageId.SETUP_INFO, setupInfo())
+        send(WppMessageId.START_REQUEST, startRequest)
+        expect(WppMessageId.INFO_REQUEST)
+        // Longer than the wait, still without the credentials.
+        assertFalse(finished.await(700, TimeUnit.MILLISECONDS))
+        send(WppMessageId.INFO_RESPONSE, credentials)
+        expect(WppMessageId.START_RESPONSE)
+        expect(WppMessageId.CONNECTION_STATUS)
+        assertEquals("10.0.0.1" to 5288, phone.ready.poll(2, TimeUnit.SECONDS))
+        assertTrue(phone.setups.isEmpty())
+    }
+
+    @Test(timeout = 10_000)
+    fun aVersionRequestAfterTheSetupInfoStaysOnBluetooth() {
+        start(lone)
+        send(WppMessageId.SETUP_INFO, setupInfo())
+        send(WppMessageId.VERSION_REQUEST, versionRequest(4, 5))
+        expect(WppMessageId.VERSION_RESPONSE)
+        // A head unit that takes its time after the version exchange is waited for as ever.
+        assertFalse(finished.await(700, TimeUnit.MILLISECONDS))
+        send(WppMessageId.START_REQUEST, startRequest)
+        expect(WppMessageId.INFO_REQUEST)
+        assertTrue(phone.setups.isEmpty())
+        assertTrue(phone.endpoints.isEmpty())
+    }
+
+    @Test(timeout = 10_000)
+    fun aSetupInfoAfterTheVersionExchangeIsOnlyLogged() {
+        start(lone)
+        send(WppMessageId.VERSION_REQUEST, versionRequest(4, 5))
+        expect(WppMessageId.VERSION_RESPONSE)
+        send(WppMessageId.SETUP_INFO, setupInfo())
+        assertFalse(finished.await(700, TimeUnit.MILLISECONDS))
+        send(WppMessageId.START_REQUEST, startRequest)
+        expect(WppMessageId.INFO_REQUEST)
+        assertTrue(phone.setups.isEmpty())
+    }
+
+    @Test(timeout = 10_000)
+    fun aDeclinedLoneSetupInfoWaitsOnOverBluetooth() {
+        phone.takeSetup = false
+        start(lone)
+        send(WppMessageId.SETUP_INFO, setupInfo())
+        assertTrue(phone.setups.poll(2, TimeUnit.SECONDS) != null)
+        send(WppMessageId.START_REQUEST, startRequest)
+        expect(WppMessageId.INFO_REQUEST)
+        assertTrue("offered a second time", phone.setups.isEmpty())
+    }
+
+    @Test(timeout = 10_000)
+    fun anUnusableLoneSetupInfoWaitsOnOverBluetooth() {
+        start(lone)
+        send(WppMessageId.SETUP_INFO, setupInfo(port = null))
+        assertFalse(finished.await(700, TimeUnit.MILLISECONDS))
+        send(WppMessageId.START_REQUEST, startRequest)
         expect(WppMessageId.INFO_REQUEST)
         assertTrue(phone.setups.isEmpty())
     }

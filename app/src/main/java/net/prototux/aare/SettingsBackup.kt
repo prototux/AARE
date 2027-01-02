@@ -197,6 +197,7 @@ object SettingsBackup {
         "instance_id", // this install's identity
         "requested_permissions", // what this phone was already asked for
         "phone_bt_address", // this phone's own Bluetooth address
+        "phone_bt_address_read", // the same, as AARE read it
         "known_cars", // cars this phone connected to, with times
         "last_head_unit", // the last car connected
         "car_keys_seen", // the keys this phone's cars sent

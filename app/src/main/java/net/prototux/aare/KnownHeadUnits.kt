@@ -113,6 +113,16 @@ class KnownHeadUnits(context: Context) {
         trim()
     }
 
+    /** Whether [address] is told the phone's Bluetooth address where AARE had to read it itself: it didn't show the picture without. */
+    fun tellsPhoneAddress(address: String): Boolean = prefs.getBoolean(key(address) + TELL_PHONE_ADDRESS, false)
+
+    /** [carName]: see [put]. */
+    fun markTellsPhoneAddress(address: String, carName: String) {
+        if (address.isBlank()) return
+        prefs.edit { putBoolean(key(address) + TELL_PHONE_ADDRESS, true); putString(key(address) + CAR, carName); seen(address) }
+        trim()
+    }
+
     /** Head units with a saved touch calibration: address to the car list's name for it. */
     fun calibrated(): Map<String, String> = prefs.all.keys.filter { it.endsWith(CALIBRATION) }
         .map { it.removeSuffix(CALIBRATION) }.associateWith { carName(it) ?: it }
@@ -166,6 +176,7 @@ class KnownHeadUnits(context: Context) {
         private const val CALIBRATION = "#touch_calibration"
         private const val TILTS = "#tilts"
         private const val ASKED_PHONE_ADDRESS = "#asked_phone_address"
+        private const val TELL_PHONE_ADDRESS = "#tell_phone_address"
         private const val SOUND_OUTPUT = "#sound_output"
         private const val PROTOCOL = "#protocol"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */

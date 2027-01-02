@@ -8,6 +8,6 @@ message WifiStartRequest {
   optional string ip_address = 1;
   optional uint32 port = 2;
   // AARE: field 3 from open-headunit ("status") / Gearhead ("reason": 0 USER_REQUEST,
-  // 1 AUTO_LAUNCH, 2 AUTOMATIC_RESTART). Only logged.
+  // 1 AUTO_LAUNCH, 2 AUTOMATIC_RESTART). See WppStartReason.
   optional int32 reason = 3;
 }

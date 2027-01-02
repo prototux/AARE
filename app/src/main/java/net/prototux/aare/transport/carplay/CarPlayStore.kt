@@ -28,13 +28,9 @@ internal class CarPlayStore(context: Context) {
     }
 
     /**
-     * The phone's Bluetooth address: cars know it by that one. Null if nobody can tell. Once read through Shizuku or
-     * root it's kept here, not in the setting of the same name: that one is sent to other cars too, which work without.
-     * Not on the main thread.
+     * The phone's Bluetooth address: cars know it by that one. Null if nobody can tell. Not on the main thread.
      */
-    fun phoneAddress(context: Context, settings: Settings): String? = PhoneBluetoothAddress.find(context, settings)
-        ?: prefs.getString("phone_address", null)
-        ?: PhoneBluetoothAddress.ask(context)?.also { prefs.edit { putString("phone_address", it) } }
+    fun phoneAddress(context: Context, settings: Settings): String? = PhoneBluetoothAddress.own(context, settings)
 
     fun car(address: String): PairedCar? {
         val (id, key) = prefs.getString(carKey(address), null)?.split(' ', limit = 2)?.takeIf { it.size == 2 } ?: return null
