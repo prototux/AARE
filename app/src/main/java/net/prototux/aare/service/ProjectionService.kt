@@ -62,11 +62,13 @@ class ProjectionService : Service() {
         val lastError: String? = null,
         /** The last head unit certificate refused as not trusted yet (new or changed), for the Trust button. */
         val pendingTrust: UntrustedCar? = null,
+        /** What to do with the cable after the car refused the phone's certificate over USB ([ReplugNotice]). */
+        val replug: String? = null,
     )
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val notifications = ServiceNotifications(this, connected = { current.running }, consentHeld = { consent.held })
+    private val notifications = ServiceNotifications(this, connected = { current.running }, consentHeld = { consent.held }, replug = { _state.value.replug })
     private val awake = ServiceWakeLocks(this)
     private lateinit var settings: Settings
     private lateinit var media: MediaHub
@@ -74,6 +76,7 @@ class ProjectionService : Service() {
     private lateinit var consent: CaptureConsent
     private lateinit var current: CurrentSession
     private lateinit var usb: UsbConnection
+    private lateinit var replug: ReplugNotice
     private lateinit var server: HeadUnitServer
     private lateinit var wireless: WirelessConnection
     private lateinit var reconnects: ReconnectSeries
@@ -114,6 +117,7 @@ class ProjectionService : Service() {
             onStarting = { kind, peerKey -> reconnects.onSessionStarting(kind, peerKey) }, onEnded = { session, end -> afterSession.onEnded(session, end) })
         val aap = AapStarter(shared, current, certs)
         usb = UsbConnection(shared, current, aap)
+        replug = ReplugNotice(shared)
         server = HeadUnitServer(shared, current, aap)
         val approval = CarWifiApproval(shared)
         val aapOverWireless = AapOverWireless(shared, aap, approval, certs)
@@ -125,8 +129,8 @@ class ProjectionService : Service() {
             }
         }
         reconnects = ReconnectSeries(shared, current, wireless, awake)
-        downloads = CertificateDownloads(shared, current, wireless, certs)
-        afterSession = AfterSession(shared, server, CertificateRefusals(shared, current, certs, downloads), reconnects, usb, awake)
+        downloads = CertificateDownloads(shared, current, wireless, certs, replug)
+        afterSession = AfterSession(shared, server, CertificateRefusals(shared, current, certs, downloads, replug), reconnects, usb, awake)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -155,6 +159,7 @@ class ProjectionService : Service() {
         wireless.cancel()
         reconnects.close()
         usb.close()
+        replug.close()
         current.close()
         // Sessions borrow this hub (ownsMedia = false): only the service can release its browser and listeners.
         media.release()
@@ -205,6 +210,7 @@ class ProjectionService : Service() {
      */
     private fun disconnect() {
         usb.forget()
+        replug.clear()
         reconnects.endedByUser()
         wireless.cancel()
         if (current.running) log(if (consent.held) "disconnected by the user; keeping the screen-capture consent" else "disconnected by the user")

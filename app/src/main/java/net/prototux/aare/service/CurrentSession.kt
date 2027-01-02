@@ -131,7 +131,8 @@ internal class CurrentSession(
             // A head unit name comes with service discovery, after the phone accepted the head unit's
             // certificate: nothing is left to trust, but for a certificate refused before this session.
             state.update { it.copy(status = status, headUnit = session.headUnitName, video = session.videoDescription,
-                pendingTrust = it.pendingTrust.takeIf { p -> session.headUnitName.isBlank() || p?.refusedDuringSetup == true }) }
+                pendingTrust = it.pendingTrust.takeIf { p -> session.headUnitName.isBlank() || p?.refusedDuringSetup == true },
+                replug = it.replug.takeIf { !session.reachedServiceDiscovery }) }
             notifications.showOngoing(status)
         }
 

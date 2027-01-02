@@ -139,19 +139,20 @@ private fun TileName(name: String) {
 }
 
 /**
- * What the card can't say in two lines and was on the home screen before it: a car that isn't trusted yet, and the
- * last error.
+ * What the card can't say in two lines and was on the home screen before it: a car that isn't trusted yet, the last
+ * error, and what to do with the cable after a refused certificate.
  */
 @Composable
 internal fun ConnectionNotes(state: ProjectionService.State) {
     val ctx = LocalContext.current
     val trust = state.pendingTrust
-    if (trust == null && state.lastError == null) return
+    if (trust == null && state.lastError == null && state.replug == null) return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.lastError?.let {
             Text(stringResource(R.string.setup_status_last_error, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
+        state.replug?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         // The same Trust as the notification's, for when notifications are off.
         if (trust != null) {
             Text(stringResource(R.string.notif_trust_reconnect_suffix, stringResource(R.string.notif_trust_warning)), style = MaterialTheme.typography.bodyMedium)

@@ -14,13 +14,19 @@ import net.prototux.aare.ui.MainActivity
 
 /**
  * What [ProjectionService] shows among the phone's notifications: its ongoing one, and the prompts
- * about certificates. [connected] and [consentHeld] are what the service holds at that moment.
+ * about certificates. [connected] and [consentHeld] are what the service holds at that moment, and
+ * [replug] what to do with the cable, shown instead of the status ([ReplugNotice]).
  */
-internal class ServiceNotifications(private val context: Context, private val connected: () -> Boolean, private val consentHeld: () -> Boolean) {
+internal class ServiceNotifications(
+    private val context: Context,
+    private val connected: () -> Boolean,
+    private val consentHeld: () -> Boolean,
+    private val replug: () -> String?,
+) {
     private val manager get() = context.getSystemService(NotificationManager::class.java)
 
     fun ongoing(text: String): Notification =
-        ongoing(context, text, keepingConsent = !connected() && consentHeld(), connected = connected())
+        ongoing(context, replug() ?: text, keepingConsent = !connected() && consentHeld(), connected = connected())
 
     fun showOngoing(text: String) {
         manager.notify(ONGOING_ID, ongoing(text))
@@ -112,7 +118,7 @@ internal class ServiceNotifications(private val context: Context, private val co
         fun current(context: Context): Notification {
             ensureChannel(context)
             val s = ProjectionService.state.value
-            return ongoing(context, s.status, keepingConsent = !s.connected && s.audioCapture, connected = s.connected)
+            return ongoing(context, s.replug ?: s.status, keepingConsent = !s.connected && s.audioCapture, connected = s.connected)
         }
 
         /** A car is nearby and Android didn't let AARE start by itself: a tap sends [start] to the service. */

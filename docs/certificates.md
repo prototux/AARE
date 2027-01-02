@@ -103,10 +103,13 @@ check, so not every factory head unit does. Reports from real cars are welcome (
   when the longest-lasting Google-issued certificate expires within two weeks, the home screen
   warns and one notification says so (another once it has expired), with a *Download certificate*
   action. These checks run when AARE opens and after each session.
-- **Fallback order:** imported certificates first, then the built-in one, then the generated one;
-  AARE offers them in turn. When a head unit
-  refuses one (a failed handshake, or a non-zero `AUTH_COMPLETE`), the next connection offers
-  the next one, and the connection log says so.
+- **Fallback order:** imported certificates first, then the generated one; AARE offers them in
+  turn. When a head unit refuses one (a failed handshake, or a non-zero `AUTH_COMPLETE`), the next
+  connection offers the next one, and the connection log says so. A Google-issued certificate you
+  download or import is the next one offered.
+- **Over USB, unplug the cable after a refusal:** many head units don't answer again on the same
+  connection, whatever is offered next. AARE's notification and home screen say so until the cable
+  is out or a head unit connects. AARE also keeps trying by itself.
 - **The head unit's certificate:** AARE doesn't require a Google-issued head-unit certificate
   (open-source head units can't have one). Instead it keeps, for each head unit, the SHA-256 of
   the certificates you trust, and refuses any other:

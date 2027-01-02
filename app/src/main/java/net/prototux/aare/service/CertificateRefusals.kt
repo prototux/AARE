@@ -17,6 +17,7 @@ internal class CertificateRefusals(
     private val current: CurrentSession,
     private val certs: CertificateStore,
     private val downloads: CertificateDownloads,
+    private val replug: ReplugNotice,
 ) : ServicePart(shared) {
     /** Hang-ups in a row during the TLS handshake while a valid Google-issued certificate was offered. */
     private var hangUps = 0
@@ -47,9 +48,11 @@ internal class CertificateRefusals(
             // Offer the next certificate next time: strict head units only accept Google-issued ones.
             hangUps = 0
             settings.link.certificateIndex = settings.link.certificateIndex + 1
-            log("head unit ${refusal}; next connection offers \"${certs.pick(settings.link.certificateIndex).name}\"")
+            val next = certs.pick(settings.link.certificateIndex).name
+            log("head unit ${refusal}; next connection offers \"$next\"")
             // Not when the car refused the dates: its clock is the likelier problem, and that notice says so.
             if (!datesRefused) downloads.offer()
+            replugAdvice(current.info?.kind, refusal, sameNext = next == current.info?.certificateName)?.let { replug.show(context.getString(it)) }
         }
         end.untrusted?.let { log("head unit ${ProtocolTrace.peer(it.peerKey)} showed certificate SHA-256 ${it.fingerprint}") }
         return refusal != null && !hangUpOnly
