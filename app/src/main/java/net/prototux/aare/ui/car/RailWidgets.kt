@@ -39,6 +39,7 @@ import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Weather
 import net.prototux.aare.car.usesFahrenheit
+import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarDimens
 import kotlin.math.roundToInt
 
@@ -113,19 +114,29 @@ internal val StatusButtonWidgets = setOf(RailWidget.CLOCK, RailWidget.BATTERY)
 /**
  * The clock, the phone's battery (those of them in [widgets], in their order) and the bell: one
  * button that opens the notifications, as the bell alone was too small to hit while driving.
+ * [litClock]: the clock has a display of its own, like the bar's field next to it.
  */
 @Composable
-internal fun StatusButton(ui: CarUiState, widgets: List<RailWidget>, phone: PhoneStatusInfo?, horizontal: Boolean, onClick: () -> Unit) {
+internal fun StatusButton(
+    ui: CarUiState, widgets: List<RailWidget>, phone: PhoneStatusInfo?, horizontal: Boolean,
+    litClock: Boolean = false, onClick: () -> Unit,
+) {
     val touch = LocalCarDimens.current.touchTarget
     val shape = MaterialTheme.shapes.medium
     val parts: @Composable () -> Unit = {
-        widgets.filter { it in StatusButtonWidgets }.forEach { if (it == RailWidget.CLOCK) Clock() else BatteryWidget(phone) }
+        widgets.filter { it in StatusButtonWidgets }.forEach { if (it != RailWidget.CLOCK) BatteryWidget(phone) else if (litClock) LitClock() else Clock() }
         Bell(ui, 24.dp)
     }
     Box(Modifier.sizeIn(minWidth = touch, minHeight = touch).clip(shape).carClickable(shape, onClick = onClick), contentAlignment = Alignment.Center) {
         if (horizontal) Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { parts() }
         else Column(Modifier.padding(vertical = 2.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) { parts() }
     }
+}
+
+/** The clock on dark glass, by day too ([litDisplay]). */
+@Composable
+private fun LitClock() = CarTheme(night = true) {
+    Box(Modifier.litDisplay().padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Clock() }
 }
 
 /**
