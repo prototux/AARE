@@ -4,6 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.session.CarInfo
+import net.prototux.aare.carplay.session.Dict
 import net.prototux.aare.carplay.session.PhoneClock
 import net.prototux.aare.carplay.session.PropertyList
 import net.prototux.aare.carplay.session.SessionSetup
@@ -64,7 +65,7 @@ class SoundTest {
         val ports = SessionSetup.soundPorts(SoundUse.MUSIC, sent(mapOf("streams" to listOf(mapOf("type" to 101, "dataPort" to 1), mapOf("type" to 100, "dataPort" to 6000, "controlPort" to 6001)))))!!
         assertEquals(6000, ports.data); assertEquals(6001, ports.sync)
         assertNull(SessionSetup.soundPorts(SoundUse.MUSIC, sent(mapOf("streams" to emptyList<Any>()))))
-        assertEquals(9L, sent(SessionSetup.end(100, 9)).dicts("streams").single().long("streamConnectionID"))
+        assertEquals(9L, sent(SessionSetup.end(SoundUse.MUSIC, CarSoundOffer.of(Dict(emptyMap<String, Any>())), 9)).dicts("streams").single().long("streamConnectionID"))
     }
 
     // ------------------------------------------------------------------ packets

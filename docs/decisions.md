@@ -2735,8 +2735,8 @@ the app and are handed over as plain answers (`AapRules`).
 
 ## CarPlay as a second protocol (`:carplay`, experimental)
 
-The module `:carplay` is the phone's side of CarPlay, for cars that have nothing else. The app doesn't use it yet. It is
-written from scratch, plain Kotlin without Android, and tested against a made-up car (`FakeCar.kt`); no real car has seen it.
+The module `:carplay` is the phone's side of CarPlay, for cars that have nothing else. The app uses it only for
+cars the user chose it for. It is written from scratch, plain Kotlin without Android, and tested against a made-up car (`FakeCar.kt`); no real car has seen it.
 
 - **The accessory link** (`accessory/`) is what a car and the phone say over Bluetooth until the car's Wi-Fi is known. Cars
   send their half in different orders, twice, or minutes late, so a message is taken whenever it comes and only what the
@@ -2811,6 +2811,17 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 - The car only says when it *takes* the sound, so the phone answers its own requests for the focus.
 - The music's stream stays open and silent between songs, as opening it can take a car seconds. A prompt's is closed each time: the
   car keeps its own sound low as long as it's open.
+
+### The car's microphone
+
+- It belongs to the car's one main stream, so music makes way while it's open, and is set up again afterwards. Some cars refuse the
+  microphone while music is open, others end every main stream with it, so this order is the one that suits all.
+- The phone sends silence there meanwhile: without it, cars don't listen.
+- **The car's sound is its yes** (`link/PlayMicrophone`): it confirms the stream, never that it listens. Without any sound the app's
+  own rule holds, and the phone's microphone fills in.
+- A car that refuses is left alone for the rest of the drive. One that ends the session within 5 s of the question isn't asked again
+  until the next version of AARE.
+- **Calls stay on Bluetooth**: Android lets no app at a call's sound.
 
 ### Meeting on the car's network
 

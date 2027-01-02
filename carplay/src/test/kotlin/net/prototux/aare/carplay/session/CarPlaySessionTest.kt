@@ -7,6 +7,7 @@ import net.prototux.aare.carplay.input.InputEvent
 import net.prototux.aare.carplay.pairing.PairedCar
 import net.prototux.aare.carplay.pairing.PairingCar
 import net.prototux.aare.carplay.pairing.PhoneIdentity
+import net.prototux.aare.carplay.sound.MicPackets
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
 import net.prototux.aare.link.LinkStage
@@ -61,6 +62,11 @@ class CarPlaySessionTest {
         override fun openSound(stream: SoundStream) { heard += "sound ${stream.use} ${stream.format.sampleRate} ${stream.ports.data}" }
         override fun closeSound(use: SoundUse) { heard += "silence $use" }
         override fun onNoSound(use: SoundUse, why: String) { heard += "no sound $use" }
+        override fun onSoundPaused(use: SoundUse) { heard += "paused $use" }
+        override fun microphonePort() = 6000
+        override fun openMicrophone(packets: MicPackets) { heard += "listening" }
+        override fun closeMicrophone() { heard += "not listening" }
+        override fun onNoMicrophone(why: String) { heard += "no microphone" }
         override fun onInput(event: InputEvent) { heard += "input ${event.javaClass.simpleName}" }
         override fun onVoiceButton() { heard += "voice" }
         override fun onShowPhone(address: String?) { heard += "show $address" }
@@ -226,6 +232,43 @@ class CarPlaySessionTest {
         drive.car.refuses["SETUP /"] = 400
         assertEquals(listOf("no sound MUSIC"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
         assertNull(drive.end)
+    }
+
+    @Test
+    fun theMicrophone() {
+        val drive = Drive()
+        drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk()
+        // Music first makes way, as both are the car's main stream.
+        assertEquals(listOf("silence MUSIC", "paused MUSIC", "listening", "sound ASSISTANT 24000 7100"), drive.heardSince { drive.session.openMicrophone(drive.now); drive.session.openMicrophone(drive.now); drive.talk() })
+        assertEquals(listOf("modesChanged", "TEARDOWN /", "SETUP /", "RECORD /"), drive.car.asked.takeLast(4))
+        val asked = drive.car.bodies["SETUP /"]!!.dicts("streams").single()
+        assertEquals("speechRecognition", asked.string("audioType")); assertEquals(true, asked.bool("input")); assertEquals(6000, asked.int("dataPort"))
+        assertEquals("music waits", emptyList<String>(), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
+        assertEquals(listOf("silence ASSISTANT", "not listening", "sound MUSIC 48000 7100"), drive.heardSince { drive.session.closeMicrophone(drive.now); drive.talk() })
+        assertEquals("speechRecognition", drive.car.bodies["TEARDOWN /"]!!.dicts("streams").single().string("audioType"))
+    }
+
+    @Test
+    fun theMicrophoneClosedBeforeTheCarAnswers() {
+        for (habits in listOf(SessionHabits(), SessionHabits(beginsOnce = true))) {
+            val drive = Drive(habits = habits)
+            val heard = drive.heardSince { drive.session.openMicrophone(drive.now); drive.session.closeMicrophone(drive.now); drive.talk() }
+            assertFalse("$heard", "listening" in heard); assertFalse("$heard", heard.any { it.startsWith("sound ASSISTANT") })
+            assertEquals(LinkStage.RUNNING, drive.session.stage)
+        }
+    }
+
+    @Test
+    fun aCarThatKeepsItsMicrophone() {
+        val drive = Drive()
+        drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk()
+        drive.car.refuses["SETUP /"] = 400
+        val heard = drive.heardSince { drive.session.openMicrophone(drive.now); drive.talk() }
+        assertTrue("$heard", "no microphone" in heard); assertFalse("listening" in heard); assertNull(drive.end)
+        drive.car.refuses.clear()
+        assertEquals(listOf("sound MUSIC 48000 7100"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
+        // And one without any.
+        assertEquals(listOf("no microphone"), Drive(SessionCar().apply { info = info - "audioFormats" }).run { heardSince { session.openMicrophone(now); talk() } })
     }
 
     // ------------------------------------------------------------------ the end

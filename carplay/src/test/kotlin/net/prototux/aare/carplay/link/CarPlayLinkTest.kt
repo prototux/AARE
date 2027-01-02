@@ -68,8 +68,8 @@ class CarPlayLinkTest {
         override fun cluster() = screen
         override val speakers = object : CarSpeakerListener { override fun onReady(speaker: CarSpeaker) = hears("speaker ${speaker.stream}") }
         override val microphone = object : CarMicListener {
-            override fun onMicOpened(ok: Boolean) {}
-            override fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long) {}
+            override fun onMicOpened(ok: Boolean) = hears("microphone $ok")
+            override fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long) = hears("spoken ${data[offset]} $length")
         }
         override val controls = object : CarInputListener {
             override fun onTouch(touch: CarTouch) = hears("touch ${touch.action}")
@@ -97,9 +97,10 @@ class CarPlayLinkTest {
         override fun datagrams() = DatagramSocket()
     }
 
+    @Volatile private var broke = false
     private val link = CarPlayLink(network, Receiver(listOf(server.address), server.port), SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity.new(), null, null, emptyList(), SessionHabits()),
-        "02:00:00:00:00:03", listener, remember = { hears("remembered") })
+        "02:00:00:00:00:03", listener, remember = { hears("remembered") }, onMicrophoneBreaks = { broke = true })
 
     @After
     fun close() = server.close()
@@ -116,7 +117,7 @@ class CarPlayLinkTest {
         run()
         assertEquals(LinkStage.RUNNING, link.stage); assertTrue(link.answered); assertTrue(link.introduced)
         assertEquals("02:00:00:00:00:03", car!!.bluetoothAddress)
-        assertTrue(offer.touch); assertNull(offer.microphone); assertFalse(offer.controls!!.hasKnob)
+        assertTrue(offer.touch); assertNotNull(offer.microphone); assertFalse(offer.controls!!.hasKnob)
 
         val screen = offer.screen!!
         var back = 0
@@ -164,6 +165,32 @@ class CarPlayLinkTest {
         modes(4, 2); expect("sound GAIN by itself")
         modes(1, 2); expect("sound LOSS by itself")
         link.soundFocus.request(FocusRequest.MUSIC, afterSound = false); expect("sound GAIN by itself", "sound GAIN")
+    }
+
+    @Test
+    fun theMicrophone() {
+        run()
+        val mic = offer.microphone!!
+        assertTrue(mic.opened); assertFalse(mic.open); assertEquals(24_000, mic.format!!.sampleRate)
+        mic.openMic()
+        // The phone has to say something for the car to listen, even if it's silence.
+        until("silence") { server.sound.size > 3 }
+        server.speak(ByteArray(640) { 7 }); server.speak(ByteArray(640) { 8 })
+        expect("microphone true", "spoken 7 640", "spoken 8 640")
+        assertTrue(mic.open)
+        mic.closeMic()
+        assertFalse(mic.open)
+        link.stop(); expect("ended")
+        assertFalse(broke)
+    }
+
+    @Test
+    fun aCarThatLeavesOverItsMicrophone() {
+        run()
+        offer.microphone!!.openMic()
+        until("silence") { server.sound.size > 3 }
+        server.hangUp(); expect("ended")
+        assertTrue(broke)
     }
 
     @Test

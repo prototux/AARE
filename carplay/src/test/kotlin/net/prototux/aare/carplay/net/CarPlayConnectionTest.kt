@@ -50,6 +50,9 @@ class CarPlayConnectionTest {
         override fun onRunning() { heard += "running" }
         override fun onSound(sound: SoundSender) { this@CarPlayConnectionTest.sound = sound; heard += "sound" }
         override fun onNoSound(use: SoundUse, why: String) { heard += "no sound" }
+        override fun onSoundPaused(use: SoundUse) {}
+        override fun onMicrophone(pcm: ByteArray) {}
+        override fun onNoMicrophone(why: String) {}
         override fun onScreenOwner(phone: Boolean) { heard += "screen: ${if (phone) "phone" else "car"}" }
         override fun onSoundOwner(phone: Boolean, forNow: Boolean) {}
         override fun onKeyFrameNeeded(cluster: Boolean) { heard += "key frame" }

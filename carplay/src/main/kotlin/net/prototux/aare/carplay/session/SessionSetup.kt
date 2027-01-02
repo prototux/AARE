@@ -102,7 +102,8 @@ internal object SessionSetup {
         answer.stream(use.stream)?.let { s -> s.port("dataPort")?.let { SoundPorts(it, s.port("controlPort")) } }
 
     /** Ends one stream ("TEARDOWN"). Without any, the same request ends the session. */
-    fun end(type: Int, stream: Long): Map<String, Any> = mapOf("streams" to listOf(mapOf("type" to type, "streamConnectionID" to stream)))
+    fun end(use: SoundUse, offer: CarSoundOffer, stream: Long): Map<String, Any> =
+        mapOf("streams" to listOf(mapOf("type" to use.stream, "audioType" to offer.title(use), "streamConnectionID" to stream)))
 
     private fun Dict.stream(type: Int): Dict? = dicts("streams").let { all -> all.firstOrNull { it.int("type") == type } ?: all.singleOrNull() }
 

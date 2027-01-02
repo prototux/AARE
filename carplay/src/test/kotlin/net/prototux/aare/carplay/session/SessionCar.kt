@@ -1,8 +1,11 @@
 package net.prototux.aare.carplay.session
 
+import java.nio.ByteBuffer
+import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.pairing.CarFrames
 import net.prototux.aare.carplay.pairing.Items
 import net.prototux.aare.carplay.pairing.PairingCar
+import net.prototux.aare.carplay.sound.MicPackets
 
 /** A made-up car's receiver: its side of both connections, and what was asked of it. */
 internal class SessionCar(val pairing: PairingCar = PairingCar()) {
@@ -25,8 +28,13 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     var screenPort = 7110
     var soundPort = 7100
     var syncPort = 7200
+    /** Where the phone waits for the microphone's sound. */
+    var microphonePort: Int? = null
+    private var spoken = 0L
     /** The number of each stream the phone set up, by its type: its key is made with it. */
     val streams = HashMap<Int, Long>()
+    /** All of them, those that are over too: what each was for, by its number. */
+    val everyStream = LinkedHashMap<Long, String>()
     /** The phone's answers to what the car asked. */
     val answers = ArrayList<TextMessage>()
 
@@ -46,6 +54,7 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
             asked += name
             body?.let { bodies[name] = it }
             if (name in ignores) continue
+            if (name == "TEARDOWN /" && body?.dicts("streams")?.any { it.string("audioType") == "speechRecognition" } == true) microphonePort = null
             val status = refuses[name]
             if (status != null) { say("RTSP/1.0 $status No", m, ByteArray(0)); continue }
             val content = answer(name, m, body)
@@ -68,6 +77,13 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
 
     fun request(what: String, body: ByteArray = ByteArray(0)) { events += eventOut.write(TextMessage("$what RTSP/1.0", listOf("CSeq" to (number++).toString()), body).encode()) }
 
+    /** A packet of what the microphone hears: [pcm] is low byte first. */
+    fun microphone(pcm: ByteArray): ByteArray {
+        val head = ByteBuffer.allocate(12).put(0x80.toByte()).put(100).putShort(spoken.toShort()).putInt((spoken * pcm.size / 2).toInt()).array()
+        val nonce = SealedBox.nonce(spoken++)
+        return head + MicPackets.key(pairing.shared, streams[100]!!).seal(nonce, ByteArray(pcm.size) { pcm[it xor 1] }, head.copyOfRange(4, 12)) + nonce.copyOfRange(4, 12)
+    }
+
     private fun say(line: String, to: TextMessage, body: ByteArray) {
         val text = TextMessage(line, listOf("CSeq" to to.header("CSeq")!!), body).encode()
         control += if (controlIn == null) text else controlOut.write(text)
@@ -88,6 +104,8 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
         "GET /info" -> PropertyList.encode(if (shy-- > 0) mapOf("name" to "Car") else info)
         "SETUP /" -> body!!.dicts("streams").single().let { s ->
             streams[s.int("type")!!] = s.long("streamConnectionID")!!
+            everyStream[s.long("streamConnectionID")!!] = s.string("audioType") ?: "screen"
+            if (s.bool("input") == true) { microphonePort = s.int("dataPort"); spoken = 0 }
             PropertyList.encode(mapOf("streams" to listOf(mapOf("type" to s.int("type")!!, "dataPort" to if (s.int("type") == 110) screenPort else soundPort, "controlPort" to syncPort))))
         }
         else -> ByteArray(0)
@@ -99,7 +117,8 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
         val INFO: Map<String, Any> = mapOf(
             "displays" to listOf(mapOf("uuid" to "main", "widthPixels" to 1280, "heightPixels" to 480), mapOf("uuid" to "small", "type" to 111, "widthPixels" to 400, "heightPixels" to 400)),
             "hidDevices" to listOf(mapOf("uuid" to 1, "name" to "Touch", "hidDescriptor" to TOUCH.chunked(2).map { it.toInt(16).toByte() }.toByteArray())),
-            "audioFormats" to listOf(mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15))),
+            "audioFormats" to listOf(mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15)),
+                mapOf("type" to 100, "audioType" to "speechRecognition", "audioOutputFormats" to (1L shl 6), "audioInputFormats" to (1L shl 6))),
         )
     }
 }

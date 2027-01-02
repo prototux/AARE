@@ -56,6 +56,12 @@ internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** 
     /** Something the car does by itself, and what it has to say then. */
     fun act(what: SessionCar.() -> Unit) = synchronized(car) { car.what(); flush() }
 
+    /** The driver speaks. */
+    fun speak(pcm: ByteArray) = synchronized(car) {
+        val packet = car.microphone(pcm)
+        DatagramSocket().use { it.send(DatagramPacket(packet, packet.size, address, car.microphonePort!!)) }
+    }
+
     fun hangUp() = control!!.close()
 
     /** Asks the phone what time it is, as the car does. */

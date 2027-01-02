@@ -43,7 +43,6 @@ import net.prototux.aare.carplay.meeting.Receiver
 import net.prototux.aare.carplay.meeting.dns.LocalRecords
 import net.prototux.aare.carplay.net.SessionSettings
 import net.prototux.aare.carplay.session.PhoneDescription
-import net.prototux.aare.carplay.session.SessionHabits
 import net.prototux.aare.link.CarLink
 import net.prototux.aare.link.CarLinkListener
 import net.prototux.aare.transport.wireless.HeadUnitNetwork
@@ -148,9 +147,9 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
 
         private fun link(its: CarWifiNetwork, here: NetworkInterface, to: Receiver, listener: CarLinkListener) = CarPlayLink(its, to, SessionSettings(
             phone = PhoneDescription(options.phoneName, options.bluetoothAddress, wifiAddressFrom(here.inetAddresses.toList()) ?: NO_ADDRESS),
-            identity = store.identity(), known = store.car(device.address), expectedKey = start?.publicKey, features = emptyList(), habits = SessionHabits()),
+            identity = store.identity(), known = store.car(device.address), expectedKey = start?.publicKey, features = emptyList(), habits = store.sessionHabits(device.address)),
             bluetoothAddress = device.address, listener, remember = { store.remember(device.address, it) }, soundThroughCar = { rules?.invoke()?.soundThroughCar != false },
-            knownAs = runCatching { device.name }.getOrNull().orEmpty())
+            knownAs = runCatching { device.name }.getOrNull().orEmpty(), onMicrophoneBreaks = { store.microphoneBreaks(device.address) })
 
         private fun told(start: CarStart) {
             val (visit, here) = synchronized(open) { (visit ?: return) to on }
