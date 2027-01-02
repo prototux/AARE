@@ -89,12 +89,16 @@ class CoverToneTest {
             val scheme = if (night) theme.night else theme.day
             // A single-colour theme is dark by day too.
             val dark = scheme.onSurface.luminance() > 0.5f
+            val texts = listOf(scheme.onSurface, scheme.onSurfaceVariant)
+            val alpha = blurAlpha(scheme.surfaceContainer, texts, dark)
             for (c in listOf(Color.White, Color.Black, Color.Yellow, Color.Blue, Color.Red, Color.Gray)) {
                 val blurred = blurredCover(IntArray(64) { c.toArgb() }, 8, dark)
-                val behind = Color(blurred[20]).copy(alpha = BLUR_ALPHA).compositeOver(scheme.surfaceContainer)
-                reads("${theme.id} night=$night $c title", scheme.onSurface, behind)
+                val behind = Color(blurred[20]).copy(alpha = alpha).compositeOver(scheme.surfaceContainer)
+                for (t in texts) reads("${theme.id} night=$night $c", t, behind, minOf(READABLE, coverContrast(t, scheme.surfaceContainer)) - 0.05f)
             }
         }
+        // On AARE's own colours there's room for it to be seen.
+        assertTrue(blurAlpha(CarThemes.all.first().night.surfaceContainer, listOf(CarThemes.all.first().night.onSurface), night = true) >= 0.4f)
     }
 
     @Test fun aBlurIsSmoothAndKeepsAPlainCover() {

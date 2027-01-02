@@ -191,8 +191,23 @@ internal fun blurredCover(pixels: IntArray, side: Int, night: Boolean): IntArray
 private const val NIGHT_MOST = 120
 private const val DAY_LEAST = 150
 
-/** How strongly the blurred cover shows over the card's own colour. */
-internal const val BLUR_ALPHA = 0.6f
+private const val BLUR_MOST = 0.6f
+
+/**
+ * How strongly a [blurredCover] shows over the [card]'s own colour: as much as leaves all [texts] readable whatever the
+ * cover is, or as readable as they are on the card alone.
+ */
+internal fun blurAlpha(card: Color, texts: List<Color>, night: Boolean): Float {
+    val under = card.compositeOver(if (night) Color.Black else Color.White)
+    val end = if (night) NIGHT_MOST else DAY_LEAST
+    val worst = Color(end, end, end)
+    for (i in 12 downTo 1) {
+        val alpha = BLUR_MOST * i / 12
+        val behind = worst.copy(alpha = alpha).compositeOver(under)
+        if (texts.all { coverContrast(it, behind) >= minOf(READABLE, coverContrast(it, under)) }) return alpha
+    }
+    return 0f
+}
 
 /** Each pixel the mean of the 5 x 5 around it (fewer at the edges). */
 private fun boxBlur(src: IntArray, side: Int): IntArray = IntArray(src.size) { i ->

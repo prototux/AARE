@@ -160,7 +160,10 @@ internal fun CoverReflection(art: Bitmap, side: Dp, filter: ColorFilter?) {
 @Composable
 internal fun BlurredBackground(art: Bitmap?, over: Color) {
     val blurred = rememberBlurredCover(art) ?: return
-    Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = BLUR_ALPHA)
+    val scheme = MaterialTheme.colorScheme
+    val night = lightText()
+    val alpha = remember(over, scheme, night) { blurAlpha(over, listOf(scheme.onSurface, scheme.onSurfaceVariant), night) }
+    Image(blurred, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = alpha)
     val fade = remember(over) { Brush.verticalGradient(listOf(Color.Transparent, over)) }
     Box(Modifier.fillMaxSize().background(fade))
 }
