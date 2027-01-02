@@ -160,7 +160,7 @@ class MicRouter(
     @Synchronized
     fun onCarMicOpened(ok: Boolean) {
         val c = client
-        if (!ok) meter.cancel()
+        if (!ok) meter.refused()?.let(DiagLog::add)
         tap?.let { t ->
             if (!ok) {
                 tap = null

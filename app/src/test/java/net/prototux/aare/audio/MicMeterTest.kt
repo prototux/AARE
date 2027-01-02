@@ -46,8 +46,15 @@ class MicMeterTest {
 
     @Test fun nothingCountsWhileClosed() {
         meter.take(sound(500))
-        meter.start()
-        meter.cancel()
         assertNull(meter.stop())
+    }
+
+    @Test fun aRefusalIsOnlyToldAfterSound() {
+        meter.start()
+        assertNull(meter.refused())
+        assertNull("closed by it", meter.stop())
+        meter.start()
+        meter.take(sound(500))
+        assertEquals(line(1, 0, 500), meter.refused())
     }
 }

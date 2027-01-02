@@ -33,10 +33,6 @@ internal class MicMeter {
         loudest = maxOf(loudest, level)
     }
 
-    /** The car refused it: nothing to tell. */
-    @Synchronized
-    fun cancel() { open = false }
-
     /** The line for the log, null if it wasn't open. */
     @Synchronized
     fun stop(): String? {
@@ -44,6 +40,10 @@ internal class MicMeter {
         open = false
         return "car microphone: closed, $messages messages from the car, $silent of them silent, loudest level $loudest of $FULL"
     }
+
+    /** The car said no. Nothing to tell, unless it sent sound before that. */
+    @Synchronized
+    fun refused(): String? = stop()?.takeIf { messages > 0 }
 
     private fun peak(b: ByteArray, offset: Int, length: Int): Int {
         var max = 0
