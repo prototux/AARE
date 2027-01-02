@@ -62,7 +62,9 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
     val output = remember(refresh, state.connected) { lastOutput(ctx, settings) }
     val setup = rememberSetupSteps(state, refresh, output.throughCar, recheck) { open(Page.SOUND) }
     val now = homeState(state.connected, cars.size, setup.rows)
-    val waiting = rememberWaitingCar(settings.link.wireless, refresh)
+    val pluggedIn = remember(refresh, state.connected) { !state.connected && ProjectionService.attachedHeadUnit(ctx) != null }
+    // With the cable in, Connect means the cable: one such button is enough.
+    val waiting = rememberWaitingCar(settings.link.wireless, refresh).takeIf { !pluggedIn }
     val how = remember(refresh, state.connected, cars) {
         val known = KnownHeadUnits(ctx)
         howToConnect(settings.link.wireless, cars.flatMap { known.addressesOf(it.name) }.filter(BluetoothAdapter::checkBluetoothAddress).map(known::wirelessUse))
@@ -72,8 +74,6 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
         if (!state.connected || state.headUnit.isBlank()) null
         else connectedCar(settings.cars.lastHeadUnit?.let { KnownHeadUnits(ctx).carName(it) } ?: state.headUnit, cars)
     }
-
-    val pluggedIn = remember(refresh, state.connected) { !state.connected && ProjectionService.attachedHeadUnit(ctx) != null }
 
     HomeHero(
         words = heroWords(now, state, cars, inCar, how, waiting, output, setup.certificate),

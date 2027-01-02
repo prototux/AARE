@@ -1637,7 +1637,6 @@
     <string name="home_plug_in_or_start_several">Plug in the cable, or just start one of them.</string>
     <string name="home_plug_in_or_ask">Plug in the cable, or tap Connect on the car\'s page, under My cars.</string>
     <string name="home_waits_for_tap">It\'s near. Tap Connect to use it wirelessly.</string>
-    <string name="home_connect">Connect</string>
     <string name="home_see_car_screen">See the car screen</string>
     <!-- %1$s: the car's name -->
     <string name="home_connected_to">Connected to the %1$s</string>
