@@ -221,6 +221,8 @@
     <string name="quirks_seconds">%1$d s</string>
     <string name="quirks_start_video_on_focus_title">Start video on focus</string>
     <string name="quirks_start_video_on_focus_subtitle">Try On when the car stays on its own screen although AARE is connected. On: the video starts only once the car hands over its screen. Off: as soon as the car is ready for it, as usual. Some Mazda Connect units need On.</string>
+    <string name="quirks_touch_as_sent_title">Use touches as sent</string>
+    <string name="quirks_touch_as_sent_subtitle">Try On when taps land beside your finger. On: a touch goes exactly where the car says, not fitted to the touchscreen size the car declares. Automatic: on for head units known to need it. A saved calibration goes before this.</string>
     <string name="quirks_keep_awake_sound_title">Keep the sound going at unlock</string>
     <string name="quirks_keep_awake_sound_subtitle">Try On when the car\'s sound skips as you unlock the phone or open an app. Some phones pause AARE for about a second then. On: while the car gets sound, AARE plays a sound too quiet to hear on the phone, and phones that spare apps playing sound leave it alone. Automatic: on for Samsung phones. Off: never. Applies from the next connection.</string>
     <string name="vehicles_malformed_at">vehicles.json has an error at line %1$d, column %2$d (%3$s): its rules are ignored.</string>
@@ -1670,7 +1672,7 @@
     <string name="fix_calls_on_phone">Calls stay on the phone</string>
     <string name="fix_calls_on_phone_text">AARE can move a call to the car as soon as the car is there. Needs Android 12 or newer.</string>
     <string name="fix_touch">Touches land in the wrong place</string>
-    <string name="fix_touch_text">Connect to the car first, then calibrate its touchscreen.</string>
+    <string name="fix_touch_text">Turn on the first one for the car and connect again. If taps are still off, calibrate the touchscreen while connected.</string>
     <string name="fix_report">Report a bug</string>
     <string name="fix_report_text">Turn on the detailed log, let it happen again, then attach the log to a new issue.</string>
 </resources>

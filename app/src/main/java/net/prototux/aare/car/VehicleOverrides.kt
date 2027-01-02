@@ -82,7 +82,7 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
-    /** A touch panel declared as large as the video frame reports pixels of the visible area inside the margins (AARE's default: of the frame). */
+    /** Touches are pixels of the visible area inside the margins: used as sent, whatever touch panel the car declares (AARE's default: counted in that panel). */
     val touchOnVisibleArea: Boolean? = null,
     /** Send no more video frames a second than the configuration in use says (AARE's default: yes). */
     val limitFrameRate: Boolean? = null,
@@ -302,6 +302,7 @@ data class QuirkSettings(
     val askProjectionSeconds: Int? = null,
     val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
     val keepAwakeSound: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val touchOnVisibleArea: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]); [askProjectionSeconds] is stored apart, as a number. */
     fun byName(): Map<String, QuirkChoice> = mapOf(
@@ -311,7 +312,7 @@ data class QuirkSettings(
         "ask_again_when_refused" to askAgainWhenRefused, "wireless" to wireless, "changing_wifi" to changingWifi,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
         "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
-        "keep_awake_sound" to keepAwakeSound,
+        "keep_awake_sound" to keepAwakeSound, "touch_on_visible_area" to touchOnVisibleArea,
     )
 
     companion object {
@@ -332,7 +333,7 @@ data class QuirkSettings(
             changingWifi = choice("changing_wifi"), forceElectric = choice("force_electric"),
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
             videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
-            keepAwakeSound = choice("keep_awake_sound"),
+            keepAwakeSound = choice("keep_awake_sound"), touchOnVisibleArea = choice("touch_on_visible_area"),
         )
     }
 }
@@ -427,6 +428,7 @@ object VehicleOverrides {
             askProjectionSeconds = quirks.askProjectionSeconds ?: base.askProjectionSeconds,
             startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             keepAwakeSound = forced(quirks.keepAwakeSound, base.keepAwakeSound),
+            touchOnVisibleArea = forced(quirks.touchOnVisibleArea, base.touchOnVisibleArea),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
     }

@@ -85,6 +85,39 @@ class TouchMapperTest {
         assertEquals(585f, m.mapY(451), 0.001f)      // bottom of the strip
     }
 
+    /**
+     * Citroën, Marelli IVI2020 (#172): an 800x480 panel declared, 1920x640 of the 1920x1080 frame shown.
+     * Real taps on known places land there as sent; counted in the panel, hundreds of pixels beside.
+     */
+    @Test
+    fun citroenTapsLandWhereTheFingerWasAsSent() {
+        val taps = listOf((246 to 78) to (230 to 297), (1688 to 95) to (1690 to 297), (1686 to 534) to (1690 to 783),
+            (241 to 555) to (230 to 783), (961 to 313) to (960 to 540))
+        for ((raw, target) in taps) {
+            val asSent = mapper(800, 480, 1920, 1080, 0, 440, onVisibleArea = true).apply { observe(raw.first, raw.second) }
+            assertEquals(target.first.toFloat(), asSent.mapX(raw.first), 30f)
+            assertEquals(target.second.toFloat(), asSent.mapY(raw.second), 30f)
+        }
+        // The first tap of a session, counted in the declared panel.
+        assertEquals(590f, mapper(800, 480, 1920, 1080, 0, 440).mapX(246), 1f)
+    }
+
+    /** At a lower resolution too: the car is told which picture it gets, and counts in that one. */
+    @Test
+    fun asSentHoldsForTheResolutionInUse() {
+        val m = TouchMapper(1920, 1080, ProjectionLayout.of(1280, 720, 0, 0, null, null), nativeWidth = 1920, nativeHeight = 1080, onVisibleArea = true)
+        assertEquals(640f, m.mapX(640), 0.001f)
+        assertEquals(360f, m.mapY(360), 0.001f)
+    }
+
+    @Test
+    fun theLogSaysWhereATouchLandsAndWhereItWouldAsSent() {
+        assertEquals("246,78 (declared 800x480, visible 1920x640; counted in 800x480, lands at 590,324; as sent 246,298)",
+            mapper(800, 480, 1920, 1080, 0, 440).explain(246, 78))
+        assertEquals("246,78 (declared 800x480, visible 1920x640; used as sent; as sent 246,298)",
+            mapper(800, 480, 1920, 1080, 0, 440, onVisibleArea = true).explain(246, 78))
+    }
+
     /** Any other unit that declares the same keeps today's mapping: its whole panel onto the visible area. */
     @Test
     fun panelEqualToTheFrameIsScaledOnAnyOtherUnit() {

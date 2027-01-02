@@ -52,7 +52,8 @@ internal val PROBLEMS = listOf(
     Problem(R.string.fix_music_back, R.string.fix_music_back_text, listOf(Page.CAR to R.string.quirks_ask_again_when_refused_title)),
     Problem(R.string.fix_not_heard, R.string.fix_not_heard_text, listOf(Page.MESSAGES to R.string.setup_toggle_calls_speaker_title)),
     Problem(R.string.fix_calls_on_phone, R.string.fix_calls_on_phone_text, listOf(Page.MESSAGES to R.string.setup_toggle_calls_to_car_title)),
-    Problem(R.string.fix_touch, R.string.fix_touch_text, listOf(Page.CAR_SCREEN to R.string.calibration_title)),
+    Problem(R.string.fix_touch, R.string.fix_touch_text,
+        listOf(Page.CAR to R.string.quirks_touch_as_sent_title, Page.CAR_SCREEN to R.string.calibration_title)),
     Problem(R.string.fix_report, R.string.fix_report_text, listOf(Page.ADVANCED to R.string.setup_toggle_verbose_log_title), report = true),
 )
 
