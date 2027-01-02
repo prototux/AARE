@@ -10,6 +10,7 @@ class CarSkinTest {
         Numbers.entries, ProgressLook.entries, PlayShape.entries, ButtonFill.entries, CoverPlace.entries, CoverWash.entries, Surface.entries,
         Pattern.entries, IconDrawing.entries, OpenMark.entries, BarForm.entries, BarPlace.entries, BarField.entries, MapLook.entries,
         TurnColor.entries, ArrivalLook.entries, GaugeLook.entries, AppsForm.entries, MessageLook.entries, Motion.entries,
+        FontFace.entries, VoiceFill.entries, IconShape.entries, FileScreen.entries, HomeKind.entries,
     )
 
     @Test

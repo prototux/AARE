@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -23,9 +24,15 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.ui.car.CarStyles
+import net.prototux.aare.ui.car.label
+import net.prototux.aare.ui.car.ownStyleOf
+import net.prototux.aare.ui.car.setStyleOf
+import net.prototux.aare.ui.car.styleSwatch
 import net.prototux.aare.ui.layout.DashLayoutPhoneEditor
 import net.prototux.aare.ui.layout.rememberDashLayouts
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.theme.ThemeStore
 
 /** The car a page is for when none was picked (a search, *Fix a problem*): the one connected last. Null before the first drive. */
 internal fun lastCar(settings: Settings, known: KnownHeadUnits): String? {
@@ -45,7 +52,7 @@ internal fun carCards(
     else listOf(
         { CarConnectionCard(settings, name, headUnitsOf(name, refresh), startOver, open) },
         { CarSoundCard(name, refresh) },
-        { CarNightCard(settings, name, refresh) },
+        { CarDisplayCard(settings, name, refresh) },
         { CarDashboardCard(settings, name) },
         { CarCalibration(settings, name, refresh) },
         { CarFixesPart(name, refresh) },
@@ -81,27 +88,44 @@ private fun CarSoundCard(name: String, refresh: Int) {
     }
 }
 
+@Composable
+private fun CarDisplayCard(settings: Settings, name: String, refresh: Int) = Section(stringResource(R.string.setup_page_car_screen_title)) {
+    CarThemeChoice(settings, name)
+    CarNightChoice(settings, name, refresh)
+}
+
+@Composable
+private fun CarThemeChoice(settings: Settings, name: String) {
+    val own by ThemeStore.own.collectAsState()
+    val styles = remember(own) { CarStyles.choices }
+    var theme by remember(own) { mutableStateOf(settings.look.ownStyleOf(name)?.themeId) }
+    ForThisCar(R.string.setup_choice_theme, styles.map { it.themeId to it.label() }, theme, ::styleSwatch) { id ->
+        theme = id
+        settings.look.setStyleOf(name, id)
+    }
+}
+
 /** For a car that always says it is day, or night. As on the *Display* page, only with colours that follow day and night. */
 @Composable
-private fun CarNightCard(settings: Settings, name: String, refresh: Int) {
+private fun CarNightChoice(settings: Settings, name: String, refresh: Int) {
     val headUnits = headUnitsOf(name, refresh)
     val known = KnownHeadUnits(LocalContext.current)
     if (headUnits.isEmpty() || settings.look.carTheme != LookPrefs.THEME_AUTO) return
     var source by remember(headUnits) { mutableStateOf(headUnits.firstNotNullOfOrNull(known::nightSource)) }
-    Section(stringResource(R.string.setup_page_car_screen_title)) {
-        ForThisCar(R.string.setup_choice_night_source, nightSources(), source) { id ->
-            source = id
-            headUnits.forEach { known.setNightSource(it, id) }
-        }
-        Text(stringResource(R.string.connect_as_next), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    ForThisCar(R.string.setup_choice_night_source, nightSources(), source) { id ->
+        source = id
+        headUnits.forEach { known.setNightSource(it, id) }
     }
+    Text(stringResource(R.string.connect_as_next), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** A choice for this car, or the one made for every car ([id] null). */
 @Composable
-internal fun ForThisCar(title: Int, options: List<Pair<String, String>>, id: String?, onPick: (String?) -> Unit) {
+internal fun ForThisCar(
+    title: Int, options: List<Pair<String, String>>, id: String?, swatch: (String) -> List<Color> = { emptyList() }, onPick: (String?) -> Unit,
+) {
     Spacer(Modifier.height(6.dp))
-    Select(stringResource(title), listOf(EVERY_CAR to stringResource(R.string.car_page_as_every_car)) + options, id ?: EVERY_CAR) { picked ->
+    Select(stringResource(title), listOf(EVERY_CAR to stringResource(R.string.car_page_as_every_car)) + options, id ?: EVERY_CAR, swatch) { picked ->
         onPick(picked.takeIf { it != EVERY_CAR })
     }
 }

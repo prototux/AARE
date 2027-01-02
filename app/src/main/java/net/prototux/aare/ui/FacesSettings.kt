@@ -58,8 +58,6 @@ import net.prototux.aare.ui.car.FacePreview
 import net.prototux.aare.ui.car.PlainClock
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
-import net.prototux.aare.ui.theme.forPhone
-import net.prototux.aare.ui.theme.withAccent
 
 /**
  * The phone's "Clock and custom cards" page: the clock card's style, the plain one or one of the
@@ -201,7 +199,7 @@ private fun Tile(settings: Settings, name: String, selected: Boolean, broken: Bo
 @Composable
 private fun CarCardPreview(settings: Settings, preview: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val theme = remember { CarThemes.byId(settings.look.carThemeId).forPhone(ctx).withAccent(settings.look.carAccent, ctx) }
+    val theme = remember { CarThemes.drawn(settings.look.carThemeId, settings.look.carAccent, ctx) }
     CarTheme(night = settings.look.carTheme != LookPrefs.THEME_LIGHT, theme = theme) {
         // Glass themes' cards are translucent: over the theme's background.
         Box(Modifier.fillMaxSize().background(Color.Black).background(MaterialTheme.colorScheme.background).background(MaterialTheme.colorScheme.surfaceContainer)) {
