@@ -49,12 +49,14 @@ class ClusterDisplay(private val context: Context, private val runtime: CarRunti
     override fun onVideoFocus(projected: Boolean) {
         main.post {
             encoder?.setSuspended(!projected)
-            if (projected) encoder?.requestKeyFrame()
+            if (projected) onKeyFrameNeeded()
         }
     }
 
     override fun onKeyFrameNeeded() {
         encoder?.requestKeyFrame()
+        // The encoder repeats a still picture for a moment only, and this one is often still.
+        display?.invalidate()
     }
 
     private fun start(offer: VideoOffer) {
