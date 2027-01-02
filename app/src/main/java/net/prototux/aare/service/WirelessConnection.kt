@@ -78,12 +78,15 @@ internal class WirelessConnection(
 
     val connecting: Boolean get() = job?.isActive == true
 
-    /** [asked]: the user tapped Connect for this car. Everything else is AARE's own doing, which the user can switch off for a car. */
-    fun connect(address: String, retryWhenNotReady: Boolean = true, asked: Boolean = false) {
+    /**
+     * [asked]: the user tapped Connect for this car. [sameDrive]: the car's screen was up before its link dropped.
+     * Everything else is AARE's own doing, which the user can switch off for a car.
+     */
+    fun connect(address: String, retryWhenNotReady: Boolean = true, asked: Boolean = false, sameDrive: Boolean = false) {
         if (current.occupied || connecting) return
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
         val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
-        if (!mayConnectWirelessly(context, address, asked)) return
+        if (!mayConnectWirelessly(context, address, asked, sameDrive)) return
         if (asked) {
             askedFor(address)
             state.update { it.copy(lastError = null) }
@@ -282,10 +285,10 @@ private const val ASKED_MS = 3 * 60_000L
  * Whether AARE may connect to the car at [address], by the choice on its page ([WirelessUse]). If not, the log says why:
  * also why a car nearby is left alone.
  */
-internal fun mayConnectWirelessly(context: Context, address: String, asked: Boolean): Boolean {
+internal fun mayConnectWirelessly(context: Context, address: String, asked: Boolean, sameDrive: Boolean = false): Boolean {
     val known = KnownHeadUnits(context)
     val use = known.wirelessUse(address)
-    if (use.allows(asked)) return true
+    if (use.allows(asked, sameDrive)) return true
     val why = if (use == WirelessUse.NEVER) "is never connected to wirelessly" else "is only connected to when asked"
     DiagLog.add("wireless: ${known.carName(address) ?: address} $why (the choice on its page), not connecting")
     return false

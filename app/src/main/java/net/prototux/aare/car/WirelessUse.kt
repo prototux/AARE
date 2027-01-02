@@ -10,14 +10,17 @@ enum class WirelessUse(internal val quirk: QuirkChoice, internal val waits: Bool
     BY_ITSELF(QuirkChoice.AUTOMATIC, waits = false),
     /** The same, even for a car known not to. */
     BY_ITSELF_ANYWAY(QuirkChoice.ON, waits = false),
-    /** Only on the user's tap, which counts for a car known not to work as well. */
+    /** Only on the user's tap, which counts for a car known not to work as well, and until the end of that drive. */
     WHEN_ASKED(QuirkChoice.ON, waits = true),
     NEVER(QuirkChoice.OFF, waits = false);
 
-    /** [asked]: the user tapped Connect for this car. Else AARE noticed it nearby, or lost the connection to it. */
-    fun allows(asked: Boolean): Boolean = when (this) {
+    /**
+     * [asked]: the user tapped Connect for this car. [sameDrive]: its screen was up and the link dropped. Else AARE
+     * noticed it nearby.
+     */
+    fun allows(asked: Boolean, sameDrive: Boolean = false): Boolean = when (this) {
         NEVER -> false
-        WHEN_ASKED -> asked
+        WHEN_ASKED -> asked || sameDrive
         BY_ITSELF, BY_ITSELF_ANYWAY -> true
     }
 

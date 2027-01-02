@@ -27,6 +27,8 @@ internal class ReconnectSeries(
     private var used = 0
     /** When the dropped link that started the current series went down (elapsedRealtime). */
     private var droppedAt = 0L
+    /** The car's screen was up before the link dropped: this series goes on with that drive ([net.prototux.aare.car.WirelessUse]). */
+    private var sameDrive = false
     /** The user stopped AARE: nothing reconnects by itself after that. */
     private var userEnded = false
     private val bluetooth = CarBluetoothWatch(shared, onDown = ::onBluetoothDown)
@@ -35,6 +37,7 @@ internal class ReconnectSeries(
 
     fun onSessionStarting(kind: LinkKind, peerKey: String) {
         userEnded = false
+        if (!peerKey.equals(bluetooth.address, ignoreCase = true)) sameDrive = false
         // A wireless head unit's Bluetooth link, watched so a drop later can tell an ignition off.
         if (kind.watchesBluetooth(peerKey, BluetoothAdapter::checkBluetoothAddress)) bluetooth.start(peerKey) else bluetooth.stop()
     }
@@ -50,6 +53,7 @@ internal class ReconnectSeries(
         // Somebody pressed the car's button: as good as a tap on Connect.
         if (restart && address != null) wireless.askedFor(address) else if (end.during == LinkStage.RUNNING) wireless.askedIsDone()
         if (address == null) return
+        if (end.during == LinkStage.RUNNING) sameDrive = true
         used = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - current.startedAt,
             onCarScreen = end.during == LinkStage.RUNNING, used = used)
         val dropped = restart || WirelessReconnect.linkDropped(end.error, goodbye = end.carSaidGoodbye, refused = end.carRefused || phoneRefused)
@@ -69,7 +73,7 @@ internal class ReconnectSeries(
         }.getOrDefault(false)
         return WirelessReconnect.shouldReconnect(linkDropped, userEnded, settings.link.wireless, bonded,
             bluetoothDisconnected = WirelessReconnect.bluetoothWentDown(bluetooth.downAt, droppedAt)) &&
-            mayConnectWirelessly(context, address, asked = wireless.stillAsked(address))
+            mayConnectWirelessly(context, address, asked = wireless.stillAsked(address), sameDrive)
     }
 
     /**
@@ -107,7 +111,7 @@ internal class ReconnectSeries(
                     finish("the car's Bluetooth is not connected"); return@launch
                 }
                 if (!current.running) {
-                    wireless.connect(address, retryWhenNotReady = false, asked = wireless.stillAsked(address))
+                    wireless.connect(address, retryWhenNotReady = false, asked = wireless.stillAsked(address), sameDrive)
                     wireless.join()
                 }
                 if (current.running) return@launch
@@ -129,6 +133,7 @@ internal class ReconnectSeries(
         job?.cancel()
         job = null
         used = 0
+        sameDrive = false
         if (!current.running) bluetooth.stop()
         if (!wasReconnecting) return
         why?.let { log("wireless: not reconnecting: $it") }
