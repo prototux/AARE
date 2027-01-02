@@ -10,6 +10,7 @@ import java.io.BufferedOutputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Wired head units switch the phone to USB accessory mode (AOA) with the strings
@@ -18,7 +19,8 @@ import java.io.OutputStream
  */
 class UsbAccessoryTransport(usb: UsbManager, val accessory: UsbAccessory) : Transport {
     private val fd: ParcelFileDescriptor = usb.openAccessory(accessory)
-        ?: throw AapException("cannot open USB accessory ${accessory.model} (permission?)")
+        ?: throw AapException(cannotOpen(accessory.model, usb.hasPermission(accessory), held.get()))
+    init { held.incrementAndGet() }
 
     override val name = "usb ${accessory.manufacturer} ${accessory.model} ${accessory.version}"
 
@@ -38,9 +40,23 @@ class UsbAccessoryTransport(usb: UsbManager, val accessory: UsbAccessory) : Tran
         runCatching { fd.close() }
         runCatching { input.close() }
         runCatching { output.close() }
+        held.decrementAndGet()
     }
 
     companion object {
+        /** The accessory links AARE has open. Android gives an accessory to one holder at a time. */
+        private val held = AtomicInteger()
+
+        /** What to log when Android doesn't open the accessory: it says no more than that, so this names what is likely (#667). */
+        internal fun cannotOpen(model: String?, permitted: Boolean, held: Int): String {
+            val likely = when {
+                !permitted -> "AARE has no permission for it"
+                held > 0 -> "in use by an earlier connection of AARE"
+                else -> "probably in use by another app or by an earlier connection"
+            }
+            return "cannot open USB accessory $model: $likely (permission: ${if (permitted) "yes" else "no"}, links AARE holds: $held)"
+        }
+
         /** Kept in step with res/xml/accessory_filter.xml (UsbAccessoryMatchTest checks it). */
         internal val MODELS = setOf("Android Auto", "Android Open Automotive Protocol")
 
