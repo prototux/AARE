@@ -55,6 +55,13 @@ class WirelessRetryStepsTest {
         return steps
     }
 
+    @Test fun whichFailuresMayPass() {
+        assertEquals(listOf(true, true, true, false, false), listOf(hungUp, noBluetooth, noServer, other, vpn).map { classify(it).mayPass })
+        assertFalse("the driver may have said no", classify(noWifi).mayPass)
+        assertTrue(WirelessRetry.classify(noWifi, changingWifi = false, wifiDialog = false).mayPass)
+        assertEquals(listOf(true, false, false), listOf(noBluetooth, hungUp, noServer).map { classify(it).unreachable })
+    }
+
     @Test fun aQuickTryIsRedialledAtOnceWithoutSpendingABudget() {
         val step = WirelessRetry.next(classify(quickTry), retries = 2, restartRedials = 2, retryWhenNotReady = false,
             hasSession = { false }, budget = { error("not asked for a redial") }, carConnected = notAsked)

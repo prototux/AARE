@@ -62,6 +62,10 @@ internal class WirelessConnection(
     var lastAddress: String? = null
         private set
 
+    /** How the last attempt of the last connection failed; null when it didn't, or hasn't yet. */
+    var lastFailure: WirelessRetry.Failure? = null
+        private set
+
     val connecting: Boolean get() = job?.isActive == true
 
     fun connect(address: String, retryWhenNotReady: Boolean = true) {
@@ -86,6 +90,7 @@ internal class WirelessConnection(
             return
         }
         lastAddress = address
+        lastFailure = null
         onConnecting()
         log("wireless: connecting to $address")
         state.update { it.copy(status = context.getString(R.string.notif_status_connecting_wirelessly)) }
@@ -101,12 +106,14 @@ internal class WirelessConnection(
                 approval.newAttempt()
                 try {
                     series.connect()
+                    lastFailure = null
                     return@launch
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    val step = WirelessRetry.next(WirelessRetry.classify(e, series.changingWifi, approval.mayHaveAsked), retries, restartRedials, retryWhenNotReady,
+                    val failure = WirelessRetry.classify(e, series.changingWifi, approval.mayHaveAsked).also { lastFailure = it }
+                    val step = WirelessRetry.next(failure, retries, restartRedials, retryWhenNotReady,
                         hasSession = { current.running },
                         budget = { wirelessRetryBudget(series.changingWifi) { WirelessConnector.isConnected(device) } },
                         carConnected = { bluetoothConnected(address) })
@@ -185,9 +192,12 @@ internal class WirelessConnection(
      * Whether the car's Bluetooth link is up. When Android won't say (no adapter, or a ROM that
      * blocks the hidden call), it counts as up: an unknown answer must not end the reconnects.
      */
-    fun bluetoothConnected(address: String): Boolean = runCatching {
+    fun bluetoothConnected(address: String): Boolean = bluetoothLink(address) ?: true
+
+    /** The same, null when Android won't say. */
+    fun bluetoothLink(address: String): Boolean? = runCatching {
         context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
-    }.getOrNull()?.let(WirelessConnector::connectedOrUnknown) ?: true
+    }.getOrNull()?.let(WirelessConnector::connectedOrUnknown)
 
     /** Waits for the connection on its way, if there is one, however it ends. */
     suspend fun join() {
