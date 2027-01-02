@@ -2,6 +2,8 @@ package net.prototux.aare.ui.theme
 
 import androidx.compose.runtime.Immutable
 import net.prototux.aare.ui.car.DashCard
+import net.prototux.aare.ui.car.LayoutProblem
+import net.prototux.aare.ui.car.cutIntoCards
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,8 +50,22 @@ internal fun FieldReader.layouts(list: Any, at: String): List<FileLayout> {
         ignoreAllBut(o, here, setOf("name", "screen", "cards"))
         val name = text(o, "name", here, ThemeFile.MAX_NAME) ?: throw ThemeException("$here.name is missing")
         val cards = section(o, "cards", here) ?: throw ThemeException("$here.cards is missing")
-        FileLayout(name, choice(o, "screen", here, FileScreen.entries) ?: FileScreen.ANY, cards(cards, "$here.cards"))
+        FileLayout(name, choice(o, "screen", here, FileScreen.entries) ?: FileScreen.ANY, cards(cards, "$here.cards")).also { it.check("$here.cards") }
     }
+}
+
+/** The dashboard is cut into its cards from edge to edge: what can't be is refused here, and not in the car. */
+private fun FileLayout.check(at: String) {
+    val problem = cutIntoCards(forCar().cards).problem ?: return
+    val names = problem.cards.joinToString(" and ") { CARD_NAMES[it] ?: it }
+    throw ThemeException(when (problem.kind) {
+        LayoutProblem.Kind.HOLE -> "$at: $names leaves room beside it that no card fills"
+        LayoutProblem.Kind.NO_CUT -> "$at: $names interlock, so no cut from edge to edge keeps them whole"
+        LayoutProblem.Kind.OVERLAP -> "$at: $names lie over each other"
+        LayoutProblem.Kind.TOO_SMALL -> "$at: $names is too small"
+        LayoutProblem.Kind.OUTSIDE -> "$at: $names reaches over the edge of the screen"
+        LayoutProblem.Kind.EMPTY -> "$at: no card that AARE has"
+    })
 }
 
 private fun FieldReader.cards(o: JSONObject, at: String): List<FileCard> {
