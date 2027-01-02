@@ -121,6 +121,13 @@ internal class SessionTracker(
     }
 }
 
+/** Before the number of a player command: the id that media3 gives a standard button in a phone session. */
+private const val MEDIA3_BUTTON = "androidx.media3.session.PLAYER_COMMAND_"
+
+/** Play, previous or next, which some apps list among their own buttons too: AARE has those already. */
+internal fun isTransportButton(action: String): Boolean =
+    action.startsWith(MEDIA3_BUTTON) && action.removePrefix(MEDIA3_BUTTON).toIntOrNull() in MediaConnection.TRANSPORT_COMMANDS
+
 /** One platform media session, as a [PlaybackSource]. */
 internal class SessionSource(
     private val context: Context,
@@ -219,7 +226,7 @@ internal class SessionSource(
             reservePrevious = reservePrevious,
             reserveNext = reserveNext,
             canSeek = actions and PlaybackState.ACTION_SEEK_TO != 0L,
-            actions = ps?.customActions.orEmpty().take(MAX_ACTIONS).map { a ->
+            actions = ps?.customActions.orEmpty().filterNot { isTransportButton(it.action) }.take(MAX_ACTIONS).map { a ->
                 CustomAction(a.action, a.name.toString(), IconRef(packageName, a.icon)) {
                     controller.transportControls.sendCustomAction(a, null)
                 }

@@ -71,8 +71,15 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     override val playback: StateFlow<PlaybackInfo?> = _playback.asStateFlow()
 
-    // Before init: followSources reads it, and its first emission may come before init ends.
+    // Before init, both: followSources reads them, and its first emission may come before init ends.
     internal val settings = net.prototux.aare.Settings(this.context)
+
+    /** Every other app's session on the phone, with its state. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val sessions: Flow<List<Pair<PlaybackSource, SourceState>>> = tracker.sources.flatMapLatest { list ->
+        if (list.isEmpty()) flowOf(emptyList())
+        else combine(list.map { s -> s.state.map { s as PlaybackSource to it } }) { it.toList() }
+    }
 
     init {
         discovery.start()
@@ -80,19 +87,20 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         scope.launch { followSources() }
     }
 
+    /** What the screen of [c]'s app shows: see [withSessionActions]. */
+    internal fun shown(c: MediaConnection): Flow<SourceState> = combine(c.state, sessions) { own, all ->
+        withSessionActions(c.packageName, own, all.map { (session, state) -> session.packageName to state })
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun followSources() {
         val ours = _connection.flatMapLatest { c -> c?.state?.map { listOf<Pair<PlaybackSource, SourceState>>(c to it) } ?: flowOf(emptyList()) }
-        val others = tracker.sources.flatMapLatest { list ->
-            if (list.isEmpty()) flowOf(emptyList())
-            else combine(list.map { s -> s.state.map { s as PlaybackSource to it } }) { it.toList() }
-        }
         var wasPlaying = emptySet<String>()
         var talkHeld = emptySet<String>()
         var resumeAfterTalk: Job? = null
         var talkSince = 0L
         var latest = emptyList<Pair<PlaybackSource, SourceState>>()
-        combine(ours, others) { a, b -> a + b }.collect { all ->
+        combine(ours, sessions) { a, b -> a + b }.collect { all ->
             latest = all
             val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
             val playing = playingNow.map { it.key to it.packageName }

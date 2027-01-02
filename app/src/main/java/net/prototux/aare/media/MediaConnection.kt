@@ -719,7 +719,7 @@ internal class MediaConnection(
         /** media3's placeholder message when a session sends an error without one. */
         private const val DEFAULT_SESSION_MESSAGE = "no error message provided"
 
-        private val TRANSPORT_COMMANDS = setOf(
+        internal val TRANSPORT_COMMANDS = setOf(
             Player.COMMAND_PLAY_PAUSE,
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,

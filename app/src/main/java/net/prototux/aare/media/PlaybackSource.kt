@@ -53,6 +53,17 @@ internal data class SourceState(
     val error: MediaError? = null,
 )
 
+/**
+ * [own], what a player gives our connection, with the buttons of the same app's phone session ([sessions], by package)
+ * where it gave us none: some players (Tempus) hand like, shuffle and repeat only to the session that the phone's
+ * notification shows.
+ */
+internal fun withSessionActions(packageName: String, own: SourceState, sessions: List<Pair<String, SourceState>>): SourceState {
+    if (own.actions.isNotEmpty()) return own
+    val theirs = sessions.firstOrNull { (app, state) -> app == packageName && state.actions.isNotEmpty() } ?: return own
+    return own.copy(actions = theirs.second.actions)
+}
+
 /** An app-defined transport button (media3 media button preferences, legacy custom actions). */
 internal class CustomAction(val id: String, val label: String, val icon: IconRef?, val run: () -> Unit) {
     override fun equals(other: Any?) = other is CustomAction && other.id == id && other.label == label && other.icon == icon
