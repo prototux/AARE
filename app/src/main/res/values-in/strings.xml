@@ -606,7 +606,6 @@
     <string name="audio_about_recording">Merekam semua yang diputar ponsel, sebagai satu aliran, lewat root atau Shizuku. Cadangan untuk ponsel yang memblokir perutean audio. Petunjuk arah diputar di atas musik, dan suara notifikasi ikut masuk.</string>
     <string name="audio_about_capture_title">Perekaman layar</string>
     <string name="audio_about_capture">Berfungsi di ponsel mana pun setelah Anda mengizinkannya. Hanya musik: tanpa petunjuk arah, dan ponsel tetap ikut memutar.</string>
-    <string name="audio_sound_title">Suara</string>
     <string name="audio_state_in_use">Dipakai</string>
     <string name="audio_state_expected">Diperkirakan</string>
     <string name="audio_state_backup">Cadangan</string>

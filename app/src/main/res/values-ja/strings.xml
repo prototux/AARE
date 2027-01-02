@@ -628,7 +628,6 @@
     <string name="audio_about_recording">スマートフォンが再生するすべての音を、1本のストリームとして、rootまたはShizuku経由で録音します。オーディオルーティングをブロックするスマートフォン向けの代替手段です。案内音声は音楽に重なって再生され、通知音も一緒に届きます。</string>
     <string name="audio_about_capture_title">画面キャプチャ</string>
     <string name="audio_about_capture">許可すれば、どのスマートフォンでも動作します。音楽のみで、案内音声はなく、スマートフォンでも再生が続きます。</string>
-    <string name="audio_sound_title">音声</string>
     <string name="audio_state_in_use">使用中</string>
     <string name="audio_state_expected">見込み</string>
     <string name="audio_state_backup">代替</string>

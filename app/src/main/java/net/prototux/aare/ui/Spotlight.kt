@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -48,6 +50,9 @@ internal val LocalSpotlight = compositionLocalOf<Spotlight?> { null }
 /** How long a new page takes to be there, in ms. */
 internal const val PAGE_FADES_IN = 250L
 
+/** What shows from a setting's top on, so that one further down isn't left at the screen's edge with what belongs to it out of sight. */
+private val ROOM_BELOW = 360.dp
+
 /** For a setting called [title]: see [Spotlight]. */
 @Composable
 internal fun Modifier.spotlight(title: String): Modifier {
@@ -55,11 +60,12 @@ internal fun Modifier.spotlight(title: String): Modifier {
     val role = remember(light) { light?.take(title) } ?: return this
     val place = remember { BringIntoViewRequester() }
     val glow = remember { Animatable(0f) }
+    val below = with(LocalDensity.current) { ROOM_BELOW.toPx() }
     LaunchedEffect(Unit) {
         delay(PAGE_FADES_IN)
         if (light?.on(role) != true) return@LaunchedEffect
         glow.snapTo(0.3f)
-        place.bringIntoView()
+        place.bringIntoView(Rect(0f, 0f, 1f, below))
         glow.animateTo(0f, tween(durationMillis = 1_500, delayMillis = 1_500))
     }
     val color = MaterialTheme.colorScheme.primary

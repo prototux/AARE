@@ -628,7 +628,6 @@
     <string name="audio_about_recording">휴대전화에서 재생되는 모든 소리를 루트 또는 Shizuku로 하나의 스트림으로 녹음해요. 오디오 라우팅을 막는 휴대전화를 위한 대체 방식이에요. 길 안내가 음악 위에 재생되고 알림음도 함께 전달돼요.</string>
     <string name="audio_about_capture_title">화면 캡처</string>
     <string name="audio_about_capture">허용만 하면 모든 휴대전화에서 작동해요. 음악만 전달돼요. 길 안내는 없고 휴대전화에서도 소리가 계속 나와요.</string>
-    <string name="audio_sound_title">소리</string>
     <string name="audio_state_in_use">사용 중</string>
     <string name="audio_state_expected">예상</string>
     <string name="audio_state_backup">대체</string>

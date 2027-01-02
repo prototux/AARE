@@ -628,7 +628,6 @@
     <string name="audio_about_recording">Telefonun çaldığı her şeyi, root veya Shizuku üzerinden tek akış olarak kaydeder. Ses yönlendirmeyi engelleyen telefonlar için bir yedek. Yol tarifi müziğin üzerinde çalar ve bildirim sesleri de gelir.</string>
     <string name="audio_about_capture_title">Ekran kaydı</string>
     <string name="audio_about_capture">İzin verdikten sonra her telefonda çalışır. Yalnızca müzik: yol tarifi yok ve telefon da çalmaya devam eder.</string>
-    <string name="audio_sound_title">Ses</string>
     <string name="audio_state_in_use">Kullanımda</string>
     <string name="audio_state_expected">Beklenen</string>
     <string name="audio_state_backup">Yedek</string>

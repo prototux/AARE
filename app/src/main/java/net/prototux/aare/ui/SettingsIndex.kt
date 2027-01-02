@@ -20,9 +20,7 @@ internal object SettingsIndex {
     val titles: Map<Page, List<Int>> = mapOf(
         Page.CARS to listOf(
             R.string.setup_section_connecting, R.string.setup_toggle_wireless_title, R.string.setup_choice_wireless_compat,
-            R.string.setup_toggle_wpp_over_tcp_title, R.string.setup_toggle_resume_music_title,
-            R.string.setup_toggle_pause_while_recording_title, R.string.setup_toggle_pause_for_car_mic_title,
-            R.string.setup_toggle_listen_chime_title, R.string.setup_toggle_pause_while_app_talks_title,
+            R.string.setup_toggle_wpp_over_tcp_title,
             R.string.setup_toggle_bluetooth_on_title, R.string.setup_toggle_bluetooth_off_title,
             R.string.setup_toggle_auto_pair_title, R.string.setup_section_location,
             R.string.setup_toggle_location_for_car_apps_title, R.string.setup_toggle_location_on_title,
@@ -69,9 +67,12 @@ internal object SettingsIndex {
         Page.SOUND to listOf(
             R.string.audio_how_title, R.string.audio_tried_title, R.string.audio_about_title, R.string.sound_output_title,
             R.string.voice_section_title, R.string.voice_toggle_title, R.string.voice_default_title,
-            R.string.audio_section_car_mic, R.string.audio_toggle_car_mic_title, R.string.audio_sound_title,
+            R.string.audio_section_car_mic, R.string.audio_toggle_car_mic_title,
             R.string.audio_toggle_enable_title, R.string.audio_toggle_full_volume_title, R.string.audio_toggle_mute_phone_title,
             R.string.audio_toggle_keep_notifications_title,
+            R.string.audio_section_music, R.string.setup_toggle_resume_music_title, R.string.setup_toggle_pause_while_recording_title,
+            R.string.setup_toggle_pause_for_car_mic_title, R.string.setup_toggle_listen_chime_title,
+            R.string.setup_toggle_pause_while_app_talks_title,
         ),
         Page.ASSISTANT to listOf(
             R.string.assistant_settings_title, R.string.assistant_car_screen_toggle_title, R.string.assistant_stop_style_title,
