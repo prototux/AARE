@@ -628,7 +628,6 @@
     <string name="audio_about_recording">Εγγράφει ό,τι παίζει το τηλέφωνο, ως μία ροή, μέσω root ή Shizuku. Εφεδρική λύση για τηλέφωνα που μπλοκάρουν τη δρομολόγηση ήχου. Οι οδηγίες παίζουν πάνω από τη μουσική και φτάνουν και οι ήχοι ειδοποιήσεων.</string>
     <string name="audio_about_capture_title">Καταγραφή οθόνης</string>
     <string name="audio_about_capture">Λειτουργεί σε οποιοδήποτε τηλέφωνο αφού την επιτρέψετε. Μόνο μουσική: χωρίς οδηγίες και το τηλέφωνο συνεχίζει να παίζει κι αυτό.</string>
-    <string name="audio_sound_title">Ήχος</string>
     <string name="audio_state_in_use">Σε χρήση</string>
     <string name="audio_state_expected">Αναμενόμενη</string>
     <string name="audio_state_backup">Εφεδρική</string>

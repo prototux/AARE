@@ -79,11 +79,6 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
     val ctx = LocalContext.current
     var wppOverTcp by remember { mutableStateOf(settings.link.wppOverTcp) }
     var wirelessCompat by remember { mutableStateOf(settings.link.wirelessCompatibility) }
-    var resume by remember { mutableStateOf(settings.sound.resumeMedia) }
-    var pauseWhileRecording by remember { mutableStateOf(settings.sound.pauseWhileRecording) }
-    var pauseForCarMic by remember { mutableStateOf(settings.sound.pauseForCarMic) }
-    var listenChime by remember { mutableStateOf(settings.sound.listenChime) }
-    var pauseWhileAppTalks by remember { mutableStateOf(settings.sound.pauseWhileAppTalks) }
     var autoPair by remember { mutableStateOf(settings.link.autoPairCarBluetooth) }
     var btAddr by remember { mutableStateOf(settings.link.phoneBluetoothAddress) }
     Section(stringResource(R.string.setup_section_connecting)) {
@@ -104,19 +99,6 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
                     net.prototux.aare.transport.wireless.WppTcpConfigs(ctx).forgetAll()
                 }
             }
-        }
-        Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.sound.resumeMedia = it }
-        Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording, chip = R.string.chip_next_connection) {
-            pauseWhileRecording = it; settings.sound.pauseWhileRecording = it
-        }
-        Toggle(stringResource(R.string.setup_toggle_pause_for_car_mic_title), stringResource(R.string.setup_toggle_pause_for_car_mic_subtitle), pauseForCarMic) {
-            pauseForCarMic = it; settings.sound.pauseForCarMic = it
-        }
-        Toggle(stringResource(R.string.setup_toggle_listen_chime_title), stringResource(R.string.setup_toggle_listen_chime_subtitle), listenChime) {
-            listenChime = it; settings.sound.listenChime = it
-        }
-        Toggle(stringResource(R.string.setup_toggle_pause_while_app_talks_title), stringResource(R.string.setup_toggle_pause_while_app_talks_subtitle), pauseWhileAppTalks) {
-            pauseWhileAppTalks = it; settings.sound.pauseWhileAppTalks = it
         }
         var bluetoothOn by remember { mutableStateOf(settings.calls.bluetoothOnInCar) }
         Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {

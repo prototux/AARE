@@ -628,7 +628,6 @@
     <string name="audio_about_recording">透過 root 或 Shizuku，將手機播放的所有聲音錄成單一串流。供封鎖音訊路由的手機作為備援。導航指示會疊在音樂上播放，通知音效也會傳過去。</string>
     <string name="audio_about_capture_title">螢幕擷取</string>
     <string name="audio_about_capture">允許後即可在任何手機上運作。僅有音樂：沒有導航指示，手機也會繼續播放。</string>
-    <string name="audio_sound_title">聲音</string>
     <string name="audio_state_in_use">使用中</string>
     <string name="audio_state_expected">預期使用</string>
     <string name="audio_state_backup">備援</string>

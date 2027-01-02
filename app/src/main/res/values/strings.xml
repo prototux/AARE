@@ -904,7 +904,8 @@
     <string name="voice_default_not_ready">Tap, then choose \"AARE car voice\" as the preferred engine. AARE still speaks with your usual engine.</string>
     <string name="voice_speaks_with">Speaks with: %1$s</string>
     <string name="voice_no_engine">No other voice engine installed: install one (Speech Recognition and Synthesis from Google, Samsung text-to-speech…).</string>
-    <string name="audio_sound_title">Sound</string>
+    <!-- Title of the switches that start and pause the music -->
+    <string name="audio_section_music">Music</string>
     <string name="sound_output_title">Where the sound plays</string>
     <string name="sound_output_car">Car, through AARE</string>
     <string name="sound_output_bluetooth">Bluetooth</string>

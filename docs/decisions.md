@@ -3028,3 +3028,14 @@ sees one text. So the first sentence has to say what the setting does, or when t
 Short texts show whole. So do the ones that warn (`warns`), since a warning must not be behind a tap,
 and a translation may have it later in the text. What many texts ended with ("Takes effect at the
 next connection", "Needs root or Shizuku") is a small label now.
+
+## The Sound page starts with what people look for
+
+What a method does and why it isn't used came before the one switch for the car's sound. The page
+now goes: the status, the switch and where the sound plays, the music, navigation voice, the car's
+microphone, and last *How AARE captures the sound*, folded, with the method in use under its title.
+The full volume, silence and notification switches are in there too, since they only matter with
+certain methods. A search or *Fix a problem* that leads to one of them unfolds it.
+
+The music switches (resume, and what pauses it) moved here from *My cars*. They stay when the sound
+doesn't go through AARE, because they act on the music app, not on the sound.
