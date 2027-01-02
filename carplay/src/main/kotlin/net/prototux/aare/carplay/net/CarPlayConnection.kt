@@ -26,6 +26,7 @@ import net.prototux.aare.carplay.session.SessionHabits
 import net.prototux.aare.carplay.session.SessionListener
 import net.prototux.aare.carplay.session.SessionOpener
 import net.prototux.aare.carplay.session.SoundStream
+import net.prototux.aare.carplay.sound.MicPackets
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
 
@@ -44,6 +45,8 @@ internal interface ConnectionListener : SessionListener {
     /** The picture can be sent once the session runs. */
     fun onScreen(display: CarDisplay, screen: ScreenSender)
     fun onSound(sound: SoundSender)
+    /** What the car's microphone hears, low byte first. On a thread of its own, next to everything else. */
+    fun onMicrophone(pcm: ByteArray)
 }
 
 /** A [CarPlaySession] over real connections to the car at the first of [addresses] that answers, with the threads they need. */
@@ -105,6 +108,7 @@ internal class CarPlayConnection(
     // ------------------------------------------------------------------ connections
 
     private var events: Socket? = null
+    private var microphone: DatagramSocket? = null
 
     private inner class Opener : SessionOpener {
         override fun openEvents(eventPort: Int, keepAlivePort: Int?) = connect("for its own requests", eventPort) { socket ->
@@ -129,7 +133,9 @@ internal class CarPlayConnection(
         }
 
         override fun openSound(stream: SoundStream) {
-            val sender = try { SoundSender(network.datagrams(), address, stream) } catch (e: IOException) { return listener.onNoSound(stream.use, "no way to send it: ${e.message}") }
+            // Not every car sends its microphone to another port than the one it hears the phone from.
+            val shared = microphone.takeIf { stream.use == SoundUse.ASSISTANT }
+            val sender = try { SoundSender(shared ?: network.datagrams(), address, stream) } catch (e: IOException) { return listener.onNoSound(stream.use, "no way to send it: ${e.message}") }
             open += Closeable(sender::close)
             sounds.put(stream.use, sender)?.close()
             sender.start()
@@ -137,6 +143,18 @@ internal class CarPlayConnection(
         }
 
         override fun closeSound(use: SoundUse) { sounds.remove(use)?.close() }
+
+        override fun microphonePort(): Int? {
+            closeMicrophone()
+            return try { keep(network.datagrams()).also { microphone = it }.localPort } catch (_: IOException) { null }
+        }
+
+        override fun openMicrophone(packets: MicPackets) {
+            val socket = microphone ?: return
+            thread(name = "car-microphone", isDaemon = true, priority = Thread.MAX_PRIORITY) { hear(socket, packets) }
+        }
+
+        override fun closeMicrophone() { microphone?.close(); microphone = null }
     }
 
     private inner class Listener : SessionListener by listener {
@@ -207,6 +225,20 @@ internal class CarPlayConnection(
         }
     }
 
+    /** Until [socket] is closed. */
+    private fun hear(socket: DatagramSocket, packets: MicPackets) {
+        val packet = DatagramPacket(ByteArray(MOST_IN_A_PACKET), MOST_IN_A_PACKET)
+        while (true) {
+            try {
+                packet.length = packet.data.size
+                socket.receive(packet)
+                packets.read(packet.data, packet.length)?.let(listener::onMicrophone)
+            } catch (_: IOException) {
+                if (socket.isClosed) return
+            }
+        }
+    }
+
     private fun signOfLife(socket: DatagramSocket, port: Int) {
         val random = SecureRandom()
         while (!socket.isClosed) {
@@ -228,5 +260,6 @@ internal class CarPlayConnection(
         const val LONGEST_WAIT_MS = 60_000L
         const val KEEP_ALIVE_NS = 5_000_000_000L
         const val SCREEN_BUFFER = 256 * 1024
+        const val MOST_IN_A_PACKET = 4096
     }
 }

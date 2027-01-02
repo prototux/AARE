@@ -22,8 +22,8 @@ internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** 
     private val screens = ServerSocket(0, 5, address)
     val port get() = controls.localPort
 
-    /** What arrived, with when (ns). */
-    class Arrived(val bytes: ByteArray, val at: Long)
+    /** What arrived, with when (ns) and from which port. */
+    class Arrived(val bytes: ByteArray, val at: Long, val from: Int)
     val sound = CopyOnWriteArrayList<Arrived>()
     val syncs = CopyOnWriteArrayList<Arrived>()
     val signs = CopyOnWriteArrayList<Arrived>()
@@ -56,6 +56,12 @@ internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** 
     /** Something the car does by itself, and what it has to say then. */
     fun act(what: SessionCar.() -> Unit) = synchronized(car) { car.what(); flush() }
 
+    /** The driver speaks. */
+    fun speak(pcm: ByteArray) = synchronized(car) {
+        val packet = car.microphone(pcm)
+        DatagramSocket().use { it.send(DatagramPacket(packet, packet.size, address, car.microphonePort!!)) }
+    }
+
     fun hangUp() = control!!.close()
 
     /** Asks the phone what time it is, as the car does. */
@@ -84,7 +90,7 @@ internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** 
 
     private fun collect(into: MutableList<Arrived>): Int = DatagramSocket(0, address).also { s ->
         open += s
-        quietly { while (true) { val p = DatagramPacket(ByteArray(2048), 2048); s.receive(p); into += Arrived(p.data.copyOf(p.length), System.nanoTime()) } }
+        quietly { while (true) { val p = DatagramPacket(ByteArray(2048), 2048); s.receive(p); into += Arrived(p.data.copyOf(p.length), System.nanoTime(), p.port) } }
     }.localPort
 
     private fun quietly(run: () -> Unit) = thread(isDaemon = true) { try { run() } catch (_: IOException) {} }

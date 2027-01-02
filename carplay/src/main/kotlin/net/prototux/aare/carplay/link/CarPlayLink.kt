@@ -43,7 +43,7 @@ import net.prototux.aare.link.SoundFormat
 class CarPlayLink(
     network: CarNetwork,
     receiver: Receiver,
-    settings: SessionSettings,
+    private val settings: SessionSettings,
     /** The car's, over which the two met. */
     private val bluetoothAddress: String?,
     private val listener: CarLinkListener,
@@ -53,6 +53,8 @@ class CarPlayLink(
     private val soundThroughCar: () -> Boolean = { true },
     /** For a car that doesn't tell its name: what it's called over Bluetooth. */
     private val knownAs: String = "",
+    /** The car ended the session over its microphone. Keep that for [net.prototux.aare.carplay.session.SessionHabits.microphone]. */
+    private val onMicrophoneBreaks: () -> Unit = {},
 ) : CarLink {
     private val connection = CarPlayConnection(network, receiver.addresses, receiver.port, settings, Events())
 
@@ -67,6 +69,7 @@ class CarPlayLink(
     @Volatile private var parts: CarParts? = null
     private lateinit var screen: PlayScreen
     private var speakers: Map<SoundUse, PlaySpeaker> = emptyMap()
+    private var microphone: PlayMicrophone? = null
     @Volatile private var phoneHasSound = true
 
     override fun start() = connection.start()
@@ -114,9 +117,12 @@ class CarPlayLink(
             val its = listener.onCar(introduction(car))
             screen = PlayScreen(display, takeIt = { connection.tell { takeScreen(it) } }, leaveIt = { connection.tell { showCar(it) } })
             speakers = (if (soundThroughCar()) listOf(SoundUse.MUSIC, SoundUse.PROMPT) else emptyList()).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it) } }.toMap()
+            microphone = car.sound.input(SoundUse.ASSISTANT)?.takeIf { settings.habits.microphone }?.let { format ->
+                PlayMicrophone(format, ask = { connection.tell { openMicrophone(it) } }, leave = { connection.tell { closeMicrophone(it) } })
+            }
             parts = its
             val input = Controls(controls, display)
-            its.onOffered(CarOffer(screen = screen, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null))
+            its.onOffered(CarOffer(screen = screen, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null, microphone = microphone))
             its.pickVideoCodec(listOf(screen.offer))
             its.screen.chooseOffer(listOf(screen.offer), emptyList())
             if (car.night != null || car.limited != null) read(car.night, car.limited)
@@ -135,6 +141,7 @@ class CarPlayLink(
             its.screen.onVideoStart(screen.offer)
             its.screen.onVideoFocus(true)
             speakers.values.forEach(its.speakers::onReady)
+            microphone?.ready()
             listener.onRunning()
         }
 
@@ -145,6 +152,15 @@ class CarPlayLink(
         }
 
         override fun onNoSound(use: SoundUse, why: String) = listener.onNote("no ${use.name.lowercase()} in the car: $why")
+
+        override fun onSoundPaused(use: SoundUse) { speakers[use]?.paused() }
+
+        override fun onMicrophone(pcm: ByteArray) { parts?.let { microphone?.heard(pcm, it.microphone) } }
+
+        override fun onNoMicrophone(why: String) {
+            listener.onNote("no microphone in the car: $why")
+            parts?.let { microphone?.refused(it.microphone) }
+        }
 
         override fun onScreenOwner(phone: Boolean) { screen.focused = phone; parts?.screen?.onVideoFocus(phone) }
 
@@ -173,6 +189,7 @@ class CarPlayLink(
         override fun onNote(line: String) = listener.onNote(line)
 
         override fun onEnded(end: SessionEnd) {
+            if (!end.wanted && microphone?.brokeTheSession == true) onMicrophoneBreaks()
             endedDuring = end.during
             stage = LinkStage.ENDED
             if (parts != null) { screen.closingReport = screen.report(); screen.focused = false }

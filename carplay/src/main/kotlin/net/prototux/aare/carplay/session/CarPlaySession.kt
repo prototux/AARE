@@ -11,10 +11,12 @@ import net.prototux.aare.carplay.pairing.PairVerify
 import net.prototux.aare.carplay.pairing.PairedCar
 import net.prototux.aare.carplay.pairing.PhoneIdentity
 import net.prototux.aare.carplay.pairing.Step
+import net.prototux.aare.carplay.sound.MicPackets
 import net.prototux.aare.carplay.sound.SoundPackets
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
 import net.prototux.aare.link.LinkStage
+import net.prototux.aare.link.SoundFormat
 
 /**
  * One session with a car on its Wi-Fi, from the first byte to the last: pairing, what the car has, its
@@ -47,6 +49,8 @@ internal class CarPlaySession(
     private var controls: Map<String, InputDevice> = emptyMap()
     private val ownership = Ownership()
     private val sounds = HashMap<SoundUse, Long>()
+    /** Wanted, but the microphone has the car's main stream. */
+    private var musicWaits = false
 
     private var now = 0L
     private var infoAsks = 0
@@ -192,35 +196,74 @@ internal class CarPlaySession(
     fun openSound(use: SoundUse, now: Long) {
         this.now = now
         if (stage != LinkStage.RUNNING || use in sounds) return
-        openSound(use) { stream ->
-            if (stream == null) return@openSound
-            if (habits.beginsOnce) return@openSound opener.openSound(stream)
-            control.ask("RECORD /", this.now) {
-                if (it.status != 200) listener.onNote("the car didn't begin the sound: ${it.line}")
-                // Closed again meanwhile.
-                if (use in sounds) opener.openSound(stream)
-            }
+        if (use == SoundUse.MUSIC && SoundUse.ASSISTANT in sounds) { musicWaits = true; return }
+        openSound(use) { stream -> if (stream != null) beginSound(stream) { opener.openSound(stream) } }
+    }
+
+    /** [then] only if it wasn't closed again meanwhile. */
+    private fun beginSound(stream: SoundStream, then: () -> Unit) {
+        fun goOn() { if (sounds[stream.use] == stream.number) then() }
+        if (habits.beginsOnce) return goOn()
+        control.ask("RECORD /", now) {
+            if (it.status != 200) listener.onNote("the car didn't begin the sound: ${it.line}")
+            goOn()
         }
     }
 
     private fun openSound(use: SoundUse, then: (SoundStream?) -> Unit) {
         val format = car.sound.output(use)
         if (format == null) { listener.onNoSound(use, "the car takes no plain sound for it"); return then(null) }
-        val stream = SessionSetup.newStream(random)
-        sounds[use] = stream
-        control.ask("SETUP /", now, SessionSetup.sound(car.sound, use, format, stream)) { answer ->
+        setUpSound(use, format, null) { stream, answer ->
+            if (stream == null) listener.onNoSound(use, "the car refused: ${answer.line}")
+            then(stream)
+        }
+    }
+
+    private fun setUpSound(use: SoundUse, format: SoundFormat, microphonePort: Int?, then: (SoundStream?, TextMessage) -> Unit) {
+        val number = SessionSetup.newStream(random)
+        sounds[use] = number
+        control.ask("SETUP /", now, SessionSetup.sound(car.sound, use, format, number, microphonePort)) { answer ->
             val ports = answer.content("its sound")?.let { SessionSetup.soundPorts(use, it) }
-            if (ports == null) { sounds -= use; listener.onNoSound(use, "the car refused: ${answer.line}") }
-            then(ports?.let { SoundStream(use, format, it, SoundPackets(use, format, SoundPackets.key(secret, stream))) })
+            if (ports == null && sounds[use] == number) sounds -= use
+            then(ports?.let { SoundStream(use, number, format, it, SoundPackets(use, format, SoundPackets.key(secret, number))) }, answer)
         }
     }
 
     fun closeSound(use: SoundUse, now: Long) {
         this.now = now
         if (stage != LinkStage.RUNNING) return
+        if (use == SoundUse.MUSIC) musicWaits = false
         val stream = sounds.remove(use) ?: return
         opener.closeSound(use)
-        control.ask("TEARDOWN /", now, SessionSetup.end(use.stream, stream))
+        control.ask("TEARDOWN /", now, SessionSetup.end(use, car.sound, stream))
+    }
+
+    /**
+     * The car has one main stream, and its microphone belongs to that: music makes way until
+     * [closeMicrophone]. The phone has to play something in it too, or the car doesn't listen.
+     */
+    fun openMicrophone(now: Long) {
+        this.now = now
+        if (stage != LinkStage.RUNNING || SoundUse.ASSISTANT in sounds) return
+        val format = car.sound.input(SoundUse.ASSISTANT) ?: return listener.onNoMicrophone("it has none the phone understands")
+        val port = opener.microphonePort() ?: return listener.onNoMicrophone("the phone has no way to hear it")
+        phoneDoes(Activity.SPEECH, true, now)
+        // Refused by some while music is open.
+        if (SoundUse.MUSIC in sounds) { closeSound(SoundUse.MUSIC, now); musicWaits = true; listener.onSoundPaused(SoundUse.MUSIC) }
+        setUpSound(SoundUse.ASSISTANT, format, port) { stream, answer ->
+            if (stream == null) { listener.onNoMicrophone("the car refused: ${answer.line}"); return@setUpSound closeMicrophone(this.now) }
+            beginSound(stream) {
+                opener.openMicrophone(MicPackets(MicPackets.key(secret, stream.number)))
+                opener.openSound(stream)
+            }
+        }
+    }
+
+    fun closeMicrophone(now: Long) {
+        closeSound(SoundUse.ASSISTANT, now)
+        opener.closeMicrophone()
+        phoneDoes(Activity.SPEECH, false, now)
+        if (musicWaits) { musicWaits = false; openSound(SoundUse.MUSIC, now) }
     }
 
     // ------------------------------------------------------------------ whose screen and sound it is

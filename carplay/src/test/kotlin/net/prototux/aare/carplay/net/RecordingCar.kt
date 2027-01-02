@@ -4,6 +4,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.concurrent.thread
+import kotlin.math.PI
+import kotlin.math.sin
 import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.crypto.derive
 import net.prototux.aare.carplay.session.SessionCar
@@ -12,8 +15,8 @@ import net.prototux.aare.carplay.sound.SoundPackets
 /**
  * The made-up car as a program, to run next to the app on a phone: it takes one connection at the
  * given port for so many seconds, touches the screen and shows its camera on the way, and writes
- * down what it got: `screen.h264`, `sound-100.pcm` and `sound-101.pcm` (48 kHz, 16 bit, low byte
- * first) for the music and the spoken directions, and a line for each event.
+ * down what it got: `screen.h264`, a `sound-….pcm` for each use (16 bit, low byte first), and a line for
+ * each event. Its microphone hears a tone of 660 Hz for as long as the phone listens.
  */
 fun main(args: Array<String>) {
     val (port, seconds, folder) = args
@@ -24,6 +27,7 @@ fun main(args: Array<String>) {
     val car = SessionCar()
     car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "audioFormats" to listOf(
         mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15)),
+        mapOf("type" to 100, "audioType" to "speechRecognition", "audioOutputFormats" to (1L shl 6), "audioInputFormats" to (1L shl 6)),
         mapOf("type" to 101, "audioType" to "default", "audioOutputFormats" to (1L shl 15))))
     var box: SealedBox? = null
     var frames = 0L
@@ -53,6 +57,16 @@ fun main(args: Array<String>) {
         }
     }
     say("waiting at port ${server.port}")
+    thread(isDaemon = true) {
+        var at = 0
+        while (true) {
+            Thread.sleep(20)
+            if (synchronized(car) { car.microphonePort } == null) { at = 0; continue }
+            val pcm = ByteBuffer.allocate(960).order(ByteOrder.LITTLE_ENDIAN)
+            repeat(480) { pcm.putShort((8000 * sin(2 * PI * 660 * at++ / 24_000)).toInt().toShort()) }
+            runCatching { server.speak(pcm.array()) }
+        }
+    }
     var told = 0
     fun tell() = synchronized(car) { while (told < car.asked.size) car.asked[told++].let { if (it != "POST /feedback") say("phone: $it") } }
     fun until(second: Double) { while ((System.nanoTime() - began) / 1e9 < second) { Thread.sleep(20); tell() } }
@@ -69,12 +83,21 @@ fun main(args: Array<String>) {
     until(at + seconds.toDouble()); tell()
 
     val sound = server.sound.toList()
-    for ((stream, packets) in sound.groupBy { it.bytes[1].toInt() and 0x7F }) FileOutputStream(File(out, "sound-$stream.pcm")).use { to ->
-        val key = car.streams[stream]?.let { SoundPackets.key(car.pairing.shared, it) }
+    val keys = car.everyStream.filterValues { it != "screen" }.mapValues { SoundPackets.key(car.pairing.shared, it.key) }
+    fun open(p: ByteArray, key: SealedBox) =
+        key.open(ByteArray(4) + p.copyOfRange(p.size - 8, p.size), p.copyOfRange(SoundPackets.HEAD, p.size - 8), p.copyOfRange(4, SoundPackets.HEAD))
+    // Each packet belongs to the stream whose key opens it; the last one's is the likeliest.
+    var last = keys.keys.firstOrNull() ?: 0L
+    val read = sound.groupBy({ p -> (listOf(last) + keys.keys).firstOrNull { n -> keys[n]?.let { open(p.bytes, it) } != null }?.also { last = it } }, { it })
+    unread += read[null].orEmpty().size
+    for ((stream, use) in car.everyStream) {
+        val packets = read[stream] ?: continue
         val gaps = packets.zipWithNext { a, b -> (b.at - a.at) / 1e6 }.sorted()
-        say("sound $stream: ${packets.size} packets" + if (gaps.isEmpty()) "" else ", between two: median %.1f ms, 99 %% under %.1f ms, longest %.1f ms".format(gaps[gaps.size / 2], gaps[gaps.size * 99 / 100], gaps.last()))
-        for (p in packets) key?.open(ByteArray(4) + p.bytes.copyOfRange(p.bytes.size - 8, p.bytes.size), p.bytes.copyOfRange(SoundPackets.HEAD, p.bytes.size - 8), p.bytes.copyOfRange(4, SoundPackets.HEAD))
-            ?.let { pcm -> to.write(ByteArray(pcm.size) { pcm[it xor 1] }) } ?: unread++
+        say("$use: ${packets.size} packets from ${"%.1f".format((packets.first().at - began) / 1e9)} to ${"%.1f s".format((packets.last().at - began) / 1e9)}" +
+            if (gaps.isEmpty()) "" else ", between two: median %.1f ms, longest %.1f ms".format(gaps[gaps.size / 2], gaps.last()))
+        FileOutputStream(File(out, "sound-${packets.first().bytes[1].toInt() and 0x7F}-$use.pcm"), true).use { to ->
+            for (p in packets) open(p.bytes, keys.getValue(stream))!!.let { pcm -> to.write(ByteArray(pcm.size) { pcm[it xor 1] }) }
+        }
     }
     say("pictures $frames, screen messages ${server.screen.size}, sound packets ${sound.size}, syncs ${server.syncs.size}, signs of life ${server.signs.size}, unreadable $unread")
     picture.close(); server.close()

@@ -48,6 +48,9 @@ internal class PlaySpeaker(private val use: SoundUse, override val format: Sound
         return took
     }
 
+    /** The car needs it for something else. Asked for again, it opens once that is over. */
+    fun paused() { sender = null; askAgainAt = null }
+
     /** The car opened it. Too late for a prompt that is over: it's closed at once. */
     fun opened(sender: SoundSender) {
         if (use == SoundUse.PROMPT && !playing) return close()

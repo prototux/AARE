@@ -3,6 +3,7 @@ package net.prototux.aare.carplay.session
 import net.prototux.aare.carplay.input.InputDevice
 import net.prototux.aare.carplay.input.InputEvent
 import net.prototux.aare.carplay.pairing.PairedCar
+import net.prototux.aare.carplay.sound.MicPackets
 import net.prototux.aare.carplay.sound.SoundPackets
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
@@ -15,10 +16,12 @@ data class SessionHabits(
     val beginsOnce: Boolean = false,
     /** Its controls work without being asked to, and it leaves when it is. */
     val controlsAreOn: Boolean = false,
+    /** False when it dropped the whole session over its microphone before: it isn't asked again. */
+    val microphone: Boolean = true,
 )
 
 /** A sound stream the car opened. */
-internal class SoundStream(val use: SoundUse, val format: SoundFormat, val ports: SessionSetup.SoundPorts, val packets: SoundPackets)
+internal class SoundStream(val use: SoundUse, val number: Long, val format: SoundFormat, val ports: SessionSetup.SoundPorts, val packets: SoundPackets)
 
 internal class SessionEnd(
     val why: String,
@@ -40,6 +43,11 @@ internal interface SessionOpener {
     /** [CarPlaySession.openSound] worked: the car takes packets from now on. */
     fun openSound(stream: SoundStream)
     fun closeSound(use: SoundUse)
+    /** A port where the phone can hear the car's microphone, null when there's no way to have one. */
+    fun microphonePort(): Int?
+    /** The car sends its microphone's sound to that port from now on. The phone's own in that stream must come from there too. */
+    fun openMicrophone(packets: MicPackets)
+    fun closeMicrophone()
 }
 
 /** What happens in a [CarPlaySession]. It mustn't be held up. */
@@ -57,6 +65,10 @@ internal interface SessionListener {
     fun onKeyFrameNeeded(cluster: Boolean)
     /** [CarPlaySession.openSound] didn't work: the car has no format for it, or refused. */
     fun onNoSound(use: SoundUse, why: String)
+    /** The stream for [use] is closed for now, as the car needs it for something else. Asked for again, it opens once that is over. */
+    fun onSoundPaused(use: SoundUse)
+    /** [CarPlaySession.openMicrophone] didn't work. */
+    fun onNoMicrophone(why: String)
 
     fun onInput(event: InputEvent)
     fun onVoiceButton()
