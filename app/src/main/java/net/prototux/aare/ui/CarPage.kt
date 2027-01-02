@@ -33,6 +33,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.settings.LookPrefs
 import net.prototux.aare.ui.car.DashLayoutStore
 
 /** The car a page is for when none was picked (a search, *Fix a problem*): the one connected last. Null before the first drive. */
@@ -53,7 +54,7 @@ internal fun carCards(
     else listOf(
         { CarConnectionCard(settings, name, refresh, recheck) },
         { CarSoundCard(name, refresh) },
-        { CarNightCard(name, refresh) },
+        { CarNightCard(settings, name, refresh) },
         { CarScreenRows(settings, name, refresh, open) },
         { CarFixesPart(name, refresh) },
         { ForgetCar(settings, name, onForgotten) },
@@ -133,18 +134,19 @@ private fun CarSoundCard(name: String, refresh: Int) {
     }
 }
 
-/** Some cars always say it is day, or night. Only matters with colours that follow day and night, as by default. */
+/** For a car that always says it is day, or night. As on the *Display* page, only with colours that follow day and night. */
 @Composable
-private fun CarNightCard(name: String, refresh: Int) {
+private fun CarNightCard(settings: Settings, name: String, refresh: Int) {
     val headUnits = headUnitsOf(name, refresh)
     val known = KnownHeadUnits(LocalContext.current)
-    if (headUnits.isEmpty()) return
+    if (headUnits.isEmpty() || settings.look.carTheme != LookPrefs.THEME_AUTO) return
     var source by remember(headUnits) { mutableStateOf(headUnits.firstNotNullOfOrNull(known::nightSource)) }
     Section(stringResource(R.string.setup_page_car_screen_title)) {
         ForThisCar(R.string.setup_choice_night_source, nightSources(), source) { id ->
             source = id
             headUnits.forEach { known.setNightSource(it, id) }
         }
+        Text(stringResource(R.string.connect_as_next), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
