@@ -40,6 +40,10 @@
     <string name="setup_page_car_screen_title">Display</string>
     <string name="setup_page_apps_title">Apps</string>
     <string name="setup_page_advanced_title">Advanced</string>
+    <!-- A page: the Bluetooth knob and what the car's buttons do -->
+    <string name="controls_page_title">Knob and car buttons</string>
+    <string name="expert_toggle_title">Expert settings</string>
+    <string name="expert_toggle_subtitle">Shows the settings for testers and unusual cars. These are video formats, the head unit server, vehicles.json, recording the car\'s screen and the developer log. The search finds them either way.</string>
     <string name="setup_page_car_data_title">Car data</string>
     <string name="setup_page_car_data_subtitle">Live speed, gear and sensors from the car</string>
 
@@ -197,7 +201,7 @@
     <string name="ble_knob_connected">Connected</string>
     <string name="ble_knob_not_connected">Not connected: AARE connects to it while projecting</string>
     <string name="ble_knob_forget">Forget knob</string>
-    <string name="ble_knob_buttons_hint">Once you have pressed them, its buttons are listed under My cars → Car buttons, where each one can be given an action.</string>
+    <string name="ble_knob_buttons_hint">Once you have pressed them, its buttons are listed under Car buttons below, where each one can be given an action.</string>
     <string name="ble_knob_none_found">No knob found. Is it on and close by?</string>
     <string name="ble_knob_scan_failed">Couldn\'t look for knobs: check the Bluetooth permission, and that Bluetooth (and on Android 11 and earlier, location) is on.</string>
     <string name="ble_knob_pairing">Pairing…</string>
@@ -704,7 +708,7 @@
     <string name="setup_rail_spacing_reset">Standard</string>
     <string name="setup_section_connection_log">Connection log</string>
     <string name="setup_section_car_buttons">Car buttons</string>
-    <string name="setup_car_buttons_hint">Keys AARE has seen from this car. Choose what each one does; a key left at \"Default\" keeps its normal behaviour.</string>
+    <string name="setup_car_buttons_hint">Keys AARE has seen from your cars and the knob. What you choose here is for every car. A key left at \"Default\" keeps its normal behaviour.</string>
     <string name="setup_car_buttons_hold_hint">Holding a button can do something else. Once it does, a short press acts when you let go.</string>
     <string name="setup_car_buttons_empty">No buttons seen yet. Connect to a car and press one.</string>
     <string name="setup_car_button_default">Default</string>
