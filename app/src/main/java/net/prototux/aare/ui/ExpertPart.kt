@@ -8,7 +8,7 @@ import net.prototux.aare.Settings
  * of it. Off on a new install, and on for who had AARE before, so that nothing goes away with an update.
  */
 internal enum class ExpertPart(val titles: List<Int>, val inUse: (Settings) -> Boolean) {
-    /** On *My cars*. */
+    /** On *Connection*. */
     VIDEO_FORMAT(
         listOf(R.string.setup_toggle_force_h264_title, R.string.setup_toggle_software_h264_title, R.string.setup_toggle_constant_bitrate_title),
         { it.video.forceH264 || it.video.constantBitrateVideo },

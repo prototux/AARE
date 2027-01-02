@@ -126,20 +126,6 @@ internal fun CarQuirksCard(headUnits: List<String>) {
 internal fun changedLine(changed: Int): String =
     if (changed == 0) stringResource(R.string.quirks_all_automatic) else stringResource(R.string.quirks_changed, changed)
 
-/** Whether AARE may connect to this car wirelessly: the one of its fixes that is a choice, not a repair. */
-@Composable
-internal fun CarWirelessRow(headUnits: List<String>) {
-    val known = KnownHeadUnits(LocalContext.current)
-    var wireless by remember(headUnits) {
-        mutableStateOf(headUnits.map { known.quirks(it).wireless }.firstOrNull { it != QuirkChoice.AUTOMATIC } ?: QuirkChoice.AUTOMATIC)
-    }
-    QuirkRow(stringResource(R.string.quirks_wireless_title), stringResource(R.string.quirks_wireless_subtitle), wireless,
-        stringResource(R.string.quirks_wireless_allow), stringResource(R.string.quirks_wireless_block)) { choice ->
-        wireless = choice
-        headUnits.forEach { known.setQuirks(it, known.quirks(it).copy(wireless = choice)) }
-    }
-}
-
 /** [set] changes the one fix that was tapped. */
 @Composable
 private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSettings) -> Unit) {

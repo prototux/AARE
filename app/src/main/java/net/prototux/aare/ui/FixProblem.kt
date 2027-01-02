@@ -52,13 +52,13 @@ internal class Problem(val title: Int, val text: Int, vararg val steps: Step)
 /** In the order people meet them: connecting, picture, sound, calls, the rest. */
 internal val PROBLEMS = listOf(
     Problem(R.string.fix_refused, R.string.fix_refused_text, OnPage(Page.ADVANCED, R.string.cert_section_title)),
-    Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CARS, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI),
+    Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CONNECTION, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI),
     Problem(R.string.fix_no_picture, R.string.fix_one_at_a_time,
-        OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.VIDEO_HEADERS_ONCE, OnPage(Page.CARS, R.string.setup_toggle_force_h264_title)),
+        OnPage(Page.CONNECTION, R.string.setup_bt_address_label), CarFix.VIDEO_HEADERS_ONCE, OnPage(Page.CONNECTION, R.string.setup_toggle_force_h264_title)),
     Problem(R.string.fix_black_screen, R.string.fix_one_at_a_time,
-        OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.ASK_PROJECTION, CarFix.VIDEO_AT_ONCE),
+        OnPage(Page.CONNECTION, R.string.setup_bt_address_label), CarFix.ASK_PROJECTION, CarFix.VIDEO_AT_ONCE),
     Problem(R.string.fix_slideshow, R.string.fix_one_at_a_time,
-        OnPage(Page.CARS, R.string.setup_toggle_force_h264_title), OnPage(Page.CARS, R.string.setup_toggle_software_h264_title)),
+        OnPage(Page.CONNECTION, R.string.setup_toggle_force_h264_title), OnPage(Page.CONNECTION, R.string.setup_toggle_software_h264_title)),
     Problem(R.string.fix_no_sound, R.string.fix_no_sound_text,
         OnPage(Page.SOUND, R.string.audio_how_title), OnPage(Page.SOUND, R.string.sound_output_title)),
     Problem(R.string.fix_music_stops, R.string.fix_music_stops_text, CarFix.MUSIC_DURING_DIRECTIONS),

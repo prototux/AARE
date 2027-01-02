@@ -1,5 +1,6 @@
 package net.prototux.aare.ui
 
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -148,9 +149,13 @@ private fun PhoneScreens() {
         val page = here.page
         when {
             page == Page.CAR -> {
-                val car = here.car ?: remember { lastCar(settings, KnownHeadUnits(ctx)) }
-                PageFrame(car ?: stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
-                    carCards(settings, car, refresh, { refresh++ }, { p, setting -> at = at.to(p, setting) }, back))
+                val known = remember { KnownHeadUnits(ctx) }
+                val car = here.car?.let { carOpened(it, settings.cars.knownCars, known::carName) } ?: remember { lastCar(settings, known) }
+                val open = { p: Page, setting: String? -> at = at.to(p, setting) }
+                // Listed by its Bluetooth address until it has connected.
+                val newCar = car?.takeIf { it !in settings.cars.knownCars && BluetoothAdapter.checkBluetoothAddress(it) }
+                PageFrame(newCar?.let { headUnitLabel(ctx, it) } ?: car ?: stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
+                    if (newCar != null) newCarCards(settings, newCar, { refresh++ }, open) else carCards(settings, car, refresh, { refresh++ }, open, back))
             }
             page != null -> PageFrame(stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
                 cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ },
@@ -262,8 +267,9 @@ private fun cards(
     openCar: (String, String?) -> Unit,
     open: (Page, String?) -> Unit,
 ): List<@Composable () -> Unit> = when (page) {
-    Page.CARS -> listOf(
-        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert) { openCar(it, null) } },
+    Page.CARS -> listOf { MyCars(settings, refresh) { openCar(it, null) } }
+    Page.CONNECTION -> listOf(
+        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert) },
         { Rows { SettingsRow(Page.CAR_DATA.icon, stringResource(Page.CAR_DATA.titleRes), stringResource(R.string.setup_page_car_data_subtitle)) { open(Page.CAR_DATA, null) } } },
     )
     Page.CONNECT_AS -> listOf { ConnectAsSettings(settings, refresh) }

@@ -1,37 +1,22 @@
 package net.prototux.aare.ui
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,11 +24,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.text.DateFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,23 +40,19 @@ import net.prototux.aare.setup.ShizukuSetup
 import net.prototux.aare.setup.ShizukuSetupClient
 import net.prototux.aare.transport.wireless.CarCompanion
 import net.prototux.aare.transport.wireless.HandshakeChoice
-import rikka.shizuku.Shizuku
 
+/**
+ * How AARE connects, for every car: wireless and Bluetooth, the picture, location, and what only some cars need. What
+ * one car does differently is on its own page ([CarConnectionCard]).
+ */
 @Composable
-internal fun ConnectionSettings(settings: Settings, refresh: Int, expert: Boolean, openCar: (String) -> Unit) {
+internal fun ConnectionSettings(settings: Settings, refresh: Int, expert: Boolean) {
     var wireless by remember { mutableStateOf(settings.link.wireless) }
-    val ctx = LocalContext.current
-    val pinned = remember { net.prototux.aare.PinnedHeadUnits(ctx) }
-    var pins by remember { mutableStateOf(pinned.all) }
-    // A head unit trusted from the notification while this screen is open shows up right away.
-    DisposableEffect(pinned) { onDispose(pinned.listen { pins = pinned.all }) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        KnownCarsSection(settings, openCar)
         ConnectingSection(settings, wireless) { wireless = it; settings.link.wireless = it }
-        if (wireless && CarCompanion.supported(ctx)) CompanionCars(settings, pins.keys)
-        TrustedHeadUnitsSection(pins) { pinned.forget(it); pins = pinned.all }
-        LocationSection(settings, refresh)
         VideoSection(settings, expert)
+        LocationSection(settings, refresh)
+        MoreSection(settings, wireless, refresh)
         AndroidAutoCard(refresh)
     }
 }
@@ -81,12 +60,37 @@ internal fun ConnectionSettings(settings: Settings, refresh: Int, expert: Boolea
 @Composable
 private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless: (Boolean) -> Unit) {
     val ctx = LocalContext.current
+    Section(stringResource(R.string.setup_section_connecting)) {
+        Toggle(stringResource(R.string.setup_toggle_wireless_title), stringResource(R.string.setup_toggle_wireless_subtitle), wireless) { onWireless(it); if (it) ProjectionService.probeWireless(ctx) }
+        var bluetoothOn by remember { mutableStateOf(settings.calls.bluetoothOnInCar) }
+        Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
+            bluetoothOn = it; settings.calls.bluetoothOnInCar = it
+        }
+        if (bluetoothOn) {
+            var bluetoothOff by remember { mutableStateOf(settings.calls.bluetoothOffAfterCar) }
+            Toggle(stringResource(R.string.setup_toggle_bluetooth_off_title), stringResource(R.string.setup_toggle_bluetooth_off_subtitle), bluetoothOff) {
+                bluetoothOff = it; settings.calls.bluetoothOffAfterCar = it
+            }
+        }
+    }
+}
+
+/** What most cars connect without. */
+private val MORE = listOf(
+    R.string.setup_choice_wireless_compat, R.string.setup_toggle_wpp_over_tcp_title, R.string.setup_toggle_auto_pair_title,
+    R.string.setup_toggle_companion_shizuku_title, R.string.setup_bt_address_label,
+)
+
+@Composable
+private fun MoreSection(settings: Settings, wireless: Boolean, refresh: Int) {
+    val ctx = LocalContext.current
     var wppOverTcp by remember { mutableStateOf(settings.link.wppOverTcp) }
     var wirelessCompat by remember { mutableStateOf(settings.link.wirelessCompatibility) }
     var autoPair by remember { mutableStateOf(settings.link.autoPairCarBluetooth) }
+    var shizukuWifi by remember { mutableStateOf(settings.link.companionWifiShizuku) }
     var btAddr by remember { mutableStateOf(settings.link.phoneBluetoothAddress) }
-    Section(stringResource(R.string.setup_section_connecting)) {
-        Toggle(stringResource(R.string.setup_toggle_wireless_title), stringResource(R.string.setup_toggle_wireless_subtitle), wireless) { onWireless(it); if (it) ProjectionService.probeWireless(ctx) }
+    val oneTap = remember(refresh) { CarCompanion.cars(ctx).isNotEmpty() }
+    Folded(stringResource(R.string.connection_more_title), stringResource(R.string.connection_more_line), MORE) {
         if (wireless) {
             Choices(stringResource(R.string.setup_choice_wireless_compat), listOf(
                 HandshakeChoice.AUTO to stringResource(R.string.setup_choice_wireless_compat_auto),
@@ -103,15 +107,9 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
                     net.prototux.aare.transport.wireless.WppTcpConfigs(ctx).forgetAll()
                 }
             }
-        }
-        var bluetoothOn by remember { mutableStateOf(settings.calls.bluetoothOnInCar) }
-        Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
-            bluetoothOn = it; settings.calls.bluetoothOnInCar = it
-        }
-        if (bluetoothOn) {
-            var bluetoothOff by remember { mutableStateOf(settings.calls.bluetoothOffAfterCar) }
-            Toggle(stringResource(R.string.setup_toggle_bluetooth_off_title), stringResource(R.string.setup_toggle_bluetooth_off_subtitle), bluetoothOff) {
-                bluetoothOff = it; settings.calls.bluetoothOffAfterCar = it
+            // For the cars with one-tap wireless, which is on each car's page.
+            if (oneTap) Toggle(stringResource(R.string.setup_toggle_companion_shizuku_title), stringResource(R.string.setup_toggle_companion_shizuku_subtitle), shizukuWifi, chip = R.string.chip_shizuku) {
+                shizukuWifi = it; settings.link.companionWifiShizuku = it
             }
         }
         Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair, chip = R.string.chip_shizuku) {
@@ -156,15 +154,21 @@ internal fun UpdatesSection(settings: Settings) {
     }
 }
 
+private val LOCATION = listOf(
+    R.string.setup_toggle_location_for_car_apps_title, R.string.setup_toggle_location_on_title, R.string.setup_toggle_location_off_title,
+    R.string.setup_toggle_location_off_always_title, R.string.setup_toggle_car_gps_title, R.string.setup_check_mock_location_title,
+    R.string.setup_check_background_location_title,
+)
+
 @Composable
 private fun LocationSection(settings: Settings, refresh: Int) {
     val ctx = LocalContext.current
     var carGps by remember { mutableStateOf(settings.driving.carGpsForPhone) }
-    // Read here, not in the Section's lambda, so coming back from Developer options re-checks it.
+    // Read here, not in the lambda below, so coming back from Developer options re-checks it.
     @Suppress("UNUSED_EXPRESSION") refresh
     val mockAllowed = Capability.MOCK_LOCATION.granted(ctx)
     val backgroundLocation = Capability.BACKGROUND_LOCATION.granted(ctx)
-    Section(stringResource(R.string.setup_section_location)) {
+    Folded(stringResource(R.string.setup_section_location), stringResource(R.string.connection_location_line), LOCATION) {
         val locationPrivileged = rememberPrivileged()
         if (locationPrivileged.locationBridge) {
             var bridge by remember { mutableStateOf(settings.driving.locationForCarApps) }
@@ -227,105 +231,6 @@ private fun VideoSection(settings: Settings, expert: Boolean) {
     }
 }
 
-/** The cars AARE connected to, the last one first. Each opens its page. */
-@Composable
-private fun KnownCarsSection(settings: Settings, openCar: (String) -> Unit) {
-    val cars = settings.cars.knownCars
-    Section(stringResource(R.string.setup_section_your_cars)) {
-        if (cars.isEmpty()) Text(stringResource(R.string.setup_cars_empty), style = MaterialTheme.typography.bodyMedium)
-        cars.entries.sortedByDescending { it.value }.forEach { (name, time) ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openCar(name) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(R.string.setup_car_last_connected, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(time)),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrustedHeadUnitsSection(pins: Map<String, Set<String>>, onForget: (String) -> Unit) {
-    val ctx = LocalContext.current
-    Section(stringResource(R.string.setup_section_trusted_head_units)) {
-        SettingText(stringResource(R.string.setup_trusted_head_units_hint), warns = true)
-        if (pins.isEmpty()) Text(stringResource(R.string.setup_trusted_head_units_empty), style = MaterialTheme.typography.bodyMedium)
-        // The trusted head unit "Forget" was pressed for (its key), asked about first.
-        var forgettingPin by remember { mutableStateOf<String?>(null) }
-        forgettingPin?.let { key ->
-            AlertDialog(
-                onDismissRequest = { forgettingPin = null },
-                title = { Text(stringResource(R.string.setup_forget_car_title, headUnitLabel(ctx, key))) },
-                text = { Text(stringResource(R.string.setup_forget_trusted_body)) },
-                confirmButton = {
-                    TextButton(onClick = { onForget(key); forgettingPin = null }) {
-                        Text(stringResource(R.string.setup_action_forget))
-                    }
-                },
-                dismissButton = { TextButton(onClick = { forgettingPin = null }) { Text(stringResource(R.string.common_cancel)) } },
-            )
-        }
-        pins.entries.sortedBy { it.key }.forEach { (key, shas) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(headUnitLabel(ctx, key), style = MaterialTheme.typography.bodyLarge)
-                    // stringResource can't run inside joinToString's lambda: get the template once, format each.
-                    val fpTemplate = stringResource(R.string.setup_sha256_fingerprint)
-                    Text(shas.joinToString { fpTemplate.format(it.take(16)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { forgettingPin = key }) { Text(stringResource(R.string.setup_action_forget)) }
-            }
-        }
-    }
-}
-
-/**
- * One-tap wireless: cars associated as companion devices start the wireless connection when their
- * Bluetooth connects, and can have their Wi-Fi approved through Shizuku. Offered for the cars
- * already used wirelessly: their Bluetooth address is a trusted head unit's key.
- */
-@Composable
-private fun CompanionCars(settings: Settings, trustedKeys: Set<String>) {
-    val ctx = LocalContext.current
-    var cars by remember { mutableStateOf(CarCompanion.cars(ctx)) }
-    var shizukuWifi by remember { mutableStateOf(settings.link.companionWifiShizuku) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    // The association's own callback reports the result; this only notices a dismissed dialog.
-    val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { cars = CarCompanion.cars(ctx) }
-    val candidates = trustedKeys.map { it.uppercase() }.filter { android.bluetooth.BluetoothAdapter.checkBluetoothAddress(it) && cars.none { c -> c.address == it } }.sorted()
-    Section(stringResource(R.string.setup_section_companion)) {
-        SettingText(stringResource(R.string.setup_companion_hint))
-        cars.forEach { car ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(14.dp))
-                Text(car.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = { CarCompanion.remove(ctx, car); cars = CarCompanion.cars(ctx) }) { Text(stringResource(R.string.setup_action_forget)) }
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) candidates.forEach { address ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(headUnitLabel(ctx, address), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = {
-                    failure = null
-                    CarCompanion.associate(ctx, address,
-                        onPending = { confirm.launch(IntentSenderRequest.Builder(it).build()) },
-                        onDone = { ok, why -> cars = CarCompanion.cars(ctx); failure = if (ok) null else why.orEmpty() })
-                }) { Text(stringResource(R.string.setup_action_associate)) }
-            }
-        }
-        if (cars.isEmpty() && candidates.isEmpty()) Text(stringResource(R.string.setup_companion_empty), style = MaterialTheme.typography.bodyMedium)
-        failure?.let { Text(stringResource(R.string.setup_companion_failed, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        if (cars.isNotEmpty()) Toggle(stringResource(R.string.setup_toggle_companion_shizuku_title), stringResource(R.string.setup_toggle_companion_shizuku_subtitle), shizukuWifi, chip = R.string.chip_shizuku) {
-            shizukuWifi = it; settings.link.companionWifiShizuku = it
-        }
-    }
-}
-
 /**
  * Google's Android Auto answers the same cars: switch it off, and on again, through Shizuku
  * (pm disable-user / pm enable, never uninstalling it or clearing its data). Hidden when it isn't installed.
@@ -378,14 +283,4 @@ private fun AndroidAutoCard(refresh: Int) {
         confirmButton = { TextButton(onClick = { confirm = false; setEnabled(false) }) { Text(stringResource(R.string.aa_confirm_action)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.common_cancel)) } },
     )
-}
-
-/** A trusted head unit's key as the user knows it: the paired car's name, the USB accessory, or the developer server. */
-@android.annotation.SuppressLint("MissingPermission") // wrapped: without BLUETOOTH_CONNECT the address is shown
-private fun headUnitLabel(ctx: android.content.Context, key: String): String = when {
-    key == "tcp" -> ctx.getString(R.string.huserver_label)
-    key.startsWith("usb:") -> key.removePrefix("usb:").replace('|', ' ').trim().ifBlank { key }
-    // The certificate the paired car showed for WPP over TCP (see WirelessConnector); a protocol name, not translated.
-    key.startsWith("wpp:") -> headUnitLabel(ctx, key.removePrefix("wpp:")) + " (WPP)"
-    else -> runCatching { ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.getRemoteDevice(key)?.name }.getOrNull() ?: key
 }

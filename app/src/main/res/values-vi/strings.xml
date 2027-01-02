@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Quên</string>
     <string name="setup_section_trusted_head_units">Đầu đĩa được tin tưởng</string>
     <string name="setup_trusted_head_units_hint">Xe không dây đã ghép đôi được tin tưởng ngay từ lần kết nối đầu tiên; đầu đĩa USB hoặc đầu đĩa dành cho nhà phát triển mới chỉ được tin tưởng sau khi bạn nhấn Tin tưởng (trong thông báo hoặc trên màn hình chính). Chỉ nên tin tưởng đầu đĩa mà bạn đang kết nối ngay lúc này. Nếu sau đó đầu đĩa hiển thị chứng chỉ khác, bạn sẽ được hỏi lại: chỉ tin tưởng nếu phần mềm của nó đã được cập nhật.</string>
-    <string name="setup_trusted_head_units_empty">Chưa có.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Giao diện</string>
     <string name="setup_choice_colors">Màu sắc</string>
@@ -698,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Tạm dừng nhạc khi chỉ cấp quyền dẫn đường</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Bật: việc xe tự cấp quyền chỉ cho dẫn đường mà không được yêu cầu sẽ tạm dừng nhạc trên điện thoại, nhạc phát lại khi xe cấp quyền lần kế tiếp. Tắt: nhạc vẫn tiếp tục phát.</string>
     <string name="quirks_wireless_title">Không dây với xe này</string>
-    <string name="quirks_wireless_subtitle">Tự động: kết nối không dây trừ khi bản sửa lỗi xe tích hợp hoặc vehicles.json của bạn cho biết đầu xe này không thể. Cho phép: vẫn kết nối không dây trong trường hợp đó. Chặn: không bao giờ kết nối không dây với xe này; các xe khác và công tắc Không dây không bị ảnh hưởng.</string>
-    <string name="quirks_wireless_allow">Cho phép</string>
-    <string name="quirks_wireless_block">Chặn</string>
     <string name="quirks_changing_wifi_title">Tên Wi-Fi mới mỗi lần</string>
     <string name="quirks_changing_wifi_subtitle">Dành cho màn hình gắn thêm có Wi-Fi mang tên mới ở mỗi lần kết nối (carplay_wifi_…). Bật: đợi đến khi điện thoại thấy mạng đó rồi mới yêu cầu Android kết nối, và tiếp tục thử lại khoảng ba phút khi màn hình vẫn kết nối qua Bluetooth. Tắt: như với mọi xe.</string>
     <string name="ble_knob_title">Núm xoay Bluetooth</string>

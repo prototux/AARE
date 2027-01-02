@@ -1,10 +1,6 @@
 package net.prototux.aare.ui
 
-import android.bluetooth.BluetoothAdapter
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -18,18 +14,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.text.DateFormat
 import net.prototux.aare.KnownHeadUnits
-import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.SoundOutput
-import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.layout.DashLayoutPhoneEditor
 import net.prototux.aare.ui.layout.rememberDashLayouts
@@ -50,13 +42,17 @@ internal fun carCards(
 ): List<@Composable () -> Unit> =
     if (name == null) listOf { NoCarYet() }
     else listOf(
-        { CarConnectionCard(settings, name, refresh, recheck) },
+        { CarConnectionCard(settings, name, headUnitsOf(name, refresh), recheck, open) },
         { CarSoundCard(name, refresh) },
         { CarDashboardCard(settings, name) },
         { CarCalibration(settings, name, refresh) },
         { CarFixesPart(name, refresh) },
         { ForgetCar(settings, name, onForgotten) },
     )
+
+/** A paired car that never connected, by its Bluetooth [address]: what can be chosen before the first time. */
+internal fun newCarCards(settings: Settings, address: String, recheck: () -> Unit, open: (Page, String?) -> Unit): List<@Composable () -> Unit> =
+    listOf { CarConnectionCard(settings, null, remember(address) { listOf(address) }, recheck, open) }
 
 @Composable
 internal fun headUnitsOf(name: String, refresh: Int): List<String> {
@@ -67,55 +63,6 @@ internal fun headUnitsOf(name: String, refresh: Int): List<String> {
 @Composable
 private fun NoCarYet() = Section(stringResource(R.string.quirks_section_title)) {
     Text(stringResource(R.string.quirks_no_car), style = MaterialTheme.typography.bodyMedium)
-}
-
-@Composable
-private fun CarConnectionCard(settings: Settings, name: String, refresh: Int, recheck: () -> Unit) {
-    val ctx = LocalContext.current
-    val headUnits = headUnitsOf(name, refresh)
-    val last = settings.cars.knownCars[name]
-    Section(stringResource(R.string.setup_section_connecting)) {
-        if (last != null) Text(
-            stringResource(R.string.setup_car_last_connected, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(last)),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (headUnits.isEmpty()) return@Section
-        CarWirelessRow(headUnits)
-        // Only a car with a Bluetooth address is told apart before it connects.
-        val paired = headUnits.filter(BluetoothAdapter::checkBluetoothAddress)
-        if (paired.isNotEmpty()) {
-            val known = remember { KnownHeadUnits(ctx) }
-            var protocol by remember(headUnits) { mutableStateOf(paired.firstNotNullOfOrNull(known::protocol)) }
-            ForThisCar(R.string.connect_as_title, CarProtocol.entries.map { it.id to stringResource(it.title) }, protocol?.id) { id ->
-                protocol = CarProtocol.byId(id)
-                paired.forEach { known.setProtocol(it, protocol) }
-                // A car that is connected right now may be one that the new choice makes a car.
-                if (settings.link.wireless) ProjectionService.probeWireless(ctx)
-            }
-        }
-        TrustedRow(headUnits, recheck)
-    }
-}
-
-/** What the car showed to be trusted, and taking that back. Trusting one is asked when it connects. */
-@Composable
-private fun TrustedRow(headUnits: List<String>, recheck: () -> Unit) {
-    val ctx = LocalContext.current
-    val pinned = remember { PinnedHeadUnits(ctx) }
-    val pins = remember(headUnits) { pinned.all.filterKeys { k -> headUnits.any { it.equals(k.removePrefix("wpp:"), ignoreCase = true) } } }
-    var asking by remember { mutableStateOf(false) }
-    if (pins.isEmpty()) return
-    val title = stringResource(R.string.car_page_trusted)
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            val fingerprint = stringResource(R.string.setup_sha256_fingerprint)
-            Text(pins.values.flatten().distinct().joinToString { fingerprint.format(it.take(16)) },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        TextButton(onClick = { asking = true }) { Text(stringResource(R.string.setup_action_forget)) }
-    }
-    if (asking) AskToForget(stringResource(R.string.car_page_forget_trusted_title), R.string.car_page_forget_trusted_body, { asking = false }) { pins.keys.forEach(pinned::forget); recheck() }
 }
 
 @Composable
@@ -134,7 +81,7 @@ private fun CarSoundCard(name: String, refresh: Int) {
 
 /** A choice for this car, or the one made for every car ([id] null). */
 @Composable
-private fun ForThisCar(title: Int, options: List<Pair<String, String>>, id: String?, onPick: (String?) -> Unit) {
+internal fun ForThisCar(title: Int, options: List<Pair<String, String>>, id: String?, onPick: (String?) -> Unit) {
     Spacer(Modifier.height(6.dp))
     Select(stringResource(title), listOf(EVERY_CAR to stringResource(R.string.car_page_as_every_car)) + options, id ?: EVERY_CAR) { picked ->
         onPick(picked.takeIf { it != EVERY_CAR })
@@ -189,7 +136,7 @@ private fun ForgetCar(settings: Settings, name: String, onForgotten: () -> Unit)
 }
 
 @Composable
-private fun AskToForget(title: String, body: Int, close: () -> Unit, forget: () -> Unit) = AlertDialog(
+internal fun AskToForget(title: String, body: Int, close: () -> Unit, forget: () -> Unit) = AlertDialog(
     onDismissRequest = close,
     title = { Text(title) },
     text = { Text(stringResource(body)) },

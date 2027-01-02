@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.home
 
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +61,11 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
     val output = remember(refresh, state.connected) { lastOutput(ctx, settings) }
     val setup = rememberSetupSteps(state, refresh, output.throughCar, recheck) { open(Page.SOUND) }
     val now = homeState(state.connected, cars.size, setup.rows)
+    val waiting = rememberWaitingCar(settings.link.wireless, refresh)
+    val how = remember(refresh, state.connected, cars) {
+        val known = KnownHeadUnits(ctx)
+        howToConnect(settings.link.wireless, cars.flatMap { known.addressesOf(it.name) }.filter(BluetoothAdapter::checkBluetoothAddress).map(known::wirelessUse))
+    }
     // By the name the car list has for it; the service's is longer (make, model and the head unit's).
     val inCar = remember(refresh, state.connected, state.headUnit) {
         if (!state.connected || state.headUnit.isBlank()) null
@@ -67,7 +73,7 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
     }
 
     HomeHero(
-        words = heroWords(now, state, cars, inCar, settings.link.wireless, output, setup.certificate),
+        words = heroWords(now, state, cars, inCar, how, waiting, output, setup.certificate),
         cars = if (inCar != null) listOf(inCar) else cars,
         settings = settings,
         refresh = refresh,
@@ -80,7 +86,9 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
                 if (now.next == SetupChecklist.Item.CERTIFICATE) CertificateButtons(setup)
                 else HeroButton(R.string.home_continue) { setup.allow(now.next) }
             is HomeState.Fix -> HeroButton(fixButton(now.missing)) { setup.allow(now.missing) }
-            is HomeState.Ready -> HeroButton(R.string.home_see_car_screen) { ctx.startSafely(Intent(ctx, CarPreviewActivity::class.java)) }
+            // The car's screen still opens with a tap on its picture.
+            is HomeState.Ready -> if (waiting != null) HeroButton(R.string.home_connect) { ProjectionService.startWireless(ctx, waiting.address, asked = true) }
+                else HeroButton(R.string.home_see_car_screen) { ctx.startSafely(Intent(ctx, CarPreviewActivity::class.java)) }
             is HomeState.InCar -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (now.noSound) HeroButton(R.string.home_allow_sound) { setup.allow(SetupChecklist.Item.AUDIO) }
                 HeroButton(R.string.setup_disconnect, quiet = now.noSound) { ProjectionService.disconnect(ctx) }
@@ -191,7 +199,7 @@ internal class HeroWords(val title: String, val text: String)
 
 @Composable
 private fun heroWords(
-    now: HomeState, state: ProjectionService.State, cars: List<HomeCar>, inCar: HomeCar?, wireless: Boolean, output: SoundOutput,
+    now: HomeState, state: ProjectionService.State, cars: List<HomeCar>, inCar: HomeCar?, how: HowToConnect, waiting: WaitingCar?, output: SoundOutput,
     certificate: CertificateSetup.Download,
 ): HeroWords = when (now) {
     is HomeState.SetUp -> HeroWords(stringResource(R.string.home_set_up), stringResource(when (now.next) {
@@ -207,24 +215,31 @@ private fun heroWords(
     }
     is HomeState.Ready -> {
         val busy = state.status.takeIf { state.running && it != stringResource(R.string.notif_status_not_connected) && it != ProjectionService.State().status }
-        when (now.cars) {
+        if (waiting != null) HeroWords(stringResource(R.string.home_ready_one, waiting.name), busy ?: stringResource(R.string.home_waits_for_tap))
+        else when (now.cars) {
             0 -> HeroWords(stringResource(R.string.home_ready_first), busy ?: stringResource(R.string.home_plug_in_first))
             1 -> HeroWords(stringResource(R.string.home_ready_one, cars.first().name),
-                busy ?: stringResource(if (wireless) R.string.home_plug_in_or_start_one else R.string.home_plug_in))
+                busy ?: stringResource(howText(how, R.string.home_plug_in_or_start_one)))
             else -> HeroWords(stringResource(R.string.home_ready_several),
-                busy ?: stringResource(if (wireless) R.string.home_plug_in_or_start_several else R.string.home_plug_in))
+                busy ?: stringResource(howText(how, R.string.home_plug_in_or_start_several)))
         }
     }
     is HomeState.InCar -> {
-        val how = stringResource(if (isCable(state.transport)) R.string.home_by_cable else R.string.home_wireless)
+        val link = stringResource(if (isCable(state.transport)) R.string.home_by_cable else R.string.home_wireless)
         val sound = stringResource(when {
             now.noSound -> R.string.home_sound_missing
             output == SoundOutput.CAR -> R.string.home_sound_in_car
             output == SoundOutput.BLUETOOTH -> R.string.home_sound_bluetooth
             else -> R.string.home_sound_phone
         })
-        HeroWords(if (inCar == null) state.status else stringResource(R.string.home_connected_to, inCar.name), "$how $sound")
+        HeroWords(if (inCar == null) state.status else stringResource(R.string.home_connected_to, inCar.name), "$link $sound")
     }
+}
+
+private fun howText(how: HowToConnect, start: Int): Int = when (how) {
+    HowToConnect.CABLE -> R.string.home_plug_in
+    HowToConnect.CABLE_OR_START -> start
+    HowToConnect.CABLE_OR_ASK -> R.string.home_plug_in_or_ask
 }
 
 private fun fixButton(missing: SetupChecklist.Item): Int = when (missing) {

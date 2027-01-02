@@ -21,9 +21,10 @@ shipped. See [Built-in rules](#built-in-rules).
 Some quirks also have a switch per car, on the car's own page (*My cars*, then the car) under
 *Car quirks*: pixel aspect correction, the video resolution limit, single-channel navigation voice, the
 Wi-Fi start silences, music during navigation prompts (GAIN_TRANSIENT answering a prompt's
-request), pausing it on guidance-only, wireless with this car (Allow, or Block: never wirelessly
-to this car, other cars unchanged), forcing electric, the "Exit to car" entry and the microphone
-SETUP message. Automatic there keeps what the rules below resolve for the car (as if the page
+request), pausing it on guidance-only, forcing electric, the "Exit to car" entry and the microphone
+SETUP message. Under *Connecting* there, *Wireless with this car* says when AARE connects to it: by
+itself, by itself even if a rule says `wireless: false` (offered for such a car), only when you tap
+*Connect*, or never. Automatic there keeps what the rules below resolve for the car (as if the page
 didn't exist); On/Off force it for that car regardless of any rule. The choices are kept with the
 head unit's identity (by the Bluetooth address it announces), so *Forget* on the car or on its
 certificate clears them too.
