@@ -90,7 +90,7 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
     }
     val ui = remember(connection) { hub.uiFor(connection) }
     val status by connection.status.collectAsState()
-    val source by connection.state.collectAsState()
+    val source by remember(connection) { hub.shown(connection) }.collectAsState(connection.state.value)
 
     LaunchedEffect(status) { (status as? MediaConnection.Status.Ready)?.let(ui::onReady) }
     // subscribe to the levels the user can see, so lists refresh when the app changes them

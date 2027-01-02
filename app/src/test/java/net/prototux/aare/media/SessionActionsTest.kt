@@ -1,31 +1,19 @@
 package net.prototux.aare.media
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionActionsTest {
-    private class Source(override val packageName: String, override val isConnection: Boolean) : PlaybackSource {
-        override val key = packageName
-        override val state = MutableStateFlow(SourceState())
-        override fun playPause() = false
-        override fun play() = Unit
-        override fun pause() = Unit
-        override fun next() = Unit
-        override fun previous() = Unit
-        override fun seekTo(positionMs: Long) = Unit
-        override fun skipTo(entry: QueueEntry) = Unit
-    }
-
     private fun buttons(vararg ids: String) = SourceState(actions = ids.map { CustomAction(it, it, null) {} })
 
     private fun shown(own: SourceState, vararg sessions: Pair<String, SourceState>): List<String> =
-        withSessionActions(listOf(Source("player", true) to own), sessions.map { (app, state) -> Source(app, false) to state })
-            .single().second.actions.map { it.id }
+        withSessionActions("player", own, sessions.toList()).actions.map { it.id }
 
     @Test
     fun aPlayerThatGaveUsNoneShowsThoseOfItsPhoneSession() {
-        assertEquals(listOf("like", "shuffle"), shown(buttons(), "player" to buttons("like", "shuffle")))
+        assertEquals(listOf("like", "shuffle"), shown(buttons(), "other" to buttons("close"), "player" to buttons("like", "shuffle")))
     }
 
     @Test
@@ -42,5 +30,13 @@ class SessionActionsTest {
     fun noneAnywhere() {
         assertEquals(emptyList<String>(), shown(buttons()))
         assertEquals(emptyList<String>(), shown(buttons(), "player" to buttons()))
+    }
+
+    /** They'd be on the screen twice, next to AARE's own. */
+    @Test
+    fun playPreviousAndNextAreLeftOut() {
+        for (standard in listOf(1, 6, 7, 8, 9)) assertTrue(isTransportButton("androidx.media3.session.PLAYER_COMMAND_$standard"))
+        assertFalse("shuffle", isTransportButton("androidx.media3.session.PLAYER_COMMAND_14"))
+        assertFalse(isTransportButton("com.example.LIKE"))
     }
 }
