@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
 /** The Bluetooth service channel: the pairing method the phone asks for, and the authentication answer. */
 class BluetoothChannelTest {
     private lateinit var hu: HeadUnitSimulator
+    private var knownAddress: String? = PHONE_ADDRESS
     private var bluetooth: BluetoothChannel? = null
     private val running = CountDownLatch(1)
     private val authData = LinkedBlockingQueue<String>()
@@ -40,7 +41,7 @@ class BluetoothChannelTest {
             callbacks = object : AapSession.Callbacks {
                 override fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse): List<ServiceChannel> =
                     response.channelsList.filter { it.hasBluetoothService() }.map { s ->
-                        BluetoothChannel(s, PHONE_ADDRESS, object : BluetoothChannel.Listener {
+                        BluetoothChannel(s, knownAddress, object : BluetoothChannel.Listener {
                             override fun onAuthenticationData(authData: String) { this@BluetoothChannelTest.authData.add(authData) }
                             override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) { pairingAnswers.add("paired=$alreadyPaired ok=$ok") }
                             override fun onPairingDelayed() { pairingAnswers.add("delayed") }
@@ -96,6 +97,19 @@ class BluetoothChannelTest {
         assertEquals(first, hu.pairingRequests.poll(3, TimeUnit.SECONDS))
         hu.answerPairing(MessageStatus.STATUS_SUCCESS, alreadyPaired = true)
         assertEquals("paired=true ok=true", pairingAnswers.poll(3, TimeUnit.SECONDS))
+    }
+
+    /** The phone's address may be found out only during the session, when the car doesn't show the picture. */
+    @Test
+    fun theCarIsToldLateOnceTheAddressIsKnown() {
+        knownAddress = null
+        connect(6, listOf(BluetoothPairingMethod.BLUETOOTH_PAIRING_PIN))
+        assertFalse(bluetooth!!.announceAgain())
+        assertNull(hu.pairingRequests.poll(300, TimeUnit.MILLISECONDS))
+        assertTrue(bluetooth!!.announce(PHONE_ADDRESS))
+        assertEquals(PHONE_ADDRESS, hu.pairingRequests.poll(3, TimeUnit.SECONDS)!!.phoneAddress)
+        assertTrue("and again by itself", bluetooth!!.announceAgain())
+        assertEquals(PHONE_ADDRESS, hu.pairingRequests.poll(3, TimeUnit.SECONDS)!!.phoneAddress)
     }
 
     @Test

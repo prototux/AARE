@@ -60,6 +60,9 @@ class LinkPrefs internal constructor(private val prefs: SharedPreferences) {
      */
     var phoneBluetoothAddress: String by prefs.text("phone_bt_address", "")
 
+    /** The same, as AARE read it through Shizuku or root; empty if it never did. Only told to cars that need it (PhoneBluetoothAddress.own). */
+    var phoneBluetoothAddressRead: String by prefs.text("phone_bt_address_read", "")
+
     /**
      * When the car's Bluetooth answers AARE's pairing request and the phone isn't paired with it,
      * pair with that car (and only it) through Shizuku instead of Android's dialog, accepting only

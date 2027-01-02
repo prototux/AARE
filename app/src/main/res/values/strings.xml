@@ -301,7 +301,8 @@
     <string name="setup_toggle_auto_pair_title">Pair the car\'s Bluetooth automatically</string>
     <string name="setup_toggle_auto_pair_subtitle">Pairs for calls with the car you connect to, without Android\'s dialog. Only when that car asks for it over Android Auto and the code matches the one it sent. Never any other device. Needs Shizuku running and AARE allowed in it.</string>
     <string name="setup_bt_address_label">Phone Bluetooth address (optional)</string>
-    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. Find it in Settings &gt; About phone &gt; Status. Leave empty if your car already works.</string>
+    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. AARE finds the address itself with Shizuku or root, and asks you when a car needs it. It\'s in Settings &gt; About phone &gt; Status.</string>
+    <string name="setup_bt_address_found">AARE found it by itself and tells it to the cars that need it.</string>
     <string name="setup_section_updates">Updates</string>
     <string name="setup_toggle_updates_title">Check for updates</string>
     <string name="setup_toggle_updates_subtitle">Warn on the home screen when a newer release is on GitHub. Off never connects to the internet.</string>

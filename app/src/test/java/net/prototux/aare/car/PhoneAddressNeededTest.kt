@@ -38,6 +38,16 @@ class PhoneAddressNeededTest {
         assertFalse(cars.askedPhoneAddress(MAZDA))
     }
 
+    /** Cars that show the picture without the address aren't told it. */
+    @Test fun anAddressAareReadItselfIsForTheCarThatNeedsIt() {
+        assertFalse(cars.tellsPhoneAddress(MAZDA))
+        cars.markTellsPhoneAddress(MAZDA, "Mazda")
+        assertTrue(cars.tellsPhoneAddress(MAZDA.lowercase()))
+        assertFalse(cars.tellsPhoneAddress(HONDA))
+        cars.forgetCar("Mazda")
+        assertFalse(cars.tellsPhoneAddress(MAZDA))
+    }
+
     private companion object {
         const val MAZDA = "AA:BB:CC:DD:EE:01"
         const val HONDA = "AA:BB:CC:DD:EE:02"
