@@ -8,7 +8,10 @@ Android Auto. Plug your phone into the car, or connect wirelessly, and get your 
 messages and voice assistant on the car's screen, with the apps *you* choose. No Google Play
 Services, no account.
 
-![The car screen: a navigation app guiding, the music, and the bar along the bottom](docs/screenshots/main.png)
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/main-light.png"><img src="docs/screenshots/main.png" alt="The car screen: Vela Maps guiding on the Champs-Élysées, the music in Tempus, and the bar at the side"></picture>
+
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/map-light.png"><img src="docs/screenshots/map.png" alt="A navigation app on the whole car screen" height="300"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-light.png"><img src="docs/screenshots/phone.png" alt="AARE on the phone: ready for the car, with its display, apps, sound and cars" height="300"></picture>
 
 ## Highlights
 
@@ -336,6 +339,10 @@ GPL-3.0-or-later (see [LICENSE](LICENSE)). The protobuf definitions come from aa
 (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
 The Retro theme's clock uses the DSEG7 Classic font by keshikan (SIL Open Font License 1.1, see
 [app/src/main/assets/licenses/DSEG-LICENSE.txt](app/src/main/assets/licenses/DSEG-LICENSE.txt)).
+
+The music in the screenshots is *Tokyomatrix 3000*, from [Robot Wars](https://archive.org/details/Jamendo0006833ogg) by Binärpilot;
+its cover is under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/), not the GPL. The map data is from
+[OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 Not affiliated with or endorsed by Google or Apple. Android Auto is a trademark of Google LLC;
 CarPlay is a trademark of Apple Inc.

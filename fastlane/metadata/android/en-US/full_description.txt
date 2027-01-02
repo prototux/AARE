@@ -2,7 +2,7 @@
 
 <p><b>Your apps on the car screen</b></p>
 <ul>
-<li>Open navigation apps: CoMaps, Organic Maps, OsmAnd and any app built with the AndroidX Car App Library, F-Droid builds included.</li>
+<li>Open source navigation apps, such as Vela Maps, OsmAnd, Organic Maps and CoMaps: any app built with the AndroidX Car App Library, F-Droid builds included.</li>
 <li>Any music app with a media library: podcasts, radio, Subsonic/Navidrome clients, local players. Browse, search, see what's playing.</li>
 <li>Messages, hands-free: messaging apps read aloud, marked as read, answered with the car keyboard when parked.</li>
 <li>Your voice assistant on the steering-wheel button, with the car's microphone.</li>
