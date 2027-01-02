@@ -239,7 +239,7 @@ private fun AppOrder(settings: Settings, l: LauncherLists, hidden: Set<String>, 
 /**
  * The rail's own, shorter app list, picked on the phone: a switch per candidate (the same ones the
  * launcher order lists) to put it on the rail, and dragging to order the chosen ones. Nothing chosen
- * (the default): the rail keeps its built-in set (today's behaviour) — see CarShell.RailContent.
+ * (the default): the rail keeps its built-in set (today's behaviour) — see RailContent.
  */
 @Composable
 private fun RailAppsSection(settings: Settings, l: LauncherLists, hidden: Set<String>, phoneScreen: Boolean, browser: Boolean, videos: Boolean) {
