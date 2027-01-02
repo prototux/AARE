@@ -390,6 +390,14 @@ class VehicleOverridesTest {
         assertFalse(VehicleOverrides.effective(applied(""""heightMargin":360"""), QuirkSettings(scaleTouches = QuirkChoice.OFF))!!.scalesTouches)
     }
 
+    @Test fun comingBackAfterAGoodbyeIsUnsetUnlessARuleOrThePageSaysSo() {
+        assertEquals(null, VehicleOverride().reconnectAfterGoodbye)
+        val rule = applied(""""reconnectAfterGoodbye":false""")
+        assertEquals(false, VehicleOverride().over(rule).reconnectAfterGoodbye)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings(reconnectAfterGoodbye = QuirkChoice.ON))!!.reconnectAfterGoodbye)
+        assertEquals(false, VehicleOverrides.effective(null, QuirkSettings(reconnectAfterGoodbye = QuirkChoice.OFF))!!.reconnectAfterGoodbye)
+    }
+
     @Test fun theOppositeOfScalingIsStillRead() {
         assertEquals(false, applied(""""touchOnVisibleArea":true""").scaleTouches)
         assertEquals(true, applied(""""touchOnVisibleArea":false""").scaleTouches)
@@ -477,9 +485,10 @@ class VehicleOverridesTest {
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
-            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, scaleTouches = QuirkChoice.ON)
+            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, scaleTouches = QuirkChoice.ON,
+            reconnectAfterGoodbye = QuirkChoice.OFF)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(17, stored.size)
+        assertEquals(18, stored.size)
         assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))
         assertEquals(QuirkSettings(), QuirkSettings.of({ QuirkChoice.of(null) }))
         // The time to ask for the projection is a number, stored apart.

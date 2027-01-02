@@ -22,6 +22,8 @@ import org.json.JSONObject
  */
 class KnownHeadUnits(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("known_head_units", Context.MODE_PRIVATE)
+    /** What is kept by the car's name instead ([net.prototux.aare.settings.CarsPrefs.reconnectAfterGoodbye]). */
+    private val cars by lazy { Settings(context.applicationContext).cars }
 
     fun get(address: String): HeadUnitIdentity? = prefs.getString(key(address), null)?.let { decode(it) }
 
@@ -42,11 +44,15 @@ class KnownHeadUnits(context: Context) {
     /** The car list's name for [address], or null when it isn't known (never seen, forgotten). */
     fun carName(address: String): String? = prefs.getString(key(address) + CAR, null)
 
-    /** [address]'s "Car quirks" choices: every one [QuirkChoice.AUTOMATIC] unless the user changed it. */
-    fun quirks(address: String): QuirkSettings =
-        QuirkSettings.of({ quirk(address, it) }, { prefs.getString(key(address) + QUIRK + it, null)?.toIntOrNull() })
+    /**
+     * [address]'s "Car quirks" choices: every one [QuirkChoice.AUTOMATIC] unless the user changed it. [car]: the car
+     * list's name for it, from who knows it before it was [put] here.
+     */
+    fun quirks(address: String, car: String? = carName(address)): QuirkSettings =
+        QuirkSettings.of({ quirk(address, car, it) }, { prefs.getString(key(address) + QUIRK + it, null)?.toIntOrNull() })
 
-    private fun quirk(address: String, name: String): QuirkChoice {
+    private fun quirk(address: String, car: String?, name: String): QuirkChoice {
+        if (name == QuirkSettings.RECONNECT_AFTER_GOODBYE) return car?.let(cars::reconnectAfterGoodbye) ?: QuirkChoice.AUTOMATIC
         val stored = prefs.getString(key(address) + QUIRK + name, null)
         if (stored != null || name != QuirkSettings.SCALE_TOUCHES) return QuirkChoice.of(stored)
         // Once kept as its opposite, "use touches as sent".
@@ -59,8 +65,9 @@ class KnownHeadUnits(context: Context) {
 
     fun setQuirks(address: String, quirks: QuirkSettings) {
         if (address.isBlank()) return
+        carName(address)?.let { cars.setReconnectAfterGoodbye(it, quirks.reconnectAfterGoodbye) }
         prefs.edit {
-            quirks.byName().forEach { (name, choice) ->
+            (quirks.byName() - QuirkSettings.RECONNECT_AFTER_GOODBYE).forEach { (name, choice) ->
                 if (choice == QuirkChoice.AUTOMATIC) remove(key(address) + QUIRK + name) else putString(key(address) + QUIRK + name, choice.pref)
             }
             remove(key(address) + TOUCHES_AS_SENT) // read into scaleTouches

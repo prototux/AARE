@@ -64,6 +64,8 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
         else connectedCar(settings.cars.lastHeadUnit?.let { KnownHeadUnits(ctx).carName(it) } ?: state.headUnit, cars)
     }
 
+    val pluggedIn = remember(refresh, state.connected) { !state.connected && ProjectionService.attachedHeadUnit(ctx) != null }
+
     HomeHero(
         words = heroWords(now, state, cars, inCar, settings.link.wireless, output),
         cars = if (inCar != null) listOf(inCar) else cars,
@@ -82,6 +84,8 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
                 HeroButton(R.string.setup_disconnect, quiet = now.noSound) { ProjectionService.disconnect(ctx) }
             }
         }
+        // After the car ended the connection AARE may wait for this (CarSession.reconnectAfterGoodbye).
+        if (pluggedIn) HeroButton(R.string.home_connect, quiet = true) { ProjectionService.probeUsb(ctx) }
         if (setup.shizuku && !state.connected) HeroButton(R.string.home_allow_with_shizuku, quiet = true) { setup.allow(SetupChecklist.Item.SHIZUKU_GRANT) }
     }
 }

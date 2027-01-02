@@ -82,6 +82,11 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
+    /**
+     * Connect again over USB once the car said goodbye, as long as the cable stays in (AARE's default: only to a car it
+     * knew before this was a choice, [net.prototux.aare.settings.CarsPrefs.reconnectedBefore]).
+     */
+    val reconnectAfterGoodbye: Boolean? = null,
     /** Touches are counted in the touch panel the car declares and scaled to the picture (AARE's default: used as sent, see [scalesTouches]). */
     val scaleTouches: Boolean? = null,
     /** Send no more video frames a second than the configuration in use says (AARE's default: yes). */
@@ -144,6 +149,7 @@ data class VehicleOverride(
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
         limitFrameRate = limitFrameRate ?: base.limitFrameRate,
         scaleTouches = scaleTouches ?: base.scaleTouches,
+        reconnectAfterGoodbye = reconnectAfterGoodbye ?: base.reconnectAfterGoodbye,
         askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
@@ -169,6 +175,7 @@ data class VehicleOverride(
         "askAfterCallDelayMs" to askAfterCallDelayMs,
         "keepAwakeSound" to keepAwakeSound,
         "scaleTouches" to scaleTouches,
+        "reconnectAfterGoodbye" to reconnectAfterGoodbye,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -309,6 +316,7 @@ data class QuirkSettings(
     val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
     val keepAwakeSound: QuirkChoice = QuirkChoice.AUTOMATIC,
     val scaleTouches: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val reconnectAfterGoodbye: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]); [askProjectionSeconds] is stored apart, as a number. */
     fun byName(): Map<String, QuirkChoice> = mapOf(
@@ -319,6 +327,7 @@ data class QuirkSettings(
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
         "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
         "keep_awake_sound" to keepAwakeSound, SCALE_TOUCHES to scaleTouches,
+        RECONNECT_AFTER_GOODBYE to reconnectAfterGoodbye,
     )
 
     companion object {
@@ -327,6 +336,9 @@ data class QuirkSettings(
 
         /** The stored name of [scaleTouches]. */
         const val SCALE_TOUCHES = "scale_touches"
+
+        /** The name of [reconnectAfterGoodbye]. */
+        const val RECONNECT_AFTER_GOODBYE = "reconnect_after_goodbye"
 
         /** The times offered on the page, in seconds (Off is 0). */
         val ASK_PROJECTION_CHOICES = listOf(60, 90, 120)
@@ -343,6 +355,7 @@ data class QuirkSettings(
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
             videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
             keepAwakeSound = choice("keep_awake_sound"), scaleTouches = choice(SCALE_TOUCHES),
+            reconnectAfterGoodbye = choice(RECONNECT_AFTER_GOODBYE),
         )
     }
 }
@@ -438,6 +451,7 @@ object VehicleOverrides {
             startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             keepAwakeSound = forced(quirks.keepAwakeSound, base.keepAwakeSound),
             scaleTouches = forced(quirks.scaleTouches, base.scaleTouches),
+            reconnectAfterGoodbye = forced(quirks.reconnectAfterGoodbye, base.reconnectAfterGoodbye),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
     }
@@ -543,6 +557,7 @@ object VehicleOverrides {
                 keepAwakeSound = bool(a, "keepAwakeSound"),
                 // touchOnVisibleArea: the same question asked the other way round, in files written before 2.0.
                 scaleTouches = bool(a, "scaleTouches") ?: bool(a, "touchOnVisibleArea")?.not(),
+                reconnectAfterGoodbye = bool(a, "reconnectAfterGoodbye"),
             ),
             optIn = r.optBoolean("optIn", false),
         )

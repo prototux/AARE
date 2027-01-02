@@ -193,6 +193,9 @@ private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSetting
     QuirkRow(stringResource(R.string.quirks_scale_touches_title), stringResource(R.string.quirks_scale_touches_subtitle), q.scaleTouches, on, off) { choice ->
         set { it.copy(scaleTouches = choice) }
     }
+    QuirkRow(stringResource(R.string.quirks_reconnect_title), stringResource(R.string.quirks_reconnect_subtitle), q.reconnectAfterGoodbye, on, off) { choice ->
+        set { it.copy(reconnectAfterGoodbye = choice) }
+    }
     AskProjectionRow(q.askProjectionSeconds) { seconds -> set { it.copy(askProjectionSeconds = seconds) } }
 }
 

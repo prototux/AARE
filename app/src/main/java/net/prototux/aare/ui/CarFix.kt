@@ -51,6 +51,7 @@ internal enum class CarFix(
     val setting: Int = title,
 ) : Step {
     CHANGING_WIFI(R.string.quirks_changing_wifi_title, R.string.quirks_changing_wifi_subtitle, { it.changingWifi }, { q, c -> q.copy(changingWifi = c) }),
+    RECONNECT(R.string.quirks_reconnect_title, R.string.quirks_reconnect_subtitle, { it.reconnectAfterGoodbye }, { q, c -> q.copy(reconnectAfterGoodbye = c) }),
     VIDEO_HEADERS_ONCE(R.string.quirks_video_headers_once_title, R.string.quirks_video_headers_once_subtitle,
         { it.videoHeadersOnce }, { q, c -> q.copy(videoHeadersOnce = c) }),
     /** A time to keep asking; the shortest one to begin with. */

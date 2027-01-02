@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import net.prototux.aare.car.CarSession
+import net.prototux.aare.link.LinkEnd
 import net.prototux.aare.transport.UsbAccessoryTransport
 import net.prototux.aare.transport.UsbComeback
 import net.prototux.aare.transport.UsbPeerKey
@@ -166,21 +167,23 @@ internal class UsbConnection(
 
     /**
      * After [session], over USB or not. A USB link that dropped while still plugged in usually comes
-     * back: retry a few times. Not one whose certificate was refused ([untrusted]): it would be
-     * refused again until the user trusts it. A wireless link that dropped can go on over USB when the
-     * head unit is plugged in too: that is tried before the first wireless try. If it can't be opened
-     * right away, only wireless goes on ([reconnectingWirelessly]), not a wait for USB next to it.
-     * [linkLost]: see [net.prototux.aare.link.LinkEnd.linkLost].
+     * back: retry a few times, if it is [UsbComeback.wanted]. A wireless link that dropped can go on over
+     * USB when the head unit is plugged in too: that is tried before the first wireless try. If it can't
+     * be opened right away, only wireless goes on ([reconnectingWirelessly]), not a wait for USB next to it.
      */
-    fun onSessionEnded(session: CarSession, untrusted: Boolean, linkLost: Boolean, reconnectingWirelessly: Boolean) {
+    fun onSessionEnded(session: CarSession, end: LinkEnd, reconnectingWirelessly: Boolean) {
         val now = SystemClock.elapsedRealtime()
-        val usbLost = linkLost && current.info?.kind == LinkKind.USB
+        val usbLost = end.linkLost && current.info?.kind == LinkKind.USB
         if (usbLost) cable.linkLost()
         // The budget counts drops in a row, not per plug-in: a head unit that drops each link at once is not retried forever.
         // Nor does a long wait for a silent head unit count as a session that worked.
         if (session.reachedServiceDiscovery && now - current.startedAt > RETRY_RESET_MS) retries = 0
+        val wanted = UsbComeback.wanted(end.untrusted != null, end.carSaidGoodbye, session.reconnectAfterGoodbye)
         val acc = accessory
-        if (acc != null && !untrusted && (!reconnectingWirelessly || canOpen(acc)) && retries++ < RETRIES) {
+        if (acc != null && end.carSaidGoodbye && !wanted) {
+            log("USB: the car ended the connection, so AARE doesn't connect again by itself: plug the cable in again, or tap Connect in AARE")
+        }
+        if (acc != null && wanted && (!reconnectingWirelessly || canOpen(acc)) && retries++ < RETRIES) {
             val leftover = UsbComeback.mayBeLeftover(usbLost, session.reachedHeadUnit, announcedAt?.let { now - it })
             awaitHeadUnit(Wait(UsbReattach.id(acc), UsbComeback(now, leftover)))
         } else {
