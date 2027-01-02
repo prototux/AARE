@@ -109,7 +109,7 @@ internal fun PhoneScreen(runtime: CarRuntime, modifier: Modifier) {
     }
 
     Column(modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = 24.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PhoneTab.entries.forEach { t ->
                 if (t != PhoneTab.KEYPAD || !driving) Pill(stringResource(t.labelRes), selected = tab == t, onClick = { tab = t })
             }

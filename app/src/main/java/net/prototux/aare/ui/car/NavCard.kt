@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.notify.PhoneGuidance
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 @Composable
 internal fun NavCard(state: CarUiState, actions: CarActions, navMap: @Composable (CarAppEntry, Modifier) -> Unit, modifier: Modifier) {
@@ -105,7 +106,7 @@ private fun GuidanceCard(g: PhoneGuidance) {
 @Composable
 private fun AppChip(app: CarAppEntry, onClick: () -> Unit) {
     Row(
-        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.secondaryContainer)
+        Modifier.height(LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.secondaryContainer)
             .carClickable(MaterialTheme.shapes.extraLarge, onClick = onClick).padding(start = 10.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

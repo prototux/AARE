@@ -50,6 +50,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import net.prototux.aare.ui.car.carClickable
 import androidx.annotation.OptIn as AndroidXOptIn
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
  * SectionedItemTemplate (experimental in the library): best effort. Sections' items live in the
@@ -157,7 +158,7 @@ private fun ChipSectionView(chips: List<Chip>) {
             val outline = carColor(style?.outlineColor, Color.Transparent)
             val delegate = chip.onClickDelegate
             Row(
-                Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(bg)
+                Modifier.height(LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.extraLarge).background(bg)
                     .border(2.dp, outline, MaterialTheme.shapes.extraLarge)
                     .carClickable(MaterialTheme.shapes.extraLarge, onClick = delegate?.let { d -> { host.click(d) } })
                     .padding(horizontal = 20.dp),
