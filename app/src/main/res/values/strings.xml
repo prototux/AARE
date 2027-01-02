@@ -18,6 +18,8 @@
     <string name="common_call">Call</string>
     <string name="common_dismiss">Dismiss</string>
     <string name="common_close">Close</string>
+    <!-- %1$s: the name of what was just deleted -->
+    <string name="undo_deleted">Deleted: %1$s</string>
     <string name="common_nothing_to_show">Nothing to show</string>
     <string name="common_no_items">No items</string>
     <string name="common_unsupported_screen">This screen isn\'t supported yet</string>

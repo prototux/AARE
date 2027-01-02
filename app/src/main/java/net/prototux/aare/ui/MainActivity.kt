@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,12 +27,16 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -189,7 +195,21 @@ private fun rememberSpotlight(page: Page, setting: String): Spotlight {
 /** A page: its title with the way back, then its [cards]. With a [light] it scrolls to that setting, so all of it is laid out at once. */
 @Composable
 private fun PageFrame(title: String, onBack: () -> Unit, light: Spotlight?, cards: List<@Composable () -> Unit>) {
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undoLabel = stringResource(R.string.notif_undo)
+    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+        CompositionLocalProvider(LocalUndoOffer provides remember(undoLabel) { UndoOffer(messages, scope, undoLabel) }) { PageContent(title, onBack, light, cards) }
+        SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).padding(horizontal = 6.dp)) {
+            val scheme = MaterialTheme.colorScheme
+            Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = scheme.surfaceContainerHighest, contentColor = scheme.onSurface, actionColor = scheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun PageContent(title: String, onBack: () -> Unit, light: Spotlight?, cards: List<@Composable () -> Unit>) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
             Spacer(Modifier.width(8.dp))
