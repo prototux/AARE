@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import java.text.DateFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +48,8 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.SoundOutput
+import net.prototux.aare.cert.CertificateSetup
+import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.permissions.SetupChecklist
 import net.prototux.aare.service.ProjectionService
@@ -54,7 +58,14 @@ import net.prototux.aare.setup.ShizukuSetupClient
 import rikka.shizuku.Shizuku
 
 /** What a drive needs ([all]), what it still needs ([rows], empty once it's all there), and how each is asked for ([allow]). */
-internal class SetupSteps(val all: List<SetupChecklist.Row>, private val ask: (SetupChecklist.Item) -> Unit) {
+internal class SetupSteps(
+    val all: List<SetupChecklist.Row>,
+    /** The certificate is there and kept up to date; the step alone is also done when skipped. */
+    val certificateReady: Boolean,
+    val certificate: CertificateSetup.Download,
+    val skipCertificate: () -> Unit,
+    private val ask: (SetupChecklist.Item) -> Unit,
+) {
     val rows: List<SetupChecklist.Row> = SetupChecklist.unfinished(all)
 
     fun allow(item: SetupChecklist.Item) = ask(item)
@@ -96,7 +107,14 @@ internal fun rememberSetupSteps(
     @Suppress("UNUSED_EXPRESSION") refresh
     val privileged = rememberPrivileged()
     // The consent from the collected service state, so the card follows it.
-    val rows = SetupChecklist.all(privileged, soundThroughCar) { if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx) }
+    val certificate by CertificateSetup.download.collectAsState()
+    val certificateValid = remember(refresh, certificate) { CertificateStore(ctx).hasValidGoogleCertificate() }
+    val certificateReady = certificateValid && settings.app.certAutoUpdate
+    val certificateDone = SetupChecklist.certificateDone(certificateValid, settings.app.certAutoUpdate, settings.app.certStepSkipped)
+    val rows = SetupChecklist.all(privileged, soundThroughCar, certificateDone) {
+        if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx)
+    }
+    (certificate as? CertificateSetup.Download.Done)?.let { CertificateReady(it) }
     // Shown even once everything is granted: the result is the confirmation.
     var granted by remember { mutableStateOf<List<ShizukuSetupClient.Item>?>(null) }
     granted?.let { ShizukuGrantResult(it) { granted = null } }
@@ -114,8 +132,14 @@ internal fun rememberSetupSteps(
             recheck()
         }
     }
-    return SetupSteps(rows) { item ->
+    val skipCertificate = {
+        settings.app.certStepSkipped = true
+        CertificateSetup.acknowledge()
+        recheck()
+    }
+    return SetupSteps(rows, certificateReady, certificate, skipCertificate) { item ->
         when (item) {
+            SetupChecklist.Item.CERTIFICATE -> CertificateSetup.start(ctx)
             SetupChecklist.Item.SHIZUKU_GRANT -> grantWithShizuku()
             SetupChecklist.Item.PERMISSIONS -> {
                 rationaleBefore = runtimePerms.filter(::rationale).toSet()
@@ -149,6 +173,10 @@ internal fun SetupAgainCard(settings: Settings, state: ProjectionService.State, 
         for (row in setup.all) {
             val name = when (row.item) {
                 SetupChecklist.Item.SHIZUKU_GRANT -> continue
+                SetupChecklist.Item.CERTIFICATE -> {
+                    CertificateRow(setup)
+                    continue
+                }
                 SetupChecklist.Item.PERMISSIONS -> R.string.setup_again_permissions
                 SetupChecklist.Item.NOTIFICATION_ACCESS -> R.string.setup_again_notifications
                 SetupChecklist.Item.AUDIO -> R.string.setup_again_sound
@@ -161,6 +189,37 @@ internal fun SetupAgainCard(settings: Settings, state: ProjectionService.State, 
         }
         if (setup.shizuku) OutlinedButton(onClick = { setup.allow(SetupChecklist.Item.SHIZUKU_GRANT) }) { Text(stringResource(R.string.home_allow_with_shizuku)) }
     }
+}
+
+/** The certificate in [SetupAgainCard]: skipped or not, it can still be downloaded from here. */
+@Composable
+private fun CertificateRow(setup: SetupSteps) {
+    val download = setup.certificate
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.setup_again_certificate), style = MaterialTheme.typography.bodyLarge)
+            if (!setup.certificateReady) {
+                val failed = download as? CertificateSetup.Download.Failed
+                Text(stringResource(failed?.message ?: R.string.home_next_certificate), style = MaterialTheme.typography.bodySmall,
+                    color = if (failed != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (setup.certificateReady) Icon(Icons.Rounded.Check, stringResource(R.string.setup_again_ready), tint = MaterialTheme.colorScheme.primary)
+        else FilledTonalButton(onClick = { setup.allow(SetupChecklist.Item.CERTIFICATE) }, enabled = download != CertificateSetup.Download.Running) {
+            Text(stringResource(if (download == CertificateSetup.Download.Running) R.string.cert_action_downloading else R.string.setup_again_download))
+        }
+    }
+}
+
+/** That the certificate step worked, as the screen has already moved on to the next one. */
+@Composable
+private fun CertificateReady(done: CertificateSetup.Download.Done) {
+    AlertDialog(
+        onDismissRequest = CertificateSetup::acknowledge,
+        title = { Text(stringResource(R.string.cert_setup_done_title)) },
+        text = { Text(stringResource(R.string.cert_setup_done_text, DateFormat.getDateInstance().format(done.notAfter))) },
+        confirmButton = { TextButton(onClick = CertificateSetup::acknowledge) { Text(stringResource(R.string.common_ok)) } },
+    )
 }
 
 /** Where the sound plays in the last car: its own choice, else the one for every car. */

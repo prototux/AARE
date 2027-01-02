@@ -1577,6 +1577,17 @@
     <!-- The phone's home screen: one big card with a picture, two lines and a button -->
     <string name="home_set_up">Set up AARE</string>
     <string name="home_step">Step %1$d of %2$d</string>
+    <string name="home_next_certificate">Many cars refuse AARE\'s own certificate. Get Google\'s from a public GitHub repository, checked once a day.</string>
+    <string name="home_download_certificate">Download and keep updated</string>
+    <string name="home_skip">Skip</string>
+    <string name="cert_setup_retry">Try again</string>
+    <string name="cert_setup_failed_network">Couldn\'t download the certificate. Check your internet connection and try again.</string>
+    <string name="cert_setup_failed_gone">The certificate repository is gone. You can import a certificate later, under Advanced.</string>
+    <string name="cert_setup_failed_rejected">The downloaded certificate was rejected. Try again later, or skip this.</string>
+    <string name="cert_setup_failed_expired">The repository\'s certificate has expired. Try again in a few days, or skip this.</string>
+    <string name="cert_setup_failed">Couldn\'t save the certificate. Try again.</string>
+    <string name="cert_setup_done_title">Certificate ready</string>
+    <string name="cert_setup_done_text">Valid until %1$s. AARE checks for a newer one once a day. You can turn that off under Advanced.</string>
     <string name="home_next_permissions">Next: a few permissions, such as the microphone, Bluetooth and location, for what the car asks of the phone.</string>
     <string name="home_next_notifications">Next: notifications, so messages and directions reach the car.</string>
     <string name="home_next_sound">Next: sound, so that the phone\'s music plays in the car.</string>
@@ -1669,6 +1680,9 @@
     <!-- On the About page: what AARE is allowed to do, as in the first setup -->
     <string name="setup_again_title">Setup</string>
     <string name="setup_again_text">What a drive needs from the phone.</string>
+    <string name="setup_again_certificate">Google\'s certificate</string>
+    <string name="setup_again_download">Download</string>
+    <string name="setup_again_ready">Downloaded and kept updated</string>
     <string name="setup_again_permissions">Microphone, Bluetooth, location and calls</string>
     <string name="setup_again_notifications">Messages and directions</string>
     <string name="setup_again_sound">Sound in the car</string>
