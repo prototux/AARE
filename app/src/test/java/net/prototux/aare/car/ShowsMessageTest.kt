@@ -16,8 +16,20 @@ class ShowsMessageTest {
 
     @Test
     fun aMutedAppGetsNoAutoReply() {
-        assertFalse(autoReplies("com.whatsapp", setOf("com.whatsapp")))
-        assertTrue(autoReplies("com.whatsapp", setOf("org.telegram.messenger")))
+        val filter = NotificationManager.INTERRUPTION_FILTER_ALL
+        assertFalse(autoReplies("com.whatsapp", setOf("com.whatsapp"), filter))
+        assertTrue(autoReplies("com.whatsapp", setOf("org.telegram.messenger"), filter))
+    }
+
+    @Test
+    fun aSilencedPhoneAnswersNobody() {
+        fun replies(filter: Int?) = autoReplies("com.whatsapp", emptySet(), filter)
+        assertFalse(replies(NotificationManager.INTERRUPTION_FILTER_NONE))
+        assertFalse(replies(NotificationManager.INTERRUPTION_FILTER_ALARMS))
+        // What AARE itself sets while driving, with the auto-reply made for it.
+        assertTrue(replies(NotificationManager.INTERRUPTION_FILTER_PRIORITY))
+        assertTrue(replies(NotificationManager.INTERRUPTION_FILTER_UNKNOWN))
+        assertTrue(replies(null))
     }
 
     @Test

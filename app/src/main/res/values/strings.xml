@@ -865,7 +865,7 @@
     <string name="msg_check_dnd_access_title">Allow AARE to turn on Do Not Disturb</string>
     <string name="msg_check_dnd_access_subtitle">Android asks once</string>
     <string name="msg_toggle_autoreply_title">Auto-reply</string>
-    <string name="msg_toggle_autoreply_subtitle">Answer people who write, once per conversation per drive (not groups)</string>
+    <string name="msg_toggle_autoreply_subtitle">Answer people who write, once per conversation per drive. Not groups, and not while the phone is on Total silence or Alarms only</string>
     <string name="msg_autoreply_field_label">Reply</string>
     <!-- Sent to contacts while driving, unless the user wrote their own reply. -->
     <string name="msg_autoreply_default">I\'m driving right now, I\'ll answer later.</string>
