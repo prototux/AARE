@@ -133,7 +133,9 @@ internal class CarPlayConnection(
         }
 
         override fun openSound(stream: SoundStream) {
-            val sender = try { SoundSender(network.datagrams(), address, stream) } catch (e: IOException) { return listener.onNoSound(stream.use, "no way to send it: ${e.message}") }
+            // Not every car sends its microphone to another port than the one it hears the phone from.
+            val shared = microphone.takeIf { stream.use == SoundUse.ASSISTANT }
+            val sender = try { SoundSender(shared ?: network.datagrams(), address, stream) } catch (e: IOException) { return listener.onNoSound(stream.use, "no way to send it: ${e.message}") }
             open += Closeable(sender::close)
             sounds.put(stream.use, sender)?.close()
             sender.start()

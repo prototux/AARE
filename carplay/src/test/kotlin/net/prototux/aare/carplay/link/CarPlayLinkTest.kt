@@ -175,6 +175,7 @@ class CarPlayLinkTest {
         mic.openMic()
         // The phone has to say something for the car to listen, even if it's silence.
         until("silence") { server.sound.size > 3 }
+        assertEquals("one port for both ways", synchronized(server.car) { server.car.microphonePort }, server.sound.last().from)
         server.speak(ByteArray(640) { 7 }); server.speak(ByteArray(640) { 8 })
         expect("microphone true", "spoken 7 640", "spoken 8 640")
         assertTrue(mic.open)

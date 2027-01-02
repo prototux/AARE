@@ -2816,7 +2816,7 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 
 - It belongs to the car's one main stream, so music makes way while it's open, and is set up again afterwards. Some cars refuse the
   microphone while music is open, others end every main stream with it, so this order is the one that suits all.
-- The phone sends silence there meanwhile: without it, cars don't listen.
+- The phone sends silence there meanwhile, from the port where it listens: without it, cars don't.
 - **The car's sound is its yes** (`link/PlayMicrophone`): it confirms the stream, never that it listens. Without any sound the app's
   own rule holds, and the phone's microphone fills in.
 - A car that refuses is left alone for the rest of the drive. One that ends the session within 5 s of the question isn't asked again

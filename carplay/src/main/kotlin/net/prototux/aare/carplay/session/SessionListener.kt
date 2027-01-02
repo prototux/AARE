@@ -45,7 +45,7 @@ internal interface SessionOpener {
     fun closeSound(use: SoundUse)
     /** A port where the phone can hear the car's microphone, null when there's no way to have one. */
     fun microphonePort(): Int?
-    /** The car sends its microphone's sound to that port from now on. */
+    /** The car sends its microphone's sound to that port from now on. The phone's own in that stream must come from there too. */
     fun openMicrophone(packets: MicPackets)
     fun closeMicrophone()
 }
