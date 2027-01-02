@@ -38,6 +38,9 @@ class AppPrefs internal constructor(private val prefs: SharedPreferences) {
     var certExpiryNotified: String? by prefs.textOrNull("cert_expiry_notified")
     var certExpiryDismissed: String? by prefs.textOrNull("cert_expiry_dismissed")
 
+    /** Show the settings for testers and unusual cars too (`ExpertPart`). Off on a new install ([net.prototux.aare.Settings.settleDefaults]). */
+    var expertSettings: Boolean by prefs.boolean("expert_settings", true)
+
     /** Copy everything AARE logs to text files (see [net.prototux.aare.devlog.DevLog]); off deletes them. */
     var developerMode: Boolean by prefs.boolean("developer_mode", false)
 

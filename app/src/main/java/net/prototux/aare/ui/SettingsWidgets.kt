@@ -56,10 +56,12 @@ import net.prototux.aare.R
 import net.prototux.aare.ui.car.Swatch
 
 @Composable
-internal fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String?, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp)) {
-        Text(title, Modifier.spotlight(title), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
+        if (title != null) {
+            Text(title, Modifier.spotlight(title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+        }
         content()
     }
 }
