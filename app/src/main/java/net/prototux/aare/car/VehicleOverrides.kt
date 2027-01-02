@@ -82,8 +82,8 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
-    /** Touches are pixels of the visible area inside the margins: used as sent, whatever touch panel the car declares (AARE's default: counted in that panel). */
-    val touchOnVisibleArea: Boolean? = null,
+    /** Touches are counted in the touch panel the car declares and scaled to the picture (AARE's default: used as sent, see [scalesTouches]). */
+    val scaleTouches: Boolean? = null,
     /** Send no more video frames a second than the configuration in use says (AARE's default: yes). */
     val limitFrameRate: Boolean? = null,
     /**
@@ -106,6 +106,12 @@ data class VehicleOverride(
      */
     val keepAwakeSound: Boolean? = null,
 ) {
+    /**
+     * [scaleTouches]; where nothing says so, only with margins of its own: whoever set those did it with
+     * touches scaled to fit them.
+     */
+    val scalesTouches: Boolean get() = scaleTouches ?: (widthMargin != null || heightMargin != null)
+
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
         dpi = dpi ?: base.dpi,
@@ -137,7 +143,7 @@ data class VehicleOverride(
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
         limitFrameRate = limitFrameRate ?: base.limitFrameRate,
-        touchOnVisibleArea = touchOnVisibleArea ?: base.touchOnVisibleArea,
+        scaleTouches = scaleTouches ?: base.scaleTouches,
         askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
@@ -162,7 +168,7 @@ data class VehicleOverride(
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
         "askAfterCallDelayMs" to askAfterCallDelayMs,
         "keepAwakeSound" to keepAwakeSound,
-        "touchOnVisibleArea" to touchOnVisibleArea,
+        "scaleTouches" to scaleTouches,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -302,7 +308,7 @@ data class QuirkSettings(
     val askProjectionSeconds: Int? = null,
     val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
     val keepAwakeSound: QuirkChoice = QuirkChoice.AUTOMATIC,
-    val touchOnVisibleArea: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val scaleTouches: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]); [askProjectionSeconds] is stored apart, as a number. */
     fun byName(): Map<String, QuirkChoice> = mapOf(
@@ -312,12 +318,15 @@ data class QuirkSettings(
         "ask_again_when_refused" to askAgainWhenRefused, "wireless" to wireless, "changing_wifi" to changingWifi,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
         "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
-        "keep_awake_sound" to keepAwakeSound, "touch_on_visible_area" to touchOnVisibleArea,
+        "keep_awake_sound" to keepAwakeSound, SCALE_TOUCHES to scaleTouches,
     )
 
     companion object {
         /** The stored name of [askProjectionSeconds]. */
         const val ASK_PROJECTION_SECONDS = "ask_projection_seconds"
+
+        /** The stored name of [scaleTouches]. */
+        const val SCALE_TOUCHES = "scale_touches"
 
         /** The times offered on the page, in seconds (Off is 0). */
         val ASK_PROJECTION_CHOICES = listOf(60, 90, 120)
@@ -333,7 +342,7 @@ data class QuirkSettings(
             changingWifi = choice("changing_wifi"), forceElectric = choice("force_electric"),
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
             videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
-            keepAwakeSound = choice("keep_awake_sound"), touchOnVisibleArea = choice("touch_on_visible_area"),
+            keepAwakeSound = choice("keep_awake_sound"), scaleTouches = choice(SCALE_TOUCHES),
         )
     }
 }
@@ -428,7 +437,7 @@ object VehicleOverrides {
             askProjectionSeconds = quirks.askProjectionSeconds ?: base.askProjectionSeconds,
             startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             keepAwakeSound = forced(quirks.keepAwakeSound, base.keepAwakeSound),
-            touchOnVisibleArea = forced(quirks.touchOnVisibleArea, base.touchOnVisibleArea),
+            scaleTouches = forced(quirks.scaleTouches, base.scaleTouches),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
     }
@@ -532,7 +541,8 @@ object VehicleOverrides {
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
                 askAfterCallDelayMs = int(a, "askAfterCallDelayMs"),
                 keepAwakeSound = bool(a, "keepAwakeSound"),
-                touchOnVisibleArea = bool(a, "touchOnVisibleArea"),
+                // touchOnVisibleArea: the same question asked the other way round, in files written before 2.0.
+                scaleTouches = bool(a, "scaleTouches") ?: bool(a, "touchOnVisibleArea")?.not(),
             ),
             optIn = r.optBoolean("optIn", false),
         )
@@ -550,7 +560,7 @@ object VehicleOverrides {
                 "dpi": 160, "widthMargin": 0, "heightMargin": 0, "maxHeight": 1080, "prefer60fps": true,
                 "skipServices": [], "openServices": [], "micSetup": true, "dropOverflow": false,
                 "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false, "limitFrameRate": true,
-                "startVideoOnFocus": false, "askProjectionSeconds": 0, "askAfterCallDelayMs": 0
+                "startVideoOnFocus": false, "askProjectionSeconds": 0, "askAfterCallDelayMs": 0, "scaleTouches": false
               }
             }
           ]

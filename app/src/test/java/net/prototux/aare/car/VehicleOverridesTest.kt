@@ -368,11 +368,33 @@ class VehicleOverridesTest {
         assertEquals(false, VehicleOverride().over(rule).limitFrameRate)
     }
 
-    @Test fun touchOnVisibleAreaOnlyFromARule() {
-        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{"touchOnVisibleArea":true}}]}""").single().override
-        assertEquals(true, rule.touchOnVisibleArea)
-        assertEquals(true, VehicleOverride().over(rule).touchOnVisibleArea)
-        assertEquals(null, VehicleOverride().touchOnVisibleArea)
+    private fun applied(apply: String) = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{$apply}}]}""").single().override
+
+    @Test fun touchesAreScaledOnlyForACarThatAsksForIt() {
+        assertFalse(VehicleOverride().scalesTouches)
+        val rule = applied(""""scaleTouches":true""")
+        assertTrue(rule.scalesTouches)
+        assertTrue(VehicleOverride().over(rule).scalesTouches)
+        assertFalse(VehicleOverrides.effective(rule, QuirkSettings(scaleTouches = QuirkChoice.OFF))!!.scalesTouches)
+        assertTrue(VehicleOverrides.effective(null, QuirkSettings(scaleTouches = QuirkChoice.ON))!!.scalesTouches)
+        // The unit of #609, without the built-in car fixes too.
+        val unit = hu(make = "Google", model = "GalReceiver", headUnitMake = "AHU", headUnitModel = "Projected")
+        assertTrue(VehicleOverrides.resolve(emptyList(), builtIn, unit)!!.scalesTouches)
+    }
+
+    /** Margins in someone's own file were set with the touches scaled to them. */
+    @Test fun touchesStayScaledWithMarginsFromARule() {
+        assertTrue(applied(""""heightMargin":360""").scalesTouches)
+        assertTrue(applied(""""widthMargin":0""").scalesTouches)
+        assertFalse(applied(""""heightMargin":360,"scaleTouches":false""").scalesTouches)
+        assertFalse(VehicleOverrides.effective(applied(""""heightMargin":360"""), QuirkSettings(scaleTouches = QuirkChoice.OFF))!!.scalesTouches)
+    }
+
+    @Test fun theOppositeOfScalingIsStillRead() {
+        assertEquals(false, applied(""""touchOnVisibleArea":true""").scaleTouches)
+        assertEquals(true, applied(""""touchOnVisibleArea":false""").scaleTouches)
+        assertEquals(true, applied(""""touchOnVisibleArea":true,"scaleTouches":true""").scaleTouches)
+        assertEquals(null, applied("").scaleTouches)
     }
 
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {
@@ -455,7 +477,7 @@ class VehicleOverridesTest {
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
-            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, touchOnVisibleArea = QuirkChoice.ON)
+            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, scaleTouches = QuirkChoice.ON)
         val stored = q.byName().mapValues { it.value.pref }
         assertEquals(17, stored.size)
         assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))

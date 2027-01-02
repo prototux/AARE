@@ -66,8 +66,8 @@ internal enum class CarFix(
         { it.mediaOnGainTransient }, { q, c -> q.copy(mediaOnGainTransient = c) }),
     ASK_FOR_SOUND_AGAIN(R.string.quirks_ask_again_when_refused_title, R.string.quirks_ask_again_when_refused_subtitle,
         { it.askAgainWhenRefused }, { q, c -> q.copy(askAgainWhenRefused = c) }),
-    TOUCH_AS_SENT(R.string.quirks_touch_as_sent_title, R.string.quirks_touch_as_sent_subtitle,
-        { it.touchOnVisibleArea }, { q, c -> q.copy(touchOnVisibleArea = c) });
+    SCALE_TOUCHES(R.string.quirks_scale_touches_title, R.string.quirks_scale_touches_subtitle,
+        { it.scaleTouches }, { q, c -> q.copy(scaleTouches = c) });
 
     fun isOn(q: QuirkSettings): Boolean = value(q) == QuirkChoice.ON
 

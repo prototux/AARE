@@ -190,8 +190,8 @@ private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSetting
     QuirkRow(stringResource(R.string.quirks_keep_awake_sound_title), stringResource(R.string.quirks_keep_awake_sound_subtitle), q.keepAwakeSound, on, off) { choice ->
         set { it.copy(keepAwakeSound = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_touch_as_sent_title), stringResource(R.string.quirks_touch_as_sent_subtitle), q.touchOnVisibleArea, on, off) { choice ->
-        set { it.copy(touchOnVisibleArea = choice) }
+    QuirkRow(stringResource(R.string.quirks_scale_touches_title), stringResource(R.string.quirks_scale_touches_subtitle), q.scaleTouches, on, off) { choice ->
+        set { it.copy(scaleTouches = choice) }
     }
     AskProjectionRow(q.askProjectionSeconds) { seconds -> set { it.copy(askProjectionSeconds = seconds) } }
 }

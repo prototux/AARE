@@ -3,6 +3,7 @@ package net.prototux.aare
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.calibration.TouchCalibration
 import org.junit.Assert.assertEquals
@@ -55,6 +56,20 @@ class KnownHeadUnitsCalibrationTest {
         known.setQuirks(car, QuirkSettings(askProjectionSeconds = 120))
         known.forgetCar("Mazda")
         assertNull(known.quirks(car).askProjectionSeconds)
+    }
+
+    /** "Use touches as sent" was asked the other way round: an answer is kept as what it meant. */
+    @Test fun theOldTouchChoiceIsTurnedRound() {
+        val car = "00:14:09:A6:C1:A7"
+        val old = "$car#quirk_touch_on_visible_area"
+        prefs.edit().putString(old, "off").apply()
+        assertEquals(QuirkChoice.ON, known.quirks(car).scaleTouches)
+        prefs.edit().putString(old, "on").apply()
+        assertEquals(QuirkChoice.OFF, known.quirks(car).scaleTouches)
+        known.setQuirks(car, known.quirks(car).copy(scaleTouches = QuirkChoice.AUTOMATIC))
+        assertEquals(QuirkChoice.AUTOMATIC, known.quirks(car).scaleTouches)
+        known.setQuirks(car, known.quirks(car).copy(scaleTouches = QuirkChoice.ON))
+        assertEquals(QuirkChoice.ON, known.quirks(car).scaleTouches)
     }
 
     @Test fun thatAKnobTiltsIsKeptPerHeadUnitAndForgottenWithTheCar() {

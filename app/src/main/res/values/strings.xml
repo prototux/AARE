@@ -220,8 +220,8 @@
     <string name="quirks_seconds">%1$d s</string>
     <string name="quirks_start_video_on_focus_title">Start video on focus</string>
     <string name="quirks_start_video_on_focus_subtitle">Try Off when the picture comes only after ten seconds or more. Automatic and On: the video starts once the car hands over its screen, or after 12 seconds if the car says nothing. Off: as soon as the car is ready for it.</string>
-    <string name="quirks_touch_as_sent_title">Use touches as sent</string>
-    <string name="quirks_touch_as_sent_subtitle">Try On when taps land beside your finger. On: a touch goes exactly where the car says, not fitted to the touchscreen size the car declares. Automatic: on for head units known to need it. A saved calibration goes before this.</string>
+    <string name="quirks_scale_touches_title">Fit touches to the picture</string>
+    <string name="quirks_scale_touches_subtitle">Try On when taps land beside your finger, by more the farther you tap from the top left corner. On: touches are stretched from the touchscreen size the car declares to the picture. Automatic: used exactly as the car sends them, but for head units known to need this. A saved calibration goes before this.</string>
     <string name="quirks_keep_awake_sound_title">Keep the sound going at unlock</string>
     <string name="quirks_keep_awake_sound_subtitle">Try On when the car\'s sound skips as you unlock the phone or open an app. Some phones pause AARE for about a second then. On: while the car gets sound, AARE plays a sound too quiet to hear on the phone, and phones that spare apps playing sound leave it alone. Automatic: on for Samsung phones. Off: never. Applies from the next connection.</string>
     <string name="vehicles_malformed_at">vehicles.json has an error at line %1$d, column %2$d (%3$s): its rules are ignored.</string>

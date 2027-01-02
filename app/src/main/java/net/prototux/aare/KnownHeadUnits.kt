@@ -44,8 +44,18 @@ class KnownHeadUnits(context: Context) {
 
     /** [address]'s "Car quirks" choices: every one [QuirkChoice.AUTOMATIC] unless the user changed it. */
     fun quirks(address: String): QuirkSettings =
-        QuirkSettings.of({ QuirkChoice.of(prefs.getString(key(address) + QUIRK + it, null)) },
-            { prefs.getString(key(address) + QUIRK + it, null)?.toIntOrNull() })
+        QuirkSettings.of({ quirk(address, it) }, { prefs.getString(key(address) + QUIRK + it, null)?.toIntOrNull() })
+
+    private fun quirk(address: String, name: String): QuirkChoice {
+        val stored = prefs.getString(key(address) + QUIRK + name, null)
+        if (stored != null || name != QuirkSettings.SCALE_TOUCHES) return QuirkChoice.of(stored)
+        // Once kept as its opposite, "use touches as sent".
+        return when (QuirkChoice.of(prefs.getString(key(address) + TOUCHES_AS_SENT, null))) {
+            QuirkChoice.ON -> QuirkChoice.OFF
+            QuirkChoice.OFF -> QuirkChoice.ON
+            QuirkChoice.AUTOMATIC -> QuirkChoice.AUTOMATIC
+        }
+    }
 
     fun setQuirks(address: String, quirks: QuirkSettings) {
         if (address.isBlank()) return
@@ -53,6 +63,7 @@ class KnownHeadUnits(context: Context) {
             quirks.byName().forEach { (name, choice) ->
                 if (choice == QuirkChoice.AUTOMATIC) remove(key(address) + QUIRK + name) else putString(key(address) + QUIRK + name, choice.pref)
             }
+            remove(key(address) + TOUCHES_AS_SENT) // read into scaleTouches
             val ask = key(address) + QUIRK + QuirkSettings.ASK_PROJECTION_SECONDS
             quirks.askProjectionSeconds?.let { putString(ask, it.toString()) } ?: remove(ask)
         }
@@ -163,6 +174,7 @@ class KnownHeadUnits(context: Context) {
         private const val CAR = "#car"
         private const val SEEN = "#seen"
         private const val QUIRK = "#quirk_"
+        private const val TOUCHES_AS_SENT = "#quirk_touch_on_visible_area"
         private const val CALIBRATION = "#touch_calibration"
         private const val TILTS = "#tilts"
         private const val ASKED_PHONE_ADDRESS = "#asked_phone_address"
