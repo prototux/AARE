@@ -98,7 +98,10 @@ internal class CarAppMicrophone(shared: CarAppShared) : CarAppPart(shared) {
 
         fun attach(h: MicHandle) {
             handle = h
-            if (stopped.get()) h.close() // stopped before the runtime answered
+            if (!stopped.get()) return
+            // Stopped before the runtime answered: [stop] had no handle yet, and this wasn't the open one.
+            h.close()
+            if (mic === this) mic = null
         }
 
         /** Idempotent, any thread: the app, the router (another listener took over) or [sessionEnded]. */
