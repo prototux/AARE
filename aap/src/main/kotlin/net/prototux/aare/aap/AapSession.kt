@@ -223,7 +223,9 @@ class AapSession(
 
     @Volatile private var tlsUp = false
     private val reader = FrameReader(transport.input, log) { if (tlsUp) cryptor else null }
-    private val writer = FrameWriter(transport.output) { if (tlsUp) cryptor else null }
+    /** Only on wireless: that is where the phone pings, and where a send buffer lies in between. */
+    private val pace = if (options.sendPings) LinkPace() else null
+    private val writer = FrameWriter(transport.output, pace) { if (tlsUp) cryptor else null }
 
     private val queue = PriorityBlockingQueue<Outgoing>()
     private val seq = AtomicLong()
@@ -829,6 +831,15 @@ class AapSession(
             val silent = now() - lastInboundMs
             if (silent > (if (pingEvidence) deadAfterMs else 60_000L)) fail("head unit silent for $silent ms", null)
         }, pingIntervalMs, pingIntervalMs, TimeUnit.MILLISECONDS)
+        pace?.let { p ->
+            scheduler.scheduleWithFixedDelay({ p.line(unansweredPingMs())?.let(log::i) }, LinkPace.EVERY_MS, LinkPace.EVERY_MS, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    /** How long the oldest ping without an answer waits; 0 for a head unit that never answers them. */
+    private fun unansweredPingMs(): Long {
+        val sent = if (pingAnswered) synchronized(pingsInFlight) { pingsInFlight.firstOrNull() } else null
+        return sent?.let { (options.clockNanos() - it) / 1_000_000 } ?: 0
     }
 
     /**
@@ -860,6 +871,7 @@ class AapSession(
         }
         pingAnswered = true
         lastRttMs = (options.clockNanos() - timestamp) / 1_000_000
+        pace?.pingAnswered(lastRttMs)
     }
 
     // ------------------------------------------------------------------ teardown
