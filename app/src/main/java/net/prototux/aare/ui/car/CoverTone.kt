@@ -135,6 +135,12 @@ internal fun coverContrast(a: Color, b: Color): Float {
     return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
 }
 
+/**
+ * Whether [text] is a light one, for a dark ground, however dim it is: what reads on black is above this, what reads on
+ * white below it.
+ */
+internal fun isLightText(text: Color): Boolean = text.luminance() > 0.18f
+
 /** [color], lightened or darkened (whichever way leads away from [on]) until it reads on it. */
 internal fun coverReadable(color: Color, on: Color, min: Float = READABLE): Color {
     // A little more than asked for: colours are rounded to 8 bits on their way to the screen.
@@ -153,7 +159,7 @@ internal fun coverReadable(color: Color, on: Color, min: Float = READABLE): Colo
  * way round the theme has them, the card's end a little beyond it so the picture stands out from the card.
  */
 internal fun oneColorEnds(surface: Color, ink: Color): Pair<Color, Color> {
-    val card = surface.compositeOver(if (ink.luminance() > 0.5f) Color.Black else Color.White).copy(alpha = 1f)
+    val card = surface.compositeOver(if (isLightText(ink)) Color.Black else Color.White).copy(alpha = 1f)
     val solid = ink.copy(alpha = 1f)
     return if (solid.luminance() > card.luminance()) lerp(card, Color.Black, 0.5f) to solid else solid to lerp(card, Color.White, 0.3f)
 }

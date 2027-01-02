@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,7 +49,7 @@ import net.prototux.aare.ui.theme.LocalCarColors
 
 /** True where the applied colours are a night's: light text. */
 @Composable
-private fun lightText(): Boolean = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f
+private fun lightText(): Boolean = isLightText(MaterialTheme.colorScheme.onSurface)
 
 /**
  * [content] in [scheme], where the cover sets the colours; null: in the theme's. The theme's colours for what runs and for
