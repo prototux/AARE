@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import net.prototux.aare.ui.theme.GaugeLook
+import net.prototux.aare.ui.theme.LocalCarSkin
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
@@ -105,29 +107,52 @@ private fun Tile(tile: GlanceTile, v: GlanceValues, modifier: Modifier) {
     val range = v.rangeKm?.let { "${dist(it)} $km" }
     val low = if (v.fuelLow) stringResource(R.string.car_data_low) else null
     when (tile) {
-        GlanceTile.SPEED -> Tile(R.string.car_data_speed, n(v.speedKmh!! * if (miles) 0.621371f else 1f),
-            stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh), v.gear, modifier)
+        GlanceTile.SPEED -> {
+            val speed = v.speedKmh!! * if (miles) 0.621371f else 1f
+            Tile(R.string.car_data_speed, n(speed), stringResource(if (miles) R.string.dash_speed_mph else R.string.dash_speed_kmh), v.gear, modifier,
+                gauge = speed to speedScale(miles, speed))
+        }
         GlanceTile.FUEL ->
-            if (v.fuelPercent != null) Tile(R.string.car_data_fuel, "${v.fuelPercent}", "%", listOfNotNull(range, low).joinToString(" · "), modifier, warn = v.fuelLow)
+            if (v.fuelPercent != null) Tile(R.string.car_data_fuel, "${v.fuelPercent}", "%", listOfNotNull(range, low).joinToString(" · "), modifier, warn = v.fuelLow,
+                gauge = v.fuelPercent.toFloat() to fuelScale())
             else Tile(R.string.car_data_fuel, dist(v.rangeKm!!), km, low, modifier, warn = v.fuelLow)
-        GlanceTile.BATTERY -> Tile(R.string.dash_vehicle_battery, n(v.batteryPercent!!), "%", null, modifier)
+        GlanceTile.BATTERY -> Tile(R.string.dash_vehicle_battery, n(v.batteryPercent!!), "%", null, modifier, gauge = v.batteryPercent to fuelScale())
         GlanceTile.OUTSIDE -> Tile(R.string.car_data_environment, temp(v.outsideC!!), degrees,
             v.climateC?.let { "${stringResource(R.string.car_data_climate)} ${temp(it)} $degrees" }, modifier)
         // The lowest one large, all of them under it.
         GlanceTile.TYRES -> Tile(R.string.car_data_tyres, pressure(v.tyresKpa.min()), stringResource(if (miles) R.string.unit_psi else R.string.unit_kpa),
             v.tyresKpa.joinToString(" · ", transform = ::pressure), modifier)
-        GlanceTile.RPM -> Tile(R.string.car_data_rpm, n(v.rpm!!), stringResource(R.string.unit_rpm), null, modifier)
-        GlanceTile.COOLANT -> Tile(R.string.obd_coolant, temp(v.coolantC!!), degrees, null, modifier)
+        // The car says no red line: the scale has none.
+        GlanceTile.RPM -> Tile(R.string.car_data_rpm, n(v.rpm!!), stringResource(R.string.unit_rpm), null, modifier, gauge = v.rpm to revScale(8000f, null))
+        GlanceTile.COOLANT -> {
+            val shown = if (miles) v.coolantC!! * 9 / 5 + 32 else v.coolantC!!
+            Tile(R.string.obd_coolant, temp(v.coolantC), degrees, null, modifier, gauge = shown to coolantScale(miles))
+        }
         GlanceTile.ODOMETER -> Tile(R.string.car_data_odometer, dist(v.odometerKm!!), km, null, modifier)
     }
 }
 
 @Composable
-private fun Tile(label: Int, value: String, unit: String, note: String?, modifier: Modifier, warn: Boolean = false) {
+private fun Tile(
+    label: Int, value: String, unit: String, note: String?, modifier: Modifier, warn: Boolean = false,
+    /** What the theme's gauge shows, for values that have a scale. */
+    gauge: Pair<Float, GaugeScale>? = null,
+) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.clip(MaterialTheme.shapes.large).background(scheme.surfaceContainer).padding(horizontal = 26.dp, vertical = 16.dp)) {
-        Text(stringResource(label), style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val skin = LocalCarSkin.current
+    val shape = MaterialTheme.shapes.large
+    val fill = cardFill(null)
+    Column(modifier.clip(shape).background(fill).cardTexture(fill).cardEdge(shape).padding(horizontal = 26.dp, vertical = 16.dp)) {
+        Text(skinCase(stringResource(label)), style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            if (gauge != null && skin.gauge != GaugeLook.PLAIN) {
+                SkinGauge(GaugeValue(gauge.first, gauge.second, value, unit), null, Modifier.fillMaxSize())
+                return@Box
+            }
+            if (inSegments(skin.numbers, value)) {
+                SegmentText("$value\u00A0$unit", MaterialTheme.typography.displayLarge, unitColor = scheme.onSurfaceVariant, minSize = 24.sp, maxSize = 72.sp)
+                return@Box
+            }
             // One text, so the number and its unit shrink together on a small screen.
             Text(
                 buildAnnotatedString {
