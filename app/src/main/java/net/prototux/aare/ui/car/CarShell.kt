@@ -35,6 +35,7 @@ import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.MapLook
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.ui.theme.carBackdrop
+import net.prototux.aare.ui.theme.carSurfaceColor
 
 /**
  * Root of the car screen: a rail on the driver's side and the content area.
@@ -58,7 +59,7 @@ fun CarShell(
         CarLayout.CLASSIC -> { ClassicShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
         CarLayout.TASKBAR -> Unit
     }
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
+    Surface(color = carSurfaceColor(), contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier).rotaryWrap()) {
             val portrait = maxHeight > maxWidth
             // The visible area, not LocalConfiguration: that is the whole codec frame, margins included.
@@ -91,9 +92,11 @@ fun CarShell(
                 }
             }
             overlay(Modifier.align(Alignment.BottomCenter))
+            val barThere = !state.barHideable && !railHiddenForLayout(state.layoutHidesRail, CarFocusVisibility.touchscreen, CarFocusVisibility.rotary)
+            val bar = if (barThere && (portrait || state.railBottom)) LocalCarDimens.current.railWidth else 0.dp
             // A theme can give a message a place among the dashboard's cards instead.
-            if (!state.messageAmongCards(skin)) OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
-            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
+            if (!state.messageAmongCards(skin)) OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar) }
+            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar)
         }
     }
 }

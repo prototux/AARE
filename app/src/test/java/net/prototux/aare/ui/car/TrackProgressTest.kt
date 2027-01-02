@@ -17,13 +17,13 @@ class TrackProgressTest {
         assertEquals(30, trackBlocks(404.dp))
         assertEquals(6, trackBlocks(20.dp))
         assertEquals(80, trackBlocks(4000.dp))
-        assertEquals(0, litBlocks(0f, 30))
-        assertEquals(1, litBlocks(0.01f, 30))
-        assertEquals(15, litBlocks(0.5f, 30))
-        assertEquals(29, litBlocks(0.96f, 30))
-        assertEquals(30, litBlocks(1f, 30))
-        assertEquals(30, litBlocks(1.5f, 30))
-        assertEquals((0..30).toList(), (0..1000).map { litBlocks(it / 1000f, 30) }.distinct())
+        assertEquals(0, playedBlocks(0f, 30))
+        assertEquals(1, playedBlocks(0.01f, 30))
+        assertEquals(15, playedBlocks(0.5f, 30))
+        assertEquals(29, playedBlocks(0.96f, 30))
+        assertEquals(30, playedBlocks(1f, 30))
+        assertEquals(30, playedBlocks(1.5f, 30))
+        assertEquals((0..30).toList(), (0..1000).map { playedBlocks(it / 1000f, 30) }.distinct())
     }
 
     @Test fun theWaveComesBackToWhereItWas() {

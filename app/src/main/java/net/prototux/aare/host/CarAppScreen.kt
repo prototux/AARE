@@ -2,6 +2,7 @@ package net.prototux.aare.host
 
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.car.app.model.Alert
@@ -16,6 +17,7 @@ import androidx.car.app.navigation.model.PlaceListNavigationTemplate
 import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,8 +29,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.focusGroup
-import android.os.SystemClock
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -44,13 +44,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
@@ -62,9 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
-import net.prototux.aare.ui.car.CarFocusVisibility
-import net.prototux.aare.ui.car.LocalInSplitPane
-import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.host.templates.ActionLook
 import net.prototux.aare.host.templates.ActionView
 import net.prototux.aare.host.templates.CarIconView
@@ -72,8 +69,12 @@ import net.prototux.aare.host.templates.LocalCompactMap
 import net.prototux.aare.host.templates.LocalTemplateHost
 import net.prototux.aare.host.templates.RenderTemplate
 import net.prototux.aare.host.templates.TemplateHost
+import net.prototux.aare.host.templates.clearOfCards
+import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.LocalCardOutline
+import net.prototux.aare.ui.car.LocalInSplitPane
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.theme.OverMap
 
 /**
  * One hosted car app on the car screen: its current template, its alerts, and loading/error
@@ -144,7 +145,7 @@ private fun CarAppContent(conn: CarAppConnection, runtime: CarRuntime, modifier:
                 }.focusGroup()) {
                     androidx.compose.runtime.key(conn.templateId) {
                         val render: @Composable () -> Unit = {
-                            CompositionLocalProvider(LocalCompactMap provides compact) { RenderTemplate(template, host, Modifier.fillMaxSize()) }
+                            CompositionLocalProvider(LocalCompactMap provides compact) { RenderTemplate(template, host, if (usesMap(template)) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearOfCards()) }
                         }
                         if (usesMap(template)) OverMap(render) else render()
                     }
@@ -156,7 +157,9 @@ private fun CarAppContent(conn: CarAppConnection, runtime: CarRuntime, modifier:
             Box(Modifier.fillMaxSize().carClickable(card ?: RectangleShape, card = card != null, onClick = onOpen))
         }
         conn.alert?.let {
-            OverMap { CompositionLocalProvider(LocalTemplateHost provides host) { AlertCard(it, conn, host, Modifier.align(Alignment.TopCenter)) } }
+            Box(Modifier.fillMaxSize().clearOfCards()) {
+                OverMap { CompositionLocalProvider(LocalTemplateHost provides host) { AlertCard(it, conn, host, Modifier.align(Alignment.TopCenter)) } }
+            }
         }
     }
 }
@@ -178,7 +181,7 @@ private fun usesMap(t: Template?): Boolean = t is NavigationTemplate || t is Map
 @Composable
 private fun AppMessage(conn: CarAppConnection, message: String?, retry: (() -> Unit)?) {
     Column(
-        Modifier.fillMaxSize().padding(32.dp),
+        Modifier.fillMaxSize().clearOfCards().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -35,7 +35,7 @@ internal fun CarUiState.mapAtEdges(look: MapLook, screen: CarScreen = this.scree
     if (look != MapLook.EDGES || layout != CarLayout.TASKBAR || editingLayout) return null
     val app = when (screen) {
         // The phone's own directions take the map's card, as with any theme.
-        CarScreen.Dashboard -> if (phoneGuidance == null && dashboardHasMap()) app(activeNavAppId) else null
+        CarScreen.Dashboard -> if (phoneGuidance == null && dashboardHasMap()) app(activeNavAppId)?.takeIf { it.onDashboard } else null
         is CarScreen.App -> if (secondaryAppId == null) app(screen.appId) else null
         CarScreen.Launcher -> null
     }

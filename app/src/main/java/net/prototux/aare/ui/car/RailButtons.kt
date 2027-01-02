@@ -55,10 +55,11 @@ internal fun List<RailEndButton>.withButton(button: RailEndButton, shown: Boolea
 
 /**
  * The buttons drawn now, the one in the corner first. The layouts' only with a layout to pick; the
- * voice button, when left out, comes back while it's the one that stops the assistant ([stopNeeded]).
+ * voice button, when left out, comes back while it's the one that stops the assistant ([stopNeeded]), and the layouts'
+ * is there with a theme that brings some ([themeLayouts]).
  */
-internal fun List<RailEndButton>.forDisplay(canPickLayout: Boolean, stopNeeded: Boolean): List<RailEndButton> =
-    filter { it != RailEndButton.LAYOUTS || canPickLayout }.withButton(RailEndButton.MIC, RailEndButton.MIC in this || stopNeeded)
+internal fun List<RailEndButton>.forDisplay(canPickLayout: Boolean, stopNeeded: Boolean, themeLayouts: Boolean = false): List<RailEndButton> =
+    withButton(RailEndButton.LAYOUTS, canPickLayout && (RailEndButton.LAYOUTS in this || themeLayouts)).withButton(RailEndButton.MIC, RailEndButton.MIC in this || stopNeeded)
 
 /** The buttons at the rail's end, for the car's and the phone's settings: like [RailWidgetsEditor], the first one is the corner's. */
 @Composable

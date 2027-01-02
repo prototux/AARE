@@ -106,7 +106,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
         RailButton(false, look, null, { state.layoutSwitchPressed(actions) }) { tint -> DashLayoutIcon(state, area.width / area.height, iconSize, tint, label) }
     }
     // The driver's end, the corner first. Each button past the two the bar is made for takes its room from the rest, one fewer leaves it.
-    val ends = state.railButtons.forDisplay(canPickLayout = state.canPickDashLayout(), stopNeeded = state.voiceButtonIsStop)
+    val ends = state.railButtons.forDisplay(canPickLayout = state.canPickDashLayout(), stopNeeded = state.voiceButtonIsStop, themeLayouts = state.themeDashLayouts.size > 1)
     val room = length - RAIL_PADDING - (touch + 8.dp) * (ends.size - 2)
     val roomForHome = if (horizontal) !tightBar && length / touchScale >= 1000.dp else homeFitsSideRail(room, touchScale, state.railApps.size)
     // What the head unit draws itself (its clock, signal or battery) is left out of the rail.

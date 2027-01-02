@@ -52,13 +52,13 @@ internal fun DashSlot(
                 LatestNotification(latest, state.drivingRestricted)
             }
         }
-        DashCard.WEATHER -> state.weather?.let { weather -> Card(modifier) { WeatherCard(weather) } }
-        DashCard.HOME -> if (!state.home.isEmpty) Card(modifier) {
+        DashCard.WEATHER -> state.weather?.let { weather -> Card(modifier, title = cardName(cardId)) { WeatherCard(weather) } }
+        DashCard.HOME -> if (!state.home.isEmpty) Card(modifier, title = cardName(cardId)) {
             HomeCard(state.home, actions, compact, onOpen = { state.apps.firstOrNull { it.kind == CarAppKind.HOME }?.let(actions::openApp) })
         }
         DashCard.CAR -> {
             val obd by net.prototux.aare.obdapp.ObdApp.snapshot.collectAsState()
-            if (obd.readings != null) Card(modifier, onClick = { state.apps.firstOrNull { it.kind == CarAppKind.OBD }?.let(actions::openApp) }) {
+            if (obd.readings != null) Card(modifier, onClick = { state.apps.firstOrNull { it.kind == CarAppKind.OBD }?.let(actions::openApp) }, title = cardName(cardId)) {
                 net.prototux.aare.ui.car.obd.ObdDashCard(obd, compact)
             }
         }

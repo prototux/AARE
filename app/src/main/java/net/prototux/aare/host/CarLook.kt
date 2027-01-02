@@ -58,7 +58,7 @@ internal fun CarUiState.applyLook(
     railApps = settings.bar.railApps
     compactRail = settings.bar.compactRail
     railSpacing = settings.bar.railSpacing
-    railBottom = settings.bar.railPosition == BarPrefs.RAIL_BOTTOM
+    railPosition = settings.bar.railPosition
     driverOnRight = rightHandDrive
     railOnRight = when (settings.bar.railPosition) {
         BarPrefs.RAIL_LEFT -> false

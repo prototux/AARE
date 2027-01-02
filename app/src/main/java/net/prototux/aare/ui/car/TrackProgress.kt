@@ -159,7 +159,7 @@ private val BLOCK_PITCH = 13.5.dp
 internal fun trackBlocks(width: Dp): Int = (width / BLOCK_PITCH).roundToInt().coerceIn(6, 80)
 
 /** How many of [blocks] are lit: one from the start on, all only at the very end. */
-internal fun litBlocks(fraction: Float, blocks: Int): Int = ceil(fraction.coerceIn(0f, 1f) * blocks - 0.001f).toInt().coerceIn(0, blocks)
+internal fun playedBlocks(fraction: Float, blocks: Int): Int = ceil(fraction.coerceIn(0f, 1f) * blocks - 0.001f).toInt().coerceIn(0, blocks)
 
 @Composable
 private fun BlockProgress(fraction: () -> Float, color: Color, modifier: Modifier) {
@@ -168,7 +168,7 @@ private fun BlockProgress(fraction: () -> Float, color: Color, modifier: Modifie
         Modifier.drawWithCache {
             val blocks = trackBlocks(size.width.toDp())
             // Redrawn when the next one lights up, not each time the position changes.
-            val lit by derivedStateOf { litBlocks(latest(), blocks) }
+            val lit by derivedStateOf { playedBlocks(latest(), blocks) }
             val pitch = size.width / blocks
             val block = Size(pitch * 0.74f, size.height)
             // The last one ends at the bar's end.

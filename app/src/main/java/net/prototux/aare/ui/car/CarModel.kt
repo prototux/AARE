@@ -1,9 +1,7 @@
 package net.prototux.aare.ui.car
 
-import net.prototux.aare.Settings
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -13,14 +11,17 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import net.prototux.aare.Settings
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
-import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FaceSpec
+import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.link.CarChrome
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.settings.AssistantPrefs
+import net.prototux.aare.settings.BarPrefs
 import net.prototux.aare.ui.theme.AareTheme
 
 /**
@@ -42,6 +43,8 @@ class CarAppEntry(
      * a phone navigation app launched on the car screen ([CarAppKind.STANDALONE]).
      */
     val isNavigation: Boolean = kind == CarAppKind.NAVIGATION,
+    /** Its map works on the dashboard; some old versions of an app start only when opened. */
+    val onDashboard: Boolean = true,
 )
 
 @Stable
@@ -255,7 +258,7 @@ class CarUiState {
 
     /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
     fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
-        shownDashLayout?.root?.leaves()?.forEach { addAll(it.cards) }
+        dashLayoutInUse()?.root?.leaves()?.forEach { addAll(it.cards) }
     }
 
     /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
@@ -325,7 +328,8 @@ class CarUiState {
     /** Where things go: a taskbar and dashboard, or a dock and app pages (a setting). */
     var layout by mutableStateOf(CarLayout.TASKBAR)
     /** The rail runs along the bottom instead of a side. */
-    var railBottom by mutableStateOf(false)
+    var railPosition by mutableStateOf(BarPrefs.RAIL_AUTO)
+    val railBottom: Boolean get() = barAlongBottom(railPosition, if (night) theme.skin else theme.daySkin, screenWidthDp, screenHeightDp)
     /** Split screen is on (a setting): an app can be opened beside the current one. */
     var splitScreenSetting by mutableStateOf(false)
     /** The app sharing the screen with the current one, when split; null for one pane. */
