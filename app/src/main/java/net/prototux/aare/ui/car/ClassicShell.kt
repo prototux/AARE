@@ -42,6 +42,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.ui.theme.carBackdrop
+import net.prototux.aare.ui.theme.carSurfaceColor
 
 /**
  * The classic layout, like Android Auto's from 2019 to 2022: the clock and the phone's status along
@@ -59,7 +60,7 @@ internal fun ClassicShell(
     /** Insets the UI into the head unit's visible area (the codec frame minus its margins). */
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
+    Surface(color = carSurfaceColor(), contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
             val width = maxWidth
             Column(Modifier.fillMaxSize()) {
@@ -78,17 +79,22 @@ internal fun ClassicShell(
                 }
             }
             overlay(Modifier.align(Alignment.BottomCenter))
-            OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
-            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
+            val bar = if (state.barHideable) 0.dp else classicBarHeight()
+            OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar) }
+            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar)
         }
     }
 }
 
-/** The bar, [width] long: as high as its buttons and a little more. */
+/** As high as its buttons and a little more. */
+@Composable
+private fun classicBarHeight(): Dp = LocalCarDimens.current.touchTarget + 8.dp
+
+/** The bar, [width] long. */
 @Composable
 private fun BottomBar(state: CarUiState, actions: CarActions, width: Dp) {
     val touch = LocalCarDimens.current.touchTarget
-    val thickness = touch + 8.dp
+    val thickness = classicBarHeight()
     val look = LocalCarSkin.current.bar
     // Buttons at both ends here, the status is at the top of the screen.
     val shape = barShape(look.form, BarEdge.BOTTOM, width, thickness, touch, strip = 12.dp).let { it.copy(insets = it.insets.copy(status = it.insets.buttons)) }

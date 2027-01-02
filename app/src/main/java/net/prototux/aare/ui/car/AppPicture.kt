@@ -57,12 +57,11 @@ internal fun AppPicture(app: CarAppEntry, size: Dp, tint: Color? = null, open: B
     }
 }
 
-/** Lit in the accent inside a frame, in the text's colour without one; the open app's in the color of its frame. */
+/** In the theme's own colour for them, else lit in the accent inside a frame and in the text's without one; the open app's in the colour of its frame. */
 @Composable
 private fun symbolColor(framed: Boolean, marked: Boolean): Color = when {
     marked -> LocalCarColors.current.running
-    framed -> MaterialTheme.colorScheme.primary
-    else -> MaterialTheme.colorScheme.onSurface
+    else -> LocalCarColors.current.icon ?: if (framed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 }
 
 /** The app's own one-colour icon, or else the symbol for what it is. */

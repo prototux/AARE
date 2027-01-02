@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.car
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,8 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.BarForm
+import net.prototux.aare.ui.theme.ButtonFill
 import net.prototux.aare.ui.theme.IconDrawing
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -94,7 +97,10 @@ private fun RailItem(
     ) { content() }
 }
 
-/** The voice button: round in a strip, only its symbol in a pill, and a tile on a shelf. While it listens or stops it's filled in all of them. */
+/**
+ * The voice button: as the theme fills it ([BarLook.voice][net.prototux.aare.ui.theme.BarLook.voice]), else round in a
+ * strip, only its symbol in a pill, and a tile on a shelf. While it listens or stops it's filled in all of them.
+ */
 @Composable
 internal fun MicButton(
     listening: Boolean,
@@ -115,6 +121,27 @@ internal fun MicButton(
         Box(Modifier.size(size).clip(MaterialTheme.shapes.small).carClickable(MaterialTheme.shapes.small, onClick = onClick)) {
             Standing(size) { ShelfTile(it, fill) { MicSymbol(stop, ink, iconSize) } }
         }
+        return
+    }
+    val asked = LocalCarSkin.current.bar.voice
+    if (asked != null) {
+        // Lit all the time as well where it's in the accent.
+        val lit = asked == ButtonFill.FILLED || asked == ButtonFill.GLOSS
+        val active = if (lit) scheme.onPrimary to scheme.primary else scheme.primary to scheme.onPrimary
+        val (fill, ink) = when {
+            stop -> scheme.error to scheme.onError
+            listening -> active
+            lit -> scheme.primary to scheme.onPrimary
+            asked == ButtonFill.LIGHT -> scheme.onSurface to scheme.inverseOnSurface
+            else -> Color.Transparent to scheme.onSurface
+        }
+        Box(
+            Modifier.size(size).clip(CircleShape).background(fill)
+                .then(if (asked == ButtonFill.GLOSS) Modifier.glossy() else Modifier)
+                .then(if (asked == ButtonFill.OUTLINED) Modifier.border(3.dp, scheme.onSurface.copy(alpha = 0.55f), CircleShape) else Modifier)
+                .carClickable(CircleShape, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { MicSymbol(stop, ink, iconSize) }
         return
     }
     Box(

@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
-import net.prototux.aare.host.templates.titleText
 import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.MessageLook
 
@@ -90,7 +89,7 @@ private fun RowScope.NoticeContent(state: CarUiState, actions: CarActions, notic
         Spacer(Modifier.width(16.dp))
     }
     Column(Modifier.weight(1f)) {
-        Text(titleText(notice.title, LocalCarSkin.current.capitals), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(skinCase(notice.title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // While driving a message shows who wrote, not what: it can be read aloud instead.
         Text(if (state.drivingRestricted && notice.message) stringResource(R.string.notif_new_message_placeholder) else notice.text,
             style = MaterialTheme.typography.bodyMedium, maxLines = textLines, overflow = TextOverflow.Ellipsis,

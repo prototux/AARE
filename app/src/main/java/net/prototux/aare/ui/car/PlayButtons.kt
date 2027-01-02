@@ -187,6 +187,7 @@ internal fun SkinButton(
 @Composable
 private fun playInk(fill: ButtonFill, main: Boolean): Color = when {
     fill == ButtonFill.NONE || fill == ButtonFill.OUTLINED -> MaterialTheme.colorScheme.onSurface
+    fill == ButtonFill.LIGHT -> MaterialTheme.colorScheme.inverseOnSurface
     main -> MaterialTheme.colorScheme.onPrimary
     fill == ButtonFill.FILLED -> MaterialTheme.colorScheme.onSecondaryContainer
     else -> MaterialTheme.colorScheme.onSurface
@@ -228,6 +229,7 @@ private fun Modifier.playSurface(fill: ButtonFill, main: Boolean, shape: Shape, 
                 ButtonFill.NONE -> Modifier
                 ButtonFill.FILLED -> Modifier.filled(if (main) scheme.primary else scheme.secondaryContainer, shape, inset)
                 ButtonFill.OUTLINED -> Modifier.outlined(scheme.onSurface.copy(alpha = 0.55f), shape, inset)
+                ButtonFill.LIGHT -> Modifier.filled(scheme.onSurface, shape, inset)
                 ButtonFill.GLOSS -> {
                     val solid = if (main) scheme.primary else scheme.surfaceContainerHighest.compositeOver(scheme.surface)
                     Modifier.glossy(playGloss(solid, if (main) scheme.onPrimary else scheme.onSurface), shape, inset)

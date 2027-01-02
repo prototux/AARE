@@ -326,11 +326,11 @@ private fun MediaTitles(np: NowPlaying?, media: CarAppEntry?, plan: MediaCardPla
     val type = MaterialTheme.typography
     val title = if (plan.titlesAtCover || plan.place == CoverPlace.FULL) type.titleLarge else type.titleMedium
     if (np != null) {
-        CardText(skinTitle(np.title), title, minSize = 12.sp, maxLines = lines)
-        CardText(skinTitle(np.subtitle), type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp)
+        CardText(skinCase(np.title), title, minSize = 12.sp, maxLines = lines)
+        CardText(skinCase(np.subtitle), type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp)
     } else {
-        CardText(skinTitle(media?.label ?: stringResource(R.string.media_fallback_label)), title, minSize = 12.sp, ellipsis = plan.titlesAtCover)
-        CardText(skinTitle(stringResource(R.string.media_nothing_playing)), type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp, ellipsis = plan.titlesAtCover)
+        CardText(skinCase(media?.label ?: stringResource(R.string.media_fallback_label)), title, minSize = 12.sp, ellipsis = plan.titlesAtCover)
+        CardText(skinCase(stringResource(R.string.media_nothing_playing)), type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minSize = 11.sp, ellipsis = plan.titlesAtCover)
     }
 }
 

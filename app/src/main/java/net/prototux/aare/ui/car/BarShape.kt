@@ -12,6 +12,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -19,6 +22,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.theme.BarForm
 import net.prototux.aare.ui.theme.LocalCarSkin
@@ -98,7 +102,7 @@ internal fun Modifier.bar(shape: BarShape, thickness: Dp, statusFirst: Boolean, 
     val bottom = shape.edge == BarEdge.BOTTOM
     val across = if (bottom) fillMaxWidth().height(thickness) else fillMaxHeight().width(thickness)
     val painted = when (shape.form) {
-        BarForm.STRIP -> across.then(strip)
+        BarForm.STRIP -> across.then(strip).then(innerLine(shape.edge))
         BarForm.PILL -> across.padding(
             start = when (shape.edge) { BarEdge.START -> insets.edge; BarEdge.END -> 0.dp; BarEdge.BOTTOM -> insets.ends },
             end = when (shape.edge) { BarEdge.START -> 0.dp; BarEdge.END -> insets.edge; BarEdge.BOTTOM -> insets.ends },
@@ -111,6 +115,20 @@ internal fun Modifier.bar(shape: BarShape, thickness: Dp, statusFirst: Boolean, 
     val last = if (statusFirst) insets.buttons else insets.status
     // Taps between its buttons are not for a map under it.
     return painted.pointerInput(Unit) {}.then(if (bottom) Modifier.padding(start = first, end = last) else Modifier.padding(top = first, bottom = last))
+}
+
+/** The theme's line between a plain bar and the content. */
+@Composable
+private fun innerLine(edge: BarEdge): Modifier {
+    val line = LocalCarSkin.current.bar.line
+    if (line <= 0.dp) return Modifier
+    val color = MaterialTheme.colorScheme.outline
+    return Modifier.drawBehind {
+        val w = line.toPx()
+        if (edge == BarEdge.BOTTOM) drawRect(color, size = Size(size.width, w))
+        // The content is towards the end of a bar at the start.
+        else drawRect(color, Offset(if ((edge == BarEdge.START) == (layoutDirection == LayoutDirection.Ltr)) size.width - w else 0f, 0f), Size(w, size.height))
+    }
 }
 
 /** Whether the theme's content goes on under the bar, or the bar was brought back over it. */

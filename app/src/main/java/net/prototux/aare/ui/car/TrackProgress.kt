@@ -267,7 +267,3 @@ internal fun segmentDigits(text: String): String =
     buildString(text.length) { for (c in text) append(if (c.isDigit()) '0' + Character.digit(c, 10) else c) }
 
 internal fun unlitDigits(text: String): String = text.map { if (it.isDigit()) '8' else it }.joinToString("")
-
-/** A title as the theme writes it. */
-@Composable
-internal fun skinTitle(text: String): String = if (LocalCarSkin.current.capitals) remember(text) { text.uppercase() } else text

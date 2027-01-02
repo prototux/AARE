@@ -1,10 +1,5 @@
 package net.prototux.aare.ui.car
 
-import net.prototux.aare.ui.theme.LocalCarDimens
-import net.prototux.aare.ui.theme.OverMap
-import net.prototux.aare.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -30,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SpaceDashboard
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,15 +47,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.prototux.aare.ui.theme.carBackdrop
-import net.prototux.aare.ui.theme.CarTheme
+import net.prototux.aare.R
+import net.prototux.aare.ui.theme.AppsLook
 import net.prototux.aare.ui.theme.BarForm
+import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.IconDrawing
+import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.LocalCarTheme
-import net.prototux.aare.ui.theme.OpenMark
 import net.prototux.aare.ui.theme.LocalCarTouchScale
+import net.prototux.aare.ui.theme.OpenMark
+import net.prototux.aare.ui.theme.OverMap
+import net.prototux.aare.ui.theme.Pattern
 import net.prototux.aare.ui.theme.appIconFilter
+import net.prototux.aare.ui.theme.carBackdrop
+import net.prototux.aare.ui.theme.carSurfaceColor
 
 /**
  * The dock layout, like CarPlay's: a dock on the driver's side with the time, the chosen apps, voice and
@@ -78,7 +81,7 @@ internal fun DockShell(
 ) {
     // A Surface, not a background: it also sets the content colour, which text without its own
     // colour (song titles, events) takes. Without it that text is black, unreadable at night.
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
+    Surface(color = carSurfaceColor(), contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
             val content: @Composable (Modifier) -> Unit = { modifier ->
                 Box(modifier.rotaryArea()) {
@@ -112,8 +115,9 @@ internal fun DockShell(
                 }
             }
             overlay(Modifier.align(Alignment.BottomCenter))
-            OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
-            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
+            val bar = if (portrait && !state.barHideable) dockSize() else 0.dp
+            OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar) }
+            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar)
         }
     }
 }
@@ -146,16 +150,21 @@ private fun DockContent(state: CarUiState, actions: CarActions, shape: BarShape,
     val phone = state.apps.firstOrNull { it.kind == CarAppKind.PHONE }
     val dockApps = resolveRailApps(state.railApps, state.apps, LocalContext.current.packageName)
         .ifEmpty { listOfNotNull(nav, media, phone) }
-    val voice: @Composable () -> Unit = {
-        val scheme = MaterialTheme.colorScheme
-        val stop = state.voiceButtonIsStop
-        val idle = if (floats) Color.Transparent else scheme.secondaryContainer
-        Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> idle })
-            .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
-            if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError, modifier = Modifier.size(LocalCarDimens.current.iconSize))
-            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice),
-                tint = when { state.listening -> scheme.onPrimary; floats -> scheme.onSurface; else -> scheme.onSecondaryContainer },
-                modifier = Modifier.size(LocalCarDimens.current.iconSize))
+    val voiceLook = LocalCarSkin.current.bar.voice
+    val voice: @Composable () -> Unit = if (voiceLook != null) {
+        { MicButton(state.listening, stop = state.voiceButtonIsStop) { actions.assistant() } }
+    } else {
+        {
+            val scheme = MaterialTheme.colorScheme
+            val stop = state.voiceButtonIsStop
+            val idle = if (floats) Color.Transparent else scheme.secondaryContainer
+            Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> idle })
+                .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
+                if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError, modifier = Modifier.size(LocalCarDimens.current.iconSize))
+                else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice),
+                    tint = when { state.listening -> scheme.onPrimary; floats -> scheme.onSurface; else -> scheme.onSecondaryContainer },
+                    modifier = Modifier.size(LocalCarDimens.current.iconSize))
+            }
         }
     }
     // Long presses: the layout switch (see DashLayoutSwitch), once there's a saved layout.
@@ -214,11 +223,20 @@ private fun DockContent(state: CarUiState, actions: CarActions, shape: BarShape,
 @Composable
 private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = dockNight(LocalCarSkin.current.bar.form, state.night)) {
     val scheme = MaterialTheme.colorScheme
+    val skin = LocalCarSkin.current
     BoxWithConstraints(
-        Modifier.fillMaxSize().carBackdrop().background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerLowest, scheme.background))),
+        Modifier.fillMaxSize().carBackdrop().then(
+            // A theme's own background is the one of its home screen too.
+            if (skin.background != Pattern.NONE) Modifier
+            else Modifier.background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerLowest, scheme.background))),
+        ),
     ) {
         if (state.appListStyle == AppListStyle.LIST) {
             AppListBackdrop(state, Modifier.fillMaxSize()) { AppList(state.launcherApps, state.appListLook, actions::openApp, it, onBack = actions::goHome) }
+            return@BoxWithConstraints
+        }
+        if (skin.apps != AppsLook()) {
+            AppPages(state.launcherApps, actions::openApp, Modifier.fillMaxSize(), icon = { app, size -> DockIcon(app, size) })
             return@BoxWithConstraints
         }
         val columns = maxOf(3, (maxWidth / 150.dp).toInt())
