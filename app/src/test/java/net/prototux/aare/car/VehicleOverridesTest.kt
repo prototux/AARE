@@ -538,7 +538,7 @@ class VehicleOverridesTest {
             startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, scaleTouches = QuirkChoice.ON,
             reconnectAfterGoodbye = QuirkChoice.OFF, wirelessPings = QuirkChoice.OFF)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(18, stored.size)
+        assertEquals(19, stored.size)
         assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))
         assertEquals(QuirkSettings(), QuirkSettings.of({ QuirkChoice.of(null) }))
         // The time to ask for the projection is a number, stored apart.
