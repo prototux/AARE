@@ -10,16 +10,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,8 +42,10 @@ import androidx.core.app.ActivityCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
+import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.permissions.SetupChecklist
 import net.prototux.aare.service.ProjectionService
@@ -46,8 +53,10 @@ import net.prototux.aare.setup.SetupPermissions
 import net.prototux.aare.setup.ShizukuSetupClient
 import rikka.shizuku.Shizuku
 
-/** What a drive still needs ([rows], empty once it's all there), and how each is asked for ([allow]). */
-internal class SetupSteps(val rows: List<SetupChecklist.Row>, private val ask: (SetupChecklist.Item) -> Unit) {
+/** What a drive needs ([all]), what it still needs ([rows], empty once it's all there), and how each is asked for ([allow]). */
+internal class SetupSteps(val all: List<SetupChecklist.Row>, private val ask: (SetupChecklist.Item) -> Unit) {
+    val rows: List<SetupChecklist.Row> = SetupChecklist.unfinished(all)
+
     fun allow(item: SetupChecklist.Item) = ask(item)
 
     /** Shizuku can grant what's missing in one go. */
@@ -87,7 +96,7 @@ internal fun rememberSetupSteps(
     @Suppress("UNUSED_EXPRESSION") refresh
     val privileged = rememberPrivileged()
     // The consent from the collected service state, so the card follows it.
-    val rows = SetupChecklist.rows(privileged, soundThroughCar) { if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx) }
+    val rows = SetupChecklist.all(privileged, soundThroughCar) { if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx) }
     // Shown even once everything is granted: the result is the confirmation.
     var granted by remember { mutableStateOf<List<ShizukuSetupClient.Item>?>(null) }
     granted?.let { ShizukuGrantResult(it) { granted = null } }
@@ -128,6 +137,35 @@ internal fun rememberSetupSteps(
         }
     }
 }
+
+/** The setup, to go through again from the About page: what is allowed, and a button for what isn't. */
+@Composable
+internal fun SetupAgainCard(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, openSound: () -> Unit) {
+    val ctx = LocalContext.current
+    val throughCar = remember(refresh, state.connected) { lastOutput(ctx, settings).throughCar }
+    val setup = rememberSetupSteps(state, refresh, throughCar, recheck, openSound)
+    Section(stringResource(R.string.setup_again_title)) {
+        Text(stringResource(R.string.setup_again_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (row in setup.all) {
+            val name = when (row.item) {
+                SetupChecklist.Item.SHIZUKU_GRANT -> continue
+                SetupChecklist.Item.PERMISSIONS -> R.string.setup_again_permissions
+                SetupChecklist.Item.NOTIFICATION_ACCESS -> R.string.setup_again_notifications
+                SetupChecklist.Item.AUDIO -> R.string.setup_again_sound
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                if (row.done) Icon(Icons.Rounded.Check, stringResource(R.string.setup_again_allowed), tint = MaterialTheme.colorScheme.primary)
+                else FilledTonalButton(onClick = { setup.allow(row.item) }) { Text(stringResource(R.string.home_allow)) }
+            }
+        }
+        if (setup.shizuku) OutlinedButton(onClick = { setup.allow(SetupChecklist.Item.SHIZUKU_GRANT) }) { Text(stringResource(R.string.home_allow_with_shizuku)) }
+    }
+}
+
+/** Where the sound plays in the last car: its own choice, else the one for every car. */
+internal fun lastOutput(ctx: Context, settings: Settings): SoundOutput =
+    settings.cars.lastHeadUnit?.let { KnownHeadUnits(ctx).soundOutput(it) } ?: settings.sound.soundOutput
 
 /** What "Grant AARE's permissions with Shizuku" did, one line per permission. */
 @Composable

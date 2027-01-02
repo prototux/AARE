@@ -54,12 +54,12 @@ internal fun carCards(
         { CarConnectionCard(settings, name, refresh, recheck) },
         { CarSoundCard(name, refresh) },
         { CarScreenRows(settings, name, refresh, open) },
-        { CarFixes(name, refresh) },
+        { CarFixesPart(name, refresh) },
         { ForgetCar(settings, name, onForgotten) },
     )
 
 @Composable
-private fun headUnitsOf(name: String, refresh: Int): List<String> {
+internal fun headUnitsOf(name: String, refresh: Int): List<String> {
     val ctx = LocalContext.current
     return remember(name, refresh) { KnownHeadUnits(ctx).addressesOf(name) }
 }
@@ -161,7 +161,7 @@ private fun CarScreenRows(settings: Settings, name: String, refresh: Int, open: 
 }
 
 @Composable
-private fun CarFixes(name: String, refresh: Int) {
+private fun CarFixesPart(name: String, refresh: Int) {
     val headUnits = headUnitsOf(name, refresh)
     if (headUnits.isEmpty()) NoCarYet() else CarQuirksCard(headUnits)
 }

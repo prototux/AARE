@@ -32,12 +32,18 @@ object SetupChecklist {
      * The steps; empty when everything is done. Each capability is asked once. With [soundThroughCar] off the
      * sound plays elsewhere (Settings.sound.soundOutput), and nothing is needed for it.
      */
-    fun rows(privileged: PrivilegedState, soundThroughCar: Boolean = true, granted: (Capability) -> Boolean): List<Row> {
+    fun rows(privileged: PrivilegedState, soundThroughCar: Boolean = true, granted: (Capability) -> Boolean): List<Row> =
+        unfinished(all(privileged, soundThroughCar, granted))
+
+    /** [all], or nothing once every step is done. */
+    fun unfinished(all: List<Row>): List<Row> = if (all.all { it.done }) emptyList() else all
+
+    /** The steps, the done ones too when nothing is missing. */
+    fun all(privileged: PrivilegedState, soundThroughCar: Boolean = true, granted: (Capability) -> Boolean): List<Row> {
         val answers = HashMap<Capability, Boolean>()
         val has = { c: Capability -> answers.getOrPut(c) { granted(c) } }
         val checked = Item.entries.mapNotNull { it.capability }.filter { it.appliesOn(privileged.sdk) }
         val audio = !soundThroughCar || audio(has, privileged)
-        if (checked.all(has) && audio) return emptyList()
         val shizuku = privileged.setupGrants && checked.any { it.shizukuGrant != null && !has(it) }
         return Item.entries.mapNotNull { item ->
             val c = item.capability
