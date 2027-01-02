@@ -2785,6 +2785,12 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 
 - **`session/CarPlaySession.kt` knows the order of things, and no sockets**: it's told what arrives and what time it is, and says
   what to open. So a whole drive runs in a test, against a made-up car (`SessionCar`), without waiting for real seconds.
+- **Cars from before pairing are spoken to without encryption**, as they know nothing else: the car's announcement or its version
+  says so, and one that answers "not without pairing" is paired after all. Never one that was paired before or named its key over
+  Bluetooth, or anyone on its Wi-Fi could take its place by calling itself old. Its pictures are still encrypted, with a key anyone can
+  work out.
+- **What the phone says it can do depends on the receiver** (`featuresFor`): a car turned the phone's screen down when the list had
+  nothing it knew, another leaves when there is any list.
 - A car that no longer knows the phone is paired again on the same connection. One that shows another key than it named over
   Bluetooth is turned down, and nothing of it is kept.
 - After the screen came back from the car, a whole picture goes out at once and again a second later: staying black after the

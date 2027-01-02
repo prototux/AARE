@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import net.prototux.aare.carplay.crypto.Signatures
 import net.prototux.aare.carplay.input.InputDevice
 import net.prototux.aare.carplay.input.InputEvent
+import net.prototux.aare.carplay.meeting.Receiver
 import net.prototux.aare.carplay.pairing.PairedCar
 import net.prototux.aare.carplay.pairing.PhoneIdentity
 import net.prototux.aare.carplay.session.CarDisplay
@@ -66,9 +67,9 @@ class CarPlayConnectionTest {
     }
 
     private val connection = connectionTo(server.port)
-    private fun connectionTo(port: Int) = CarPlayConnection(network, listOf(nobody, server.address), port, SessionSettings(
+    private fun connectionTo(port: Int) = CarPlayConnection(network, Receiver(listOf(nobody, server.address), port), SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity("5B4A7E6C-0000-4000-8000-000000000001", Signatures.newSecret(SecureRandom())),
-        null, null, emptyList(), SessionHabits()), listener)
+        null, null, SessionHabits()), listener)
 
     @After
     fun close() = server.close()
@@ -158,7 +159,7 @@ class CarPlayConnectionTest {
     fun aSlowCarGetsAWholePictureNext() {
         var asked = 0
         // Never started, so nothing leaves.
-        val slow = ScreenSender(Socket(), VideoMessages.plain(), 1, 1, false, onKeyFrameNeeded = { asked++ }, onLost = {})
+        val slow = ScreenSender(Socket(), VideoMessages.old(1), 1, 1, false, onKeyFrameNeeded = { asked++ }, onLost = {})
         val picture = byteArrayOf(0, 0, 1, 0x65, 1)
         fun send(whole: Boolean) = slow.send(picture, 0, picture.size, 0, whole)
         send(false)

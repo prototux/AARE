@@ -150,7 +150,7 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
 
         private fun link(its: CarWifiNetwork, here: NetworkInterface, to: Receiver, listener: CarLinkListener) = CarPlayLink(its, to, SessionSettings(
             phone = PhoneDescription(options.phoneName, options.bluetoothAddress, wifiAddressFrom(here.inetAddresses.toList()) ?: NO_ADDRESS),
-            identity = store.identity(), known = store.car(device.address), expectedKey = start?.publicKey, features = emptyList(), habits = store.sessionHabits(device.address),
+            identity = store.identity(), known = store.car(device.address), expectedKey = start?.publicKey, habits = store.sessionHabits(device.address),
             accessory = AccessoryMemory(about(), ::time, { store.habits(it.key) }, { car, habits -> store.remember(car.key, habits) }, news)),
             bluetoothAddress = device.address, listener, remember = { store.remember(device.address, it) }, soundThroughCar = { rules?.invoke()?.soundThroughCar != false },
             knownAs = runCatching { device.name }.getOrNull().orEmpty(), onMicrophoneBreaks = { store.microphoneBreaks(device.address) })
@@ -158,7 +158,7 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
         private fun told(start: CarStart) {
             val (visit, here) = synchronized(open) { (visit ?: return) to on }
             val addresses = start.addresses.mapNotNull { Receiver.address(it, here) }
-            visit.told(start.port?.let { port -> Receiver(addresses, port).takeIf { addresses.isNotEmpty() } }, start.deviceId)
+            visit.told(start.port?.let { port -> Receiver(addresses, port, start.version).takeIf { addresses.isNotEmpty() } }, start.deviceId)
         }
 
         private inner class Accessory : AccessoryListener {

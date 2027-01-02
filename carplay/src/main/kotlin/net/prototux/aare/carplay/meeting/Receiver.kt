@@ -5,8 +5,18 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 
 /** Where on its network the car takes CarPlay connections. Not every one of the [addresses] has to answer. */
-class Receiver(val addresses: List<InetAddress>, val port: Int) {
-    override fun toString() = "${addresses.size} address(es), port $port"
+class Receiver(
+    val addresses: List<InetAddress>,
+    val port: Int,
+    /** Its version, null when it isn't told ahead. */
+    val version: String? = null,
+    /** It can be paired with, null when it doesn't say. */
+    private val canPair: Boolean? = null,
+) {
+    /** It's from before cars paired, and talks without encryption. */
+    val isOld: Boolean get() = canPair == false || canPair == null && version?.startsWith("210.") == true
+
+    override fun toString() = "${addresses.size} address(es), port $port, version ${version ?: "unknown"}${if (isOld) ", without pairing" else ""}"
 
     companion object {
         /** An address as cars write it. Never asks a name server; null when it isn't an address. [on] is the car's network, which those valid only there need. */
@@ -24,10 +34,11 @@ class Receiver(val addresses: List<InetAddress>, val port: Int) {
 }
 
 /** A receiver as it announces itself on its network. */
-class CarRecord(val receiver: Receiver, text: Map<String, String>) {
+class CarRecord(found: Receiver, text: Map<String, String>) {
     /** As a number, which is how the car gives it when it invites. */
     val deviceId: Long? = text["deviceid"]?.let(::deviceNumber)
     private val features: Long? = text["features"]?.let(::features)
+    val receiver = Receiver(found.addresses, found.port, text["srcvers"], canPair = features?.let { it shr 38 and 1 == 1L })
 
     /** Null when it doesn't say. */
     val isCar: Boolean? get() = features?.let { it shr 32 and 1 == 1L }

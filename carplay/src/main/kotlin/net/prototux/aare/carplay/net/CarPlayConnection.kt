@@ -14,6 +14,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 import net.prototux.aare.carplay.input.InputDevice
+import net.prototux.aare.carplay.meeting.Receiver
 import net.prototux.aare.carplay.pairing.PairedCar
 import net.prototux.aare.carplay.pairing.PhoneIdentity
 import net.prototux.aare.carplay.session.AccessoryMemory
@@ -27,6 +28,7 @@ import net.prototux.aare.carplay.session.SessionHabits
 import net.prototux.aare.carplay.session.SessionListener
 import net.prototux.aare.carplay.session.SessionOpener
 import net.prototux.aare.carplay.session.SoundStream
+import net.prototux.aare.carplay.session.featuresFor
 import net.prototux.aare.carplay.sound.MicPackets
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
@@ -37,7 +39,6 @@ class SessionSettings(
     val identity: PhoneIdentity,
     val known: PairedCar?,
     val expectedKey: ByteArray?,
-    val features: List<String>,
     val habits: SessionHabits,
     /** For the accessory link inside the session. */
     val accessory: AccessoryMemory? = null,
@@ -52,11 +53,10 @@ internal interface ConnectionListener : SessionListener {
     fun onMicrophone(pcm: ByteArray)
 }
 
-/** A [CarPlaySession] over real connections to the car at the first of [addresses] that answers, with the threads they need. */
+/** A [CarPlaySession] over real connections to the car at the first of the [receiver]'s addresses that answers, with the threads they need. */
 internal class CarPlayConnection(
     private val network: CarNetwork,
-    private val addresses: List<InetAddress>,
-    private val port: Int,
+    private val receiver: Receiver,
     private val settings: SessionSettings,
     private val listener: ConnectionListener,
 ) {
@@ -81,8 +81,8 @@ internal class CarPlayConnection(
             thread(name = "car-clock", isDaemon = true) { answerClock(clock) }
             lock.withLock {
                 if (ended) return@thread
-                session = CarPlaySession(settings.phone, settings.identity, settings.known, settings.expectedKey, settings.features, clock.localPort, settings.habits, settings.accessory,
-                    Opener(), Listener(), writeControl = { write(control, it) }, writeEvents = { b -> events?.let { write(it, b) } })
+                session = CarPlaySession(settings.phone, settings.identity, settings.known, settings.expectedKey, featuresFor(receiver.version), clock.localPort, settings.habits, settings.accessory,
+                    Opener(), Listener(), writeControl = { write(control, it) }, writeEvents = { b -> events?.let { write(it, b) } }, isOld = receiver.isOld)
                 session.open(now())
                 settings.accessory?.news?.listen { tell { tellNews(it) } }?.let(open::add)
             }
@@ -95,7 +95,7 @@ internal class CarPlayConnection(
 
     private fun reach(): Socket {
         var why: IOException? = null
-        for (one in addresses) try { return network.connect(one, port, CONNECT_MS).also { address = one } } catch (e: IOException) { why = e }
+        for (one in receiver.addresses) try { return network.connect(one, receiver.port, CONNECT_MS).also { address = one } } catch (e: IOException) { why = e }
         throw why ?: IOException("it gave no address")
     }
 

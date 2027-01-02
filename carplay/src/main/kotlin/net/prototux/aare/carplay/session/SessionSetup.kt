@@ -25,9 +25,9 @@ internal object SessionSetup {
     /**
      * [clockPort] is where the phone answers questions about its clock ([PhoneClock]). [features] are
      * those the phone has: some cars refuse the screen without the right ones, one leaves when there
-     * are any.
+     * are any. Without [paired] the car is told that nothing is encrypted.
      */
-    fun session(phone: PhoneDescription, clockPort: Int, features: List<String>): Map<String, Any> = mapOf(
+    fun session(phone: PhoneDescription, clockPort: Int, features: List<String>, paired: Boolean = true): Map<String, Any> = mapOf(
         "deviceID" to phone.bluetoothAddress,
         "macAddress" to phone.wifiAddress,
         "name" to phone.name,
@@ -44,7 +44,9 @@ internal object SessionSetup {
         "statsCollectionEnabled" to false,
         "updateSessionRequest" to false,
         "isScreenMirroringSession" to false,
-    )
+    ) + if (paired) emptyMap() else mapOf("et" to NO_ENCRYPTION)
+
+    private const val NO_ENCRYPTION = 1
 
     private fun newId() = UUID.randomUUID().toString().uppercase()
 
