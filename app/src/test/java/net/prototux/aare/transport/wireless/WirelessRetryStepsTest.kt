@@ -2,6 +2,8 @@ package net.prototux.aare.transport.wireless
 
 import java.io.IOException
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import net.prototux.aare.aap.wireless.WppCertificateRefusedException
+import net.prototux.aare.link.UntrustedCar
 import net.prototux.aare.transport.wireless.WirelessRetry.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -175,6 +177,13 @@ class WirelessRetryStepsTest {
         assertEquals(allRetries, series(noWifi, wifiDialog = false))
         assertEquals(gaveUp, series(noWifi, wifiDialog = true))
         assertEquals("waiting doesn't turn the phone's Wi-Fi on", gaveUp, series(WirelessBootstrapException("Wi-Fi is off"), wifiDialog = false))
+    }
+
+    /** Each retry is a chance for the driver to have tapped Trust meanwhile. */
+    @Test fun aSetupCertificateNotTrustedYetIsTriedAgainWhileTheCarIsConnected() {
+        val untrusted = WppCertificateRefusedException(UntrustedCar("wpp:00:11:22:33:44:55", "ab", changed = false), IOException("handshake"))
+        assertEquals(allRetries, series(untrusted))
+        assertEquals("the car is gone", gaveUp, series(untrusted, carConnected = false))
     }
 
     /** Both kinds of wait come out of one count: a car that fails in both ways isn't tried twice as often. */

@@ -41,6 +41,7 @@ import net.prototux.aare.mirror.PhoneMirror
 import net.prototux.aare.settings.LinkPrefs
 import net.prototux.aare.transport.UsbAccessoryTransport
 import net.prototux.aare.transport.wireless.ShellWifi
+import net.prototux.aare.transport.wireless.WirelessConnector
 
 /**
  * Keeps the car connection alive, in the foreground. Each way to connect is a part of its own
@@ -290,12 +291,16 @@ class ProjectionService : Service() {
 
         /**
          * Trusts a refused head unit certificate, from the notification's Trust action or the app's
-         * Trust button; the next connection to that head unit goes through.
+         * Trust button; the next connection to that head unit goes through. One refused while the
+         * connection was being set up: that next connection is made at once, if the car is still there.
          */
         fun trust(context: Context, peerKey: String, sha256: String) {
             PinnedHeadUnits(context).add(peerKey, sha256)
             context.getSystemService(NotificationManager::class.java).cancel(TrustReceiver.NOTIFICATION_ID)
             _state.update { s -> s.copy(pendingTrust = null, lastError = s.lastError.takeIf { s.pendingTrust == null }) }
+            if (peerKey.startsWith(WirelessConnector.WPP_PIN_PREFIX) && !_state.value.connected) {
+                runCatching { probeWireless(context) }.onFailure { DiagLog.add("wireless: can't connect after the Trust tap: ${it.message}") }
+            }
         }
 
         /**

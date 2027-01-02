@@ -75,14 +75,16 @@ internal class AapOverWireless(
     }
 
     /**
-     * What "Faster wireless reconnect" (opt-in) needs; null when it is off, and for the cars it can't
-     * work with: the adapter handshake has its own fixed messages, and a car that names its Wi-Fi anew
-     * each time has no network to come back to. A head unit certificate that isn't trusted yet gets
-     * the usual Trust prompt; the connection carries on over Bluetooth meanwhile.
+     * What the Wi-Fi setup over the car's network needs: for "Faster wireless reconnect" (opt-in), and
+     * without it only for a car that offers no other way. Null for the cars it can't work with: the
+     * adapter handshake has its own fixed messages, and a car that names its Wi-Fi anew each time has
+     * no network to come back to. A head unit certificate that isn't trusted yet gets the usual Trust
+     * prompt; the connection carries on over Bluetooth meanwhile.
      */
     private fun wppTcp(handshake: WirelessHandshake, changingWifi: Boolean): WirelessConnector.WppTcp? {
-        if (!settings.link.wppOverTcp || handshake == WirelessHandshake.ADAPTER || changingWifi) return null
+        if (handshake == WirelessHandshake.ADAPTER || changingWifi) return null
         return WirelessConnector.WppTcp(identity = { certs.pick(settings.link.certificateIndex).identity }, pins = PinnedHeadUnits(context),
+            always = settings.link.wppOverTcp,
             onUntrusted = { refusal -> main.post { if (!destroyed) untrusted(refusal) } })
     }
 

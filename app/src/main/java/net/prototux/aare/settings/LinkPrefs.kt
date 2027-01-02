@@ -48,7 +48,8 @@ class LinkPrefs internal constructor(private val prefs: SharedPreferences) {
 
     /**
      * Reconnect to cars that offer it with WPP over TCP: the Wi-Fi setup over the car's network
-     * instead of Bluetooth (WirelessConnector). Off: Bluetooth every time, nothing stored.
+     * instead of Bluetooth (WirelessConnector). Off: Bluetooth first every time, nothing stored; only
+     * a car that offers no other way is still set up over its network.
      */
     var wppOverTcp: Boolean by prefs.boolean("wpp_over_tcp", false)
 

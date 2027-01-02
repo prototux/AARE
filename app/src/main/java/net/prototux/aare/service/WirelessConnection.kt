@@ -13,6 +13,7 @@ import net.prototux.aare.DiagAapLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import net.prototux.aare.aap.wireless.WppCertificateRefusedException
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.car.CarProtocols
 import net.prototux.aare.car.QuirkChoice
@@ -126,7 +127,7 @@ internal class WirelessConnection(
                         }
                         is WirelessRetry.Step.GiveUp -> {
                             // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
-                            val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
+                            val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else trustNeeded(e) ?: e.message
                             state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why) }
                             // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
                             return@launch
@@ -136,6 +137,10 @@ internal class WirelessConnection(
             }
         }.releasing(lock)
     }
+
+    /** What the driver has to do when [e] is the car's setup certificate not being trusted (yet); null for any other failure. */
+    private fun trustNeeded(e: Throwable): String? = generateSequence(e) { it.cause }.filterIsInstance<WppCertificateRefusedException>().firstOrNull()
+        ?.let { context.getString(if (it.refusal.changed) R.string.notif_cert_changed_message else R.string.notif_cert_untrusted_message) }
 
     /**
      * The car was already connected over Bluetooth when AARE opened, so the ACL-connect broadcast

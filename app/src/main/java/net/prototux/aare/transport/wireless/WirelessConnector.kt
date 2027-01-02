@@ -31,6 +31,7 @@ import net.prototux.aare.aap.wireless.WppCertificateRefusedException
 import net.prototux.aare.aap.wireless.WirelessBootstrap
 import net.prototux.aare.aap.wireless.WppEndpoint
 import net.prototux.aare.aap.wireless.WppSetup
+import net.prototux.aare.aap.wireless.WppStatus
 import net.prototux.aare.aap.wireless.WppTls
 import net.prototux.aare.aap.wireless.WppVersion
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
@@ -109,7 +110,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         val preApproveWifi: ((WifiCredentials) -> AutoCloseable?)? = null,
         /** Wait for the head unit's network to show up in a scan before requesting it (vehicles.json `changingWifi`). */
         val awaitWifiScan: Boolean = false,
-        /** What WPP over TCP needs; null (the setting off) runs WPP over RFCOMM only, storing nothing. */
+        /** What WPP over TCP needs; null runs WPP over RFCOMM only. */
         val wppTcp: WppTcp? = null,
     )
 
@@ -117,15 +118,18 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
      * WPP over TCP's TLS: [identity] is the phone certificate of the AAP session (also used for the
      * same), [pins] the trusted head unit certificates (see [WppTls]). [onUntrusted] gets a head unit
      * certificate the phone refused, for the user to trust (from the attempt's thread); the attempt
-     * carries on over Bluetooth meanwhile.
+     * carries on over Bluetooth meanwhile. [always]: the driver's setting, which keeps where a head
+     * unit serves it and starts there the next time. Without it nothing is stored or counted, and
+     * only a head unit that offers no other way gets it ([WirelessBootstrap.Options.loneSetupInfoWaitMs]).
      */
-    class WppTcp(val identity: () -> PhoneIdentity, val pins: PinStore, val onUntrusted: (UntrustedCar) -> Unit = {})
+    class WppTcp(val identity: () -> PhoneIdentity, val pins: PinStore, val always: Boolean = true, val onUntrusted: (UntrustedCar) -> Unit = {})
 
     private val context = context.applicationContext
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
     private val tcpConfigs = WppTcpConfigs(this.context)
     /** WPP over TCP runs from Android 11 on only. */
-    private val wppOverTcp = options.wppTcp != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    private val canRunTcp = options.wppTcp != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    private val wppOverTcp = canRunTcp && options.wppTcp?.always == true
 
     /**
      * Bonded devices that publish the Android Auto wireless service. Devices whose services are
@@ -236,6 +240,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         @Volatile private var transport: Transport? = null
         /** WPP over TCP failed in this attempt: a WifiSetupInfo on the Bluetooth link that follows is declined. */
         @Volatile private var tcpFailed = false
+        /** Why WPP over TCP failed with a head unit that offered nothing else ([WppTcp.always] off). */
+        private var onlyWayFailed: Exception? = null
         /**
          * The head unit started its setup over while the TCP connect ran: on which exchange, and how
          * it ended. Only counts while that exchange is the current one ([bootstrap]): one over TCP
@@ -271,7 +277,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                             net.release()
                             val setup = outcome.setup
                             val config = WppTcpConfig(setup.endpoint, setup.credentials, setup.version)
-                            tcpConfigs.put(device.address, config)
+                            if (wppOverTcp) tcpConfigs.put(device.address, config)
                             overTcp(config, setup.setupToken)?.let { return it }
                             log.w("wireless: WPP over TCP failed after the head unit asked for it; Bluetooth again")
                         }
@@ -285,8 +291,10 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 // checkNotAborted() and the field write), and every such path ends here.
                 releaseAll()
                 if (wasAborted && e !is WirelessException) throw WirelessException("cancelled", e)
-                if (quickTry && !wasAborted) throw WirelessException(e.message ?: "wireless quick first try failed", e, quickTry = true)
-                throw e
+                // The second Bluetooth link got nowhere either: the TCP failure before it is the one to tell and to go by.
+                val why = onlyWayFailed?.takeIf { !wasAborted && noSetupOverBluetooth(e) } ?: e
+                if (quickTry && !wasAborted) throw WirelessException(why.message ?: "wireless quick first try failed", why, quickTry = true)
+                throw why
             }
         }
 
@@ -336,18 +344,21 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
          * WPP over TCP: join the stored network, TLS to the head unit's WPP
          * server, the WPP exchange there, then AAP on the same network. Returns null when it failed:
          * the failure counts against TCP with this head unit (see [WppTcpConfigs]), except a
-         * certificate the user has not trusted yet, and the caller goes on over RFCOMM.
+         * certificate the user has not trusted yet and without [WppTcp.always], and the caller goes
+         * on over RFCOMM.
          */
         private fun overTcp(config: WppTcpConfig, setupToken: ByteArray?): Transport? {
             val tls = options.wppTcp ?: return null
             log.i("wireless: WPP over TCP with this head unit: $config")
-            val net = newNetwork(options.tcpJoinTimeoutMs)
+            // Bluetooth isn't the way back for a head unit that offers only this: time enough to approve its network.
+            val net = newNetwork(if (wppOverTcp) options.tcpJoinTimeoutMs else options.joinTimeoutMs)
             val joined = when (val result = net.join(config.credentials)) {
                 is JoinResult.Joined -> result
                 is JoinResult.Failed -> {
                     checkNotAborted()
                     // Often just the car's access point coming up slowly: one more strike, not the end of TCP.
-                    countTcpFailure(config, "could not join its network: ${result.message}")
+                    countTcpFailure(config, WirelessBootstrapException("could not join its network: ${result.message}", result.status,
+                        joinFailed = result.status == WppStatus.WIFI_NETWORK_UNAVAILABLE))
                     net.release()
                     network = null
                     return null
@@ -377,10 +388,11 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 if (e is WppCertificateRefusedException) {
                     // Waiting for the user, not a failure of TCP: the configuration stays, the next connection tries again.
                     tcpFailed = true
+                    if (!wppOverTcp) onlyWayFailed = e
                     log.w("wireless: WPP over TCP: ${e.message}; trust it from the notification, trying Bluetooth")
                     tls.onUntrusted(e.refusal)
                 } else {
-                    countTcpFailure(config, e.message)
+                    countTcpFailure(config, e)
                 }
                 bootstrap?.close()
                 transport?.let { runCatching { it.close() } }
@@ -392,10 +404,15 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         }
 
         /** Counts a failed TCP attempt against [config]'s head unit (see [WppTcpConfigs.failed]) and says what happens next. */
-        private fun countTcpFailure(config: WppTcpConfig, why: String?) {
+        private fun countTcpFailure(config: WppTcpConfig, why: Exception) {
             tcpFailed = true
+            if (!wppOverTcp) {
+                onlyWayFailed = why
+                log.w("wireless: WPP over TCP failed: ${why.message}; trying Bluetooth")
+                return
+            }
             val off = tcpConfigs.failed(device.address, config.version)
-            log.w("wireless: WPP over TCP failed: $why; " + (if (off) "no more TCP with this head unit at WPP ${config.version}" else "TCP again next time") +
+            log.w("wireless: WPP over TCP failed: ${why.message}; " + (if (off) "no more TCP with this head unit at WPP ${config.version}" else "TCP again next time") +
                 ", trying Bluetooth")
         }
 
@@ -463,7 +480,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                         log.i("wireless: WPP over TCP just failed with this head unit: staying on Bluetooth for this connection")
                         return false
                     }
-                    if (!tcpConfigs.allowed(device.address, setup.version)) {
+                    if (wppOverTcp && !tcpConfigs.allowed(device.address, setup.version)) {
                         log.i("wireless: WPP over TCP failed with this head unit at WPP ${setup.version}: staying on Bluetooth")
                         return false
                     }
@@ -474,7 +491,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 override fun onRejected(reason: Int) {
                     log.w("wireless: the head unit refused us over TCP (reason $reason)")
                     // It does not know this phone or its token: no more TCP at this version, not one more strike.
-                    stored?.let { tcpConfigs.refused(device.address, it.version) }
+                    if (wppOverTcp) stored?.let { tcpConfigs.refused(device.address, it.version) }
                 }
             }, log, bootstrapOptions(link))
             bootstrap = b
@@ -590,7 +607,8 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         private fun bootstrapOptions(link: WirelessBootstrap.TcpLink?): WirelessBootstrap.Options {
             val name = runCatching { device.name }.getOrNull()
             val adapter = WirelessBootstrap.isDongle(name)
-            var result = options.bootstrap.copy(wppOverTcp = wppOverTcp, adapter = adapter, tcp = link)
+            var result = options.bootstrap.copy(wppOverTcp = wppOverTcp, adapter = adapter, tcp = link,
+                loneSetupInfoWaitMs = if (canRunTcp && !wppOverTcp) WirelessBootstrap.LONE_SETUP_INFO_WAIT_MS else 0)
             if (adapter && link == null && dongleQuickTryUsed.compareAndSet(false, true)) {
                 log.i("wireless: \"$name\" is a wireless adapter: ${WirelessBootstrap.DONGLE_FIRST_MESSAGE_TIMEOUT_MS} ms for its first message")
                 result = result.copy(firstMessageTimeoutMs = WirelessBootstrap.DONGLE_FIRST_MESSAGE_TIMEOUT_MS)
@@ -657,6 +675,11 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         fun connectedOrUnknown(device: BluetoothDevice): Boolean? = runCatching {
             BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
         }.getOrNull()
+
+        /** Whether [e] is a head unit that took no Bluetooth link, or ended it before it said where to connect. */
+        private fun noSetupOverBluetooth(e: Throwable): Boolean = generateSequence(e) { it.cause }.any {
+            it is WirelessBootstrapException && it.whileNegotiating || it is WirelessException && it.serviceUnreachable
+        }
 
         internal fun hasAaUuid(uuids: Array<out ParcelUuid>?): Boolean =
             uuids.orEmpty().any { it.uuid == AA_UUID || it.uuid == AA_UUID_REVERSED }
