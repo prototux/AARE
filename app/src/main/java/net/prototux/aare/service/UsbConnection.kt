@@ -174,12 +174,14 @@ internal class UsbConnection(
      */
     fun onSessionEnded(session: CarSession, untrusted: Boolean, linkLost: Boolean, reconnectingWirelessly: Boolean) {
         val now = SystemClock.elapsedRealtime()
+        val usbLost = linkLost && current.info?.kind == LinkKind.USB
+        if (usbLost) cable.linkLost()
         // The budget counts drops in a row, not per plug-in: a head unit that drops each link at once is not retried forever.
         // Nor does a long wait for a silent head unit count as a session that worked.
         if (session.reachedServiceDiscovery && now - current.startedAt > RETRY_RESET_MS) retries = 0
         val acc = accessory
         if (acc != null && !untrusted && (!reconnectingWirelessly || canOpen(acc)) && retries++ < RETRIES) {
-            val leftover = UsbComeback.mayBeLeftover(linkLost && current.info?.kind == LinkKind.USB, session.reachedHeadUnit, announcedAt?.let { now - it })
+            val leftover = UsbComeback.mayBeLeftover(usbLost, session.reachedHeadUnit, announcedAt?.let { now - it })
             awaitHeadUnit(Wait(UsbReattach.id(acc), UsbComeback(now, leftover)))
         } else {
             accessory = null
