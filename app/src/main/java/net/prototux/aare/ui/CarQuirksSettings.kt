@@ -172,6 +172,9 @@ private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSetting
     QuirkRow(stringResource(R.string.quirks_changing_wifi_title), stringResource(R.string.quirks_changing_wifi_subtitle), q.changingWifi, on, off) { choice ->
         set { it.copy(changingWifi = choice) }
     }
+    QuirkRow(stringResource(R.string.quirks_wireless_pings_title), stringResource(R.string.quirks_wireless_pings_subtitle), q.wirelessPings, on, off) { choice ->
+        set { it.copy(wirelessPings = choice) }
+    }
     QuirkRow(stringResource(R.string.quirks_force_electric_title), stringResource(R.string.quirks_force_electric_subtitle), q.forceElectric, on, off) { choice ->
         set { it.copy(forceElectric = choice) }
     }

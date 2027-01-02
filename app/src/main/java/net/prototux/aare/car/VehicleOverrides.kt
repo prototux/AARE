@@ -84,6 +84,8 @@ data class VehicleOverride(
     val videoHeadersOnce: Boolean? = null,
     /** Touches are pixels of the visible area inside the margins: used as sent, whatever touch panel the car declares (AARE's default: counted in that panel). */
     val touchOnVisibleArea: Boolean? = null,
+    /** Ping the car over Bluetooth while connected wirelessly (AARE's default: yes, but for cars that speak the first wireless version). */
+    val wirelessPings: Boolean? = null,
     /** Send no more video frames a second than the configuration in use says (AARE's default: yes). */
     val limitFrameRate: Boolean? = null,
     /**
@@ -129,6 +131,7 @@ data class VehicleOverride(
         askAgainWhenRefused = askAgainWhenRefused ?: base.askAgainWhenRefused,
         wireless = wireless ?: base.wireless,
         changingWifi = changingWifi ?: base.changingWifi,
+        wirelessPings = wirelessPings ?: base.wirelessPings,
         exitToCar = exitToCar ?: base.exitToCar,
         exitLabel = exitLabel ?: base.exitLabel,
         builtInFixes = builtInFixes ?: base.builtInFixes,
@@ -157,7 +160,7 @@ data class VehicleOverride(
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
         "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "musicRestSeconds" to musicRestSeconds, "mediaOnGainTransient" to mediaOnGainTransient,
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless,
-        "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
+        "changingWifi" to changingWifi, "wirelessPings" to wirelessPings, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "limitFrameRate" to limitFrameRate, "startVideoOnFocus" to startVideoOnFocus,
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
         "askAfterCallDelayMs" to askAfterCallDelayMs,
@@ -303,6 +306,7 @@ data class QuirkSettings(
     val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
     val keepAwakeSound: QuirkChoice = QuirkChoice.AUTOMATIC,
     val touchOnVisibleArea: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val wirelessPings: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]); [askProjectionSeconds] is stored apart, as a number. */
     fun byName(): Map<String, QuirkChoice> = mapOf(
@@ -312,7 +316,7 @@ data class QuirkSettings(
         "ask_again_when_refused" to askAgainWhenRefused, "wireless" to wireless, "changing_wifi" to changingWifi,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
         "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
-        "keep_awake_sound" to keepAwakeSound, "touch_on_visible_area" to touchOnVisibleArea,
+        "keep_awake_sound" to keepAwakeSound, "touch_on_visible_area" to touchOnVisibleArea, "wireless_pings" to wirelessPings,
     )
 
     companion object {
@@ -334,6 +338,7 @@ data class QuirkSettings(
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
             videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
             keepAwakeSound = choice("keep_awake_sound"), touchOnVisibleArea = choice("touch_on_visible_area"),
+            wirelessPings = choice("wireless_pings"),
         )
     }
 }
@@ -429,6 +434,7 @@ object VehicleOverrides {
             startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             keepAwakeSound = forced(quirks.keepAwakeSound, base.keepAwakeSound),
             touchOnVisibleArea = forced(quirks.touchOnVisibleArea, base.touchOnVisibleArea),
+            wirelessPings = forced(quirks.wirelessPings, base.wirelessPings),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
     }
@@ -532,7 +538,7 @@ object VehicleOverrides {
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
                 askAfterCallDelayMs = int(a, "askAfterCallDelayMs"),
                 keepAwakeSound = bool(a, "keepAwakeSound"),
-                touchOnVisibleArea = bool(a, "touchOnVisibleArea"),
+                touchOnVisibleArea = bool(a, "touchOnVisibleArea"), wirelessPings = bool(a, "wirelessPings"),
             ),
             optIn = r.optBoolean("optIn", false),
         )

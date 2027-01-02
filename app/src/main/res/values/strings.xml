@@ -191,6 +191,8 @@
     <string name="quirks_wireless_block">Block</string>
     <string name="quirks_changing_wifi_title">New Wi-Fi name each time</string>
     <string name="quirks_changing_wifi_subtitle">For aftermarket screens whose Wi-Fi is called something new on every connection (carplay_wifi_…). On: wait until the phone sees that network before asking Android to join it, and keep retrying for about three minutes while the screen stays connected over Bluetooth. Off: as for any car.</string>
+    <string name="quirks_wireless_pings_title">Pings over Bluetooth</string>
+    <string name="quirks_wireless_pings_subtitle">While connected wirelessly, AARE tells the car every second that the phone is still there. Some cars hang up without it, a few older ones with it. Automatic: on, but off for cars that use the very first version of wireless. Applies from the next connection.</string>
     <!-- ble knob: a Bluetooth LE knob for head units without one (knob.BleKnob, docs/ble-knob.md) -->
     <string name="ble_knob_title">Bluetooth knob</string>
     <string name="ble_knob_hint">A knob of your own, for a car screen without one: an ESP32 or similar running the AARE knob protocol (docs/ble-knob.md). Its turns and buttons work like a car\'s knob. AARE connects to it while it projects. On Android 11 and earlier, finding it needs location turned on.</string>
@@ -1641,6 +1643,8 @@
     <string name="fix_intro">What happens in the car?</string>
     <string name="fix_video_at_once">Start the video at once</string>
     <string name="fix_video_at_once_hint">Try it when the picture comes only after ten seconds or more, or not at all. AARE then doesn\'t wait for the car to hand over its screen.</string>
+    <string name="fix_no_wireless_pings">No pings over Bluetooth</string>
+    <string name="fix_no_wireless_pings_hint">Try it when the car connects wirelessly, but hangs up after about ten seconds each time. AARE then stops telling the car every second that the phone is still there.</string>
     <string name="fix_which_car">Which car?</string>
     <string name="fix_try">Try</string>
     <!-- %1$s: the car\'s name -->

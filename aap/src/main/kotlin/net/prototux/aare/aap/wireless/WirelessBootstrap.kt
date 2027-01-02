@@ -234,6 +234,11 @@ class WirelessBootstrap(
          */
         val pingIntervalMs: Long = 1_000,
         /**
+         * Whether the phone pings the head unit at all; null goes by the head unit's version
+         * ([takesPings]). Its own pings are answered either way.
+         */
+        val phonePings: Boolean? = null,
+        /**
          * The order of our answers. [WirelessHandshake.ADAPTER] leaves out [deviceSerial],
          * [instanceId] and every phone ping, whatever [keepaliveIntervalMs] and [pingIntervalMs] say.
          */
@@ -687,6 +692,10 @@ class WirelessBootstrap(
      */
     private fun startLinkPinger() {
         if (options.pingIntervalMs <= 0 || linkPinging || adapterOrder) return
+        if (!pinged()) {
+            log.i("wireless: not pinging the head unit (" + (if (options.phonePings == null) "its version" else "set for this car") + ")")
+            return
+        }
         linkPinging = true
         log.i("wireless: pinging the head unit every ${options.pingIntervalMs} ms")
         thread(name = "wpp-ping", isDaemon = true) {
@@ -697,6 +706,8 @@ class WirelessBootstrap(
             }
         }
     }
+
+    private fun pinged(): Boolean = !adapterOrder && (options.phonePings ?: takesPings(headUnitVersion))
 
     /**
      * The credentials as the head unit sent them, when [parseCredentials] took quotes off them: the
@@ -800,7 +811,7 @@ class WirelessBootstrap(
         private val stopped = CountDownLatch(1)
 
         fun start() {
-            if (options.keepaliveIntervalMs <= 0 || linkPinging || adapterOrder) return
+            if (options.keepaliveIntervalMs <= 0 || linkPinging || !pinged()) return
             thread(name = "wpp-keepalive", isDaemon = true) {
                 while (!stopped.await(options.keepaliveIntervalMs, TimeUnit.MILLISECONDS) && !linkEnded && !closed.get()) {
                     val ping = WifiPingRequest.newBuilder().setTimestamp(System.currentTimeMillis()).build()
@@ -1004,6 +1015,14 @@ class WirelessBootstrap(
             major > 4 || minor >= 2 -> true
             else -> WPP_TCP_4_1_MAKES.any { make.contains(it, ignoreCase = true) }
         }
+
+        /**
+         * Whether a head unit of this WPP version (major to minor, null when it sent none) is pinged, unless
+         * [Options.phonePings] says: all but the very first version. A head unit of that one closes the link right
+         * after the setup and ends every session some 10 s later with the pings on (#293, #463).
+         */
+        internal fun takesPings(version: Pair<Int, Int>?): Boolean = version != 1 to 0
+
         /** How long a last message gets to leave before the link is dropped. */
         private const val FAIL_LINGER_MS = 300L
 

@@ -15,6 +15,7 @@ internal object SettingsIndex {
         R.string.quirks_changing_wifi_title, R.string.quirks_force_electric_title, R.string.quirks_exit_to_car_title,
         R.string.quirks_mic_setup_title, R.string.quirks_video_headers_once_title, R.string.quirks_start_video_on_focus_title,
         R.string.quirks_keep_awake_sound_title, R.string.quirks_ask_projection_title, R.string.quirks_touch_as_sent_title,
+        R.string.quirks_wireless_pings_title,
     )
 
     val titles: Map<Page, List<Int>> = mapOf(

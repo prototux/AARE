@@ -51,6 +51,11 @@ internal enum class CarFix(
     val setting: Int = title,
 ) : Step {
     CHANGING_WIFI(R.string.quirks_changing_wifi_title, R.string.quirks_changing_wifi_subtitle, { it.changingWifi }, { q, c -> q.copy(changingWifi = c) }),
+    /** The other way round: most cars are pinged, so the fix is to leave that out. */
+    NO_WIRELESS_PINGS(R.string.fix_no_wireless_pings, R.string.fix_no_wireless_pings_hint,
+        { if (it.wirelessPings == QuirkChoice.OFF) QuirkChoice.ON else QuirkChoice.AUTOMATIC },
+        { q, c -> q.copy(wirelessPings = if (c == QuirkChoice.ON) QuirkChoice.OFF else c) },
+        setting = R.string.quirks_wireless_pings_title),
     VIDEO_HEADERS_ONCE(R.string.quirks_video_headers_once_title, R.string.quirks_video_headers_once_subtitle,
         { it.videoHeadersOnce }, { q, c -> q.copy(videoHeadersOnce = c) }),
     /** A time to keep asking; the shortest one to begin with. */

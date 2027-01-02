@@ -18,6 +18,7 @@ import net.prototux.aare.aap.wireless.WppCertificateRefusedException
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.car.CarProtocols
 import net.prototux.aare.car.QuirkChoice
+import net.prototux.aare.car.VehicleOverride
 import net.prototux.aare.car.VehicleOverrides
 import net.prototux.aare.transport.wireless.WirelessConnector
 import net.prototux.aare.transport.wireless.WirelessException
@@ -209,16 +210,14 @@ internal class WirelessConnection(
     fun close() = CarProtocol.entries.forEach { protocols(it).close() }
 }
 
-/**
- * Whether the car at [address] is an aftermarket screen that names its Wi-Fi anew each time
- * (vehicles.json `changingWifi`, or its "Car quirks" page): known before the session from who
- * it said it was last time.
- */
-internal fun changingWifi(context: Context, address: String): Boolean {
+/** vehicles.json and the "Car quirks" page for the car at [address], before its session: from who it said it was last time. */
+internal fun rulesBeforeSession(context: Context, address: String): VehicleOverride? {
     val known = KnownHeadUnits(context)
     return VehicleOverrides.effective(known.get(address)?.let { VehicleOverrides.forHeadUnit(context, it) }, known.quirks(address))
-        ?.changingWifi == true
 }
+
+/** Whether the car at [address] is an aftermarket screen that names its Wi-Fi anew each time (vehicles.json `changingWifi`). */
+internal fun changingWifi(context: Context, address: String): Boolean = rulesBeforeSession(context, address)?.changingWifi == true
 
 /** Wireless attempts after a car that wasn't ready yet, each after its wait ([WirelessRetry.WAITS_MS]). */
 internal const val WIRELESS_RETRIES = 3

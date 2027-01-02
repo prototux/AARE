@@ -686,6 +686,43 @@ class WirelessBootstrapTest {
         assertNull("the phone sent something unprompted", next.poll(300, TimeUnit.MILLISECONDS))
     }
 
+    /** Every ping there is, the link's and the join's, to a head unit of WPP [major].[minor]. */
+    private fun pingsSent(major: Int, minor: Int, phonePings: Boolean? = null): Boolean {
+        val joining = CountDownLatch(1)
+        start(Phone { joining.countDown(); Thread.sleep(300); JoinResult.Joined() }, WirelessBootstrap.Options(
+            messageTimeoutMs = 3_000, keepaliveIntervalMs = 50, frameGapMs = 0, pingIntervalMs = 50, phonePings = phonePings,
+        ))
+        hu.send(WppMessageId.VERSION_REQUEST to WifiVersionRequest.newBuilder().setMajor(major).setMinor(minor).build(),
+            WppMessageId.START_REQUEST to startRequest())
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        assertTrue(joining.await(2, TimeUnit.SECONDS))
+        // one from the head unit is answered whatever the phone does by itself
+        hu.send(WppMessageId.PING_REQUEST, WifiPingRequest.newBuilder().setTimestamp(7).build())
+        val ids = mutableListOf<Int>()
+        while (ids.lastOrNull() != WppMessageId.CONNECTION_STATUS) ids += hu.read().id
+        assertTrue("its own ping wasn't answered", WppMessageId.PING_RESPONSE in ids)
+        return WppMessageId.PING_REQUEST in ids
+    }
+
+    @Test(timeout = 10_000)
+    fun aHeadUnitOfTheFirstVersionIsNotPinged() = assertFalse(pingsSent(1, 0))
+
+    @Test(timeout = 10_000)
+    fun theNextVersionIsPinged() = assertTrue(pingsSent(1, 1))
+
+    @Test(timeout = 10_000)
+    fun pingsCanBeForcedOnForTheFirstVersion() = assertTrue(pingsSent(1, 0, phonePings = true))
+
+    @Test(timeout = 10_000)
+    fun pingsCanBeTurnedOffForAnyVersion() = assertFalse(pingsSent(4, 2, phonePings = false))
+
+    @Test
+    fun onlyTheFirstVersionTakesNoPings() {
+        assertFalse(WirelessBootstrap.takesPings(1 to 0))
+        // no version request, or one without a version in it, says nothing: as for the others
+        for (version in listOf(null, 0 to 0, 1 to 1, 1 to 7, 4 to 0, 4 to 2, 6 to 0)) assertTrue("$version", WirelessBootstrap.takesPings(version))
+    }
+
     @Test(timeout = 10_000)
     fun repeatedVersionRequestKeepsOnePingStream() {
         start(Phone { JoinResult.Joined() }, WirelessBootstrap.Options(

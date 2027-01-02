@@ -52,7 +52,8 @@ internal class Problem(val title: Int, val text: Int, vararg val steps: Step)
 /** In the order people meet them: connecting, picture, sound, calls, the rest. */
 internal val PROBLEMS = listOf(
     Problem(R.string.fix_refused, R.string.fix_refused_text, OnPage(Page.ADVANCED, R.string.cert_section_title)),
-    Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CARS, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI),
+    Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CARS, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI,
+        CarFix.NO_WIRELESS_PINGS),
     Problem(R.string.fix_no_picture, R.string.fix_one_at_a_time,
         OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.VIDEO_HEADERS_ONCE, OnPage(Page.CARS, R.string.setup_toggle_force_h264_title)),
     Problem(R.string.fix_black_screen, R.string.fix_one_at_a_time,

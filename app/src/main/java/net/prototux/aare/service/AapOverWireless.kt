@@ -38,13 +38,14 @@ internal class AapOverWireless(
             log("wireless: ${denied.name.ifBlank { address }} doesn't do wireless Android Auto (vehicles.json), not connecting")
             return null
         }
-        val changingWifi = changingWifi(context, address)
+        val rules = rulesBeforeSession(context, address)
+        val changingWifi = rules?.changingWifi == true
         if (changingWifi) log("wireless: this car names its Wi-Fi anew each time: waiting for it in a scan, retrying longer while it is connected")
         val handshake = handshake(address)
         // One connector for the whole series of attempts: it keeps what it learnt from one
         // attempt for the next (which head units wait for the phone to ask them to start, an
         // adapter's one quick first try), and the handshake stays the same throughout.
-        val connector = connector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi)
+        val connector = connector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi, rules?.wirelessPings)
         return WirelessSeries(connector.missingPermissions(), changingWifi) {
             aap.start(connector.connect(device), LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
             button.watch(address, connector.setupLink)
@@ -59,11 +60,11 @@ internal class AapOverWireless(
      * The adapter handshake leaves both out. A car associated as a companion device can have its
      * Wi-Fi request approved without Android's dialog ([CarWifiApproval]).
      */
-    private fun connector(address: String, handshake: WirelessHandshake, phoneName: String?, changingWifi: Boolean) =
+    private fun connector(address: String, handshake: WirelessHandshake, phoneName: String?, changingWifi: Boolean, pings: Boolean?) =
         WirelessConnector(context, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.link.instanceId, instanceId = settings.link.instanceId, deviceName = phoneName,
             phoneBluetoothAddress = PhoneBluetoothAddress.find(context, settings)?.uppercase(Locale.ROOT),
-            phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
+            phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake, phonePings = pings),
             preApproveWifi = { credentials -> approval.approve(address, credentials) }, awaitWifiScan = changingWifi,
             wppTcp = wppTcp(handshake, changingWifi)))
 

@@ -343,6 +343,16 @@ class VehicleOverridesTest {
         assertEquals(true, VehicleOverrides.effective(null, QuirkSettings(startVideoOnFocus = QuirkChoice.ON))?.startVideoOnFocus)
     }
 
+    @Test fun wirelessPingsFromARuleOrTheSetting() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"wirelessPings":false}}]}""").single().override
+        assertEquals(false, rule.wirelessPings)
+        assertEquals(false, VehicleOverride().over(rule).wirelessPings)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings(wirelessPings = QuirkChoice.ON))?.wirelessPings)
+        assertEquals(false, VehicleOverrides.effective(null, QuirkSettings(wirelessPings = QuirkChoice.OFF))?.wirelessPings)
+        // Automatic with no rule: unset, so the version the car speaks decides.
+        assertEquals(null, VehicleOverrides.effective(null, QuirkSettings(wireless = QuirkChoice.ON))?.wirelessPings)
+    }
+
     /** Every car starts that way: a rule is only for one that can't. */
     @Test fun theVideoStartsOnFocusUnlessACarSaysOtherwise() {
         fun startsOnFocus(vehicle: VehicleOverride?) = SessionRules(vehicle, soundThroughCar = true).toAapRules().startVideoOnFocus
@@ -455,9 +465,9 @@ class VehicleOverridesTest {
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
-            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, touchOnVisibleArea = QuirkChoice.ON)
+            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, touchOnVisibleArea = QuirkChoice.ON, wirelessPings = QuirkChoice.OFF)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(17, stored.size)
+        assertEquals(18, stored.size)
         assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))
         assertEquals(QuirkSettings(), QuirkSettings.of({ QuirkChoice.of(null) }))
         // The time to ask for the projection is a number, stored apart.
