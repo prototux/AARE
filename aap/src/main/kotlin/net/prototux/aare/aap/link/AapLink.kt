@@ -77,6 +77,7 @@ class AapLink(
     override val stage: LinkStage get() = session.state.toLinkStage()
     override val answered: Boolean get() = session.headUnitVersion != null
     override val introduced: Boolean get() = session.discovery != null
+    override val onlyChecked: Boolean get() = session.onlyChecked
     override val roundTripMs: Long get() = session.lastRttMs
     override val soundFocus = AapSoundFocus(session)
     override val notices = AapNotices(session)
@@ -96,6 +97,8 @@ class AapLink(
     private inner class Callbacks : AapSession.Callbacks {
         override fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse) = discover(response)
 
+        override fun onSupportCheck(session: AapSession) = listener.onSupportCheck()
+        override fun onNote(session: AapSession, line: String) = listener.onNote(line)
         override fun onRunning(session: AapSession) = listener.onRunning()
         override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) = listener.onSoundFocus(notification.toCarFocus())
 

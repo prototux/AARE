@@ -129,7 +129,8 @@ class HeadUnitSimulator(
     /** False when encoding like a proto3 head unit: fields set to 0 are not written. */
     private val writeZeros = !omitZeroFields
     val huCert = SelfSignedCertificate.generate("AARE simulated head unit")
-    private val cryptor = Cryptor(huCert.certificate, huCert.keyPair.private, client = true)
+    @Volatile private var cryptor = newCryptor()
+    private fun newCryptor() = Cryptor(huCert.certificate, huCert.keyPair.private, client = true)
     @Volatile private var tlsUp = false
     private val reader = FrameReader(transport.input) { if (tlsUp) cryptor else null }
     private val writer = FrameWriter(transport.output) { if (tlsUp) cryptor else null }
@@ -205,6 +206,10 @@ class HeadUnitSimulator(
     @Volatile var authStatus = 0
     /** Sent in place of the service discovery response; empty plays a head unit that never answers the request. */
     @Volatile var brokenDiscovery: ByteArray? = null
+    /** Only checks whether the phone can project, this many times, before it lists its services (#274). */
+    @Volatile var supportChecks = 0
+    /** After the phone's answer to such a check, connects again on the same link. */
+    @Volatile var startsOverAfterCheck = false
     /** True plays a link that goes away in the middle of the TLS handshake (a cable pulled then). */
     @Volatile var hangUpInHandshake = false
     /** Input feedback (clicks, haptics) the phone asked for, in order. */
@@ -216,8 +221,7 @@ class HeadUnitSimulator(
     fun start() {
         Thread({
             try {
-                sendPlain(0, ControlMsg.VERSION_REQUEST, byteArrayOf(
-                    (protocolMajor shr 8).toByte(), protocolMajor.toByte(), (protocolMinor shr 8).toByte(), protocolMinor.toByte()))
+                sendVersionRequest()
                 while (true) handle(reader.read())
             } catch (e: Throwable) {
                 if (byeBye.count > 0L) error = e
@@ -228,6 +232,9 @@ class HeadUnitSimulator(
     }
 
     fun stop() = transport.close()
+
+    private fun sendVersionRequest() = sendPlain(0, ControlMsg.VERSION_REQUEST, byteArrayOf(
+        (protocolMajor shr 8).toByte(), protocolMajor.toByte(), (protocolMinor shr 8).toByte(), protocolMinor.toByte()))
 
     private fun handle(m: AapMessage) {
         if (m.id == ControlMsg.UNEXPECTED_MESSAGE && m.channel != 0) { unexpectedReplies.add(m.channel); return }
@@ -292,7 +299,8 @@ class HeadUnitSimulator(
             ControlMsg.SERVICE_DISCOVERY_REQUEST -> {
                 phoneRequest = ServiceDiscoveryRequest.parseFrom(m.bodyBytes())
                 val broken = brokenDiscovery
-                if (broken != null) { if (broken.isNotEmpty()) sendRaw(0, AapMessage.plaintext(ControlMsg.SERVICE_DISCOVERY_RESPONSE, broken)) }
+                if (supportChecks > 0) { supportChecks--; send(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, supportCheck()) }
+                else if (broken != null) { if (broken.isNotEmpty()) sendRaw(0, AapMessage.plaintext(ControlMsg.SERVICE_DISCOVERY_RESPONSE, broken)) }
                 else if (plaintextDiscovery) sendPlain(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse().toByteArray())
                 else send(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse())
                 discoveryRequest.countDown()
@@ -320,6 +328,11 @@ class HeadUnitSimulator(
                 byeByeReason = ByeByeRequest.parseFrom(m.bodyBytes()).reason
                 byeBye.countDown()
                 if (answerByeBye) send(0, ControlMsg.BYEBYE_RESPONSE, aap_protobuf.service.control.message.ByeByeResponseOuterClass.ByeByeResponse.getDefaultInstance())
+                if (startsOverAfterCheck && byeByeReason == ByeByeReason.PROBE_SUPPORTED) {
+                    tlsUp = false
+                    cryptor = newCryptor()
+                    sendVersionRequest()
+                }
             }
         }
     }
@@ -455,6 +468,10 @@ class HeadUnitSimulator(
             .addAllReceiveTimestampNs(receiveTimesNs).build())
 
     fun sayByeBye() = send(0, ControlMsg.BYEBYE_REQUEST, ByeByeRequest.newBuilder().setReason(ByeByeReason.USER_SELECTION).build())
+
+    /** Who the car is and that it only checks, without a service. */
+    private fun supportCheck(): ServiceDiscoveryResponse =
+        discoveryResponse().toBuilder().clearChannels().setProbeForSupport(true).build()
 
     fun discoveryResponse(): ServiceDiscoveryResponse {
         val res = when {

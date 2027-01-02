@@ -76,6 +76,8 @@ class CarSession(
     val headUnitName: String get() = shared.headUnitName
     /** The head unit has answered at all: this link reaches it. */
     val reachedHeadUnit: Boolean get() = link.answered
+    /** The car only checked whether this phone can project: its real connection is still to come ([CarLink.onlyChecked]). */
+    val onlyChecked: Boolean get() = link.onlyChecked
     val videoDescription: String get() = video.videoDescription
     /** The car shows AARE, rather than its own screen. */
     val pictureShown: Boolean get() = video.channel?.focused == true
@@ -93,7 +95,8 @@ class CarSession(
         runtime.start()
         input.start()
         sound.watchCaptureMeans()
-        listener.onStatus(this, context.getString(R.string.notif_status_connecting_to, linkName))
+        listener.onStatus(this, if (onlyChecked) context.getString(R.string.notif_status_waiting_for_car)
+            else context.getString(R.string.notif_status_connecting_to, linkName))
     }
 
     fun stop() = link.stop()
@@ -158,6 +161,11 @@ class CarSession(
      * address it announces (the same over USB and wireless), else the session's peer key.
      */
     private fun carKeyOf(car: CarIntroduction): String = announcedAddress(car) ?: peerKey.trim()
+
+    override fun onSupportCheck() {
+        DiagLog.add("the car only checks whether this phone can project, and was told that it can; it connects again when it wants to")
+        main.post { if (!shared.closed && onlyChecked) listener.onStatus(this, context.getString(R.string.notif_status_waiting_for_car)) }
+    }
 
     override fun onCar(car: CarIntroduction): CarParts {
         val id = car.identity

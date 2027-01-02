@@ -51,6 +51,7 @@ class SimTest {
         assertEquals(-1, s.micStatus)
         assertEquals(100L, s.pingMs)
         assertTrue(s.noAudioAck && s.noAudioFocus && s.noVideoFocus)
+        assertEquals(Sim(askFirst = true), Sim.parse(mapOf("ask-first" to "true")))
         for (bad in listOf("refuse-channel" to "x", "ignore-channel" to "256", "video-ack-delay" to "-1", "slow-restart" to "-1", "ping-ms" to "0",
             "mic-status" to "9999999999", "mic-status" to "true")) {
             assertThrows(bad.toString(), IllegalArgumentException::class.java) { Sim.parse(mapOf(bad)) }

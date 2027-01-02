@@ -61,4 +61,11 @@ class LinkKindTest {
         assertTrue(stillListed.givesWay(reachedHeadUnit = false))
         assertFalse(stillListed.givesWay(reachedHeadUnit = true))
     }
+
+    /** A plugged-in head unit that only checked the phone may start wirelessly instead (#274). */
+    @Test fun aLinkThatOnlyWaitsAfterASupportCheckGivesWay() {
+        val announced = SessionInfo(LinkKind.USB, "usb:x", startedAt = 10, certificateName = "c")
+        assertTrue(announced.givesWay(reachedHeadUnit = false, onlyChecked = true))
+        assertFalse(announced.givesWay(reachedHeadUnit = true, onlyChecked = false))
+    }
 }
