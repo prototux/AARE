@@ -42,6 +42,16 @@ class ThemeColorsTest {
         assertSame("nothing named, nothing changed", night, night.with(ThemeColors()))
     }
 
+    @Test
+    fun theOpenAppIsSeenOnTheBar() {
+        val green = Color(0xFF1B7F3B)
+        fun bar(named: ThemeColors) = night.with(named).scheme.surfaceContainerLowest
+        val onWhite = ThemeColors(background = Color(0xFF0B3A1C), card = Color.White, text = Color.Black, accent = Color.Black)
+        assertEquals("the accent isn't seen on the background", Color.White, bar(onWhite))
+        assertEquals("nor is what runs", Color.White, bar(ThemeColors(background = green, card = Color.White, text = Color.Black, accent = Color.Black, run = green)))
+        assertEquals(Color(0xFF0A1418), bar(ThemeColors(background = Color(0xFF0A1418), card = Color(0xFF15262D), accent = Color(0xFF8AD0E6))))
+    }
+
     /** A card over a map must not let it through. */
     @Test
     fun ownSurfacesOfAGlassThemeAreSolid() {

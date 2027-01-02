@@ -47,6 +47,8 @@ internal fun Painted.with(named: ThemeColors): Painted {
         run = named.run ?: colors.run?.let(::seen), warn = named.warn ?: colors.warn?.let(::seen), display = named.display ?: colors.display?.let(::seen),
         layoutIcon = named.layoutIcon ?: colors.layoutIcon,
     )
+    // The bar stands on the lowest surface and marks the open app in the accent or as running: those are seen on a card.
+    if (named.surfaces && listOfNotNull(s.primary, x.run).any { contrast(it, ground) < ICON_CONTRAST }) s = s.copy(surfaceContainerLowest = card)
     return Painted(s, x, if (named.surfaces) emptyList() else backdrop)
 }
 
