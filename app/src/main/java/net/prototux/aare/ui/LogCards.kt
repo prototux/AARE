@@ -70,7 +70,7 @@ internal fun LogCard() {
         if (log.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             log.takeLast(40).forEach {
-                Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row {
