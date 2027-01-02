@@ -25,6 +25,8 @@ data class VehicleOverride(
     val openServices: Set<String>? = null,
     /** Whether to send SETUP on the microphone channel when it opens (AARE's default: yes). */
     val micSetup: Boolean? = null,
+    /** Announce a voice session to the car while the phone's own apps use its microphone, as car apps do (AARE's default: no). */
+    val voiceSessionForPhoneApps: Boolean? = null,
     /** The only video resolutions to pick, as "800x480" (when the head unit offers one of them). */
     val videoResolutions: Set<String>? = null,
     /** Width / height of one of the car screen's pixels (see [PixelAspect]); 1 is square. */
@@ -44,6 +46,13 @@ data class VehicleOverride(
      * open through a short pause (AARE's default: 0).
      */
     val musicRestSeconds: Int? = null,
+    /**
+     * Seconds without music after which the car gets its sound focus back (AARE's default:
+     * [CarAudioFocus.KEEP_MUSIC_SECONDS]). 0: together with the end of the music's stream.
+     */
+    val keepMusicFocusSeconds: Int? = null,
+    /** Ask the car for a navigation prompt's focus even while the music has it (AARE's default: no, the music's covers the prompt). */
+    val askFocusForPrompts: Boolean? = null,
     /** Music keeps playing on a GAIN_TRANSIENT granted to a navigation prompt (AARE's default: only navigation voice does). */
     val mediaOnGainTransient: Boolean? = null,
     /** An unsolicited GAIN_TRANSIENT_GUIDANCE_ONLY from the car pauses the phone's music until its next gain (AARE's default: yes). */
@@ -132,6 +141,7 @@ data class VehicleOverride(
         skipServices = skipServices ?: base.skipServices,
         openServices = openServices ?: base.openServices,
         micSetup = micSetup ?: base.micSetup,
+        voiceSessionForPhoneApps = voiceSessionForPhoneApps ?: base.voiceSessionForPhoneApps,
         videoResolutions = videoResolutions ?: base.videoResolutions,
         pixelAspect = pixelAspect ?: base.pixelAspect,
         reportedPixelAspect = reportedPixelAspect ?: base.reportedPixelAspect,
@@ -140,6 +150,8 @@ data class VehicleOverride(
         wifiMediaStartSilence = wifiMediaStartSilence ?: base.wifiMediaStartSilence,
         wifiGuidanceStartSilence = wifiGuidanceStartSilence ?: base.wifiGuidanceStartSilence,
         musicRestSeconds = musicRestSeconds ?: base.musicRestSeconds,
+        keepMusicFocusSeconds = keepMusicFocusSeconds ?: base.keepMusicFocusSeconds,
+        askFocusForPrompts = askFocusForPrompts ?: base.askFocusForPrompts,
         mediaOnGainTransient = mediaOnGainTransient ?: base.mediaOnGainTransient,
         pauseOnGuidanceOnly = pauseOnGuidanceOnly ?: base.pauseOnGuidanceOnly,
         askAgainWhenRefused = askAgainWhenRefused ?: base.askAgainWhenRefused,
@@ -171,10 +183,12 @@ data class VehicleOverride(
     override fun toString(): String = listOf(
         "dpi" to dpi, "widthMargin" to widthMargin, "heightMargin" to heightMargin, "maxHeight" to maxHeight,
         "prefer60fps" to prefer60fps, "skipServices" to skipServices, "openServices" to openServices, "micSetup" to micSetup,
+        "voiceSessionForPhoneApps" to voiceSessionForPhoneApps,
         "dropOverflow" to dropOverflow, "pairAgainWhenRunning" to pairAgainWhenRunning, "sensorChannelFirst" to sensorChannelFirst,
         "videoResolutions" to videoResolutions, "pixelAspect" to pixelAspect, "reportedPixelAspect" to reportedPixelAspect, "singleChannelCapture" to singleChannelCapture,
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
-        "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "musicRestSeconds" to musicRestSeconds, "mediaOnGainTransient" to mediaOnGainTransient,
+        "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "musicRestSeconds" to musicRestSeconds,
+        "keepMusicFocusSeconds" to keepMusicFocusSeconds, "askFocusForPrompts" to askFocusForPrompts, "mediaOnGainTransient" to mediaOnGainTransient,
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless,
         "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "limitFrameRate" to limitFrameRate, "startVideoOnFocus" to startVideoOnFocus,
@@ -551,13 +565,14 @@ object VehicleOverrides {
                 dpi = int(a, "dpi"), widthMargin = int(a, "widthMargin"), heightMargin = int(a, "heightMargin"),
                 maxHeight = int(a, "maxHeight"), prefer60fps = bool(a, "prefer60fps"),
                 skipServices = strings(a, "skipServices"), openServices = strings(a, "openServices"),
-                micSetup = bool(a, "micSetup"), dropOverflow = bool(a, "dropOverflow"),
+                micSetup = bool(a, "micSetup"), voiceSessionForPhoneApps = bool(a, "voiceSessionForPhoneApps"), dropOverflow = bool(a, "dropOverflow"),
                 pairAgainWhenRunning = bool(a, "pairAgainWhenRunning"), sensorChannelFirst = bool(a, "sensorChannelFirst"),
                 videoResolutions = strings(a, "videoResolutions"),
                 pixelAspect = float(a, "pixelAspect"), reportedPixelAspect = bool(a, "reportedPixelAspect"),
                 singleChannelCapture = bool(a, "singleChannelCapture"),
                 forceElectric = bool(a, "forceElectric"), wifiMediaStartSilence = int(a, "wifiMediaStartSilence"),
-                wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), musicRestSeconds = int(a, "musicRestSeconds"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
+                wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), musicRestSeconds = int(a, "musicRestSeconds"),
+                keepMusicFocusSeconds = int(a, "keepMusicFocusSeconds"), askFocusForPrompts = bool(a, "askFocusForPrompts"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), askAgainWhenRefused = bool(a, "askAgainWhenRefused"), wireless = bool(a, "wireless"),
                 changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"), limitFrameRate = bool(a, "limitFrameRate"), startVideoOnFocus = bool(a, "startVideoOnFocus"),

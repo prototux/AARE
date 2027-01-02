@@ -60,7 +60,8 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
     val audioFocus = CarAudioFocus(focus, object : CarAudioFocus.Scheduler {
             override fun at(timeMs: Long, task: Runnable) { main.postAtTime(task, timeMs) }
             override fun cancel(task: Runnable) = main.removeCallbacks(task)
-        }, SystemClock::uptimeMillis)
+        }, keepMusicMs = { CarAudioFocus.keepMs(vehicleOverride?.keepMusicFocusSeconds, silenceMs(guidance = false)) },
+        alwaysAskForPrompts = { vehicleOverride?.askFocusForPrompts == true }, clock = SystemClock::uptimeMillis)
     /** The car's media sound is faded out ([CarAudioOut]'s hush) while a mic opens; read on the audio thread. */
     @Volatile var hushMedia = false
 
@@ -141,6 +142,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
             startAudio(ch)
         }
         updatePhoneMute()
+        giveBackUnused()
     }
 
     /** What the phone offered, and the forced method, when [replanAudio] last looked (main thread). */
@@ -270,11 +272,13 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         lateinit var out: CarAudioOut
         val silence = StartSilence.configured(wireless, guidance, headUnit?.protocol?.first,
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
-        // Over Wi-Fi a stalled link delays the music instead of cutting it (holdThroughStalls):
+        // A car that acks late delays the music instead of cutting it (holdThroughStalls):
         // capture streams only, as before AARE's voice engine had a stream of its own.
         out = CarAudioOut(source, channel, if (guidance) audioFocus.guidance else audioFocus.media, silence,
             silenceMs = if (method == null) CarAudioOut.VOICE_ENGINE_SILENCE_MS else silenceMs(guidance),
-            holdThroughStalls = wireless && method != null, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia }, onFailed = { ended ->
+            holdThroughStalls = method != null, holdBeforeFirstAck = wireless, restMs = musicRestMs, onPlayingChanged = carSoundChanged, hushed = { hushMedia },
+            // Android lowers the music for a prompt as it plays it. Screen capture copies it before that.
+            lowered = { method == CaptureMethod.PLAYBACK_CAPTURE && audioFocus.promptOverMusic }, onFailed = { ended ->
             main.post {
                 // Only if it's still this stream's output: a late failure (a slow Shizuku bind
                 // giving up after teardown, or after a replacement) must not start a capture
@@ -284,6 +288,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
                 updatePhoneMute()
                 if (method == null) { DiagLog.add("car voice: the guidance stream stopped"); return@post }
                 captureEnded(channel, method, ended, source.failure)
+                giveBackUnused()
             }
         }, onStarted = { if (method != null) main.post { workedCapture += method; captureWorks(method) } })
         audioOuts[channel.stream] = out.also { it.start() }
@@ -371,6 +376,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         if (closed) return
         pending.channels.filter(::awaitsStart).forEach(::startAudio)
         if (pending.both) restartOthers(pending.channels)
+        giveBackUnused()
     }
 
     /** Drops and returns [method]'s waiting restart, if any (main thread). */
@@ -423,6 +429,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
                     // and the phone would stay muted with nothing in the car. After startAudio, so a
                     // capture back at once keeps the phone muted without a moment's unmute.
                     updatePhoneMute()
+                    giveBackUnused()
                 }
             }
         }
@@ -439,11 +446,14 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
             vehicleOverride?.wifiMediaStartSilence, vehicleOverride?.wifiGuidanceStartSilence)
         lateinit var out: CarAudioOut
         out = CarAudioOut(CarPlayerAudio.Source(PcmFormat(format.sampleRate, format.channels)), channel, audioFocus.media, silence,
-            silenceMs = silenceMs(guidance = false), restMs = musicRestMs, hushed = { hushMedia }, onFailed = { _ ->
+            silenceMs = silenceMs(guidance = false), restMs = musicRestMs, hushed = { hushMedia },
+            // The player lowers itself for a prompt after this copy was taken.
+            lowered = { audioFocus.promptOverMusic }, onFailed = { _ ->
             main.post {
                 if (audioOuts.remove(channel.stream, out)) {
                     playerHasMedia = false
                     updatePhoneMute()
+                    giveBackUnused()
                     DiagLog.add("car video: the player's sound stream stopped")
                 }
             }
@@ -489,6 +499,9 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         val restarts = pendingRestarts.values.any { p -> p.channels.any { it.stream == SoundStream.MEDIA } }
         return audioOuts.containsKey(SoundStream.MEDIA) || restarts
     }
+
+    /** No capture and no player has the car's music any more (consent taken back, a method that gave up): its focus isn't kept for them. */
+    private fun giveBackUnused() { if (!feedsMusic) audioFocus.stopKeeping() }
 
     /** [fadingOut]: the music was just paused, its player still fades out. */
     fun stop(fadingOut: Boolean) {
