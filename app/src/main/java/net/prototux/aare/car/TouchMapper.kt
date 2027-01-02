@@ -20,9 +20,10 @@ import kotlin.math.abs
  *  - a panel strictly larger than the visible area on both axes AND sharing its aspect ratio: the
  *    head unit really reports visible-area pixels, not panel pixels (e.g. Ford SYNC 4, #74), so map
  *    1:1 + margin — scaling by the declared panel would land every tap short of the far edge;
- *  - a panel equal to the whole video frame whose margins give the visible area a different
- *    aspect, on a head unit known to report that area's pixels (`onVisibleArea`): map 1:1 + margin.
- *    Nothing it declares tells it from one that reports the frame's pixels, so it's never guessed;
+ *  - a head unit known to report the visible area's pixels (`onVisibleArea`: a rule or the car's
+ *    *Use touches as sent*): 1:1 + margin, whatever panel it declares. The car knows which picture
+ *    it shows and where, so this is probably how all of them count; but nothing a car declares
+ *    proves it, and scaling is what works today in the others, so it's never guessed;
  *  - otherwise the declared panel, scaled into the visible area — correct whether the panel is
  *    smaller than the display (upscale) or larger (downscale);
  *  - plus a runtime guard: a coordinate past the declared panel proves the panel is too small, so
@@ -49,8 +50,8 @@ class TouchMapper(
     nativeWidth: Int = layout.visibleWidth,
     nativeHeight: Int = layout.visibleHeight,
     private val calibration: TouchCalibration? = null,
-    /** This head unit reports pixels of the visible area on a panel declared as large as the frame (vehicles.json `touchOnVisibleArea`). */
-    onVisibleArea: Boolean = false,
+    /** This head unit reports pixels of the visible area, whatever panel it declares (vehicles.json `touchOnVisibleArea`). */
+    private val onVisibleArea: Boolean = false,
 ) {
     private val visW = layout.visibleWidth.coerceAtLeast(1)
     private val visH = layout.visibleHeight.coerceAtLeast(1)
@@ -63,21 +64,16 @@ class TouchMapper(
     private val visiblePixels = touchWidth > natW && touchHeight > natH &&
         aspectClose(touchWidth, touchHeight, natW, natH)
 
-    /** The declared panel is the whole frame, but margins give the visible area another aspect: its pixels. */
-    private val visibleStrip = onVisibleArea && layout.width > 0 && layout.height > 0 &&
-        touchWidth == layout.width && touchHeight == layout.height &&
-        !aspectClose(layout.width, layout.height, visW, visH)
-
     // The source extent each axis's coordinates are expressed in; may latch to the visible area.
     private var srcX = when {
+        onVisibleArea -> visW
         visiblePixels -> natW
-        visibleStrip -> visW
         touchWidth > 0 -> touchWidth
         else -> visW
     }
     private var srcY = when {
+        onVisibleArea -> visH
         visiblePixels -> natH
-        visibleStrip -> visH
         touchHeight > 0 -> touchHeight
         else -> visH
     }
@@ -102,6 +98,16 @@ class TouchMapper(
     internal fun mapX(x: Int): Float = clampX(x * (visW.toFloat() / srcX) + layout.marginLeft)
 
     internal fun mapY(y: Int): Float = clampY(y * (visH.toFloat() / srcY) + layout.marginTop)
+
+    /**
+     * For the connection log: where the raw touch [x], [y] lands, and where it would as sent. A tap in
+     * a far corner tells which of the two this head unit means.
+     */
+    internal fun explain(x: Int, y: Int): String {
+        val how = if (calibration != null) "calibrated" else if (onVisibleArea) "used as sent" else
+            "counted in ${srcX}x$srcY, lands at ${mapX(x).toInt()},${mapY(y).toInt()}"
+        return "$x,$y (declared ${declX}x$declY, visible ${visW}x$visH; $how; as sent ${x + layout.marginLeft},${y + layout.marginTop})"
+    }
 
     private fun clampX(x: Float) = x.coerceIn(layout.marginLeft.toFloat(), (layout.marginLeft + visW).toFloat())
     private fun clampY(y: Float) = y.coerceIn(layout.marginTop.toFloat(), (layout.marginTop + visH).toFloat())

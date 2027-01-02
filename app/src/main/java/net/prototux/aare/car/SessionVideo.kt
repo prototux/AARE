@@ -85,7 +85,8 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
             val limit = vehicleOverride?.maxHeight ?: settings.video.maxVideoHeight
             val chosen = chooseVideo(offers, preferred, limit,
                 vehicleOverride?.prefer60fps ?: settings.video.prefer60fps, videoCodec, vehicleOverride?.videoResolutions)
-            DiagLog.add("video sizes: car offers ${describeOffers(offers)}; limit ${limit}p, using #$chosen")
+            DiagLog.add("video sizes: car offers ${describeOffers(offers)}; limit ${limit}p, using #$chosen" +
+                if (preferred.isEmpty()) "" else "; the car's order ${preferred.joinToString(" ") { "#$it" }}")
             return chosen
         }
 
@@ -376,6 +377,16 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
     private var videoReports = 0
     @Volatile var touches = 0
 
+    /** The farthest a finger went down, per axis, as the car counts: tells in which size it counts ([TouchMapper.explain]). */
+    @Volatile private var reachX = 0
+    @Volatile private var reachY = 0
+
+    /** From the link's reader thread only. */
+    fun noteReach(p: net.prototux.aare.link.TouchPoint) {
+        reachX = maxOf(reachX, p.x)
+        reachY = maxOf(reachY, p.y)
+    }
+
     /** Verbose log: how the car takes the video, more often right after it gave its screen. Main thread. */
     private val videoReport = object : Runnable {
         override fun run() {
@@ -392,7 +403,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
     }
 
     private fun logVideo() {
-        channel?.let { net.prototux.aare.SessionAapLog.i("video: ${it.closingReport ?: it.report()}, $touches touches from the car") }
+        channel?.let { net.prototux.aare.SessionAapLog.i("video: ${it.closingReport ?: it.report()}, $touches touches from the car${if (touches > 0) ", as far as $reachX,$reachY" else ""}") }
     }
 
     private fun teardownVideo() {
