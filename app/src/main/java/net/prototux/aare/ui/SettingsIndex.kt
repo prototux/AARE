@@ -36,7 +36,7 @@ internal object SettingsIndex {
         ),
         Page.CAR to listOf(
             R.string.quirks_wireless_title, R.string.connect_as_title, R.string.setup_section_companion, R.string.car_page_trusted,
-            R.string.dash_mode_title, R.string.calibration_title, R.string.quirks_section_title,
+            R.string.setup_choice_theme, R.string.dash_mode_title, R.string.calibration_title, R.string.quirks_section_title,
         ) + CAR_FIXES,
         Page.CONNECT_AS to listOf(R.string.connect_as_every_car, R.string.connect_as_carplay),
         Page.CAR_SCREEN to listOf(
