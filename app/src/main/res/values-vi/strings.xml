@@ -22,7 +22,7 @@
     <string name="common_loading">Đang tải</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Màn hình xe</string>
+    <string name="setup_page_car_screen_title">Hiển thị</string>
     <string name="setup_page_apps_title">Ứng dụng</string>
     <string name="setup_page_advanced_title">Nâng cao</string>
     <string name="setup_status_certificate">chứng chỉ: %1$s</string>

@@ -22,7 +22,7 @@
     <string name="common_loading">Chargement</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Écran voiture</string>
+    <string name="setup_page_car_screen_title">Affichage</string>
     <string name="setup_page_apps_title">Applications</string>
     <string name="setup_page_advanced_title">Avancé</string>
     <string name="setup_status_certificate">certificat : %1$s</string>

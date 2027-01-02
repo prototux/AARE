@@ -25,7 +25,7 @@
     <string name="common_something_went_wrong">發生錯誤</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">車機畫面</string>
+    <string name="setup_page_car_screen_title">螢幕</string>
     <string name="setup_page_apps_title">軟體</string>
     <string name="setup_page_advanced_title">進階</string>
     <string name="setup_page_car_data_title">車輛資料</string>

@@ -25,7 +25,7 @@
     <string name="common_something_went_wrong">Bir şeyler ters gitti</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Araç ekranı</string>
+    <string name="setup_page_car_screen_title">Ekran</string>
     <string name="setup_page_apps_title">Uygulamalar</string>
     <string name="setup_page_advanced_title">Gelişmiş</string>
     <string name="setup_page_car_data_title">Araç verileri</string>

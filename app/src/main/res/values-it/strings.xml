@@ -22,7 +22,7 @@
     <string name="common_loading">Caricamento</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Schermo auto</string>
+    <string name="setup_page_car_screen_title">Display</string>
     <string name="setup_page_apps_title">App</string>
     <string name="setup_page_advanced_title">Avanzate</string>
     <string name="setup_status_certificate">certificato: %1$s</string>

@@ -22,7 +22,7 @@
     <string name="common_loading">Načítání</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Obrazovka auta</string>
+    <string name="setup_page_car_screen_title">Displej</string>
     <string name="setup_page_apps_title">Aplikace</string>
     <string name="setup_page_advanced_title">Pokročilé</string>
     <string name="setup_status_certificate">certifikát: %1$s</string>

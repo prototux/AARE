@@ -10,8 +10,8 @@ JSON file, like a smartwatch face: a canvas and the layers drawn on it.
    write it in any text editor, starting from the example below or from one of AARE's own clocks, in
    [`app/src/main/assets/faces`](../app/src/main/assets/faces).
 2. Copy the file to the phone (cable, e-mail, cloud…).
-3. In AARE, *Car screen > Clock and custom cards > Import cards*. The card is added to the automatic
-   dashboard's cards; order or hide it under *Car screen > Dashboard*, like the others, or place it
+3. In AARE, *Display > Clock and custom cards > Import cards*. The card is added to the automatic
+   dashboard's cards; order or hide it under *Display > Dashboard*, like the others, or place it
    in a saved layout from the layout editor's card list. A file that isn't right is refused, saying
    what is wrong and where.
 

@@ -21,7 +21,7 @@
     <string name="common_ok">OK</string>
     <string name="common_try_again">Coba lagi</string>
     <string name="common_something_went_wrong">Terjadi kesalahan</string>
-    <string name="setup_page_car_screen_title">Layar mobil</string>
+    <string name="setup_page_car_screen_title">Layar</string>
     <string name="setup_page_apps_title">Aplikasi</string>
     <string name="setup_page_advanced_title">Lanjutan</string>
     <string name="setup_page_car_data_title">Data mobil</string>

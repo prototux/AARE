@@ -60,11 +60,12 @@ class SettingsIndexTest {
         assertEquals(false, hidden.lost)
     }
 
-    private val pages = mapOf(Page.CARS to "My cars", Page.SOUND to "Sound", Page.CAR_SCREEN to "Car screen")
+    private val pages = mapOf(Page.CARS to "My cars", Page.SOUND to "Sound", Page.CAR_SCREEN to "Display")
     private val settings = listOf(
         SettingHit(Page.CARS, "Wireless"), SettingHit(Page.CARS, "New Wi-Fi name each time"), SettingHit(Page.CARS, "Your cars"),
         SettingHit(Page.SOUND, "Navigation voice in the car"), SettingHit(Page.SOUND, "Silence the phone while the car plays"),
         SettingHit(Page.CAR_SCREEN, "Écran sombre"), SettingHit(Page.CARS, "Force H.264 video"),
+        SettingHit(Page.CARS, "Car buttons"),
     )
     private fun find(q: String) = searchSettings(q, pages, settings).map { it.title ?: pages.getValue(it.page) }
 
@@ -82,7 +83,7 @@ class SettingsIndexTest {
     }
 
     @Test fun `titles that start with it come first`() {
-        assertEquals("Car screen", find("car").first())
+        assertEquals("Car buttons", find("car").first())
         assertTrue("Silence the phone while the car plays" in find("car"))
     }
 
