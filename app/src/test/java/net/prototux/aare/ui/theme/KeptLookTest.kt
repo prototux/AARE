@@ -34,7 +34,9 @@ class KeptLookTest {
         var mixes = 0
         for (theme in CarThemes.all) for (layout in CarLayout.entries) for (accent in accents) {
             val what = "${theme.id}, ${layout.id}, $accent"
-            val before = theme.withAccent(if (accent == CarAccents.PHONE) phone else CarAccents.byId(accent))
+            val tones = if (accent == CarAccents.PHONE) phone else CarAccents.byId(accent)
+            // Retro has two colours by now: who had chosen its one colour keeps everything in that.
+            val before = if (theme.id == "retro" && tones != null) theme.tinted(tones) else theme.withAccent(tones)
             val kept = keptLook("My look", theme.id, layout, accent)
             mixes++
             if (kept == null) {
@@ -65,8 +67,9 @@ class KeptLookTest {
             val kept = keptLook("My look", id, CarStyles.of(id).layout, "amber")!!
             val later = before.copy(singleColor = null, night = AareTheme.night, day = AareTheme.day)
             val spec = kept.spec("own-1", base = later)
-            assertEquals(id, colors(before.withAccent(CarAccents.AMBER).night), colors(spec.night))
-            assertEquals(id, colors(before.withAccent(CarAccents.AMBER).day), colors(spec.day))
+            val amber = before.tinted(CarAccents.AMBER)
+            assertEquals(id, colors(amber.night), colors(spec.night))
+            assertEquals(id, colors(amber.day), colors(spec.day))
             assertNull("without an accent it gets the new look", keptLook("My look", id, CarStyles.of(id).layout, CarAccents.THEME))
         }
     }

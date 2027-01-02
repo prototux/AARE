@@ -97,7 +97,7 @@ internal val LegacySkin = CarSkin(
     bar = BarLook(BarForm.STRIP, BarPlace.BOTTOM, BarField.PILL, voice = ButtonFill.NONE, line = 1.dp),
     background = Pattern.CONTOURS,
     turn = TurnLook(large = true),
-    apps = AppsLook(columns = 5, arrows = true, firstRow = true),
+    apps = AppsLook(columns = 4, arrows = true, firstRow = true),
 )
 
 /** The first one: paper cards over a landscape of soft shapes, five symbols along the bottom. */
@@ -117,7 +117,7 @@ val AutoDroidRetroTheme: CarThemeSpec = look(
         background = Pattern.CURVES,
         map = MapLook.EDGES,
         turn = TurnLook(large = true),
-        apps = AppsLook(columns = 1, arrows = true),
+        apps = AppsLook(columns = 4, arrows = true),
     ),
 )
 
@@ -249,6 +249,16 @@ internal fun ColorScheme.ofGlass(card: Color, solid: Color, text: Color, quiet: 
     inverseSurface = text, inverseOnSurface = solid, outline = line, outlineVariant = line.copy(alpha = line.alpha * 0.6f),
 )
 
+private val GlassSkin = CarSkin(
+    cover = CoverLook(CoverPlace.SMALL, CoverWash.NONE),
+    card = CardLook(Surface.GLASS, line = 1.dp),
+    openApp = OpenMark.LINE,
+    bar = BarLook(BarForm.PILL, voice = ButtonFill.NONE),
+    map = MapLook.EDGES,
+    apps = AppsLook(AppsForm.DRAWER, columns = 4),
+    motion = MotionLook(Motion.SLIDE, 300),
+)
+
 /** Panes of glass over the map, from edge to edge. */
 val GlassTheme: CarThemeSpec = FrostedGlassTheme.copy(
     id = "glass", name = "Glass", nameRes = R.string.theme_glass, aboutRes = R.string.theme_about_glass,
@@ -263,13 +273,6 @@ val GlassTheme: CarThemeSpec = FrostedGlassTheme.copy(
     nightBackdrop = listOf(c(0x0A1A24), c(0x12465A), c(0x35265E), c(0x1A1230)),
     dayBackdrop = listOf(c(0xCFE8EE), c(0xA9DCE6), c(0xD3BDEE), c(0xF2DCE4)),
     layouts = arranged("cards", R.string.theme_layout_cards, DashCard.MAP to at(0, 0, 66, 100), DashCard.MEDIA to at(66, 0, 34, 56), DashCard.CALENDAR to at(66, 56, 34, 44)),
-    skin = CarSkin(
-        cover = CoverLook(CoverPlace.SMALL, CoverWash.NONE),
-        card = CardLook(Surface.GLASS, line = 1.dp),
-        openApp = OpenMark.LINE,
-        bar = BarLook(BarForm.PILL, voice = ButtonFill.NONE),
-        map = MapLook.EDGES,
-        apps = AppsLook(AppsForm.DRAWER, columns = 4),
-        motion = MotionLook(Motion.SLIDE, 300),
-    ),
+    skin = GlassSkin,
+    daySkin = GlassSkin,
 )

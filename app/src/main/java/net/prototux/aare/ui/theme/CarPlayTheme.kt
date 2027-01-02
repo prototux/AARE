@@ -109,7 +109,7 @@ val CarPlayTheme: CarThemeSpec = run {
             onCall = Color.White,
             // The increased-contrast variants: the default ones are too pale on white.
             red = Color(0xFFD70015),
-            green = Color(0xFF248A3D),
+            green = Color(0xFF1F7A35), // darker: it is read through glass
             blue = Color(0xFF0040DD),
             yellow = Color(0xFFA05A00),
             inkOnLight = Color.Black,
