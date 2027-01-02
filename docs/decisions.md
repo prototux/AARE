@@ -2798,6 +2798,10 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   again nor says that a session is possible. Mostly the car begins. Some wait for the phone, and one kind restarts its receiver when
   the phone says anything there, so who begins is part of the table. When that link breaks, the session goes on.
 
+- **The song and the route are told only to a car that asks, and only the fields it names** (`accessory/CarReports`): another one made
+  a car's phone service crash. Cars ask over Bluetooth or inside the session, so both places read the same `PhoneNews`. The car draws
+  the turns itself. Lanes, covers, and the phone's calls and signal aren't told: the last two reach the car over Bluetooth anyway.
+
 ### Its connections
 
 - `net/CarPlayConnection.kt` runs a session over real sockets. They all come from `CarNetwork`, which the app binds to the car's

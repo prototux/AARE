@@ -24,4 +24,12 @@ internal object Messages {
 
     const val AVAILABILITY = 0x4300
     const val START_SESSION = 0x4301
+
+    const val ASK_SONG = 0x5000
+    const val SONG = 0x5001
+    const val NO_MORE_SONG = 0x5002
+    const val ASK_ROUTE = 0x5200
+    const val ROUTE = 0x5201
+    const val TURN = 0x5202
+    const val NO_MORE_ROUTE = 0x5203
 }

@@ -70,6 +70,10 @@ class ControlMessage(val id: Int, fields: List<Field> = emptyList()) : Fields(fi
         fun u8(id: Int, v: Int) = bytes(id, byteArrayOf(v.toByte()))
         fun bool(id: Int, v: Boolean) = u8(id, if (v) 1 else 0)
         fun u16(id: Int, v: Int) = bytes(id, byteArrayOf((v ushr 8).toByte(), v.toByte()))
+        /** Below zero too. */
+        fun s16(id: Int, v: Int) = u16(id, v)
+        fun u32(id: Int, v: Long) = bytes(id, ByteArray(4) { (v ushr (24 - 8 * it)).toByte() })
+        fun u16s(id: Int, v: List<Int>) = bytes(id, ByteArray(v.size * 2) { (v[it / 2] ushr (8 - it % 2 * 8)).toByte() })
         fun u64(id: Int, v: Long) = bytes(id, ByteArray(8) { (v ushr (56 - 8 * it)).toByte() })
         fun string(id: Int, v: String) = bytes(id, v.toByteArray() + 0)
         fun group(id: Int, fill: Builder.() -> Unit) = bytes(id, encode(Builder().apply(fill).fields))

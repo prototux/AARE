@@ -84,6 +84,7 @@ internal class CarPlayConnection(
                 session = CarPlaySession(settings.phone, settings.identity, settings.known, settings.expectedKey, settings.features, clock.localPort, settings.habits, settings.accessory,
                     Opener(), Listener(), writeControl = { write(control, it) }, writeEvents = { b -> events?.let { write(it, b) } })
                 session.open(now())
+                settings.accessory?.news?.listen { tell { tellNews(it) } }?.let(open::add)
             }
             thread(name = "car-timer", isDaemon = true) { keepTime() }
             read(control, "the connection") { b, n -> session.control(b, 0, n, now()) }

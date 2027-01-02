@@ -7,14 +7,16 @@ import net.prototux.aare.carplay.accessory.AccessorySession
 import net.prototux.aare.carplay.accessory.CarStart
 import net.prototux.aare.carplay.accessory.CarWifi
 import net.prototux.aare.carplay.accessory.PhoneAbout
+import net.prototux.aare.carplay.accessory.PhoneNews
 import net.prototux.aare.carplay.accessory.PhoneTime
 
-/** What the phone says of itself on the accessory link, and what it remembers of the cars it met there. */
+/** What the phone says on the accessory link, of itself and of what it does, and what it remembers of the cars it met there. */
 class AccessoryMemory(
     internal val phone: PhoneAbout,
     internal val time: () -> PhoneTime,
     internal val habitsOf: (AccessoryIdentity) -> AccessoryHabits,
     internal val remember: (AccessoryIdentity, AccessoryHabits) -> Unit,
+    internal val news: PhoneNews = PhoneNews(),
 )
 
 /**
@@ -46,6 +48,8 @@ internal class AccessoryInside(
 
     fun receive(bytes: ByteArray, now: Long) { link.receive(bytes, 0, bytes.size, now); reopen(now) }
 
+    fun tellNews(now: Long) = link.tellNews(now)
+
     fun tick(now: Long): Long {
         if (now >= markAt) { markAt = NEVER; link.mark(now) }
         val next = link.tick(now)
@@ -68,7 +72,7 @@ internal class AccessoryInside(
         override fun onStart(start: CarStart) {}
         override fun onEnded(why: String) { isOver = true; onNote("the accessory link in the session ended: $why") }
         override fun onNote(line: String) = this@AccessoryInside.onNote("in the session, $line")
-    }, write, place = if (start == AccessoryStart.CAR_ONLY) AccessoryPlace.SESSION_QUIET else AccessoryPlace.SESSION)
+    }, write, place = if (start == AccessoryStart.CAR_ONLY) AccessoryPlace.SESSION_QUIET else AccessoryPlace.SESSION, news = memory.news)
 
     private companion object {
         const val NEVER = Long.MAX_VALUE

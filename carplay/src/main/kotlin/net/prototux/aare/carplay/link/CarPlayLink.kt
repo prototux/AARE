@@ -122,7 +122,8 @@ class CarPlayLink(
             }
             parts = its
             val input = Controls(controls, display)
-            its.onOffered(CarOffer(screen = screen, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null, microphone = microphone))
+            its.onOffered(CarOffer(screen = screen, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null, microphone = microphone,
+                route = settings.accessory?.news?.guidance, media = settings.accessory?.news?.media))
             its.pickVideoCodec(listOf(screen.offer))
             its.screen.chooseOffer(listOf(screen.offer), emptyList())
             if (car.night != null || car.limited != null) read(car.night, car.limited)

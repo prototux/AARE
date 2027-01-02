@@ -5,7 +5,9 @@ import net.prototux.aare.carplay.accessory.FakeCar
 import net.prototux.aare.carplay.accessory.Marker
 import net.prototux.aare.carplay.accessory.Messages
 import net.prototux.aare.carplay.accessory.PhoneAbout
+import net.prototux.aare.carplay.accessory.PhoneNews
 import net.prototux.aare.carplay.accessory.PhoneTime
+import net.prototux.aare.link.Track
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +17,7 @@ import org.junit.Test
 class AccessoryInsideTest {
     private var known = AccessoryHabits()
     private var ready = 0
+    private val news = PhoneNews()
 
     private inner class Drive(start: AccessoryStart, signs: Set<Int> = setOf(32)) {
         var now = 0L
@@ -29,7 +32,7 @@ class AccessoryInsideTest {
         fun pass(ms: Long) { val until = now + ms; while (now < until) { now = minOf(until, maxOf(now + 1, link.tick(now))); link.tick(now); talk() } }
     }
 
-    private fun memory() = AccessoryMemory(PhoneAbout("Phone", "en", "id", "02:00:00:00:00:01"), { PhoneTime(0, 0, 0) }, { known }, { _, habits -> known = habits })
+    private fun memory() = AccessoryMemory(PhoneAbout("Phone", "en", "id", "02:00:00:00:00:01"), { PhoneTime(0, 0, 0) }, { known }, { _, habits -> known = habits }, news)
 
     private val introduction = listOf(Messages.START_IDENTIFICATION, Messages.IDENTITY_ACCEPTED, Messages.ASK_CERTIFICATE, Messages.CHALLENGE, Messages.AUTHENTICATED)
 
@@ -95,6 +98,20 @@ class AccessoryInsideTest {
         drive.car.reset(); drive.talk()
         drive.car.call(); drive.talk()
         assertEquals(2, ready)
+    }
+
+    @Test
+    fun theSongInTheSession() {
+        val drive = Drive(AccessoryStart.CAR)
+        drive.car.call(); drive.talk()
+        drive.car.say(Messages.ASK_SONG) { group(0) { flag(1) } }; drive.talk()
+        news.media.track(Track("One", null, null, null, null)); news.media.playback(true, 0, "Player")
+        drive.link.tellNews(drive.now); drive.talk()
+        assertEquals("One", drive.car.heard.single { it.id == Messages.SONG }.group(0)!!.string(1))
+        // Not to one that wants only answers.
+        val quiet = Drive(AccessoryStart.CAR_ONLY)
+        quiet.car.call(); quiet.talk(); quiet.car.say(Messages.ASK_SONG) { group(0) { flag(1) } }; quiet.talk(); quiet.link.tellNews(0); quiet.talk()
+        assertEquals(0, quiet.car.heard.size)
     }
 
     @Test
