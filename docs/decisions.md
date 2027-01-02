@@ -336,8 +336,6 @@ only adds a fallback or only applies after a failure.
 
 ## Mazda Connect (Visteon): the video starts once the car hands over its screen (#457)
 
-*Since 2.0.0 every car starts this way, see "The video waits for the car's screen", and the rule below is gone.*
-
 Three PRs fixed the same black screen on Visteon units in three ways: START on focus (#457, Mazda
 CX-5), START on focus with a fallback (#162, VW Play), and waiting for the car's offer, a media key
 that asks for the screen and a fresh stream on each focus (#477, Mazda 6). One mechanism is kept:
@@ -3125,19 +3123,3 @@ The home screen shows it only while something is missing.
 - **The Dock** had a button called Home that showed the Apps icon and opened the app list. It's called Apps now, and the
   Dock has the same status button as the rail, so the notifications are one tap away there too.
 - **Classic**: Home goes to the app grid and nowhere else. It used to open the last app when the grid was showing already.
-
-## The video waits for the car's screen, in every car
-
-AARE sent START as soon as a car was ready for video, and asked for its screen after that. Several cars (Mazda #457 and
-#476, VW #162, probably Mercedes and GWM #652) then take every frame, acknowledge it, and keep their own picture up. So
-START now goes out once the car hands over its screen, as it already did after every visit to the car's own screen.
-
-- **What it can't fix:** a car that never hands over its screen. In the reports that is the larger group, and most of those cars
-  don't know which phone they talk to.
-- **What it costs a working car:** nothing in any report. Every session that showed a picture had the focus first, nearly
-  always within a second, and every car that never answered had a black screen with the old order too. A car that wants
-  video before it answers gets it after the last ask, 12 s in, and its late focus gets a fresh START.
-- **Not less than 12 s:** cars answered after 5 s and 13 s and then worked. Starting earlier gives them the wrong order again.
-- **One START:** a focus before the Config waits for it. Before, that car got two (#274).
-- **The switch stays** (*Start video on focus*), and *Fix a problem* now offers the other way: *Start the video at once*.
-- **Not the instrument cluster:** nobody asks it again when it stays silent, so it still starts with its Config.
