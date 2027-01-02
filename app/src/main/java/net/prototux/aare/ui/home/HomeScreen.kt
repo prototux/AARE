@@ -6,15 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -31,7 +30,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
@@ -101,8 +102,8 @@ internal fun HomeTop(onSettings: () -> Unit) {
 internal fun HomeTiles(tight: Boolean, open: (Page?) -> Unit) {
     val gap = if (tight) 8.dp else 12.dp
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-        for (pair in listOf(Page.CAR_SCREEN to Page.APPS, Page.SOUND to Page.CARS)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(gap)) {
-            for (p in pair.toList()) Tile(p, tight, Modifier.weight(1f).fillMaxHeight()) { open(p) }
+        for (pair in listOf(Page.CAR_SCREEN to Page.APPS, Page.SOUND to Page.CARS)) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            for (p in pair.toList()) Tile(p, tight, Modifier.weight(1f)) { open(p) }
         }
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
@@ -120,15 +121,23 @@ private fun Tile(page: Page, tight: Boolean, modifier: Modifier, onClick: () -> 
     val card = modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick)
     if (tight) Row(card.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Icon(page.icon, null, tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(page.titleRes), style = MaterialTheme.typography.titleMedium)
+        TileName(stringResource(page.titleRes))
     } else Column(
         card.heightIn(min = 96.dp).padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Icon(page.icon, null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(10.dp))
-        Text(stringResource(page.titleRes), style = MaterialTheme.typography.titleMedium)
+        TileName(stringResource(page.titleRes))
     }
+}
+
+/** On one line, a little smaller where a language has a long word for it: two lines, or a word cut in two, look broken. */
+@Composable
+private fun TileName(name: String) {
+    val style = MaterialTheme.typography.titleMedium
+    Text(name, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp))
 }
 
 /**
