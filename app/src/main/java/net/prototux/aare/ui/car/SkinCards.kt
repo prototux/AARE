@@ -34,13 +34,14 @@ internal fun SkinGauge(v: GaugeValue, name: String?, modifier: Modifier = Modifi
             NeedleDial(v.reading, v.scale, v.digits, listOfNotNull(name, v.unit).joinToString(", "), Modifier.fillMaxSize())
             return@BoxWithConstraints
         }
-        val blocks = look == GaugeLook.BLOCKS && blocksFit(maxWidth, maxHeight)
-        val size = min(maxHeight * if (blocks) 0.42f else 0.6f, maxWidth * 0.3f)
+        val height = maxHeight
+        val blocks = look == GaugeLook.BLOCKS && blocksFit(maxWidth, height)
+        val size = min(height * if (blocks) 0.42f else 0.6f, maxWidth * 0.3f)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            if (name != null && maxHeight >= 70.dp) Text(skinCase(name), style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (name != null && height >= 70.dp) Text(skinCase(name), style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             GaugeDigits(v.digits, size)
             Text(v.unit, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
-            if (blocks) BlockGauge(v.reading, v.scale, Modifier.fillMaxWidth().height(maxHeight * 0.3f).padding(top = 4.dp))
+            if (blocks) BlockGauge(v.reading, v.scale, Modifier.fillMaxWidth().height(height * 0.3f).padding(top = 4.dp))
         }
     }
 }

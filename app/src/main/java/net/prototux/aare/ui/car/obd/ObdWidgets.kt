@@ -175,11 +175,12 @@ private fun SkinObdGauge(look: GaugeLook, value: Float?, scale: GaugeScale, text
             return@BoxWithConstraints
         }
         val height = maxHeight
+        val width = maxWidth
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            GaugeDigits(text, minOf(height * 0.28f, maxWidth * 0.2f))
+            GaugeDigits(text, minOf(height * 0.28f, width * 0.2f))
             Text(listOfNotNull(label, subtext).joinToString(" · "), fontSize = dpText(minOf(height * 0.09f, sdp(18f))),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (look == GaugeLook.BLOCKS && blocksFit(maxWidth, height)) BlockGauge(value, scale, Modifier.fillMaxWidth().height(height * 0.4f))
+            if (look == GaugeLook.BLOCKS && blocksFit(width, height)) BlockGauge(value, scale, Modifier.fillMaxWidth().height(height * 0.4f))
         }
     }
 }
