@@ -26,10 +26,26 @@ class TrackProgressTest {
         assertEquals((0..30).toList(), (0..1000).map { playedBlocks(it / 1000f, 30) }.distinct())
     }
 
+    @Test fun theWaveGlidesAtThirtyPicturesASecondOnAnyScreen() {
+        for (hz in listOf(30, 60, 90)) {
+            val pace = WavePace()
+            val steps = (0..10L * hz).map { pace.step(7_000_000_000L + it * 1_000_000_000L / hz) }.filter { it > 0f }
+            assertEquals("pictures at $hz Hz", 300, steps.size)
+            assertEquals("lengths in ten seconds at $hz Hz", 5f, steps.sum(), 0.001f)
+            assertTrue("no jump at $hz Hz", steps.max() < 0.018f)
+        }
+    }
+
+    @Test fun aLatePictureDoesNotSlowTheWave() {
+        val pace = WavePace()
+        assertEquals(0f, pace.step(1_000_000_000L), 0f)
+        assertEquals(0.1f, pace.step(1_200_000_000L), 0.0001f)
+        // A beat that was set back is left out.
+        assertEquals(0f, pace.step(1_190_000_000L), 0f)
+        assertEquals(0.02f, pace.step(1_240_000_000L), 0.0001f)
+    }
+
     @Test fun theWaveComesBackToWhereItWas() {
-        var phase = 0f
-        repeat(8) { phase = nextWavePhase(phase) }
-        assertEquals(0f, phase, 0.0001f)
         assertEquals(0f, waveHeight(0f, 32f), 0.0001f)
         assertEquals(1f, waveHeight(8f, 32f), 0.0001f)
         // A whole length further on it's the same: that's why shifting the path is enough.

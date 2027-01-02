@@ -56,6 +56,7 @@ class ProjectionDisplay(
     private val main = Handler(Looper.getMainLooper())
     private val display: VirtualDisplay
     private var presentation: CarPresentation? = null
+    private var inView = true
 
     init {
         val dm = context.getSystemService(DisplayManager::class.java)
@@ -69,7 +70,14 @@ class ProjectionDisplay(
     fun show() {
         val p = CarPresentation(context, display.display, limitFrameRate, content)
         p.show()
+        p.setInView(inView)
         presentation = p
+    }
+
+    /** False while the car shows its own screen: what moves by itself in ours rests until it's back. Main thread. */
+    fun setInView(inView: Boolean) {
+        this.inView = inView
+        presentation?.setInView(inView)
     }
 
     /** Swaps the target surface (e.g. after the encoder restarted). */
@@ -205,6 +213,11 @@ class ProjectionDisplay(
         override fun onStop() {
             registry.currentState = Lifecycle.State.CREATED
             super.onStop()
+        }
+
+        /** As an activity that is covered: still there, but not in front. */
+        fun setInView(inView: Boolean) {
+            if (registry.currentState.isAtLeast(Lifecycle.State.STARTED)) registry.currentState = if (inView) Lifecycle.State.RESUMED else Lifecycle.State.STARTED
         }
 
         fun dismissSafely() {
