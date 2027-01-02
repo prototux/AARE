@@ -82,6 +82,8 @@ enum class ButtonFill(override val id: String) : SkinChoice {
     /** Only the symbol, larger. */
     NONE("none"),
     FILLED("filled"), OUTLINED("outlined"), GLOSS("gloss"),
+    /** In the text's colour, with a dark symbol (a light one by day). */
+    LIGHT("light"),
 }
 
 @Immutable
@@ -187,6 +189,10 @@ data class BarLook(
     val place: BarPlace = BarPlace.DRIVER,
     /** A wide field in a bar along the bottom with the music, the next turn or the call, and its buttons. */
     val field: BarField = BarField.NONE,
+    /** The voice button; null: as the bar's [form] has it. */
+    val voice: ButtonFill? = null,
+    /** A line along the inner edge of a [BarForm.STRIP], in the outline colour; 0: none. At most [CardLook.MAX_LINE]. */
+    val line: Dp = 0.dp,
 )
 
 enum class BarForm(override val id: String) : SkinChoice {
