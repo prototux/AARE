@@ -5,18 +5,17 @@ import java.nio.ByteOrder
 import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.crypto.derive
 import net.prototux.aare.carplay.session.PhoneClock
-import net.prototux.aare.link.SoundFormat
 
 /**
- * A sound stream to the car: PCM cut into packets of [SAMPLES], each encrypted on its own because any
+ * A sound stream to the car: PCM cut into packets, or one AAC frame in each, encrypted on its own because any
  * can get lost, and once a second a packet that says when a sample was made ([sync]). One thread.
  *
  * Nothing waits here. Packets must leave at the speed they're played: what is sent in a burst stays in
  * the car as a delay until the stream ends.
  */
-internal class SoundPackets(private val use: SoundUse, private val format: SoundFormat, private val box: SealedBox?) {
-    private val frame = 2 * format.channels
-    private val waiting = ByteArray(SAMPLES * frame)
+internal class SoundPackets(private val format: CarFormat, private val box: SealedBox?) {
+    private val frame = 2 * format.sound.channels
+    private val waiting = ByteArray(format.samples * frame)
     private var filled = 0
     private var packets = 0L
     private var syncs = 0
@@ -35,34 +34,37 @@ internal class SoundPackets(private val use: SoundUse, private val format: Sound
             val take = minOf(waiting.size - filled, end - at)
             pcm.copyInto(waiting, filled, at, at + take)
             filled += take; at += take
-            if (filled == waiting.size) { out += packet(); filled = 0 }
+            // The high byte goes first on the way.
+            if (filled == waiting.size) { out += packet(ByteArray(waiting.size) { waiting[it xor 1] }); filled = 0 }
         }
         return out
     }
 
-    private fun packet(): ByteArray {
-        val head = ByteBuffer.allocate(HEAD).put(VERSION).put(use.stream.toByte()).putShort(packets.toShort()).putInt(sent.toInt()).putInt(0).array()
-        // The high byte goes first on the way.
-        val body = ByteArray(waiting.size) { waiting[it xor 1] }
+    /** The packet of an encoded [frame], whose first sample was made at [nanos]. */
+    fun add(frame: ByteArray, nanos: Long): ByteArray { madeAt = nanos; return packet(frame) }
+
+    private fun packet(body: ByteArray): ByteArray {
+        val head = ByteBuffer.allocate(HEAD).put(VERSION).put(format.stream.toByte()).putShort(packets.toShort()).putInt(sent.toInt()).putInt(0).array()
         val number = packets++
-        sent += SAMPLES
-        madeAt += duration(SAMPLES)
+        sent += format.samples
+        madeAt += duration(format.samples)
         if (box == null) return head + body
         val nonce = SealedBox.nonce(number)
         return head + box.seal(nonce, body, head.copyOfRange(4, HEAD)) + nonce.copyOfRange(4, nonce.size)
     }
 
-    /** For the stream's second port: once before the sound and then every second, or some cars stay silent. */
-    fun sync(): ByteArray = ByteBuffer.allocate(20)
-        .put(if (syncs == 0) FIRST_SYNC else VERSION).put(SYNC).putShort(syncs++.toShort())
-        .putInt(sent.toInt()).putLong(PhoneClock.time(madeAt)).putInt(sent.toInt())
-        .array()
+    /** For the stream's second port: once before the sound, which starts [now], and then every second, or some cars stay silent. */
+    fun sync(now: Long): ByteArray {
+        if (packets == 0L) madeAt = now
+        return ByteBuffer.allocate(20)
+            .put(if (syncs == 0) FIRST_SYNC else VERSION).put(SYNC).putShort(syncs++.toShort())
+            .putInt(sent.toInt()).putLong(PhoneClock.time(madeAt)).putInt(sent.toInt())
+            .array()
+    }
 
-    private fun duration(samples: Int): Long = samples * 1_000_000_000L / format.sampleRate
+    private fun duration(samples: Int): Long = samples * 1_000_000_000L / format.sound.sampleRate
 
     companion object {
-        /** In each packet, whatever the format. */
-        const val SAMPLES = 352
         internal const val HEAD = 12
         private const val VERSION = 0x80.toByte()
         private const val FIRST_SYNC = 0x90.toByte()

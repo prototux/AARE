@@ -30,8 +30,10 @@ import net.prototux.aare.carplay.session.SessionOpener
 import net.prototux.aare.carplay.session.SoundStream
 import net.prototux.aare.carplay.session.featuresFor
 import net.prototux.aare.carplay.sound.MicPackets
+import net.prototux.aare.carplay.sound.SoundEncoder
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
+import net.prototux.aare.link.SoundFormat
 
 /** Who the phone is, and what it knows of the car it connects to. See [CarPlaySession]. */
 class SessionSettings(
@@ -40,6 +42,8 @@ class SessionSettings(
     val known: PairedCar?,
     val expectedKey: ByteArray?,
     val habits: SessionHabits,
+    /** Makes an encoder for cars that take compressed sound, or says why it can't with an [IOException]. */
+    val encoder: (SoundFormat) -> SoundEncoder,
     /** For the accessory link inside the session. */
     val accessory: AccessoryMemory? = null,
 )
@@ -139,7 +143,7 @@ internal class CarPlayConnection(
         override fun openSound(stream: SoundStream) {
             // Not every car sends its microphone to another port than the one it hears the phone from.
             val shared = microphone.takeIf { stream.use == SoundUse.ASSISTANT }
-            val sender = try { SoundSender(shared ?: network.datagrams(), address, stream) } catch (e: IOException) { return listener.onNoSound(stream.use, "no way to send it: ${e.message}") }
+            val sender = try { SoundSender(shared ?: network.datagrams(), address, stream, settings.encoder, onNoEncoder = { wish { listener.onNoSound(stream.use, it.message.orEmpty()) } }) } catch (e: IOException) { return listener.onNoSound(stream.use, "no way to send it: ${e.message}") }
             open += Closeable(sender::close)
             sounds.put(stream.use, sender)?.close()
             sender.start()

@@ -66,7 +66,7 @@ class CarPlaySessionTest {
         override fun onScreenOwner(phone: Boolean) { heard += if (phone) "screen: phone" else "screen: car" }
         override fun onSoundOwner(phone: Boolean, forNow: Boolean) { heard += if (phone) "sound: phone" else "sound: car" }
         override fun onKeyFrameNeeded(cluster: Boolean) { heard += if (cluster) "key frame, cluster" else "key frame" }
-        override fun openSound(stream: SoundStream) { heard += "sound ${stream.use} ${stream.format.sampleRate} ${stream.ports.data}" }
+        override fun openSound(stream: SoundStream) { heard += "sound ${stream.use} ${stream.format.sound.sampleRate}${if (stream.format.compressed) " AAC" else ""} ${stream.ports.data}" }
         override fun closeSound(use: SoundUse) { heard += "silence $use" }
         override fun onNoSound(use: SoundUse, why: String) { heard += "no sound $use" }
         override fun onSoundPaused(use: SoundUse) { heard += "paused $use" }

@@ -34,38 +34,52 @@ class SoundTest {
             listOf(entry(100, "media", bits(11, 15, 22)), entry(100, "telephony", bits(4, 28), bits(4, 6)), entry(101, "default", bits(4)), entry(100, "compatibility", bits(11))),
             listOf(mapOf("type" to 100, "audioType" to "media", "outputLatencyMicros" to 90_000), mapOf("type" to 100, "audioType" to "telephony", "outputLatencyMicros" to 40_000)),
         )
-        assertEquals(stereo, car.output(SoundUse.MUSIC)); assertEquals(SoundFormat(16_000, 1), car.output(SoundUse.CALL)); assertEquals(SoundFormat(16_000, 1), car.output(SoundUse.PROMPT))
-        assertEquals(SoundFormat(24_000, 1), car.input(SoundUse.CALL)); assertNull(car.input(SoundUse.MUSIC))
+        assertEquals(CarFormat(stereo, 100), car.output(SoundUse.MUSIC)); assertEquals(CarFormat(SoundFormat(16_000, 1), 100), car.output(SoundUse.CALL)); assertEquals(CarFormat(SoundFormat(16_000, 1), 101), car.output(SoundUse.PROMPT))
+        assertEquals(SoundFormat(24_000, 1), car.input(SoundUse.CALL)?.sound); assertNull(car.input(SoundUse.MUSIC))
         // Nothing of its own for the assistant: the general entry.
-        assertEquals(SoundFormat(44_100, 2), car.output(SoundUse.ASSISTANT))
+        assertEquals(SoundFormat(44_100, 2), car.output(SoundUse.ASSISTANT)?.sound)
         assertEquals(250, car.latencyMs(SoundUse.MUSIC)); assertEquals(40, car.latencyMs(SoundUse.CALL)); assertEquals(0, car.latencyMs(SoundUse.PROMPT))
     }
 
     @Test
-    fun aCarWithoutPlainSound() {
-        val car = offer(listOf(entry(100, "media", bits(22, 23)), entry(100, "telephony", bits(4))))
+    fun compressedMusic() {
+        // A stream for just that goes first, whatever the main one takes.
+        val car = offer(listOf(entry(100, "media", bits(15)), entry(102, "media", bits(22, 23)), entry(101, "default", bits(15))), listOf(mapOf("type" to 102, "audioType" to "media", "outputLatencyMicros" to 900_000)))
+        val music = car.output(SoundUse.MUSIC)!!
+        assertEquals(CarFormat(stereo, 102, compressed = true), music); assertEquals(100, car.output(SoundUse.ASSISTANT)?.stream ?: 100)
+        val setup = sent(SessionSetup.sound(car, SoundUse.MUSIC, music, 9)).dicts("streams").single()
+        assertEquals(102, setup.int("type")); assertEquals("media", setup.string("audioType")); assertEquals(1L shl 23, setup.long("audioFormat")); assertEquals(1024, setup.int("spf")); assertEquals(900, setup.int("audioLatencyMs"))
+        assertEquals(CarFormat(SoundFormat(44_100, 2), 102, compressed = true), offer(listOf(entry(102, "media", bits(22)))).output(SoundUse.MUSIC))
+        // One the phone can't use, and a main stream that takes nothing else.
+        assertEquals(CarFormat(stereo, 100), offer(listOf(entry(102, "media", bits(25)), entry(100, "media", bits(15)))).output(SoundUse.MUSIC))
+        assertEquals(CarFormat(stereo, 100, compressed = true), offer(listOf(entry(100, "media", bits(22, 23)))).output(SoundUse.MUSIC))
+    }
+
+    @Test
+    fun aCarWithoutSound() {
+        val car = offer(listOf(entry(100, "media", bits(25)), entry(100, "telephony", bits(4))))
         assertNull(car.output(SoundUse.MUSIC)); assertNull(car.output(SoundUse.PROMPT))
         // Music isn't played through the calls' entry.
         assertNull(offer(listOf(entry(100, "telephony", bits(15)))).output(SoundUse.MUSIC))
-        assertEquals(SoundFormat(44_100, 2), offer(listOf(entry(100, null, bits(11)))).output(SoundUse.MUSIC))
+        assertEquals(SoundFormat(44_100, 2), offer(listOf(entry(100, null, bits(11)))).output(SoundUse.MUSIC)?.sound)
         assertNull(offer(emptyList()).output(SoundUse.MUSIC))
     }
 
     @Test
     fun theStreamsSetup() {
         val car = offer(listOf(entry(100, "compatibility", bits(15)), entry(101, "guidance", bits(14))))
-        val music = sent(SessionSetup.sound(car, SoundUse.MUSIC, stereo, 9)).dicts("streams").single()
+        val music = sent(SessionSetup.sound(car, SoundUse.MUSIC, CarFormat(stereo, 100), 9)).dicts("streams").single()
         // Said to be music whatever entry it came from: one car stayed silent otherwise.
         assertEquals("media", music.string("audioType")); assertEquals(1L shl 15, music.long("audioFormat")); assertEquals(352, music.int("spf"))
         assertEquals(false, music.bool("input")); assertFalse("dataPort" in music)
-        assertEquals("guidance", sent(SessionSetup.sound(car, SoundUse.PROMPT, SoundFormat(48_000, 1), 9)).dicts("streams").single().string("audioType"))
-        val call = sent(SessionSetup.sound(car, SoundUse.CALL, SoundFormat(16_000, 1), 9, microphonePort = 50_123)).dicts("streams").single()
+        assertEquals("guidance", sent(SessionSetup.sound(car, SoundUse.PROMPT, CarFormat(SoundFormat(48_000, 1), 101), 9)).dicts("streams").single().string("audioType"))
+        val call = sent(SessionSetup.sound(car, SoundUse.CALL, CarFormat(SoundFormat(16_000, 1), 100), 9, microphonePort = 50_123)).dicts("streams").single()
         assertEquals(true, call.bool("input")); assertEquals(50_123, call.int("dataPort"))
 
-        val ports = SessionSetup.soundPorts(SoundUse.MUSIC, sent(mapOf("streams" to listOf(mapOf("type" to 101, "dataPort" to 1), mapOf("type" to 100, "dataPort" to 6000, "controlPort" to 6001)))))!!
+        val ports = SessionSetup.soundPorts(100, sent(mapOf("streams" to listOf(mapOf("type" to 101, "dataPort" to 1), mapOf("type" to 100, "dataPort" to 6000, "controlPort" to 6001)))))!!
         assertEquals(6000, ports.data); assertEquals(6001, ports.sync)
-        assertNull(SessionSetup.soundPorts(SoundUse.MUSIC, sent(mapOf("streams" to emptyList<Any>()))))
-        assertEquals(9L, sent(SessionSetup.end(SoundUse.MUSIC, CarSoundOffer.of(Dict(emptyMap<String, Any>())), 9)).dicts("streams").single().long("streamConnectionID"))
+        assertNull(SessionSetup.soundPorts(100, sent(mapOf("streams" to emptyList<Any>()))))
+        assertEquals(9L, sent(SessionSetup.end(SoundUse.MUSIC, 100, CarSoundOffer.of(Dict(emptyMap<String, Any>())), 9)).dicts("streams").single().long("streamConnectionID"))
     }
 
     // ------------------------------------------------------------------ packets
@@ -87,7 +101,7 @@ class SoundTest {
     fun theCarHearsWhatWasPlayed() {
         val all = pcm(352 * 5 + 100)
         for (chunk in listOf(4, 1000, 1408, 4096, all.size)) {
-            val phone = SoundPackets(SoundUse.MUSIC, stereo, SoundPackets.key(secret, 5))
+            val phone = SoundPackets(CarFormat(stereo, 100), SoundPackets.key(secret, 5))
             val packets = all.indices.step(chunk).flatMap { phone.add(all, it, minOf(chunk, all.size - it), 0) }
             // The last 100 samples wait for more.
             assertEquals(5, packets.size); assertEquals(12 + 1408 + 16 + 8, packets[0].size)
@@ -97,24 +111,37 @@ class SoundTest {
 
     @Test
     fun whenASampleWasMade() {
-        val phone = SoundPackets(SoundUse.MUSIC, stereo, null)
-        val first = ByteBuffer.wrap(phone.sync())
+        val phone = SoundPackets(CarFormat(stereo, 100), null)
+        val first = ByteBuffer.wrap(phone.sync(990_000_000))
         assertEquals(0x90D40000.toInt(), first.getInt(0)); assertEquals(0, first.getInt(4)); assertEquals(20, first.capacity())
+        assertEquals("the sound starts now", PhoneClock.time(990_000_000), first.getLong(8))
         // 480 samples are 10 ms: one packet of 352 leaves, 128 wait.
         phone.add(pcm(480), 0, 480 * 4, 1_000_000_000)
-        val second = ByteBuffer.wrap(phone.sync())
+        val second = ByteBuffer.wrap(phone.sync(0))
         assertEquals(0x80D40001.toInt(), second.getInt(0)); assertEquals(352, second.getInt(4)); assertEquals(352, second.getInt(16))
         assertEquals(PhoneClock.time(1_000_000_000 + 352 * 1_000_000_000L / 48_000), second.getLong(8))
         // The next 10 ms come on time: 960 samples, two packets sent, and the clock agrees to a sample.
         phone.add(pcm(480), 0, 480 * 4, 1_010_000_000)
-        val third = ByteBuffer.wrap(phone.sync())
+        val third = ByteBuffer.wrap(phone.sync(0))
         assertEquals(704, third.getInt(4))
         assertEquals(1_000_000_000 + 704 * 1_000_000_000.0 / 48_000, (third.getLong(8) ushr 32) * 1e9 + (third.getLong(8) and 0xFFFF_FFFFL) / 4.294967296, 20_000.0)
     }
 
     @Test
+    fun compressedPackets() {
+        val phone = SoundPackets(CarFormat(stereo, 102, compressed = true), null)
+        phone.sync(0)
+        val first = ByteBuffer.wrap(phone.add(byteArrayOf(1, 2, 3), 5_000_000_000)); val second = ByteBuffer.wrap(phone.add(ByteArray(700), 5_021_333_333))
+        // The frame as it is, and the time goes on by its samples, not by its bytes.
+        assertArrayEquals(byteArrayOf(1, 2, 3), first.array().copyOfRange(12, 15)); assertEquals(102, first.get(1).toInt())
+        assertEquals(0, first.getInt(4)); assertEquals(1024, second.getInt(4)); assertEquals(712, second.capacity())
+        val sync = ByteBuffer.wrap(phone.sync(0))
+        assertEquals(2048, sync.getInt(4)); assertEquals(PhoneClock.time(5_021_333_333 + 1024 * 1_000_000_000L / 48_000), sync.getLong(8))
+    }
+
+    @Test
     fun anOldCarsPacketsAreOpen() {
-        val packet = SoundPackets(SoundUse.PROMPT, SoundFormat(16_000, 1), null).add(ByteArray(704) { it.toByte() }, 0, 704, 0).single()
+        val packet = SoundPackets(CarFormat(SoundFormat(16_000, 1), 101), null).add(ByteArray(704) { it.toByte() }, 0, 704, 0).single()
         assertEquals(12 + 704, packet.size); assertEquals(101, packet[1].toInt()); assertEquals(1, packet[12].toInt()); assertEquals(0, packet[13].toInt())
     }
 

@@ -7,23 +7,32 @@ import java.net.InetAddress
 import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
 import net.prototux.aare.carplay.session.SoundStream
-import net.prototux.aare.carplay.sound.SoundPackets
+import net.prototux.aare.carplay.sound.SoundEncoder
+import net.prototux.aare.link.SoundFormat
 
 /**
  * Plays one sound stream in the car. A thread of its own sends a packet whenever one is due, silence
  * when there's nothing to play. It never catches up after it was held up: what comes in a burst
- * stays in the car as a delay until the stream ends.
+ * stays in the car as a delay until the stream ends. [encoder] makes one for a compressed stream.
  */
-internal class SoundSender(private val socket: DatagramSocket, private val address: InetAddress, val stream: SoundStream) {
-    private val frame = 2 * stream.format.channels
-    private val packet = ByteArray(SoundPackets.SAMPLES * frame)
+internal class SoundSender(
+    private val socket: DatagramSocket,
+    private val address: InetAddress,
+    val stream: SoundStream,
+    private val encoder: (SoundFormat) -> SoundEncoder,
+    private val onNoEncoder: (IOException) -> Unit,
+) {
+    private val format = stream.format.sound
+    private val frame = 2 * format.channels
+    private val packet = ByteArray(stream.format.samples * frame)
+    private val each = stream.format.samples * 1_000_000_000L / format.sampleRate
     /** What waits to be played, as a ring. */
-    private val ring = ByteArray(stream.format.sampleRate * MOST_WAITING_MS / 1000 * frame)
+    private val ring = ByteArray(format.sampleRate * MOST_WAITING_MS / 1000 * frame)
     private var first = 0
     private var filled = 0
     @Volatile private var closed = false
 
-    /** Packets the phone couldn't send. Those lost in the air nobody tells it about. */
+    /** Packets the phone couldn't make or send. Those lost in the air nobody tells it about. */
     @Volatile var lost = 0L
         private set
 
@@ -46,15 +55,32 @@ internal class SoundSender(private val socket: DatagramSocket, private val addre
     fun close() { closed = true; socket.close() }
 
     private fun run() {
-        val each = SoundPackets.SAMPLES * 1_000_000_000L / stream.format.sampleRate
+        if (!stream.format.compressed) return play { now -> stream.packets.add(packet, 0, packet.size, now) }
+        // Made here, as it takes a while and the connection has other things to do.
+        val made = try { encoder(format) } catch (e: IOException) { close(); return onNoEncoder(e) }
+        made.use {
+            /** Packets the encoder still has: each comes out with the time it went in. */
+            var inside = 0
+            play { now ->
+                try {
+                    val frames = it.encode(packet)
+                    inside++
+                    frames.map { f -> inside--; stream.packets.add(f, now - inside * each) }
+                } catch (_: IOException) { lost++; emptyList() }
+            }
+        }
+    }
+
+    /** Until it's closed. [pack]: what to send now, out of [packet]. */
+    private fun play(pack: (now: Long) -> List<ByteArray>) {
         var due = System.nanoTime()
         var syncAt = due
         while (!closed) {
             val now = System.nanoTime()
             if (now < due) { LockSupport.parkNanos(due - now); continue }
-            if (now >= syncAt) { stream.ports.sync?.let { send(stream.packets.sync(), it) }; syncAt = now + SYNC_EVERY }
+            if (now >= syncAt) { stream.ports.sync?.let { send(stream.packets.sync(now), it) }; syncAt = now + SYNC_EVERY }
             take()
-            stream.packets.add(packet, 0, packet.size, now).forEach { send(it, stream.ports.data) }
+            pack(now).forEach { send(it, stream.ports.data) }
             due = if (now - due > HELD_UP) now + each else due + each
         }
     }

@@ -116,8 +116,8 @@ class CarPlayLink(
             val display = car.screen ?: return
             val its = listener.onCar(introduction(car))
             screen = PlayScreen(display, takeIt = { connection.tell { takeScreen(it) } }, leaveIt = { connection.tell { showCar(it) } })
-            speakers = (if (soundThroughCar()) listOf(SoundUse.MUSIC, SoundUse.PROMPT) else emptyList()).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it) } }.toMap()
-            microphone = car.sound.input(SoundUse.ASSISTANT)?.takeIf { settings.habits.microphone }?.let { format ->
+            speakers = (if (soundThroughCar()) listOf(SoundUse.MUSIC, SoundUse.PROMPT) else emptyList()).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it.sound) } }.toMap()
+            microphone = car.sound.input(SoundUse.ASSISTANT)?.sound?.takeIf { settings.habits.microphone }?.let { format ->
                 PlayMicrophone(format, ask = { connection.tell { openMicrophone(it) } }, leave = { connection.tell { closeMicrophone(it) } })
             }
             parts = its

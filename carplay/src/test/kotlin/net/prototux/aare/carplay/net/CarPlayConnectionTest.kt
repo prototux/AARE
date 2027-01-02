@@ -1,5 +1,6 @@
 package net.prototux.aare.carplay.net
 
+import java.io.IOException
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -18,8 +19,10 @@ import net.prototux.aare.carplay.pairing.PhoneIdentity
 import net.prototux.aare.carplay.session.CarDisplay
 import net.prototux.aare.carplay.session.CarInfo
 import net.prototux.aare.carplay.session.PhoneDescription
+import net.prototux.aare.carplay.session.SessionCar
 import net.prototux.aare.carplay.session.SessionEnd
 import net.prototux.aare.carplay.session.SessionHabits
+import net.prototux.aare.carplay.sound.SoundEncoder
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
 import org.junit.After
@@ -66,10 +69,11 @@ class CarPlayConnectionTest {
         override fun onNote(line: String) {}
     }
 
+    private var encoder: SoundEncoder? = null
     private val connection = connectionTo(server.port)
     private fun connectionTo(port: Int) = CarPlayConnection(network, Receiver(listOf(nobody, server.address), port), SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity("5B4A7E6C-0000-4000-8000-000000000001", Signatures.newSecret(SecureRandom())),
-        null, null, SessionHabits()), listener)
+        null, null, SessionHabits(), { encoder ?: throw IOException("no encoder here") }), listener)
 
     @After
     fun close() = server.close()
@@ -98,6 +102,53 @@ class CarPlayConnectionTest {
         connection.close()
         expect("ended")
         assertEquals("closed", end.why); assertEquals("TEARDOWN /", synchronized(server.car) { server.car.asked.last() })
+    }
+
+    /** Like a real one, it keeps the latest frame, and this one loses the fifth. */
+    private class Encoder : SoundEncoder {
+        private val kept = ArrayDeque<ByteArray>()
+        private var count = 0
+        @Volatile var closed = false
+        override fun encode(pcm: ByteArray): List<ByteArray> {
+            assertEquals(4096, pcm.size)
+            if (++count == 5) throw IOException("busy")
+            kept += byteArrayOf(count.toByte(), 0, 0)
+            return if (kept.size > 1) listOf(kept.removeFirst()) else emptyList()
+        }
+        override fun close() { closed = true }
+    }
+
+    private fun carTakesAac() { server.car.info = SessionCar.INFO + mapOf("audioFormats" to listOf(mapOf("type" to 102, "audioType" to "media", "audioOutputFormats" to (1L shl 23)))) }
+
+    @Test
+    fun compressedSound() {
+        carTakesAac()
+        val made = Encoder().also { encoder = it }
+        bring()
+        connection.tell { now -> openSound(SoundUse.MUSIC, now) }
+        expect("sound")
+        until("ten packets") { server.sound.size >= 10 }
+        val packets = server.sound.take(10).map { ByteBuffer.wrap(it.bytes) }
+        assertEquals((0 until 10).toList(), packets.map { it.getShort(2).toInt() }); assertEquals((0 until 10).map { it * 1024 }, packets.map { it.getInt(4) })
+        assertTrue(packets.all { it.get(1).toInt() == 102 && it.capacity() == 12 + 3 + 16 + 8 })
+        // In real time: 21 ms each, and one was lost.
+        val took = (server.sound[9].at - server.sound[0].at) / 1e6
+        assertEquals(213.0, took, 40.0); assertEquals(1, sound.lost)
+        connection.tell { now -> closeSound(SoundUse.MUSIC, now) }
+        until("the encoder is closed") { made.closed }
+        connection.close()
+        expect("ended")
+    }
+
+    @Test
+    fun noEncoder() {
+        carTakesAac()
+        bring()
+        connection.tell { now -> openSound(SoundUse.MUSIC, now) }
+        expect("sound", "no sound")
+        assertFalse(sound.play(ByteArray(400), 0, 400)); assertEquals(0, server.sound.size)
+        connection.close()
+        expect("ended")
     }
 
     @Test

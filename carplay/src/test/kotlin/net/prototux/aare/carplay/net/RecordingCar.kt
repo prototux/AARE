@@ -18,7 +18,7 @@ import net.prototux.aare.carplay.sound.SoundPackets
 /**
  * The made-up car as a program, to run next to the app on a phone: it takes one connection at the
  * given port for so many seconds, touches the screen and shows its camera on the way, and writes
- * down what it got: `screen.h264`, a `sound-….pcm` for each use (16 bit, low byte first), and a line for
+ * down what it got: `screen.h264`, a `sound-….pcm` (16 bit, low byte first) or `.aac` for each use, and a line for
  * each event. Its microphone hears a tone of 660 Hz for as long as the phone listens.
  */
 fun main(args: Array<String>) {
@@ -30,6 +30,7 @@ fun main(args: Array<String>) {
     val car = SessionCar()
     car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "manufacturer" to "Audi", "audioFormats" to listOf(
         mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15)),
+        mapOf("type" to 102, "audioType" to "media", "audioOutputFormats" to (1L shl 23)),
         mapOf("type" to 100, "audioType" to "speechRecognition", "audioOutputFormats" to (1L shl 6), "audioInputFormats" to (1L shl 6)),
         mapOf("type" to 101, "audioType" to "default", "audioOutputFormats" to (1L shl 15))))
     var box: SealedBox? = null
@@ -113,11 +114,17 @@ fun main(args: Array<String>) {
         val gaps = packets.zipWithNext { a, b -> (b.at - a.at) / 1e6 }.sorted()
         say("$use: ${packets.size} packets from ${"%.1f".format((packets.first().at - began) / 1e9)} to ${"%.1f s".format((packets.last().at - began) / 1e9)}" +
             if (gaps.isEmpty()) "" else ", between two: median %.1f ms, longest %.1f ms".format(gaps[gaps.size / 2], gaps.last()))
-        FileOutputStream(File(out, "sound-${packets.first().bytes[1].toInt() and 0x7F}-$use.pcm"), true).use { to ->
-            for (p in packets) open(p.bytes, keys.getValue(stream))!!.let { pcm -> to.write(ByteArray(pcm.size) { pcm[it xor 1] }) }
+        val type = packets.first().bytes[1].toInt() and 0x7F
+        FileOutputStream(File(out, "sound-$type-$use.${if (type == 102) "aac" else "pcm"}"), true).use { to ->
+            for (p in packets) open(p.bytes, keys.getValue(stream))!!.let { b -> if (type == 102) to.write(aacHead(b.size) + b) else to.write(ByteArray(b.size) { b[it xor 1] }) }
         }
     }
     say("pictures $frames, screen messages ${server.screen.size}, sound packets ${sound.size}, syncs ${server.syncs.size}, signs of life ${server.signs.size}, unreadable $unread")
     picture.close(); server.close()
     System.exit(0)
+}
+
+/** What players want in front of a frame of [size] bytes: AAC-LC, 48 kHz, stereo. */
+private fun aacHead(size: Int): ByteArray = (size + 7).let { n ->
+    byteArrayOf(0xFF.toByte(), 0xF1.toByte(), 0x4C, (0x80 or (n shr 11)).toByte(), (n shr 3).toByte(), (n and 7 shl 5 or 0x1F).toByte(), 0xFC.toByte())
 }
