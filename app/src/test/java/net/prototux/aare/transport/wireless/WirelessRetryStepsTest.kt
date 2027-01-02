@@ -188,7 +188,7 @@ class WirelessRetryStepsTest {
 
     /** Each retry is a chance for the driver to have tapped Trust meanwhile. */
     @Test fun aSetupCertificateNotTrustedYetIsTriedAgainWhileTheCarIsConnected() {
-        val untrusted = WppCertificateRefusedException(UntrustedCar("wpp:00:11:22:33:44:55", "ab", changed = false), IOException("handshake"))
+        val untrusted = WppCertificateRefusedException(UntrustedCar("wpp:00:11:22:33:44:55", "ab", issuer = "", changed = false), IOException("handshake"))
         assertEquals(allRetries, series(untrusted))
         assertEquals("the car is gone", gaveUp, series(untrusted, carConnected = false))
     }
