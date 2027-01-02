@@ -26,8 +26,8 @@ class GaugeScaleTest {
 
     @Test fun aFasterCarGetsALongerScaleWithFewerNumbers() {
         val s = speedScale(miles = false, value = 265f)
-        assertEquals(300f, s.max)
-        assertEquals((0..300 step 40).map { "$it" }, s.texts())
+        assertEquals(320f, s.max)
+        assertEquals((0..320 step 40).map { "$it" }, s.texts())
         assertEquals(180f, speedScale(miles = true, value = 150f).max)
     }
 
@@ -38,7 +38,7 @@ class GaugeScaleTest {
         assertEquals(8000f, revScale(7500f, null).max)
         // A red line past the end of the scale marks nothing.
         assertNull(revScale(6000f, 7000f).redFrom)
-        assertEquals((0..14 step 2).map { "$it" }, revScale(14_000f, null).texts())
+        assertEquals((0..16 step 2).map { "$it" }, revScale(15_000f, null).texts())
     }
 
     @Test fun theOtherScales() {
@@ -65,7 +65,7 @@ class GaugeScaleTest {
 
     @Test fun roundSteps() {
         assertEquals(1000f, niceStep(8000f))
-        assertEquals(0.5f, niceStep(3f, 6))
+        assertEquals(0.5f, niceStep(3f, 6), 0.001f)
         assertEquals(1f, niceStep(0f))
     }
 

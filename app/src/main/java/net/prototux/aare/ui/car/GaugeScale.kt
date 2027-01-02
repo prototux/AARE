@@ -37,16 +37,19 @@ private const val SPEED_STEP = 20f
 /** The speedometer: to 220 km/h or 140 mph, further only for a car that goes faster. The last part is red. */
 internal fun speedScale(miles: Boolean, value: Float?): GaugeScale {
     val usual = if (miles) 140f else 220f
-    val max = if (value == null || value <= usual) usual else usual + ceil((value - usual) / (2 * SPEED_STEP)) * 2 * SPEED_STEP
+    val reached = if (value == null || value <= usual) usual else usual + ceil((value - usual) / (2 * SPEED_STEP)) * 2 * SPEED_STEP
     // Labels stay readable: a step twice as wide once there would be too many.
-    val step = if (max / SPEED_STEP > 12) 2 * SPEED_STEP else SPEED_STEP
+    val step = if (reached / SPEED_STEP > 12) 2 * SPEED_STEP else SPEED_STEP
+    // The scale ends on a number, so the ticks are evenly spaced.
+    val max = ceil(reached / step) * step
     return steppedScale(0f, max, step, minor = 4, redFrom = max - 2 * SPEED_STEP)
 }
 
 /** The rev counter, in thousands, to [rpmMax] and red from [redline]. */
 internal fun revScale(rpmMax: Float, redline: Float?): GaugeScale {
-    val max = ceil(rpmMax.coerceAtLeast(1000f) / 1000f) * 1000f
-    val step = if (max > 10_000f) 2000f else 1000f
+    val reached = rpmMax.coerceAtLeast(1000f)
+    val step = if (reached > 10_000f) 2000f else 1000f
+    val max = ceil(reached / step) * step
     return steppedScale(0f, max, step, redFrom = redline, divisor = 1000f)
 }
 
