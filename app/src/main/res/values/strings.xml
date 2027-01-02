@@ -1701,6 +1701,8 @@
     <string name="fix_wireless_text">A VPN on the phone can take the car\'s Wi-Fi: leave AARE out of it, or turn it off for a try. Then try these, one at a time.</string>
     <string name="fix_reconnect">AARE stays off after the car ended the connection</string>
     <string name="fix_reconnect_text">Over USB, AARE then waits until you plug the cable in again or tap Connect on its home screen. For a car that ends the connection when you didn\'t ask it to, turn this on.</string>
+    <string name="fix_unwanted">AARE connects to a car it should leave alone</string>
+    <string name="fix_unwanted_text">Someone else\'s car, say. Let AARE wait until you tap Connect, or never use wireless with that car.</string>
     <string name="fix_no_picture">Sound plays, but no picture</string>
     <string name="fix_black_screen">The screen stays black after connecting</string>
     <string name="fix_slideshow">The picture is a slideshow</string>

@@ -55,6 +55,7 @@ internal val PROBLEMS = listOf(
     Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CONNECTION, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI,
         CarFix.NO_WIRELESS_PINGS),
     Problem(R.string.fix_reconnect, R.string.fix_reconnect_text, CarFix.RECONNECT),
+    Problem(R.string.fix_unwanted, R.string.fix_unwanted_text, OnPage(Page.CAR, R.string.quirks_wireless_title)),
     Problem(R.string.fix_no_picture, R.string.fix_one_at_a_time,
         OnPage(Page.CONNECTION, R.string.setup_bt_address_label), CarFix.VIDEO_HEADERS_ONCE, OnPage(Page.CONNECTION, R.string.setup_toggle_force_h264_title)),
     Problem(R.string.fix_black_screen, R.string.fix_one_at_a_time,
