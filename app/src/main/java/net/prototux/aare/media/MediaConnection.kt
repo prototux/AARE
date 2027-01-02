@@ -153,7 +153,7 @@ internal class MediaConnection(
         refused = false
         val future = try {
             val token = SessionToken(context, app.service)
-            library = token.type == SessionToken.TYPE_LIBRARY_SERVICE
+            library = declaresLibrary()
             MediaBrowser.Builder(context, token)
                 .setConnectionHints(rootHints(context))
                 .setListener(listener)
@@ -390,31 +390,26 @@ internal class MediaConnection(
      */
     suspend fun playSearch(query: String): SearchPlay {
         val before = state.value.info
-        val old = if (declaresLibrary()) null else legacyBrowser?.takeIf { it.isConnected } ?: connectLegacy()
-        try {
-            val session = old?.let { runCatching { FwController(context, it.sessionToken) }.getOrNull() }
-            val voice = session?.takeIf { (it.playbackState?.actions ?: 0L) and FwPlaybackState.ACTION_PLAY_FROM_SEARCH != 0L }
-            // What an old-style app says itself: media3 answers for it that it can always be searched.
-            val searchable = old?.extras?.getBoolean(MediaKeys.SEARCH_SUPPORTED, false)
-                ?: ((status.value as? Status.Ready)?.searchSupported == true)
-            DiagLog.add("music: a search in $packageName, " + when {
-                voice != null -> "by its voice search"
-                searchable -> "in its library"
-                else -> "which has none"
-            })
-            when {
-                voice != null -> voice.transportControls.playFromSearch(query, null)
-                searchable -> play(firstPlayable(query) ?: return SearchPlay.NothingFound)
-                else -> return SearchPlay.CantSearch
-            }
-            val started = withTimeoutOrNull(SEARCH_PLAY_TIMEOUT_MS) { state.first { startedBySearch(before, it.info) } }?.info
-                // The very song that was on already: the app says nothing new then.
-                ?: state.value.info?.takeIf { voice == null && it.playing }
-            return started?.let { SearchPlay.Plays(it) } ?: SearchPlay.NothingFound
-        } finally {
-            // Only connected for this search: nothing else would use or end it.
-            if (library) dropLegacy()
+        val old = if (library) null else legacyBrowser?.takeIf { it.isConnected } ?: connectLegacy()
+        val session = old?.let { runCatching { FwController(context, it.sessionToken) }.getOrNull() }
+        val voice = session?.takeIf { (it.playbackState?.actions ?: 0L) and FwPlaybackState.ACTION_PLAY_FROM_SEARCH != 0L }
+        // What an old-style app says itself: media3 answers for it that it can always be searched.
+        val searchable = old?.extras?.getBoolean(MediaKeys.SEARCH_SUPPORTED, false)
+            ?: ((status.value as? Status.Ready)?.searchSupported == true)
+        DiagLog.add("music: a search in $packageName, " + when {
+            voice != null -> "by its voice search"
+            searchable -> "in its library"
+            else -> "which has none"
+        })
+        when {
+            voice != null -> voice.transportControls.playFromSearch(query, null)
+            searchable -> play(firstPlayable(query) ?: return SearchPlay.NothingFound)
+            else -> return SearchPlay.CantSearch
         }
+        val started = withTimeoutOrNull(SEARCH_PLAY_TIMEOUT_MS) { state.first { startedBySearch(before, it.info) } }?.info
+            // The very song that was on already: the app says nothing new then.
+            ?: state.value.info?.takeIf { voice == null && it.playing }
+        return started?.let { SearchPlay.Plays(it) } ?: SearchPlay.NothingFound
     }
 
     private suspend fun firstPlayable(query: String): MediaItem? = try {

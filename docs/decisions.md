@@ -2956,3 +2956,10 @@ four pages people look for, and *All settings*.
   help. They stay where they are: a setting in two places would have two states on screen.
 - Calls moved from the connection page to *Messages and calls*, updates to *About AARE*, and the connection's technical
   details (transport, video, certificate) from the home screen to *Advanced*.
+
+## Older music players are opened the way they expect
+
+A music player is either a media3 library or an old-style browser service, and AARE opens the two differently: an old one
+gets the root hints it knows and `playFromMediaId`. Which one it is came from `SessionToken.getType`, and media3 answers
+"library" for both kinds, so the old way never ran: VLC answered with its empty "suggested" root and showed *Nothing here*.
+The player's own manifest decides now (`MediaConnection.declaresLibrary`).
