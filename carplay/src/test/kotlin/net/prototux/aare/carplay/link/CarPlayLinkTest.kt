@@ -1,5 +1,6 @@
 package net.prototux.aare.carplay.link
 
+import java.io.IOException
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -99,7 +100,7 @@ class CarPlayLinkTest {
 
     @Volatile private var broke = false
     private val link = CarPlayLink(network, Receiver(listOf(server.address), server.port), SessionSettings(
-        PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity.new(), null, null, SessionHabits()),
+        PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity.new(), null, null, SessionHabits(), { throw IOException("no encoder here") }),
         "02:00:00:00:00:03", listener, remember = { hears("remembered") }, onMicrophoneBreaks = { broke = true })
 
     @After

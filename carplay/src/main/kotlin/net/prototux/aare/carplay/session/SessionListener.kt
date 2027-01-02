@@ -3,12 +3,12 @@ package net.prototux.aare.carplay.session
 import net.prototux.aare.carplay.input.InputDevice
 import net.prototux.aare.carplay.input.InputEvent
 import net.prototux.aare.carplay.pairing.PairedCar
+import net.prototux.aare.carplay.sound.CarFormat
 import net.prototux.aare.carplay.sound.MicPackets
 import net.prototux.aare.carplay.sound.SoundPackets
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.carplay.video.VideoMessages
 import net.prototux.aare.link.LinkStage
-import net.prototux.aare.link.SoundFormat
 
 /** What one kind of car turned out to want. The defaults fit most. */
 data class SessionHabits(
@@ -22,7 +22,7 @@ data class SessionHabits(
 )
 
 /** A sound stream the car opened. */
-internal class SoundStream(val use: SoundUse, val number: Long, val format: SoundFormat, val ports: SessionSetup.SoundPorts, val packets: SoundPackets)
+internal class SoundStream(val use: SoundUse, val number: Long, val format: CarFormat, val ports: SessionSetup.SoundPorts, val packets: SoundPackets)
 
 internal class SessionEnd(
     val why: String,

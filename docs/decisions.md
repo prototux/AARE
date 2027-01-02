@@ -2774,8 +2774,7 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 
 ### Sound
 
-- **Plain PCM only for now** (`sound/`), 48 kHz where the car takes it. A car with nothing but compressed sound stays silent:
-  that needs an encoder in the app.
+- **Plain PCM** (`sound/`) unless the car wants AAC, 48 kHz where it takes that.
 - Music is always announced as music, whatever entry of the car's list it came from: one car took everything and played nothing.
 - Packets are made here but not timed: what leaves in a burst stays in the car as a delay until the stream ends, so the sender
   has to keep to real time.
@@ -2789,6 +2788,9 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   says so, and one that answers "not without pairing" is paired after all. Never one that was paired before or named its key over
   Bluetooth, or anyone on its Wi-Fi could take its place by calling itself old. Its pictures are still encrypted, with a key anyone can
   work out.
+- **Music goes as AAC where the car has a stream of its own for it** (number 102), as plain sound otherwise. One car took plain music in
+  the main stream, never played it and left after 6 s. Android's own encoder makes it (`AacEncoder`, 256 kbit/s), on the thread that sends
+  the sound; prompts and the microphone stay plain, which needs no encoder and adds no delay.
 - **What the phone says it can do depends on the receiver** (`featuresFor`): a car turned the phone's screen down when the list had
   nothing it knew, another leaves when there is any list.
 - A car that no longer knows the phone is paired again on the same connection. One that shows another key than it named over

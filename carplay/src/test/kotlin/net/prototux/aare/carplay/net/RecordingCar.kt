@@ -7,6 +7,9 @@ import java.nio.ByteOrder
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.sin
+import net.prototux.aare.carplay.accessory.FakeCar
+import net.prototux.aare.carplay.accessory.Marker
+import net.prototux.aare.carplay.accessory.Messages
 import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.crypto.derive
 import net.prototux.aare.carplay.session.SessionCar
@@ -15,7 +18,7 @@ import net.prototux.aare.carplay.sound.SoundPackets
 /**
  * The made-up car as a program, to run next to the app on a phone: it takes one connection at the
  * given port for so many seconds, touches the screen and shows its camera on the way, and writes
- * down what it got: `screen.h264`, a `sound-….pcm` for each use (16 bit, low byte first), and a line for
+ * down what it got: `screen.h264`, a `sound-….pcm` (16 bit, low byte first) or `.aac` for each use, and a line for
  * each event. Its microphone hears a tone of 660 Hz for as long as the phone listens.
  */
 fun main(args: Array<String>) {
@@ -25,8 +28,9 @@ fun main(args: Array<String>) {
     fun say(line: String) = println("%7.3f %s".format((System.nanoTime() - began) / 1e9, line))
     val picture = FileOutputStream(File(out, "screen.h264"))
     val car = SessionCar()
-    car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "audioFormats" to listOf(
+    car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "manufacturer" to "Audi", "audioFormats" to listOf(
         mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15)),
+        mapOf("type" to 102, "audioType" to "media", "audioOutputFormats" to (1L shl 23)),
         mapOf("type" to 100, "audioType" to "speechRecognition", "audioOutputFormats" to (1L shl 6), "audioInputFormats" to (1L shl 6)),
         mapOf("type" to 101, "audioType" to "default", "audioOutputFormats" to (1L shl 15))))
     var box: SealedBox? = null
@@ -56,6 +60,16 @@ fun main(args: Array<String>) {
             }
         }
     }
+    // As an Audi does: it goes on with the accessory link in the session once the phone is heard there.
+    val radio = FakeCar({ car.asks("iAPSendMessage", mapOf("data" to it)) })
+    car.onAccessory = { bytes -> if (bytes.contentEquals(Marker.BYTES)) radio.call() else radio.fromPhone(bytes) }
+    var heard = 0
+    fun hear() = synchronized(car) {
+        while (heard < radio.heard.size) radio.heard[heard++].let { m ->
+            val song = m.takeIf { it.id == Messages.SONG }?.run { ", \"${group(0)?.string(1)}\" by ${group(0)?.string(12)}, ${group(1)?.u8(0)?.let { if (it == 1) "plays" else "paused" }} in ${group(1)?.string(7)}" }
+            say("accessory: $m${song.orEmpty()}")
+        }
+    }
     say("waiting at port ${server.port}")
     thread(isDaemon = true) {
         var at = 0
@@ -68,14 +82,19 @@ fun main(args: Array<String>) {
         }
     }
     var told = 0
-    fun tell() = synchronized(car) { while (told < car.asked.size) car.asked[told++].let { if (it != "POST /feedback") say("phone: $it") } }
-    fun until(second: Double) { while ((System.nanoTime() - began) / 1e9 < second) { Thread.sleep(20); tell() } }
+    fun tell() = synchronized(car) { while (told < car.asked.size) car.asked[told++].let { if (it != "POST /feedback" && it != "iAPSendMessage") say("phone: $it") } }
+    fun until(second: Double) { while ((System.nanoTime() - began) / 1e9 < second) { Thread.sleep(20); tell(); hear() } }
     while ("RECORD /" !in synchronized(car) { car.asked.toList() }) { until((System.nanoTime() - began) / 1e9 + 0.1); if ((System.nanoTime() - began) / 1e9 > 40) { say("nobody came"); return } }
     val at = (System.nanoTime() - began) / 1e9
     fun touch(down: Boolean, x: Int, y: Int) = server.act {
         asks("hidSendReport", beside = mapOf("uuid" to 1, "hidReport" to byteArrayOf(if (down) 1 else 0, x.toByte(), (x shr 8).toByte(), y.toByte(), (y shr 8).toByte())))
     }
     fun camera(on: Boolean) = server.act { asks("changeModes", mapOf("resources" to listOf(mapOf("resourceID" to 1, "transferType" to if (on) 3 else 4)))) }
+    until(at + 3); say("asks for the song and the route")
+    server.act {
+        radio.say(Messages.ASK_SONG) { group(0) { listOf(0, 1, 4, 6, 12).forEach(::flag) }; group(1) { listOf(0, 1, 7).forEach(::flag) } }
+        radio.say(Messages.ASK_ROUTE) { u16(0, 1) }
+    }
     until(at + 6); say("touch in the middle"); touch(true, 640, 240); Thread.sleep(80); touch(false, 640, 240)
     until(at + 9); say("camera"); camera(true); val before = frames
     until(at + 12); say("camera off, ${frames - before} pictures meanwhile"); camera(false)
@@ -95,11 +114,17 @@ fun main(args: Array<String>) {
         val gaps = packets.zipWithNext { a, b -> (b.at - a.at) / 1e6 }.sorted()
         say("$use: ${packets.size} packets from ${"%.1f".format((packets.first().at - began) / 1e9)} to ${"%.1f s".format((packets.last().at - began) / 1e9)}" +
             if (gaps.isEmpty()) "" else ", between two: median %.1f ms, longest %.1f ms".format(gaps[gaps.size / 2], gaps.last()))
-        FileOutputStream(File(out, "sound-${packets.first().bytes[1].toInt() and 0x7F}-$use.pcm"), true).use { to ->
-            for (p in packets) open(p.bytes, keys.getValue(stream))!!.let { pcm -> to.write(ByteArray(pcm.size) { pcm[it xor 1] }) }
+        val type = packets.first().bytes[1].toInt() and 0x7F
+        FileOutputStream(File(out, "sound-$type-$use.${if (type == 102) "aac" else "pcm"}"), true).use { to ->
+            for (p in packets) open(p.bytes, keys.getValue(stream))!!.let { b -> if (type == 102) to.write(aacHead(b.size) + b) else to.write(ByteArray(b.size) { b[it xor 1] }) }
         }
     }
     say("pictures $frames, screen messages ${server.screen.size}, sound packets ${sound.size}, syncs ${server.syncs.size}, signs of life ${server.signs.size}, unreadable $unread")
     picture.close(); server.close()
     System.exit(0)
+}
+
+/** What players want in front of a frame of [size] bytes: AAC-LC, 48 kHz, stereo. */
+private fun aacHead(size: Int): ByteArray = (size + 7).let { n ->
+    byteArrayOf(0xFF.toByte(), 0xF1.toByte(), 0x4C, (0x80 or (n shr 11)).toByte(), (n shr 3).toByte(), (n and 7 shl 5 or 0x1F).toByte(), 0xFC.toByte())
 }
