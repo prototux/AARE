@@ -514,7 +514,7 @@
     <string name="rail_button_layouts">Dashboard layout</string>
     <string name="dash_layout_personalize">Personalize layout</string>
     <string name="dash_layout_personalize_hint">Resize, add, remove and swap the dashboard\'s cards, saved for this car</string>
-    <string name="dash_layout_personalize_parked">When parked, or with Passenger mode on</string>
+    <string name="dash_layout_personalize_parked">Available while parked, or with Passenger mode on</string>
     <string name="dash_layout_automatic">Automatic</string>
     <string name="dash_layout_switch">Dashboard layout</string>
     <string name="dash_layout_preview_title">Preview layouts when switching</string>
@@ -762,7 +762,16 @@
     <string name="setup_switch_dark_bar">Dark bar, even with day colors</string>
     <string name="setup_switch_hide_bar">Hide the bar behind a button (when parked, or in Passenger mode)</string>
     <string name="bar_reveal">Show the bar</string>
-    <string name="setup_switch_passenger">Passenger mode: no driving restrictions (the driver must not use the screen)</string>
+    <string name="car_settings_passenger_hint">No driving restrictions. The driver must not use the screen.</string>
+    <string name="car_settings_passenger_parked">Turn this on while parked, or in AARE on the phone</string>
+    <string name="car_settings_while_moving">Look and Dashboard are locked while driving.</string>
+    <string name="car_data_full_list_parked">Only the main values are shown while driving.</string>
+    <string name="unit_km">km</string>
+    <string name="unit_mi">mi</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_fahrenheit">°F</string>
+    <string name="unit_kpa">kPa</string>
+    <string name="unit_psi">psi</string>
     <string name="setup_switch_message_notifications">Message notifications</string>
     <string name="setup_switch_audio_next_connection">Phone audio in the car (next connection)</string>
     <string name="setup_nothing_to_open">This phone has no app that can open this</string>

@@ -121,12 +121,12 @@ internal fun CarScreenRoot(runtime: CarRuntime, modifier: Modifier = Modifier) {
                                 audioOnly = shown == StandaloneDisplay.AUDIO_ONLY)
                         }
                         CarAppKind.BROWSER -> BrowserScreen(runtime, ui.drivingRestricted, settings.apps.browserUrl, mod)
-                        CarAppKind.CAR_DATA -> CarDataScreen(mod)
+                        CarAppKind.CAR_DATA -> CarDataScreen(mod, ui.drivingRestricted)
                         CarAppKind.VIDEOS -> VideosScreen(runtime, ui.drivingRestricted, settings, mod)
                         CarAppKind.HOME -> HomeScreen(ui.home, actions, mod)
                         CarAppKind.OBD -> net.prototux.aare.ui.car.obd.ObdAppScreen(mod, ui.drivingRestricted, location = { runtime.carLocation })
                         CarAppKind.PHONE -> PhoneScreen(runtime, mod)
-                        CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
+                        CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, ui.drivingRestricted, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
                             layoutEditorShown = ui.layout != CarLayout.CLASSIC) {
                             // Personalizing means using the layouts: switch the dashboard to them.
                             if (!settings.dashboard.dashboardCustom) settings.dashboard.dashboardCustom = true

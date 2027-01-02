@@ -536,7 +536,6 @@
     <string name="accent_blue">파랑</string>
     <string name="accent_white">흰색</string>
     <string name="setup_switch_dark_bar">주간 색상에서도 어두운 바</string>
-    <string name="setup_switch_passenger">동승자 모드: 주행 제한 없음 (운전자는 화면을 사용하면 안 돼요)</string>
     <string name="setup_switch_message_notifications">메시지 알림</string>
     <string name="setup_switch_audio_next_connection">차량에서 휴대전화 오디오 (다음 연결부터)</string>
     <string name="setup_nothing_to_open">이 휴대전화에는 이것을 열 수 있는 앱이 없어요</string>
