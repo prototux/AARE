@@ -308,6 +308,8 @@ class CarUiState {
     var layoutPickerOpen by mutableStateOf(false)
     /** While the shelf is open: the layout tried on the dashboard (null: Automatic). */
     var layoutPreviewId by mutableStateOf<String?>(null)
+    /** The automatic layout as last worked out for this screen, for the outline on the layouts button ([DashLayoutIcon]); null before the first dashboard. */
+    internal var automaticDashLayout by mutableStateOf<DashNode?>(null)
     /** Preview off: the name of the layout just switched to shows (and the knob switches layouts) until this time (uptime ms). */
     var layoutNameUntil by mutableLongStateOf(0L)
     /** Set by the layout editor while it's open: Back first closes what's open in it (true if it did). */

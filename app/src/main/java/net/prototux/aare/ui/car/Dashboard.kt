@@ -39,13 +39,14 @@ internal fun Dashboard(
         val key = state.headUnitKey
         RememberContentSize(state, actions, key, w, h)
         val plan = rememberDashPlan(state, actions, state.layoutKey, w, h, pad, gutter, hasContent, known)
+        SideEffect { state.automaticDashLayout = plan.automatic }
         val knobFocus = rememberDashKnobFocus(state, plan.previewing)
         val switching = rememberLayoutSwitching(state, plan.previewing, plan.editor)
         DashGrid(plan, knobFocus, switching, state, actions, navMap, hasContent, ownCards)
         if (plan.editor == null && key != null) {
             // The shelf docks to the screen's edge, like a tab pulled out; the name keeps the dashboard's margin.
             DashLayoutShelf(state, actions, w, h, plan.automatic)
-            Box(Modifier.fillMaxSize().padding(padding)) { DashLayoutName(state, actions) }
+            Box(Modifier.fillMaxSize().padding(padding)) { DashLayoutName(state, actions, w / h) }
         }
     }
 }
