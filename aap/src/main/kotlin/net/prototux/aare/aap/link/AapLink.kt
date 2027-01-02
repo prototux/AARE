@@ -102,6 +102,7 @@ class AapLink(
         override fun onClosed(session: AapSession, reason: String, error: Throwable?) = listener.onEnded(LinkEnd(
             reason = reason, error = error, during = session.closedDuring.toLinkStage(), carSaidGoodbye = session.headUnitSaidGoodbye,
             carRefused = session.refusedHeadUnit, untrusted = session.pinRefusal, phoneRefused = session.certificateRefusal?.toPhoneRefused(),
+            linkLost = session.linkLost,
         ))
     }
 

@@ -51,9 +51,14 @@ internal data class SessionInfo(
      * kind from carrying it, and nothing checks.
      */
     val lanOneShot: Boolean = false,
+    /** Over USB, on an accessory that may be what Android still lists of a lost link ([net.prototux.aare.transport.UsbComeback]). */
+    val maybeGone: Boolean = false,
 ) {
     /** What follows the LAN session is decided: the same session, without the flag. */
     fun settled(): SessionInfo = copy(lanOneShot = false)
+
+    /** Whether a wireless link may take its place: only while nothing shows that there is a head unit on the cable. */
+    fun givesWay(reachedHeadUnit: Boolean): Boolean = maybeGone && !reachedHeadUnit
 }
 
 /** [replacesSession] for two links: only USB replaces, and only USB is replaced. */
