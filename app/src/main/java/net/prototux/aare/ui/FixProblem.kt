@@ -52,20 +52,23 @@ internal class Problem(val title: Int, val text: Int, vararg val steps: Step)
 /** In the order people meet them: connecting, picture, sound, calls, the rest. */
 internal val PROBLEMS = listOf(
     Problem(R.string.fix_refused, R.string.fix_refused_text, OnPage(Page.ADVANCED, R.string.cert_section_title)),
-    Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CONNECTION, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI),
+    Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CONNECTION, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI,
+        CarFix.NO_WIRELESS_PINGS),
+    Problem(R.string.fix_reconnect, R.string.fix_reconnect_text, CarFix.RECONNECT),
     Problem(R.string.fix_no_picture, R.string.fix_one_at_a_time,
         OnPage(Page.CONNECTION, R.string.setup_bt_address_label), CarFix.VIDEO_HEADERS_ONCE, OnPage(Page.CONNECTION, R.string.setup_toggle_force_h264_title)),
     Problem(R.string.fix_black_screen, R.string.fix_one_at_a_time,
         OnPage(Page.CONNECTION, R.string.setup_bt_address_label), CarFix.ASK_PROJECTION, CarFix.VIDEO_AT_ONCE),
     Problem(R.string.fix_slideshow, R.string.fix_one_at_a_time,
         OnPage(Page.CONNECTION, R.string.setup_toggle_force_h264_title), OnPage(Page.CONNECTION, R.string.setup_toggle_software_h264_title)),
+    Problem(R.string.fix_night, R.string.fix_night_text, OnPage(Page.CAR_SCREEN, R.string.setup_choice_night_source)),
     Problem(R.string.fix_no_sound, R.string.fix_no_sound_text,
         OnPage(Page.SOUND, R.string.audio_how_title), OnPage(Page.SOUND, R.string.sound_output_title)),
     Problem(R.string.fix_music_stops, R.string.fix_music_stops_text, CarFix.MUSIC_DURING_DIRECTIONS),
     Problem(R.string.fix_music_back, R.string.fix_music_back_text, CarFix.ASK_FOR_SOUND_AGAIN),
     Problem(R.string.fix_not_heard, R.string.fix_not_heard_text, OnPage(Page.MESSAGES, R.string.setup_toggle_calls_speaker_title)),
     Problem(R.string.fix_calls_on_phone, R.string.fix_calls_on_phone_text, OnPage(Page.MESSAGES, R.string.setup_toggle_calls_to_car_title)),
-    Problem(R.string.fix_touch, R.string.fix_touch_text, CarFix.TOUCH_AS_SENT, OnPage(Page.CAR, R.string.calibration_title)),
+    Problem(R.string.fix_touch, R.string.fix_touch_text, CarFix.SCALE_TOUCHES, OnPage(Page.CAR, R.string.calibration_title)),
 )
 
 /**

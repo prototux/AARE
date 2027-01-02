@@ -48,7 +48,8 @@ class LinkPrefs internal constructor(private val prefs: SharedPreferences) {
 
     /**
      * Reconnect to cars that offer it with WPP over TCP: the Wi-Fi setup over the car's network
-     * instead of Bluetooth (WirelessConnector). Off: Bluetooth every time, nothing stored.
+     * instead of Bluetooth (WirelessConnector). Off: Bluetooth first every time, nothing stored; only
+     * a car that offers no other way is still set up over its network.
      */
     var wppOverTcp: Boolean by prefs.boolean("wpp_over_tcp", false)
 
@@ -59,6 +60,9 @@ class LinkPrefs internal constructor(private val prefs: SharedPreferences) {
      * to read it, else skip.
      */
     var phoneBluetoothAddress: String by prefs.text("phone_bt_address", "")
+
+    /** The same, as AARE read it through Shizuku or root; empty if it never did. Only told to cars that need it (PhoneBluetoothAddress.own). */
+    var phoneBluetoothAddressRead: String by prefs.text("phone_bt_address_read", "")
 
     /**
      * When the car's Bluetooth answers AARE's pairing request and the phone isn't paired with it,

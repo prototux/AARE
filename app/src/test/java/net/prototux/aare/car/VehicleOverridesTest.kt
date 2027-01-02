@@ -280,6 +280,28 @@ class VehicleOverridesTest {
         assertEquals("a Ford with another maker's radio", null, rest("Ford", "Pioneer"))
     }
 
+    @Test fun keepMusicFocusOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Ford"},"apply":{"keepMusicFocusSeconds":0}}]}""").single().override
+        assertEquals(0, rule.keepMusicFocusSeconds)
+        assertEquals("0 is a value, not unset", 0, rule.over(VehicleOverride(keepMusicFocusSeconds = 60)).keepMusicFocusSeconds)
+        assertEquals(0, VehicleOverride().over(rule).keepMusicFocusSeconds)
+        assertEquals("unset: AARE's default", null, VehicleOverride().keepMusicFocusSeconds)
+    }
+
+    @Test fun askFocusForPromptsOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Honda"},"apply":{"askFocusForPrompts":true}}]}""").single().override
+        assertEquals(true, rule.askFocusForPrompts)
+        assertEquals(true, VehicleOverride().over(rule).askFocusForPrompts)
+        assertEquals(null, VehicleOverride().askFocusForPrompts)
+    }
+
+    @Test fun voiceSessionForPhoneAppsOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Hyundai"},"apply":{"voiceSessionForPhoneApps":true}}]}""").single().override
+        assertEquals(true, rule.voiceSessionForPhoneApps)
+        assertEquals(true, VehicleOverride().over(rule).voiceSessionForPhoneApps)
+        assertEquals(null, VehicleOverride().voiceSessionForPhoneApps)
+    }
+
     @Test fun optInIsParsed() {
         val rules = VehicleOverrides.parse("""{"rules":[{"optIn":true,"match":{"make":"Ford"},"apply":{"dpi":1}},{"match":{"make":"Ford"},"apply":{"dpi":2}}]}""")
         assertEquals(listOf(true, false), rules.map { it.optIn })
@@ -343,6 +365,16 @@ class VehicleOverridesTest {
         assertEquals(true, VehicleOverrides.effective(null, QuirkSettings(startVideoOnFocus = QuirkChoice.ON))?.startVideoOnFocus)
     }
 
+    @Test fun wirelessPingsFromARuleOrTheSetting() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"wirelessPings":false}}]}""").single().override
+        assertEquals(false, rule.wirelessPings)
+        assertEquals(false, VehicleOverride().over(rule).wirelessPings)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings(wirelessPings = QuirkChoice.ON))?.wirelessPings)
+        assertEquals(false, VehicleOverrides.effective(null, QuirkSettings(wirelessPings = QuirkChoice.OFF))?.wirelessPings)
+        // Automatic with no rule: unset, so the version the car speaks decides.
+        assertEquals(null, VehicleOverrides.effective(null, QuirkSettings(wireless = QuirkChoice.ON))?.wirelessPings)
+    }
+
     /** Every car starts that way: a rule is only for one that can't. */
     @Test fun theVideoStartsOnFocusUnlessACarSaysOtherwise() {
         fun startsOnFocus(vehicle: VehicleOverride?) = SessionRules(vehicle, soundThroughCar = true).toAapRules().startVideoOnFocus
@@ -368,11 +400,59 @@ class VehicleOverridesTest {
         assertEquals(false, VehicleOverride().over(rule).limitFrameRate)
     }
 
-    @Test fun touchOnVisibleAreaOnlyFromARule() {
-        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{"touchOnVisibleArea":true}}]}""").single().override
-        assertEquals(true, rule.touchOnVisibleArea)
-        assertEquals(true, VehicleOverride().over(rule).touchOnVisibleArea)
-        assertEquals(null, VehicleOverride().touchOnVisibleArea)
+    private fun applied(apply: String) = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{$apply}}]}""").single().override
+
+    @Test fun touchesAreScaledOnlyForACarThatAsksForIt() {
+        assertFalse(VehicleOverride().scalesTouches)
+        val rule = applied(""""scaleTouches":true""")
+        assertTrue(rule.scalesTouches)
+        assertTrue(VehicleOverride().over(rule).scalesTouches)
+        assertFalse(VehicleOverrides.effective(rule, QuirkSettings(scaleTouches = QuirkChoice.OFF))!!.scalesTouches)
+        assertTrue(VehicleOverrides.effective(null, QuirkSettings(scaleTouches = QuirkChoice.ON))!!.scalesTouches)
+        // The unit of #609, without the built-in car fixes too.
+        val unit = hu(make = "Google", model = "GalReceiver", headUnitMake = "AHU", headUnitModel = "Projected")
+        assertTrue(VehicleOverrides.resolve(emptyList(), builtIn, unit)!!.scalesTouches)
+    }
+
+    /** Margins in someone's own file were set with the touches scaled to them. */
+    @Test fun touchesStayScaledWithMarginsFromARule() {
+        assertTrue(applied(""""heightMargin":360""").scalesTouches)
+        assertTrue(applied(""""widthMargin":0""").scalesTouches)
+        assertFalse(applied(""""heightMargin":360,"scaleTouches":false""").scalesTouches)
+        assertFalse(VehicleOverrides.effective(applied(""""heightMargin":360"""), QuirkSettings(scaleTouches = QuirkChoice.OFF))!!.scalesTouches)
+    }
+
+    @Test fun comingBackAfterAGoodbyeIsUnsetUnlessARuleOrThePageSaysSo() {
+        assertEquals(null, VehicleOverride().reconnectAfterGoodbye)
+        val rule = applied(""""reconnectAfterGoodbye":false""")
+        assertEquals(false, VehicleOverride().over(rule).reconnectAfterGoodbye)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings(reconnectAfterGoodbye = QuirkChoice.ON))!!.reconnectAfterGoodbye)
+        assertEquals(false, VehicleOverrides.effective(null, QuirkSettings(reconnectAfterGoodbye = QuirkChoice.OFF))!!.reconnectAfterGoodbye)
+    }
+
+    @Test fun playingBetweenSongsIsOnlyForTheFile() {
+        assertNull(VehicleOverride().playingBetweenSongs)
+        val rule = applied(""""playingBetweenSongs":true""")
+        assertEquals(true, rule.playingBetweenSongs)
+        assertEquals(true, VehicleOverride().over(rule).playingBetweenSongs)
+        assertEquals("the car's page has no say in it", true, VehicleOverrides.effective(rule, QuirkSettings(wireless = QuirkChoice.OFF))!!.playingBetweenSongs)
+        assertTrue("$rule", "playingBetweenSongs=true" in rule.toString())
+    }
+
+    @Test fun nightModeCanComeFromElsewhereInOneCar() {
+        val rule = applied(""""nightSource":"sunset"""")
+        assertEquals("sunset", rule.nightSource)
+        assertEquals("sunset", VehicleOverride().over(rule).nightSource)
+        assertEquals("sunset", VehicleOverrides.effective(rule, QuirkSettings(wireless = QuirkChoice.OFF))!!.nightSource)
+        assertEquals("one AARE doesn't have: the rule is skipped", 0,
+            VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{"nightSource":"moon"}}]}""").size)
+    }
+
+    @Test fun theOppositeOfScalingIsStillRead() {
+        assertEquals(false, applied(""""touchOnVisibleArea":true""").scaleTouches)
+        assertEquals(true, applied(""""touchOnVisibleArea":false""").scaleTouches)
+        assertEquals(true, applied(""""touchOnVisibleArea":true,"scaleTouches":true""").scaleTouches)
+        assertEquals(null, applied("").scaleTouches)
     }
 
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {
@@ -455,9 +535,10 @@ class VehicleOverridesTest {
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
-            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, touchOnVisibleArea = QuirkChoice.ON)
+            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, scaleTouches = QuirkChoice.ON,
+            reconnectAfterGoodbye = QuirkChoice.OFF, wirelessPings = QuirkChoice.OFF)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(17, stored.size)
+        assertEquals(18, stored.size)
         assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))
         assertEquals(QuirkSettings(), QuirkSettings.of({ QuirkChoice.of(null) }))
         // The time to ask for the projection is a number, stored apart.

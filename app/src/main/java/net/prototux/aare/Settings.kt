@@ -78,6 +78,11 @@ class Settings(context: Context) {
      * are hidden on a new one only: nobody should miss a setting after an update.
      */
     fun settleDefaults() {
+        settleNewInstall()
+        cars.settleReconnects()
+    }
+
+    private fun settleNewInstall() {
         if (prefs.contains("defaults_settled")) return
         val fresh = prefs.all.isEmpty()
         prefs.edit {
@@ -98,6 +103,7 @@ class Settings(context: Context) {
         }
         // The pictures only its layouts used go too (kept is a store this AARE reads whole).
         if (kept !== layouts) thread { CardImages.prune(appContext, kept.imageIds()) }
+        cars.forgetReconnect(name)
         KnownHeadUnits(appContext).forgetCar(name)
     }
 
@@ -122,7 +128,9 @@ class Settings(context: Context) {
                 is Int -> putInt(key, value)
                 is Long -> putLong(key, value)
                 is Float -> putFloat(key, value)
-                is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                is Set<*> -> value.filterIsInstance<String>().toSet().let { new ->
+                    putStringSet(key, if (key in CarsPrefs.BY_CAR) CarsPrefs.merged(prefs.getStringSet(key, null).orEmpty(), new) else new)
+                }
             }
         }
         dashboard.settleOwnDashboards()

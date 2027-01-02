@@ -11,6 +11,7 @@ internal class CertificateDownloads(
     private val current: CurrentSession,
     private val wireless: WirelessConnection,
     private val certs: CertificateStore,
+    private val replug: ReplugNotice,
 ) : ServicePart(shared) {
     /** On their way (main thread only); they keep the service alive until their result is in. */
     private var underWay = 0
@@ -68,8 +69,10 @@ internal class CertificateDownloads(
             wireless.connect(address, asked = asked)
         } else {
             // USB (and anything else): the user reconnects, which re-triggers the flow.
-            notifications.certificate(context.getString(R.string.notif_cert_download_ready_title),
-                context.getString(R.string.notif_cert_download_ready_message), retry = false)
+            val ready = if (current.info?.kind == LinkKind.USB) R.string.notif_cert_download_ready_replug else R.string.notif_cert_download_ready_message
+            notifications.certificate(context.getString(R.string.notif_cert_download_ready_title), context.getString(ready), retry = false)
+            // It said to download one first.
+            if (state.value.replug != null) replug.show(context.getString(R.string.notif_replug))
             log("downloaded Android Auto's certificate \"${entry.name}\"; reconnect to use it")
         }
     }

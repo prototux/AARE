@@ -20,8 +20,8 @@ internal enum class ExpertPart(val titles: List<Int>, val inUse: (Settings) -> B
         ),
         { it.server.headUnitServer },
     ),
-    /** Its own file of rules isn't a setting: only the switch says whether they are used. */
-    VEHICLES(listOf(R.string.vehicles_section_title, R.string.vehicles_builtin_fixes_title), { !it.link.builtInCarFixes }),
+    /** In use with the switch on, which it isn't on a new install. The user's own file of rules isn't a setting. */
+    VEHICLES(listOf(R.string.vehicles_section_title, R.string.vehicles_builtin_fixes_title), { it.link.builtInCarFixes }),
     RECORDING(listOf(R.string.capture_section_title, R.string.setup_toggle_record_screen_title), { it.video.recordCarScreen }),
     DEVELOPER_LOG(
         listOf(R.string.setup_section_developer_log, R.string.setup_toggle_dev_log_title, R.string.setup_toggle_dev_log_privacy_title),

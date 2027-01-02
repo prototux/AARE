@@ -116,11 +116,19 @@ private fun MoreSection(settings: Settings, wireless: Boolean, refresh: Int) {
             autoPair = it; settings.link.autoPairCarBluetooth = it
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(btAddr, { btAddr = it; settings.link.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth().spotlight(stringResource(R.string.setup_bt_address_label)),
+        // Nothing to type once AARE has read it itself.
+        if (btAddr.isEmpty() && settings.link.phoneBluetoothAddressRead.isNotEmpty()) PhoneAddressFound()
+        else OutlinedTextField(btAddr, { btAddr = it; settings.link.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth().spotlight(stringResource(R.string.setup_bt_address_label)),
             label = { Text(stringResource(R.string.setup_bt_address_label)) },
             supportingText = { Text(stringResource(R.string.setup_bt_address_hint)) },
             singleLine = true)
     }
+}
+
+@Composable
+private fun PhoneAddressFound() = Column(Modifier.fillMaxWidth().spotlight(stringResource(R.string.setup_bt_address_label))) {
+    Text(stringResource(R.string.setup_bt_address_label), style = MaterialTheme.typography.bodyLarge)
+    Text(stringResource(R.string.setup_bt_address_found), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Builds without the check (stores that update the app themselves) have nothing to set here. */

@@ -137,6 +137,9 @@ object SettingsBackup {
         "builtin_car_fixes" to Type.BOOLEAN,
         "wireless_compatibility" to Type.STRING,
         "obd_adapter" to Type.BOOLEAN,
+        // Cars by the name they have in the car list, as in dashboard_layouts: no address.
+        "reconnect_after_goodbye" to Type.STRING_SET,
+        "reconnect_known_cars" to Type.STRING_SET,
         // The visualizer: where it shows and how it looks.
         "now_playing_visual" to Type.STRING,
         "visualizer_full_screen" to Type.BOOLEAN,
@@ -197,6 +200,7 @@ object SettingsBackup {
         "instance_id", // this install's identity
         "requested_permissions", // what this phone was already asked for
         "phone_bt_address", // this phone's own Bluetooth address
+        "phone_bt_address_read", // the same, as AARE read it
         "known_cars", // cars this phone connected to, with times
         "last_head_unit", // the last car connected
         "car_keys_seen", // the keys this phone's cars sent

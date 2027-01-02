@@ -25,6 +25,7 @@ import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.layout.DashLayoutPhoneEditor
 import net.prototux.aare.ui.layout.rememberDashLayouts
+import net.prototux.aare.settings.LookPrefs
 
 /** The car a page is for when none was picked (a search, *Fix a problem*): the one connected last. Null before the first drive. */
 internal fun lastCar(settings: Settings, known: KnownHeadUnits): String? {
@@ -44,6 +45,7 @@ internal fun carCards(
     else listOf(
         { CarConnectionCard(settings, name, headUnitsOf(name, refresh), startOver, open) },
         { CarSoundCard(name, refresh) },
+        { CarNightCard(settings, name, refresh) },
         { CarDashboardCard(settings, name) },
         { CarCalibration(settings, name, refresh) },
         { CarFixesPart(name, refresh) },
@@ -76,6 +78,22 @@ private fun CarSoundCard(name: String, refresh: Int) {
             output = SoundOutput.byId(id)
             headUnits.forEach { known.setSoundOutput(it, output) }
         }
+    }
+}
+
+/** For a car that always says it is day, or night. As on the *Display* page, only with colours that follow day and night. */
+@Composable
+private fun CarNightCard(settings: Settings, name: String, refresh: Int) {
+    val headUnits = headUnitsOf(name, refresh)
+    val known = KnownHeadUnits(LocalContext.current)
+    if (headUnits.isEmpty() || settings.look.carTheme != LookPrefs.THEME_AUTO) return
+    var source by remember(headUnits) { mutableStateOf(headUnits.firstNotNullOfOrNull(known::nightSource)) }
+    Section(stringResource(R.string.setup_page_car_screen_title)) {
+        ForThisCar(R.string.setup_choice_night_source, nightSources(), source) { id ->
+            source = id
+            headUnits.forEach { known.setNightSource(it, id) }
+        }
+        Text(stringResource(R.string.connect_as_next), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

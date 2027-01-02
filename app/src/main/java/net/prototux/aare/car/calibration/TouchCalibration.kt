@@ -14,11 +14,14 @@ import kotlin.math.max
  *
  * Visible area: the margins (fractions of the frame) the user set so the UI fills exactly what the
  * car shows; they replace the ones the car declares.
+ *
+ * [width] x [height] is the picture it was measured on, 0 where that wasn't kept; see [forPicture].
  */
 data class TouchCalibration(
     val ax: Double, val bx: Double, val cx: Double,
     val ay: Double, val by: Double, val cy: Double,
     val marginLeft: Double, val marginTop: Double, val marginRight: Double, val marginBottom: Double,
+    val width: Int = 0, val height: Int = 0,
 ) {
     fun x(rawX: Double, rawY: Double) = ax * rawX + bx * rawY + cx
     fun y(rawX: Double, rawY: Double) = ay * rawX + by * rawY + cy
@@ -29,20 +32,41 @@ data class TouchCalibration(
         Math.round(marginRight * width).toInt(), Math.round(marginBottom * height).toInt(),
     )
 
-    fun encode(): String = listOf(VERSION, ax, bx, cx, ay, by, cy, marginLeft, marginTop, marginRight, marginBottom).joinToString(";")
+    /**
+     * This calibration on a [width] x [height] picture of the same shape. A head unit that counts in pixels of the
+     * picture sends other numbers for the same place once the picture's size changes; one that counts in units of
+     * its own sends the same. The measured map tells them apart: one unit is one pixel, or it isn't.
+     */
+    fun forPicture(width: Int, height: Int): TouchCalibration {
+        val inPixels = this.width > 0 && this.height > 0 && abs(ax * this.width - 1) < PIXEL_TOLERANCE && abs(by * this.height - 1) < PIXEL_TOLERANCE
+        if (!inPixels || width <= 0 || height <= 0) return this
+        val sx = this.width.toDouble() / width
+        val sy = this.height.toDouble() / height
+        return copy(ax = ax * sx, bx = bx * sy, ay = ay * sx, by = by * sy, width = width, height = height)
+    }
+
+    fun encode(): String {
+        val map = listOf(ax, bx, cx, ay, by, cy, marginLeft, marginTop, marginRight, marginBottom)
+        return (if (width > 0 && height > 0) listOf(WITH_PICTURE) + map + listOf(width, height) else listOf(VERSION) + map).joinToString(";")
+    }
 
     fun describe() = "x=%.6g*rx%+.6g*ry%+.4f y=%.6g*rx%+.6g*ry%+.4f margins l%.4f t%.4f r%.4f b%.4f"
         .format(ax, bx, cx, ay, by, cy, marginLeft, marginTop, marginRight, marginBottom)
 
     companion object {
         private const val VERSION = "1"
+        /** [VERSION] with the picture's size behind it. */
+        private const val WITH_PICTURE = "2"
+        /** How far from one pixel a unit can be measured with four taps of a finger. */
+        private const val PIXEL_TOLERANCE = 0.1
 
         fun decode(s: String?): TouchCalibration? {
             val p = s?.split(";") ?: return null
-            if (p.size != 11 || p[0] != VERSION) return null
-            val v = p.drop(1).map { it.toDoubleOrNull() ?: return null }
+            if (!(p.size == 11 && p[0] == VERSION || p.size == 13 && p[0] == WITH_PICTURE)) return null
+            val v = p.subList(1, 11).map { it.toDoubleOrNull() ?: return null }
             if (v.any { !it.isFinite() }) return null
-            return TouchCalibration(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9])
+            val size = p.drop(11).map { it.toIntOrNull() ?: return null }
+            return TouchCalibration(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], size.getOrElse(0) { 0 }, size.getOrElse(1) { 0 })
         }
     }
 }

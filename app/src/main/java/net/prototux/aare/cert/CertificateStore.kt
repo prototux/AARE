@@ -47,7 +47,7 @@ class CertificateStore(private val context: Context) {
         dir.listFiles { f -> f.isDirectory && f.name != "_generated" }.orEmpty().sortedBy { it.name }.mapNotNull { load(it) }
 
     /** Whether a Google-issued certificate (downloaded or imported) is available to offer. */
-    fun hasGoogleCertificate(): Boolean = entries().any { it.isGoogleIssued }
+    fun hasGoogleCertificate(): Boolean = offersGoogleIssued(entries(), Date())
 
     /** The same, not expired. Unlike [entries] it never generates AARE's own certificate: cheap enough for a screen. */
     fun hasValidGoogleCertificate(now: Date = Date()): Boolean = imported().any { it.isGoogleIssued && it.notAfter.after(now) }
@@ -152,6 +152,9 @@ class CertificateStore(private val context: Context) {
         /** Marks a certificate directory written by [importDownloaded]. */
         private const val DOWNLOADED_MARKER = "downloaded"
         private const val DOWNLOADED_PREFIX = "Android Auto "
+
+        /** An expired one isn't offered ([offerable]), so it doesn't count: a newer one can be downloaded. */
+        internal fun offersGoogleIssued(entries: List<Entry>, now: Date): Boolean = entries.any { it.isGoogleIssued && it.notAfter.after(now) }
 
         fun pem(type: String, der: ByteArray) =
             "-----BEGIN $type-----\n" + Base64.encodeToString(der, Base64.NO_WRAP).chunked(64).joinToString("\n") + "\n-----END $type-----\n"

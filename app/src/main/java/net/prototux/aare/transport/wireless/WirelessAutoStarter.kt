@@ -3,6 +3,7 @@ package net.prototux.aare.transport.wireless
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -80,7 +81,7 @@ class WirelessAutoStarter(
             log.i("wireless: head unit ${deviceLabel(device)} connected")
             onHeadUnit(device)
         } else {
-            querySdpIfNeeded(context, device, log, "ACL_CONNECTED", throttle)
+            querySdpIfNeeded(context, device, log, "ACL_CONNECTED", connected = true, throttle = throttle)
         }
     }
 
@@ -117,9 +118,9 @@ class WirelessAutoStarter(
         }
 
         /**
-         * Runs `fetchUuidsWithSdp()` only when [throttle] allows it (cached UUIDs are null/empty, or
-         * this bonded MAC has not been queried in the last ~24 h), and remembers the timestamp in
-         * SharedPreferences so the car's own HFP/A2DP Bluetooth isn't queried on every start.
+         * Runs `fetchUuidsWithSdp()` only when [throttle] allows it, and remembers the timestamp in
+         * SharedPreferences so the car's own HFP/A2DP Bluetooth next to a wireless adapter isn't
+         * queried on every start. [connected]: it's in the car's reach now, rather than only paired.
          */
         @SuppressLint("MissingPermission")
         fun querySdpIfNeeded(
@@ -127,16 +128,20 @@ class WirelessAutoStarter(
             device: BluetoothDevice,
             log: AapLog,
             trigger: String,
+            connected: Boolean,
             throttle: SdpThrottle = SdpThrottle(),
             nowMs: Long = System.currentTimeMillis(),
         ): Boolean {
             val bonded = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
             val cached = runCatching { device.uuids }.getOrNull()
             val lastMs = lastSdpQueryMs(context, device.address)
+            val cars = CarProtocols(context)
             if (!throttle.shouldQuery(
                     bonded = bonded,
-                    hasAaUuid = CarProtocols(context).isCar(device.address, cached),
+                    hasAaUuid = cars.isCar(device.address, cached),
                     cachedUuidsEmpty = cached.isNullOrEmpty(),
+                    connected = connected,
+                    anotherOffersIt = anotherIsCar(context, cars, device),
                     lastQueriedAtMs = lastMs,
                     nowMs = nowMs,
                 )
@@ -147,6 +152,13 @@ class WirelessAutoStarter(
             log.i("wireless: $trigger ${deviceLabel(device)} uuids=${formatUuids(cached)} sdp=${if (started) "requested" else "refused"}")
             return started
         }
+
+        /** Whether another paired device offers wireless projection, like the adapter next to the car's own Bluetooth. */
+        @SuppressLint("MissingPermission")
+        private fun anotherIsCar(context: Context, cars: CarProtocols, device: BluetoothDevice): Boolean = runCatching {
+            context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty()
+                .any { it.address != device.address && cars.isCar(it) }
+        }.getOrDefault(false)
 
         fun lastSdpQueryMs(context: Context, address: String): Long? {
             val prefs = context.applicationContext.getSharedPreferences(SDP_PREFS, Context.MODE_PRIVATE)

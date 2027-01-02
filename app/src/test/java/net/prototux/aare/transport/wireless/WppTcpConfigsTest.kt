@@ -1,6 +1,11 @@
 package net.prototux.aare.transport.wireless
 
+import net.prototux.aare.aap.wireless.WifiCredentials
+import net.prototux.aare.aap.wireless.WifiSecurity
+import net.prototux.aare.aap.wireless.WppEndpoint
+import net.prototux.aare.aap.wireless.WppSecurityMode
 import net.prototux.aare.aap.wireless.WppVersion
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +33,20 @@ class WppTcpConfigsTest {
         assertTrue("the head unit was updated", WppTcpConfigs.tcpAllowed(failures, WppVersion(5, 0)))
         assertEquals("another version starts again", WppTcpConfigs.Failures(WppVersion(5, 0), 1),
             WppTcpConfigs.nextFailures(failures, WppVersion(5, 0)))
+    }
+
+    @Test
+    fun aStoredConfigurationReadsBack() {
+        val network = WifiCredentials("HU", "secret-passphrase", "AA:BB:CC:DD:EE:FF", WifiSecurity.WPA2_PERSONAL, WppSecurityMode.WPA2_PERSONAL, null)
+        val json = WppTcpConfigs.toJson(WppTcpConfig(WppEndpoint("192.168.1.1", 7000), network, v45, fromSetupInfo = true))
+        val back = WppTcpConfigs.fromJson(JSONObject(json.toString()))
+        assertEquals(WppEndpoint("192.168.1.1", 7000), back.endpoint)
+        assertEquals(network.toString(), back.credentials.toString())
+        assertEquals("secret-passphrase", back.credentials.password)
+        assertEquals(v45, back.version)
+        assertTrue(back.fromSetupInfo)
+        json.remove("setupInfo")
+        assertFalse("one stored by an older AARE", WppTcpConfigs.fromJson(json).fromSetupInfo)
     }
 
     @Test

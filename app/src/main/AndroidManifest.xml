@@ -118,6 +118,14 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Copies the car's Wi-Fi password and opens the Wi-Fi settings, where Android can't join by itself. -->
+        <activity
+            android:name=".ui.JoinCarWifiActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".ui.CarPreviewActivity"
             android:exported="false"
@@ -261,6 +269,9 @@
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
                 <action android:name="android.bluetooth.device.action.UUID" />
+                <!-- The car's hands-free or music: also delivered while AARE isn't running. -->
+                <action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

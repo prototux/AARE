@@ -16,6 +16,9 @@ interface PinStore {
     /** The trusted SHA-256 fingerprints (lowercase hex) of leaf certificates for [peerKey]; empty if none. */
     fun get(peerKey: String): Set<String>
 
+    /** Whether the head unit at [peerKey] is trusted with the certificate [sha256]. A store may know it by another key too. */
+    fun trusts(peerKey: String, sha256: String): Boolean = sha256 in get(peerKey)
+
     /** Trusts [sha256] for [peerKey], next to the ones already trusted. */
     fun add(peerKey: String, sha256: String)
 }
@@ -29,6 +32,11 @@ class MemoryPinStore : PinStore {
 
 fun fingerprint(certificate: X509Certificate): String =
     MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") { "%02x".format(it) }
+
+/** Who signed [certificate], for the log. Not the name on a self-signed one: that is the head unit's own, and can say anything. */
+internal fun issuer(certificate: X509Certificate): String =
+    if (certificate.issuerX500Principal == certificate.subjectX500Principal) "itself"
+    else certificate.issuerX500Principal.name.take(120) // as long as the head unit likes
 
 /**
  * Accepts the head unit certificate if its fingerprint is trusted for [peerKey]. With
@@ -60,10 +68,10 @@ internal class PinningTrustManager(
             synchronized(pins) {
                 val trusted = pins.get(peerKey)
                 when {
-                    actual in trusted -> Unit
+                    pins.trusts(peerKey, actual) -> Unit
                     trustOnFirstUse && trusted.isEmpty() -> pending = actual
                     else -> {
-                        refusal = UntrustedCar(peerKey, actual, changed = trusted.isNotEmpty())
+                        refusal = UntrustedCar(peerKey, actual, changed = trusted.isNotEmpty(), issuer = issuer(leaf))
                         throw CertificateException("head unit certificate for ${ProtocolTrace.peer(peerKey)} not trusted (SHA-256 $actual)")
                     }
                 }

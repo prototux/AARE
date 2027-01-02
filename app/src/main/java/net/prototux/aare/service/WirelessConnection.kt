@@ -7,7 +7,7 @@ import android.content.Context
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.prototux.aare.DiagAapLog
@@ -15,8 +15,10 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import net.prototux.aare.aap.wireless.WppCertificateRefusedException
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.car.CarProtocols
+import net.prototux.aare.car.VehicleOverride
 import net.prototux.aare.car.VehicleOverrides
 import net.prototux.aare.car.WirelessUse
 import net.prototux.aare.transport.wireless.WirelessConnector
@@ -38,6 +40,8 @@ internal class WirelessSeries(
     val missingPermissions: List<String>,
     /** See [changingWifi]. */
     val changingWifi: Boolean,
+    /** Whether the car took the first Bluetooth dial, once that is known ([FirstDial]). Null: it isn't to wait for anything. */
+    val firstDialWorked: (() -> Boolean?)? = null,
     /** One attempt: connects and starts the session, or throws. */
     val connect: suspend () -> Unit,
 )
@@ -47,10 +51,12 @@ internal class WirelessSeries(
  * only lets foreground apps request Wi-Fi networks. A link that drops later is [ReconnectSeries]'s.
  */
 internal class WirelessConnection(
-    shared: ServiceShared,
+    private val shared: ServiceShared,
     private val current: CurrentSession,
     private val awake: ServiceWakeLocks,
     private val approval: CarWifiApproval,
+    /** A connection is about to be made: a Bluetooth link still open to the car would be in its way. */
+    private val onConnecting: () -> Unit,
     private val protocols: (CarProtocol) -> WirelessProtocol,
 ) : ServicePart(shared) {
     private var job: Job? = null
@@ -59,24 +65,27 @@ internal class WirelessConnection(
     var lastAddress: String? = null
         private set
 
+    /** How the last attempt of the last connection failed; null when it didn't, or hasn't yet. */
+    var lastFailure: WirelessRetry.Failure? = null
+        private set
+
     /**
      * The car the user tapped Connect for, until its screen has shown: some cars close their first session while they
      * are still starting, and trying again then is still what was asked for.
      */
-    private var askedFor: String? = null
+    private var asked: String? = null
     private var askedAt = 0L
 
     val connecting: Boolean get() = job?.isActive == true
 
     /** [asked]: the user tapped Connect for this car. Everything else is AARE's own doing, which the user can switch off for a car. */
     fun connect(address: String, retryWhenNotReady: Boolean = true, asked: Boolean = false) {
-        if (current.running || connecting) return
+        if (current.occupied || connecting) return
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
         val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
         if (!mayConnectWirelessly(context, address, asked)) return
         if (asked) {
-            askedFor = address
-            askedAt = SystemClock.elapsedRealtime()
+            askedFor(address)
             state.update { it.copy(lastError = null) }
         }
         val series = protocols(CarProtocols(context).of(address)).prepare(adapter, device) ?: return
@@ -86,34 +95,57 @@ internal class WirelessConnection(
             if (asked) state.update { it.copy(lastError = context.getString(R.string.home_fix_permissions)) }
             return
         }
-        start(device, series, retryWhenNotReady)
+        start(adapter, device, series, retryWhenNotReady)
     }
 
     /** One wireless connection, with its retries. */
-    private fun start(device: BluetoothDevice, series: WirelessSeries, retryWhenNotReady: Boolean) {
+    private fun start(adapter: BluetoothAdapter, device: BluetoothDevice, series: WirelessSeries, retryWhenNotReady: Boolean) {
         val address = device.address
         lastAddress = address
+        lastFailure = null
+        onConnecting()
         log("wireless: connecting to $address")
         state.update { it.copy(status = context.getString(R.string.notif_status_connecting_wirelessly)) }
         val lock = awake.connecting()
+        val profiles = CarProfiles(shared, device).also { it.open(adapter) }
+        // To reconnect isn't the first dial, the car had a session already; and a car that isn't connected
+        // over Bluetooth, which the user may still pick, doesn't tell whether it was dialled too early.
+        val first = if (retryWhenNotReady && series.firstDialWorked != null && bluetoothConnected(address)) {
+            FirstDial(KnownHeadUnits(context), address, profiles::up, profiles::arrives, ::log)
+        } else null
         job = scope.launch {
+            lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
+            first?.whenReady()
+            // The car may have been plugged in meanwhile.
+            if (current.occupied) return@launch
             // Right after the Bluetooth link comes up some cars accept the connection but don't
             // start projecting yet (the Mach-E hangs up after a few silent seconds, #74); a
             // little later they do. The retries run in this job, so the service stays up meanwhile.
             var retries = 0
             var restartRedials = 0
+            var dialled = false
             while (true) {
                 lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
                 approval.newAttempt()
+                // Beside the dial, which doesn't wait for Android's answer.
+                val redial = dialled
+                dialled = true
+                scope.launch {
+                    val up = profiles.up()
+                    if (!redial) first?.dialledWith(up)
+                    log("wireless: dialling with ${CarProfile.describe(up)}")
+                }
                 try {
                     series.connect()
+                    lastFailure = null
                     return@launch
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     log("wireless: ${e.message}")
-                    val step = WirelessRetry.next(WirelessRetry.classify(e, series.changingWifi, approval.mayHaveAsked), retries, restartRedials, retryWhenNotReady,
-                        hasSession = { current.running },
+                    val failure = WirelessRetry.classify(e, series.changingWifi, approval.mayHaveAsked).also { lastFailure = it }
+                    val step = WirelessRetry.next(failure, retries, restartRedials, retryWhenNotReady,
+                        hasSession = { current.occupied },
                         budget = { wirelessRetryBudget(series.changingWifi) { WirelessConnector.isConnected(device) } },
                         carConnected = { bluetoothConnected(address) })
                     when (step) {
@@ -132,22 +164,38 @@ internal class WirelessConnection(
                         is WirelessRetry.Step.RetryAfter -> {
                             retries++
                             log("wireless: the car isn't ready yet; trying again in ${step.waitMs / 1000} s ($retries/${step.budget})")
-                            delay(step.waitMs)
-                            if (!current.running) continue
+                            // The car's hands-free or music coming up says more than any wait. That dial isn't counted,
+                            // so that none of the later ones is lost.
+                            if (profiles.arrives(step.waitMs)) {
+                                retries--
+                                log("wireless: the car's hands-free or music has connected, trying now")
+                            }
+                            if (!current.occupied) continue
                             return@launch
                         }
                         is WirelessRetry.Step.GiveUp -> {
                             // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
-                            val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
-                            state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why) }
+                            val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else trustNeeded(e) ?: e.message
+                            val byHand = wifiToJoinByHand(e, approval.asked)
+                            state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why, joinByHand = byHand) }
+                            if (byHand != null) notifications.offerJoinByHand(byHand) else notifications.clearJoinByHand()
                             // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
                             return@launch
                         }
                     }
                 }
             }
-        }.releasing(lock)
+        }.releasing(lock).also {
+            it.invokeOnCompletion {
+                first?.went(series.firstDialWorked?.invoke())
+                profiles.close()
+            }
+        }
     }
+
+    /** What the driver has to do when [e] is the car's setup certificate not being trusted (yet); null for any other failure. */
+    private fun trustNeeded(e: Throwable): String? = generateSequence(e) { it.cause }.filterIsInstance<WppCertificateRefusedException>().firstOrNull()
+        ?.let { context.getString(if (it.refusal.changed) R.string.notif_cert_changed_message else R.string.notif_cert_untrusted_message) }
 
     /**
      * The car was already connected over Bluetooth when AARE opened, so the ACL-connect broadcast
@@ -156,33 +204,54 @@ internal class WirelessConnection(
      */
     fun probeConnected() {
         if (!settings.link.wireless || connecting) { scheduleIdleStop(); return }
-        if (current.running) { log("wireless: already connected; unplug USB first to connect wirelessly"); scheduleIdleStop(); return }
+        if (current.occupied) { log("wireless: already connected; unplug USB first to connect wirelessly"); scheduleIdleStop(); return }
         val connector = WirelessConnector(context, DiagAapLog)
         if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
         val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList())
-            .firstOrNull { mayConnectWirelessly(context, it.address, asked = false) }
+            .firstOrNull { mayConnectWirelessly(context, it.address, asked = stillAsked(it.address)) }
         if (device == null) {
             log("wireless: no Android Auto car connected over Bluetooth to probe")
             scheduleIdleStop()
             return
         }
         log("wireless: ${device.address} already connected over Bluetooth, connecting")
-        connect(device.address)
+        connect(device.address, asked = stillAsked(device.address))
+    }
+
+    /**
+     * The person was in Android's Wi-Fi settings to join the car's network ([WifiToJoin]): connect. An
+     * attempt that still waits for Android to join it ends first, a new one finds the phone on it.
+     */
+    fun joinedByHand() {
+        val waiting = job
+        scope.launch {
+            waiting?.cancelAndJoin()
+            probeConnected()
+        }
     }
 
     /**
      * Whether the car's Bluetooth link is up. When Android won't say (no adapter, or a ROM that
      * blocks the hidden call), it counts as up: an unknown answer must not end the reconnects.
      */
-    fun bluetoothConnected(address: String): Boolean = runCatching {
+    fun bluetoothConnected(address: String): Boolean = bluetoothLink(address) ?: true
+
+    /** The same, null when Android won't say. */
+    fun bluetoothLink(address: String): Boolean? = runCatching {
         context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
-    }.getOrNull()?.let(WirelessConnector::connectedOrUnknown) ?: true
+    }.getOrNull()?.let(WirelessConnector::connectedOrUnknown)
 
     /** The user's tap on Connect for the car at [address] still stands: what follows from it isn't AARE's own doing. */
-    fun stillAsked(address: String): Boolean = address.equals(askedFor, ignoreCase = true) && SystemClock.elapsedRealtime() - askedAt < ASKED_MS
+    fun stillAsked(address: String): Boolean = address.equals(asked, ignoreCase = true) && SystemClock.elapsedRealtime() - askedAt < ASKED_MS
 
     /** The car's screen has shown, or the user ended it: a tap on Connect is used up. */
-    fun askedIsDone() { askedFor = null }
+    fun askedIsDone() { asked = null }
+
+    /** Somebody asked for the car at [address], on the phone or in the car. */
+    fun askedFor(address: String) {
+        asked = address
+        askedAt = SystemClock.elapsedRealtime()
+    }
 
     /** Waits for the connection on its way, if there is one, however it ends. */
     suspend fun join() {
@@ -221,16 +290,14 @@ internal fun mayConnectWirelessly(context: Context, address: String, asked: Bool
     return false
 }
 
-/**
- * Whether the car at [address] is an aftermarket screen that names its Wi-Fi anew each time
- * (vehicles.json `changingWifi`, or its "Car quirks" page): known before the session from who
- * it said it was last time.
- */
-internal fun changingWifi(context: Context, address: String): Boolean {
+/** vehicles.json and the "Car quirks" page for the car at [address], before its session: from who it said it was last time. */
+internal fun rulesBeforeSession(context: Context, address: String): VehicleOverride? {
     val known = KnownHeadUnits(context)
     return VehicleOverrides.effective(known.get(address)?.let { VehicleOverrides.forHeadUnit(context, it) }, known.quirks(address))
-        ?.changingWifi == true
 }
+
+/** Whether the car at [address] is an aftermarket screen that names its Wi-Fi anew each time (vehicles.json `changingWifi`). */
+internal fun changingWifi(context: Context, address: String): Boolean = rulesBeforeSession(context, address)?.changingWifi == true
 
 /** Wireless attempts after a car that wasn't ready yet, each after its wait ([WirelessRetry.WAITS_MS]). */
 internal const val WIRELESS_RETRIES = 3

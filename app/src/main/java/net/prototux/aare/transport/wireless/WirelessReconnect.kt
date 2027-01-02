@@ -9,11 +9,16 @@ package net.prototux.aare.transport.wireless
  * Bluetooth down, which ends the reconnecting.
  *
  * Its own budget, apart from the initial connect's "car not ready yet" retries: [ATTEMPTS]
- * attempts, the n-th after n × [STEP_MS].
+ * attempts, the n-th after n × [STEP_MS]. Fewer for a car that is [gone], more for one that is
+ * still there ([delayWhileThere]).
  */
 internal object WirelessReconnect {
     const val ATTEMPTS = 5
     const val STEP_MS = 3_000L
+    /** After the budget, a car that is still there is dialled this often... */
+    const val THERE_EVERY_MS = 20_000L
+    /** ...until this long after the link dropped: one that isn't back by then needs the driver. */
+    const val THERE_FOR_MS = 10 * 60_000L
     /** A session that ran this long had recovered: its drop starts a fresh budget. */
     const val BUDGET_RESET_MS = 60_000L
 
@@ -51,6 +56,24 @@ internal object WirelessReconnect {
 
     /** How long to wait before the [attempt]-th reconnect (1-based), or null when the budget is spent. */
     fun delayBefore(attempt: Int): Long? = if (attempt in 1..ATTEMPTS) STEP_MS * attempt else null
+
+    /**
+     * How long to wait before an attempt beyond the budget, or null to give up. [connected]: whether
+     * the car's Bluetooth link is up, null when Android won't say. [mayPass]: the last attempt failed
+     * in a way that a later one may not. Not after a session: a car that closes each one gets no more
+     * than the budget.
+     */
+    fun delayWhileThere(connected: Boolean?, mayPass: Boolean, sinceDropMs: Long): Long? =
+        if (connected == true && mayPass && sinceDropMs < THERE_FOR_MS) THERE_EVERY_MS else null
+
+    /**
+     * Whether the car is gone after an attempt: nothing took the Bluetooth connection ([unreachable]) and its
+     * link is down. That the link is down isn't enough: some cars and adapters drop it during a session and
+     * still take a dial. When a car that is gone comes back, its Bluetooth starts AARE anew. [overWifiToo]: this
+     * car may be connected to without Bluetooth, so what that says doesn't count.
+     */
+    fun gone(unreachable: Boolean, connected: Boolean?, overWifiToo: Boolean): Boolean =
+        unreachable && connected == false && !overWifiToo
 
     /**
      * Attempts already used when a session that lasted [sessionMs] drops: none if it had recovered,

@@ -1,6 +1,7 @@
 package net.prototux.aare.transport.wireless
 
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import net.prototux.aare.aap.wireless.WppCertificateRefusedException
 import net.prototux.aare.service.WIRELESS_RETRIES
 import net.prototux.aare.service.wirelessCarNotReady
 
@@ -31,11 +32,16 @@ internal object WirelessRetry {
         val vpnBlocked: Boolean,
         /**
          * One step of the connection failed that may work a little later: nothing took the
-         * Bluetooth connection, the phone didn't get onto the car's Wi-Fi, or its server took no
-         * connection.
+         * Bluetooth connection, the phone didn't get onto the car's Wi-Fi, its server took no
+         * connection, or the user was just asked to trust its setup certificate.
          */
         val linkFailed: Boolean,
-    )
+        /** Nothing took the Bluetooth connection. */
+        val unreachable: Boolean = false,
+    ) {
+        /** Another attempt, a little later, may go better. */
+        val mayPass: Boolean get() = carNotReady || linkFailed
+    }
 
     sealed interface Step {
         /** Dial again at once, not as one of the retries. */
@@ -62,8 +68,10 @@ internal object WirelessRetry {
             vpnBlocked = chain.any { it is WirelessVpnBlockedException },
             linkFailed = chain.any {
                 it is WirelessException && (it.serviceUnreachable || it.serverUnreachable) ||
-                    it is WirelessBootstrapException && it.joinFailed && !wifiDialog
+                    it is WirelessBootstrapException && it.joinFailed && !wifiDialog ||
+                    it is WppCertificateRefusedException
             },
+            unreachable = chain.any { it is WirelessException && it.serviceUnreachable },
         )
     }
 

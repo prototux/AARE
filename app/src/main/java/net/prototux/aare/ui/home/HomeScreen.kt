@@ -42,6 +42,7 @@ import net.prototux.aare.cert.CertificateSetup
 import net.prototux.aare.permissions.SetupChecklist
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.CarPreviewActivity
+import net.prototux.aare.ui.JoinCarWifiActivity
 import net.prototux.aare.ui.Page
 import net.prototux.aare.ui.Pill
 import net.prototux.aare.ui.SetupSteps
@@ -72,6 +73,8 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
         else connectedCar(settings.cars.lastHeadUnit?.let { KnownHeadUnits(ctx).carName(it) } ?: state.headUnit, cars)
     }
 
+    val pluggedIn = remember(refresh, state.connected) { !state.connected && ProjectionService.attachedHeadUnit(ctx) != null }
+
     HomeHero(
         words = heroWords(now, state, cars, inCar, how, waiting, output, setup.certificate),
         cars = if (inCar != null) listOf(inCar) else cars,
@@ -94,6 +97,8 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
                 HeroButton(R.string.setup_disconnect, quiet = now.noSound) { ProjectionService.disconnect(ctx) }
             }
         }
+        // After the car ended the connection AARE may wait for this (CarSession.reconnectAfterGoodbye).
+        if (pluggedIn) HeroButton(R.string.home_connect, quiet = true) { ProjectionService.probeUsb(ctx) }
         // Not beside the certificate step: one thing first, and Shizuku doesn't do that one.
         val certificateNext = (now as? HomeState.SetUp)?.next == SetupChecklist.Item.CERTIFICATE
         if (setup.shizuku && !state.connected && !certificateNext) HeroButton(R.string.home_allow_with_shizuku, quiet = true) { setup.allow(SetupChecklist.Item.SHIZUKU_GRANT) }
@@ -170,18 +175,25 @@ private fun TileName(name: String) {
 }
 
 /**
- * What the card can't say in two lines and was on the home screen before it: a car that isn't trusted yet, and the
- * last error.
+ * What the card can't say in two lines and was on the home screen before it: a car that isn't trusted yet, the last
+ * error, what to do with the cable after a refused certificate, and a car that may be waiting to hear which phone this
+ * is ([phoneAddressWanted], and [enterAddress] opens the setting for it).
  */
 @Composable
-internal fun ConnectionNotes(state: ProjectionService.State) {
+internal fun ConnectionNotes(state: ProjectionService.State, phoneAddressWanted: Boolean, enterAddress: () -> Unit) {
     val ctx = LocalContext.current
     val trust = state.pendingTrust
-    if (trust == null && state.lastError == null) return
+    val wifi = state.joinByHand
+    if (trust == null && wifi == null && state.lastError == null && state.replug == null && !phoneAddressWanted) return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.lastError?.let {
             Text(stringResource(R.string.setup_status_last_error, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
+        state.replug?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (phoneAddressWanted) {
+            Text(stringResource(R.string.home_phone_address_text), style = MaterialTheme.typography.bodyMedium)
+            Pill(stringResource(R.string.home_phone_address_button), null, enterAddress)
         }
         // The same Trust as the notification's, for when notifications are off.
         if (trust != null) {
@@ -190,6 +202,10 @@ internal fun ConnectionNotes(state: ProjectionService.State) {
             Pill(stringResource(R.string.setup_trust_fingerprint_suffix, label, trust.fingerprint.take(16)), null) {
                 ProjectionService.trust(ctx, trust.peerKey, trust.fingerprint)
             }
+        }
+        if (wifi != null) {
+            Text(stringResource(R.string.join_wifi_text, wifi.ssid), style = MaterialTheme.typography.bodyMedium)
+            Pill(stringResource(R.string.join_wifi_action), null) { ctx.startActivity(Intent(ctx, JoinCarWifiActivity::class.java)) }
         }
     }
 }
