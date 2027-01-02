@@ -32,7 +32,7 @@ enum class DashCard(override val id: String) : DashItem {
     CAR("car"),
     /** The next turn and the trip (arrival, time and distance left) while a navigation app guides. */
     TRIP("trip"),
-    /** The time, in the style picked on the phone (Car screen > Clock and custom cards). */
+    /** The time, in the style picked on the phone (Display > Clock and custom cards). */
     CLOCK("clock"),
     /** Battery, signal and calls; on the dashboard it replaces the floating call strip. */
     PHONE("phone"),

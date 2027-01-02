@@ -164,7 +164,7 @@ and portrait, and one arrangement can't suit them all. Saved layouts answer that
 screen: several layouts per car, to switch between.
 
 - A layout is a split tree (`DashNode`: rows and columns of cards, each split with its weights), made
-  in the layout editor on the car (Settings, *Personalize layout*) or on the phone (Car screen,
+  in the layout editor on the car (Settings, *Personalize layout*) or on the phone (Display,
   Dashboard layout: Custom), which draws the car's screen to scale: resize by dragging a divider (or
   grabbing it with the knob and turning), swap, add and remove cards, *hide when empty* per card.
 - *Several cards in this place*, per slot, chosen on the phone (`DashNode.Leaf.more`): they show one
@@ -226,7 +226,7 @@ screen: several layouts per car, to switch between.
 
 ### Clock styles and custom cards (a public file format)
 
-- The clock card has styles, picked on the phone (*Car screen > Clock and custom cards*): its own
+- The clock card has styles, picked on the phone (*Display > Clock and custom cards*): its own
   plain one, the default, so nothing changes for people who update, and nine bundled designs. The
   designs are files of the custom card format (`app/src/main/assets/faces`), so they double as
   examples.
@@ -1480,7 +1480,7 @@ same audio policy as the Shizuku path, so music and navigation voice go to their
 ## Touchscreen calibration
 
 For head units whose touches still land in the wrong place after the automatic mapping
-(`TouchMapper`), *Car screen > Touchscreen calibration* lets the user measure the car: set the
+(`TouchMapper`), *Display > Touchscreen calibration* lets the user measure the car: set the
 visible area from the phone (an L marks each corner on the car screen), touch 4 targets, then a
 centre target to confirm. The 4 raw touch-downs give a least-squares affine map from raw panel
 coordinates to the frame, which covers a wrong range or offset, swapped or mirrored axes and a
@@ -2642,7 +2642,7 @@ unbound, never removed, and Shizuku ends such a one only while AARE is bound to 
 
 ## App list as a list, with looks (opt in)
 
-The app list can be a list instead of the grid (*Car screen > App list*), for cars driven with a
+The app list can be a list instead of the grid (*Display > App list*), for cars driven with a
 knob: one app at a time is the chosen one, in a known place or with a mark that can't be missed, as
 in those cars' own menus. The grid stays the default and is drawn as before.
 
@@ -2954,6 +2954,9 @@ four pages people look for, and *All settings*.
   known by drawing it; a test reads the pages' code and fails when one is missing. A result opens its page, scrolls to
   the setting and marks it for a moment. A setting that only shows while another is on leads to that one
   (`SettingsIndex.shownBy`), and the page says so when there is neither.
+- The page for what the car shows is called *Display*, like the phone's own page for its screen. *Theme* and *Style* are
+  settings on it, and it has more than looks: text size, dashboard, driving rules, touch calibration. Short names keep the
+  home screen's tiles on one line.
 - ***Fix a problem*** starts from what happens in the car ("the screen stays black") and leads to the settings that
   help. They stay where they are: a setting in two places would have two states on screen.
 - Calls moved from the connection page to *Messages and calls*, updates to *About AARE*, and the connection's technical

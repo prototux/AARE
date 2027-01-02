@@ -22,7 +22,7 @@
     <string name="common_loading">Betöltés</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Autó képernyő</string>
+    <string name="setup_page_car_screen_title">Kijelző</string>
     <string name="setup_page_apps_title">Alkalmazások</string>
     <string name="setup_page_advanced_title">Speciális</string>
     <string name="setup_status_certificate">tanúsítvány: %1$s</string>

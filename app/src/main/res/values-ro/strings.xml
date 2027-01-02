@@ -22,7 +22,7 @@
     <string name="common_loading">Se încarcă</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Ecran mașină</string>
+    <string name="setup_page_car_screen_title">Afișaj</string>
     <string name="setup_page_apps_title">Aplicații</string>
     <string name="setup_page_advanced_title">Avansat</string>
     <string name="setup_status_certificate">certificat: %1$s</string>

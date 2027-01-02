@@ -22,7 +22,7 @@
     <string name="common_loading">Laster</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Bilskjerm</string>
+    <string name="setup_page_car_screen_title">Skjerm</string>
     <string name="setup_page_apps_title">Apper</string>
     <string name="setup_page_advanced_title">Avansert</string>
     <string name="setup_status_certificate">sertifikat: %1$s</string>

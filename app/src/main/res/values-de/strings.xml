@@ -22,7 +22,7 @@
     <string name="common_loading">Wird geladen</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Autobildschirm</string>
+    <string name="setup_page_car_screen_title">Display</string>
     <string name="setup_page_apps_title">Apps</string>
     <string name="setup_page_advanced_title">Erweitert</string>
     <string name="setup_status_certificate">Zertifikat: %1$s</string>

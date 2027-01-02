@@ -6,7 +6,7 @@ A web page to design AARE's [custom cards](../../docs/custom-cards.md) by eye in
 1. *New from…* one of AARE's clocks, or blank. Add layers, drag them on the card, change them on the
    right. *Strip* and *Tall* show the card in the other shapes it can have.
 2. *Save file*, and copy it to the phone.
-3. In AARE, *Car screen > Clock and custom cards > Import cards*.
+3. In AARE, *Display > Clock and custom cards > Import cards*.
 
 Arrow keys move the selected layer (with Shift by 10), Delete removes it, Ctrl+Z and Ctrl+Y undo and
 redo, Ctrl+S saves. Tapping a condition under *Only with* goes from "doesn't matter" to "only with it"

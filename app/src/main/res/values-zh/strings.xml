@@ -20,7 +20,7 @@
     <string name="common_unsupported_screen">此界面暂不支持</string>
     <string name="common_loading">加载中</string>
 
-    <string name="setup_page_car_screen_title">车机屏幕</string>
+    <string name="setup_page_car_screen_title">显示</string>
     <string name="setup_page_apps_title">应用</string>
     <string name="setup_page_advanced_title">高级</string>
     <string name="setup_status_certificate">证书：%1$s</string>

@@ -20,7 +20,7 @@
     <string name="common_unsupported_screen">هذه الشاشة غير مدعومة حتى الآن</string>
     <string name="common_loading">جارٍ التحميل</string>
 
-    <string name="setup_page_car_screen_title">شاشة السيارة</string>
+    <string name="setup_page_car_screen_title">الشاشة</string>
     <string name="setup_page_apps_title">التطبيقات</string>
     <string name="setup_page_advanced_title">متقدم</string>
     <string name="setup_status_certificate">الشهادة: %1$s</string>

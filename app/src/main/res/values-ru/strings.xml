@@ -22,7 +22,7 @@
     <string name="common_loading">Загрузка</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Экран автомобиля</string>
+    <string name="setup_page_car_screen_title">Экран</string>
     <string name="setup_page_apps_title">Приложения</string>
     <string name="setup_page_advanced_title">Дополнительно</string>
     <string name="setup_status_certificate">сертификат: %1$s</string>
