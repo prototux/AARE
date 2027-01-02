@@ -13,6 +13,7 @@ class ServiceIdleTest {
     private val none = Snapshot(
         hasSession = false, usbPermissionPending = false, usbWaiting = false, serverListening = false,
         wirelessConnecting = false, reconnecting = false, consentHeld = false, certDownloading = false,
+        waitingForButton = false,
     )
 
     /** Each condition alone, by name. */
@@ -25,6 +26,7 @@ class ServiceIdleTest {
         "reconnecting" to none.copy(reconnecting = true),
         "consentHeld" to none.copy(consentHeld = true),
         "certDownloading" to none.copy(certDownloading = true),
+        "waitingForButton" to none.copy(waitingForButton = true),
     )
 
     /**

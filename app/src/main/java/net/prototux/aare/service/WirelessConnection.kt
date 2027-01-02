@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -13,6 +14,7 @@ import net.prototux.aare.DiagAapLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import net.prototux.aare.aap.wireless.WppCertificateRefusedException
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.car.CarProtocols
 import net.prototux.aare.car.QuirkChoice
@@ -49,6 +51,8 @@ internal class WirelessConnection(
     private val current: CurrentSession,
     private val awake: ServiceWakeLocks,
     private val approval: CarWifiApproval,
+    /** A connection is about to be made: a Bluetooth link still open to the car would be in its way. */
+    private val onConnecting: () -> Unit,
     private val protocols: (CarProtocol) -> WirelessProtocol,
 ) : ServicePart(shared) {
     private var job: Job? = null
@@ -81,6 +85,7 @@ internal class WirelessConnection(
             return
         }
         lastAddress = address
+        onConnecting()
         log("wireless: connecting to $address")
         state.update { it.copy(status = context.getString(R.string.notif_status_connecting_wirelessly)) }
         val lock = awake.connecting()
@@ -126,8 +131,10 @@ internal class WirelessConnection(
                         }
                         is WirelessRetry.Step.GiveUp -> {
                             // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
-                            val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
-                            state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why) }
+                            val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else trustNeeded(e) ?: e.message
+                            val byHand = wifiToJoinByHand(e, approval.asked)
+                            state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why, joinByHand = byHand) }
+                            if (byHand != null) notifications.offerJoinByHand(byHand) else notifications.clearJoinByHand()
                             // No idle stop here, nor on the early returns above, for now: the next try would then mostly start
                             // from the Bluetooth receiver with the service stopped, which nobody has checked on a phone.
                             return@launch
@@ -137,6 +144,10 @@ internal class WirelessConnection(
             }
         }.releasing(lock)
     }
+
+    /** What the driver has to do when [e] is the car's setup certificate not being trusted (yet); null for any other failure. */
+    private fun trustNeeded(e: Throwable): String? = generateSequence(e) { it.cause }.filterIsInstance<WppCertificateRefusedException>().firstOrNull()
+        ?.let { context.getString(if (it.refusal.changed) R.string.notif_cert_changed_message else R.string.notif_cert_untrusted_message) }
 
     /**
      * The car was already connected over Bluetooth when AARE opened, so the ACL-connect broadcast
@@ -156,6 +167,18 @@ internal class WirelessConnection(
         }
         log("wireless: ${device.address} already connected over Bluetooth, connecting")
         connect(device.address)
+    }
+
+    /**
+     * The person was in Android's Wi-Fi settings to join the car's network ([WifiToJoin]): connect. An
+     * attempt that still waits for Android to join it ends first, a new one finds the phone on it.
+     */
+    fun joinedByHand() {
+        val waiting = job
+        scope.launch {
+            waiting?.cancelAndJoin()
+            probeConnected()
+        }
     }
 
     /**

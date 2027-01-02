@@ -19,8 +19,8 @@ import net.prototux.aare.transport.wireless.WirelessConnector
  *
  * Both `ACL_CONNECTED` and `ACTION_UUID` are delivered to this manifest receiver, so SDP
  * refreshes triggered on `ACL_CONNECTED` are answered by a later `ACTION_UUID` broadcast
- * without registering a duplicate dynamic receiver. Non-AA devices (like a car's native
- * HFP/A2DP Bluetooth) are throttled via [WirelessAutoStarter.querySdpIfNeeded] so their
+ * without registering a duplicate dynamic receiver. Non-AA devices next to one that offers it (like
+ * a car's native HFP/A2DP Bluetooth) are throttled via [WirelessAutoStarter.querySdpIfNeeded] so their
  * connection doesn't collide with a wireless dongle's bootstrap.
  */
 class WirelessReceiver : BroadcastReceiver() {
@@ -46,7 +46,7 @@ class WirelessReceiver : BroadcastReceiver() {
                 if (headUnit != null) {
                     DiagLog.add("wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=no -> offers Android Auto wireless, connecting")
                     ProjectionService.startWireless(context, headUnit.address)
-                } else if (!WirelessAutoStarter.querySdpIfNeeded(context, device, DiagAapLog, "ACL_CONNECTED")) {
+                } else if (!WirelessAutoStarter.querySdpIfNeeded(context, device, DiagAapLog, "ACL_CONNECTED", connected = true)) {
                     DiagLog.add("wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=skipped (non-AA cached <24h)")
                 }
             }

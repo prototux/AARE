@@ -118,6 +118,14 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Copies the car's Wi-Fi password and opens the Wi-Fi settings, where Android can't join by itself. -->
+        <activity
+            android:name=".ui.JoinCarWifiActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".ui.CarPreviewActivity"
             android:exported="false"

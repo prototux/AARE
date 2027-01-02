@@ -7,6 +7,21 @@ import org.junit.Test
 class SdpThrottleTest {
     private val throttle = SdpThrottle()
 
+    private fun SdpThrottle.shouldQuery(bonded: Boolean, hasAaUuid: Boolean, cachedUuidsEmpty: Boolean, lastQueriedAtMs: Long?, nowMs: Long) =
+        shouldQuery(bonded, hasAaUuid, cachedUuidsEmpty, connected = true, anotherOffersIt = true, lastQueriedAtMs = lastQueriedAtMs, nowMs = nowMs)
+
+    @Test
+    fun aCarThatListsTheServiceLateIsAskedEachTimeItConnects() {
+        val t0 = 1_000_000_000L
+        fun asked(connected: Boolean, anotherOffersIt: Boolean, bonded: Boolean = true, hasAaUuid: Boolean = false) = throttle.shouldQuery(
+            bonded, hasAaUuid, cachedUuidsEmpty = false, connected = connected, anotherOffersIt = anotherOffersIt, lastQueriedAtMs = t0, nowMs = t0 + 96_000)
+        assertTrue("no other device offers it: 96 s later is fine (#676)", asked(connected = true, anotherOffersIt = false))
+        assertFalse("next to an adapter: once a day", asked(connected = true, anotherOffersIt = true))
+        assertFalse("out of reach: once a day", asked(connected = false, anotherOffersIt = false))
+        assertFalse(asked(connected = true, anotherOffersIt = false, bonded = false))
+        assertFalse("nothing to ask", asked(connected = true, anotherOffersIt = false, hasAaUuid = true))
+    }
+
     @Test
     fun sdpQueryThrottledForCarNativeBluetooth() {
         val t0 = 1_000_000_000L

@@ -1,5 +1,10 @@
 package net.prototux.aare.ui
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import net.prototux.aare.MemoryPrefs
+import net.prototux.aare.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,6 +20,18 @@ class ExpertPartTest {
         assertTrue(shows(expert = true, inUse = false, ledTo = null, titles))
         assertTrue(shows(expert = false, inUse = true, ledTo = null, titles))
         assertTrue(shows(expert = false, inUse = false, ledTo = "Network access", titles))
+    }
+
+    @Test
+    fun `none is in use on a new install`() {
+        val prefs = MemoryPrefs()
+        val settings = Settings(object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+        })
+        assertEquals(emptyList<ExpertPart>(), ExpertPart.entries.filter { it.inUse(settings) })
+        settings.link.builtInCarFixes = true
+        assertEquals(listOf(ExpertPart.VEHICLES), ExpertPart.entries.filter { it.inUse(settings) })
     }
 
     @Test

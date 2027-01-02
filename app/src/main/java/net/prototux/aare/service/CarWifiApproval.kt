@@ -13,8 +13,13 @@ internal class CarWifiApproval(shared: ServiceShared) : ServicePart(shared) {
     @Volatile var mayHaveAsked = false
         private set
 
+    /** The Wi-Fi Android was last asked to join in the current attempt (set on the connect thread). */
+    @Volatile var asked: WifiCredentials? = null
+        private set
+
     fun newAttempt() {
         mayHaveAsked = false
+        asked = null
     }
 
     /**
@@ -24,6 +29,7 @@ internal class CarWifiApproval(shared: ServiceShared) : ServicePart(shared) {
      */
     fun approve(address: String, credentials: WifiCredentials): AutoCloseable? {
         mayHaveAsked = true
+        asked = credentials
         val associated = CarCompanion.addresses(context)
         if (associated.isEmpty()) return null
         return when (WifiApproval.way(associated, address, credentials.bssid, settings.link.companionWifiShizuku, Privileged.now(context).wifiApproval)) {

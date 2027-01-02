@@ -61,6 +61,9 @@ class WirelessBootstrapTest {
 
     private class Phone(val join: (WifiCredentials) -> JoinResult) : WirelessBootstrap.Listener {
         val credentials = LinkedBlockingQueue<WifiCredentials>()
+        /** The reasons of onStartRequest; a queue takes no null, so none is -1. */
+        val startReasons = LinkedBlockingQueue<Int>()
+        override fun onStartRequest(reason: Int?) = startReasons.put(reason ?: -1)
         val ready = LinkedBlockingQueue<Pair<String, Int>>()
         override fun connectWifi(credentials: WifiCredentials): JoinResult {
             this.credentials.put(credentials)
@@ -227,6 +230,75 @@ class WirelessBootstrapTest {
         awaitEnd()
         assertNull(failure)
         assertEquals(WirelessBootstrap.State.DONE, b.state)
+    }
+
+    /**
+     * Nothing was sent since: the phone's next frame is the answer to a ping. Pings overtake what is
+     * still queued, so first see that the phone got to the message in question.
+     */
+    private fun assertNothingSent() {
+        val ping = WifiPingRequest.newBuilder().setTimestamp(3).build()
+        hu.send(WppMessageId.PING_REQUEST, ping)
+        assertArrayEquals(ping.toByteArray(), hu.expect(WppMessageId.PING_RESPONSE).payload)
+    }
+
+    private fun startRequestWith(reason: Int) = startRequest().toBuilder().setReason(reason).build()
+
+    @Test(timeout = 10_000)
+    fun aStartRequestDuringTheSessionIsReportedWithItsReason() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23", gateway = "10.0.0.1") }
+        val b = start(phone)
+        untilReady(phone)
+        // The setup's own request, repeated before the TCP connection is up, is no wish of its own.
+        hu.send(WppMessageId.START_REQUEST, startRequest(port = 5000))
+        assertNull(phone.startReasons.poll(200, TimeUnit.MILLISECONDS))
+        assertTrue(b.sessionConnected())
+
+        hu.send(WppMessageId.START_REQUEST, startRequestWith(WppStartReason.AUTO_LAUNCH))
+        hu.send(WppMessageId.START_REQUEST, startRequestWith(WppStartReason.USER_REQUEST))
+        hu.send(WppMessageId.START_REQUEST, startRequest())
+        assertEquals(WppStartReason.AUTO_LAUNCH, phone.startReasons.poll(2, TimeUnit.SECONDS))
+        assertEquals(WppStartReason.USER_REQUEST, phone.startReasons.poll(2, TimeUnit.SECONDS))
+        assertEquals("no reason in the message", -1, phone.startReasons.poll(2, TimeUnit.SECONDS))
+        assertNothingSent()
+        assertEquals(1L, finished.count)
+    }
+
+    @Test(timeout = 10_000)
+    fun aStartRequestThatIsTakenIsAnsweredAndEndsTheRun() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23", gateway = "10.0.0.1") }
+        val b = start(phone)
+        untilReady(phone)
+        b.sessionConnected()
+        hu.send(WppMessageId.START_REQUEST, startRequestWith(WppStartReason.USER_REQUEST))
+        phone.startReasons.poll(2, TimeUnit.SECONDS)
+
+        b.acceptStart()
+        val answer = WifiStartResponse.parseFrom(hu.expect(WppMessageId.START_RESPONSE).payload)
+        assertEquals(WppStatus.SUCCESS, answer.status.number)
+        assertFalse(answer.hasIpAddress())
+        awaitEnd()
+        assertNull(failure)
+        assertEquals(WirelessBootstrap.State.DONE, b.state)
+    }
+
+    @Test(timeout = 10_000)
+    fun aVersionRequestIsAnsweredOnceTheSessionIsOver() {
+        val phone = Phone { JoinResult.Joined(localAddress = "10.0.0.23", gateway = "10.0.0.1") }
+        val b = start(phone)
+        untilReady(phone)
+        b.sessionConnected()
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        hu.send(WppMessageId.START_REQUEST, startRequestWith(WppStartReason.AUTO_LAUNCH))
+        assertEquals(WppStartReason.AUTO_LAUNCH, phone.startReasons.poll(2, TimeUnit.SECONDS))
+        assertNothingSent()
+
+        b.sessionOver()
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        hu.expect(WppMessageId.VERSION_RESPONSE)
+        hu.send(WppMessageId.START_REQUEST, startRequestWith(WppStartReason.USER_REQUEST))
+        assertEquals(WppStartReason.USER_REQUEST, phone.startReasons.poll(2, TimeUnit.SECONDS))
+        assertNothingSent()
     }
 
     @Test(timeout = 10_000)

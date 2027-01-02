@@ -12,8 +12,15 @@ import org.json.JSONObject
 /**
  * Where a head unit serves WPP over TCP and how to join its access point first: kept, as the phone
  * has to be on that network before it can ask. [version]: the head unit's WPP version when it told us.
+ * [fromSetupInfo]: it came in a WifiSetupInfo, from a head unit that may have no other way; otherwise
+ * Bluetooth works just as well.
  */
-internal class WppTcpConfig(val endpoint: WppEndpoint, val credentials: WifiCredentials, val version: WppVersion) {
+internal class WppTcpConfig(
+    val endpoint: WppEndpoint,
+    val credentials: WifiCredentials,
+    val version: WppVersion,
+    val fromSetupInfo: Boolean = false,
+) {
     /** For the log: nothing that says whose car it is. */
     override fun toString() = "WPP $version ${endpoint.ip}:${endpoint.port}"
 }
@@ -34,21 +41,7 @@ internal class WppTcpConfigs(context: Context) {
     fun get(address: String): WppTcpConfig? {
         val json = prefs.getString(address, null) ?: return null
         return try {
-            val o = JSONObject(json)
-            val mode = o.getInt("securityMode")
-            val password = o.getString("password")
-            WppTcpConfig(
-                WppEndpoint(o.getString("ip"), o.getInt("port")),
-                WifiCredentials(
-                    ssid = o.getString("ssid"),
-                    password = password,
-                    bssid = o.optString("bssid").ifEmpty { null },
-                    security = WppSecurityMode.toSecurity(mode, password),
-                    securityMode = mode,
-                    accessPointType = null,
-                ),
-                WppVersion(o.getInt("major"), o.getInt("minor")),
-            )
+            fromJson(JSONObject(json))
         } catch (e: JSONException) {
             forget(address)
             null
@@ -61,14 +54,12 @@ internal class WppTcpConfigs(context: Context) {
      */
     fun put(address: String, config: WppTcpConfig): Boolean {
         if (!allowed(address, config.version)) return false
-        val c = config.credentials
-        val json = JSONObject()
-            .put("ip", config.endpoint.ip).put("port", config.endpoint.port)
-            .put("ssid", c.ssid).put("password", c.password).put("bssid", c.bssid.orEmpty()).put("securityMode", c.securityMode)
-            .put("major", config.version.major).put("minor", config.version.minor)
-        prefs.edit(commit = true) { putString(address, json.toString()) }
+        prefs.edit(commit = true) { putString(address, toJson(config).toString()) }
         return true
     }
+
+    /** Forgets where the head unit at [address] serves TCP, for it to say again; its failures stay. */
+    fun drop(address: String) = prefs.edit(commit = true) { remove(address) }
 
     /** Whether TCP may be stored or tried for [address] whose head unit now reports [version]. */
     fun allowed(address: String, version: WppVersion): Boolean = tcpAllowed(failures(address), version)
@@ -114,6 +105,32 @@ internal class WppTcpConfigs(context: Context) {
 
         /** TCP failures in a row, at one WPP version, before TCP is off for a head unit. */
         const val MAX_FAILURES = 3
+
+        fun toJson(config: WppTcpConfig): JSONObject {
+            val c = config.credentials
+            return JSONObject()
+                .put("ip", config.endpoint.ip).put("port", config.endpoint.port)
+                .put("ssid", c.ssid).put("password", c.password).put("bssid", c.bssid.orEmpty()).put("securityMode", c.securityMode)
+                .put("major", config.version.major).put("minor", config.version.minor).put("setupInfo", config.fromSetupInfo)
+        }
+
+        fun fromJson(o: JSONObject): WppTcpConfig {
+            val mode = o.getInt("securityMode")
+            val password = o.getString("password")
+            return WppTcpConfig(
+                WppEndpoint(o.getString("ip"), o.getInt("port")),
+                WifiCredentials(
+                    ssid = o.getString("ssid"),
+                    password = password,
+                    bssid = o.optString("bssid").ifEmpty { null },
+                    security = WppSecurityMode.toSecurity(mode, password),
+                    securityMode = mode,
+                    accessPointType = null,
+                ),
+                WppVersion(o.getInt("major"), o.getInt("minor")),
+                fromSetupInfo = o.optBoolean("setupInfo"),
+            )
+        }
 
         /** Failures only block TCP while the head unit reports the version they happened at. */
         fun tcpAllowed(failures: Failures?, version: WppVersion): Boolean =
