@@ -16,7 +16,8 @@ import org.json.JSONObject
  * Who each head unit said it was in its last session, by Bluetooth address, on this phone only.
  * Some quirks are needed before a session tells us who the car is: projection doesn't start
  * wireless projection with head units known not to support it, looked up the same way (vehicles.json
- * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration, sound output and whether its knob tilts. Forgetting a car or its
+ * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration, sound output, whether its knob tilts, and
+ * whether the phone's Bluetooth address was asked for because of it. Forgetting a car or its
  * certificate forgets it here too, and only the [MAX] most recently seen head units are kept.
  */
 class KnownHeadUnits(context: Context) {
@@ -102,6 +103,26 @@ class KnownHeadUnits(context: Context) {
         trim()
     }
 
+    /** Whether the user was asked for the phone's Bluetooth address because of [address], which didn't show the picture. */
+    fun askedPhoneAddress(address: String): Boolean = prefs.getBoolean(key(address) + ASKED_PHONE_ADDRESS, false)
+
+    /** [carName]: see [put]. */
+    fun markAskedPhoneAddress(address: String, carName: String) {
+        if (address.isBlank()) return
+        prefs.edit { putBoolean(key(address) + ASKED_PHONE_ADDRESS, true); putString(key(address) + CAR, carName); seen(address) }
+        trim()
+    }
+
+    /** Whether [address] is told the phone's Bluetooth address where AARE had to read it itself: it didn't show the picture without. */
+    fun tellsPhoneAddress(address: String): Boolean = prefs.getBoolean(key(address) + TELL_PHONE_ADDRESS, false)
+
+    /** [carName]: see [put]. */
+    fun markTellsPhoneAddress(address: String, carName: String) {
+        if (address.isBlank()) return
+        prefs.edit { putBoolean(key(address) + TELL_PHONE_ADDRESS, true); putString(key(address) + CAR, carName); seen(address) }
+        trim()
+    }
+
     /** Head units with a saved touch calibration: address to the car list's name for it. */
     fun calibrated(): Map<String, String> = prefs.all.keys.filter { it.endsWith(CALIBRATION) }
         .map { it.removeSuffix(CALIBRATION) }.associateWith { carName(it) ?: it }
@@ -154,6 +175,8 @@ class KnownHeadUnits(context: Context) {
         private const val QUIRK = "#quirk_"
         private const val CALIBRATION = "#touch_calibration"
         private const val TILTS = "#tilts"
+        private const val ASKED_PHONE_ADDRESS = "#asked_phone_address"
+        private const val TELL_PHONE_ADDRESS = "#tell_phone_address"
         private const val SOUND_OUTPUT = "#sound_output"
         private const val PROTOCOL = "#protocol"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */

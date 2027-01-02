@@ -33,6 +33,8 @@ class UntrustedCar(
     val fingerprint: String,
     /** The user trusts other certificates for [peerKey], and this is not one of them. */
     val changed: Boolean,
+    /** Who signed the certificate, for the log. */
+    val issuer: String,
 )
 
 /** The car turned down who the phone says it is. */

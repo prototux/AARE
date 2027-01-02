@@ -34,9 +34,10 @@ import net.prototux.aare.video.VideoEncoder
 /**
  * The car's picture in a [CarSession]: the encoder and the display the car UI is drawn on, where that UI
  * goes in the frame and where touches land (with the touch calibration), and asking the car for its
- * screen (video focus).
+ * screen (video focus). [onPicture] hears once that the car shows the picture, or that it still
+ * hasn't well after the video's start (main thread).
  */
-internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
+internal class SessionVideo(shared: SessionShared, private val onPicture: (shown: Boolean) -> Unit) : SessionPart(shared) {
 
     /** The main screen's channel, once the car listed it. */
     var channel: CarScreen? = null
@@ -63,6 +64,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
         val ch = channel ?: return
         if (!link.running || !ch.opened) return
         DiagLog.add("asking the car for its own screen")
+        main.post { pictureShown() } // asked from the picture
         // Before the request: a retry due now must not ask for the projection back.
         startFocusAsk?.stop()
         main.removeCallbacks(startFocusCheck)
@@ -99,6 +101,8 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
                     videoWatch.onVideoStart()
                     main.removeCallbacks(videoFocusCheck)
                     main.postDelayed(videoFocusCheck, videoWatch.focusRetryMs)
+                    main.removeCallbacks(notShownCheck)
+                    main.postDelayed(notShownCheck, videoWatch.notShownMs + (startFocusAsk?.windowSeconds ?: 0L) * 1000)
                 } catch (e: Exception) {
                     // Never crash the app over one car: end this session and say why.
                     Log.e(TAG, "can't start the projection", e)
@@ -127,6 +131,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
 
         override fun onFocusMessage(focus: ScreenFocus, asked: Boolean, byItself: Boolean) {
             DiagLog.add("video focus: car ${if (asked) "asks for" else if (byItself) "goes by itself to" else "answers"} $focus")
+            if (focus == ScreenFocus.PROJECTED || focus == ScreenFocus.PROJECTED_NO_INPUT_FOCUS) main.post { pictureShown() }
             // The car shows the projection after all: the "hasn't shown AARE" status goes. Only the car's
             // own message counts, not the start made without an answer.
             if (focus == ScreenFocus.PROJECTED) main.post {
@@ -473,8 +478,26 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
         }
     }
 
+    private fun pictureShown() {
+        if (!closed && videoWatch.onShown()) onPicture(true)
+    }
+
+    /** Silent or on its own screen ("native") all along: both are a picture the driver doesn't see. */
+    private val notShownCheck = Runnable {
+        if (!closed && videoWatch.neverShown(touches)) onPicture(false)
+    }
+
+    /** The car answered who the phone is, which some wait for before they hand their screen over (main thread). */
+    fun onPhoneAnswered() {
+        val ch = channel ?: return
+        if (closed || !videoWatch.askAfterPairing(touches)) return
+        DiagLog.add("video focus: not shown yet and the car knows the phone now, asking once more")
+        ch.requestProjectedFocus()
+    }
+
     fun stop() {
         main.removeCallbacks(videoFocusCheck)
+        main.removeCallbacks(notShownCheck)
         main.removeCallbacks(startFocusCheck)
         calibration.close()
         teardownVideo()

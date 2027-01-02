@@ -163,19 +163,25 @@ private fun TileName(name: String) {
 }
 
 /**
- * What the card can't say in two lines and was on the home screen before it: a car that isn't trusted yet, and the
- * last error.
+ * What the card can't say in two lines and was on the home screen before it: a car that isn't trusted yet, the last
+ * error, what to do with the cable after a refused certificate, and a car that may be waiting to hear which phone this
+ * is ([phoneAddressWanted], and [enterAddress] opens the setting for it).
  */
 @Composable
-internal fun ConnectionNotes(state: ProjectionService.State) {
+internal fun ConnectionNotes(state: ProjectionService.State, phoneAddressWanted: Boolean, enterAddress: () -> Unit) {
     val ctx = LocalContext.current
     val trust = state.pendingTrust
     val wifi = state.joinByHand
-    if (trust == null && wifi == null && state.lastError == null) return
+    if (trust == null && wifi == null && state.lastError == null && state.replug == null && !phoneAddressWanted) return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.lastError?.let {
             Text(stringResource(R.string.setup_status_last_error, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
+        state.replug?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (phoneAddressWanted) {
+            Text(stringResource(R.string.home_phone_address_text), style = MaterialTheme.typography.bodyMedium)
+            Pill(stringResource(R.string.home_phone_address_button), null, enterAddress)
         }
         // The same Trust as the notification's, for when notifications are off.
         if (trust != null) {

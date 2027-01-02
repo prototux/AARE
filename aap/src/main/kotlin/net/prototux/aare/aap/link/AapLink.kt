@@ -265,11 +265,13 @@ internal fun ServiceDiscoveryResponse.toIdentity(version: Pair<Int, Int>?): Head
 private class AapBluetooth(private val channel: BluetoothChannel) : CarBluetooth {
     override val carAddress: String get() = channel.carAddress
     override fun announceAgain(): Boolean = channel.announceAgain()
+    override fun announce(phoneAddress: String): Boolean = channel.announce(phoneAddress)
     override fun answerDigits(match: Boolean): Boolean = channel.sendAuthenticationResult(
         if (match) MessageStatus.STATUS_SUCCESS else MessageStatus.STATUS_BLUETOOTH_AUTH_DATA_MISMATCH)
 }
 
 private class AapBluetoothEvents(private val listener: CarBluetoothListener) : BluetoothChannel.Listener {
     override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) = listener.onPairingAnswer(alreadyPaired, ok)
+    override fun onPairingDelayed() = listener.onPairingDelayed()
     override fun onAuthenticationData(authData: String) = listener.onDigits(authData)
 }

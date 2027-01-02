@@ -273,9 +273,13 @@ class WifiProjectionChannel(service: Service) : ServiceChannel(service, "wifi") 
  * While the car pairs, it sends the passkey or PIN it shows ([Listener.onAuthenticationData]); the
  * phone checks it against Android's pairing request and answers with [sendAuthenticationResult].
  */
-class BluetoothChannel(service: Service, private val phoneAddress: String?, private val listener: Listener) : ServiceChannel(service, "bluetooth") {
+class BluetoothChannel(service: Service, phoneAddress: String?, private val listener: Listener) : ServiceChannel(service, "bluetooth") {
+    @Volatile private var phoneAddress: String? = phoneAddress
+
     interface Listener {
         fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) {}
+        /** The head unit can't pair now and wants to be asked again later ([announceAgain]), instead of [onPairingResponse]. Reader thread. */
+        fun onPairingDelayed() {}
         /** The passkey or PIN the head unit shows for the pairing in progress. Reader thread. */
         fun onAuthenticationData(authData: String) {}
     }
@@ -309,6 +313,12 @@ class BluetoothChannel(service: Service, private val phoneAddress: String?, priv
         return true
     }
 
+    /** Announces the phone by [address], found out only now that the session runs. Returns whether it was sent: not when the channel isn't open. */
+    fun announce(address: String): Boolean {
+        phoneAddress = address
+        return announceAgain()
+    }
+
     fun requestPairing(phoneAddress: String) {
         send(BluetoothMsg.PAIRING_REQUEST, BluetoothPairingRequest.newBuilder().setPhoneAddress(canonicalAddress(phoneAddress)).setPairingMethod(pairingMethod(methods)).build())
     }
@@ -329,7 +339,8 @@ class BluetoothChannel(service: Service, private val phoneAddress: String?, priv
         when (msg.id) {
             BluetoothMsg.PAIRING_RESPONSE -> {
                 val r = BluetoothPairingResponse.parseFrom(msg.bodyBytes())
-                listener.onPairingResponse(r.alreadyPaired, r.status.number == 0)
+                if (r.status == MessageStatus.STATUS_BLUETOOTH_PAIRING_DELAYED) listener.onPairingDelayed()
+                else listener.onPairingResponse(r.alreadyPaired, r.status.number == 0)
             }
             BluetoothMsg.AUTHENTICATION_DATA -> {
                 // The pairing method it carries is ignored: Android's

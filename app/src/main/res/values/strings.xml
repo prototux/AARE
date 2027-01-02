@@ -300,7 +300,8 @@
     <string name="setup_toggle_auto_pair_title">Pair the car\'s Bluetooth automatically</string>
     <string name="setup_toggle_auto_pair_subtitle">Pairs for calls with the car you connect to, without Android\'s dialog. Only when that car asks for it over Android Auto and the code matches the one it sent. Never any other device. Needs Shizuku running and AARE allowed in it.</string>
     <string name="setup_bt_address_label">Phone Bluetooth address (optional)</string>
-    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. Find it in Settings &gt; About phone &gt; Status. Leave empty if your car already works.</string>
+    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. AARE finds the address itself with Shizuku or root, and asks you when a car needs it. It\'s in Settings &gt; About phone &gt; Status.</string>
+    <string name="setup_bt_address_found">AARE found it by itself and tells it to the cars that need it.</string>
     <string name="setup_section_updates">Updates</string>
     <string name="setup_toggle_updates_title">Check for updates</string>
     <string name="setup_toggle_updates_subtitle">Warn on the home screen when a newer release is on GitHub. Off never connects to the internet.</string>
@@ -1150,6 +1151,7 @@
     <string name="notif_cert_download_progress">Downloading Android Auto\'s certificate…</string>
     <string name="notif_cert_download_ready_title">Certificate ready</string>
     <string name="notif_cert_download_ready_message">Android Auto\'s certificate was added. Reconnect to the head unit to use it.</string>
+    <string name="notif_cert_download_ready_replug">The certificate was added. Unplug the cable and plug it in again to use it.</string>
     <string name="notif_cert_download_reconnecting">Android Auto\'s certificate was added. Reconnecting to the head unit…</string>
     <string name="notif_cert_download_failed">Couldn\'t download the certificate: %1$s</string>
     <string name="notif_status_connecting_wirelessly">Connecting wirelessly…</string>
@@ -1173,6 +1175,12 @@
     <string name="notif_cert_dates_title">Check the car\'s date and time</string>
     <string name="notif_cert_not_yet_valid_message">the head unit says AARE\'s certificate isn\'t valid yet: its clock is probably behind. Set the car\'s date and time, then reconnect</string>
     <string name="notif_cert_expired_message">the head unit says AARE\'s certificate has expired: if it hasn\'t, the car\'s clock is ahead. Set the car\'s date and time, or get a newer certificate under Advanced, then reconnect</string>
+    <string name="notif_replug">The car refused AARE\'s certificate. Unplug the cable and plug it in again.</string>
+    <string name="notif_replug_download">The car refused AARE\'s certificate. Download the one it accepts, then unplug the cable and plug it in again.</string>
+    <string name="home_phone_address_text">The car didn\'t show AARE. Some cars wait until they know which phone is connected, and AARE needs the phone\'s Bluetooth address to tell them.</string>
+    <string name="home_phone_address_button">Enter the address</string>
+    <string name="notif_phone_address_title">The car isn\'t showing AARE</string>
+    <string name="notif_phone_address_text">Some cars wait until they know which phone is connected, and Android doesn\'t tell AARE the phone\'s Bluetooth address. Tap to enter it.</string>
     <string name="notif_car_nearby_title">Car nearby</string>
     <string name="notif_car_nearby_text">Tap to connect wirelessly</string>
     <string name="notif_status_connecting_to">Connecting to %1$s</string>
