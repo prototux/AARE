@@ -13,6 +13,8 @@ class SettingsIndexTest {
     /** Titles that are no place to go to: parts of a dialog, a notice or another setting. */
     private val elsewhere = setOf(
         "setup_old_android_dont_show_again", "setup_car_button_press", "setup_car_button_hold", "quirks_for_car", "obd_simulated_title",
+        // The car Fix a problem is about.
+        "fix_which_car",
         // The smart home page's dialogs.
         "home_tls_title", "home_http_lan_title", "home_field_kind", "home_field_qos", "home_retain_title", "home_field_method",
         "home_confirm_title", "home_on_card_title", "home_arrival_toggle_title",
@@ -30,11 +32,15 @@ class SettingsIndexTest {
     }
 
     @Test fun `every page that holds settings is in the index`() {
-        assertEquals(Page.entries.toSet() - Page.FIX, SettingsIndex.titles.keys)
+        assertEquals(Page.entries.toSet(), SettingsIndex.titles.keys)
     }
 
     @Test fun `every problem leads to a setting that is on that page`() {
-        for (p in PROBLEMS) for ((page, setting) in p.settings) {
+        for (p in PROBLEMS) for (step in p.steps) {
+            val (page, setting) = when (step) {
+                is OnPage -> step.page to step.title
+                is CarFix -> Page.CAR to step.setting
+            }
             assertTrue("${names[p.title]}: ${names[setting]} isn't on $page", setting in SettingsIndex.titles.getValue(page))
         }
     }

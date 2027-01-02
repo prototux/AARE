@@ -54,7 +54,7 @@ class AapRules(
     val speakers: Boolean = true,
     /** See [AudioChannel] and [VideoChannel]. */
     val dropOverflow: Boolean = false,
-    val startVideoOnFocus: Boolean = false,
+    val startVideoOnFocus: Boolean = true,
     /** See [MicrophoneChannel]. */
     val micSetup: Boolean = true,
     /** See [AapSession.sensorChannelFirst]. */
@@ -177,6 +177,7 @@ class AapLink(
                         allowDropOverflow = rules.dropOverflow, startOnFocus = rules.startVideoOnFocus).added()
                 }
                 1 -> if (cluster == null)
+                    // Nothing starts the instrument cluster's picture when it stays silent, so that one goes with its Config.
                     cluster = VideoChannel(s, AapScreenEvents(session, parts.cluster()), allowDropOverflow = rules.dropOverflow).added()
             }
         }

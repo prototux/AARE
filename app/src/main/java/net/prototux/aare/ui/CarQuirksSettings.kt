@@ -110,29 +110,21 @@ private fun QuirkRow(title: String, subtitle: String, value: QuirkChoice, onLabe
  */
 @Composable
 internal fun CarQuirksCard(headUnits: List<String>) {
-    val known = KnownHeadUnits(LocalContext.current)
+    val fixes = rememberCarFixes(headUnits) ?: return
     val undo = LocalUndoOffer.current
-    var q by remember(headUnits) { mutableStateOf(known.quirks(headUnits.first())) }
-    val changed = q.changed
-    Folded(
-        stringResource(R.string.quirks_section_title),
-        if (changed == 0) stringResource(R.string.quirks_all_automatic) else stringResource(R.string.quirks_changed, changed), SettingsIndex.CAR_FIXES,
-    ) {
+    Folded(stringResource(R.string.quirks_section_title), changedLine(fixes.changed), SettingsIndex.CAR_FIXES) {
         SettingText(stringResource(R.string.quirks_hint))
         val message = stringResource(R.string.quirks_reset)
-        if (changed > 0) OutlinedButton(onClick = {
-            val before = headUnits.associateWith(known::quirks)
-            before.forEach { (unit, had) -> known.setQuirks(unit, QuirkSettings(wireless = had.wireless)) }
-            q = known.quirks(headUnits.first())
-            undo?.show(message) { for ((headUnit, quirks) in before) known.setQuirks(headUnit, quirks); q = known.quirks(headUnits.first()) }
-        }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.quirks_reset)) }
-        CarQuirkRows(q) { change -> headUnits.forEach { known.setQuirks(it, change(known.quirks(it))) }; q = change(q) }
+        if (fixes.changed > 0) OutlinedButton(onClick = { val back = fixes.reset(); undo?.show(message, back) }, modifier = Modifier.padding(top = 8.dp)) {
+            Text(stringResource(R.string.quirks_reset))
+        }
+        CarQuirkRows(fixes.now, fixes::change)
     }
 }
 
-/** How many fixes aren't on Automatic. Wireless has its own place on the car's page. */
-private val QuirkSettings.changed: Int
-    get() = copy(wireless = QuirkChoice.AUTOMATIC).byName().values.count { it != QuirkChoice.AUTOMATIC } + if (askProjectionSeconds != null) 1 else 0
+@Composable
+internal fun changedLine(changed: Int): String =
+    if (changed == 0) stringResource(R.string.quirks_all_automatic) else stringResource(R.string.quirks_changed, changed)
 
 /** Whether AARE may connect to this car wirelessly: the one of its fixes that is a choice, not a repair. */
 @Composable

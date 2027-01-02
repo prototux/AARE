@@ -274,7 +274,7 @@ private fun cards(
     Page.ASSISTANT -> listOf { AssistantCard(settings) }
     Page.MESSAGES -> listOf({ MessageSettings(settings, refresh) }, { CallsSection(settings) })
     Page.SMART_HOME -> listOf { HomeActionsSettings() }
-    Page.FIX -> listOf { FixProblem(open) }
+    Page.FIX -> listOf { FixProblem(settings, refresh, open) }
     Page.ADVANCED -> listOfNotNull(
         if (state.connected) ({ ConnectionNowCard(state) }) else null,
         { ExpertCard(settings, recheck) },
@@ -287,7 +287,7 @@ private fun cards(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ExpertPart.DEVELOPER_LOG in expert) ({ DeveloperLogCard() }) else null,
         { SettingsBackupCard(settings, onImported) },
     )
-    Page.ABOUT -> listOf({ UpdatesSection(settings) }, { AboutScreen() })
+    Page.ABOUT -> listOf({ UpdatesSection(settings) }, { SetupAgainCard(settings, state, refresh, recheck) { open(Page.SOUND, null) } }, { AboutScreen() })
     Page.DASHBOARD -> listOf { DashboardPage(settings) { open(Page.FACES, null) } }
     Page.FACES -> listOf { FacesSettings(settings) }
     Page.VISUALS -> listOf { VisualizerSection(settings) }

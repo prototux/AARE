@@ -96,8 +96,10 @@ internal object SettingsIndex {
             R.string.setup_section_developer_log, R.string.setup_toggle_dev_log_title,
             R.string.setup_toggle_dev_log_privacy_title,
         ),
+        Page.FIX to PROBLEMS.map { it.title } + R.string.fix_report,
         Page.ABOUT to listOf(
-            R.string.setup_section_updates, R.string.setup_toggle_updates_title, R.string.about_section_what_title,
+            R.string.setup_section_updates, R.string.setup_toggle_updates_title, R.string.setup_again_title,
+            R.string.about_section_what_title,
             R.string.about_section_links_title, R.string.about_section_thanks_title, R.string.about_section_oss_title,
         ),
         Page.FACES to listOf(

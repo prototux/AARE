@@ -44,6 +44,7 @@ import net.prototux.aare.ui.JoinCarWifiActivity
 import net.prototux.aare.ui.Page
 import net.prototux.aare.ui.Pill
 import net.prototux.aare.ui.car.DashLayoutStore
+import net.prototux.aare.ui.lastOutput
 import net.prototux.aare.ui.rememberSetupSteps
 import net.prototux.aare.ui.startSafely
 
@@ -55,10 +56,7 @@ import net.prototux.aare.ui.startSafely
 internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refresh: Int, modifier: Modifier, recheck: () -> Unit, open: (Page) -> Unit) {
     val ctx = LocalContext.current
     val cars = remember(refresh, state.connected) { homeCars(settings.cars.knownCars, DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)) }
-    // The last car's own choice, else the one for every car.
-    val output = remember(refresh, state.connected) {
-        settings.cars.lastHeadUnit?.let { KnownHeadUnits(ctx).soundOutput(it) } ?: settings.sound.soundOutput
-    }
+    val output = remember(refresh, state.connected) { lastOutput(ctx, settings) }
     val setup = rememberSetupSteps(state, refresh, output.throughCar, recheck) { open(Page.SOUND) }
     val now = homeState(state.connected, cars.size, setup.rows)
     // By the name the car list has for it; the service's is longer (make, model and the head unit's).

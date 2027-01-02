@@ -3095,3 +3095,31 @@ screen, and the cars with enough numbers in their reports all send pixels of the
   sent), the farthest one of the session, and the car's own order of resolutions. When these agree, it can become the
   default, and the calibration a last resort.
 - Only the first touch and the farthest values are logged, not every touch: those would tell what somebody typed.
+
+## Fix a problem, for one car
+
+The page named the setting for a problem and sent people there; they then had to find the right car, the right switch
+among seventeen, and the way back. Now a car's own fixes are turned on right under the problem, with *Try*, and taken
+back with *Undo* or *Undo all*. They're the fixes of the car's page, not a second set, so both pages always agree. The
+car is the last one that was connected; with several, it can be picked.
+
+- **Nothing is tried by AARE itself**, and nothing is on that wasn't tapped: a fix changes what a car gets, and only the
+  person in the car sees whether it helped.
+- A fix counts from the next connection, and the page says so.
+- **Reporting** starts here too: one button records the next connection in detail, and the log is saved and the issues
+  opened from the same place.
+
+The setup of the first start can be gone through again under *About*: what is allowed, and a button for what isn't.
+The home screen shows it only while something is missing.
+
+## The car bar's buttons: one meaning each
+
+- **The clock, the battery and the bell are one button**, as large as the others, that opens the notifications. The bell
+  alone was 40 dp, half of what a finger needs while driving, and a larger one next to the clock would have cost the bar
+  an app.
+- **Home and Apps are two buttons where there's room**: Home is always the dashboard, Apps always the app list. On
+  shorter screens (600 dp and less on the side rail) an app or the phone's status would have to leave the bar for it, so there it's
+  one button as before, which shows what it does next.
+- **The Dock** had a button called Home that showed the Apps icon and opened the app list. It's called Apps now, and the
+  Dock has the same status button as the rail, so the notifications are one tap away there too.
+- **Classic**: Home goes to the app grid and nowhere else. It used to open the last app when the grid was showing already.
