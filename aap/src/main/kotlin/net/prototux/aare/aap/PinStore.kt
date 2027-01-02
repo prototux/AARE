@@ -35,7 +35,8 @@ fun fingerprint(certificate: X509Certificate): String =
 
 /** Who signed [certificate], for the log. Not the name on a self-signed one: that is the head unit's own, and can say anything. */
 internal fun issuer(certificate: X509Certificate): String =
-    if (certificate.issuerX500Principal == certificate.subjectX500Principal) "itself" else certificate.issuerX500Principal.name
+    if (certificate.issuerX500Principal == certificate.subjectX500Principal) "itself"
+    else certificate.issuerX500Principal.name.take(120) // as long as the head unit likes
 
 /**
  * Accepts the head unit certificate if its fingerprint is trusted for [peerKey]. With

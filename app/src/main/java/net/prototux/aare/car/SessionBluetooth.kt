@@ -117,7 +117,7 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
         val address = phoneBtAddress()
         // Then the car isn't told which phone this is, and some cars keep a black screen.
         if (address == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
-            "If the car's screen stays black or calls don't reach it, type the address in AARE's settings: Connection, \"Phone Bluetooth address\"")
+            "If the car's screen stays black or calls don't reach it, type the address in AARE's settings: My cars, \"Phone Bluetooth address\"")
         return address
     }
 
