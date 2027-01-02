@@ -121,6 +121,15 @@ object AboutOss {
                 OssComponent("Checker Framework qualifiers", "MIT", "https://github.com/typetools/checker-framework"),
             ),
         ),
+        // res/font, their licences in assets/licenses.
+        OssGroup(
+            R.string.about_oss_fonts_title,
+            listOf(
+                OssComponent("DSEG7 Classic (keshikan)", "OFL-1.1", "https://github.com/keshikan/DSEG"),
+                OssComponent("Figtree", "OFL-1.1", "https://github.com/erikdkennedy/figtree"),
+                OssComponent("Inter", "OFL-1.1", "https://github.com/rsms/inter"),
+            ),
+        ),
         OssGroup(
             R.string.about_oss_protocol_title,
             listOf(

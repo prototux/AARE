@@ -104,6 +104,7 @@ class Settings(context: Context) {
         // The pictures only its layouts used go too (kept is a store this AARE reads whole).
         if (kept !== layouts) thread { CardImages.prune(appContext, kept.imageIds()) }
         cars.forgetReconnect(name)
+        look.carThemes -= name.trim()
         KnownHeadUnits(appContext).forgetCar(name)
     }
 

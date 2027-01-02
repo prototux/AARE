@@ -18,10 +18,10 @@ import net.prototux.aare.R
  */
 val AndroidAuto2019Theme: CarThemeSpec = run {
     val scheme = darkColorScheme(
-        primary = Color(0xFF8AB4F8),
-        onPrimary = Color(0xFF062E6F),
-        primaryContainer = Color(0xFF1F3A5F),
-        onPrimaryContainer = Color(0xFFD3E3FD),
+        primary = Color(0xFF3DB878), // the green of the music's progress and the bell's badge
+        onPrimary = Color(0xFF04220D),
+        primaryContainer = Color(0xFF0F3D25),
+        onPrimaryContainer = Color(0xFFCDEFD9),
         secondary = Color(0xFFBDC1C6),
         onSecondary = Color(0xFF202124),
         secondaryContainer = Color(0xFF3C4043),
@@ -70,5 +70,7 @@ val AndroidAuto2019Theme: CarThemeSpec = run {
             extraLarge = RoundedCornerShape(28.dp),
         ),
         dimens = CarDimens(cardRadius = 16.dp),
+        skin = LegacySkin,
+        layouts = LegacyLayouts,
     )
 }

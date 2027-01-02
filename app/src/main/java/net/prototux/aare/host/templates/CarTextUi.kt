@@ -50,15 +50,16 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import net.prototux.aare.ui.theme.CarColors
 import net.prototux.aare.ui.theme.LocalCarColors
+import net.prototux.aare.ui.theme.isLightText
 
 // ---------------------------------------------------------------- colours
 
 /**
- * True when the current theme is the night (dark) one: picks CarColor dark variants. A glass theme
- * leaves the background transparent: then its text decides (light text, dark theme).
+ * Whether the scheme is a dark one. Its text says so: a glass theme's background is transparent, and a display's grey-green
+ * is darker than paper but has dark text on it.
  */
 internal val ColorScheme.isNight: Boolean
-    get() = if (background.alpha == 1f) background.luminance() < 0.5f else onBackground.luminance() > 0.5f
+    get() = isLightText(onSurface)
 
 /**
  * Maps a CarColor to the theme. PRIMARY/SECONDARY are the app's own accent colours, from its car

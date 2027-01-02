@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -61,7 +61,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -69,12 +71,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.car.Calls
@@ -83,9 +87,9 @@ import net.prototux.aare.host.templates.CarFormat
 import net.prototux.aare.host.templates.isNight
 import net.prototux.aare.host.templates.looksLikeMonochromeGlyph
 import net.prototux.aare.host.templates.maneuverVector
+import net.prototux.aare.ui.theme.GaugeLook
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
-import net.prototux.aare.ui.theme.GaugeLook
 import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.Numbers
 import net.prototux.aare.ui.theme.running
@@ -219,15 +223,16 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
                     // The trip shares the width with the turn, which matters more: the text shrinks to fit.
                     Column(Modifier.weight(1.1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val short = h < 150f
-                        (if (short) arrivalShort ?: arrival else arrival)?.let { SkinText(it, MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, maxSize = (h * 0.34f).coerceAtMost(96f).sp, minSize = 13.sp, textAlign = TextAlign.End) }
+                        val fits = tripLinesFit(h, if (short) 0.77f else 0.89f, gaps = if (short) 4f else 6f, LocalDensity.current.fontScale)
+                        (if (short) arrivalShort ?: arrival else arrival)?.let { SkinText(it, MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, maxSize = (h * fits * 0.34f).coerceAtMost(96f).sp, minSize = 13.sp, textAlign = TextAlign.End) }
                         // A short card: no "Arrival" label (the time in color says it), the time and
                         // distance left on a line each so neither is cut off.
                         if (!short) arrival?.let { FitText(stringResource(R.string.dash_trip_arrival_label), MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxSize = (h * 0.1f).coerceAtMost(28f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
+                            maxSize = (h * fits * 0.1f).coerceAtMost(28f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
                         // The minutes left are what's glanced at: big; the distance left smaller.
-                        timeLeft?.let { SkinText(it, MaterialTheme.typography.titleLarge, maxSize = (h * 0.28f).coerceAtMost(80f).sp, minSize = 12.sp, textAlign = TextAlign.End) }
+                        timeLeft?.let { SkinText(it, MaterialTheme.typography.titleLarge, maxSize = (h * fits * 0.28f).coerceAtMost(80f).sp, minSize = 12.sp, textAlign = TextAlign.End) }
                         distanceLeft?.let { SkinText(it, MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxSize = (h * (if (short) 0.15f else 0.17f)).coerceAtMost(44f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
+                            maxSize = (h * fits * (if (short) 0.15f else 0.17f)).coerceAtMost(44f).sp, minSize = 10.sp, textAlign = TextAlign.End) }
                     }
                 }
                 return@BoxWithConstraints
@@ -254,6 +259,16 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
         }
     }
 }
+
+/**
+ * What the lines of a trip on a wide card [h] high are multiplied with, so that the last one isn't cut off. [lines]: their
+ * sizes together as a part of [h]; [gaps]: between them. Never more than 1.
+ */
+internal fun tripLinesFit(h: Float, lines: Float, gaps: Float, fontScale: Float): Float =
+    ((h - gaps) / (h * lines * LINE_HEIGHT * fontScale)).coerceIn(0.1f, 1f)
+
+/** A font's line is higher than its size. */
+private const val LINE_HEIGHT = 1.18f
 
 /** [icon] is a white glyph that a light theme's card would hide. */
 @Composable
@@ -504,9 +519,10 @@ internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier
     }
 }
 
+/** The car's values, as many as fit on the card. */
 @Composable
 private fun VehicleRows(rows: List<Pair<String, String>>, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+    Layout(modifier = modifier, content = {
         rows.forEach { (label, value) ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(skinCase(label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
@@ -514,7 +530,21 @@ private fun VehicleRows(rows: List<Pair<String, String>>, modifier: Modifier) {
                 else Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
         }
+    }) { measurables, constraints ->
+        val gap = 6.dp.roundToPx()
+        val lines = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+        val shown = lines.take(linesThatFit(lines.map { it.height }, gap, constraints.maxHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            var y = ((constraints.maxHeight - shown.sumOf { it.height } - gap * (shown.size - 1).coerceAtLeast(0)) / 2f).roundToInt()
+            for (line in shown) { line.place(0, y); y += line.height + gap }
+        }
     }
+}
+
+/** How many lines of [heights], [gap] apart, fit in [room] from the first on: half a line says nothing. */
+internal fun linesThatFit(heights: List<Int>, gap: Int, room: Int): Int {
+    var used = -gap
+    return heights.takeWhile { used += it + gap; used <= room }.size
 }
 
 /** Gauges for the tank (or battery) and the range above the other rows, where the card is high enough for both. */

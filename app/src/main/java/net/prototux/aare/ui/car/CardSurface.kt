@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import net.prototux.aare.host.templates.titleText
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.LocalCarTheme
@@ -40,7 +41,7 @@ internal val LocalCardTitled = staticCompositionLocalOf { false }
 
 /** [text] as the theme writes titles: in capitals where it says so. */
 @Composable
-internal fun skinCase(text: String): String = if (LocalCarSkin.current.capitals) text.uppercase() else text
+internal fun skinCase(text: String): String = titleText(text, LocalCarSkin.current.capitals)
 
 /** Glass over a map that an app draws: it can't be blurred, so the tint does the work. */
 internal const val GLASS_OVER_MAP = 0.86f

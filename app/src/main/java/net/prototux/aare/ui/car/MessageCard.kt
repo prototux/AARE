@@ -38,10 +38,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.host.templates.titleText
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.ui.theme.LocalCarDimens
-import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.MessageLook
 
 /** The message the card shows: the oldest waiting one. Other notices stay banners. */
@@ -91,7 +89,7 @@ internal fun MessageCard(state: CarUiState, actions: CarActions, modifier: Modif
     val play = notice.actions.firstOrNull()?.let { (label, run) -> label to { run(); actions.dismissNotice(notice) } }
     val open = notice.open?.let { open -> { open(); actions.dismissNotice(notice) } }
     val reply = open?.takeIf { cardOffersReply(conversation?.canReply == true, state.drivingRestricted, voiceReply) }
-    val who = titleText(notice.title, LocalCarSkin.current.capitals)
+    val who = skinCase(notice.title)
     val what = app ?: stringResource(R.string.notif_new_message_placeholder)
     Card(modifier, onClick = open) {
         BoxWithConstraints {

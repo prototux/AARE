@@ -35,6 +35,11 @@ internal class DashPlan(
     val turns: List<String>,
     /** The leaf of the largest card. */
     val big: String?,
+    /** What is free of the map under the cards, and what is seen of it (dp in the area); null unless it has the whole screen. */
+    val mapPlace: DashRect? = null,
+    val mapSeen: DashRect? = null,
+    /** The edge that widens and narrows the cards over that map, where there is one. */
+    val edge: CardsEdge? = null,
 )
 
 /**
@@ -69,6 +74,12 @@ internal fun rememberDashPlan(
     gutter: Dp,
     hasContent: (String) -> Boolean,
     known: (String) -> Boolean,
+    /** The cards lie over a map on the whole screen; null: the map is a card. */
+    stage: DashStage? = null,
+    /** What the cards' share of the width is being changed to, over that map. */
+    shareNow: Float? = null,
+    /** A message waits for a place among them. */
+    message: Boolean = false,
 ): DashPlan {
     // The layout editor (opened from the car's settings) lays its controls over the same cards.
     // Its spacing: the layout's own gap and margin (see dashSpacing), the cards' room inside that margin.
@@ -82,23 +93,27 @@ internal fun rememberDashPlan(
     // Dashboard), as many as there is room for, the first getting the big space.
     // With the layout shelf open, the layout tried there (see DashLayoutShelf).
     val previewing = editor == null && key != null && state.layoutPickerOpen
-    val custom = if (previewing) state.layoutPreviewId != null else state.shownDashLayout != null
-    val store = if (previewing) state.dashLayouts.selectLayout(key!!, state.layoutPreviewId) else state.dashLayouts
-    val automatic = defaultDashLayout(w, h, gutter.value, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
+    val custom = if (previewing) state.dashLayoutById(state.layoutPreviewId) else state.dashLayoutInUse()
+    val plain = defaultDashLayout(w, h, gutter.value, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
+    val automatic = if (stage == null) plain else edgesTree(plain, w, stage.screen)
     // A layout only tried isn't drawn at its own density yet: whether its cards have room is asked at that one.
-    val (fitW, fitH) = if (previewing) contentSizeAt(w, h, state.densityDpi, store.forHeadUnit(key!!).activeLayout.let { it?.densityDpi ?: state.carDensityDpi.takeIf { dpi -> dpi > 0 } })
+    val (fitW, fitH) = if (previewing) contentSizeAt(w, h, state.densityDpi, custom?.densityDpi ?: state.carDensityDpi.takeIf { it > 0 })
         else w to h
-    val saved = if (editor != null || key == null || !custom) null
-        else store.resolveLayout(key, fitW, fitH, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
-            emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig)
-    val resolved = editor?.tree ?: saved?.root ?: automatic
-    val spacing = editSpacing ?: saved?.layoutId?.let { id -> store.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
-        ?.let { dashSpacing(it.gapDp, it.marginDp, gutter.value) } ?: dashSpacing(null, null, gutter.value)
+    val saved = if (editor != null || custom == null) null
+        else state.dashLayouts.resolveLayout(key ?: HeadUnitKey.SHARED, fitW, fitH, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id },
+            hasContent, known, emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig, layout = custom)
+    val chosen = editor?.tree ?: saved?.takeIf { stage == null || it.layoutId != null }?.root ?: automatic
+    val own = saved?.layoutId != null && !isThemeLayoutId(saved.layoutId)
+    val resolved = if (stage == null) chosen else stageTree(chosen, automatic, own, stage.appOpen, stage.screen).let { tree ->
+        // A layout of the user's has its own share, which the edge changes in the layout itself.
+        (shareNow ?: state.savedCardsShare().takeIf { !own })?.let { withCardShare(tree, it) } ?: tree
+    }
+    // The corners and background of the layout shown (null: the theme's), which each card can override.
+    val shownLayout = if (editor != null) editor.active else custom?.takeIf { it.id == saved?.layoutId }
+    val spacing = editSpacing ?: shownLayout?.let { dashSpacing(it.gapDp, it.marginDp, gutter.value) }
+        ?: dashSpacing(null, null, gutter.value)
     val cw = spacing.width(w)
     val ch = spacing.height(h)
-    // The corners and background of the layout shown (null: the theme's), which each card can override.
-    val shownLayout = if (editor != null) editor.active
-        else saved?.layoutId?.let { id -> store.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
     val themeRadius = LocalCarDimens.current.cardRadius
     // A card set to hide when empty that always shows a little (the phone, between calls) shrinks to a strip
     // instead. Not in the editor, which shows every card at its size.
@@ -115,15 +130,24 @@ internal fun rememberDashPlan(
     // The Border shrinks with the preview too, so it stays clear of the shelf.
     val ox = pad + spacing.inset * k + if (shelfSide) 0f else (cw - gw) / 2
     val oy = pad + spacing.inset * k + if (shelfSide) (ch - gh) / 2 else 0f
-    val geometry = remember(tree, gw, gh, spacing) { layoutGeometry(tree, gw, gh, spacing.gapDp) }
+    val geometry = remember(tree, gw, gh, spacing, message) {
+        if (message) geometryWithMessage(tree, gw, gh, spacing.gapDp) else layoutGeometry(tree, gw, gh, spacing.gapDp)
+    }
     val primaryMap = tree.leaves().firstOrNull { it.cardId == DashCard.MAP.id }?.id
     // A saved layout's cards fit their text and controls to any size (see LocalDashFit). The
     // automatic layout draws them exactly as before the editor, a small screen's strip compact.
-    val fit = editor != null || tree != automatic
+    val fit = editor != null || tree != plain || message
     val strip = !fit && dashboardLayout(w, h, gutter.value) == DashLayout.NARROW && geometry.leaves.size > 1
     // The automatic dashboard only, with the setting on: the cards with no room take turns in its last place.
-    val turns = if (editor != null || tree != automatic || !state.dashTakeTurns) emptyList()
+    val isAutomatic = if (stage == null) tree == automatic else saved?.layoutId == null && tree.leaves() == automatic.leaves()
+    val turns = if (editor != null || !isAutomatic || !state.dashTakeTurns) emptyList()
         else dashboardTurns(state.dashboardCards.map { it.id }, tree.leaves().map { it.cardId }, hasContent)
     val big = geometry.leaves.maxByOrNull { it.rect.width * it.rect.height }?.leaf?.id
-    return DashPlan(editor, previewing, automatic, shownLayout, themeRadius, tree, geometry, k, ox, oy, pad, primaryMap, fit, strip, turns, big)
+    if (stage == null) return DashPlan(editor, previewing, automatic, shownLayout, themeRadius, tree, geometry, k, ox, oy, pad, primaryMap, fit, strip, turns, big)
+    val mapRect = geometry.leaves.firstOrNull { it.leaf.id == primaryMap }?.rect ?: DashRect(0f, 0f, gw, gh)
+    val mapPlace = DashRect(ox + mapRect.left, oy + mapRect.top, mapRect.width, mapRect.height)
+    // With the shelf open its room isn't the map's: only what the layout leaves.
+    val mapSeen = if (previewing) mapPlace else seenPlace(mapRect, gw, gh, mapPlace, w + 2 * pad, h + 2 * pad)
+    val edge = if (previewing || stage.drawer != null) null else cardsEdge(tree, gw, spacing.gapDp)?.let { it.copy(x = it.x + ox) }
+    return DashPlan(editor, previewing, automatic, shownLayout, themeRadius, tree, geometry, k, ox, oy, pad, primaryMap, fit, strip, turns, big, mapPlace, mapSeen, edge)
 }

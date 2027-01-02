@@ -103,7 +103,7 @@ internal class CarAppList(
                 else -> CarAppKind.TEMPLATED
             }
             if (!CarRuntime.inAppList(app.packageName, kind, hidden)) continue
-            entries += CarAppEntry(id, app.packageName, app.label, app.icon, kind)
+            entries += CarAppEntry(id, app.packageName, app.label, app.icon, kind, onDashboard = AppQuirks.dashboardNavigationSupported(app.packageName, app.versionCode))
         }
         val messagingOnly = AndroidAutoApps.messagingOnly(messaging)
         for (m in media.apps.value) {

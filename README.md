@@ -335,8 +335,10 @@ Thank you for trying AARE in your car. The cars are listed on the wiki: [Tested 
 
 GPL-3.0-or-later (see [LICENSE](LICENSE)). The protobuf definitions come from aasdk
 (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
-The Retro theme's clock uses the DSEG7 Classic font by keshikan (SIL Open Font License 1.1, see
-[app/src/main/assets/licenses/DSEG-LICENSE.txt](app/src/main/assets/licenses/DSEG-LICENSE.txt)).
+The fonts are under the SIL Open Font License 1.1: DSEG7 Classic by keshikan for seven-segment digits
+([licence](app/src/main/assets/licenses/DSEG-LICENSE.txt)), and for themes Figtree
+([licence](app/src/main/assets/licenses/Figtree-LICENSE.txt)) and Inter
+([licence](app/src/main/assets/licenses/Inter-LICENSE.txt)), both cut down to Latin, Greek and Cyrillic.
 
 Not affiliated with or endorsed by Google or Apple. Android Auto is a trademark of Google LLC;
 CarPlay is a trademark of Apple Inc.

@@ -52,7 +52,6 @@ import kotlin.math.roundToInt
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
-import net.prototux.aare.host.templates.titleText
 import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.MessageLook
 import net.prototux.aare.ui.theme.LocalCarColors
@@ -107,7 +106,7 @@ private fun RowScope.RingingContent(call: CarCall, actions: CarActions, answer: 
     Spacer(Modifier.width(20.dp))
     Column(Modifier.weight(1f)) {
         Text(stringResource(R.string.phone_incoming_call), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(titleText(call.name, LocalCarSkin.current.capitals), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(skinCase(call.name), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_decline), LocalCarColors.current.decline) { actions.endCall() }
@@ -161,7 +160,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
             Icon(Icons.Rounded.Call, null, tint = LocalCarColors.current.onCall)
             Spacer(Modifier.width(12.dp))
             val timeStr = "${elapsed / 60}:${"%02d".format(elapsed % 60)}"
-            Text(stringResource(R.string.phone_in_call_elapsed, titleText(call.name, LocalCarSkin.current.capitals), timeStr), color = LocalCarColors.current.onCall,
+            Text(stringResource(R.string.phone_in_call_elapsed, skinCase(call.name), timeStr), color = LocalCarColors.current.onCall,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 420.dp))
             Spacer(Modifier.width(12.dp))
             if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_hang_up), LocalCarColors.current.decline, Modifier.focusRequester(hangUp)) { actions.endCall() }

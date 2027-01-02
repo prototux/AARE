@@ -35,7 +35,7 @@ class CarAccentTest {
     @Test
     fun aSingleColorThemeDefaultsToItsOwnColour() {
         assertEquals(CarAccents.AMBER.dark.primary, NightTheme.withAccent(null).day.primary)
-        assertEquals(CarAccents.GREEN.dark.primary, RetroTheme.withAccent(null).day.primary)
+        assertEquals("two colours by itself", RetroTheme, RetroTheme.withAccent(null))
     }
 
     @Test

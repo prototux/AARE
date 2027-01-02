@@ -86,7 +86,7 @@ import net.prototux.aare.ui.car.icon
 import net.prototux.aare.ui.car.plain
 import net.prototux.aare.ui.car.rememberOneColor
 import net.prototux.aare.ui.car.rememberTonedScheme
-import net.prototux.aare.ui.car.skinTitle
+import net.prototux.aare.ui.car.skinCase
 
 /**
  * Now playing: big art, title/artist/album, progress (seekable when the app allows it), transport
@@ -318,13 +318,13 @@ private fun Details(state: SourceState, info: PlaybackInfo, source: PlaybackSour
             ErrorCard(it, Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
         }
-        Text(skinTitle(info.title), style = MaterialTheme.typography.headlineMedium, maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = align)
+        Text(skinCase(info.title), style = MaterialTheme.typography.headlineMedium, maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = align)
         if (info.artist.isNotEmpty()) {
-            Text(skinTitle(info.artist), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(skinCase(info.artist), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
         }
         if (info.album.isNotEmpty() && !short) {
-            Text(skinTitle(info.album), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(skinCase(info.album), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
         }
     }
@@ -543,9 +543,9 @@ internal fun QueueView(source: PlaybackSource, state: SourceState, done: () -> U
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(skinTitle(entry.title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(skinCase(entry.title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (entry.subtitle.isNotEmpty()) {
-                        Text(skinTitle(entry.subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(skinCase(entry.subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

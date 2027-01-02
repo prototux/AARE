@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
-import net.prototux.aare.host.templates.titleText
 import net.prototux.aare.ui.car.obd.themed
 import net.prototux.aare.ui.theme.AppsLook
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -82,7 +81,7 @@ internal fun AppCell(
     ) {
         icon(app, iconDp)
         Spacer(Modifier.height(10.dp))
-        Text(titleText(app.label, LocalCarSkin.current.capitals), style = MaterialTheme.typography.labelLarge, maxLines = 1,
+        Text(skinCase(app.label), style = MaterialTheme.typography.labelLarge, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
 }

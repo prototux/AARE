@@ -148,7 +148,6 @@ internal fun MapScaffold(
         return
     }
     val host = LocalTemplateHost.current
-    val gutter = LocalCarDimens.current.gutter
     val registry = remember { ObstructionRegistry() }
     val panState = remember { mutableStateOf(false) }
     val panMode = panState.value
@@ -171,8 +170,9 @@ internal fun MapScaffold(
     val exitPan by rememberUpdatedState { setPan(false) }
     val knobScope = rememberCoroutineScope()
     val density = LocalDensity.current.density
+    val room by rememberUpdatedState(LocalMapRoom.current)
     if (panMode && CarFocusVisibility.rotary) DisposableEffect(host) {
-        val knob = MapKnob(host, knobScope, density, { registry.map }) { exitPan() }
+        val knob = MapKnob(host, knobScope, density, { room?.visible ?: registry.map.let { Rect(0f, 0f, it.width, it.height) } }) { exitPan() }
         val handler: (KeyEvent) -> Boolean? = knob::onKey
         CarKnobCapture.handler = handler
         onDispose {
@@ -192,7 +192,7 @@ internal fun MapScaffold(
             LocalPanControl provides PanControl(panMode) { setPan(!panState.value) },
             LocalInCard provides true,
         ) {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(gutter)) {
+            BoxWithConstraints(Modifier.fillMaxSize().controlsRoom()) {
                 // obstructsMap() only for a strip that is drawn: its rect goes away with it (an empty strip draws
                 // nothing, so its old position would never be updated or removed).
                 if (!panMode) {
@@ -214,11 +214,10 @@ internal fun MapScaffold(
 @Composable
 private fun CompactMapScaffold(modifier: Modifier, overlay: (@Composable BoxWithConstraintsScope.() -> Unit)?) {
     val registry = remember { ObstructionRegistry() }
-    val gutter = LocalCarDimens.current.gutter
     Box(modifier.fillMaxSize().onGloballyPositioned { registry.map = it.boundsInRoot() }) {
         if (overlay != null) {
             CompositionLocalProvider(LocalObstructions provides registry, LocalInCard provides true) {
-                BoxWithConstraints(Modifier.fillMaxSize().padding(gutter)) { overlay() }
+                BoxWithConstraints(Modifier.fillMaxSize().controlsRoom()) { overlay() }
             }
         }
     }
@@ -228,18 +227,31 @@ private fun CompactMapScaffold(modifier: Modifier, overlay: (@Composable BoxWith
     ReportAreas(registry, remember { mutableStateOf(false) }, inset)
 }
 
+/** The map's bounds, and what is free of it, in root px. */
+private data class MapSeen(val map: Rect, val free: MapGeometry.Box, val pan: Boolean)
+
+/**
+ * The part of [map] that nothing covers: neither what the template lays over it ([rects], root px) nor, for a map under
+ * the car's bar and cards ([room]), those.
+ */
+internal fun freeOfMap(map: Rect, rects: List<Rect>, room: MapRoom?): MapGeometry.Box {
+    val seen = room?.visible?.translate(map.topLeft) ?: map
+    val covers = room?.covers.orEmpty().map { it.translate(map.topLeft) }
+    return MapGeometry.unobstructed(seen.toBox(), (rects + covers).map { it.toBox() })
+}
+
 /** Sends visible/stable area changes (map-surface px) to the app, deduplicated. */
 @Composable
 private fun ReportAreas(registry: ObstructionRegistry, panState: androidx.compose.runtime.State<Boolean>, bottomInsetPx: Float = 0f) {
     val host = LocalTemplateHost.current
+    val room by rememberUpdatedState(LocalMapRoom.current)
     LaunchedEffect(registry, host, bottomInsetPx) {
         var lastVisible: List<Int>? = null
         var lastStable: List<Int>? = null
-        snapshotFlow { Triple(registry.map, registry.rects.values.toList(), panState.value) }
+        snapshotFlow { MapSeen(registry.map, freeOfMap(registry.map, registry.rects.values.toList(), room), panState.value) }
             .distinctUntilChanged()
-            .collect { (map, rects, pan) ->
+            .collect { (map, whole, pan) ->
                 if (map.width <= 0f || map.height <= 0f) return@collect
-                val whole = MapGeometry.unobstructed(map.toBox(), rects.map { it.toBox() })
                 // never more than a quarter of the free height, so a small card keeps a usable area
                 val inset = bottomInsetPx.coerceIn(0f, maxOf(0f, whole.height / 4f))
                 val free = MapGeometry.Box(whole.left, whole.top, whole.right, whole.bottom - inset)
@@ -366,7 +378,8 @@ private class MapKnob(
     private val host: TemplateHost,
     private val scope: CoroutineScope,
     private val density: Float,
-    private val map: () -> Rect,
+    /** What is seen of the map, px from its top left corner. */
+    private val seen: () -> Rect,
     private val exit: () -> Unit,
 ) {
     private var held: Key? = null
@@ -425,9 +438,9 @@ private class MapKnob(
     }
 
     private fun zoom(factor: Float) {
-        val m = map()
+        val m = seen()
         if (m.width <= 0f || m.height <= 0f) return
-        safeCall("onScale") { host.mapScale(m.width / 2f, m.height / 2f, factor) }
+        safeCall("onScale") { host.mapScale(m.center.x, m.center.y, factor) }
     }
 
     fun stop() {

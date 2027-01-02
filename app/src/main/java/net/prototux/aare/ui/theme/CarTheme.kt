@@ -123,6 +123,11 @@ data class CarColors(
     val warn: Color? = null,
     /** The digits of clocks and gauges ([digits]); null: the text's. */
     val display: Color? = null,
+    /** A dial's face, and its ticks and numbers; null: the lowest surface, and the text's colour. */
+    val dial: Color? = null,
+    val dialInk: Color? = null,
+    /** App icons drawn as symbols; null: the accent inside a frame, else the text's colour. */
+    val icon: Color? = null,
     /** The picture on the button that switches dashboard layouts; null: in the colour of the bar's other icons. */
     val layoutIcon: LayoutIconColors? = null,
 )
@@ -156,6 +161,8 @@ data class CarThemeSpec(
     val dayColors: CarColors,
     val nightColors: CarColors,
     val typography: Typography,
+    /** The letters [typography] is set in where the theme is drawn (`CarThemes.drawn`), if not its own. */
+    val font: CarFont = CarFont(),
     val shapes: Shapes,
     /** App icons: round on Android, rounded squares on iOS. */
     val appIcon: Shape = CircleShape,
@@ -181,6 +188,8 @@ data class CarThemeSpec(
     /** How its parts are drawn, by night and, unless [daySkin] says otherwise, by day. */
     val skin: CarSkin = CarSkin(),
     val daySkin: CarSkin = skin,
+    /** Arrangements of the cards it brings, offered beside the user's own; the first shows by default. None: the automatic one. */
+    val layouts: List<ThemeLayout> = emptyList(),
 )
 
 /**
@@ -228,7 +237,8 @@ val LocalCarTheme = staticCompositionLocalOf { AareTheme }
 fun CarTheme(night: Boolean, theme: CarThemeSpec = LocalCarTheme.current, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (night) theme.night else theme.day,
-        typography = theme.typography,
+        // A glow is light: there is none around dark text.
+        typography = if (theme.glow && !night && !isLightText(theme.day.onSurface)) remember(theme.typography) { theme.typography.unlit() } else theme.typography,
         shapes = theme.shapes,
     ) {
         CompositionLocalProvider(

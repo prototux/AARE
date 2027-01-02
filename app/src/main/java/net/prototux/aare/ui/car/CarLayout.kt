@@ -20,8 +20,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.theme.AareTheme
 import net.prototux.aare.ui.theme.CarAccents
 import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.OwnTheme
+import net.prototux.aare.ui.theme.ThemeStore
+import net.prototux.aare.ui.theme.ThemeTrial
+import net.prototux.aare.ui.theme.colorOf
 import net.prototux.aare.ui.theme.label
 
 /** Where things go on the car screen. What they look like is the theme's job (`CarThemeSpec`). */
@@ -52,26 +57,57 @@ data class CarStyle(val themeId: String, val layout: CarLayout) {
 
 /** The theme in use, on its layout. */
 internal var LookPrefs.style: CarStyle
-    get() = CarStyle(CarThemes.byId(carThemeId).id, CarLayout.byId(carLayoutId))
-    set(v) { carThemeId = v.themeId; carLayoutId = v.layout.id }
+    get() = ThemeStore.find(carThemeId)?.style ?: CarStyle(CarThemes.byId(carThemeId).id, CarLayout.byId(carLayoutId))
+    set(v) {
+        ThemeTrial(this).choosing(v.themeId)
+        store(v)
+    }
+
+internal fun LookPrefs.store(style: CarStyle) {
+    carThemeId = style.themeId
+    carLayoutId = (if (ThemeStore.find(style.themeId) == null) style.layout else CarLayout.TASKBAR).id
+}
+
+/** An own theme has its layout with it. */
+internal val OwnTheme.style: CarStyle get() = CarStyle(id, file.layout)
+
+/** The theme in the car called [car] in the car list: its own, or the one for every car. */
+internal fun LookPrefs.styleIn(car: String): CarStyle = ownStyleOf(car) ?: style
+
+/** Null for a car that has the theme of every car. */
+internal fun LookPrefs.ownStyleOf(car: String): CarStyle? = carThemes[car.trim()]?.takeIf(CarThemes::knows)?.let(CarStyles::of)
+
+/** Uses [style] in the car called [car] alone if it has a theme of its own, else in every car. */
+internal fun LookPrefs.useIn(car: String?, style: CarStyle) {
+    if (car != null && ownStyleOf(car) != null) setStyleOf(car, style.themeId) else this.style = style
+}
+
+internal fun LookPrefs.setStyleOf(car: String, themeId: String?) {
+    carThemes = if (themeId == null) carThemes - car.trim() else carThemes + (car.trim() to themeId)
+}
 
 /** What the settings call it: the theme's name, with the layout's if it isn't the theme's own. */
 @Composable
 internal fun CarStyle.label(): String {
     val theme = CarThemes.byId(themeId).label()
-    return if (this in CarStyles.all) theme else "$theme · ${stringResource(layout.labelRes)}"
+    return if (this == CarStyles.of(themeId)) theme else "$theme · ${stringResource(layout.labelRes)}"
 }
 
 object CarStyles {
     val all: List<CarStyle> = listOf(
         CarStyle("aare", CarLayout.TASKBAR),
+        CarStyle("autodroid_2026", CarLayout.TASKBAR),
         CarStyle("android_auto", CarLayout.TASKBAR),
         CarStyle("android_auto_2019", CarLayout.CLASSIC),
+        CarStyle("autodroid_2015", CarLayout.TASKBAR),
         CarStyle("carplay", CarLayout.DOCK),
-        CarStyle("material_you", CarLayout.TASKBAR),
-        CarStyle("high_contrast", CarLayout.TASKBAR),
-        CarStyle("night", CarLayout.TASKBAR),
         CarStyle("retro", CarLayout.TASKBAR),
+        CarStyle("retro_90s", CarLayout.TASKBAR),
+        CarStyle("retro_2000s", CarLayout.TASKBAR),
+        CarStyle("glass", CarLayout.TASKBAR),
+        CarStyle("high_contrast", CarLayout.TASKBAR),
+        CarStyle("material_you", CarLayout.TASKBAR),
+        CarStyle("night", CarLayout.TASKBAR),
         CarStyle("frosted_glass", CarLayout.TASKBAR),
         CarStyle("dark_glass", CarLayout.TASKBAR),
     )
@@ -84,8 +120,12 @@ object CarStyles {
     val shownFirst: List<CarStyle> get() = available.filter { it.themeId !in older }
     val shownLast: List<CarStyle> get() = available.filter { it.themeId in older }
 
+    /** What there is to choose from: the user's own themes, then the built-in ones. */
+    val choices: List<CarStyle> get() = ThemeStore.own.value.map { it.style } + available
+
     /** The theme [themeId] on the layout it was designed for. */
-    fun of(themeId: String): CarStyle = all.first { it.themeId == CarThemes.byId(themeId).id }
+    fun of(themeId: String): CarStyle =
+        ThemeStore.find(themeId)?.style ?: (CarThemes.builtIn(themeId) ?: AareTheme).id.let { id -> all.first { it.themeId == id } }
 }
 
 /**
@@ -94,8 +134,8 @@ object CarStyles {
  * phone's accent).
  */
 internal fun styleSwatch(value: String): List<Color> {
-    CarAccents.all.firstOrNull { it.id == value }?.let { return listOf(it.dark.primary) }
-    val theme = CarThemes.all.firstOrNull { it.id == value.substringBefore('/') } ?: return emptyList()
+    (CarAccents.byId(value)?.dark?.primary ?: colorOf(value))?.let { return listOf(it) }
+    val theme = CarThemes.find(value.substringBefore('/')) ?: return emptyList()
     // A glass theme's background is transparent: its backdrop shows its color instead.
     val background = theme.night.background.takeIf { it.alpha == 1f } ?: theme.nightBackdrop.firstOrNull() ?: theme.night.background
     return listOf(background, theme.night.primary)
@@ -109,14 +149,14 @@ internal fun Swatch(colors: List<Color>, size: Dp) {
         .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
 }
 
-/** The accent colours to choose from, by their ids. */
+/** The accent colours to choose from, by their ids; [used] too if it is a theme file's own colour. */
 @Composable
-internal fun accentOptions(): List<Pair<String, String>> =
+internal fun accentOptions(used: String = CarAccents.THEME): List<Pair<String, String>> =
     listOf(CarAccents.THEME to stringResource(R.string.accent_theme)) +
         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) listOf(CarAccents.PHONE to stringResource(R.string.accent_phone)) else emptyList()) +
-        CarAccents.all.map { it.id to stringResource(it.nameRes) }
+        CarAccents.all.map { it.id to stringResource(it.nameRes) } + (if (used.startsWith('#')) listOf(used to used) else emptyList())
 
-/** The theme and its accent in the car's settings, drawn by [select]. A theme on another layout is made on the phone. */
+/** The theme in the car's settings, and its accent, drawn by [select]. Everything else a theme lets change is changed on the phone. */
 @Composable
 internal fun ThemeChoices(
     style: CarStyle,
@@ -125,10 +165,10 @@ internal fun ThemeChoices(
     onStyle: (CarStyle) -> Unit,
     onAccent: (accentId: String) -> Unit,
 ) {
-    val styles = CarStyles.available.let { if (style in it) it else it + style }
+    val styles = CarStyles.choices.let { if (style in it) it else it + style }
     select(stringResource(R.string.setup_choice_theme), styles.map { it.value to it.label() }, style.value) { picked ->
         styles.firstOrNull { it.value == picked }?.let(onStyle)
     }
     Spacer(Modifier.height(12.dp))
-    select(stringResource(R.string.setup_choice_accent), accentOptions(), accentId, onAccent)
+    select(stringResource(R.string.setup_choice_accent), accentOptions(accentId), accentId, onAccent)
 }

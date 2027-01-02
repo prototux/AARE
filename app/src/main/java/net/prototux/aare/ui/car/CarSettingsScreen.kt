@@ -69,6 +69,8 @@ internal fun CarSettingsScreen(
     picked: CarSettingsSection,
     onPick: (CarSettingsSection) -> Unit,
     drivingRestricted: Boolean = false,
+    /** This car's name in the car list: it may have a theme of its own. */
+    car: String? = null,
     /** The layout editor can open now: parked (or Passenger mode), and the car's screen is known. */
     layoutEditorAllowed: Boolean = false,
     /** The Personalize layout row shows at all: not in the Classic look, which has no dashboard. */
@@ -95,7 +97,7 @@ internal fun CarSettingsScreen(
                 if (drivingRestricted) SettingsNote(Icons.Rounded.Lock, stringResource(R.string.car_settings_while_moving))
                 when (section) {
                     CarSettingsSection.DRIVING -> DrivingSection(settings, drivingRestricted) { visuals = true }
-                    CarSettingsSection.LOOK -> LookSection(settings)
+                    CarSettingsSection.LOOK -> LookSection(settings, car)
                     CarSettingsSection.DASHBOARD -> DashboardSection(settings, layoutEditorAllowed, layoutEditorShown, onPersonalizeLayout)
                 }
             }

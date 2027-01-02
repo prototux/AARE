@@ -11,6 +11,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.theme.OwnTheme
+import net.prototux.aare.ui.theme.ThemeFile
+import net.prototux.aare.ui.theme.toJson
 
 /** Export/import of AARE's settings as JSON: the pure mapping, without SharedPreferences. */
 class SettingsBackupTest {
@@ -100,6 +103,33 @@ class SettingsBackupTest {
 
         val known = JSONObject().put("style_theme", entry("s", "carplay")).put("style_layout", entry("s", "taskbar"))
         assertEquals(mapOf("style_theme" to "carplay", "style_layout" to "taskbar"), SettingsBackup.import(file(known)).values)
+    }
+
+    @Test
+    fun ownThemesGoWithTheSettings() {
+        val theme = ThemeFile("My look", base = "carplay", accent = "red")
+        val all = mapOf("style_theme" to "own-a1", "car_themes" to setOf("Mazda\town-a1"))
+        val back = SettingsBackup.import(JSONObject(SettingsBackup.export(all, mapOf("own-a1" to theme.toJson())).toString()))
+        assertEquals(all, back.values)
+        assertEquals(mapOf("own-a1" to theme), back.themes.mapValues { it.value.file })
+        assertTrue(back.skipped.isEmpty())
+    }
+
+    @Test
+    fun aLoadedThemeGoesWithTheFileItWas() {
+        val original = ThemeFile("Fjord", base = "retro", corners = 20)
+        val theme = OwnTheme("own-a1", original.copy(corners = 0), original = original)
+        val back = SettingsBackup.import(JSONObject(SettingsBackup.export(emptyMap(), mapOf(theme.id to theme.toStored())).toString()))
+        assertEquals(theme.file to original, back.themes.getValue("own-a1").let { it.file to it.original })
+    }
+
+    @Test
+    fun aThemeThatCannotBeReadIsLeftOutOfAnImport() {
+        val themes = JSONObject().put("own-a1", JSONObject().put("aareTheme", 99)).put("own-../b", ThemeFile("X").toJson()).put("own-c", "text")
+        val back = SettingsBackup.import(file(JSONObject().put("style_theme", entry("s", "own-a1"))).put("themes", themes))
+        assertTrue(back.themes.isEmpty())
+        assertTrue("the theme in use stays", back.values.isEmpty())
+        assertEquals(setOf("theme own-a1", "theme own-../b", "theme own-c", "style_theme"), back.skipped.toSet())
     }
 
     @Test

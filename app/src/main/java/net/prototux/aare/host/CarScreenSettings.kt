@@ -6,9 +6,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
 import net.prototux.aare.car.DashboardInfo
@@ -169,18 +171,28 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
         // Driving without Passenger mode: no layout editing.
         // The classic style has no dashboard to edit.
         if (ui.drivingRestricted || ui.layout == CarLayout.CLASSIC) ui.editingLayout = false
-        val wallpaper = settings.look.wallpaper
-        if (wallpaper != ui.wallpaper || (wallpaper == LookPrefs.WALLPAPER_CUSTOM && ui.wallpaperImage == null)) {
-            ui.wallpaper = wallpaper
-            ui.wallpaperImage = null
-            if (wallpaper == LookPrefs.WALLPAPER_CUSTOM) scope.launch {
-                ui.wallpaperImage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { customWallpaper(context, settings) }
-            }
-        }
+        applyBackground()
         ui.splitScreenSetting = settings.look.splitScreen
         // Turned off (or switched to a layout split doesn't support): close an active split rather
         // than leave a pane the setting no longer allows opening another one into.
         if (!ui.splitScreenSetting || ui.layout != CarLayout.TASKBAR) ui.secondaryAppId = null
+    }
+
+    /** What [applyBackground] loaded last. */
+    private var background: CarBackground? = null
+
+    /** The picture behind the dashboard: the user's own, or the theme's, which may have another one by night. */
+    private fun applyBackground() {
+        val wanted = ui.behindDashboard(settings, context)
+        if (wanted == background && wanted.wallpaper == ui.wallpaper && (wanted.picture == null || ui.wallpaperImage != null)) return
+        background = wanted
+        ui.wallpaper = wanted.wallpaper
+        ui.wallpaperImage = null
+        if (wanted.picture != null) scope.launch {
+            val image = withContext(Dispatchers.IO) { wanted.read() }
+            // Another one may have been chosen meanwhile.
+            if (wanted == background) ui.wallpaperImage = image
+        }
     }
 
     private var clockFaceId: String? = null

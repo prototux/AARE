@@ -80,8 +80,9 @@ internal fun NeedleDial(value: Float?, scale: GaugeScale, digits: String, unit: 
             Needle(value?.let { needleStep(scale.fraction(it), radius) }, peak?.let { needleStep(scale.fraction(it), radius) }, Modifier.fillMaxSize())
             // Below the hub, as on a dashboard: the number, then what it counts.
             Column(Modifier.align(Alignment.TopCenter).offset(y = side * 0.63f).width(side * 0.52f), horizontalAlignment = Alignment.CenterHorizontally) {
-                GaugeDigits(digits, side * 0.13f)
-                Text(unit, fontSize = with(LocalDensity.current) { (side * 0.06f).toSp() }, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                val colors = LocalCarColors.current
+                GaugeDigits(digits, side * 0.13f, color = colors.display ?: colors.dialInk ?: colors.digits)
+                Text(unit, fontSize = with(LocalDensity.current) { (side * 0.06f).toSp() }, color = colors.dialInk ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -91,9 +92,9 @@ internal fun NeedleDial(value: Float?, scale: GaugeScale, digits: String, unit: 
 @Composable
 private fun DialFace(scale: GaugeScale, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val face = scheme.surfaceContainerLowest
+    val face = LocalCarColors.current.dial ?: scheme.surfaceContainerLowest
     val ring = scheme.outline
-    val ink = scheme.onSurface
+    val ink = LocalCarColors.current.dialInk ?: scheme.onSurface
     val red = LocalCarColors.current.warning
     val measurer = rememberTextMeasurer(scale.marks.size + 1)
     val font = MaterialTheme.typography.labelMedium.fontFamily

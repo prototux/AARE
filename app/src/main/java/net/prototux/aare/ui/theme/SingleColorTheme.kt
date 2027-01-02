@@ -58,7 +58,7 @@ internal fun CarThemeSpec.tinted(accent: CarAccent): CarThemeSpec {
 }
 
 /** Every style with a soft halo in [color], like the phosphor of a CRT. */
-private fun Typography.glowing(color: Color): Typography {
+internal fun Typography.glowing(color: Color): Typography {
     val shadow = Shadow(color = color.copy(alpha = 0.55f), blurRadius = 12f)
     fun TextStyle.lit() = copy(shadow = shadow)
     return Typography(

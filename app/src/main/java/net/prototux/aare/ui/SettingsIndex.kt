@@ -36,7 +36,7 @@ internal object SettingsIndex {
         ),
         Page.CAR to listOf(
             R.string.quirks_wireless_title, R.string.connect_as_title, R.string.setup_section_companion, R.string.car_page_trusted,
-            R.string.dash_mode_title, R.string.calibration_title, R.string.quirks_section_title,
+            R.string.setup_choice_theme, R.string.dash_mode_title, R.string.calibration_title, R.string.quirks_section_title,
         ) + CAR_FIXES,
         Page.CONNECT_AS to listOf(R.string.connect_as_every_car, R.string.connect_as_carplay),
         Page.CAR_SCREEN to listOf(
@@ -47,8 +47,11 @@ internal object SettingsIndex {
             R.string.setup_section_driving, R.string.setup_toggle_passenger_title, R.string.phone_section_title,
             R.string.phone_toggle_enable_title, R.string.phone_check_touch_title,
         ),
-        Page.THEME to listOf(R.string.theme_built_in, R.string.theme_older),
-        Page.THEME_DETAILS to listOf(R.string.setup_choice_accent, R.string.setup_choice_layout),
+        Page.THEME to listOf(R.string.theme_built_in, R.string.theme_older, R.string.theme_open_file),
+        Page.THEME_DETAILS to emptyList(),
+        Page.THEME_SKIN to MORE_SKIN + ThemeWords.titles(ThemeWords.skin),
+        Page.THEME_LAYOUT to MORE_LAYOUT + ThemeWords.titles(ThemeWords.layout),
+        Page.THEME_OPTIONS to MORE_OPTIONS + ThemeWords.titles(ThemeWords.options),
         Page.DASHBOARD to listOf(
             R.string.dash_page_layout, R.string.dash_mode_title, R.string.dash_layout_preview_title,
             R.string.dash_layout_hold_title, R.string.dash_map_big_title, R.string.dash_take_turns_title,
