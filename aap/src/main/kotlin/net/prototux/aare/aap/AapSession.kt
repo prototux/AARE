@@ -226,6 +226,8 @@ class AapSession(
     @Volatile var sensorChannelFirst = false
     /** The phone said bye-bye: only then is a bye-bye response expected. */
     @Volatile private var byeByeSent = false
+    /** Why the phone gave up on a link that still works ([giveUp]), while its goodbye is on the way. */
+    private val gaveUp = AtomicReference<GaveUp?>(null)
     /**
      * Set once the head unit said bye-bye: it may hang up before our response is written, and
      * that EOF or broken pipe is then the orderly end it announced, not a failure.
@@ -266,6 +268,8 @@ class AapSession(
     /** Round trip of the last ping, for diagnostics. */
     @Volatile var lastRttMs = -1L
         private set
+
+    private class GaveUp(val reason: String, val error: Throwable?)
 
     private class Outgoing(
         val priority: Int, val seq: Long, val channel: Int, val control: Boolean, val encrypted: Boolean,
@@ -416,6 +420,11 @@ class AapSession(
     }
 
     private fun dispatch(msg: AapMessage) {
+        gaveUp.get()?.let { over ->
+            // Too late for anything but the answer to the goodbye.
+            if (msg.channel == 0 && !msg.control && msg.id == ControlMsg.BYEBYE_RESPONSE) fail(over.reason, over.error)
+            return
+        }
         // Once TLS is up the head unit has no legitimate reason to send anything in the clear; drop it, don't end the session.
         if (tlsUp && !msg.encrypted) {
             if (!acceptsPlaintextDiscovery(msg, state)) {
@@ -653,7 +662,7 @@ class AapSession(
         }
         sendControl(ControlMsg.SERVICE_DISCOVERY_REQUEST, req.build())
         schedule({
-            if (state == State.DISCOVERY) fail("no service discovery response", null)
+            if (state == State.DISCOVERY) giveUp("no service discovery response")
         }, 10, TimeUnit.SECONDS)
     }
 
@@ -678,7 +687,7 @@ class AapSession(
             ServiceDiscoveryResponse.parseFrom(msg.bodyBytes())
         } catch (e: com.google.protobuf.InvalidProtocolBufferException) {
             // Say what broke instead of a bare "read failed" (a required field we can't read, usually).
-            fail("bad service discovery response", e)
+            giveUp("bad service discovery response", e)
             return
         }
         discovery = resp
@@ -761,7 +770,7 @@ class AapSession(
             if (closed.get()) return@scheduleWithFixedDelay
             if (options.sendPings) sendPing()
             val silent = now() - lastInboundMs
-            if (silent > (if (pingEvidence) deadAfterMs else 60_000L)) fail("head unit silent for $silent ms", null)
+            if (silent > (if (pingEvidence) deadAfterMs else 60_000L)) giveUp("head unit silent for $silent ms")
         }, pingIntervalMs, pingIntervalMs, TimeUnit.MILLISECONDS)
     }
 
@@ -798,14 +807,29 @@ class AapSession(
 
     // ------------------------------------------------------------------ teardown
 
+    /**
+     * Ends the session because of what the head unit does, or doesn't do, on a link that still works. It gets a goodbye
+     * first: one that isn't told goes on with the old session, and takes the next one for a part of it (#450). Before TLS
+     * is up and after a goodbye from either side the link is closed at once.
+     */
+    private fun giveUp(reason: String, error: Throwable? = null) {
+        if (!tlsUp || byeByeSent || headUnitByeBye != null) { fail(reason, error); return }
+        if (!gaveUp.compareAndSet(null, GaveUp(reason, error))) return
+        log.i("giving up on the head unit, saying goodbye: $reason")
+        sendControl(ControlMsg.BYEBYE_REQUEST, ByeByeRequest.newBuilder().setReason(ByeByeReason.USER_SELECTION).build())
+        schedule({ fail(reason, error) }, GIVE_UP_GRACE_MS, TimeUnit.MILLISECONDS)
+    }
+
     private fun fail(reason: String, error: Throwable?) {
         if (closed.get()) return
         headUnitByeBye?.let { close(it, null); return }
         // After the phone's bye-bye, whatever the head unit does next (hang up, or answer before
         // TLS, which the pre-discovery check refuses) is the end the phone asked for.
         if (byeByeSent) { close("stopped by phone", null); return }
-        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", error)
-        close(reason, error ?: AapException(reason))
+        // The same after it gave up: a head unit that hangs up on the goodbye isn't the reason.
+        val end = gaveUp.get() ?: GaveUp(reason, error)
+        log.w("session failed: ${end.reason} (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", end.error)
+        close(end.reason, end.error ?: AapException(end.reason))
     }
 
     private fun close(reason: String, error: Throwable?) {
@@ -850,6 +874,8 @@ class AapSession(
         const val PROTOCOL_MINOR = 7
         /** How long the phone waits for the head unit's answer to its bye-bye. */
         private const val BYEBYE_TIMEOUT_MS = 1_000L
+        /** How long a goodbye gets to leave when the phone gives up on a link ([giveUp]). */
+        private const val GIVE_UP_GRACE_MS = 200L
         /** The phone's ping period on wireless when the head unit doesn't give one. */
         private const val DEFAULT_PING_INTERVAL_MS = 1_000L
         private const val MAX_PINGS_IN_FLIGHT = 10

@@ -201,6 +201,8 @@ class HeadUnitSimulator(
     @Volatile var pingIntervalMs = 1000
     /** AUTH_COMPLETE's status: non-zero plays a head unit that refuses the phone certificate. */
     @Volatile var authStatus = 0
+    /** Sent in place of the service discovery response; empty plays a head unit that never answers the request. */
+    @Volatile var brokenDiscovery: ByteArray? = null
     /** True plays a link that goes away in the middle of the TLS handshake (a cable pulled then). */
     @Volatile var hangUpInHandshake = false
     /** Input feedback (clicks, haptics) the phone asked for, in order. */
@@ -287,7 +289,9 @@ class HeadUnitSimulator(
             }
             ControlMsg.SERVICE_DISCOVERY_REQUEST -> {
                 phoneRequest = ServiceDiscoveryRequest.parseFrom(m.bodyBytes())
-                if (plaintextDiscovery) sendPlain(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse().toByteArray())
+                val broken = brokenDiscovery
+                if (broken != null) { if (broken.isNotEmpty()) sendRaw(0, AapMessage.plaintext(ControlMsg.SERVICE_DISCOVERY_RESPONSE, broken)) }
+                else if (plaintextDiscovery) sendPlain(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse().toByteArray())
                 else send(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse())
                 discoveryRequest.countDown()
             }
