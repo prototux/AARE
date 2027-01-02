@@ -2886,3 +2886,19 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 - The topics are made on first use, as `Settings` is often made for a single value.
 - What belongs to several topics stays in `Settings`: a new install's defaults, forgetting a car, the backup.
 - The properties kept their names, so a search finds their whole history.
+
+## CarPlay: H.265 only for the screens known to need it
+
+Every CarPlay screen shows H.264, except a motorcycle's (CFMOTO), which stays black with it and never says why. It doesn't
+say that it wants H.265 either.
+
+- **By name, not by version** (`showsOnlyH265`): another screen with the very same receiver, 475.8.2, shows H.264. Whether it
+  would show H.265 nobody knows, so nobody else gets it.
+- It is sent as an iPhone sends it to that screen: a whole description of the track, its own flags, and the description again
+  only after the screen asked for a new picture (`H265`, `VideoMessages.configurationH265`). H.264 is sent as before.
+- The parameter sets always say "whole pictures, not every other line". That's true of everything AARE draws, but not every
+  phone's encoder says it.
+- A phone that can't make H.265 sends H.264, and the connection log says that the screen may stay black.
+- What the screen covers itself (its instruments, the top 224 of 1,280 rows) comes from the car's own description and counts as
+  covered, like a bar of the car's: AARE draws nothing there. Only when the picture is as large as the whole
+  panel: a smaller one that starts further down simply stands there.
