@@ -54,7 +54,10 @@ internal class CertificateRefusals(
             if (!datesRefused) downloads.offer()
             replugAdvice(current.info?.kind, refusal, sameNext = next == current.info?.certificateName)?.let { replug.show(context.getString(it)) }
         }
-        end.untrusted?.let { log("head unit ${ProtocolTrace.peer(it.peerKey)} showed certificate SHA-256 ${it.fingerprint}") }
+        end.untrusted?.let {
+            log("head unit ${ProtocolTrace.peer(it.peerKey)} showed certificate SHA-256 ${it.fingerprint}")
+            log("the head unit's certificate is signed by ${it.issuer}")
+        }
         return refusal != null && !hangUpOnly
     }
 
