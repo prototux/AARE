@@ -1,5 +1,6 @@
 package net.prototux.aare.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -68,10 +69,12 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.UpdateChecker
+import net.prototux.aare.car.PhoneBluetoothAddress
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.cert.CertificateUpdates
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.service.ServiceNotifications
 import net.prototux.aare.ui.home.ConnectionNotes
 import net.prototux.aare.ui.home.HomeColumn
 import net.prototux.aare.ui.home.HomeScreen
@@ -82,6 +85,9 @@ import net.prototux.aare.ui.theme.PhoneTheme
 
 /** The phone side: what's connected, what's set up, and the settings. */
 class MainActivity : ComponentActivity() {
+    /** The setting a notification leads to ([openSetting]), until the screens went there. */
+    private var asked by mutableStateOf<Place?>(null)
+
     // Each time the app comes to the front, not only when it starts: a release published while
     // AARE stayed in memory shows the next time it's opened (UpdateChecker limits how often it asks).
     override fun onResume() {
@@ -93,7 +99,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applyDebugExtras(intent)
-        setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { PhoneScreens() } } }
+        // Not when the activity is made anew, or opened from the recent apps: the same intent comes again then.
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) asked = placeIn(intent)
+        setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { PhoneScreens(asked) { asked = null } } } }
         if (savedInstanceState == null)
             net.prototux.aare.audio.CaptureConsentActivity.takeBackIfSilent(this, ProjectionService.state.value.audioCapture, "AARE opened")
     }
@@ -102,6 +110,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        placeIn(intent)?.let { asked = it }
         if (applyDebugExtras(intent)) {
             ProjectionService.startIdleIfEnabled(this)
             recreate() // the settings screen shows the new state
@@ -114,16 +123,34 @@ class MainActivity : ComponentActivity() {
         Settings(this).server.headUnitServer = intent.getBooleanExtra("hu_server", false)
         return true
     }
+
+    /** Where [openSetting]'s [intent] leads. Any app can start this activity: only to settings the search finds too. */
+    private fun placeIn(intent: Intent): Place? {
+        val name = intent.getStringExtra(EXTRA_PAGE) ?: return null
+        val page = Page.entries.firstOrNull { it.name == name } ?: return null
+        val setting = intent.getIntExtra(EXTRA_SETTING, 0).takeIf { it in SettingsIndex.titles[page].orEmpty() } ?: return null
+        return Place(page, setting = getString(setting))
+    }
+
+    companion object {
+        private const val EXTRA_PAGE = "page"
+        private const val EXTRA_SETTING = "setting"
+
+        /** Opens AARE at the setting with the title [setting] on [page], as the search does ([SettingsIndex]). */
+        internal fun openSetting(context: Context, page: Page, setting: Int): Intent =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_PAGE, page.name).putExtra(EXTRA_SETTING, setting)
+    }
 }
 
-/** The phone's screens: home, All settings, and the settings pages. Back goes one step up. */
+/** The phone's screens: home, All settings, and the settings pages. Back goes one step up. Goes to [asked], then says so. */
 @Composable
-private fun PhoneScreens() {
+private fun PhoneScreens(asked: Place?, onThere: () -> Unit) {
     val ctx = LocalContext.current
     val settings = remember { Settings(ctx) }
     val state by ProjectionService.state.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
     var at by rememberSaveable(stateSaver = Place.Saver) { mutableStateOf(Place()) }
+    LaunchedEffect(asked) { if (asked != null) { at = asked; onThere() } }
     var query by rememberSaveable { mutableStateOf("") }
     // Bumped after a settings import: every card below is rebuilt and re-reads Settings, instead of
     // showing (and, on the next tap, writing back) the values it remembered from before.
@@ -156,7 +183,7 @@ private fun PhoneScreens() {
                 cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ },
                     // Not read again while the page is open: a part that is switched off there doesn't vanish under the finger.
                     expert = remember(here, settings.app.expertSettings) { ExpertPart.shown(settings, here.setting, ctx::getString) },
-                    openCar = { at = at.to(Page.CAR, null).copy(car = it) }) { p, setting -> at = at.to(p, setting) },
+                    openCar = { car, setting -> at = at.to(Page.CAR, setting).copy(car = car) }) { p, setting -> at = at.to(p, setting) },
                 above = if (page == Page.CAR_SCREEN) ({ DisplayPicture(settings) }) else null)
             here.list -> PageFrame(stringResource(R.string.settings_all_title), back, null,
                 listOf { AllSettings(settings, query, { query = it }) { p, setting -> at = at.to(p, setting) } })
@@ -165,7 +192,9 @@ private fun PhoneScreens() {
                 UpdateBanner()
                 CertificateExpiryBanner()
                 HomeScreen(settings, state, refresh, Modifier.weight(1f, fill = false), { refresh++ }) { at = Place(it) }
-                ConnectionNotes(state)
+                val askedForAddress by ServiceNotifications.phoneAddressWanted.collectAsState()
+                val addressKnown = remember(refresh) { PhoneBluetoothAddress.find(ctx, settings) != null }
+                ConnectionNotes(state, askedForAddress && !addressKnown) { at = Place(Page.CARS, setting = ctx.getString(R.string.setup_bt_address_label)) }
                 HomeTiles(tight) { at = if (it == null) Place(list = true) else Place(it) }
             }
         }
@@ -259,22 +288,22 @@ private fun PageContent(title: String, onBack: () -> Unit, light: Spotlight?, ca
 private fun cards(
     page: Page, settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, onImported: () -> Unit,
     expert: Set<ExpertPart>,
-    openCar: (String) -> Unit,
+    openCar: (String, String?) -> Unit,
     open: (Page, String?) -> Unit,
 ): List<@Composable () -> Unit> = when (page) {
     Page.CARS -> listOf(
-        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert, openCar) },
+        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert) { openCar(it, null) } },
         { Rows { SettingsRow(Page.CAR_DATA.icon, stringResource(Page.CAR_DATA.titleRes), stringResource(R.string.setup_page_car_data_subtitle)) { open(Page.CAR_DATA, null) } } },
     )
     Page.CONNECT_AS -> listOf { ConnectAsSettings(settings, refresh) }
-    Page.CAR_SCREEN -> listOf({ CarScreenSettings(settings, refresh) { open(Page.DASHBOARD, null) } }, { TouchCalibrationCard() })
+    Page.CAR_SCREEN -> listOf { CarScreenSettings(settings, refresh) { open(Page.DASHBOARD, null) } }
     Page.KNOB -> listOf({ BleKnobCard(settings) }, { CarButtonsCard(settings) })
     Page.APPS -> listOf { AppsCard(settings) }
     Page.SOUND -> listOf { AudioSettings(settings, state, refresh, recheck) { open(Page.VISUALS, null) } }
     Page.ASSISTANT -> listOf { AssistantCard(settings) }
     Page.MESSAGES -> listOf({ MessageSettings(settings, refresh) }, { CallsSection(settings) })
     Page.SMART_HOME -> listOf { HomeActionsSettings() }
-    Page.FIX -> listOf { FixProblem(settings, refresh, open) }
+    Page.FIX -> listOf { FixProblem(settings, refresh, openCar, open) }
     Page.ADVANCED -> listOfNotNull(
         if (state.connected) ({ ConnectionNowCard(state) }) else null,
         { ExpertCard(settings, recheck) },

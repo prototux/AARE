@@ -50,3 +50,6 @@ google-services.json
 
 # Claude Code agent worktrees
 .claude/
+
+# The maintainer's own notes. What contributors need is on the wiki, under "Design decisions"
+docs/decisions.md

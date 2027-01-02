@@ -9,13 +9,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +54,7 @@ internal fun carCards(
         { CarConnectionCard(settings, name, refresh, recheck) },
         { CarSoundCard(name, refresh) },
         { CarScreenRows(settings, name, refresh, open) },
+        { CarCalibration(settings, name, refresh) },
         { CarFixesPart(name, refresh) },
         { ForgetCar(settings, name, onForgotten) },
     )
@@ -143,21 +144,25 @@ private fun ForThisCar(title: Int, options: List<Pair<String, String>>, id: Stri
 
 private const val EVERY_CAR = "every_car"
 
-/** What is set for this car's screen on the *Display* page. */
+/** What is set for this car's screen on the *Dashboard* page. */
 @Composable
 private fun CarScreenRows(settings: Settings, name: String, refresh: Int, open: (Page, String?) -> Unit) {
-    val ctx = LocalContext.current
     val headUnits = headUnitsOf(name, refresh)
     val layout = remember(refresh) { DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts).let { s -> s.headUnitsByName(name).firstNotNullOfOrNull { s.forHeadUnit(it).activeLayout?.name } } }
-    val calibrated = remember(headUnits) { headUnits.any { KnownHeadUnits(ctx).calibration(it) != null } }
     Rows {
         val layoutTitle = stringResource(R.string.dash_mode_title)
         SettingsRow(Icons.Rounded.Dashboard, layoutTitle, layout ?: stringResource(R.string.quirks_automatic)) { open(Page.DASHBOARD, layoutTitle) }
-        val calibrationTitle = stringResource(R.string.calibration_title)
-        SettingsRow(Icons.Rounded.TouchApp, calibrationTitle, if (calibrated) stringResource(R.string.calibration_using_saved) else null) {
-            open(Page.CAR_SCREEN, calibrationTitle)
-        }
     }
+}
+
+@Composable
+private fun CarCalibration(settings: Settings, name: String, refresh: Int) {
+    val headUnits = headUnitsOf(name, refresh)
+    if (headUnits.isEmpty()) return
+    val state by ProjectionService.state.collectAsState()
+    val known = KnownHeadUnits(LocalContext.current)
+    val connected = state.connected && settings.cars.lastHeadUnit?.let(known::carName) == name
+    TouchCalibrationCard(name, headUnits, connected)
 }
 
 @Composable

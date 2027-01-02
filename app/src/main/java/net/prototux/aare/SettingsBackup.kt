@@ -197,6 +197,7 @@ object SettingsBackup {
         "instance_id", // this install's identity
         "requested_permissions", // what this phone was already asked for
         "phone_bt_address", // this phone's own Bluetooth address
+        "phone_bt_address_read", // the same, as AARE read it
         "known_cars", // cars this phone connected to, with times
         "last_head_unit", // the last car connected
         "car_keys_seen", // the keys this phone's cars sent
@@ -213,6 +214,7 @@ object SettingsBackup {
         "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too
         "update_latest_version", "update_latest_url", "update_last_check_ms", "update_dismissed_version",
         "cert_index", "cert_update_last_check_ms", "cert_expiry_notified", "cert_expiry_dismissed",
+        "cert_step_skipped", // what this install's setup was told
         "old_android_notice_dismissed", "legacy_notice_dismissed",
     )
 

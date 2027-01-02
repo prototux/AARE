@@ -6,11 +6,13 @@ import aap_protobuf.service.bluetooth.message.BluetoothAuthenticationDataOuterCl
 import aap_protobuf.service.bluetooth.message.BluetoothAuthenticationResultOuterClass.BluetoothAuthenticationResult
 import aap_protobuf.service.bluetooth.message.BluetoothPairingMethodOuterClass.BluetoothPairingMethod
 import aap_protobuf.service.bluetooth.message.BluetoothPairingRequestOuterClass.BluetoothPairingRequest
+import aap_protobuf.service.bluetooth.message.BluetoothPairingResponseOuterClass.BluetoothPairingResponse
 import aap_protobuf.service.control.message.AudioFocusNotificationOuterClass.AudioFocusNotification
 import aap_protobuf.service.control.message.AudioFocusRequestOuterClass.AudioFocusRequest
 import aap_protobuf.service.control.message.AudioFocusRequestTypeOuterClass.AudioFocusRequestType
 import aap_protobuf.service.control.message.AudioFocusStateTypeOuterClass.AudioFocusStateType
 import aap_protobuf.service.control.message.AuthResponseOuterClass.AuthResponse
+import aap_protobuf.service.control.message.BatteryStatusNotificationOuterClass.BatteryStatusNotification
 import aap_protobuf.service.control.message.ByeByeReasonOuterClass.ByeByeReason
 import aap_protobuf.service.control.message.ByeByeRequestOuterClass.ByeByeRequest
 import aap_protobuf.service.control.message.ChannelOpenResponseOuterClass.ChannelOpenResponse
@@ -187,6 +189,8 @@ class HeadUnitSimulator(
     val navTurns = LinkedBlockingQueue<NavigationNextTurnEvent>()
     /** Navigation statuses the phone sent, in order. */
     val navStatuses = LinkedBlockingQueue<NavigationStatus.NavigationStatusEnum>()
+    /** Battery levels the phone sent, in order. */
+    val batteryLevels = LinkedBlockingQueue<Int>()
     /** Bluetooth pairing requests the phone sent, in order. */
     val pairingRequests = LinkedBlockingQueue<BluetoothPairingRequest>()
     /** Bluetooth authentication results the phone sent, in order. */
@@ -199,6 +203,8 @@ class HeadUnitSimulator(
     @Volatile var pingIntervalMs = 1000
     /** AUTH_COMPLETE's status: non-zero plays a head unit that refuses the phone certificate. */
     @Volatile var authStatus = 0
+    /** Sent in place of the service discovery response; empty plays a head unit that never answers the request. */
+    @Volatile var brokenDiscovery: ByteArray? = null
     /** True plays a link that goes away in the middle of the TLS handshake (a cable pulled then). */
     @Volatile var hangUpInHandshake = false
     /** Input feedback (clicks, haptics) the phone asked for, in order. */
@@ -285,7 +291,9 @@ class HeadUnitSimulator(
             }
             ControlMsg.SERVICE_DISCOVERY_REQUEST -> {
                 phoneRequest = ServiceDiscoveryRequest.parseFrom(m.bodyBytes())
-                if (plaintextDiscovery) sendPlain(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse().toByteArray())
+                val broken = brokenDiscovery
+                if (broken != null) { if (broken.isNotEmpty()) sendRaw(0, AapMessage.plaintext(ControlMsg.SERVICE_DISCOVERY_RESPONSE, broken)) }
+                else if (plaintextDiscovery) sendPlain(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse().toByteArray())
                 else send(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discoveryResponse())
                 discoveryRequest.countDown()
             }
@@ -307,6 +315,7 @@ class HeadUnitSimulator(
                 }
                 send(0, ControlMsg.AUDIO_FOCUS_NOTIFICATION, AudioFocusNotification.newBuilder().setFocusState(state).setUnsolicited(false).build())
             }
+            ControlMsg.BATTERY_STATUS_NOTIFICATION -> batteryLevels.add(BatteryStatusNotification.parseFrom(m.bodyBytes()).batteryLevel)
             ControlMsg.BYEBYE_REQUEST -> {
                 byeByeReason = ByeByeRequest.parseFrom(m.bodyBytes()).reason
                 byeBye.countDown()
@@ -425,6 +434,10 @@ class HeadUnitSimulator(
     /** Asks the phone for a video focus mode, as some head units do. */
     fun requestFocus(mode: VideoFocusMode) = send(video, MediaMsg.VIDEO_FOCUS_REQUEST,
         VideoFocusRequestNotification.newBuilder().setMode(mode).build())
+
+    /** The car's answer to a pairing request. */
+    fun answerPairing(status: MessageStatus, alreadyPaired: Boolean = false) = send(bluetooth, BluetoothMsg.PAIRING_RESPONSE,
+        BluetoothPairingResponse.newBuilder().setStatus(status).setAlreadyPaired(alreadyPaired).build())
 
     /** The passkey or PIN the car shows while it pairs with the phone. */
     fun sendAuthenticationData(authData: String, method: BluetoothPairingMethod) = send(bluetooth, BluetoothMsg.AUTHENTICATION_DATA,

@@ -22,8 +22,9 @@ internal sealed interface HomeState {
 
 /** The state from the setup checklist's [rows] (empty once all is allowed) and the number of known [cars]. */
 internal fun homeState(connected: Boolean, cars: Int, rows: List<SetupChecklist.Row>): HomeState {
-    // The Shizuku row is a shortcut to the others, not a step of its own.
-    val steps = rows.filter { it.item != Item.SHIZUKU_GRANT }
+    // The Shizuku row is a shortcut to the others, not a step of its own. The certificate step is for setting up:
+    // someone who already has a car (an update from an older AARE too) is not sent back to it.
+    val steps = rows.filter { it.item != Item.SHIZUKU_GRANT && (cars == 0 || it.item != Item.CERTIFICATE) }
     val missing = steps.firstOrNull { !it.done }?.item
     return when {
         connected -> HomeState.InCar(noSound = steps.any { it.item == Item.AUDIO && !it.done })

@@ -33,7 +33,7 @@ internal object SettingsIndex {
             R.string.setup_toggle_companion_shizuku_title, R.string.aa_section_title,
             R.string.setup_bt_address_label,
         ),
-        Page.CAR to listOf(R.string.quirks_wireless_title, R.string.quirks_section_title) + CAR_FIXES,
+        Page.CAR to listOf(R.string.quirks_wireless_title, R.string.quirks_section_title, R.string.calibration_title) + CAR_FIXES,
         Page.CONNECT_AS to listOf(
             R.string.connect_as_every_car, R.string.connect_as_one_car, R.string.connect_as_carplay,
         ),
@@ -44,7 +44,7 @@ internal object SettingsIndex {
             R.string.setup_toggle_split_screen_title, R.string.setup_choice_text_size, R.string.setup_choice_control_size,
             R.string.setup_section_driving, R.string.setup_toggle_passenger_title, R.string.phone_section_title,
             R.string.phone_toggle_enable_title, R.string.phone_check_touch_title,
-            R.string.calibration_title, R.string.setup_choice_theme, R.string.setup_choice_accent,
+            R.string.setup_choice_theme, R.string.setup_choice_accent,
         ),
         Page.DASHBOARD to listOf(
             R.string.dash_page_layout, R.string.dash_mode_title, R.string.dash_layout_preview_title,

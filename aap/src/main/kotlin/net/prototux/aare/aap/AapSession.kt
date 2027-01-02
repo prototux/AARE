@@ -24,6 +24,7 @@ import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import com.google.protobuf.CodedInputStream
 import com.google.protobuf.InvalidProtocolBufferException
 import com.google.protobuf.MessageLite
+import java.io.IOException
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
@@ -33,6 +34,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.SSLException
 
 /** The phone's TLS identity. */
 class PhoneIdentity(val certificate: X509Certificate, val privateKey: PrivateKey, val chain: List<X509Certificate> = emptyList())
@@ -79,8 +81,8 @@ class SessionOptions(
         const val VERSION_REQUEST_TIMEOUT_MS = 15_000L
         /**
          * Over USB some head units open the accessory long before they talk on it (a Mazda 6 took
-         * up to 25 s). Waiting costs little there: an unplugged cable ends the read at once, and a
-         * head unit that attaches again replaces the silent session.
+         * up to 25 s). Waiting costs little there: unplugging ends the read of a link that was up, and
+         * a head unit that attaches again replaces the silent session.
          */
         const val USB_VERSION_REQUEST_TIMEOUT_MS = 45_000L
     }
@@ -175,6 +177,9 @@ class AapSession(
      */
     @Volatile var certificateRefusal: CertificateRefusal? = null
         private set
+    /** A read or a write on the link failed: nothing reaches the head unit on it any more. */
+    @Volatile var linkLost = false
+        private set
     @Volatile private var tlsStarted = false
     @Volatile var discovery: ServiceDiscoveryResponse? = null
         private set
@@ -221,6 +226,8 @@ class AapSession(
     @Volatile var sensorChannelFirst = false
     /** The phone said bye-bye: only then is a bye-bye response expected. */
     @Volatile private var byeByeSent = false
+    /** Why the phone gave up on a link that still works ([giveUp]), while its goodbye is on the way. */
+    private val gaveUp = AtomicReference<GaveUp?>(null)
     /**
      * Set once the head unit said bye-bye: it may hang up before our response is written, and
      * that EOF or broken pipe is then the orderly end it announced, not a failure.
@@ -261,6 +268,8 @@ class AapSession(
     /** Round trip of the last ping, for diagnostics. */
     @Volatile var lastRttMs = -1L
         private set
+
+    private class GaveUp(val reason: String, val error: Throwable?)
 
     private class Outgoing(
         val priority: Int, val seq: Long, val channel: Int, val control: Boolean, val encrypted: Boolean,
@@ -373,6 +382,7 @@ class AapSession(
                 m.onSent?.invoke()
             }
         } catch (e: Throwable) {
+            noteLinkError(e)
             fail("write failed", e)
         }
     }
@@ -387,8 +397,14 @@ class AapSession(
         } catch (e: FramingException) {
             onFramingError(e)
         } catch (e: Throwable) {
+            noteLinkError(e)
             fail(if (closed.get()) "closed" else "read failed", e)
         }
+    }
+
+    /** Sets [linkLost], but not for the error that the phone's own close causes. */
+    private fun noteLinkError(e: Throwable) {
+        if (!closed.get() && isLinkError(e)) linkLost = true
     }
 
     /**
@@ -404,6 +420,11 @@ class AapSession(
     }
 
     private fun dispatch(msg: AapMessage) {
+        gaveUp.get()?.let { over ->
+            // Too late for anything but the answer to the goodbye.
+            if (msg.channel == 0 && !msg.control && msg.id == ControlMsg.BYEBYE_RESPONSE) fail(over.reason, over.error)
+            return
+        }
         // Once TLS is up the head unit has no legitimate reason to send anything in the clear; drop it, don't end the session.
         if (tlsUp && !msg.encrypted) {
             if (!acceptsPlaintextDiscovery(msg, state)) {
@@ -641,7 +662,7 @@ class AapSession(
         }
         sendControl(ControlMsg.SERVICE_DISCOVERY_REQUEST, req.build())
         schedule({
-            if (state == State.DISCOVERY) fail("no service discovery response", null)
+            if (state == State.DISCOVERY) giveUp("no service discovery response")
         }, 10, TimeUnit.SECONDS)
     }
 
@@ -666,7 +687,7 @@ class AapSession(
             ServiceDiscoveryResponse.parseFrom(msg.bodyBytes())
         } catch (e: com.google.protobuf.InvalidProtocolBufferException) {
             // Say what broke instead of a bare "read failed" (a required field we can't read, usually).
-            fail("bad service discovery response", e)
+            giveUp("bad service discovery response", e)
             return
         }
         discovery = resp
@@ -786,14 +807,31 @@ class AapSession(
 
     // ------------------------------------------------------------------ teardown
 
+    /**
+     * Ends a session that didn't come up because of what the head unit does, or doesn't do, on a link that still works.
+     * It gets a goodbye first: one that isn't told goes on with the old session, and takes the next one for a part of it
+     * (#450). Before TLS is up and after a goodbye from either side the link is closed at once. Not for a head unit that
+     * goes silent in a running session: that is mostly a gap in its Wi-Fi, and one that is told the user ended it may not
+     * come back by itself.
+     */
+    private fun giveUp(reason: String, error: Throwable? = null) {
+        if (!tlsUp || byeByeSent || headUnitByeBye != null) { fail(reason, error); return }
+        if (!gaveUp.compareAndSet(null, GaveUp(reason, error))) return
+        log.i("giving up on the head unit, saying goodbye: $reason")
+        sendControl(ControlMsg.BYEBYE_REQUEST, ByeByeRequest.newBuilder().setReason(ByeByeReason.USER_SELECTION).build())
+        schedule({ fail(reason, error) }, GIVE_UP_GRACE_MS, TimeUnit.MILLISECONDS)
+    }
+
     private fun fail(reason: String, error: Throwable?) {
         if (closed.get()) return
         headUnitByeBye?.let { close(it, null); return }
         // After the phone's bye-bye, whatever the head unit does next (hang up, or answer before
         // TLS, which the pre-discovery check refuses) is the end the phone asked for.
         if (byeByeSent) { close("stopped by phone", null); return }
-        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", error)
-        close(reason, error ?: AapException(reason))
+        // The same after it gave up: a head unit that hangs up on the goodbye isn't the reason.
+        val end = gaveUp.get() ?: GaveUp(reason, error)
+        log.w("session failed: ${end.reason} (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", end.error)
+        close(end.reason, end.error ?: AapException(end.reason))
     }
 
     private fun close(reason: String, error: Throwable?) {
@@ -838,6 +876,8 @@ class AapSession(
         const val PROTOCOL_MINOR = 7
         /** How long the phone waits for the head unit's answer to its bye-bye. */
         private const val BYEBYE_TIMEOUT_MS = 1_000L
+        /** How long a goodbye gets to leave when the phone gives up on a link ([giveUp]). */
+        private const val GIVE_UP_GRACE_MS = 200L
         /** The phone's ping period on wireless when the head unit doesn't give one. */
         private const val DEFAULT_PING_INTERVAL_MS = 1_000L
         private const val MAX_PINGS_IN_FLIGHT = 10
@@ -845,6 +885,10 @@ class AapSession(
         private const val DEFERRED_OPEN_MS = 1_000L
 
         private fun now() = System.nanoTime() / 1_000_000
+
+        /** Whether [e] comes from the link rather than from what was read on it: TLS and protobuf errors are [IOException]s too. */
+        internal fun isLinkError(e: Throwable): Boolean =
+            e is IOException && e !is SSLException && e !is InvalidProtocolBufferException
 
         /** The protocol version the phone answers to a head unit asking for [major].[minor]. */
         internal fun versionReply(major: Int, minor: Int): Pair<Int, Int> =

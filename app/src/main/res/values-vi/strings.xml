@@ -679,7 +679,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Các bản sửa lỗi AARE cung cấp cho một số đầu xe cụ thể: không kết nối không dây ở nơi nó lỗi, kích thước video, giọng dẫn đường, xe điện, hình dạng điểm ảnh màn hình, tên mục Thoát, Wi-Fi đổi tên mỗi lần. Tắt: mọi xe hoạt động như trước. Một quy tắc trong vehicles.json có thể bật chúng cho một xe (builtInFixes).</string>
     <string name="quirks_section_title">Điểm đặc thù của xe</string>
     <string name="quirks_hint">Ghi đè điểm đặc thù trong vehicles.json cho một xe: đầu xe kết nối gần nhất. Tự động giữ nguyên những gì bản sửa lỗi xe tích hợp và vehicles.json của bạn quy định cho xe đó. Các xe khác không bị ảnh hưởng.</string>
-    <string name="quirks_for_car">Cho %1$s</string>
     <string name="quirks_no_car">Kết nối với một xe một lần: sau đó có thể thay đổi điểm đặc thù của xe đó tại đây.</string>
     <string name="quirks_automatic">Tự động</string>
     <string name="quirks_on">Bật</string>

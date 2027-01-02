@@ -97,9 +97,9 @@ internal fun HomeHero(
 
 /** The card's button; [quiet]: a second one next to or under it. */
 @Composable
-internal fun HeroButton(label: Int, quiet: Boolean = false, onClick: () -> Unit) {
-    if (quiet) TextButton(onClick, Modifier.heightIn(min = 52.dp)) { Text(stringResource(label)) }
-    else Button(onClick, Modifier.padding(top = 6.dp).heightIn(min = 52.dp)) { Text(stringResource(label), fontSize = 16.sp) }
+internal fun HeroButton(label: Int, quiet: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    if (quiet) TextButton(onClick, Modifier.heightIn(min = 52.dp), enabled = enabled) { Text(stringResource(label)) }
+    else Button(onClick, Modifier.padding(top = 6.dp).heightIn(min = 52.dp), enabled = enabled) { Text(stringResource(label), fontSize = 16.sp) }
 }
 
 /** Which car's picture shows, and whether they still take turns. */

@@ -101,4 +101,6 @@ class LinkEnd(
     /** ...and the user can trust it. */
     val untrusted: UntrustedCar? = null,
     val phoneRefused: PhoneRefused? = null,
+    /** The link itself failed: a read or a write on it did. Not when either side ended it, nor when what the car sent made no sense. */
+    val linkLost: Boolean = false,
 )

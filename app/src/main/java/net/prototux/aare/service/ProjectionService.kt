@@ -64,13 +64,15 @@ class ProjectionService : Service() {
         val lastError: String? = null,
         /** The last head unit certificate refused as not trusted yet (new or changed), for the Trust button. */
         val pendingTrust: UntrustedCar? = null,
+        /** What to do with the cable after the car refused the phone's certificate over USB ([ReplugNotice]). */
+        val replug: String? = null,
         /** Android didn't join the car's Wi-Fi: the person can, in Android's settings. */
         val joinByHand: WifiToJoin? = null,
     )
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val notifications = ServiceNotifications(this, connected = { current.running }, consentHeld = { consent.held })
+    private val notifications = ServiceNotifications(this, connected = { current.running }, consentHeld = { consent.held }, replug = { _state.value.replug })
     private val awake = ServiceWakeLocks(this)
     private lateinit var settings: Settings
     private lateinit var media: MediaHub
@@ -78,6 +80,7 @@ class ProjectionService : Service() {
     private lateinit var consent: CaptureConsent
     private lateinit var current: CurrentSession
     private lateinit var usb: UsbConnection
+    private lateinit var replug: ReplugNotice
     private lateinit var server: HeadUnitServer
     private lateinit var wireless: WirelessConnection
     private lateinit var button: CarConnectButton
@@ -118,7 +121,8 @@ class ProjectionService : Service() {
         current = CurrentSession(shared, media, consent, awake,
             onStarting = { kind, peerKey -> button.letGo(); reconnects.onSessionStarting(kind, peerKey) }, onEnded = { session, end -> afterSession.onEnded(session, end) })
         val aap = AapStarter(shared, current, certs)
-        usb = UsbConnection(shared, current, aap)
+        usb = UsbConnection(shared, current, aap, onUnplugged = { replug.clear() })
+        replug = ReplugNotice(shared)
         server = HeadUnitServer(shared, current, aap)
         button = CarConnectButton(CarButtonPart(shared, current, awake, connectTo = { wireless.connect(it) }), SystemClock::elapsedRealtime)
         val approval = CarWifiApproval(shared)
@@ -131,14 +135,15 @@ class ProjectionService : Service() {
             }
         }
         reconnects = ReconnectSeries(shared, current, wireless, awake)
-        downloads = CertificateDownloads(shared, current, wireless, certs)
-        afterSession = AfterSession(shared, server, CertificateRefusals(shared, current, certs, downloads), reconnects, usb, awake, button)
+        downloads = CertificateDownloads(shared, current, wireless, certs, replug)
+        afterSession = AfterSession(shared, server, CertificateRefusals(shared, current, certs, downloads, replug), reconnects, usb, awake, button)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
         when (intent?.action) {
-            ACTION_USB -> IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)?.let { usb.open(it) }
+            ACTION_USB -> accessory(intent)?.let(usb::onAttached)
+            ACTION_PROBE_USB -> accessory(intent)?.let(usb::probe)
             ACTION_WIRELESS -> intent.getStringExtra(EXTRA_DEVICE)?.let { wireless.connect(it) }
             ACTION_PROBE_WIRELESS -> wireless.probeConnected()
             ACTION_JOINED_BY_HAND -> wireless.joinedByHand()
@@ -153,6 +158,8 @@ class ProjectionService : Service() {
         scheduleIdleStop()
         return START_STICKY
     }
+
+    private fun accessory(intent: Intent) = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
 
     override fun onDestroy() {
         shared.destroyed = true
@@ -217,6 +224,7 @@ class ProjectionService : Service() {
      */
     private fun disconnect() {
         usb.forget()
+        replug.clear()
         reconnects.endedByUser()
         wireless.cancel()
         button.disconnected()
@@ -287,6 +295,7 @@ class ProjectionService : Service() {
     companion object {
         private const val TAG = "AareService"
         const val ACTION_USB = "net.prototux.aare.USB"
+        const val ACTION_PROBE_USB = "net.prototux.aare.PROBE_USB"
         const val ACTION_USB_PERMISSION = "net.prototux.aare.USB_PERMISSION"
         const val ACTION_IDLE = "net.prototux.aare.IDLE"
         const val ACTION_STOP = "net.prototux.aare.STOP"
@@ -323,7 +332,7 @@ class ProjectionService : Service() {
          */
         fun probeUsb(context: Context) {
             if (_state.value.connected) return
-            startUsb(context, attachedHeadUnit(context) ?: return)
+            startUsb(context, attachedHeadUnit(context) ?: return, ACTION_PROBE_USB)
         }
 
         /** The head unit plugged in now, if Android lists one (the USB permission may be missing). */
@@ -332,8 +341,9 @@ class ProjectionService : Service() {
             return runCatching { usb.accessoryList }.getOrNull()?.firstOrNull { UsbAccessoryTransport.isAndroidAuto(it) }
         }
 
-        fun startUsb(context: Context, accessory: UsbAccessory) {
-            ContextCompat.startForegroundService(context, Intent(context, ProjectionService::class.java).setAction(ACTION_USB)
+        /** Android announced [accessory]; or, with [ACTION_PROBE_USB], only lists it. */
+        fun startUsb(context: Context, accessory: UsbAccessory, action: String = ACTION_USB) {
+            ContextCompat.startForegroundService(context, Intent(context, ProjectionService::class.java).setAction(action)
                 .putExtra(UsbManager.EXTRA_ACCESSORY, accessory))
         }
 

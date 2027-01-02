@@ -136,7 +136,6 @@
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Araç özellikleri</string>
     <string name="quirks_hint">vehicles.json\'daki özellikleri tek bir araç için geçersiz kılın: en son bağlanan multimedya ünitesi. Otomatik, yerleşik araç düzeltmelerinin ve vehicles.json dosyanızın söylediğini korur. Diğer araçlar etkilenmez.</string>
-    <string name="quirks_for_car">%1$s için</string>
     <string name="quirks_no_car">Bir araca bir kez bağlanın: özellikleri daha sonra buradan değiştirilebilir.</string>
     <string name="quirks_automatic">Otomatik</string>
     <string name="quirks_on">Açık</string>

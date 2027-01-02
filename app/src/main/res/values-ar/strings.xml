@@ -663,7 +663,6 @@
     <string name="vehicles_builtin_fixes_subtitle">إصلاحات يوفرها AARE لوحدات رأسية محددة: بدون اتصال لاسلكي حيث يفشل، حجم الفيديو، صوت الملاحة، السيارات الكهربائية، شكل بكسلات الشاشة، اسم زر الخروج, شبكة Wi-Fi يتغيّر اسمها في كل مرة. عند الإيقاف: تعمل كل سيارة كما كانت من قبل. يمكن لقاعدة في vehicles.json تفعيلها لسيارة واحدة (builtInFixes).</string>
     <string name="quirks_section_title">خصوصيات السيارة</string>
     <string name="quirks_hint">تجاوز خصوصيات vehicles.json لسيارة واحدة: الوحدة الرأسية المتصلة آخرًا. تلقائي يحافظ على ما تقوله إصلاحات السيارات المدمجة وملف vehicles.json لهذه السيارة. السيارات الأخرى لا تتأثر.</string>
-    <string name="quirks_for_car">لـ %1$s</string>
     <string name="quirks_no_car">اتصل بسيارة مرة واحدة: يمكن بعد ذلك تغيير خصوصياتها هنا.</string>
     <string name="quirks_automatic">تلقائي</string>
     <string name="quirks_on">مفعّل</string>

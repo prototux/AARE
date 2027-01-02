@@ -61,14 +61,14 @@ class CarSession(
     private val link: CarLink = connector.connect(this) { SessionRules(shared.vehicleOverride, sound.soundOutput.throughCar) }.also { shared.link = it }
     private val linkName = connector.name
 
-    private val video = SessionVideo(shared)
+    private val video: SessionVideo = SessionVideo(shared) { shown -> bluetooth.onPicture(shown) }
     private val sound = SessionSound(shared, link.soundFocus)
     private val pauses = MusicPauses(shared, sound)
     private val microphone = SessionMicrophone(shared, pauses)
     private val input = SessionInput(shared, video, pauses)
     private val sensors = SessionSensors(shared)
     private val carStatus = SessionStatus(shared)
-    private val bluetooth = SessionBluetooth(shared)
+    private val bluetooth = SessionBluetooth(shared, video::onPhoneAnswered)
     private val messages = SessionMessages(shared, sensors.drivingMode)
     /** The instrument cluster's video, when the car has a cluster display. */
     private var cluster: ClusterDisplay? = null
