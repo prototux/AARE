@@ -2774,8 +2774,7 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
 
 ### Sound
 
-- **Plain PCM only for now** (`sound/`), 48 kHz where the car takes it. A car with nothing but compressed sound stays silent:
-  that needs an encoder in the app.
+- **Plain PCM** (`sound/`) unless the car wants AAC, 48 kHz where it takes that.
 - Music is always announced as music, whatever entry of the car's list it came from: one car took everything and played nothing.
 - Packets are made here but not timed: what leaves in a burst stays in the car as a delay until the stream ends, so the sender
   has to keep to real time.
