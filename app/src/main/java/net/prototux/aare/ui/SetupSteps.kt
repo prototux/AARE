@@ -195,7 +195,7 @@ internal fun SetupAgainCard(settings: Settings, state: ProjectionService.State, 
 @Composable
 private fun CertificateRow(setup: SetupSteps) {
     val download = setup.certificate
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.setup_again_certificate), style = MaterialTheme.typography.bodyLarge)
             if (!setup.certificateReady) {
