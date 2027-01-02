@@ -183,13 +183,29 @@ data class CarThemeSpec(
     val daySkin: CarSkin = skin,
 )
 
-/** The theme's backdrop gradient behind a whole screen, in the colors now applied; none when it has none. */
+/**
+ * What lies behind a whole screen: the theme's backdrop gradient, in the colours now applied, and the
+ * skin's background pattern; nothing when it has neither. What is drawn over this must then let it
+ * show: see [carSurfaceColor].
+ */
 @Composable
 fun Modifier.carBackdrop(): Modifier {
     val theme = LocalCarTheme.current
-    val stops = if (MaterialTheme.colorScheme == theme.night) theme.nightBackdrop else theme.dayBackdrop
-    return if (stops.size < 2) this else background(Brush.linearGradient(stops))
+    val scheme = MaterialTheme.colorScheme
+    val stops = if (scheme == theme.night) theme.nightBackdrop else theme.dayBackdrop
+    val gradient = if (stops.size < 2) this else background(Brush.linearGradient(stops))
+    val pattern = LocalCarSkin.current.background
+    if (pattern == Pattern.NONE) return gradient
+    return if (stops.size < 2) {
+        gradient.background(scheme.background).carPattern(pattern, scheme.background, listOf(scheme.background, scheme.primary, scheme.tertiary, scheme.secondary))
+    } else {
+        gradient.carPattern(pattern, stops.first(), stops, CURVES_BACKDROP)
+    }
 }
+
+/** The colour of a screen's own surface over [carBackdrop]: clear where the backdrop drew a pattern. */
+@Composable
+fun carSurfaceColor(): Color = if (LocalCarSkin.current.background == Pattern.NONE) MaterialTheme.colorScheme.background else Color.Transparent
 
 /**
  * DSEG7 Classic, a seven-segment display font (SIL Open Font License 1.1, bundled with its licence
