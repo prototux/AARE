@@ -64,20 +64,31 @@ internal fun commitPhoneEdit(
     }
 }
 
-/** Bounded in-memory undo stack for layout trees while the editor is open. */
+/** One edit to take back: how the layout [layoutId] was before it, null if the edit made it, and which one the car showed. */
+internal data class PhoneUndoStep(val layoutId: String, val before: NamedDashLayout?, val activeBefore: String?)
+
+/**
+ * Takes [step] back in [store]. The rest stays as it is now: the layout's name (the editor doesn't change it)
+ * and a layout put on the car meanwhile. Nothing happens if the layout is gone.
+ */
+internal fun undoPhoneEdit(store: DashLayoutStore, key: HeadUnitKey, step: PhoneUndoStep): DashLayoutStore {
+    val now = store.forHeadUnit(key)
+    val edited = now.layouts.firstOrNull { it.id == step.layoutId } ?: return store
+    val restored = if (step.before == null) store.deleteLayout(key, step.layoutId)
+    else store.saveLayout(key, step.before.copy(name = edited.name), activate = false)
+    return if (now.activeLayoutId == step.layoutId) restored.selectLayout(key, step.activeBefore) else restored
+}
+
+/** Bounded in-memory undo stack while the editor is open. */
 internal data class PhoneUndoStack(
-    val states: List<DashNode> = emptyList(),
+    val steps: List<PhoneUndoStep> = emptyList(),
     val maxEntries: Int = 50,
 ) {
-    val canUndo: Boolean get() = states.isNotEmpty()
+    val canUndo: Boolean get() = steps.isNotEmpty()
 
-    fun push(previous: DashNode): PhoneUndoStack {
-        val next = (states + previous).let { if (it.size > maxEntries) it.drop(it.size - maxEntries) else it }
-        return copy(states = next)
-    }
+    fun push(step: PhoneUndoStep): PhoneUndoStack = copy(steps = (steps + step).takeLast(maxEntries))
 
-    fun pop(): Pair<DashNode?, PhoneUndoStack> =
-        if (states.isEmpty()) null to this else states.last() to copy(states = states.dropLast(1))
+    fun pop(): Pair<PhoneUndoStep?, PhoneUndoStack> = steps.lastOrNull() to copy(steps = steps.dropLast(1))
 }
 
 /**
