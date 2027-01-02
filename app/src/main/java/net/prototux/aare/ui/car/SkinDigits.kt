@@ -68,7 +68,8 @@ private fun annotate(runs: List<DigitRun>, ghost: Boolean, unit: Color): Annotat
     }
 }
 
-private val UNIT_SIZE = 0.6.em
+/** The segments fill their line, letters only about two thirds of it: this makes a unit a good half as high as the digits. */
+private val UNIT_SIZE = 0.85.em
 
 /**
  * A number on a seven-segment display, the unlit segments faintly behind, shrinking from [maxSize]

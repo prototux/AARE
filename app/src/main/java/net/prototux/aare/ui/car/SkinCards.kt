@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -37,10 +38,13 @@ internal fun SkinGauge(v: GaugeValue, name: String?, modifier: Modifier = Modifi
         val height = maxHeight
         val blocks = look == GaugeLook.BLOCKS && blocksFit(maxWidth, height)
         val size = min(height * if (blocks) 0.42f else 0.6f, maxWidth * 0.3f)
+        // Grows with the number, never below the theme's label.
+        val label = MaterialTheme.typography.labelMedium.fontSize
+        val unit = with(LocalDensity.current) { (size * 0.26f).toSp() }.let { if (it.value > label.value) it else label }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             if (name != null && height >= 70.dp) Text(skinCase(name), style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             GaugeDigits(v.digits, size)
-            Text(v.unit, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
+            Text(v.unit, style = MaterialTheme.typography.labelMedium, fontSize = unit, lineHeight = unit * 1.3f, color = muted, maxLines = 1)
             if (blocks) BlockGauge(v.reading, v.scale, Modifier.fillMaxWidth().height(height * 0.3f).padding(top = 4.dp))
         }
     }
