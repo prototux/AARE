@@ -219,7 +219,7 @@
     <string name="quirks_ask_projection_subtitle">Try it when the screen stays black after connecting with the reverse camera on. It\'s for cars where the picture only comes once you go to the car\'s screen and back. AARE asks the car again every 5 s to show the projection, for as long as chosen. Off: it asks once, as usual.</string>
     <string name="quirks_seconds">%1$d s</string>
     <string name="quirks_start_video_on_focus_title">Start video on focus</string>
-    <string name="quirks_start_video_on_focus_subtitle">Try On when the car stays on its own screen although AARE is connected. On: the video starts only once the car hands over its screen. Off: as soon as the car is ready for it, as usual. Some Mazda Connect units need On.</string>
+    <string name="quirks_start_video_on_focus_subtitle">Try Off when the picture comes only after ten seconds or more. Automatic and On: the video starts once the car hands over its screen, or after 12 seconds if the car says nothing. Off: as soon as the car is ready for it.</string>
     <string name="quirks_touch_as_sent_title">Use touches as sent</string>
     <string name="quirks_touch_as_sent_subtitle">Try On when taps land beside your finger. On: a touch goes exactly where the car says, not fitted to the touchscreen size the car declares. Automatic: on for head units known to need it. A saved calibration goes before this.</string>
     <string name="quirks_keep_awake_sound_title">Keep the sound going at unlock</string>
@@ -1633,6 +1633,8 @@
 
     <!-- Fix a problem: what goes wrong in a car, and which settings help -->
     <string name="fix_intro">What happens in the car?</string>
+    <string name="fix_video_at_once">Start the video at once</string>
+    <string name="fix_video_at_once_hint">Try it when the picture comes only after ten seconds or more, or not at all. AARE then doesn\'t wait for the car to hand over its screen.</string>
     <string name="fix_which_car">Which car?</string>
     <string name="fix_try">Try</string>
     <!-- %1$s: the car\'s name -->

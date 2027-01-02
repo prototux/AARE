@@ -67,7 +67,7 @@ internal fun SessionRules.toAapRules() = AapRules(
     opens = { kind -> vehicle?.opens(kind) == true },
     speakers = soundThroughCar,
     dropOverflow = vehicle?.dropOverflow == true,
-    startVideoOnFocus = vehicle?.startVideoOnFocus == true,
+    startVideoOnFocus = vehicle?.startVideoOnFocus != false,
     micSetup = vehicle?.micSetup ?: true,
     sensorChannelFirst = vehicle?.sensorChannelFirst == true,
 )
