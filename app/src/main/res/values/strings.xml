@@ -139,6 +139,7 @@
     <string name="about_thanks_tips">Tips</string>
     <string name="about_section_oss_title">Open-source components</string>
     <string name="about_oss_libraries_title">Libraries</string>
+    <string name="about_oss_fonts_title">Fonts</string>
     <string name="about_oss_protocol_title">Protocol definitions</string>
 
     <!-- vehicles: per-car overrides from vehicles.json -->

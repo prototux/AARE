@@ -156,6 +156,8 @@ data class CarThemeSpec(
     val dayColors: CarColors,
     val nightColors: CarColors,
     val typography: Typography,
+    /** The letters [typography] is set in where the theme is drawn (`CarThemes.drawn`), if not its own. */
+    val font: CarFont = CarFont(),
     val shapes: Shapes,
     /** App icons: round on Android, rounded squares on iOS. */
     val appIcon: Shape = CircleShape,
