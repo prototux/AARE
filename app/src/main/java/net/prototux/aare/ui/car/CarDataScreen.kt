@@ -38,15 +38,20 @@ import net.prototux.aare.service.ProjectionService
  * A read-only diagnostics screen on the car: the same live data as the phone's "Car data" page
  * (speed, gear, fuel, sensors…), rendered in the car UI so it can be checked from the head unit.
  * All values come from the self-updating [CarData.state] and [ProjectionService.state].
+ * While driving ([drivingRestricted]) a few large values stand in for the list ([CarDataGlance]).
  */
 @Composable
-internal fun CarDataScreen(modifier: Modifier) {
+internal fun CarDataScreen(modifier: Modifier, drivingRestricted: Boolean = false) {
     val car by CarData.state.collectAsState()
     val proj by ProjectionService.state.collectAsState()
     val obdStatus by ObdReader.status.collectAsState()
     val obd by ObdReader.readings.collectAsState()
     val ctx = LocalContext.current
     val obdOn = remember { Settings(ctx).extras.obdAdapter }
+    if (drivingRestricted && car.connected) {
+        CarDataGlance(glanceValues(car, obd.takeIf { obdOn }), modifier)
+        return
+    }
     val rows = carDataLines(car, proj) + if (obdOn && car.connected) obdDataLines(obdStatus, obd) else emptyList()
     if (rows.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

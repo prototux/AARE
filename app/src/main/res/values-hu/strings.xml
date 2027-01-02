@@ -296,7 +296,6 @@
     <string name="accent_blue">Kék</string>
     <string name="accent_white">Fehér</string>
     <string name="setup_switch_dark_bar">Sötét sáv, nappali színeknél is</string>
-    <string name="setup_switch_passenger">Utas mód: nincs vezetési korlátozás (a vezető nem használhatja a képernyőt)</string>
     <string name="setup_switch_message_notifications">Üzenetértesítések</string>
     <string name="setup_switch_audio_next_connection">Telefon hangja az autóban (következő csatlakozásnál)</string>
 

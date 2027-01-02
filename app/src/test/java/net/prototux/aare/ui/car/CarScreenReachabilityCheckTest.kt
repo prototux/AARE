@@ -95,8 +95,8 @@ class CarScreenReachabilityCheckTest {
             "Decorative: the row around it is carClickable.",
         ),
         Allowed(
-            "src/main/java/net/prototux/aare/ui/car/CarSettingsScreen.kt",
-            "Switch(checked = checked, onCheckedChange = onChange)",
+            "src/main/java/net/prototux/aare/ui/car/CarSettingRows.kt",
+            "Switch(checked = checked, onCheckedChange = null, enabled = enabled)",
             "the row around it is carClickable and already knob-focusable and highlighted; no " +
                 "knob-steppable switch exists yet (carAdjustable, issue #320 item 3).",
         ),
@@ -108,7 +108,7 @@ class CarScreenReachabilityCheckTest {
         Allowed(
             "src/main/java/net/prototux/aare/host/templates/ListUi.kt",
             "Switch(",
-            "the row around it is carClickable and already knob-focusable and highlighted, same as CarSettingsScreen's SwitchRow.",
+            "the row around it is carClickable and already knob-focusable and highlighted, same as CarSettingRows' SwitchRow.",
         ),
         Allowed(
             "src/main/java/net/prototux/aare/media/NowPlayingView.kt",

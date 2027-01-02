@@ -3002,3 +3002,17 @@ it: `CarAppCalls` (the calls into the app), `CarAppHostBinders` (what the app ca
   before it lets go, so an app subscribing or opening the microphone at that very moment leaves nothing behind.
 - The parts get the connection only to name it to `HostEnvironment`, whose calls say which app they are about.
 - A move, not a rewrite: the same binder calls in the same order on the same threads.
+
+## The car's settings in sections, and what waits until the car is parked
+
+The car's *Settings* was one list of 20 rows, all of it open on the move: theme, layout, cards, and a switch that lifts every limit of
+driving with one tap. It has three sections now, *Driving*, *Look* and *Dashboard*.
+
+- **While driving, only *Driving* opens**: message notifications, reading aloud, the phone's sound, and turning Passenger mode off. The
+  other two show a lock. The layout picker on the dashboard is not part of this and stays as it was, a choice between saved layouts.
+- **Passenger mode is turned on only while parked**, or in AARE on the phone; off at any time (`passengerSwitchable`). Turned on from the
+  car on the move, one tap opened typing, video and the long lists to the driver.
+- **"While driving" is what it is everywhere** (`CarUiState.drivingRestricted`): the car's status or the speed, and never in Passenger mode.
+- **Car data shows up to four large values while driving** (`CarDataGlance`): the first of speed, fuel, battery, outside, tyres, revs,
+  coolant and odometer that the car or the adapter sends. The full list comes back when parked.
+- Choices wrap onto a second line at the full touch size. They used to scroll sideways, which hid the last ones.
