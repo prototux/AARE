@@ -14,6 +14,8 @@ object CarThemes {
     val available: List<CarThemeSpec>
         get() = all.filter { !it.phoneColors || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
 
+    fun builtIn(id: String?): CarThemeSpec? = all.firstOrNull { it.id == id }
+
     /** Whether this version has the theme [id]: a settings file may come from a later one. */
     fun knows(id: String): Boolean = all.any { it.id == id }
 
