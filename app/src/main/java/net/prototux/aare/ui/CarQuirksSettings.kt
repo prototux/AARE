@@ -54,7 +54,7 @@ internal fun VehicleOverridesCard() {
         problem = net.prototux.aare.car.VehicleOverrides.problem(ctx)
     }
     Section(stringResource(R.string.vehicles_section_title)) {
-        Text(stringResource(R.string.vehicles_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.vehicles_hint))
         Spacer(Modifier.height(8.dp))
         Toggle(stringResource(R.string.vehicles_builtin_fixes_title), stringResource(R.string.vehicles_builtin_fixes_subtitle), carFixes) {
             carFixes = it; settings.link.builtInCarFixes = it
@@ -88,7 +88,7 @@ internal fun VehicleOverridesCard() {
 private fun QuirkRow(title: String, subtitle: String, value: QuirkChoice, onLabel: String, offLabel: String, onSelect: (QuirkChoice) -> Unit) {
     Column(Modifier.fillMaxWidth().spotlight(title).padding(vertical = 10.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(subtitle)
         Spacer(Modifier.height(6.dp))
         val options = listOf(QuirkChoice.AUTOMATIC to stringResource(R.string.quirks_automatic), QuirkChoice.ON to onLabel, QuirkChoice.OFF to offLabel)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -114,7 +114,7 @@ internal fun CarQuirksCard(settings: Settings) {
     Section(stringResource(R.string.quirks_section_title)) {
         Text(stringResource(R.string.quirks_subtitle), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.quirks_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.quirks_hint))
         Spacer(Modifier.height(8.dp))
         if (car == null) {
             Text(stringResource(R.string.quirks_no_car), style = MaterialTheme.typography.bodyMedium)
@@ -188,7 +188,7 @@ private fun CarQuirkRows(car: String, known: KnownHeadUnits) {
 private fun AskProjectionRow(value: Int?, onSelect: (Int?) -> Unit) {
     Column(Modifier.fillMaxWidth().spotlight(stringResource(R.string.quirks_ask_projection_title)).padding(vertical = 10.dp)) {
         Text(stringResource(R.string.quirks_ask_projection_title), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.quirks_ask_projection_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.quirks_ask_projection_subtitle))
         Spacer(Modifier.height(6.dp))
         val options = listOf<Pair<Int?, String>>(null to stringResource(R.string.quirks_automatic), 0 to stringResource(R.string.quirks_off)) +
             QuirkSettings.ASK_PROJECTION_CHOICES.map { it to stringResource(R.string.quirks_seconds, it) }

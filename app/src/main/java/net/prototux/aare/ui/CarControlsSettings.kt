@@ -83,7 +83,7 @@ internal fun BleKnobCard(settings: Settings) {
         if (bonded) pairFailed = false
     }
     Section(stringResource(R.string.ble_knob_title)) {
-        Text(stringResource(R.string.ble_knob_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.ble_knob_hint))
         address?.let { a ->
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.ble_knob_picked, name ?: a, a), style = MaterialTheme.typography.bodyLarge)

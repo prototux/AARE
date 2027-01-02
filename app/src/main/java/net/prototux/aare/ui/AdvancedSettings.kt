@@ -112,17 +112,17 @@ internal fun HeadUnitServerSettings(settings: Settings) {
             // audio consent, and goes away by itself when it has nothing left.
             ProjectionService.startIdleIfEnabled(ctx)
         }
-        if (huServer) Toggle(stringResource(R.string.huserver_toggle_network_title), stringResource(R.string.huserver_toggle_network_subtitle), lan) {
+        if (huServer) Toggle(stringResource(R.string.huserver_toggle_network_title), stringResource(R.string.huserver_toggle_network_subtitle), lan, warns = true) {
             lan = it; settings.server.headUnitServerLan = it
             ProjectionService.startIdleIfEnabled(ctx)
         }
         if (huServer) Toggle(stringResource(R.string.huserver_toggle_lanonce_title), stringResource(R.string.huserver_toggle_lanonce_subtitle), lanOnce) {
             lanOnce = it; settings.server.headUnitServerLanOnce = it
         }
-        if (huServer) Toggle(stringResource(R.string.huserver_toggle_mirror_title), stringResource(R.string.huserver_toggle_mirror_subtitle), mirror) {
+        if (huServer) Toggle(stringResource(R.string.huserver_toggle_mirror_title), stringResource(R.string.huserver_toggle_mirror_subtitle), mirror, warns = true) {
             mirror = it; settings.server.headUnitServerMirror = it
         }
-        if (huServer) Toggle(stringResource(R.string.huserver_toggle_localhost_title), stringResource(R.string.huserver_toggle_localhost_subtitle), localhost) {
+        if (huServer) Toggle(stringResource(R.string.huserver_toggle_localhost_title), stringResource(R.string.huserver_toggle_localhost_subtitle), localhost, warns = true) {
             localhost = it; settings.server.headUnitServerLocalhost = it
             ProjectionService.startIdleIfEnabled(ctx)
         }
@@ -200,7 +200,7 @@ internal fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
         if (uri != null) pendingImport = uri
     }
     Section(stringResource(R.string.setup_section_backup)) {
-        Text(stringResource(R.string.setup_backup_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.setup_backup_hint))
         Spacer(Modifier.height(8.dp))
         Row {
             TextButton(onClick = { export.launch("aare-settings.json") }) { Text(stringResource(R.string.setup_backup_export)) }
