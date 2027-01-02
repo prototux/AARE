@@ -1,5 +1,6 @@
 package net.prototux.aare.aap
 
+import net.prototux.aare.link.UntrustedCar
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -15,6 +16,9 @@ interface PinStore {
     /** The trusted SHA-256 fingerprints (lowercase hex) of leaf certificates for [peerKey]; empty if none. */
     fun get(peerKey: String): Set<String>
 
+    /** Whether the head unit at [peerKey] is trusted with the certificate [sha256]. A store may know it by another key too. */
+    fun trusts(peerKey: String, sha256: String): Boolean = sha256 in get(peerKey)
+
     /** Trusts [sha256] for [peerKey], next to the ones already trusted. */
     fun add(peerKey: String, sha256: String)
 }
@@ -23,19 +27,16 @@ interface PinStore {
 class MemoryPinStore : PinStore {
     private val pins = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
     override fun get(peerKey: String): Set<String> = pins[peerKey].orEmpty()
-    override fun add(peerKey: String, sha256: String) { pins.merge(peerKey, setOf(sha256)) { a, b -> a + b } }
+    override fun add(peerKey: String, sha256: String) = synchronized(pins) { pins[peerKey] = get(peerKey) + sha256 }
 }
 
 fun fingerprint(certificate: X509Certificate): String =
     MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") { "%02x".format(it) }
 
-/** Why the phone refused a head unit's certificate: [fingerprint] is not trusted for [peerKey]. */
-class PinRefusal(
-    val peerKey: String,
-    val fingerprint: String,
-    /** The key already had trusted certificates, and this is not one of them. */
-    val changed: Boolean,
-)
+/** Who signed [certificate], for the log. Not the name on a self-signed one: that is the head unit's own, and can say anything. */
+internal fun issuer(certificate: X509Certificate): String =
+    if (certificate.issuerX500Principal == certificate.subjectX500Principal) "itself"
+    else certificate.issuerX500Principal.name.take(120) // as long as the head unit likes
 
 /**
  * Accepts the head unit certificate if its fingerprint is trusted for [peerKey]. With
@@ -50,7 +51,7 @@ internal class PinningTrustManager(
     private val trustOnFirstUse: Boolean,
 ) : X509TrustManager {
     /** Set when the head unit's certificate was refused. */
-    @Volatile var refusal: PinRefusal? = null
+    @Volatile var refusal: UntrustedCar? = null
     /** Set when this side refused the head unit, whatever the reason. */
     @Volatile var refused = false
     /** Set when the head unit presented no certificate at all: there is nothing to trust. */
@@ -67,10 +68,10 @@ internal class PinningTrustManager(
             synchronized(pins) {
                 val trusted = pins.get(peerKey)
                 when {
-                    actual in trusted -> Unit
+                    pins.trusts(peerKey, actual) -> Unit
                     trustOnFirstUse && trusted.isEmpty() -> pending = actual
                     else -> {
-                        refusal = PinRefusal(peerKey, actual, changed = trusted.isNotEmpty())
+                        refusal = UntrustedCar(peerKey, actual, changed = trusted.isNotEmpty(), issuer = issuer(leaf))
                         throw CertificateException("head unit certificate for ${ProtocolTrace.peer(peerKey)} not trusted (SHA-256 $actual)")
                     }
                 }

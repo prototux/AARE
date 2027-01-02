@@ -1,11 +1,11 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.inputsource.message.PointerActionOuterClass.PointerAction
-import aap_protobuf.service.inputsource.message.TouchEventOuterClass.TouchEvent
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.link.CarTouch
+import net.prototux.aare.link.TouchAction
 import kotlin.math.abs
 
 /**
@@ -20,6 +20,10 @@ import kotlin.math.abs
  *  - a panel strictly larger than the visible area on both axes AND sharing its aspect ratio: the
  *    head unit really reports visible-area pixels, not panel pixels (e.g. Ford SYNC 4, #74), so map
  *    1:1 + margin — scaling by the declared panel would land every tap short of the far edge;
+ *  - a head unit known to report the visible area's pixels (`onVisibleArea`: a rule or the car's
+ *    *Use touches as sent*): 1:1 + margin, whatever panel it declares. The car knows which picture
+ *    it shows and where, so this is probably how all of them count; but nothing a car declares
+ *    proves it, and scaling is what works today in the others, so it's never guessed;
  *  - otherwise the declared panel, scaled into the visible area — correct whether the panel is
  *    smaller than the display (upscale) or larger (downscale);
  *  - plus a runtime guard: a coordinate past the declared panel proves the panel is too small, so
@@ -46,6 +50,8 @@ class TouchMapper(
     nativeWidth: Int = layout.visibleWidth,
     nativeHeight: Int = layout.visibleHeight,
     private val calibration: TouchCalibration? = null,
+    /** This head unit reports pixels of the visible area, whatever panel it declares (vehicles.json `touchOnVisibleArea`). */
+    private val onVisibleArea: Boolean = false,
 ) {
     private val visW = layout.visibleWidth.coerceAtLeast(1)
     private val visH = layout.visibleHeight.coerceAtLeast(1)
@@ -59,8 +65,18 @@ class TouchMapper(
         aspectClose(touchWidth, touchHeight, natW, natH)
 
     // The source extent each axis's coordinates are expressed in; may latch to the visible area.
-    private var srcX = if (visiblePixels) natW else if (touchWidth > 0) touchWidth else visW
-    private var srcY = if (visiblePixels) natH else if (touchHeight > 0) touchHeight else visH
+    private var srcX = when {
+        onVisibleArea -> visW
+        visiblePixels -> natW
+        touchWidth > 0 -> touchWidth
+        else -> visW
+    }
+    private var srcY = when {
+        onVisibleArea -> visH
+        visiblePixels -> natH
+        touchHeight > 0 -> touchHeight
+        else -> visH
+    }
 
     private var downTime = 0L
     private val gesture = TouchGesture()
@@ -83,42 +99,51 @@ class TouchMapper(
 
     internal fun mapY(y: Int): Float = clampY(y * (visH.toFloat() / srcY) + layout.marginTop)
 
+    /**
+     * For the connection log: where the raw touch [x], [y] lands, and where it would as sent. A tap in
+     * a far corner tells which of the two this head unit means.
+     */
+    internal fun explain(x: Int, y: Int): String {
+        val how = if (calibration != null) "calibrated" else if (onVisibleArea) "used as sent" else
+            "counted in ${srcX}x$srcY, lands at ${mapX(x).toInt()},${mapY(y).toInt()}"
+        return "$x,$y (declared ${declX}x$declY, visible ${visW}x$visH; $how; as sent ${x + layout.marginLeft},${y + layout.marginTop})"
+    }
+
     private fun clampX(x: Float) = x.coerceIn(layout.marginLeft.toFloat(), (layout.marginLeft + visW).toFloat())
     private fun clampY(y: Float) = y.coerceIn(layout.marginTop.toFloat(), (layout.marginTop + visH).toFloat())
 
-    fun map(e: TouchEvent): MotionEvent? {
-        val n = e.pointerDataCount
+    fun map(e: CarTouch): MotionEvent? {
+        val n = e.points.size
         if (n == 0) return null
         val action = gesture.action(e)
         // A calibrated head unit's raw values can be in any unit: taken as they are.
         val positions = List(n) { i ->
-            val p = e.getPointerData(i)
-            if (calibration != null) p.x to p.y else gesture.position(p.pointerId, p.x, p.y, maxX, maxY)
+            val p = e.points[i]
+            if (calibration != null) p.x to p.y else gesture.position(p.id, p.x, p.y, maxX, maxY)
         }
         gesture.done(e, action, positions)
         if (calibration == null) for ((x, y) in positions) if (believable(x, y)) observe(x, y)
         val now = SystemClock.uptimeMillis()
         val index = e.actionIndex.coerceIn(0, n - 1)
         val motion = when (action) {
-            PointerAction.ACTION_DOWN -> { downTime = now; MotionEvent.ACTION_DOWN }
-            PointerAction.ACTION_UP -> MotionEvent.ACTION_UP
-            PointerAction.ACTION_MOVED -> MotionEvent.ACTION_MOVE
-            PointerAction.ACTION_POINTER_DOWN -> MotionEvent.ACTION_POINTER_DOWN or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            PointerAction.ACTION_POINTER_UP -> MotionEvent.ACTION_POINTER_UP or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            else -> return null
+            TouchAction.DOWN -> { downTime = now; MotionEvent.ACTION_DOWN }
+            TouchAction.UP -> MotionEvent.ACTION_UP
+            TouchAction.MOVE -> MotionEvent.ACTION_MOVE
+            TouchAction.POINTER_DOWN -> MotionEvent.ACTION_POINTER_DOWN or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            TouchAction.POINTER_UP -> MotionEvent.ACTION_POINTER_UP or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         }
         if (downTime == 0L) downTime = now
         val props = Array(n) { i ->
             MotionEvent.PointerProperties().apply {
-                id = e.getPointerData(i).pointerId
+                id = e.points[i].id
                 toolType = MotionEvent.TOOL_TYPE_FINGER
             }
         }
         val coords = Array(n) { i ->
-            val p = e.getPointerData(i)
+            val p = e.points[i]
             MotionEvent.PointerCoords().apply {
                 if (calibration != null) {
-                    // Raw values are uint32 on the wire.
+                    // The raw values are unsigned.
                     val rx = (p.x.toLong() and 0xffffffffL).toDouble()
                     val ry = (p.y.toLong() and 0xffffffffL).toDouble()
                     x = clampX((calibration.x(rx, ry) * layout.width).toFloat())

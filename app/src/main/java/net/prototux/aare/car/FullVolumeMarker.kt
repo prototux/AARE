@@ -1,7 +1,7 @@
 package net.prototux.aare.car
 
 /**
- * Which car session's captures set Settings.carAudioFullVolumeLeft. The marker itself is a saved
+ * Which car session's captures set Settings.sound.carAudioFullVolumeLeft. The marker itself is a saved
  * setting (it has to survive a kill); this says, while the process lives, whether a session that
  * ends may clear it.
  */

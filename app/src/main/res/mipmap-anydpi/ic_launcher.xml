@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Before Android 8, which has no adaptive icons: the same logo on a rounded square. -->
+    <path android:fillColor="@color/logo_back_end" android:pathData="M12,2h24a10,10 0 0 1 10,10v24a10,10 0 0 1 -10,10h-24a10,10 0 0 1 -10,-10v-24a10,10 0 0 1 10,-10z" />
+    <path android:fillColor="@color/logo_line_start" android:strokeColor="@color/logo_line_start" android:strokeWidth="0.96" android:strokeLineJoin="round"
+        android:pathData="M7.17,36.89L19.38,13.09L20.06,11.8L20.2,11.59L20.47,11.24L20.77,10.93L21.23,10.54L21.73,10.21L22.18,9.99L22.74,9.79L23.33,9.67L23.91,9.62L24.51,9.64L25.09,9.75L25.66,9.92L25.97,10.06L26.27,10.21L26.77,10.54L27.23,10.93L27.53,11.24L27.8,11.59L27.94,11.8L28.62,13.09L40.83,36.89L35.29,36.89L26.43,12.7L26.26,12.37L26.07,12.11L25.81,11.83L25.51,11.59L25.13,11.37L24.82,11.24L24.39,11.14L24.11,11.11L23.89,11.11L23.61,11.14L23.28,11.21L22.87,11.37L22.58,11.53L22.31,11.72L22.03,11.98L21.74,12.37L21.57,12.7L12.71,36.89z" />
+    <path android:fillColor="@color/logo_dash" android:pathData="M23.3,16.78L24.7,16.78Q25.07,16.78 25.13,17.16L25.17,19.08Q25.22,19.46 24.84,19.46L23.16,19.46Q22.78,19.46 22.83,19.08L22.87,17.16Q22.93,16.78 23.3,16.78zM22.97,22.4L25.03,22.4Q25.51,22.4 25.56,22.88L25.71,26.19Q25.76,26.67 25.28,26.67L22.72,26.67Q22.24,26.67 22.29,26.19L22.44,22.88Q22.49,22.4 22.97,22.4zM22.31,30.15L25.69,30.15Q26.17,30.15 26.22,30.63L26.59,36.89Q26.65,37.37 26.17,37.37L21.83,37.37Q21.35,37.37 21.41,36.89L21.78,30.63Q21.83,30.15 22.31,30.15z" />
+</vector>

@@ -2,7 +2,10 @@ package net.prototux.aare.service
 
 import java.io.IOException
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
+import net.prototux.aare.transport.wireless.WirelessConnector
 import net.prototux.aare.transport.wireless.WirelessException
+import net.prototux.aare.transport.wireless.WirelessReconnect
+import net.prototux.aare.transport.wireless.WirelessRetry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,12 +31,12 @@ class WirelessRetryTest {
     }
 
     @Test fun otherCarsKeepTheUsualBudgetWithoutABluetoothCheck() {
-        assertEquals(ProjectionService.WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = false) { error("not asked for other cars") })
+        assertEquals(WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = false) { error("not asked for other cars") })
     }
 
     @Test fun aChangingWifiScreenGetsLongerOnlyWhileConnectedOverBluetooth() {
-        assertEquals(ProjectionService.WIRELESS_RETRIES_WHILE_CONNECTED, wirelessRetryBudget(changingWifi = true) { true })
-        assertEquals(ProjectionService.WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = true) { false })
+        assertEquals(WIRELESS_RETRIES_WHILE_CONNECTED, wirelessRetryBudget(changingWifi = true) { true })
+        assertEquals(WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = true) { false })
     }
 
     @Test fun aReconnectEndsWithoutBluetoothOnlyForAChangingWifiScreen() {
@@ -41,5 +44,15 @@ class WirelessRetryTest {
         assertFalse(reconnectEndsWithoutBluetooth(changingWifi = true) { true })
         // Adapters may drop Bluetooth once Wi-Fi is up and still reconnect: not even asked.
         assertFalse(reconnectEndsWithoutBluetooth(changingWifi = false) { error("not asked for other cars") })
+    }
+
+    /** Three Bluetooth connects of up to 20 s, the bootstrap's own limit, the TCP tries and the longest wait between two attempts. */
+    @Test fun thePhoneIsKeptAwakeForTheSlowestAttempt() {
+        val o = WirelessConnector.Options()
+        val attempt = o.rfcommAttempts * 20_000L + (1..<o.rfcommAttempts).sumOf { it * 1_000L } +
+            o.joinTimeoutMs + 3 * o.bootstrap.messageTimeoutMs + o.bootstrap.phoneStartRetryLimitMs +
+            o.tcpAttempts * (o.tcpConnectTimeoutMs + 1_000L)
+        val wait = maxOf(WirelessRetry.WAITS_MS.max(), WirelessReconnect.delayBefore(WirelessReconnect.ATTEMPTS)!!)
+        assertTrue("${attempt + wait} ms", attempt + wait < ServiceWakeLocks.CONNECTING_AWAKE_MS)
     }
 }

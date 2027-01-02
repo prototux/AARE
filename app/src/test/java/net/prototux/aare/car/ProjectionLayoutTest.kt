@@ -1,16 +1,14 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.media.shared.message.InsetsOuterClass.Insets
-import aap_protobuf.service.media.shared.message.UiConfigOuterClass.UiConfig
-import aap_protobuf.service.media.sink.message.VideoCodecResolutionTypeOuterClass.VideoCodecResolutionType
-import aap_protobuf.service.media.sink.message.VideoConfigurationOuterClass.VideoConfiguration
+import net.prototux.aare.link.ScreenArea
+import net.prototux.aare.link.Sides
+import net.prototux.aare.link.VideoOffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectionLayoutTest {
-    private fun insets(left: Int = 0, top: Int = 0, right: Int = 0, bottom: Int = 0): Insets =
-        Insets.newBuilder().setLeft(left).setTop(top).setRight(right).setBottom(bottom).build()
+    private fun sides(left: Int = 0, top: Int = 0, right: Int = 0, bottom: Int = 0) = Sides(left, top, right, bottom)
 
     @Test
     fun noMarginsUsesTheWholeFrame() {
@@ -34,7 +32,7 @@ class ProjectionLayoutTest {
     @Test
     fun explicitMarginsReplaceTheEvenSplit() {
         // Head units keep width_margin for older phones: it must not count on top of margins.
-        val l = ProjectionLayout.of(1920, 1080, 400, 0, insets(left = 400), null)
+        val l = ProjectionLayout.of(1920, 1080, 400, 0, sides(left = 400), null)
         assertEquals(400, l.marginLeft)
         assertEquals(0, l.marginRight)
         assertEquals(1520, l.visibleWidth)
@@ -44,7 +42,7 @@ class ProjectionLayoutTest {
 
     @Test
     fun contentInsetsPadInsideTheVisibleArea() {
-        val l = ProjectionLayout.of(1280, 720, 80, 0, null, insets(left = 10, top = 5, right = 20, bottom = 15))
+        val l = ProjectionLayout.of(1280, 720, 80, 0, null, sides(left = 10, top = 5, right = 20, bottom = 15))
         assertEquals(50, l.padLeft)
         assertEquals(5, l.padTop)
         assertEquals(60, l.padRight)
@@ -58,7 +56,7 @@ class ProjectionLayoutTest {
     @Test
     fun hugeUint32ValuesNeverGoNegative() {
         // 0xFFFFFFFF ("unset" for a C head unit) reads as -1; a big margin can eat the frame.
-        val l = ProjectionLayout.of(800, 480, -1, Int.MAX_VALUE, null, insets(left = -1, top = 1_000_000, right = 900, bottom = -5))
+        val l = ProjectionLayout.of(800, 480, -1, Int.MAX_VALUE, null, sides(left = -1, top = 1_000_000, right = 900, bottom = -5))
         listOf(l.marginLeft, l.marginTop, l.marginRight, l.marginBottom, l.insetLeft, l.insetTop, l.insetRight, l.insetBottom)
             .forEach { assertTrue("side $it", it >= 0) }
         assertTrue(l.visibleWidth >= 1 && l.visibleHeight >= 1)
@@ -67,7 +65,7 @@ class ProjectionLayoutTest {
 
     @Test
     fun explicitMarginsAreClampedToo() {
-        val l = ProjectionLayout.of(800, 480, 0, 0, insets(left = 700, right = 700, top = -1, bottom = 0), null)
+        val l = ProjectionLayout.of(800, 480, 0, 0, sides(left = 700, right = 700, top = -1, bottom = 0), null)
         assertEquals(700, l.marginLeft)
         assertEquals(99, l.marginRight)
         assertEquals(1, l.visibleWidth)
@@ -75,21 +73,17 @@ class ProjectionLayoutTest {
     }
 
     @Test
-    fun readsTheVideoConfiguration() {
-        fun config(ui: UiConfig?) = VideoConfiguration.newBuilder()
-            .setCodecResolution(VideoCodecResolutionType.VIDEO_1280x720)
-            .setWidthMargin(100)
-            .apply { ui?.let { setUiConfig(it) } }
-            .build()
-        // No ui_config: the even split.
-        assertEquals(50, ProjectionLayout.of(config(null), 1280, 720).marginLeft)
-        // ui_config without margins: still the even split, with its content insets.
-        ProjectionLayout.of(config(UiConfig.newBuilder().setContentInsets(insets(top = 30)).build()), 1280, 720).let {
+    fun readsTheOffer() {
+        fun of(area: ScreenArea) = ProjectionLayout.of(VideoOffer(1280, 720, fps = 30, widthMargin = 100, area = area))
+        // Nothing said about the edges: the even split.
+        assertEquals(ProjectionLayout.of(1280, 720, 100, 0, null, null), of(ScreenArea()))
+        // No margins per side: still the even split, with the insets.
+        of(ScreenArea(insets = sides(top = 30))).let {
             assertEquals(50, it.marginLeft)
             assertEquals(30, it.insetTop)
         }
-        // Explicit margins win; stable insets stand in for missing content insets.
-        ProjectionLayout.of(config(UiConfig.newBuilder().setMargins(insets(right = 120)).setStableContentInsets(insets(bottom = 12)).build()), 1280, 720).let {
+        // Margins per side win.
+        of(ScreenArea(margins = sides(right = 120), insets = sides(bottom = 12))).let {
             assertEquals(0, it.marginLeft)
             assertEquals(120, it.marginRight)
             assertEquals(12, it.insetBottom)

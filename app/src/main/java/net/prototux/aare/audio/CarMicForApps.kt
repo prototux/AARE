@@ -13,7 +13,7 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.privileged.Privileged
 
 /**
- * The car's microphone for the phone's other apps while connected (Settings.carMicForPhoneApps):
+ * The car's microphone for the phone's other apps while connected (Settings.sound.carMicForPhoneApps):
  * voice typing, voice recorders and voice-message buttons hear the car instead of the phone.
  *
  * The audio side runs as the shell in the Shizuku or root helper ([ShellAudioService],

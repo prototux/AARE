@@ -36,6 +36,7 @@ import androidx.core.graphics.drawable.toBitmap
 import java.io.FileNotFoundException
 import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
+import net.prototux.aare.link.DistanceUnit
 import net.prototux.aare.media.ArtLoader
 import net.prototux.aare.privileged.HiddenApi
 
@@ -61,7 +62,11 @@ class PhoneGuidance(
     val instruction: String,
 ) {
     class Distance(val meters: Int, val display: String, val unit: DistanceUnit)
-    enum class DistanceUnit { METERS, KILOMETERS, MILES, FEET, YARDS }
+
+    /** Whether [arrow] is only an arrow, to be drawn in the screen's own colour. One on a background of its own would be a blank square. */
+    val arrowIsBare: Boolean by lazy {
+        arrow?.let { a -> isBare(IntArray(a.width * a.height).also { a.getPixels(it, 0, a.width, 0, 0, a.width, a.height) }) } ?: true
+    }
 
     companion object {
         private val DISTANCE = Regex("""(?<![\w.,])(\d+(?:[.,]\d+)?)\s?(km|m|mi|ft|yd)\b""", RegexOption.IGNORE_CASE)
@@ -131,6 +136,9 @@ class PhoneGuidance(
             )
         }
 
+        /** An arrow leaves most of its picture empty; a filled square or circle doesn't. */
+        internal fun isBare(pixels: IntArray): Boolean = pixels.count { it ushr 24 > 127 } < pixels.size * 0.6
+
         internal fun distanceIn(text: String): Distance? {
             val m = DISTANCE.find(text) ?: return null
             val value = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
@@ -146,7 +154,7 @@ class PhoneGuidance(
                 DistanceUnit.MILES -> 1609.344
                 DistanceUnit.FEET -> 0.3048
                 DistanceUnit.YARDS -> 0.9144
-                DistanceUnit.METERS -> 1.0
+                DistanceUnit.METERS, DistanceUnit.UNKNOWN -> 1.0
             }
             return Distance(meters.toInt(), m.groupValues[1].replace(',', '.'), unit)
         }

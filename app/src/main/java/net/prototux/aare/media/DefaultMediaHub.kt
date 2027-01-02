@@ -1,8 +1,12 @@
 package net.prototux.aare.media
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.session.MediaController
 import android.media.session.MediaSession
+import android.net.Uri
+import net.prototux.aare.DiagLog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,6 +23,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +77,9 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     override val playback: StateFlow<PlaybackInfo?> = _playback.asStateFlow()
 
+    // Before init: followSources reads it, and its first emission may come before init ends.
+    internal val settings = net.prototux.aare.Settings(this.context)
+
     init {
         discovery.start()
         tracker.start()
@@ -85,7 +93,52 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             if (list.isEmpty()) flowOf(emptyList())
             else combine(list.map { s -> s.state.map { s as PlaybackSource to it } }) { it.toList() }
         }
+        var wasPlaying = emptySet<String>()
+        var talkHeld = emptySet<String>()
+        var resumeAfterTalk: Job? = null
+        var talkSince = 0L
+        var latest = emptyList<Pair<PlaybackSource, SourceState>>()
         combine(ours, others) { a, b -> a + b }.collect { all ->
+            latest = all
+            val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
+            val playing = playingNow.map { it.key to it.packageName }
+            val mediaApps = apps.value.mapTo(HashSet()) { it.packageName }
+            for (pauseKey in othersToPause(playing, wasPlaying, mediaApps)) {
+                val target = playingNow.first { it.key == pauseKey }
+                DiagLog.add("media: ${target.packageName} was still playing under the new app, pausing it")
+                target.pause()
+            }
+            // Opt-in (Settings.sound.pauseWhileAppTalks): turned off, nothing is held and nothing plays again.
+            val talk = if (settings.sound.pauseWhileAppTalks) talkOver(playing, wasPlaying, mediaApps, talkHeld) else TalkStep(emptyList(), emptySet())
+            for (pauseKey in talk.pause) {
+                val target = playingNow.first { it.key == pauseKey }
+                DiagLog.add("media: an app started talking, pausing ${target.packageName} until it stops")
+                target.pause()
+            }
+            if (talkHeld.isEmpty() && talk.held.isNotEmpty()) talkSince = android.os.SystemClock.elapsedRealtime()
+            talkHeld = talk.held
+            if (talkHeld.isEmpty() || playing.any { it.second !in mediaApps }) {
+                resumeAfterTalk?.cancel()
+                resumeAfterTalk = null
+            } else if (resumeAfterTalk == null) {
+                // Not at once: a voice reading aloud can drop its player between sentences.
+                resumeAfterTalk = scope.launch {
+                    delay(TALK_RESUME_MS)
+                    resumeAfterTalk = null
+                    val held = talkHeld
+                    talkHeld = emptySet()
+                    // Turned off meanwhile, or a long "talk" (a video or the like, not a voice): the music stays paused.
+                    if (!settings.sound.pauseWhileAppTalks || android.os.SystemClock.elapsedRealtime() - talkSince > TALK_LONGEST_MS) return@launch
+                    for (pkg in held) {
+                        val mine = latest.map { it.first }.filter { it.packageName == pkg }
+                        if (mine.any { it.state.value.info?.playing == true }) continue
+                        val target = mine.firstOrNull { it.isConnection } ?: mine.firstOrNull() ?: continue
+                        DiagLog.add("media: the app stopped talking, playing ${target.packageName} again")
+                        target.playPause()
+                    }
+                }
+            }
+            wasPlaying = playingNow.mapTo(HashSet()) { it.key }
             val key = pickSource(all.map { (s, st) -> st.candidate(s) }, _current.value?.key)
             val pick = all.firstOrNull { it.first.key == key }
             _current.value = pick?.first
@@ -93,18 +146,19 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             val q = pick?.second?.queue.orEmpty()
             if (q != _queue.value) {
                 _queue.value = q
-                _publicQueue.value = q.map { MediaQueueItem(it.id, it.title, it.subtitle, it.current) }
+                _publicQueue.value = q.map { MediaQueueItem(it.id, it.title, it.subtitle, it.current, it.art, it.artUri, it.artData, it.owner) }
             }
         }
     }
 
     override fun select(app: MediaApp) {
+        press.cancel()
         val c = _connection.value
         if (c != null && c.app.service == app.service) {
             c.connect()
             return
         }
-        // one connection at a time; the old app keeps playing and shows up through the tracker
+        // one connection at a time; the old app shows up through the tracker, and pauses once the new one plays
         c?.release()
         ui = null
         _connection.value = MediaConnection(context, scope, app, art).also { it.connect() }
@@ -121,7 +175,57 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     private fun target(): PlaybackSource? = _current.value ?: _connection.value
 
     override fun playPause() {
-        target()?.playPause()
+        // The press is on its way: a second play now could be taken for a pause.
+        if (!start.onItsWay) target()?.playPause()
+    }
+
+    override var startWith: () -> MediaApp? = { null }
+    private val start = PlayerStart(this.scope, _playback)
+
+    private fun startPlayer() {
+        val app = startWith() ?: _connection.value?.app
+        if (app == null) {
+            DiagLog.add("music: play was pressed, but nothing is loaded and no media app is chosen")
+            return
+        }
+        val mayPlay = { _connection.value?.app?.service == app.service && !inCall() }
+        start.start(app.packageName,
+            // One that turns our browser away still takes a press of play.
+            connect = { select(app); awaitConnection(CONNECT_MS) || _connection.value?.refused == true },
+            mayPlay = mayPlay,
+            play = { _connection.value?.play(wanted = { start.onItsWay && mayPlay() }) })
+    }
+
+    private val press = PlayPress(this.scope, mayAsk = {
+        !inCall() && (tracker.sources.value + listOfNotNull(_connection.value)).none { it.state.value.info?.playWanted == true }
+    })
+
+    /** A call on the phone or in an app: a player can start under it. */
+    private fun inCall() = context.getSystemService(AudioManager::class.java)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
+
+    override fun playPausePressed() {
+        _current.value?.let(::pressed) ?: startPlayer()
+    }
+
+    /** The driver pressed [source]'s play or pause button. */
+    internal fun pressed(source: PlaybackSource) {
+        press.cancel()
+        if (source.playPause()) press.pressed(source.packageName, source.state, source::play)
+    }
+
+    override fun forgetPress() {
+        press.cancel()
+        start.cancel()
+    }
+
+    override suspend fun playSearch(app: MediaApp, query: String): SearchPlay {
+        if (inCall()) return SearchPlay.InCall
+        forgetPress()
+        select(app)
+        if (!awaitConnection(CONNECT_MS)) return SearchPlay.NotConnected
+        val c = _connection.value?.takeIf { it.app.service == app.service } ?: return SearchPlay.NotConnected
+        // It took a while: a call may have started meanwhile.
+        return if (inCall()) SearchPlay.InCall else c.playSearch(query)
     }
 
     override fun next() {
@@ -133,6 +237,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     }
 
     override fun pause() {
+        forgetPress()
         target()?.pause()
     }
 
@@ -140,6 +245,12 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         val entry = _queue.value.firstOrNull { it.id == id } ?: return
         _current.value?.skipTo(entry)
     }
+
+    override fun cachedArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? =
+        art.cached(ArtLoader.artKey(uri, data, owner, maxPx))
+
+    override suspend fun loadArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? =
+        art.art(uri, data, owner, maxPx)
 
     @Composable
     override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) =
@@ -153,11 +264,9 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
             onDispose { source.release() }
         }
         val state by source.state.collectAsState()
-        // Without the queue: the app's own header has no way back from it to the player.
+        // The app's own header has no way back from the queue to the player.
         Box(modifier) { NowPlayingView(this@DefaultMediaHub, source, state.copy(queue = emptyList()), driving) { onBrowse() } }
     }
-
-    internal val settings = net.prototux.aare.Settings(this.context)
 
     /** Bumped when a visualizer setting changes (from the phone too): read it to redraw with the new ones. */
     internal var visualSettings by mutableIntStateOf(0)
@@ -173,7 +282,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     override val fullScreen: Boolean get() = visualFullScreen
     override fun exitFullScreen() { visualFullScreen = false }
     override fun enterFullScreen(driving: Boolean): Boolean {
-        if (!settings.visualizerFullScreen || driving) return false
+        if (!settings.visualizer.visualizerFullScreen || driving) return false
         visualFullScreen = true
         return true
     }
@@ -181,6 +290,10 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     @Composable
     override fun CardVisual(modifier: Modifier, ownCard: Boolean, channel: net.prototux.aare.audio.Mix, bars: String?) =
         MediaCardVisual(this, modifier, ownCard, channel = channel, bars = bars)
+
+    // Reads visualSettings so Compose subscribes to visualizer preference changes.
+    override val cardVisualOn: Boolean
+        get() = visualSettings.let { settings.visualizer.visualizerOnCard }
 
     @Composable
     override fun FullScreen(driving: Boolean, modifier: Modifier) = VisualizerFullScreen(this, driving, modifier)
@@ -196,8 +309,58 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         _playback.value = null
         scope.cancel()
     }
+
+    private companion object {
+        /** For an app that isn't running to start and answer. */
+        const val CONNECT_MS = 10_000L
+    }
 }
 
 /** True once [status] is [MediaConnection.Status.Ready]; false if it fails first or stays connecting for [timeoutMs]. */
 internal suspend fun awaitSettled(status: Flow<MediaConnection.Status>, timeoutMs: Long): Boolean =
     withTimeoutOrNull(timeoutMs) { status.firstOrNull { it !is MediaConnection.Status.Connecting } } is MediaConnection.Status.Ready
+
+/**
+ * One app plays at a time: when an app starts playing, the others still playing are paused
+ * (Android's own audio focus doesn't always do it: some OEMs separate apps' focus and some apps
+ * ignore transient losses). [playing] is every source playing now as (key, package), [wasPlaying]
+ * the keys playing before. Returns the keys to pause. Sessions of the app that just started are
+ * left alone (our connection and its session are the same player).
+ *
+ * Only a media app starting ([mediaApps]: the packages with a media browser, the ones that can be
+ * picked) counts: an app reading aloud or an assistant answering also shows as a playing session,
+ * but it talks over the music for a moment and nothing would start the music again after it.
+ */
+internal fun othersToPause(playing: List<Pair<String, String>>, wasPlaying: Set<String>, mediaApps: Set<String>): List<String> {
+    val started = playing.filter { it.first !in wasPlaying && it.second in mediaApps }.map { it.second }.toSet()
+    if (started.isEmpty()) return emptyList()
+    return playing.filter { it.second !in started }.map { it.first }
+}
+
+/** What [talkOver] decides: the keys to pause now, and the apps to play again once the talking stops. */
+internal data class TalkStep(val pause: List<String>, val held: Set<String>)
+
+/**
+ * An app that isn't a media app ([mediaApps]) starting to play is talking: the Claude app reading
+ * aloud, an assistant answering. Its voice can't always reach the car (the Claude app refuses
+ * capture, so it plays from the phone with the phone's volume back on, music included), so the
+ * media apps playing ([playing], (key, package)) pause and are played again once it stops.
+ * [held]: the apps paused for talking so far. A media app starting meanwhile drops them: the user
+ * chose what plays now.
+ */
+internal fun talkOver(playing: List<Pair<String, String>>, wasPlaying: Set<String>, mediaApps: Set<String>, held: Set<String>): TalkStep {
+    val started = playing.filter { it.first !in wasPlaying }
+    // A media app starting: the user chose what plays now ([othersToPause] handles the rest).
+    if (started.any { it.second in mediaApps }) return TalkStep(emptyList(), emptySet())
+    var keep = held
+    if (started.isEmpty()) return TalkStep(emptyList(), keep)
+    val music = playing.filter { it.second in mediaApps }
+    keep = keep + music.map { it.second }
+    return TalkStep(music.map { it.first }, keep)
+}
+
+/** How long the talking must have stopped before the music plays again. */
+private const val TALK_RESUME_MS = 2_000L
+
+/** Talking longer than this was a video or the like: the music isn't played again after it. */
+private const val TALK_LONGEST_MS = 5 * 60_000L

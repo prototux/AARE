@@ -30,8 +30,9 @@ class PhoneStatusChannel(service: Service, private val onInput: (PhoneStatusInpu
     }
 }
 
-/** The phone's battery, for the car's status bar (control message 23). */
+/** The phone's battery, for the car's status bar (control message 23). Older head units don't know it and refuse it each time (#474, #668). */
 fun AapSession.sendBatteryStatus(levelPercent: Int, critical: Boolean, timeRemainingS: Int? = null) {
+    if (!headUnitAtLeast(1, 4)) return
     val b = BatteryStatusNotification.newBuilder().setBatteryLevel(levelPercent.coerceIn(0, 100)).setCriticalBattery(critical)
     timeRemainingS?.let { b.setTimeRemainingS(it) }
     sendControl(ControlMsg.BATTERY_STATUS_NOTIFICATION, b.build())

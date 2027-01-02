@@ -103,10 +103,13 @@ check, so not every factory head unit does. Reports from real cars are welcome (
   when the longest-lasting Google-issued certificate expires within two weeks, the home screen
   warns and one notification says so (another once it has expired), with a *Download certificate*
   action. These checks run when AARE opens and after each session.
-- **Fallback order:** imported certificates first, then the built-in one, then the generated one;
-  AARE offers them in turn. When a head unit
-  refuses one (a failed handshake, or a non-zero `AUTH_COMPLETE`), the next connection offers
-  the next one, and the connection log says so.
+- **Fallback order:** imported certificates first, then the generated one; AARE offers them in
+  turn. When a head unit refuses one (a failed handshake, or a non-zero `AUTH_COMPLETE`), the next
+  connection offers the next one, and the connection log says so. A Google-issued certificate you
+  download or import is the next one offered.
+- **Over USB, unplug the cable after a refusal:** many head units don't answer again on the same
+  connection, whatever is offered next. AARE's notification and home screen say so until the cable
+  is out or a head unit connects. AARE also keeps trying by itself.
 - **The head unit's certificate:** AARE doesn't require a Google-issued head-unit certificate
   (open-source head units can't have one). Instead it keeps, for each head unit, the SHA-256 of
   the certificates you trust, and refuses any other:
@@ -117,14 +120,16 @@ check, so not every factory head unit does. Reports from real cars are welcome (
     the same *Trust this head unit* button, for when notifications are off. Only trust a head
     unit you are connected to right now, then plug in or connect again. This includes a known head unit with a new
     certificate (a software update): the head unit chooses the USB accessory strings AARE keys
-    it on, so a new certificate always needs your tap.
+    it on, so a new certificate always needs your tap. A certificate you trusted over USB counts
+    for any USB accessory that proves it holds its key, since some head units report other
+    strings at each connection. *Forget* takes it back for all of them.
   - **A known head unit with a different certificate** (wireless or USB) gets the same prompt,
     titled *Head unit certificate changed*: trust it only if you know its software was updated.
     The certificates trusted before stay trusted.
   - **A head unit that sends no certificate** is refused ("head unit sent no certificate"): there
     is nothing to trust, and it is not counted as the head unit refusing AARE's certificate.
 
-  The trusted head units are listed under *Settings > Connection > Trusted head units*; *Forget*
+  The trusted head units are listed under *My cars > Trusted head units*; *Forget*
   one whose software was replaced. What this protects: a USB host (a charging kiosk, a rigged
   cable) or a developer-server client can't become a trusted head unit without your *Trust* tap,
   and a known head unit can't silently change its certificate. It doesn't protect against a
@@ -134,7 +139,7 @@ check, so not every factory head unit does. Reports from real cars are welcome (
   **Head units with public keys:** the open-source head units (openauto, aasdk and the ones built
   on them) and Google's Desktop Head Unit ship a built-in certificate whose private key is
   published with their source or download. Trusting one of those certificates trusts everyone who
-  has that key: anyone can then pose as that head unit to AARE, over the same USB accessory strings
+  has that key: anyone can then pose as that head unit to AARE, over USB
   or the developer server. AARE can't tell those apart and doesn't try to (it keeps no list of
   known public keys). Pinning only stops a *new*, never-trusted certificate; to be protected,
   give your head unit a certificate of its own. AARE's desktop head unit makes one on its first run and
@@ -157,6 +162,7 @@ for example to compare with Google's app.
 | `status -23` / `status -24` | the certificate isn't valid yet / has expired: check the phone's date, or the imported certificate's dates |
 | `head unit rejected the certificate; next connection offers "…"` | AARE will try its next certificate on the next connection |
 | `head unit certificate not trusted yet: tap Trust in the notification or in AARE, then reconnect` | AARE refused a USB or developer head unit it doesn't know yet: tap *Trust* on the *New head unit* notification, or *Trust this head unit* on AARE's home screen, then reconnect |
+| `the head unit's certificate is signed by …` | who issued the certificate of a head unit that isn't trusted yet; `itself` for a self-signed one |
 | `head unit certificate changed: tap Trust in the notification or in AARE only if its software was updated, then reconnect` | a known head unit showed a different certificate than before: tap *Trust* on the *Head unit certificate changed* notification only if you know its software changed |
 | `head unit sent no certificate: AARE only connects to head units that present one` | the head unit offered no certificate during TLS, so AARE has nothing to trust; this is not the head unit refusing AARE's certificate |
 | no TLS line at all | the problem is earlier (USB, Bluetooth, Wi-Fi): see the README's compatibility section |

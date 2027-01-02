@@ -25,7 +25,8 @@ Three kinds of app refuse a non-Google host, each through its own check.
   These apps check the host's package name *and* signing certificate against an allowlist; AARE's
   certificate isn't Google's, so the check fails (`SecurityException: Unrecognized host with uid …`).
   The hook accepts AARE specifically. (The app manifest's `TEMPLATE_RENDERER` permission is the
-  non-root path that covers older library versions.)
+  non-root path that covers older library versions.) Where the class is renamed (Spotify), the hook
+  finds it through `CarAppBinder.getHostValidator()`, which keeps its name.
 - **Google Maps — `ContextImpl.checkCallingPermission(CAPTURE_VIDEO_OUTPUT)` → granted for AARE's
   uid.** Maps uses the private `ICarProjection` protocol and, inside its own process, checks that the
   binding host holds `CAPTURE_VIDEO_OUTPUT` — a `signature` permission an ordinary app can't hold —

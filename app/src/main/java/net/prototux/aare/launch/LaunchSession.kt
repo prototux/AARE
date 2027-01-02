@@ -18,7 +18,8 @@ interface LaunchHelper {
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int
     fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int
     fun keyboardInCar(inCar: Boolean)
-    fun resize(surface: Surface, width: Int, height: Int, dpi: Int)
+    /** Whether the app had left its display, and was opened there again. */
+    fun resize(surface: Surface, width: Int, height: Int, dpi: Int): Boolean
     fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
     fun key(eventTime: Long, action: Int, keyCode: Int)
     fun view(uri: String, pkg: String): Boolean
@@ -81,6 +82,7 @@ internal class LaunchSession(
     /**
      * A surface has its picture: the app is started on it ([start], on the worker: the display's
      * id or a [LaunchCode]; [onStarted] hears on [main] whether it did), or gets it as its new one.
+     * Returns whether it runs on so, rather than being started.
      */
     fun surfaceAvailable(
         event: LaunchEvent.SurfaceAvailable,
@@ -88,10 +90,11 @@ internal class LaunchSession(
         dpi: Int,
         start: (LaunchHelper, Picture) -> Int,
         onStarted: (Boolean) -> Unit,
-    ) {
+    ): Boolean {
         var taken = false
+        var runsOn = false
         for (effect in send(event)) when (effect) {
-            LaunchEffect.Resize -> { resize(picture, dpi); taken = true }
+            LaunchEffect.Resize -> { resize(picture, dpi); taken = true; runsOn = true }
             is LaunchEffect.SpawnWorker -> {
                 handOver(picture) { steps(send(LaunchEvent.WorkerStarted(effect.surface)), picture, start, onStarted) }
                 taken = true
@@ -100,6 +103,7 @@ internal class LaunchSession(
         }
         // A surface no call takes is let go at once, as [handOver] does with one it could not queue.
         if (!taken) releaseSurface(picture.surface)
+        return runsOn
     }
 
     /** The surface changed size: the display follows, if [send] says so. */
@@ -158,7 +162,9 @@ internal class LaunchSession(
     }
 
     private fun resize(picture: Picture, dpi: Int) {
-        handOver(picture) { helper.resize(picture.surface, picture.width, picture.height, dpi) }
+        handOver(picture) {
+            if (helper.resize(picture.surface, picture.width, picture.height, dpi)) log("launched app: $packageName had left the car's screen, opened there again")
+        }
     }
 
     /** Queues [call], which gives the helper [picture]'s surface: the one before it is released then, not earlier. */

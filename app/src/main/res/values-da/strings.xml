@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Telefonskærmen er sat på pause, mens telefonen er låst. Lås telefonen op for at vise den.</string>
     <string name="mirror_driving_no_accessibility">Telefonskærmen er sat på pause under kørsel. For at vise navigations-apps under kørsel skal du aktivere AARE i telefonens tilgængelighedsindstillinger: det fortæller AARE, hvilken app der er åben.</string>
     <string name="mirror_driving_nav_only">Telefonskærmen er sat på pause under kørsel. Den viser kun navigations-apps.</string>
-    <string name="mirror_need_screen_capture">Telefonskærmen kræver Androids tilladelse til skærmoptagelse. Åbn AAREs indstillinger for Bilaudio på telefonen, tryk på Tilladelse til skærmoptagelse, og vælg Hele skærmen.</string>
-    <string name="mirror_capture_failed">Android afviste at dele telefonskærmen. Tryk igen på Tilladelse til skærmoptagelse i AAREs indstillinger for Bilaudio på telefonen, og vælg Hele skærmen.</string>
     <string name="mirror_need_accessibility">For at bruge telefonen fra bilen skal du aktivere AARE i telefonens tilgængelighedsindstillinger.</string>
 
     <!-- common: shared across screens -->
@@ -24,32 +22,19 @@
     <string name="common_loading">Indlæser</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Bilskærm</string>
-    <string name="setup_page_car_screen_subtitle">Farver, barens placering, telefonskærm</string>
+    <string name="setup_page_car_screen_title">Skærm</string>
     <string name="setup_page_apps_title">Apps</string>
-    <string name="setup_page_apps_subtitle">Hvilke apps der vises i bilen</string>
-    <string name="setup_page_connection_title">Forbindelse</string>
-    <string name="setup_page_connection_subtitle">Trådløst, videokvalitet, dine biler</string>
     <string name="setup_page_advanced_title">Avanceret</string>
-    <string name="setup_page_advanced_subtitle">Head unit-server, certifikater, log</string>
-    <string name="setup_tagline">Open source-bilprojektion</string>
     <string name="setup_status_certificate">certifikat: %1$s</string>
-    <string name="setup_status_disconnected_hint">Slut telefonen til bilens Android Auto USB-port, eller opret trådløs forbindelse til en tilkoblet bil.</string>
     <string name="setup_status_last_error">Sidste fejl: %1$s</string>
     <string name="setup_trust_new_cert">Stol på denne head units nye certifikat</string>
     <string name="setup_trust_head_unit">Stol på denne head unit</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Forhåndsvis bilskærm</string>
     <string name="setup_disconnect">Afbryd</string>
-    <string name="setup_finish_title">Afslut opsætning</string>
-    <string name="setup_check_permissions_title">Tilladelser</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, placering, Bluetooth, Wi-Fi i nærheden, notifikationer, opkald, kontakter og kalender</string>
     <string name="setup_check_notification_access_title">Adgang til notifikationer</string>
-    <string name="setup_check_notification_access_subtitle">Beskeder, ruteanvisninger fra Google Maps og Waze, afspilles nu</string>
-    <string name="setup_check_audio_subtitle">Lad telefonens lyd nå bilen</string>
     <string name="setup_action_set_up">Konfigurer</string>
     <string name="setup_old_android_title">Kører på en ældre Android</string>
-    <string name="setup_old_android_message">AARE kører også på Android 7, men Android 8 er den bedre understøttede basislinje. På Android 7 kan forbindelsesnotifikationer ikke placeres i deres egen kanal, så de kan ikke slås fra separat fra AAREs andre notifikationer i systemindstillingerne. Alt andet fungerer på samme måde, eller falder automatisk tilbage til en ældre metode.</string>
+    <string name="setup_old_android_message">AARE kører også på Android 6 og 7, men Android 8 er den bedre understøttede basislinje. På Android 6 og 7 kan forbindelsesnotifikationer ikke placeres i deres egen kanal, så de kan ikke slås fra separat fra AAREs andre notifikationer i systemindstillingerne. Alt andet fungerer på samme måde, eller falder automatisk tilbage til en ældre metode.</string>
     <string name="setup_old_android_dont_show_again">Vis ikke igen</string>
     <string name="setup_section_connecting">Forbinder</string>
     <string name="setup_toggle_wireless_title">Trådløst</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Indbygget</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Indbyggede head units og eftermonterede trådløse adaptere (sat i bilens USB) forventer, at telefonen svarer i forskellig rækkefølge. Automatisk bruger standardrækkefølgen eller adapterrækkefølgen for en bil, der sidst oprettede forbindelse med den. Vælg Adapter, hvis din trådløse adapter ikke vil oprette forbindelse; Indbygget går tilbage til standardrækkefølgen for alle biler.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Hurtigere trådløs genforbindelse</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Til biler, der tilbyder det: efter den første trådløse forbindelse genforbindes der over bilens Wi-Fi uden opsætningstrinnet via Bluetooth. Gemmer bilens Wi-Fi-adgangskode på denne telefon. Stol på bilen én gang fra notifikationen. En bil, hvor det bliver ved med at mislykkes, går tilbage til Bluetooth. Android 11 og nyere.</string>
     <string name="setup_toggle_resume_music_title">Genoptag musik</string>
     <string name="setup_toggle_resume_music_subtitle">Starter den sidst afspillede musik-app, når bilen opretter forbindelse</string>
     <string name="setup_toggle_calls_speaker_title">Opkald via telefonens højttaler</string>
@@ -122,6 +109,7 @@
     <string name="dash_card_map">Kort over området</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Næste kalenderbegivenhed</string>
+    <string name="dash_card_month">Denne måned</string>
     <string name="dash_cards_hint_turns">Det første kort får mest plads, det andet vises altid, og resten skiftes: stryg for at se dem.</string>
     <string name="dash_stack_previous">Forrige kort</string>
     <string name="dash_stack_next">Næste kort</string>
@@ -131,6 +119,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Kort uden plads skiftes</string>
     <string name="dash_take_turns_subtitle">På den sidste plads, ét ad gangen: stryg for at se dem</string>
+    <string name="dash_layout_shared_title">Flere kort på denne plads</string>
+    <string name="dash_layout_shared_hint">Ét ad gangen: stryg for at se de andre</string>
+    <string name="dash_layout_shared_empty">Et kort uden noget at vise giver sin plads til det næste.</string>
+    <string name="dash_layout_shared_choose">Vælg kort</string>
     <string name="dash_no_events">Ingen begivenheder</string>
     <string name="faces_page_title">Ur og egne kort</string>
     <string name="faces_section_own">Egne kort</string>
@@ -161,6 +153,9 @@
     <string name="rail_widget_temperature">Udetemperatur</string>
     <string name="rail_widget_battery">Telefonens batteri</string>
     <string name="rail_widget_weather">Vejr</string>
+    <string name="rail_buttons_title">Hjørneknapper</string>
+    <string name="rail_buttons_hint">I førerens ende af baren (eller proceslinjen), den første i hjørnet. Apps/Hjem bliver altid. Layoutknappen vises, når du har gemt et dashboardlayout.</string>
+    <string name="rail_button_layouts">Dashboardlayout</string>
     <string name="setup_choice_wallpaper">Baggrund</string>
     <string name="setup_wallpaper_none">Ingen</string>
     <string name="setup_wallpaper_photo">Foto</string>
@@ -177,6 +172,42 @@
     <string name="setup_section_driving">Kørsel</string>
     <string name="setup_toggle_passenger_title">Passagertilstand</string>
     <string name="setup_toggle_passenger_subtitle">Ignorerer bilens kørestatus: skrivning, lange lister og telefonskærmen forbliver tilgængelige under kørsel, for en passager. Føreren må ikke bruge skærmen under kørsel.</string>
+    <string name="app_list_style_title">App-liste</string>
+    <string name="app_list_style_grid">Gitter</string>
+    <string name="app_list_style_list">Liste</string>
+    <string name="app_list_style_hint">Liste: én kolonne med den valgte app større i midten. Til biler med drejeknap.</string>
+    <string name="app_list_look_title">Listens udseende</string>
+    <string name="app_list_look_plain">Enkel</string>
+    <string name="app_list_look_dial">Skive</string>
+    <string name="app_list_look_big_icon">Stort ikon</string>
+    <string name="app_list_look_carousel">Karrusel</string>
+    <string name="app_list_look_knob">Drejeknap og liste</string>
+    <string name="app_list_look_cards">Kort</string>
+    <string name="app_list_look_tray">Bakke</string>
+    <string name="app_list_look_floor_dial">Skive på gulvet</string>
+    <string name="app_list_look_ring">Drejende ring</string>
+    <string name="app_list_accent_background">Baggrundsfarve</string>
+    <string name="app_list_accent_selected">Den valgte apps farve</string>
+    <string name="app_list_accent_same">Samme som accentfarven</string>
+    <string name="app_list_look_hint">Billedet er dashboardets baggrund.</string>
+    <string name="app_list_shape_title">Placering</string>
+    <string name="app_list_shape_centre">Centreret</string>
+    <string name="app_list_shape_left">Til venstre</string>
+    <string name="app_list_shape_arc">Rundt om en skive</string>
+    <string name="app_list_shape_split">Til venstre med et stort ikon</string>
+    <string name="app_list_shape_carousel">Side om side</string>
+    <string name="app_list_shape_knob">Navne ved siden af en drejeknap</string>
+    <string name="app_list_shape_cards">Kort</string>
+    <string name="app_list_shape_lens">I en glascirkel</string>
+    <string name="app_list_background_title">Baggrund</string>
+    <string name="app_list_background_theme">Temaets</string>
+    <string name="app_list_background_glow">Skær</string>
+    <string name="app_list_background_wallpaper">Dashboardets baggrund</string>
+    <string name="app_list_highlight_title">Valgt app</string>
+    <string name="app_list_highlight_box">Ramme</string>
+    <string name="app_list_highlight_bar">Farvet bjælke</string>
+    <string name="app_list_highlight_tray">Oplyst bakke</string>
+    <string name="app_list_highlight_none">Kun større</string>
     <string name="setup_section_app_list">I bilens app-liste</string>
     <string name="setup_app_list_hint">Slå de apps fra, du ikke vil have i bilen.</string>
     <string name="setup_app_list_loading">Søger efter apps…</string>
@@ -204,9 +235,13 @@
     <string name="setup_section_connection_log">Forbindelseslog</string>
     <string name="setup_section_car_buttons">Bilens knapper</string>
     <string name="setup_car_buttons_hint">Knapper, som AARE har set fra denne bil. Vælg, hvad hver enkelt gør; en knap, der står på “Standard”, beholder sin normale funktion.</string>
+    <string name="setup_car_buttons_hold_hint">En knap kan gøre noget andet, når den holdes nede. Så virker et kort tryk først, når du slipper.</string>
     <string name="setup_car_buttons_empty">Ingen knapper set endnu. Opret forbindelse til en bil, og tryk på en.</string>
     <string name="setup_car_button_default">Standard</string>
+    <string name="setup_car_button_press">Tryk</string>
+    <string name="setup_car_button_hold">Hold nede</string>
     <string name="setup_car_action_home">Hjem</string>
+    <string name="setup_car_action_home_apps">Hjem / Apps</string>
     <string name="setup_car_action_back">Tilbage</string>
     <string name="setup_car_action_assistant">Stemmeassistent</string>
     <string name="setup_car_action_play_pause">Afspil/pause</string>
@@ -215,6 +250,8 @@
     <string name="setup_car_action_open_navigation">Åbn navigationsapp</string>
     <string name="setup_car_action_open_media">Åbn medieapp</string>
     <string name="setup_car_action_open_phone">Åbn telefonapp</string>
+    <string name="setup_car_action_next_layout">Næste dashboardlayout</string>
+    <string name="setup_car_action_layout_picker">Vælg dashboardets layout</string>
     <string name="setup_car_action_nothing">Intet</string>
     <string name="setup_car_key_up">Op</string>
     <string name="setup_car_key_down">Ned</string>
@@ -259,7 +296,6 @@
     <string name="accent_blue">Blå</string>
     <string name="accent_white">Hvid</string>
     <string name="setup_switch_dark_bar">Mørk bar, selv med dagfarver</string>
-    <string name="setup_switch_passenger">Passagertilstand: ingen kørselsbegrænsninger (føreren må ikke bruge skærmen)</string>
     <string name="setup_switch_message_notifications">Beskednotifikationer</string>
     <string name="setup_switch_audio_next_connection">Telefonaudio i bilen (næste forbindelse)</string>
 
@@ -297,7 +333,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Beskeder</string>
-    <string name="msg_page_subtitle">Bannere og oplæsning</string>
     <string name="msg_check_notification_access_subtitle">Nødvendigt for at se beskeder i bilen</string>
     <string name="msg_toggle_banners_title">Vis beskednotifikationer</string>
     <string name="msg_toggle_banners_subtitle">Et banner på bilskærmen for hver ny besked</string>
@@ -317,25 +352,13 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Bilaudio</string>
-    <string name="audio_page_subtitle">Hvordan telefonens lyd når bilen</string>
     <string name="audio_toggle_enable_title">Telefonaudio i bilen</string>
     <string name="audio_toggle_enable_subtitle">Musik, podcasts, assistenten og, afhængigt af metoden, navigationsstemmen</string>
-    <string name="audio_using_method">Bruger: %1$s</string>
-    <string name="audio_no_method">Ingen metode er konfigureret endnu: vælg en nedenfor.</string>
-    <string name="audio_section_methods">Metoder, bedste først</string>
-    <string name="audio_policy_ready">Klar. Musik og navigationsstemme sendes separat til bilen, telefonen er tavs.</string>
     <string name="audio_method_policy">Systemlydstyring (som Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, musik og navigation separat (som Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku eller root</string>
     <string name="audio_method_root_policy">Root, musik og navigation separat</string>
     <string name="audio_method_playback_capture">Tilladelse til skærmoptagelse</string>
-    <string name="audio_policy_not_ready">Som Android Auto: musik og navigationsstemme separat, telefonhøjttaler fra. Kræver en rootet telefon: installer AARE som systemapp med Magisk-modulet (se README).</string>
-    <string name="audio_shizuku_ready">Klar. Alt, hvad telefonen afspiller, går til bilen, inklusive navigationsstemme; telefonen er tavs.</string>
-    <string name="audio_shizuku_needs_android12">Kræver Android 12 eller nyere.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku kører: tryk for at tillade AARE.</string>
-    <string name="audio_shizuku_install_hint">Ingen root nødvendig. Installer Shizuku, start det (trådløs fejlfinding, én gang pr. genstart), og kom så tilbage hertil.</string>
-    <string name="audio_playback_ready">Klar. Kun medier: ingen navigationsstemme, nogle apps deltager ikke, og telefonen fortsætter også med at afspille.</string>
-    <string name="audio_playback_not_ready">Virker alle steder, med begrænsninger: kun medier, ingen navigationsstemme. Android spørger om at optage skærmen: vælg Hele skærmen (bruges også af telefonskærmen).</string>
     <string name="audio_notice_setup_hint">Åbn AARE på telefonen, og konfigurer Bilaudio for at høre telefonen i bilen</string>
     <string name="audio_section_car_mic">Bilens mikrofon</string>
     <string name="audio_toggle_car_mic_title">Bilens mikrofon til telefonens apps</string>
@@ -350,12 +373,10 @@
     <string name="phone_toggle_enable_subtitle">Telefonens egen skærm, til apps AARE ikke kan hoste (Google Maps, Waze). Sat på pause mens telefonen er låst, og under kørsel med mindre en navigations-app guider. Tilbydes ikke på head unit-serveren, med mindre aktiveret der</string>
     <string name="phone_check_touch_title">Tryk på telefonskærmen</string>
     <string name="phone_check_touch_subtitle">Aktivér AARE under Tilgængelighed. Sideloadede apps kan først have brug for "Tillad begrænsede indstillinger" i AAREs appinfo</string>
-    <string name="phone_hint_touch_capture">Billedet bruger tilladelsen til skærmoptagelse (siden Bilaudio, vælg Hele skærmen).</string>
     <string name="phone_app_row_subtitle">Telefonens egen skærm, til apps AARE ikke kan hoste</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Stemmeassistent</string>
-    <string name="assistant_page_subtitle">Hvad stemmeknappen åbner</string>
     <string name="assistant_same_as_phone">Samme som telefonen</string>
     <string name="assistant_no_default">Ingen standardassistent indstillet på telefonen</string>
     <string name="assistant_has_car_app_subtitle">På bilskærmen, med bilens mikrofon</string>
@@ -557,8 +578,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Bildata</string>
     <string name="setup_page_car_data_subtitle">Hastighed, gear og sensorer fra bilen i realtid</string>
-    <string name="setup_page_about_title">Om</string>
-    <string name="setup_page_about_subtitle">Hvad AARE er, projektlinks, og hvem der har hjulpet med at bygge det</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Opret forbindelse til en bil for at se dens data.</string>
@@ -623,7 +642,6 @@
     <string name="about_link_issues">Problemer</string>
     <string name="about_link_discussions">Diskussioner</string>
     <string name="about_section_thanks_title">Tak</string>
-    <string name="about_thanks_security_review">Sikkerhedsgennemgang</string>
     <string name="about_thanks_code_and_docs">Kode og dokumentation</string>
     <string name="about_thanks_head_unit_reports">Rapporter om head units</string>
     <string name="about_thanks_reports">Rapporter og idéer</string>
@@ -660,9 +678,7 @@
     <string name="vehicles_builtin_fixes_title">Indbyggede bilrettelser</string>
     <string name="vehicles_builtin_fixes_subtitle">Rettelser, som AARE leverer til bestemte head units: ingen trådløs forbindelse, hvor den fejler, videostørrelse, navigationsstemme, elbiler, skærmens pixelform, navnet på Afslut, Wi-Fi, der skifter navn hver gang. Fra: hver bil virker som før. En regel i vehicles.json kan slå dem til for én bil (builtInFixes).</string>
     <string name="quirks_section_title">Bilens finurligheder</string>
-    <string name="quirks_subtitle">Dette, er listen over finurligheder.</string>
     <string name="quirks_hint">Tilsidesæt vehicles.json\'s finurligheder for én bil: den head unit, der blev forbundet senest. Automatisk bevarer det, de indbyggede bilrettelser og din vehicles.json siger om den. Andre biler påvirkes ikke.</string>
-    <string name="quirks_for_car">For %1$s</string>
     <string name="quirks_no_car">Opret forbindelse til en bil én gang: dens finurligheder kan derefter ændres her.</string>
     <string name="quirks_automatic">Automatisk</string>
     <string name="quirks_on">Til</string>
@@ -695,7 +711,6 @@
     <string name="ble_knob_connected">Forbundet</string>
     <string name="ble_knob_not_connected">Ikke forbundet: AARE forbinder til den under projicering</string>
     <string name="ble_knob_forget">Glem drejeknap</string>
-    <string name="ble_knob_buttons_hint">Når du har trykket på dem én gang, vises dens knapper under Avanceret → Bilens knapper, hvor hver kan få en handling.</string>
     <string name="ble_knob_none_found">Ingen drejeknap fundet. Er den tændt og i nærheden?</string>
     <string name="ble_knob_scan_failed">Kunne ikke søge efter drejeknapper: tjek Bluetooth-tilladelsen, og at Bluetooth (og på Android 11 og ældre placering) er slået til.</string>
     <string name="ble_knob_pairing">Parrer…</string>
@@ -753,8 +768,6 @@
     <string name="setup_nothing_to_open">Denne telefon har ingen app, der kan åbne dette</string>
     <string name="setup_wallpaper_failed">Kunne ikke bruge dette billede som baggrund</string>
     <string name="msg_autoreply_default">Jeg kører lige nu, jeg svarer senere.</string>
-    <string name="audio_root_ready">Klar, via root. Alt, hvad telefonen afspiller, sendes til bilen, inklusive navigationsstemmen; telefonen forbliver tavs.</string>
-    <string name="audio_shizuku_or_root_hint">På en rootet telefon (KernelSU, Magisk, APatch…) skal du trykke for at tillade root. Ellers skal du installere Shizuku og starte det (trådløs fejlfinding, én gang pr. genstart).</string>
     <string name="dash_menu_exit_to_car">Afslut til bilen</string>
     <string name="media_action_retry">Forsøg igen</string>
     <string name="media_error_fix">Ret</string>
@@ -798,7 +811,6 @@
     <!-- home: smarthjem-handlinger og -felter (telefonside, bilkort og app) -->
     <string name="home_app_label">Hjem</string>
     <string name="home_page_title">Hjemmehandlinger</string>
-    <string name="home_page_subtitle">Smarthjem-knapper og -værdier i bilen, via MQTT eller HTTP</string>
     <string name="home_toggle_title">Vis hjemmehandlinger i bilen</string>
     <string name="home_toggle_subtitle">En Hjem-app og et dashboardkort. AARE forbinder kun til dine servere, mens bilskærmen er tændt.</string>
     <string name="home_intro">Handlinger er knapper, der udgiver en MQTT-besked eller sender en HTTP-forespørgsel (åbne garagen, tænde lyset). Felter viser en værdi fra et MQTT-emne eller et HTTP-svar. Home Assistant virker via sit REST-API, et webhook eller MQTT.</string>
@@ -901,7 +913,6 @@
     <string name="home_preset_http_webhook_subtitle">Sender et POST til en adresse</string>
     <string name="home_preset_http_json">HTTP JSON-værdi</string>
     <string name="home_preset_http_json_subtitle">Et felt med én værdi fra et JSON-svar, hentet jævnligt</string>
-    <string name="home_car_empty">Sæt hjemmehandlinger op på telefonen: AARE &gt; Hjemmehandlinger.</string>
     <string name="home_confirm_question">%1$s nu?</string>
     <string name="home_confirm_run">Kør</string>
     <string name="home_action_done">Udført</string>
@@ -916,8 +927,6 @@
     <string name="home_error_http_lan_off">almindelig http:// er slået fra: slå \"Tillad almindelig http på mit hjemmenetværk\" til for HTTP-serveren</string>
     <string name="home_error_tls">serverens certifikat er ikke betroet</string>
     <string name="home_error_generic">noget gik galt</string>
-    <string name="shizuku_setup_title">Giv AARE tilladelser med Shizuku</string>
-    <string name="shizuku_setup_subtitle">Et tryk giver det, der stadig mangler, uden hver tilladelses egen dialog: mikrofon, placering, kontakter, opkaldshistorik, kalender, telefonopkald, enheder i nærheden (Bluetooth, Wi-Fi), lokalt netværk, notifikationer og adgang til notifikationer</string>
     <string name="shizuku_setup_working">Giver tilladelser…</string>
     <string name="shizuku_setup_result_title">Givet med Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Alt var allerede givet.</string>

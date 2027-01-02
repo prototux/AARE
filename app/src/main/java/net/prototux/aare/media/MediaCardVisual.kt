@@ -22,13 +22,13 @@ internal fun MediaCardVisual(
 ) {
     val settings = hub.settings
     @Suppress("UNUSED_EXPRESSION") hub.visualSettings // recompose when they change
-    if (!ownCard && !settings.visualizerOnCard) return
+    if (!ownCard && !settings.visualizer.visualizerOnCard) return
     val visual = NowPlayingVisuals.style(settings)
     val playback by hub.playback.collectAsState()
     BoxWithConstraints(modifier) {
         val frames = rememberSpectrumFrames(
             bandsFor(maxWidth), stereo = false, running = playback?.playing == true && !hub.visualFullScreen,
-            delayMs = { settings.visualizerDelayMs }, verboseLog = false, fallDbPerSec = fallDbPerSec(settings), single = channel,
+            delayMs = { settings.visualizer.visualizerDelayMs }, verboseLog = false, fallDbPerSec = fallDbPerSec(settings), single = channel,
         )
         // The right channel mirrored, low on the right, as in the stereo visual: a left and a right card side by side read as one.
         val mirror = if (channel == net.prototux.aare.audio.Mix.RIGHT) Modifier.graphicsLayer(scaleX = -1f) else Modifier

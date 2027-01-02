@@ -39,12 +39,21 @@ class PhoneMute(context: Context) {
             override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = update(configs)
         }
     }
+    /** Whether the phone's media volume is meant to be muted now (main thread). */
+    val on: Boolean get() = wanted
+
     private val muteAgain = Runnable { if (wanted && heldOpen) { heldOpen = false; mute() } }
 
-    /** Mutes ([on]) or restores the phone's media volume. Idempotent. Main thread. */
-    fun set(on: Boolean) {
+    /**
+     * Mutes ([on]) or restores the phone's media volume. Idempotent. Main thread. Restoring, the
+     * volume rises back over [RAMP_MS], starting [restoreAfterMs] later, e.g. once a pause's
+     * fade-out is over, which would otherwise play from the phone as the car goes. A session
+     * muting meanwhile keeps it muted.
+     */
+    fun set(on: Boolean, restoreAfterMs: Long = 0L) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        if (on == wanted) { if (!on) restore(am, prefs, RESTORED); return }
+        if (on) cancelPendingRestore()
+        if (on == wanted) { if (!on && pending == null) unmute(RESTORED); return }
         wanted = on
         if (on) {
             runCatching { am.registerAudioPlaybackCallback(playback, main) }
@@ -53,8 +62,22 @@ class PhoneMute(context: Context) {
             runCatching { am.unregisterAudioPlaybackCallback(playback) }
             main.removeCallbacks(muteAgain)
             heldOpen = false
-            restore(am, prefs, RESTORED)
+            if (mutedByAnother) return
+            mutedBy = null
+            // The session's end: the volume comes back over RAMP_MS rather than all at once.
+            cancelPendingRestore()
+            rampBack(am, prefs, restoreAfterMs)
         }
+    }
+
+    /** A newer session keeps the phone muted by now (a session can end after the next one began): the volume is its to put back. */
+    private val mutedByAnother: Boolean get() = mutedBy.let { it != null && it !== this }
+
+    /** Puts the volume back, unless it is another session's ([mutedByAnother]); true if it did. */
+    private fun unmute(why: String?): Boolean {
+        if (mutedByAnother) return false
+        mutedBy = null
+        return restore(am, prefs, why)
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -64,7 +87,7 @@ class PhoneMute(context: Context) {
             main.removeCallbacks(muteAgain)
             if (!heldOpen) {
                 heldOpen = true
-                if (restore(am, prefs, null)) DiagLog.add("car audio: an app that can't be captured is playing, phone volume back on")
+                if (unmute(null)) DiagLog.add("car audio: an app that can't be captured is playing, phone volume back on")
             }
         } else if (heldOpen) {
             // Not at once: a voice reading aloud can drop its player between sentences.
@@ -76,6 +99,7 @@ class PhoneMute(context: Context) {
     }
 
     private fun mute() {
+        mutedBy = this
         if (prefs.contains(KEY_VOLUME)) return
         val v = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrNull() ?: return
         // Already silent: nothing to undo later.
@@ -88,9 +112,89 @@ class PhoneMute(context: Context) {
     }
 
     companion object {
+        /** The session that muted the phone last, null once the volume is back (main thread). */
+        private var mutedBy: PhoneMute? = null
+
+        /**
+         * The volume coming back after a session ([set] with restoreAfterMs, then [rampBack]).
+         * Process-wide: the next session's PhoneMute cancels it ([cancelPendingRestore]).
+         * [level]: the volume it set last (0 while it waits for the pause's fade-out).
+         */
+        private class Pending(val am: AudioManager, val prefs: SharedPreferences) {
+            var level = 0
+            lateinit var tick: Runnable
+        }
+        private var pending: Pending? = null
+        private val restoreHandler = Handler(Looper.getMainLooper())
+
+        /** What a session starting does to a restore under way, from the volume [current] and the one it set last. */
+        internal enum class OnCancel {
+            /** Still the 0 it was muted at: stays so, the saved level kept. */
+            KEEP,
+            /** Half way up: back to 0, the saved level kept. */
+            MUTE,
+            /** The user changed it meanwhile: their level is what this session saves and mutes. */
+            FORGET,
+        }
+
+        internal fun onCancel(current: Int?, setLast: Int): OnCancel = when {
+            current == null -> OnCancel.KEEP
+            current != setLast -> OnCancel.FORGET
+            setLast == 0 -> OnCancel.KEEP
+            else -> OnCancel.MUTE
+        }
+
+        private fun cancelPendingRestore() {
+            val p = pending ?: return
+            pending = null
+            restoreHandler.removeCallbacks(p.tick)
+            when (onCancel(runCatching { p.am.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrNull(), p.level)) {
+                OnCancel.KEEP -> Unit
+                OnCancel.MUTE -> runCatching { p.am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0) }
+                OnCancel.FORGET -> p.prefs.edit().remove(KEY_VOLUME).apply()
+            }
+        }
+
+        /**
+         * Puts the saved volume back a step at a time over [RAMP_MS], from [delayMs] on. Stops where
+         * it is if the volume moves under it (the user's buttons win), like [restore].
+         */
+        private fun rampBack(am: AudioManager, prefs: SharedPreferences, delayMs: Long) {
+            if (!prefs.contains(KEY_VOLUME)) return
+            val target = prefs.getInt(KEY_VOLUME, 0)
+            val stepMs = (RAMP_MS / target.coerceAtLeast(1)).coerceAtLeast(1)
+            val p = Pending(am, prefs)
+            p.tick = object : Runnable {
+                override fun run() {
+                    val now = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrNull()
+                    val next = nextRampLevel(now, p.level, target)
+                    if (next != null) runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0) }
+                    if (next == null || next >= target) {
+                        if (pending === p) pending = null
+                        prefs.edit().remove(KEY_VOLUME).apply()
+                        if (next != null) DiagLog.add(RESTORED)
+                        return
+                    }
+                    p.level = next
+                    restoreHandler.postDelayed(this, stepMs)
+                }
+            }
+            pending = p
+            restoreHandler.postDelayed(p.tick, delayMs)
+        }
+
+        /**
+         * The ramp's next volume step towards [target], from the [expected] one it set last; null
+         * to stop: the volume isn't the one it set (the user changed it, or it can't be read).
+         */
+        internal fun nextRampLevel(current: Int?, expected: Int, target: Int): Int? =
+            if (current != expected) null else minOf(target, expected + 1)
+
         private const val KEY_VOLUME = "media_volume_before_car"
         private const val RESTORED = "car audio: phone media volume restored"
         private const val MUTE_AGAIN_MS = 1_500L
+        /** How long the phone's volume takes to come back up when a session ends. */
+        private const val RAMP_MS = 150L
 
         /** Media the car would get as silence: sound screen capture may take, from an app that refuses it. */
         @RequiresApi(Build.VERSION_CODES.Q)
@@ -101,6 +205,7 @@ class PhoneMute(context: Context) {
 
         /** Puts back a media volume left muted by a drive that never ended. Never while a session runs. */
         fun recover(context: Context) {
+            if (pending != null) return
             restore(context.getSystemService(AudioManager::class.java), state(context),
                 "car audio: phone media volume left muted by an earlier drive, restored")
         }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo's colors when the phone is dark. -->
+<resources>
+    <color name="logo_back_start">#1A2036</color>
+    <color name="logo_back_end">#0B0E1A</color>
+    <color name="logo_line_start">#FFFFFF</color>
+    <color name="logo_line_end">#D3DCF2</color>
+    <color name="logo_dash">#3DDBC6</color>
+</resources>

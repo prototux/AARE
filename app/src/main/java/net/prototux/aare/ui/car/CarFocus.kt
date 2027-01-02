@@ -28,6 +28,11 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import android.util.Log
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusTargetModifierNode
@@ -68,12 +73,29 @@ fun Modifier.carFocusHighlight(shape: Shape, card: Boolean = false): Modifier = 
         if (shown) { delay(CARD_RING_DIM_MS); dimmed = true }
     }
     val alpha = if (card) animateFloatAsState(if (dimmed) CARD_RING_DIM_ALPHA else 1f, tween(600), label = "cardRingDim").value else 1f
+    val inner = MaterialTheme.colorScheme.onPrimary
     onFocusChanged { focused = it.isFocused }
         .border(
             width = if (!shown) 0.dp else if (card) CARD_RING_WIDTH else 3.dp,
             color = if (!shown) Color.Transparent else if (card) color.copy(alpha = alpha) else color,
             shape = shape,
         )
+        // A button's ring gets a dim veil and a second ring inside it, in the color that reads on the
+        // first: on a button filled with the ring's own color (the play button), the ring alone can't
+        // be seen. Not on whole cards, which keep their thin ring.
+        .drawWithContent {
+            val button = shown && !card
+            // Under the content (over the element's own background), so labels stay sharp.
+            if (button) drawOutline(shape.createOutline(size, layoutDirection, this), inner.copy(alpha = 0.3f))
+            drawContent()
+            if (!button) return@drawWithContent
+            val w = 4.dp.toPx()
+            val at = 3.dp.toPx() + w / 2 // the middle of the inner ring, past the 3 dp border
+            if (size.minDimension > at * 4) {
+                val outline = shape.createOutline(Size(size.width - at * 2, size.height - at * 2), layoutDirection, this)
+                translate(at, at) { drawOutline(outline, inner, style = Stroke(w)) }
+            }
+        }
 }
 
 /** A whole dashboard card's focus ring: thinner than a button's, the card being much bigger. */
@@ -91,8 +113,8 @@ internal fun focusRingShown(focused: Boolean, keyInput: Boolean, cardGlowing: Bo
     focused && keyInput && !cardGlowing
 
 /**
- * True while a dashboard card glows because focus just entered its area on a knob car (see Card
- * in CarShell): the focus ring waits until the glow fades or the knob moves again, so the driver
+ * True while a dashboard card glows because focus just entered its area on a knob car (see
+ * [Card]): the focus ring waits until the glow fades or the knob moves again, so the driver
  * sees the card, then the item.
  */
 internal val LocalCardGlowing = compositionLocalOf { false }
@@ -133,16 +155,26 @@ fun Modifier.carClickable(
  * move the focus: a control that took them whenever it was focused would trap the focus on it.
  * Keep the touch gesture next to it (e.g. a `pointerInput` drag): this only adds the key path.
  */
-fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onStep: (Int) -> Unit): Modifier = composed {
+fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onAdjustingChange: (Boolean) -> Unit = {}, onStep: (Int) -> Unit): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     var adjusting by remember { mutableStateOf(false) }
     val color = MaterialTheme.colorScheme.primary
     val shown = focusRingShown(focused, CarFocusVisibility.keyInput, LocalCardGlowing.current)
+    // Back stops adjusting (e.g. scrubbing a video seek bar) instead of leaving the screen.
+    androidx.activity.compose.BackHandler(enabled = adjusting) {
+        adjusting = false
+        CarFocusVisibility.adjusting = false
+        onAdjustingChange(false)
+    }
     // While adjusting, the knob's keys are this control's: rotaryWrap lets them through.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (adjusting) CarFocusVisibility.adjusting = false } }
     onFocusChanged {
         focused = it.isFocused
-        if (!it.isFocused && adjusting) { adjusting = false; CarFocusVisibility.adjusting = false }
+        if (!it.isFocused && adjusting) {
+            adjusting = false
+            CarFocusVisibility.adjusting = false
+            onAdjustingChange(false)
+        }
     }
         .border(width = if (!shown) 0.dp else if (adjusting) 6.dp else 3.dp, color = if (shown) color else Color.Transparent, shape = shape)
         .onKeyEvent { event ->
@@ -151,6 +183,7 @@ fun Modifier.carAdjustable(shape: Shape, vertical: Boolean = false, onStep: (Int
             val key = carAdjustKey(event.nativeKeyEvent.keyCode, event.isShiftPressed, vertical, adjusting)
             // Act on the press; the release of a key the press used goes with it.
             if (down) {
+                if (adjusting != key.adjusting) onAdjustingChange(key.adjusting)
                 adjusting = key.adjusting
                 CarFocusVisibility.adjusting = key.adjusting
                 if (key.step != 0) onStep(key.step)
@@ -205,9 +238,10 @@ object CarFocusVisibility {
     var rotary by mutableStateOf(false)
 
     /**
-     * Whether the car has sent a tilt (a D-pad direction) this session. A knob that only turns and
-     * presses has no other way out of an area, and can't move a cursor: its turns walk the whole
-     * screen, as before, until the car tilts. Reset when the session ends.
+     * Whether the car has sent a tilt (a D-pad direction), in this session or an earlier one (kept per
+     * head unit, KnownHeadUnits.tilts, and for the Bluetooth knob, Settings.controls.bleKnobTilts). A knob that
+     * only turns and presses has no other way out of an area, and can't move a cursor: its turns walk
+     * the whole screen, as before, until the car tilts. Reset when the session ends.
      */
     var tilt by mutableStateOf(false)
 
@@ -307,21 +341,23 @@ internal fun cardShouldGlow(
  * A [floating] area lies over the others (the call strip, a banner): it isn't beside anything, so
  * a tilt reaches it, and leaves it, by the areas' centres instead of their edges. An [upFirst] area
  * (a banner, up for a few seconds) is where a tilt up goes from anywhere.
+ *
+ * An area that [loops] does so for a knob that can't tilt as well: it has a way out among its own items.
  */
-fun Modifier.rotaryArea(tiltWithin: Boolean = false, floating: Boolean = false, upFirst: Boolean = false): Modifier = composed {
+fun Modifier.rotaryArea(tiltWithin: Boolean = false, floating: Boolean = false, upFirst: Boolean = false, loops: Boolean = false): Modifier = composed {
     // Entering through a FocusRequester lands on the area's first item (as a screen's starting
     // focus does); the node's own requestFocus doesn't, a group isn't focusable itself.
     val entry = remember { FocusRequester() }
-    focusRequester(entry) then RotaryAreaElement(entry, tiltWithin, floating, upFirst)
+    focusRequester(entry) then RotaryAreaElement(entry, tiltWithin, floating, upFirst, loops)
 }
 
-private data class RotaryAreaElement(val entry: FocusRequester, val tiltWithin: Boolean, val floating: Boolean, val upFirst: Boolean) : ModifierNodeElement<RotaryAreaNode>() {
-    override fun create() = RotaryAreaNode(entry, tiltWithin, floating, upFirst)
-    override fun update(node: RotaryAreaNode) { node.entry = entry; node.tiltWithin = tiltWithin; node.floating = floating; node.upFirst = upFirst }
+private data class RotaryAreaElement(val entry: FocusRequester, val tiltWithin: Boolean, val floating: Boolean, val upFirst: Boolean, val loops: Boolean) : ModifierNodeElement<RotaryAreaNode>() {
+    override fun create() = RotaryAreaNode(entry, tiltWithin, floating, upFirst, loops)
+    override fun update(node: RotaryAreaNode) { node.entry = entry; node.tiltWithin = tiltWithin; node.floating = floating; node.upFirst = upFirst; node.loops = loops }
 }
 
 /** A focus group whose focus state reads synchronously, unlike onFocusChanged's (dispatched later). */
-internal class RotaryAreaNode(var entry: FocusRequester, var tiltWithin: Boolean, var floating: Boolean, var upFirst: Boolean) :
+internal class RotaryAreaNode(var entry: FocusRequester, var tiltWithin: Boolean, var floating: Boolean, var upFirst: Boolean, var loops: Boolean) :
     DelegatingNode(), GlobalPositionAwareModifierNode, TraversableNode {
     val target = delegate(FocusTargetModifierNode(Focusability.Never))
     val hasFocus: Boolean get() = isAttached && target.focusState.hasFocus
@@ -407,6 +443,7 @@ private const val EDGE_SLACK = 24f
  *
  * Only once the car has sent both a turn and a tilt ([turnsStayInArea]): a knob that can't tilt
  * would otherwise never leave its first area (the rail, a ringing call's Answer, a keyboard).
+ * Or in an area with its own way out ([rotaryArea]'s loops), for any knob.
  */
 fun Modifier.rotaryWrap(): Modifier = composed {
     val focus = LocalFocusManager.current
@@ -421,8 +458,8 @@ fun Modifier.rotaryWrap(): Modifier = composed {
         }
         if (tilt != null) return@onPreviewKeyEvent tiltToArea(e.type, tilt)
         if (e.key != Key.Tab) return@onPreviewKeyEvent false
-        if (!turnsStayInArea(CarFocusVisibility.rotary, CarFocusVisibility.tilt)) return@onPreviewKeyEvent false
         val area = RotaryAreas.focused() ?: return@onPreviewKeyEvent false
+        if (!turnsStayInArea(CarFocusVisibility.rotary, CarFocusVisibility.tilt, area.loops)) return@onPreviewKeyEvent false
         if (e.type == KeyEventType.KeyDown) {
             val dir = if (e.isShiftPressed) FocusDirection.Previous else FocusDirection.Next
             RotaryAreas.wrapping = true
@@ -458,9 +495,10 @@ fun Modifier.rotaryWrap(): Modifier = composed {
 
 /**
  * Whether a knob turn stays inside its area ([rotaryWrap]): only on a car with a knob that has
- * also tilted. A turn-and-press knob, or a D-pad alone, walks the whole screen as on main.
+ * also tilted, or in an area that [loops] for any knob. Elsewhere a turn-and-press knob, or a D-pad
+ * alone, walks the whole screen as on main.
  */
-internal fun turnsStayInArea(rotary: Boolean, tilt: Boolean): Boolean = rotary && tilt
+internal fun turnsStayInArea(rotary: Boolean, tilt: Boolean, loops: Boolean = false): Boolean = rotary && (tilt || loops)
 
 /** How many items a backward wrap walks at most: past that, a long list stops short of its end. */
 private const val MAX_WRAP_STEPS = 200

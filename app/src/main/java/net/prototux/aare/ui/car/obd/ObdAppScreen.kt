@@ -118,34 +118,35 @@ private fun statusText(s: ObdReader.Status) = when (s.state) {
 @Composable
 private fun DashTab(snap: ObdApp.Snapshot, settings: ObdAppSettings, wide: Boolean) {
     val r = snap.readings ?: return
+    val u = remember { ObdUnits.of() }
     val rpmMax = settings.rpmMax.toFloat()
     val redline = settings.redline.toFloat()
     val shift = (r.rpm ?: 0f) >= redline
 
     // A tile for each value the car reports.
     val tiles = ArrayList<@Composable (Modifier) -> Unit>()
-    r.coolant?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_coolant_short), "%.0f".format(v), m, "°C", alert = v >= 110f) } }
-    r.oil?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_oil), "%.0f".format(v), m, "°C", alert = v >= 130f) } }
-    r.intakeAir?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_intake_air), "%.0f".format(v), m, "°C") } }
-    r.outside?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_outside), "%.0f".format(v), m, "°C") } }
+    r.coolant?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_coolant_short), "%.0f".format(u.temperature(v)), m, u.temperatureUnit, alert = v >= 110f) } }
+    r.oil?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_oil), "%.0f".format(u.temperature(v)), m, u.temperatureUnit, alert = v >= 130f) } }
+    r.intakeAir?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_intake_air), "%.0f".format(u.temperature(v)), m, u.temperatureUnit) } }
+    r.outside?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_outside), "%.0f".format(u.temperature(v)), m, u.temperatureUnit) } }
     // Below 11.5 V with the engine running something's wrong; a smart alternator keeps 12-ish on purpose.
     r.battery?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_battery), "%.1f".format(v), m, "V", alert = v < 11.5f) } }
     r.fuel?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_fuel), "%.0f".format(v), m, "%", alert = v < 10f) } }
     r.ethanol?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_ethanol), "%.0f".format(v), m, "%") } }
-    if (snap.kmPerLiter != null || r.speed != null) tiles += { m -> Stat(stringResource(R.string.obd_fuel_use), fmt(snap.kmPerLiter, "%.1f"), m, stringResource(R.string.obd_unit_kmpl)) }
+    if (snap.kmPerLiter != null || r.speed != null) tiles += { m -> Stat(stringResource(R.string.obd_fuel_use), fmt(snap.kmPerLiter?.let(u::economy), "%.1f"), m, economyUnit(u)) }
     // The gauge shows boost: load goes to a tile, and the other way round.
     if (snap.showsBoost) r.load?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_load), "%.0f".format(v), m, "%") } }
-    else r.boost?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_boost), "%+.2f".format(v), m, "bar") } }
+    else r.boost?.let { v -> tiles += { m -> Stat(stringResource(R.string.obd_boost), u.pressurePattern.format(u.pressure(v)), m, u.pressureUnit) } }
     val columns = if (wide) 5 else 3
     val tileRows = (tiles.size + columns - 1) / columns
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(sdp(10f))) {
         Row(Modifier.fillMaxWidth().weight(if (wide) 2.2f else 1.6f), horizontalArrangement = Arrangement.spacedBy(sdp(12f)), verticalAlignment = Alignment.CenterVertically) {
             Gauge(r.rpm, 0f, rpmMax, redline, fmt(r.rpm, "%.0f"), stringResource(R.string.obd_rpm), Modifier.weight(1f).fillMaxHeight())
-            SpeedPanel(r.speed, snap.gear, r.pedal ?: r.throttle, shift, Modifier.weight(1f).fillMaxHeight())
+            SpeedPanel(r.speed, u, snap.gear, r.pedal ?: r.throttle, shift, Modifier.weight(1f).fillMaxHeight())
             if (snap.showsBoost) {
-                Gauge(snap.gauge, -1f, 2f, 1.6f, fmt(snap.gauge, "%+.2f"), stringResource(R.string.obd_boost), Modifier.weight(1f).fillMaxHeight(),
-                    peak = snap.gaugePeak, subtext = snap.gaugePeak?.let { stringResource(R.string.obd_peak, "%+.2f".format(it)) } ?: "bar")
+                Gauge(snap.gauge, -1f, 2f, 1.6f, fmt(snap.gauge?.let(u::pressure), u.pressurePattern), stringResource(R.string.obd_boost), Modifier.weight(1f).fillMaxHeight(),
+                    peak = snap.gaugePeak, subtext = snap.gaugePeak?.let { stringResource(R.string.obd_peak, u.pressurePattern.format(u.pressure(it))) } ?: u.pressureUnit)
             } else {
                 Gauge(snap.gauge, 0f, 100f, null, fmt(snap.gauge, "%.0f%%"), stringResource(R.string.obd_load), Modifier.weight(1f).fillMaxHeight(), peak = snap.gaugePeak)
             }
@@ -156,14 +157,14 @@ private fun DashTab(snap: ObdApp.Snapshot, settings: ObdAppSettings, wide: Boole
 
 /** Speed in the middle, with the gear and the pedal; the whole panel turns red at the red line (shift light). */
 @Composable
-private fun SpeedPanel(speed: Float?, gear: Int?, pedal: Float?, shift: Boolean, modifier: Modifier) {
+private fun SpeedPanel(speed: Float?, u: ObdUnits, gear: Int?, pedal: Float?, shift: Boolean, modifier: Modifier) {
     BoxWithConstraints(modifier.themed(MaterialTheme.shapes.large, if (shift) ObdRed else MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         val fg = if (shift) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
         val h = minOf(maxHeight, maxWidth * 0.8f)
         val barWidth = maxWidth * 0.55f
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(fmt(speed, "%.0f"), fontSize = dpText(h * 0.36f), fontWeight = FontWeight.SemiBold, fontFamily = numberFont, color = fg, maxLines = 1)
-            Text(stringResource(R.string.unit_kmh) + (gear?.let { "  ·  ${stringResource(R.string.obd_gear)} $it" } ?: ""), fontSize = dpText(h * 0.08f), color = fg, maxLines = 1)
+            Text(fmt(speed?.let(u::speed), "%.0f"), fontSize = dpText(h * 0.36f), fontWeight = FontWeight.SemiBold, fontFamily = numberFont, color = fg, maxLines = 1)
+            Text(speedUnit(u) + (gear?.let { "  ·  ${stringResource(R.string.obd_gear)} $it" } ?: ""), fontSize = dpText(h * 0.08f), color = fg, maxLines = 1)
             if (pedal != null) {
                 Box(Modifier.padding(top = h * 0.05f).width(barWidth).height(h * 0.035f).clip(MaterialTheme.shapes.extraSmall).background(fg.copy(alpha = 0.2f))) {
                     Box(Modifier.fillMaxWidth((pedal / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(fg))
@@ -178,13 +179,14 @@ private fun SpeedPanel(speed: Float?, gear: Int?, pedal: Float?, shift: Boolean,
 
 @Composable
 private fun TripTab(snap: ObdApp.Snapshot, wide: Boolean) {
-    val km = stringResource(R.string.obd_unit_kmpl)
+    val u = remember { ObdUnits.of() }
+    val economy = economyUnit(u)
     val tiles = listOf<@Composable (Modifier) -> Unit>(
-        { m -> Stat(stringResource(R.string.obd_trip_distance), "%.1f".format(snap.tripKm), m, "km") },
+        { m -> Stat(stringResource(R.string.obd_trip_distance), "%.1f".format(u.distance(snap.tripKm)), m, u.distanceUnit) },
         { m -> Stat(stringResource(R.string.obd_trip_time), minutes(snap.tripMinutes), m) },
-        { m -> Stat(stringResource(R.string.obd_trip_range), fmt(snap.rangeKm, "%.0f"), m, "km") },
-        { m -> Stat(stringResource(R.string.obd_trip_average), fmt(snap.tripAverage, "%.1f"), m, km) },
-        { m -> Stat(stringResource(R.string.obd_trip_now), fmt(snap.kmPerLiter, "%.1f"), m, km) },
+        { m -> Stat(stringResource(R.string.obd_trip_range), fmt(snap.rangeKm?.let(u::distance), "%.0f"), m, u.distanceUnit) },
+        { m -> Stat(stringResource(R.string.obd_trip_average), fmt(snap.tripAverage?.let(u::economy), "%.1f"), m, economy) },
+        { m -> Stat(stringResource(R.string.obd_trip_now), fmt(snap.kmPerLiter?.let(u::economy), "%.1f"), m, economy) },
         { m -> Stat(stringResource(R.string.obd_fuel), fmt(snap.readings?.fuel, "%.0f"), m, "%") },
     )
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(sdp(10f))) {
@@ -213,13 +215,14 @@ private fun HistoryTab(wide: Boolean) {
         Text(stringResource(R.string.obd_history_empty), fontSize = ssp(18f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
+    val u = remember { ObdUnits.of() }
     val records = remember(entries) { ObdHistory.records(entries) }
     val dates = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(sdp(8f))) {
         if (records.isNotEmpty()) {
             Text(stringResource(R.string.obd_history_records), fontSize = ssp(18f), fontWeight = FontWeight.SemiBold)
             val cols = if (wide) 4 else 2
-            val tiles = records.values.map { e -> @Composable { m: Modifier -> Stat(kindName(e.kind), valueText(e), m, footer = dates.format(Date(e.timeMs))) } }
+            val tiles = records.values.map { e -> @Composable { m: Modifier -> Stat(kindName(e.kind), valueText(e, u), m, footer = dates.format(Date(e.timeMs))) } }
             TileGrid(tiles, cols, Modifier.fillMaxWidth().weight((tiles.size + cols - 1) / cols * 1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -237,7 +240,7 @@ private fun HistoryTab(wide: Boolean) {
                     Row(Modifier.fillMaxWidth().height(lineHeight), verticalAlignment = Alignment.CenterVertically) {
                         Text(dates.format(Date(e.timeMs)), fontSize = ssp(16f), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
                         Text(kindName(e.kind), fontSize = ssp(16f), maxLines = 1, modifier = Modifier.weight(1f))
-                        Text(valueText(e), fontSize = ssp(16f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.2f))
+                        Text(valueText(e, u), fontSize = ssp(16f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.2f))
                     }
                 }
             }
@@ -257,10 +260,10 @@ internal fun kindName(k: ObdHistory.Kind) = stringResource(when (k) {
 })
 
 @Composable
-private fun valueText(e: ObdHistory.Entry) = when (e.kind) {
-    ObdHistory.Kind.TRIP -> "%.1f km".format(e.value) + if (e.second > 0f) " · %.1f %s".format(e.second, stringResource(R.string.obd_unit_kmpl)) else ""
+private fun valueText(e: ObdHistory.Entry, u: ObdUnits) = when (e.kind) {
+    ObdHistory.Kind.TRIP -> "%.1f %s".format(u.distance(e.value), u.distanceUnit) + if (e.second > 0f) " · %.1f %s".format(u.economy(e.second), economyUnit(u)) else ""
     ObdHistory.Kind.BRAKE_100_0 -> "%.1f m".format(e.value)
-    ObdHistory.Kind.QUARTER_MILE -> "%.2f s".format(e.value) + if (e.second > 0f) " · " + stringResource(R.string.unit_kmh_value, "%.0f".format(e.second)) else ""
+    ObdHistory.Kind.QUARTER_MILE -> "%.2f s".format(e.value) + if (e.second > 0f) " · " + "%.0f %s".format(u.speed(e.second), speedUnit(u)) else ""
     ObdHistory.Kind.LAP -> time(e.value)
     ObdHistory.Kind.DYNO -> "%.0f hp".format(e.value)
     else -> "%.2f s".format(e.value)

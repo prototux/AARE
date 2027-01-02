@@ -1,5 +1,6 @@
 package net.prototux.aare.car
 
+import net.prototux.aare.link.HeadUnitIdentity
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -270,6 +271,37 @@ class VehicleOverridesTest {
     }
 
     /** Only optIn rules wait for the setting; a user file's optIn means nothing. */
+    @Test fun musicRestIsParsedAndShippedForFord() {
+        assertEquals(4, VehicleOverrides.parse("""{"rules":[{"match":{"make":"Ford"},"apply":{"musicRestSeconds":4}}]}""").single().override.musicRestSeconds)
+        fun rest(make: String, headUnitMake: String) =
+            shipped(hu(make = make, headUnitMake = headUnitMake))?.musicRestSeconds
+        assertEquals(6, rest("Ford", "Ford"))
+        assertEquals(null, rest("Mazda", "Mazda"))
+        assertEquals("a Ford with another maker's radio", null, rest("Ford", "Pioneer"))
+    }
+
+    @Test fun keepMusicFocusOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Ford"},"apply":{"keepMusicFocusSeconds":0}}]}""").single().override
+        assertEquals(0, rule.keepMusicFocusSeconds)
+        assertEquals("0 is a value, not unset", 0, rule.over(VehicleOverride(keepMusicFocusSeconds = 60)).keepMusicFocusSeconds)
+        assertEquals(0, VehicleOverride().over(rule).keepMusicFocusSeconds)
+        assertEquals("unset: AARE's default", null, VehicleOverride().keepMusicFocusSeconds)
+    }
+
+    @Test fun askFocusForPromptsOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Honda"},"apply":{"askFocusForPrompts":true}}]}""").single().override
+        assertEquals(true, rule.askFocusForPrompts)
+        assertEquals(true, VehicleOverride().over(rule).askFocusForPrompts)
+        assertEquals(null, VehicleOverride().askFocusForPrompts)
+    }
+
+    @Test fun voiceSessionForPhoneAppsOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Hyundai"},"apply":{"voiceSessionForPhoneApps":true}}]}""").single().override
+        assertEquals(true, rule.voiceSessionForPhoneApps)
+        assertEquals(true, VehicleOverride().over(rule).voiceSessionForPhoneApps)
+        assertEquals(null, VehicleOverride().voiceSessionForPhoneApps)
+    }
+
     @Test fun optInIsParsed() {
         val rules = VehicleOverrides.parse("""{"rules":[{"optIn":true,"match":{"make":"Ford"},"apply":{"dpi":1}},{"match":{"make":"Ford"},"apply":{"dpi":2}}]}""")
         assertEquals(listOf(true, false), rules.map { it.optIn })
@@ -315,6 +347,16 @@ class VehicleOverridesTest {
         assertEquals(null, VehicleOverrides.effective(null, QuirkSettings())?.askProjectionSeconds)
     }
 
+    @Test fun keepAwakeSoundFromARuleOrTheSetting() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"keepAwakeSound":false}}]}""").single().override
+        assertEquals(false, rule.keepAwakeSound)
+        assertEquals(false, rule.over(VehicleOverride(keepAwakeSound = true)).keepAwakeSound)
+        assertEquals(false, VehicleOverrides.effective(rule, QuirkSettings())?.keepAwakeSound)
+        assertEquals(true, VehicleOverrides.effective(rule, QuirkSettings(keepAwakeSound = QuirkChoice.ON))?.keepAwakeSound)
+        // Automatic with no rule: unset, so the phone's make decides.
+        assertEquals(null, VehicleOverrides.effective(null, QuirkSettings(wireless = QuirkChoice.ON))?.keepAwakeSound)
+    }
+
     @Test fun startVideoOnFocusFromARuleOrTheSetting() {
         val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{"startVideoOnFocus":true}}]}""").single().override
         assertEquals(true, rule.startVideoOnFocus)
@@ -323,31 +365,13 @@ class VehicleOverridesTest {
         assertEquals(true, VehicleOverrides.effective(null, QuirkSettings(startVideoOnFocus = QuirkChoice.ON))?.startVideoOnFocus)
     }
 
-    @Test fun builtInRuleStartsMazdaConnectVideoOnFocus() {
-        val cx5 = HeadUnitIdentity("Mazda", "452482d33db62d7a4ef02603b518ea0a",
-            "Mazda 452482d33db62d7a4ef02603b518ea0a Visteon Connectivity Master Unit",
-            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
-        val o = VehicleOverrides.resolve(emptyList(), builtIn, cx5)
-        assertEquals(true, o?.startVideoOnFocus)
-        assertEquals("the microphone keeps its SETUP (#476)", null, o?.micSetup)
-        assertEquals("the media key is left as it is until a car shows it needs more", null, o?.focusOnMediaKey)
-        val mazda6 = cx5.copy(model = "MAZ_CMU-150", name = "Mazda MAZ_CMU-150 Visteon Connectivity Master Unit")
-        assertEquals(true, VehicleOverrides.resolve(emptyList(), builtIn, mazda6)?.startVideoOnFocus)
-    }
-
-    /** Only the head units the rule was made for: every other car keeps the START on the Config. */
-    @Test fun mazdaConnectRuleMatchesExactly() {
-        val cx5 = HeadUnitIdentity("Mazda", "x", "Mazda x Visteon Connectivity Master Unit",
-            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
-        fun startsOnFocus(id: HeadUnitIdentity) = VehicleOverrides.resolve(emptyList(), builtIn, id)?.startVideoOnFocus
-        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "Panasonic", headUnitModel = "CMU3A", name = "Mazda x Panasonic CMU3A")))
-        assertEquals(null, startsOnFocus(cx5.copy(headUnitModel = "Connectivity Master Unit 2")))
-        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "", headUnitModel = "")))
-        assertEquals(null, startsOnFocus(cx5.copy(make = "Mazda Motor Europe")))
-        assertEquals(null, startsOnFocus(cx5.copy(make = "Ford")))
-        assertEquals(null, startsOnFocus(HeadUnitIdentity("Volkswagen", "VW_7_A0_HATCHBACK", "Volkswagen VW_7_A0_HATCHBACK Visteon MIB Regio",
-            headUnitMake = "Visteon", headUnitModel = "MIB Regio")))
-        assertEquals("one built-in rule turns it on", 1, builtIn.count { it.override.startVideoOnFocus == true })
+    /** Every car starts that way: a rule is only for one that can't. */
+    @Test fun theVideoStartsOnFocusUnlessACarSaysOtherwise() {
+        fun startsOnFocus(vehicle: VehicleOverride?) = SessionRules(vehicle, soundThroughCar = true).toAapRules().startVideoOnFocus
+        assertEquals(true, startsOnFocus(null))
+        assertEquals(true, startsOnFocus(VehicleOverrides.effective(null, QuirkSettings())))
+        assertEquals(false, startsOnFocus(VehicleOverrides.effective(null, QuirkSettings(startVideoOnFocus = QuirkChoice.OFF))))
+        assertEquals(0, builtIn.count { it.override.startVideoOnFocus != null })
     }
 
     @Test fun focusOnMediaKeyFromARule() {
@@ -356,6 +380,21 @@ class VehicleOverridesTest {
         assertEquals(null, VehicleOverrides.parse("""{"rules":[{"match":{"make":"Mazda"},"apply":{}}]}""").single().override.focusOnMediaKey)
         assertEquals("a user rule's value wins", false, VehicleOverride(focusOnMediaKey = false).over(o).focusOnMediaKey)
         assertEquals(true, VehicleOverride().over(o).focusOnMediaKey)
+    }
+
+    @Test fun limitFrameRateFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{"limitFrameRate":false}}]}""").single().override
+        assertEquals(false, rule.limitFrameRate)
+        assertEquals("unset: AARE's default", null, VehicleOverrides.parse("""{"rules":[{"match":{"make":"VW"},"apply":{}}]}""").single().override.limitFrameRate)
+        assertEquals("a user rule's value wins", true, VehicleOverride(limitFrameRate = true).over(rule).limitFrameRate)
+        assertEquals(false, VehicleOverride().over(rule).limitFrameRate)
+    }
+
+    @Test fun touchOnVisibleAreaOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{"touchOnVisibleArea":true}}]}""").single().override
+        assertEquals(true, rule.touchOnVisibleArea)
+        assertEquals(true, VehicleOverride().over(rule).touchOnVisibleArea)
+        assertEquals(null, VehicleOverride().touchOnVisibleArea)
     }
 
     @Test fun videoHeadersOnceFromARuleOrTheSetting() {
@@ -438,9 +477,9 @@ class VehicleOverridesTest {
     /** A car's page choices are stored by name: every one comes back, and a new page starts all Automatic. */
     @Test fun quirkChoicesRoundTripByName() {
         val q = QuirkSettings(pixelAspect = QuirkChoice.ON, wireless = QuirkChoice.OFF, micSetup = QuirkChoice.OFF, askAgainWhenRefused = QuirkChoice.ON,
-            startVideoOnFocus = QuirkChoice.ON)
+            startVideoOnFocus = QuirkChoice.ON, keepAwakeSound = QuirkChoice.OFF, touchOnVisibleArea = QuirkChoice.ON)
         val stored = q.byName().mapValues { it.value.pref }
-        assertEquals(15, stored.size)
+        assertEquals(17, stored.size)
         assertEquals(q, QuirkSettings.of({ QuirkChoice.of(stored[it]) }))
         assertEquals(QuirkSettings(), QuirkSettings.of({ QuirkChoice.of(null) }))
         // The time to ask for the projection is a number, stored apart.

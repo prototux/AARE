@@ -78,7 +78,7 @@ internal fun turnsOn(on: Boolean, offAt: Long, now: Long): Boolean = on || (offA
 
 /**
  * Whether the switch changes the location: [on] turns it on when it's off; off turns it off only
- * when it's on and AARE ([ours]) turned it on, or [always] (Settings.locationOffAlways).
+ * when it's on and AARE ([ours]) turned it on, or [always] (Settings.driving.locationOffAlways).
  */
 internal fun locationSwitches(on: Boolean, enabled: Boolean, ours: Boolean, always: Boolean = false): Boolean =
     if (on) !enabled else enabled && (ours || always)

@@ -1,8 +1,9 @@
 package net.prototux.aare.car.calibration
 
-import aap_protobuf.service.inputsource.message.PointerActionOuterClass.PointerAction
-import aap_protobuf.service.inputsource.message.TouchEventOuterClass.TouchEvent
 import net.prototux.aare.car.ProjectionLayout
+import net.prototux.aare.link.CarTouch
+import net.prototux.aare.link.TouchAction
+import net.prototux.aare.link.TouchPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,8 +41,7 @@ class CalibrationControllerTest {
 
     /** A panel that reports 0..32767 over the whole frame. */
     private fun tap(fx: Double, fy: Double) = ctl.onTouchFromReader(
-        TouchEvent.newBuilder().setAction(PointerAction.ACTION_DOWN)
-            .addPointerData(TouchEvent.Pointer.newBuilder().setX((fx * 32767).toInt()).setY((fy * 32767).toInt()).setPointerId(0)).build(),
+        CarTouch(TouchAction.DOWN, 0, listOf(TouchPoint(0, (fx * 32767).toInt(), (fy * 32767).toInt()))),
     )
 
     private fun connect() {
@@ -176,6 +176,25 @@ class CalibrationControllerTest {
         assertNull(host.applied)
         ctl.dismiss()
         assertEquals(false, (state as CalState.Ready).saved)
+        ctl.undoReset()
+        assertNull("once dismissed it stays removed", host.applied)
+    }
+
+    @Test
+    fun aResetIsUndoneFromItsResult() {
+        connect()
+        ctl.start(); ctl.setMargins(listOf(0, 0, 0, 0)); ctl.next(); tapTargets()
+        (state as CalState.Verify).point.let { tap(it.first, it.second) }
+        ctl.dismiss()
+        val saved = host.applied!!
+        ctl.resetSaved()
+        assertNull(host.applied)
+        ctl.undoReset()
+        assertEquals(saved, host.applied)
+        assertEquals(true, (state as CalState.Ready).saved)
+        val applied = host.applyCount
+        ctl.undoReset()
+        assertEquals("only once", applied, host.applyCount)
     }
 
     @Test

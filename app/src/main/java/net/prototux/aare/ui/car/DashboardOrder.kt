@@ -32,7 +32,7 @@ enum class DashCard(override val id: String) : DashItem {
     CAR("car"),
     /** The next turn and the trip (arrival, time and distance left) while a navigation app guides. */
     TRIP("trip"),
-    /** The time, in the style picked on the phone (Car screen > Clock and custom cards). */
+    /** The time, in the style picked on the phone (Display > Clock and custom cards). */
     CLOCK("clock"),
     /** Battery, signal and calls; on the dashboard it replaces the floating call strip. */
     PHONE("phone"),
@@ -43,7 +43,11 @@ enum class DashCard(override val id: String) : DashItem {
     /** The playing app's queue: what's next, press a track to play it. */
     QUEUE("queue"),
     /** The music visualizer on its own, while music plays. */
-    VISUALIZER("visualizer");
+    VISUALIZER("visualizer"),
+    /** This month's calendar page, today marked. */
+    MONTH("month"),
+    /** A video docked from the floating player. */
+    VIDEO("video");
 
     companion object {
         /** The cards of a saved list of ids, in order: unknown ids dropped, each card once. */
@@ -141,7 +145,7 @@ internal const val THIRD_WEIGHT = 0.9f
 
 
 /**
- * The cards taking turns in the last place of the automatic dashboard (Settings.dashboardTakeTurns),
+ * The cards taking turns in the last place of the automatic dashboard (Settings.dashboard.dashboardTakeTurns),
  * by id: the one that has the place ([leaves], the cards drawn, the last that isn't the map), then
  * those of [order] there was no room for that have something to show ([visible]). The map never
  * takes turns: its surface would be torn down and rebuilt on every change. Empty when there is
@@ -152,6 +156,13 @@ internal fun dashboardTurns(order: List<String>, leaves: List<String>, visible: 
     val rest = order.filter { it != DashCard.MAP.id && it !in leaves && visible(it) }
     return if (rest.isEmpty()) emptyList() else listOf(holder) + rest
 }
+
+/**
+ * Those of the [cards] sharing a place that change by themselves. Not the video: it stays while it's
+ * the one shown, and is never turned to. Its card going off screen closes the video, or sends it
+ * to the floating window, which is right for a swipe but not every few seconds.
+ */
+internal fun turnsByItself(cards: List<String>): List<String> = cards - DashCard.VIDEO.id
 
 /** The card of [turning] that comes after [current] when the cards change by themselves, round and round; null to stay. */
 internal fun <T> nextInTurn(turning: List<T>, current: T): T? {

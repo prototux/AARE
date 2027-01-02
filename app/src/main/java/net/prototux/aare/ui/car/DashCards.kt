@@ -1,22 +1,10 @@
 package net.prototux.aare.ui.car
 
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.em
-import androidx.compose.foundation.text.TextAutoSize
+import android.graphics.Bitmap
+import android.net.Uri
 import android.text.format.DateFormat
+import androidx.car.app.model.CarIcon
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,14 +15,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,38 +39,48 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.car.app.model.CarIcon
+import java.util.Locale
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
-import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Calls
+import net.prototux.aare.car.CarData
 import net.prototux.aare.host.templates.CarFormat
 import net.prototux.aare.host.templates.maneuverVector
-import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarColors
-import java.util.Locale
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
  * What the dashboard's newer cards need from the car runtime, which the shell doesn't know:
@@ -85,6 +91,14 @@ internal class DashCardHooks(
     val icon: (CarIcon, Int, String?) -> ImageBitmap? = { _, _, _ -> null },
     /** The visualizer for the visualizer card: one channel or both mixed, and its bar colours (null: the app's). */
     val visualizer: @Composable (Modifier, net.prototux.aare.audio.Mix, String?) -> Unit = { _, _, _ -> },
+    /** Cached artwork for a media queue track (null if not yet in memory). */
+    val cachedMediaArt: (Uri?, ByteArray?, String?, Int) -> Bitmap? = { _, _, _, _ -> null },
+    /** Loads artwork for a media queue track off the main thread; null when unavailable. */
+    val loadMediaArt: suspend (Uri?, ByteArray?, String?, Int) -> Bitmap? = { _, _, _, _ -> null },
+    /** The video card (when a video is docked there or playing). */
+    val video: @Composable (Modifier) -> Unit = {},
+    /** Whether a video is open (drives the video card's shown/empty state). */
+    val hasVideo: () -> Boolean = { false },
 )
 
 internal val LocalDashCardHooks = staticCompositionLocalOf { DashCardHooks() }
@@ -152,8 +166,7 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             val m = Modifier.size(dp.dp).boldGlyph((dp * 0.035f).dp)
             when {
                 icon != null -> Image(icon, null, m)
-                step == null && phone?.arrow != null ->
-                    Image(phone.arrow.asImageBitmap(), null, m, colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn))
+                step == null && phone?.arrow != null -> PhoneArrow(phone, tint, Modifier.size(dp.dp), bare = m)
                 vector != null -> Icon(vector, null, m, tint = tint)
                 else -> Icon(Icons.Rounded.Navigation, null, m, tint = tint)
             }
@@ -416,8 +429,11 @@ internal fun VisualizerCard(state: CarUiState, actions: CarActions, modifier: Mo
 @Composable
 internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier) {
     val miles = usesMiles()
-    fun dist(km: Float) = if (miles) "%.0f mi".format(km * 0.621371f) else "%.0f km".format(km)
-    fun temp(c: Float) = if (miles) "%.0f °F".format(c * 9 / 5 + 32) else "%.0f °C".format(c)
+    val distance = stringResource(if (miles) R.string.unit_mi else R.string.unit_km)
+    val degrees = stringResource(if (miles) R.string.unit_fahrenheit else R.string.unit_celsius)
+    val pressure = stringResource(if (miles) R.string.unit_psi else R.string.unit_kpa)
+    fun dist(km: Float) = "%.0f %s".format(if (miles) km * 0.621371f else km, distance)
+    fun temp(c: Float) = "%.0f %s".format(if (miles) c * 9 / 5 + 32 else c, degrees)
     val rows = buildList {
         car.fuel?.value?.let { f ->
             listOfNotNull(f.levelPercent?.let { "$it%" }, f.rangeKm?.let { dist(it.toFloat()) }).joinToString(" · ").takeIf { it.isNotEmpty() }
@@ -429,7 +445,7 @@ internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier
         car.hvac?.value?.currentC?.let { add(stringResource(R.string.car_data_climate) to temp(it)) }
         car.gearName?.let { add(stringResource(R.string.car_data_gear) to it) }
         car.tirePressuresKpa?.value?.let { t ->
-            add(stringResource(R.string.car_data_tyres) to t.joinToString(" · ") { if (miles) "%.0f".format(it * 0.145038f) else "%.0f".format(it) } + if (miles) " psi" else " kPa")
+            add(stringResource(R.string.car_data_tyres) to t.joinToString(" · ") { if (miles) "%.0f".format(it * 0.145038f) else "%.0f".format(it) } + " $pressure")
         }
         car.doors?.value?.let { d ->
             val open = d.hoodOpen == true || d.trunkOpen == true || d.doorsOpen.any { it }
@@ -482,10 +498,34 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
     // While driving: the current track and the next ones, a few at most, like the other lists.
     val shown = queueShown(queue, playing, state.drivingRestricted)
     val current = if (state.drivingRestricted) 0 else playing
+    val currentTrack = shown.getOrNull(current)
+    val keys = remember(shown) { queueRowKeys(shown) }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = current)
-    LaunchedEffect(current, shown.size) { list.scrollToItem(current) }
+    val currentFocus = remember { FocusRequester() }
+    var cardHasFocus by remember { mutableStateOf(false) }
+    // Knob move count when a track was picked in this card (-1 when none is pending): if the app
+    // re-keys the queue and disposes the pressed row before the effect runs, this still restores
+    // focus to the newly playing row (unless the driver already moved the knob elsewhere).
+    var restoreFocusAtMove by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(restoreFocusAtMove) {
+        if (restoreFocusAtMove >= 0) {
+            delay(QUEUE_FOCUS_RESTORE_MS)
+            restoreFocusAtMove = -1
+        }
+    }
     val editing = LocalDashEditing.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Follow a song change (not just tracks appended at the end), keeping knob focus on the newly
+    // playing row when focus was in this card.
+    LaunchedEffect(current, currentTrack?.id, currentTrack?.title, currentTrack?.subtitle) {
+        val keepFocus = shouldFocusCurrentQueueRow(CarFocusVisibility.keyInput, editing, cardHasFocus, restoreFocusAtMove, CarFocusVisibility.knobMoves)
+        restoreFocusAtMove = -1
+        list.scrollToItem(current)
+        if (keepFocus) {
+            withFrameNanos { }
+            runCatching { currentFocus.requestFocus() }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { cardHasFocus = it.hasFocus }) {
     // One text size for every row (per-row fitting made them uneven): from the card's width.
     val titleSize = (maxWidth.value / 12f).coerceIn(14f, 18f).sp
     val subSize = (titleSize.value * 0.72f).coerceAtLeast(10f).sp
@@ -493,34 +533,120 @@ internal fun QueueCard(state: CarUiState, actions: CarActions, modifier: Modifie
         Text(stringResource(R.string.dash_queue_title), style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list) {
-            // keyed on the position too: buggy apps repeat queue ids, and duplicate keys crash the list
-            itemsIndexed(shown, key = { i, t -> "$i:${t.id}" }) { _, track ->
+            // Keyed by id + occurrence so trimming/shifting the queue keeps the focused row alive,
+            // while buggy apps repeating queue ids still can't crash the list.
+            itemsIndexed(shown, key = { i, _ -> keys[i] }) { i, track ->
                 val shape = MaterialTheme.shapes.medium
+                val thumb = rememberQueueArt(track, state.nowPlaying?.art)
+                val onBg = if (track.current) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                val subColor = if (track.current) onBg.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget).clip(shape)
                         .background(if (track.current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .carClickable(shape, enabled = !editing && !track.current) { actions.mediaSkipTo(track) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .let { if (i == current) it.focusRequester(currentFocus) else it }
+                        // Keep the current row focusable so becoming current after a press doesn't drop knob focus;
+                        // clicking the already-playing track is simply a no-op.
+                        .carClickable(shape, enabled = !editing) {
+                            if (!track.current) {
+                                if (CarFocusVisibility.keyInput) restoreFocusAtMove = CarFocusVisibility.knobMoves
+                                actions.mediaSkipTo(track)
+                            }
+                        }
+                        .padding(start = 8.dp, top = 8.dp, end = 12.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                        if (track.current) Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                    }
-                    Spacer(Modifier.width(6.dp))
+                    QueueThumbnail(thumb, current = track.current)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        val onBg = if (track.current) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                         Text(track.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = titleSize, lineHeight = titleSize * 1.2f),
                             color = onBg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (track.subtitle.isNotEmpty()) {
-                            Text(track.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = subSize, lineHeight = subSize * 1.2f), maxLines = 1,
-                                overflow = TextOverflow.Ellipsis, color = if (track.current) onBg else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(track.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = subSize, lineHeight = subSize * 1.2f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, color = subColor)
                         }
+                    }
+                    if (track.current) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Rounded.Equalizer, null, tint = onBg, modifier = Modifier.size(22.dp))
                     }
                 }
             }
         }
     }
     }
+}
+
+private val QUEUE_ART_SIZE = 48.dp
+private val QUEUE_ART_CORNER = 8.dp
+private const val QUEUE_ART_PX = 128
+
+/** How long a pending knob pick in [QueueCard] waits for the player to update the queue before expiring. */
+private const val QUEUE_FOCUS_RESTORE_MS = 2_500L
+
+/**
+ * Stable, collision-free `LazyColumn` keys for [queue]: `"<id>#<occurrence>"`. Unlike positional
+ * keys (`"$i:$id"`), a track keeps its key when earlier tracks drop off the front of the queue, so
+ * Compose doesn't dispose the focused row; duplicate ids from buggy apps still get distinct keys.
+ */
+internal fun queueRowKeys(queue: List<QueueTrack>): List<String> {
+    val seen = HashMap<Long, Int>(queue.size)
+    return queue.map { track ->
+        val occurrence = seen[track.id] ?: 0
+        seen[track.id] = occurrence + 1
+        "${track.id}#$occurrence"
+    }
+}
+
+/**
+ * Whether [QueueCard] should move focus onto the newly playing row after a song change: only in
+ * key/knob mode outside the layout editor, and only when focus is in the card or a track was just
+ * picked here without the driver moving the knob elsewhere since.
+ */
+internal fun shouldFocusCurrentQueueRow(
+    keyInput: Boolean,
+    editing: Boolean,
+    cardHasFocus: Boolean,
+    restoreFocusAtMove: Int,
+    knobMoves: Int,
+): Boolean = keyInput && !editing && (cardHasFocus || (restoreFocusAtMove >= 0 && restoreFocusAtMove == knobMoves))
+
+/** Square rounded album-art thumbnail for a queue row, or a neutral music-note tile when unavailable. */
+@Composable
+private fun QueueThumbnail(art: Bitmap?, current: Boolean) {
+    val shape = RoundedCornerShape(QUEUE_ART_CORNER)
+    if (art != null) {
+        Image(art.asImageBitmap(), null, Modifier.size(QUEUE_ART_SIZE).clip(shape), contentScale = ContentScale.Crop)
+    } else {
+        val tileBg = if (current) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+            else MaterialTheme.colorScheme.surfaceContainerHighest
+        val iconTint = if (current) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        Box(Modifier.size(QUEUE_ART_SIZE).clip(shape).background(tileBg), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.MusicNote, null, tint = iconTint, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/** Resolves a queue track's thumbnail from its embedded bitmap, cached/async URI or bytes, or now-playing art for the active row. */
+@Composable
+private fun rememberQueueArt(track: QueueTrack, nowPlayingArt: Bitmap?): Bitmap? {
+    if (track.art != null) return track.art
+    val hooks = LocalDashCardHooks.current
+    val uri = track.artUri
+    val data = track.artData
+    val owner = track.owner
+    val dataKey = remember(data) { data?.let { "${it.size}:${it.contentHashCode()}" } }
+    val hasSource = uri != null || data != null
+    val loaded by produceState(
+        initialValue = if (hasSource) hooks.cachedMediaArt(uri, data, owner, QUEUE_ART_PX) else null,
+        key1 = uri, key2 = dataKey, key3 = owner,
+    ) {
+        if (!hasSource) { value = null; return@produceState }
+        val cached = hooks.cachedMediaArt(uri, data, owner, QUEUE_ART_PX)
+        if (cached != null) { value = cached; return@produceState }
+        value = hooks.loadMediaArt(uri, data, owner, QUEUE_ART_PX)
+    }
+    return loaded ?: if (track.current) nowPlayingArt else null
 }
 
 /** Rows the queue card shows while driving at most. */

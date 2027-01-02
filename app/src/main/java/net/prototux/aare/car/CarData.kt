@@ -1,10 +1,22 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.control.message.ServiceDiscoveryResponseOuterClass.ServiceDiscoveryResponse
-import aap_protobuf.service.sensorsource.message.SensorBatchOuterClass.SensorBatch
-import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
-import aap_protobuf.service.sensorsource.message.VehicleEnergyModelDataOuterClass.VehicleEnergyModelData
 import android.util.Log
+import net.prototux.aare.link.CarAbout
+import net.prototux.aare.link.CarCompass
+import net.prototux.aare.link.CarDeadReckoning
+import net.prototux.aare.link.CarDoors
+import net.prototux.aare.link.CarEnergyModel
+import net.prototux.aare.link.CarEnvironment
+import net.prototux.aare.link.CarFuel
+import net.prototux.aare.link.CarGear
+import net.prototux.aare.link.CarHvac
+import net.prototux.aare.link.CarLights
+import net.prototux.aare.link.CarOdometer
+import net.prototux.aare.link.CarReadings
+import net.prototux.aare.link.CarSatellites
+import net.prototux.aare.link.CarSensor
+import net.prototux.aare.link.CarSpeed
+import net.prototux.aare.link.CarVector
 import net.prototux.aare.DiagLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,7 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Everything the car tells us about itself: who it is (service discovery) and the latest value
- * of each sensor, converted from AAP's fixed-point fields to plain units. One car at a time, so
+ * of each sensor. One car at a time, so
  * this is process-wide; [discovered] starts a new car and [reset] forgets it.
  *
  * Fed from the session's reader thread; [state] and the listeners can be read from any thread.
@@ -26,96 +38,72 @@ object CarData {
 
     data class Identity(val make: String, val model: String, val year: Int?)
 
-    data class Speed(val metersPerSecond: Float, val cruiseEngaged: Boolean?, /** unit not documented by AAP */ val cruiseSetSpeed: Int?)
-    data class Odometer(val km: Float, val tripKm: Float?)
-    /** [rangeKm]: AAP's "range" has no unit suffix; the old car support library documents km. */
-    data class Fuel(val levelPercent: Int?, val rangeKm: Int?, val low: Boolean?)
-    data class Compass(val bearingDeg: Float, val pitchDeg: Float?, val rollDeg: Float?)
-    data class Environment(val temperatureC: Float?, val pressureKpa: Float?, /** 0 = dry, higher = heavier rain */ val rain: Int?)
-    data class Hvac(val targetC: Float?, val currentC: Float?)
-    data class DeadReckoning(val steeringAngleDeg: Float?, val wheelSpeedsMps: List<Float>)
-    data class Doors(val hoodOpen: Boolean?, val trunkOpen: Boolean?, val doorsOpen: List<Boolean>) {
-        val anyOpen get() = hoodOpen == true || trunkOpen == true || doorsOpen.any { it }
-    }
-    enum class HeadLights { OFF, ON, HIGH }
-    enum class Turn { NONE, LEFT, RIGHT }
-    data class Lights(val headLights: HeadLights?, val turn: Turn?, val hazard: Boolean?)
-    data class Vector3(val x: Float?, val y: Float?, val z: Float?)
-    data class Satellites(val inUse: Int, val inView: Int?)
-    /** An electric car's battery as the energy model reads it (sensor 23). */
-    data class EnergyModel(
-        val batteryWh: Int?, val capacityWh: Int?, val hvacOn: Boolean?,
-        val outsideTemperatureC: Float?, val batteryTemperatureC: Float?,
-    ) {
-        val batteryPercent: Float? get() =
-            if (batteryWh != null && capacityWh != null && capacityWh > 0) 100f * batteryWh / capacityWh else null
-    }
-
     data class State(
         /** False until a car is connected; values below are then all null. */
         val connected: Boolean = false,
         val identity: Identity? = null,
         /** Sensors the car advertises (not all of them ever report). */
-        val advertised: Set<SensorType> = emptySet(),
-        /** AAP FuelType / EvConnectorType numbers (same numbering as the Car App Library's EnergyProfile). */
+        val advertised: Set<CarSensor> = emptySet(),
+        /** Numbered like the Car App Library's EnergyProfile. */
         val fuelTypes: List<Int> = emptyList(),
         val evConnectorTypes: List<Int> = emptyList(),
 
         val drivingStatus: Timed<Int>? = null,
         val nightMode: Timed<Boolean>? = null,
-        val speed: Timed<Speed>? = null,
+        val speed: Timed<CarSpeed>? = null,
         val gear: Timed<Int>? = null,
         val parkingBrake: Timed<Boolean>? = null,
-        val compass: Timed<Compass>? = null,
+        val compass: Timed<CarCompass>? = null,
         val rpm: Timed<Float>? = null,
-        val odometer: Timed<Odometer>? = null,
-        val fuel: Timed<Fuel>? = null,
-        val environment: Timed<Environment>? = null,
-        val hvac: Timed<Hvac>? = null,
-        val deadReckoning: Timed<DeadReckoning>? = null,
+        val odometer: Timed<CarOdometer>? = null,
+        val fuel: Timed<CarFuel>? = null,
+        val environment: Timed<CarEnvironment>? = null,
+        val hvac: Timed<CarHvac>? = null,
+        val deadReckoning: Timed<CarDeadReckoning>? = null,
         val passengerPresent: Timed<Boolean>? = null,
-        val doors: Timed<Doors>? = null,
-        val lights: Timed<Lights>? = null,
-        /** One per tyre, in kPa (AAP sends tire_pressures_e2; kPa is our reading of the unit). */
+        val doors: Timed<CarDoors>? = null,
+        val lights: Timed<CarLights>? = null,
+        /** One per tyre. */
         val tirePressuresKpa: Timed<List<Float>>? = null,
         /** m/s² */
-        val accelerometer: Timed<Vector3>? = null,
+        val accelerometer: Timed<CarVector>? = null,
         /** rad/s */
-        val gyroscope: Timed<Vector3>? = null,
-        val satellites: Timed<Satellites>? = null,
+        val gyroscope: Timed<CarVector>? = null,
+        val satellites: Timed<CarSatellites>? = null,
         val tollCardPresent: Timed<Boolean>? = null,
         /** Raw OBD-II trouble codes, as the car sends them. */
         val diagnostics: Timed<ByteArray>? = null,
-        val energyModel: Timed<EnergyModel>? = null,
+        val energyModel: Timed<CarEnergyModel>? = null,
     ) {
-        fun has(type: SensorType) = type in advertised
+        fun has(sensor: CarSensor) = sensor in advertised
 
-        /** GEAR_PARK is 101, GEAR_REVERSE 102, GEAR_DRIVE 100, numbers are manual gears. */
+        /** Numbers other than [CarGear]'s are manual gears. */
         val gearName: String? get() = gear?.value?.let {
-            when (it) { 0 -> "neutral"; 100 -> "drive"; 101 -> "park"; 102 -> "reverse"; else -> "gear $it" }
+            when (it) {
+                CarGear.NEUTRAL -> "neutral"
+                CarGear.DRIVE -> "drive"
+                CarGear.PARK -> "park"
+                CarGear.REVERSE -> "reverse"
+                else -> "gear $it"
+            }
         }
     }
 
-    /** Which part of [State] a batch touched, so listeners only refresh what changed. */
-    enum class Kind {
-        LOCATION, COMPASS, SPEED, RPM, ODOMETER, FUEL, PARKING_BRAKE, GEAR, DIAGNOSTICS, NIGHT_MODE, ENVIRONMENT, HVAC,
-        DRIVING_STATUS, DEAD_RECKONING, PASSENGER, DOORS, LIGHTS, TIRE_PRESSURE, ACCELEROMETER, GYROSCOPE, GPS_SATELLITES, TOLL_CARD,
-        ENERGY_MODEL,
-    }
-
     fun interface Listener {
-        /** Called on the session's reader thread: post elsewhere for anything slow. */
-        fun onCarData(state: State, changed: Set<Kind>)
+        /** [changed]: what the news was about. Called on the session's reader thread: post elsewhere for anything slow. */
+        fun onCarData(state: State, changed: Set<CarSensor>)
     }
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
     private val listeners = CopyOnWriteArrayList<Listener>()
     private val lock = Any()
-    /** Batch fields AARE has no use for that this car was already logged as sending. */
-    private val loggedUnused = HashSet<String>()
+    /** What AARE has no use for that this car was already logged as sending. */
+    private val loggedUnused = HashSet<CarSensor>()
     /** Whoever last called [discovered]: a quick reconnect's teardown must not [reset] a car the new session already found. */
     private var owner: Any? = null
+    /** The first energy model, with a level nothing has borne out yet ([SETTLED_MS]). */
+    private var unsettled: Timed<CarEnergyModel>? = null
 
     fun addListener(l: Listener) { listeners.addIfAbsent(l) }
     fun removeListener(l: Listener) { listeners.remove(l) }
@@ -124,51 +112,29 @@ object CarData {
      * A new car: its identity and the sensors and fuels it advertises. Forgets the previous car's
      * values. [forceElectric]: see [fuelTypes].
      */
-    fun discovered(response: ServiceDiscoveryResponse, owner: Any? = null, forceElectric: Boolean = false) {
-        val hu = response.headunitInfo
-        val sensors = response.channelsList.firstOrNull { it.hasSensorSourceService() }?.sensorSourceService
+    fun discovered(about: CarAbout, owner: Any? = null, forceElectric: Boolean = false) {
         synchronized(lock) {
             this.owner = owner
+            unsettled = null
             loggedUnused.clear()
             _state.value = State(
                 connected = true,
-                identity = Identity(hu.make.ifEmpty { response.make }, hu.model.ifEmpty { response.model },
-                    hu.year.ifEmpty { response.year }.trim().toIntOrNull()),
-                // sensor_type is optional: an unknown type parses as unset and would read as the default (location).
-                advertised = sensors?.sensorsList?.filter { it.hasSensorType() }?.map { it.sensorType }?.toSet().orEmpty(),
-                fuelTypes = fuelTypes(sensors?.supportedFuelTypesList?.map { it.number }.orEmpty(), forceElectric),
-                evConnectorTypes = sensors?.supportedEvConnectorTypesList?.map { it.number }.orEmpty(),
+                identity = Identity(about.make, about.model, about.year),
+                advertised = about.sensors,
+                fuelTypes = fuelTypes(about.fuelTypes, forceElectric),
+                evConnectorTypes = about.evConnectorTypes,
             )
         }
-        val now = _state.value
-        DiagLog.add(summary(response, now.identity, now.advertised))
+        DiagLog.add(summary(about))
     }
 
     /** The car, its services and the sensors it advertises, as one connection log line. */
-    internal fun summary(response: ServiceDiscoveryResponse, id: Identity?, advertised: Set<SensorType>): String =
-        "car: " + listOfNotNull(id?.make?.ifBlank { null }, id?.model?.ifBlank { null }, id?.year?.toString()).joinToString(" ").ifEmpty { "unknown" } +
-            "; services: ${response.channelsList.joinToString { serviceName(it) }}" +
-            "; sensors: ${advertised.sortedBy { it.number }.joinToString { it.name.removePrefix("SENSOR_") }.ifEmpty { "none" }}"
+    internal fun summary(about: CarAbout): String =
+        "car: " + listOfNotNull(about.make.ifBlank { null }, about.model.ifBlank { null }, about.year?.toString()).joinToString(" ").ifEmpty { "unknown" } +
+            "; services: ${about.services.joinToString()}" +
+            "; sensors: ${about.sensors.sorted().joinToString { it.name }.ifEmpty { "none" }}"
 
-    /** What a discovered service is, with its channel id; vendor extensions with their name. */
-    internal fun serviceName(s: aap_protobuf.service.ServiceOuterClass.Service): String = when {
-        s.hasSensorSourceService() -> "sensors"
-        s.hasMediaSinkService() -> "media sink"
-        s.hasInputSourceService() -> "input"
-        s.hasMediaSourceService() -> "microphone"
-        s.hasBluetoothService() -> "bluetooth"
-        s.hasRadioService() -> "radio"
-        s.hasNavigationStatusService() -> "navigation status"
-        s.hasMediaPlaybackService() -> "media playback status"
-        s.hasPhoneStatusService() -> "phone status"
-        s.hasMediaBrowserService() -> "media browser"
-        s.hasVendorExtensionService() -> "vendor extension '${s.vendorExtensionService.name}'"
-        s.hasGenericNotificationService() -> "generic notification"
-        s.hasWifiProjectionService() -> "wifi projection"
-        else -> "unknown"
-    } + "#${s.id}"
-
-    /** AAP's FUEL_TYPE_UNKNOWN and FUEL_TYPE_ELECTRIC. */
+    /** EnergyProfile's unknown and electric. */
     private const val FUEL_UNKNOWN = 0
     private const val FUEL_ELECTRIC = 10
 
@@ -184,105 +150,85 @@ object CarData {
         synchronized(lock) {
             if (owner != null && this.owner !== owner) return
             this.owner = null
+            unsettled = null
             _state.value = State()
         }
     }
 
-    /** Folds a sensor batch into [state] and tells the listeners what changed. Returns the changed kinds. */
-    fun update(batch: SensorBatch): Set<Kind> {
-        val now = System.currentTimeMillis()
-        val changed = HashSet<Kind>()
+    /** Folds the car's news into [state] and tells the listeners what changed. Returns what did. */
+    fun update(news: CarReadings, now: Long = System.currentTimeMillis()): Set<CarSensor> {
+        val changed = HashSet<CarSensor>()
+        /** [value] with its time, or what was known ([old]) when there's no news. */
+        fun <T : Any> fresh(sensor: CarSensor, value: T?, old: Timed<T>?): Timed<T>? =
+            if (value == null) old else Timed(value, now).also { changed += sensor }
         val next = synchronized(lock) {
-            var s = _state.value
-            // A batch may hold several samples of a sensor: the last one is the newest.
-            if (batch.locationDataCount > 0) changed += Kind.LOCATION // the Location itself lives in CarRuntime
-            batch.compassDataList.lastOrNull()?.let { c ->
-                s = s.copy(compass = Timed(Compass(c.bearingE6 / 1e6f, if (c.hasPitchE6()) c.pitchE6 / 1e6f else null,
-                    if (c.hasRollE6()) c.rollE6 / 1e6f else null), now)); changed += Kind.COMPASS
-            }
-            batch.speedDataList.lastOrNull()?.let { v ->
-                s = s.copy(speed = Timed(Speed(v.speedE3 / 1e3f, if (v.hasCruiseEngaged()) v.cruiseEngaged else null,
-                    if (v.hasCruiseSetSpeed()) v.cruiseSetSpeed else null), now)); changed += Kind.SPEED
-            }
-            batch.rpmDataList.lastOrNull()?.let { s = s.copy(rpm = Timed(it.rpmE3 / 1e3f, now)); changed += Kind.RPM }
-            batch.odometerDataList.lastOrNull()?.let { o ->
-                s = s.copy(odometer = Timed(Odometer(o.kmsE1 / 10f, if (o.hasTripKmsE1()) o.tripKmsE1 / 10f else null), now)); changed += Kind.ODOMETER
-            }
-            batch.fuelDataList.lastOrNull()?.let { f ->
-                s = s.copy(fuel = Timed(Fuel(if (f.hasFuelLevel()) f.fuelLevel else null, if (f.hasRange()) f.range else null,
-                    if (f.hasLowFuelWarning()) f.lowFuelWarning else null), now)); changed += Kind.FUEL
-            }
-            batch.parkingBrakeDataList.lastOrNull()?.let { s = s.copy(parkingBrake = Timed(it.parkingBrake, now)); changed += Kind.PARKING_BRAKE }
-            batch.gearDataList.lastOrNull()?.let { s = s.copy(gear = Timed(it.gear.number, now)); changed += Kind.GEAR }
-            batch.diagnosticsDataList.lastOrNull()?.let { s = s.copy(diagnostics = Timed(it.dtc.toByteArray(), now)); changed += Kind.DIAGNOSTICS }
-            batch.nightModeDataList.lastOrNull()?.let { s = s.copy(nightMode = Timed(it.nightMode, now)); changed += Kind.NIGHT_MODE }
-            batch.environmentDataList.lastOrNull()?.let { e ->
-                s = s.copy(environment = Timed(Environment(if (e.hasTemperatureE3()) e.temperatureE3 / 1e3f else null,
-                    if (e.hasPressureE3()) e.pressureE3 / 1e3f else null, if (e.hasRain()) e.rain else null), now)); changed += Kind.ENVIRONMENT
-            }
-            batch.hvacDataList.lastOrNull()?.let { h ->
-                s = s.copy(hvac = Timed(Hvac(if (h.hasTargetTemperatureE3()) h.targetTemperatureE3 / 1e3f else null,
-                    if (h.hasCurrentTemperatureE3()) h.currentTemperatureE3 / 1e3f else null), now)); changed += Kind.HVAC
-            }
-            batch.drivingStatusDataList.lastOrNull()?.let { s = s.copy(drivingStatus = Timed(it.status, now)); changed += Kind.DRIVING_STATUS }
-            batch.deadReckoningDataList.lastOrNull()?.let { d ->
-                s = s.copy(deadReckoning = Timed(DeadReckoning(if (d.hasSteeringAngleE1()) d.steeringAngleE1 / 10f else null,
-                    d.wheelSpeedE3List.map { it / 1e3f }), now)); changed += Kind.DEAD_RECKONING
-            }
-            batch.passengerDataList.lastOrNull()?.let { p ->
-                if (p.hasPassengerPresent()) { s = s.copy(passengerPresent = Timed(p.passengerPresent, now)); changed += Kind.PASSENGER }
-            }
-            batch.doorDataList.lastOrNull()?.let { d ->
-                s = s.copy(doors = Timed(Doors(if (d.hasHoodOpen()) d.hoodOpen else null, if (d.hasTrunkOpen()) d.trunkOpen else null,
-                    d.doorOpenList.toList()), now)); changed += Kind.DOORS
-            }
-            batch.lightDataList.lastOrNull()?.let { l ->
-                val head = if (l.hasHeadLightState()) when (l.headLightState.number) { 2 -> HeadLights.ON; 3 -> HeadLights.HIGH; else -> HeadLights.OFF } else null
-                val turn = if (l.hasTurnIndicatorState()) when (l.turnIndicatorState.number) { 2 -> Turn.LEFT; 3 -> Turn.RIGHT; else -> Turn.NONE } else null
-                s = s.copy(lights = Timed(Lights(head, turn, if (l.hasHazardLightsOn()) l.hazardLightsOn else null), now)); changed += Kind.LIGHTS
-            }
-            batch.tirePressureDataList.lastOrNull()?.let { t ->
-                s = s.copy(tirePressuresKpa = Timed(t.tirePressuresE2List.map { it / 1e2f }, now)); changed += Kind.TIRE_PRESSURE
-            }
-            batch.accelerometerDataList.lastOrNull()?.let { a ->
-                s = s.copy(accelerometer = Timed(Vector3(if (a.hasAccelerationXE3()) a.accelerationXE3 / 1e3f else null,
-                    if (a.hasAccelerationYE3()) a.accelerationYE3 / 1e3f else null,
-                    if (a.hasAccelerationZE3()) a.accelerationZE3 / 1e3f else null), now)); changed += Kind.ACCELEROMETER
-            }
-            batch.gyroscopeDataList.lastOrNull()?.let { g ->
-                s = s.copy(gyroscope = Timed(Vector3(if (g.hasRotationSpeedXE3()) g.rotationSpeedXE3 / 1e3f else null,
-                    if (g.hasRotationSpeedYE3()) g.rotationSpeedYE3 / 1e3f else null,
-                    if (g.hasRotationSpeedZE3()) g.rotationSpeedZE3 / 1e3f else null), now)); changed += Kind.GYROSCOPE
-            }
-            batch.gpsSatelliteDataList.lastOrNull()?.let { g ->
-                s = s.copy(satellites = Timed(Satellites(g.numberInUse, if (g.hasNumberInView()) g.numberInView else null), now)); changed += Kind.GPS_SATELLITES
-            }
-            batch.tollCardDataList.lastOrNull()?.let { s = s.copy(tollCardPresent = Timed(it.isCardPresent, now)); changed += Kind.TOLL_CARD }
-            batch.vehicleEnergyModelDataList.lastOrNull()?.takeIf { it.hasVehicleInfo() }?.vehicleInfo?.let { v ->
-                s = s.copy(energyModel = Timed(EnergyModel(
-                    if (v.hasBatteryLevelWh()) v.batteryLevelWh.value else null,
-                    if (v.hasBatteryCapacityWh()) v.batteryCapacityWh.value else null,
-                    if (v.hasHvacStatus() && v.hvacStatus != VehicleEnergyModelData.HvacStatus.UNKNOWN_HVAC_STATUS)
-                        v.hvacStatus == VehicleEnergyModelData.HvacStatus.ON_HVAC_STATUS else null,
-                    if (v.hasExternalTempCelsius()) v.externalTempCelsius else null,
-                    if (v.hasBatteryTempCelsius()) v.batteryTempCelsius else null,
-                ), now)); changed += Kind.ENERGY_MODEL
-            }
+            val s = _state.value
+            if (news.location != null) changed += CarSensor.LOCATION // the Location itself lives in CarRuntime
+            val energy = news.energyModel?.let { energyModel(it, s, now) }
+                ?: unsettled?.takeIf { now - it.atMillis >= SETTLED_MS }?.let { unsettled = null; it.value }
+            _state.value = s.copy(
+                compass = fresh(CarSensor.COMPASS, news.compass, s.compass),
+                speed = fresh(CarSensor.SPEED, news.speed, s.speed),
+                rpm = fresh(CarSensor.RPM, news.rpm, s.rpm),
+                odometer = fresh(CarSensor.ODOMETER, news.odometer, s.odometer),
+                fuel = fresh(CarSensor.FUEL, news.fuel?.let(::fuel), s.fuel),
+                parkingBrake = fresh(CarSensor.PARKING_BRAKE, news.parkingBrake, s.parkingBrake),
+                gear = fresh(CarSensor.GEAR, news.gear, s.gear),
+                diagnostics = fresh(CarSensor.DIAGNOSTICS, news.diagnostics, s.diagnostics),
+                nightMode = fresh(CarSensor.NIGHT_MODE, news.nightMode, s.nightMode),
+                environment = fresh(CarSensor.ENVIRONMENT, news.environment, s.environment),
+                hvac = fresh(CarSensor.HVAC, news.hvac, s.hvac),
+                drivingStatus = fresh(CarSensor.DRIVING_STATUS, news.drivingStatus, s.drivingStatus),
+                deadReckoning = fresh(CarSensor.DEAD_RECKONING, news.deadReckoning, s.deadReckoning),
+                passengerPresent = fresh(CarSensor.PASSENGER, news.passengerPresent, s.passengerPresent),
+                doors = fresh(CarSensor.DOORS, news.doors, s.doors),
+                lights = fresh(CarSensor.LIGHTS, news.lights, s.lights),
+                tirePressuresKpa = fresh(CarSensor.TIRE_PRESSURE, news.tirePressuresKpa, s.tirePressuresKpa),
+                accelerometer = fresh(CarSensor.ACCELEROMETER, news.accelerometer, s.accelerometer),
+                gyroscope = fresh(CarSensor.GYROSCOPE, news.gyroscope, s.gyroscope),
+                satellites = fresh(CarSensor.GPS_SATELLITES, news.satellites, s.satellites),
+                tollCardPresent = fresh(CarSensor.TOLL_CARD, news.tollCardPresent, s.tollCardPresent),
+                energyModel = fresh(CarSensor.ENERGY_MODEL, energy, s.energyModel),
+            )
             // Nothing in AARE (nor in the Car App Library) takes these: say once that the car sends them.
-            if (batch.trailerDataCount > 0) logUnused("trailer data")
-            batch.rawVehicleEnergyModelDataList.lastOrNull()?.let { logUnused("raw energy model (${it.data.size()} bytes)", "raw energy model") }
-            batch.rawEvTripSettingsDataList.lastOrNull()?.let { logUnused("raw EV trip settings (${it.data.size()} bytes)", "raw EV trip settings") }
-            _state.value = s
-            s
+            for ((sensor, bytes) in news.unused) if (loggedUnused.add(sensor)) {
+                Log.i(TAG, "the car sends ${sensor.name.lowercase().replace('_', ' ')}${if (bytes > 0) " ($bytes bytes)" else ""}, which AARE doesn't use")
+            }
+            _state.value
         }
         if (changed.isNotEmpty()) for (l in listeners) runCatching { l.onCarData(next, changed) }
         return changed
     }
 
-    /** Called under [lock]. */
-    private fun logUnused(what: String, key: String = what) {
-        if (loggedUnused.add(key)) Log.i(TAG, "the car sends $what, which AARE doesn't use")
+    /** Nothing left, and no warning of it: that's no empty battery or tank, but a car that doesn't know yet. */
+    private fun fuel(f: CarFuel): CarFuel {
+        fun known(value: Int?) = value?.takeIf { f.low != false || it > 0 }
+        return f.copy(levelPercent = known(f.levelPercent), rangeKm = known(f.rangeKm))
     }
 
+    /** What to believe of the energy model [sent], see [SETTLED_MS] and [POSSIBLE_C]. Called under [lock]. */
+    private fun energyModel(sent: CarEnergyModel, s: State, now: Long): CarEnergyModel {
+        val model = sent.copy(outsideTemperatureC = sent.outsideTemperatureC?.takeIf { it in POSSIBLE_C },
+            batteryTemperatureC = sent.batteryTemperatureC?.takeIf { it in POSSIBLE_C })
+        val first = unsettled
+        // The same level again bears nothing out: a stand-in may be repeated. The rest counts at once.
+        val waits = s.energyModel == null || (first != null && first.value.sameLevel(model))
+        unsettled = if (waits) Timed(model, first?.atMillis ?: now) else null
+        // Waited long enough with this very news: it counts now.
+        unsettled?.takeIf { now - it.atMillis >= SETTLED_MS }?.let { unsettled = null; return it.value }
+        return if (waits) model.copy(batteryWh = null, capacityWh = null) else model
+    }
+
+    private fun CarEnergyModel.sameLevel(other: CarEnergyModel) = batteryWh == other.batteryWh && capacityWh == other.capacityWh
+
     private const val TAG = "AareCarData"
+
+    /**
+     * The first energy model can be a stand-in: a Ford F-150 Lightning answers at once with a nearly full battery, whatever it
+     * is, and takes that back 7 s later. A level counts once another one has come, or none in this time.
+     */
+    private const val SETTLED_MS = 15_000L
+
+    /** What air and batteries can have. A Lightning that is switched off says 87 °C, the byte 254, which stands for "unknown". */
+    private val POSSIBLE_C = -60f..80f
 }

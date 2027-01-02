@@ -236,7 +236,16 @@ internal class SessionSource(
         val current = queue.indexOfFirst { it.queueId == active }.coerceAtLeast(0)
         val start = (current - 20).coerceAtLeast(0)
         return queue.subList(start, (start + 200).coerceAtMost(queue.size)).map {
-            QueueEntry(it.queueId, it.description.title?.toString().orEmpty(), it.description.subtitle?.toString().orEmpty(), it.queueId == active)
+            val d = it.description
+            QueueEntry(
+                id = it.queueId,
+                title = d.title?.toString().orEmpty(),
+                subtitle = d.subtitle?.toString().orEmpty(),
+                current = it.queueId == active,
+                art = d.iconBitmap,
+                artUri = d.iconUri,
+                owner = packageName,
+            )
         }
     }
 
@@ -263,12 +272,25 @@ internal class SessionSource(
 
     // ------------------------------------------------------------- transport
 
-    override fun playPause() {
-        if (controller.playbackState?.state in PLAYING_STATES) controller.transportControls.pause()
-        else controller.transportControls.play()
+    override fun playPause(): Boolean {
+        val play = controller.playbackState?.state !in PLAYING_STATES
+        if (play) play() else pause()
+        return play
     }
 
-    override fun pause() = controller.transportControls.pause()
+    override fun play() = controller.transportControls.play()
+
+    override fun pause() {
+        val ps = controller.playbackState
+        val actions = ps?.actions ?: 0L
+        val stop = stopsToPause(
+            playing = ps?.state in PLAYING_STATES,
+            canPause = actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) != 0L,
+            canStop = actions and PlaybackState.ACTION_STOP != 0L,
+        )
+        if (stop) controller.transportControls.stop() else controller.transportControls.pause()
+    }
+
     override fun next() = controller.transportControls.skipToNext()
     override fun previous() = controller.transportControls.skipToPrevious()
     override fun seekTo(positionMs: Long) = controller.transportControls.seekTo(positionMs)

@@ -15,10 +15,13 @@ interface HostEnvironment {
 
     val night: Boolean
 
-    /** The area apps draw in, in dp, and its density. */
+    /** The car screen's content area, in dp, and its density. An app usually has only a part of it ([CarAppConnection.setSlot]). */
     val screenWidthDp: Int
     val screenHeightDp: Int
     val densityDpi: Int
+
+    /** The driver is trying the dashboard's layouts: an app's map has a smaller slot only until they pick one. */
+    val tryingLayouts: Boolean get() = false
 
     /** Content limits per ConstraintManager content type. */
     fun contentLimit(type: Int): Int

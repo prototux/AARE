@@ -1,7 +1,7 @@
 package net.prototux.aare.ui.car
 
 /**
- * The apps the user chose for the rail (a setting, `Settings.railApps`), picked on the phone.
+ * The apps the user chose for the rail (a setting, `Settings.bar.railApps`), picked on the phone.
  * Empty: no choice was made, and the rail keeps its built-in set (today's behaviour).
  */
 

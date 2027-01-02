@@ -11,16 +11,15 @@ if (mockups) apply(plugin = libs.plugins.paparazzi.get().pluginId)
 android {
     namespace = "net.prototux.aare"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
         applicationId = "net.prototux.aare"
-        // Android 7. Newer features need newer Android: notification channels and foreground-
-        // service start (8), car audio by screen capture and the modern Wi-Fi join (10), Shizuku
-        // capture (12); older phones fall back or go without. A one-time notice on Android 7
-        // (MainActivity) lists what's limited there.
-        minSdk = 24
+        // The oldest Android is each variant's own (productFlavors below). Newer features need newer
+        // Android: notification channels and foreground-service start (8), car audio by screen
+        // capture and the modern Wi-Fi join (10), Shizuku capture (12); older phones fall back or go
+        // without. A one-time notice on Android 6 and 7 (MainActivity) lists what's limited there.
         targetSdk = 37
         // The released version, raised in the release commit (the release workflow checks that the
         // tag matches): F-Droid builds the tag and reads it from here. versionCode is
@@ -32,6 +31,24 @@ android {
         // The check for a newer release on GitHub (UpdateChecker): off with -Paare.updateCheck=false,
         // for stores that update the app themselves (F-Droid).
         buildConfigField("boolean", "UPDATE_CHECK", (providers.gradleProperty("aare.updateCheck").orNull != "false").toString())
+    }
+
+    // Two APKs from the same code, with the same id and signature, so one installs over the other:
+    // modern, for everyone, and legacy, for Android 6, with the last libraries that still run there
+    // (see the dependencies). Legacy is best effort: it goes the day it needs code of its own.
+    flavorDimensions += "android"
+    productFlavors {
+        create("modern") {
+            dimension = "android"
+            isDefault = true
+            minSdk = 24
+            buildConfigField("boolean", "LEGACY", "false")
+        }
+        create("legacy") {
+            dimension = "android"
+            minSdk = 23
+            buildConfigField("boolean", "LEGACY", "true")
+        }
     }
 
     signingConfigs {
@@ -56,6 +73,12 @@ android {
             }
         }
     }
+    // No list of the app's libraries in the APK: it's encrypted for Google Play, nobody else can read
+    // it, and F-Droid refuses APKs that carry one.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -77,22 +100,27 @@ android {
         disable += setOf("ProtectedPermissions", "QueryAllPackagesPermission")
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
         // CI's check on every pull request (-Paare.apiCheck): only calls the oldest supported
-        // Android doesn't have, which crash there and nowhere else. Everything else lint finds,
+        // Android doesn't have (lintLegacyDebug), which crash there and nowhere else. Everything else lint finds,
         // missing translations included, waits for the release's own lint.
         if (providers.gradleProperty("aare.apiCheck").isPresent) checkOnly += "NewApi"
     }
 }
 
 dependencies {
+    implementation(project(":link"))
     implementation(project(":aap"))
-    implementation(platform(libs.androidx.compose.bom))
+    implementation(project(":carplay"))
+    "modernImplementation"(platform(libs.androidx.compose.bom))
+    "modernImplementation"(libs.androidx.core.ktx)
+    // The last versions for Android 6. Not in the version catalog: Dependabot would raise them too.
+    "legacyImplementation"(platform("${libs.androidx.compose.bom.get().module}:2026.09.00"))
+    "legacyImplementation"("${libs.androidx.core.ktx.get().module}:1.19.1")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.car.app)

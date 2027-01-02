@@ -3,22 +3,24 @@ agp = "9.5.3"
 # Car screen mockups for the README, drawn on the JVM in the unit tests (no emulator).
 paparazzi = "2.0.0-alpha05.1"
 kotlin = "2.5.0"
-composeBom = "2026.09.00"
-coreKtx = "1.19.1"
+composeBom = "2026.12.00"
+coreKtx = "1.20.0"
 lifecycle = "2.9.4"
 activityCompose = "1.8.2"
 carApp = "1.8.0-rc01"
 media3 = "1.11.1"
 androidxMedia = "1.6.0"
-protobuf = "4.37.0"
+protobuf = "4.37.1"
 protobufPlugin = "0.10.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
 # The real org.json for JVM unit tests (Android's is a stub there); public domain.
-orgJson = "20260814"
+orgJson = "20261213"
 shizuku = "13.1.5"
 hiddenApiBypass = "6.2"
 libxposed = "102.0.0"
+# The encryption CarPlay needs and Android has only in newer versions, or not at all; a licence like MIT's.
+bouncycastle = "1.87"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -48,6 +50,7 @@ shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuk
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 hiddenapibypass = { group = "org.lsposed.hiddenapibypass", name = "hiddenapibypass", version.ref = "hiddenApiBypass" }
 libxposed-api = { group = "io.github.libxposed", name = "api", version.ref = "libxposed" }
+bouncycastle = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

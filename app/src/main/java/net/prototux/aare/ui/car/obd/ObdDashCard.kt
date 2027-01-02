@@ -58,7 +58,7 @@ private class Reading(val icon: ImageVector, val label: String, val value: Strin
  * The Cockpit's dashboard card: the speed with the gear, the rev counter as a bar with its scale
  * under it (the range and the red line from the app's settings), and a tile for each value.
  * In the theme's own colours, like the other dashboard cards. Shown only while the adapter gives
- * readings (CarShell); [compact] for a thin strip.
+ * readings (DashSlot); [compact] for a thin strip.
  */
 @Composable
 internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
@@ -69,24 +69,25 @@ internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
     val redline = settings.redline
 
     // The values picked in the app's settings, in their order; one the car doesn't report is left out.
-    val kmpl = stringResource(R.string.obd_unit_kmpl)
+    val u = remember { ObdUnits.of() }
+    val economy = economyUnit(u)
     val readings = settings.cardValues.mapNotNull { v ->
         val label = stringResource(v.label)
         when (v) {
-            CardValue.COOLANT -> r.coolant?.let { Reading(v.icon, label, "%.0f".format(it), "°C") }
-            CardValue.OIL -> r.oil?.let { Reading(v.icon, label, "%.0f".format(it), "°C") }
-            CardValue.INTAKE -> r.intakeAir?.let { Reading(v.icon, label, "%.0f".format(it), "°C") }
-            CardValue.OUTSIDE -> r.outside?.let { Reading(v.icon, label, "%.0f".format(it), "°C") }
-            CardValue.GAUGE -> snap.gauge?.let { if (snap.showsBoost) Reading(v.icon, label, "%+.2f".format(it), "bar") else Reading(v.icon, label, "%.0f".format(it), "%") }
+            CardValue.COOLANT -> r.coolant?.let { Reading(v.icon, label, "%.0f".format(u.temperature(it)), u.temperatureUnit) }
+            CardValue.OIL -> r.oil?.let { Reading(v.icon, label, "%.0f".format(u.temperature(it)), u.temperatureUnit) }
+            CardValue.INTAKE -> r.intakeAir?.let { Reading(v.icon, label, "%.0f".format(u.temperature(it)), u.temperatureUnit) }
+            CardValue.OUTSIDE -> r.outside?.let { Reading(v.icon, label, "%.0f".format(u.temperature(it)), u.temperatureUnit) }
+            CardValue.GAUGE -> snap.gauge?.let { if (snap.showsBoost) Reading(v.icon, label, u.pressurePattern.format(u.pressure(it)), u.pressureUnit) else Reading(v.icon, label, "%.0f".format(it), "%") }
             CardValue.BATTERY -> r.battery?.let { Reading(v.icon, label, "%.1f".format(it), "V") }
             CardValue.FUEL -> r.fuel?.let { Reading(v.icon, label, "%.0f".format(it), "%") }
             CardValue.ETHANOL -> r.ethanol?.let { Reading(v.icon, label, "%.0f".format(it), "%") }
-            CardValue.RANGE -> snap.rangeKm?.let { Reading(v.icon, label, "%.0f".format(it), "km") }
-            CardValue.AVERAGE -> snap.tripAverage?.let { Reading(v.icon, label, "%.1f".format(it), kmpl) }
-            CardValue.NOW -> snap.kmPerLiter?.let { Reading(v.icon, label, "%.1f".format(it), kmpl) }
+            CardValue.RANGE -> snap.rangeKm?.let { Reading(v.icon, label, "%.0f".format(u.distance(it)), u.distanceUnit) }
+            CardValue.AVERAGE -> snap.tripAverage?.let { Reading(v.icon, label, "%.1f".format(u.economy(it)), economy) }
+            CardValue.NOW -> snap.kmPerLiter?.let { Reading(v.icon, label, "%.1f".format(u.economy(it)), economy) }
         }
     }
-    val speed = r.speed?.let { "%.0f".format(it) } ?: DASH
+    val speed = r.speed?.let { "%.0f".format(u.speed(it)) } ?: DASH
     val gear = snap.gear?.let { "${stringResource(R.string.obd_gear)} $it" }
 
     // Line heights follow each text's size (the theme's fixed ones add empty rows on small text).
@@ -100,7 +101,7 @@ internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(speed, fontSize = text(minOf(stripHeight * 0.45f, 44.dp)), fontWeight = FontWeight.Bold, fontFamily = numberFont, maxLines = 1)
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.unit_kmh), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(speedUnit(u), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         RevBar(r.rpm, rpmMax, redline, Modifier.fillMaxWidth().height(10.dp))
@@ -116,7 +117,7 @@ internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
                     // The gear over the unit, so a wide font (the digital-dash one) still leaves room.
                     Column(Modifier.padding(bottom = (8 * k).dp)) {
                         if (gear != null) Text(gear, fontSize = text((18 * k).dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                        Text(stringResource(R.string.unit_kmh), fontSize = text((18 * k).dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(speedUnit(u), fontSize = text((18 * k).dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.height((8 * k).dp))

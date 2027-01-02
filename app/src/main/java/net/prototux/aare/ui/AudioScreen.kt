@@ -55,9 +55,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
+import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.CaptureMethod
@@ -66,6 +70,7 @@ import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CaptureStatus.Reason
 import net.prototux.aare.audio.CaptureStatus.State
+import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.permissions.Capability
 import net.prototux.aare.root.Root
 import net.prototux.aare.service.ProjectionService
@@ -73,19 +78,18 @@ import net.prototux.aare.tts.VoiceEngines
 import rikka.shizuku.Shizuku
 
 /**
- * The car audio page (the design chosen in docs/decisions.md): what you hear in the car and through
- * which method, the method selector, the methods in the order AARE tries them, why the others aren't
- * used, navigation voice, then the car microphone and the sound settings. Everything comes from
- * CaptureStatus.
+ * The car audio page: what you hear in the car and through which method, the method selector, the
+ * methods in the order AARE tries them, why the others aren't used, navigation voice, then the car
+ * microphone and the sound settings. Everything comes from CaptureStatus.
  */
 @Composable
 internal fun AudioSettings(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, openVisuals: () -> Unit) {
     val ctx = LocalContext.current
     val live by CaptureStatus.live.collectAsState()
-    var forced by remember { mutableStateOf(settings.forcedCaptureMethod) }
-    var voiceEnabled by remember { mutableStateOf(settings.carVoice) }
-    var mutePhone by remember { mutableStateOf(settings.mutePhoneWhileCapturing) }
-    var keepNotifications by remember { mutableStateOf(settings.keepNotificationsWhileCapturing) }
+    var forced by remember { mutableStateOf(settings.sound.forcedCaptureMethod) }
+    var voiceEnabled by remember { mutableStateOf(settings.sound.carVoice) }
+    var mutePhone by remember { mutableStateOf(settings.sound.mutePhoneWhileCapturing) }
+    var keepNotifications by remember { mutableStateOf(settings.sound.keepNotificationsWhileCapturing) }
     var captureDetails by remember { mutableStateOf(false) }
     if (captureDetails) PlaybackCaptureDetails { captureDetails = false }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -96,10 +100,10 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
     val privileged = rememberPrivileged()
     @Suppress("UNUSED_EXPRESSION") refresh
     val voiceDefault = VoiceEngines.aareIsDefault(ctx)
-    val voiceSpeaker = VoiceEngines.delegate(ctx, settings.voiceEngine)
+    val voiceSpeaker = VoiceEngines.delegate(ctx, settings.sound.voiceEngine)
     val voiceReady = voiceEnabled && voiceDefault && voiceSpeaker != null
     val setup = CaptureMethods.setup(ctx, state.audioCapture, privileged)
-    val report = CaptureStatus.report(setup, live, settings.captureRefusals, forced)
+    val report = CaptureStatus.report(setup, live, settings.sound.captureRefusals, forced)
     // The system app (Magisk module) is on its way out: shown only where it is installed.
     val shown = report.methods.filter { it.method != CaptureMethod.AUDIO_POLICY || setup.privileged }
     // Screen capture is offered only when nothing better can work, so nobody grants a right AARE won't use.
@@ -117,57 +121,138 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         },
         captureInfo = { captureDetails = true },
     )
+    val known = remember { KnownHeadUnits(ctx) }
+    val car = remember { settings.cars.lastHeadUnit?.takeIf { known.carName(it) != null } }
+    var output by remember { mutableStateOf(settings.sound.soundOutput) }
+    // How the sound gets to the car matters only while some car gets it through AARE.
+    val someCar = remember { known.anyThroughCar() }
+    val throughAare = output.throughCar || someCar
+    var carAudio by remember { mutableStateOf(settings.sound.carAudio) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        StatusCard(report, voiceReady = voiceReady, mutePhone = mutePhone)
-        Section(stringResource(R.string.audio_how_title)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Rounded.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.audio_force_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+        if (throughAare && carAudio) StatusCard(report, voiceReady = voiceReady, mutePhone = mutePhone)
+        SoundOutputSection(
+            output, { output = it; settings.sound.soundOutput = it },
+            ownChoice = car?.takeIf { known.soundOutput(it) != null }?.let { known.carName(it).orEmpty().ifBlank { it } },
+            canHold = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && (privileged.shellAudioHelper || privileged.audioRoot),
+        ) {
+            if (!throughAare) return@SoundOutputSection
+            Toggle(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), carAudio) {
+                carAudio = it; settings.sound.carAudio = it
             }
-            Spacer(Modifier.height(8.dp))
-            Select(null, listOf(AUTOMATIC to stringResource(R.string.audio_force_automatic)) + shown.map { it.method.name to stringResource(it.method.title) },
-                forced?.name ?: AUTOMATIC) { v ->
-                forced = CaptureMethod.entries.firstOrNull { it.name == v }
-                settings.forcedCaptureMethod = forced
+            // Nothing better can work: the one thing to tap is here, not only under the methods.
+            if (carAudio && !othersWork && shown.any { it.needsConsent }) OutlinedButton(onClick = act.allowCapture) {
+                Text(stringResource(R.string.audio_action_allow_capture))
             }
+            Spacer(Modifier.height(12.dp))
         }
-        // Screen capture is (or would be) the method, and Android still asks for it after each restart.
-        val consentTip = !othersWork && shown.any { it.method == CaptureMethod.PLAYBACK_CAPTURE } &&
-            remember(state.audioCapture) { !CaptureMethods.consentWithoutAsking(ctx) }
-        Section(stringResource(R.string.audio_tried_title)) {
-            for (e in shown) TriedRow(
-                e, report.connected, offerCapture = !othersWork, allowCapture = act.allowCapture,
-                onInfo = if (e.method == CaptureMethod.PLAYBACK_CAPTURE) act.captureInfo else null,
-            )
-            if (consentTip) ConsentTip()
-        }
-        Folded(stringResource(if (report.active != null) R.string.audio_why_not_title else R.string.audio_what_needs_title)) {
-            for (e in shown.filter { it.method != report.active }) WhyNotRow(e, act, offerCapture = !othersWork)
-        }
-        Folded(stringResource(R.string.audio_about_title)) {
-            for ((t, b) in listOf(
-                R.string.audio_about_routing_title to R.string.audio_about_routing,
-                R.string.audio_about_recording_title to R.string.audio_about_recording,
-                R.string.audio_about_capture_title to R.string.audio_about_capture,
-            )) Column(Modifier.padding(vertical = 6.dp)) {
-                Text(stringResource(t), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(b), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        CarVoiceSection(voiceEnabled, { voiceEnabled = it; settings.carVoice = it }, voiceDefault, voiceSpeaker)
+        MusicSection(settings)
+        if (throughAare) CarVoiceSection(voiceEnabled, { voiceEnabled = it; settings.sound.carVoice = it }, voiceDefault, voiceSpeaker)
         CarMicSection(settings)
-        SoundSection(
-            settings = settings,
-            audioCapture = state.audioCapture,
-            mutePhone = mutePhone,
-            onMutePhone = { mutePhone = it; settings.mutePhoneWhileCapturing = it },
-            keepNotifications = keepNotifications,
-            onKeepNotifications = { keepNotifications = it; settings.keepNotificationsWhileCapturing = it },
-            allowCapture = act.allowCapture,
-        )
         VisualsEntry(settings, openVisuals)
+        if (throughAare) Folded(
+            stringResource(R.string.audio_how_title), forced?.let { stringResource(it.title) } ?: stringResource(R.string.audio_force_automatic), HOW_SETTINGS,
+        ) {
+            MethodChoice(shown, forced) { forced = it; settings.sound.forcedCaptureMethod = it }
+            CaptureSwitches(
+                settings = settings,
+                audioCapture = state.audioCapture,
+                mutePhone = mutePhone,
+                onMutePhone = { mutePhone = it; settings.sound.mutePhoneWhileCapturing = it },
+                keepNotifications = keepNotifications,
+                onKeepNotifications = { keepNotifications = it; settings.sound.keepNotificationsWhileCapturing = it },
+                allowCapture = act.allowCapture,
+            )
+            // Screen capture is (or would be) the method, and Android still asks for it after each restart.
+            val consentTip = !othersWork && shown.any { it.method == CaptureMethod.PLAYBACK_CAPTURE } &&
+                remember(state.audioCapture) { !CaptureMethods.consentWithoutAsking(ctx) }
+            Part(R.string.audio_tried_title) {
+                for (e in shown) TriedRow(
+                    e, report.connected, offerCapture = !othersWork, allowCapture = act.allowCapture,
+                    onInfo = if (e.method == CaptureMethod.PLAYBACK_CAPTURE) act.captureInfo else null,
+                )
+                if (consentTip) ConsentTip()
+            }
+            Part(if (report.active != null) R.string.audio_why_not_title else R.string.audio_what_needs_title) {
+                for (e in shown.filter { it.method != report.active }) WhyNotRow(e, act, offerCapture = !othersWork)
+            }
+            Part(R.string.audio_about_title) {
+                for ((t, b) in listOf(
+                    R.string.audio_about_routing_title to R.string.audio_about_routing,
+                    R.string.audio_about_recording_title to R.string.audio_about_recording,
+                    R.string.audio_about_capture_title to R.string.audio_about_capture,
+                )) Column(Modifier.padding(vertical = 6.dp)) {
+                    Text(stringResource(t), style = MaterialTheme.typography.bodyLarge)
+                    SettingText(stringResource(b))
+                }
+            }
+        }
     }
+}
+
+/** What's folded away under *How AARE captures the sound*: it opens by itself for the search and *Fix a problem*. */
+private val HOW_SETTINGS = listOf(
+    R.string.audio_how_title, R.string.audio_tried_title, R.string.audio_about_title,
+    R.string.audio_toggle_full_volume_title, R.string.audio_toggle_mute_phone_title, R.string.audio_toggle_keep_notifications_title,
+)
+
+private val CaptureStatus.Entry.needsConsent get() = method == CaptureMethod.PLAYBACK_CAPTURE && state == State.NEEDS_SETUP
+
+@Composable
+private fun MethodChoice(shown: List<CaptureStatus.Entry>, forced: CaptureMethod?, onForced: (CaptureMethod?) -> Unit) {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(Icons.Rounded.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.audio_force_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+    }
+    Spacer(Modifier.height(8.dp))
+    Select(null, listOf(AUTOMATIC to stringResource(R.string.audio_force_automatic)) + shown.map { it.method.name to stringResource(it.method.title) },
+        forced?.name ?: AUTOMATIC) { v -> onForced(CaptureMethod.entries.firstOrNull { it.name == v }) }
+}
+
+/** One titled part of a folded section. */
+@Composable
+private fun Part(title: Int, content: @Composable () -> Unit) {
+    val name = stringResource(title)
+    Text(name, Modifier.padding(top = 20.dp, bottom = 4.dp).spotlight(name), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    content()
+}
+
+/**
+ * Where the sound plays, for every car; a car's own choice is on its page. [ownChoice]: the car connected last, when it
+ * has one, so that a change here that doesn't reach it is no surprise. [mainSwitch] comes first.
+ */
+@Composable
+private fun SoundOutputSection(
+    output: SoundOutput,
+    onOutput: (SoundOutput) -> Unit,
+    ownChoice: String?,
+    canHold: Boolean,
+    mainSwitch: @Composable () -> Unit,
+) {
+    val options = SoundOutput.entries.map { it.id to stringResource(outputName(it)) }
+    Section(stringResource(R.string.sound_output_title)) {
+        mainSwitch()
+        Select(null, options, output.id) { id -> SoundOutput.byId(id)?.let(onOutput) }
+        if (ownChoice != null) Text(stringResource(R.string.sound_output_own_choice, ownChoice), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+        val hints = listOfNotNull(
+            when (output) {
+                SoundOutput.CAR -> R.string.sound_output_hint_car
+                SoundOutput.BLUETOOTH -> R.string.sound_output_hint_bluetooth
+                SoundOutput.SPEAKER, SoundOutput.JACK -> R.string.sound_output_hint_phone
+            },
+            if (output.throughCar) null else if (canHold) R.string.sound_output_hint_held else R.string.sound_output_hint_not_held,
+            R.string.sound_output_hint_next,
+        )
+        for (h in hints) Text(stringResource(h), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+internal fun outputName(o: SoundOutput): Int = when (o) {
+    SoundOutput.CAR -> R.string.sound_output_car
+    SoundOutput.BLUETOOTH -> R.string.sound_output_bluetooth
+    SoundOutput.SPEAKER -> R.string.sound_output_speaker
+    SoundOutput.JACK -> R.string.sound_output_jack
 }
 
 private class Actions(
@@ -382,7 +467,7 @@ private fun CarVoiceSection(
 ) {
     val ctx = LocalContext.current
     Section(stringResource(R.string.voice_section_title)) {
-        Toggle(stringResource(R.string.voice_toggle_title), stringResource(R.string.voice_toggle_subtitle), enabled, onEnabled)
+        Toggle(stringResource(R.string.voice_toggle_title), stringResource(R.string.voice_toggle_subtitle), enabled, onChange = onEnabled)
         if (!enabled) return@Section
         Spacer(Modifier.height(4.dp))
         Check(
@@ -401,25 +486,12 @@ private fun CarVoiceSection(
     }
 }
 
-/** A section folded by default, opened with a tap on its title. */
-@Composable
-private fun Folded(title: String, content: @Composable () -> Unit) {
-    var open by rememberSaveable(title) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-        }
-        if (open) Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) { content() }
-    }
-}
-
 @Composable
 private fun CarMicSection(settings: Settings) {
-    var carMic by remember { mutableStateOf(settings.carMicForPhoneApps) }
+    var carMic by remember { mutableStateOf(settings.sound.carMicForPhoneApps) }
     Section(stringResource(R.string.audio_section_car_mic)) {
-        Toggle(stringResource(R.string.audio_toggle_car_mic_title), stringResource(R.string.audio_toggle_car_mic_subtitle), carMic) {
-            carMic = it; settings.carMicForPhoneApps = it
+        Toggle(stringResource(R.string.audio_toggle_car_mic_title), stringResource(R.string.audio_toggle_car_mic_subtitle), carMic, chip = R.string.chip_root_or_shizuku) {
+            carMic = it; settings.sound.carMicForPhoneApps = it
         }
         if (carMic) {
             val ready = rememberPrivileged().carMic
@@ -432,8 +504,9 @@ private fun CarMicSection(settings: Settings) {
     }
 }
 
+/** What changes with the way the sound is captured: how loud it is sent, and what the phone does meanwhile. */
 @Composable
-private fun SoundSection(
+private fun CaptureSwitches(
     settings: Settings,
     audioCapture: Boolean,
     mutePhone: Boolean,
@@ -442,33 +515,27 @@ private fun SoundSection(
     onKeepNotifications: (Boolean) -> Unit,
     allowCapture: () -> Unit,
 ) {
-    var enabled by remember { mutableStateOf(settings.carAudio) }
-    Section(stringResource(R.string.audio_sound_title)) {
-        Toggle(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), enabled) {
-            enabled = it; settings.carAudio = it
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        var fullVolume by remember { mutableStateOf(settings.sound.carAudioFullVolume) }
+        Toggle(stringResource(R.string.audio_toggle_full_volume_title), stringResource(R.string.audio_toggle_full_volume_subtitle), fullVolume, warns = true, chip = R.string.chip_next_connection) {
+            fullVolume = it; settings.sound.carAudioFullVolume = it
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            var fullVolume by remember { mutableStateOf(settings.carAudioFullVolume) }
-            Toggle(stringResource(R.string.audio_toggle_full_volume_title), stringResource(R.string.audio_toggle_full_volume_subtitle), fullVolume) {
-                fullVolume = it; settings.carAudioFullVolume = it
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            Toggle(stringResource(R.string.audio_toggle_mute_phone_title), stringResource(R.string.audio_toggle_mute_phone_subtitle), mutePhone, onMutePhone)
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            Toggle(
-                stringResource(R.string.audio_toggle_keep_notifications_title),
-                stringResource(if (keepNotifications) R.string.audio_toggle_keep_notifications_on else R.string.audio_toggle_keep_notifications_off),
-                keepNotifications,
-                onKeepNotifications,
-            )
-            if (audioCapture) {
-                Text(stringResource(R.string.audio_keep_notifications_next_time),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = allowCapture, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(stringResource(R.string.audio_action_allow_capture))
-                }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        Toggle(stringResource(R.string.audio_toggle_mute_phone_title), stringResource(R.string.audio_toggle_mute_phone_subtitle), mutePhone, onChange = onMutePhone)
+    }
+    if (Build.VERSION.SDK_INT >= 34) {
+        Toggle(
+            stringResource(R.string.audio_toggle_keep_notifications_title),
+            stringResource(if (keepNotifications) R.string.audio_toggle_keep_notifications_on else R.string.audio_toggle_keep_notifications_off),
+            keepNotifications,
+            onChange = onKeepNotifications,
+        )
+        if (audioCapture) {
+            Text(stringResource(R.string.audio_keep_notifications_next_time),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = allowCapture, modifier = Modifier.padding(top = 4.dp)) {
+                Text(stringResource(R.string.audio_action_allow_capture))
             }
         }
     }

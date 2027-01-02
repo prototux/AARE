@@ -30,23 +30,23 @@ data class JellyfinAccount(
     val serverLabel: String get() = server.substringAfter("://")
 
     fun save(settings: Settings) {
-        settings.jellyfinServer = server
-        settings.jellyfinAllowLanHttp = allowLanHttp
-        settings.jellyfinUserId = userId
-        settings.jellyfinUserName = userName
-        settings.jellyfinToken = token
+        settings.videos.jellyfinServer = server
+        settings.videos.jellyfinAllowLanHttp = allowLanHttp
+        settings.videos.jellyfinUserId = userId
+        settings.videos.jellyfinUserName = userName
+        settings.videos.jellyfinToken = token
     }
 
     companion object {
         fun load(settings: Settings): JellyfinAccount? {
-            val server = settings.jellyfinServer ?: return null
-            val token = settings.jellyfinToken ?: return null
-            val user = settings.jellyfinUserId ?: return null
-            return JellyfinAccount(server, user, settings.jellyfinUserName ?: "", token, settings.instanceId, settings.jellyfinAllowLanHttp)
+            val server = settings.videos.jellyfinServer ?: return null
+            val token = settings.videos.jellyfinToken ?: return null
+            val user = settings.videos.jellyfinUserId ?: return null
+            return JellyfinAccount(server, user, settings.videos.jellyfinUserName ?: "", token, settings.link.instanceId, settings.videos.jellyfinAllowLanHttp)
         }
 
         fun clear(settings: Settings) {
-            settings.jellyfinToken = null; settings.jellyfinUserId = null; settings.jellyfinUserName = null
+            settings.videos.jellyfinToken = null; settings.videos.jellyfinUserId = null; settings.videos.jellyfinUserName = null
         }
     }
 }

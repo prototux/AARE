@@ -6,7 +6,7 @@ import androidx.core.content.edit
 
 /**
  * The car's details the OBD2 app needs for what the adapter can't tell (fuel use, range, power),
- * kept apart from AARE's own settings: the whole app goes away with [net.prototux.aare.Settings.obdAdapter].
+ * kept apart from AARE's own settings: the whole app goes away with [net.prototux.aare.Settings.extras.obdAdapter].
  */
 class ObdAppSettings(context: Context) {
     private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences("obd_app", Context.MODE_PRIVATE)

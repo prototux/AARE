@@ -57,7 +57,7 @@ object Privileged {
     private fun read(context: Context): PrivilegedState = PrivilegedState.read(
         sdk = Build.VERSION.SDK_INT,
         // Below API 24 Shizuku's provider is disabled, so there is never a binder: pingBinder is
-        // false and nothing else is asked (see the manifest and docs/decisions.md).
+        // false and nothing else is asked (see the legacy build's manifest).
         running = { Shizuku.pingBinder() && !Shizuku.isPreV11() },
         allows = { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED },
         rootAllowed = Root.allowed(context),

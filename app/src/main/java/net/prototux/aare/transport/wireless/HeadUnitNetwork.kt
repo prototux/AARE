@@ -15,15 +15,16 @@ import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import net.prototux.aare.aap.AapLog
+import net.prototux.aare.aap.Promise
 import net.prototux.aare.aap.wireless.JoinResult
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.aap.wireless.WifiSecurity
 import net.prototux.aare.aap.wireless.WppStatus
 import net.prototux.aare.devlog.DevLog
 import java.net.Inet4Address
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -48,6 +49,8 @@ internal class HeadUnitNetwork(
     private val preApprove: ((WifiCredentials) -> AutoCloseable?)? = null,
     /** Android 10+: wait for the network to show up in a scan before the request ([awaitVisible]). */
     private val awaitScan: Boolean = false,
+    /** An address of the network's own kind is enough: some cars give out no others. */
+    private val linkLocalWillDo: Boolean = false,
 ) {
     private val context = context.applicationContext
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -58,11 +61,11 @@ internal class HeadUnitNetwork(
         private set
     @Volatile var ssid: String? = null
         private set
-    /** Called (on a ConnectivityManager thread) when the joined network goes away. */
-    @Volatile var onLost: (() -> Unit)? = null
+    /** The joined network going away, reported on a ConnectivityManager thread. */
+    val loss = Loss()
 
     private var callback: ConnectivityManager.NetworkCallback? = null
-    @Volatile private var pending: CompletableFuture<JoinResult>? = null
+    @Volatile private var pending: Promise<JoinResult>? = null
     @Volatile private var released = false
 
     /**
@@ -121,34 +124,36 @@ internal class HeadUnitNetwork(
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .setNetworkSpecifier(specifier)
             .build()
-        val result = CompletableFuture<JoinResult>()
+        val result = Promise<JoinResult>()
         pending = result
+        val askedAt = SystemClock.elapsedRealtime()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(n: Network) {
                 log.i("wireless: the car's Wi-Fi available as $n")
                 network = n
-                connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
+                loss.undone()
+                connectivity.getLinkProperties(n)?.let { if (usable(it)) result.complete(joined(it)) }
             }
 
             // onAvailable can come before DHCP results are visible; wait for an IPv4 address.
             override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
-                if (n == network && ipv4(lp) != null) result.complete(joined(lp))
+                if (n == network && usable(lp)) result.complete(joined(lp))
             }
 
-            // Not found within the timeout, or the user declined the dialog.
+            // Not found within the timeout. Before it, the network was found but didn't let the phone
+            // on, or the user declined the dialog: Android doesn't say which.
             override fun onUnavailable() {
+                val tookMs = SystemClock.elapsedRealtime() - askedAt
                 result.complete(JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE,
-                    "network \"${credentials.ssid}\" not found, or the connection request was declined"))
+                    if (tookMs >= timeoutMs) "network \"${credentials.ssid}\" not found within ${timeoutMs / 1000} s"
+                    else "network \"${credentials.ssid}\" didn't let the phone on after ${tookMs / 1000} s (weak signal, or it is just starting), " +
+                        "or the connection request was declined"))
             }
 
             override fun onLost(n: Network) {
                 if (n != network) return
                 log.w("wireless: lost the head unit's network")
-                if (!result.isDone) {
-                    network = null
-                } else {
-                    onLost?.invoke()
-                }
+                if (result.isDone) loss.lost() else network = null
             }
         }
         callback = cb
@@ -216,7 +221,7 @@ internal class HeadUnitNetwork(
         legacyNetworkId = id
         log.i("wireless: joining the car's Wi-Fi (Android 8/9)")
 
-        val result = CompletableFuture<JoinResult>()
+        val result = Promise<JoinResult>()
         pending = result
         val listen = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -229,18 +234,19 @@ internal class HeadUnitNetwork(
             override fun onAvailable(n: Network) {
                 if (!ours()) return
                 network = n
-                connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
+                loss.undone()
+                connectivity.getLinkProperties(n)?.let { if (usable(it)) result.complete(joined(it)) }
             }
 
             override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
                 if (network == null && ours()) network = n
-                if (n == network && ipv4(lp) != null) result.complete(joined(lp))
+                if (n == network && usable(lp)) result.complete(joined(lp))
             }
 
             override fun onLost(n: Network) {
                 if (n != network) return
                 log.w("wireless: lost the head unit's network")
-                if (result.isDone) onLost?.invoke() else network = null
+                if (result.isDone) loss.lost() else network = null
             }
         }
         callback = cb
@@ -326,7 +332,7 @@ internal class HeadUnitNetwork(
         val ssid = c.ssid
         val wantBssid = if (matchBssid) c.bssid else null
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
-        val found = CompletableFuture<Network>()
+        val found = Promise<Network>()
         val listen = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -354,7 +360,7 @@ internal class HeadUnitNetwork(
         // Callbacks for networks that are already up arrive right after registration.
         val n = runCatching { found.get(EXISTING_LOOKUP_MS, TimeUnit.MILLISECONDS) }.getOrNull()
         val lp = n?.let { connectivity.getLinkProperties(it) }
-        if (n == null || lp == null || ipv4(lp) == null || released) {
+        if (n == null || lp == null || !usable(lp) || released) {
             runCatching { connectivity.unregisterNetworkCallback(cb) }
             return null
         }
@@ -365,18 +371,20 @@ internal class HeadUnitNetwork(
         return joined(lp)
     }
 
-    private fun onExistingLost(n: Network, found: CompletableFuture<Network>) {
+    private fun onExistingLost(n: Network, found: Promise<Network>) {
         if (n != network || !found.isDone) return
         log.w("wireless: lost the head unit's network")
-        onLost?.invoke()
+        loss.lost()
     }
 
     private fun joined(lp: LinkProperties): JoinResult.Joined {
         holdRadio()
-        val gateway = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway
-            ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) lp.dhcpServerAddress else null
-        return JoinResult.Joined(localAddress = ipv4(lp)?.hostAddress, gateway = gateway?.hostAddress)
+        val dhcpServer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) lp.dhcpServerAddress else null
+        val gateway = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway ?: dhcpServer
+        return JoinResult.Joined(localAddress = ipv4(lp)?.hostAddress, gateway = gateway?.hostAddress, dhcpServer = dhcpServer?.hostAddress)
     }
+
+    private fun usable(lp: LinkProperties) = ipv4(lp) != null || linkLocalWillDo && lp.linkAddresses.isNotEmpty()
 
     private fun ipv4(lp: LinkProperties) = lp.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address }
 
@@ -391,6 +399,27 @@ internal class HeadUnitNetwork(
         const val VISIBLE_WAIT_MS = 10_000L
         const val VISIBLE_POLL_MS = 300L
         const val SCAN_EVERY_MS = 3_500L
+    }
+}
+
+/** Something that may be lost before anybody can be told: who asks to be told after that hears at once. */
+internal class Loss {
+    @Volatile var happened = false
+        private set
+    private var tell: (() -> Unit)? = null
+
+    /** [action] is run when it is lost, at once if it is already. */
+    fun then(action: () -> Unit) {
+        val now = synchronized(this) { tell = action; happened }
+        if (now) action()
+    }
+
+    /** It is back, before anybody asked. */
+    fun undone() = synchronized(this) { happened = false }
+
+    fun lost() {
+        val action = synchronized(this) { happened = true; tell }
+        action?.invoke()
     }
 }
 

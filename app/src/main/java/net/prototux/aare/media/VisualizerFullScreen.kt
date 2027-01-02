@@ -47,7 +47,7 @@ internal fun VisualizerFullScreen(hub: DefaultMediaHub, driving: Boolean, modifi
     val settings = hub.settings
     @Suppress("UNUSED_EXPRESSION") hub.visualSettings // recompose when they change
     val visual = NowPlayingVisuals.style(settings)
-    val allowed = settings.visualizerFullScreen && !driving
+    val allowed = settings.visualizer.visualizerFullScreen && !driving
     LaunchedEffect(allowed) { if (!allowed) hub.exitFullScreen() }
     if (!allowed) return
     val playback by hub.playback.collectAsState()
@@ -56,14 +56,14 @@ internal fun VisualizerFullScreen(hub: DefaultMediaHub, driving: Boolean, modifi
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { hub.exitFullScreen() },
     ) {
     val art = playback?.art
-    if (art != null && settings.visualizerArtBackground) {
+    if (art != null && settings.visualizer.visualizerArtBackground) {
         Image(art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
     }
     // Edge to edge: the bars rise from the very bottom of the screen.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val frames = rememberSpectrumFrames(
             bandsFor(maxWidth / 2), stereo = true, running = playback?.playing == true,
-            delayMs = { settings.visualizerDelayMs }, verboseLog = settings.verboseProtocolLog, fallDbPerSec = fallDbPerSec(settings),
+            delayMs = { settings.visualizer.visualizerDelayMs }, verboseLog = settings.app.verboseProtocolLog, fallDbPerSec = fallDbPerSec(settings),
         )
         visual.Content(frames, stereo = true, style = visualStyle(settings), modifier = Modifier.fillMaxSize())
         // Paused: the bars fall, then back to now playing rather than a black screen.

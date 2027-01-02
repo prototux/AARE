@@ -73,7 +73,7 @@ object DevLog {
     fun start(context: Context) {
         val app = context.applicationContext
         if (running) return
-        val privacy = Settings(app).developerLogPrivacy
+        val privacy = Settings(app).app.developerLogPrivacy
         if (privacy && !filterWorks()) return
         synchronized(lock) { if (session == null) begin(app, privacy, emptySet()) }
     }
@@ -108,7 +108,7 @@ object DevLog {
      */
     fun restart(context: Context) {
         val app = context.applicationContext
-        val privacy = Settings(app).developerLogPrivacy
+        val privacy = Settings(app).app.developerLogPrivacy
         val works = !privacy || filterWorks()
         synchronized(lock) {
             val old = session?.also(::end)
@@ -512,7 +512,7 @@ object DevLog {
                 bluetoothNote = e.javaClass.simpleName
             }
         }
-        Settings(app).knownCars.keys.forEach { known[it] = "<name>" }
+        Settings(app).cars.knownCars.keys.forEach { known[it] = "<name>" }
         // Bluetooth-address keys are masked by the MAC rule, and "tcp" is not personal.
         for (key in PinnedHeadUnits(app).all.keys) {
             if (key.startsWith("usb:")) key.split('|', limit = 3).getOrNull(2)?.let { known[it] = "<serial>" }

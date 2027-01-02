@@ -39,6 +39,7 @@ import net.prototux.aare.aap.channels.NavigationStatusChannel
 import net.prototux.aare.aap.channels.PhoneStatusChannel
 import net.prototux.aare.aap.channels.SensorChannel
 import net.prototux.aare.aap.channels.VideoChannel
+import net.prototux.aare.link.CarMicListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -289,7 +290,8 @@ class LoopbackTest {
                 })
                 s.hasMediaSinkService() && s.mediaSinkService.availableType != MediaCodecType.MEDIA_CODEC_AUDIO_PCM -> null
                 s.hasMediaSinkService() -> AudioChannel(s)
-                s.hasMediaSourceService() -> MicrophoneChannel(s, object : MicrophoneChannel.Listener {
+                s.hasMediaSourceService() -> MicrophoneChannel(s, object : CarMicListener {
+                    override fun onMicOpened(ok: Boolean) = Unit
                     override fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long) {}
                 })
                 s.hasInputSourceService() -> InputChannel(s, object : InputChannel.Listener {

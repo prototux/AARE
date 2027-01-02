@@ -1,13 +1,20 @@
 package net.prototux.aare.media
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.media.browse.MediaBrowser as FwBrowser
 import android.media.session.MediaController as FwController
+import android.media.session.PlaybackState as FwPlaybackState
 import android.os.Bundle
+import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.service.media.MediaBrowserService
 import android.util.Log
+import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -48,6 +55,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 
 /**
@@ -136,11 +144,16 @@ internal class MediaConnection(
         }
     }
 
+    /** The app turned our browser away: there is nothing to browse, but [play] can still start its player. */
+    var refused = false
+        private set
+
     private suspend fun doConnect() {
         _status.value = Status.Connecting
+        refused = false
         val future = try {
             val token = SessionToken(context, app.service)
-            library = token.type == SessionToken.TYPE_LIBRARY_SERVICE
+            library = declaresLibrary()
             MediaBrowser.Builder(context, token)
                 .setConnectionHints(rootHints(context))
                 .setListener(listener)
@@ -164,6 +177,7 @@ internal class MediaConnection(
             // SecurityException: the app rejected us (caller validation); not worth retrying alone
             Log.w(TAG, "connect ${app.packageName} failed: $e")
             MediaController.releaseFuture(future)
+            refused = e is SecurityException
             fail(context.getString(if (e is SecurityException) R.string.media_error_refused else R.string.media_error_connect, app.label))
             return
         }
@@ -176,6 +190,46 @@ internal class MediaConnection(
         watched.forEach { subscribe(b, it) }
         updateState()
         loadRoot(b)
+    }
+
+    /**
+     * The app has no player to control: a press of play, for it alone, as a headset sends. It starts
+     * and goes on with what it last played. Its media service is held meanwhile: Android refuses a
+     * background app starting to play, unless one that may do so itself (this one, projecting) is
+     * bound to it. A stopped app takes a second or two to get there: [wanted] is asked again then.
+     */
+    private fun startPlayer(wanted: () -> Boolean) {
+        val press = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(packageName)
+        val receiver = context.packageManager.queryBroadcastReceivers(press, 0).firstOrNull()?.activityInfo
+        if (receiver == null) {
+            DiagLog.add("music: $packageName has no player running, and takes no play button")
+            return
+        }
+        press.component = ComponentName(receiver.packageName, receiver.name)
+        var pressed = false
+        fun send() {
+            if (pressed) return
+            pressed = true
+            if (!wanted()) return
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                context.sendBroadcast(Intent(press).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY)))
+            }
+        }
+        val hold = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) = send()
+            override fun onNullBinding(name: ComponentName?) = send()
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        val service = Intent(MediaBrowserService.SERVICE_INTERFACE).setComponent(app.service)
+        val held = runCatching { context.bindService(service, hold, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
+        if (!held) send()
+        scope.launch {
+            try {
+                delay(START_HOLD_MS)
+            } finally {
+                runCatching { context.unbindService(hold) }
+            }
+        }
     }
 
     private suspend fun loadRoot(b: MediaBrowser) {
@@ -330,6 +384,45 @@ internal class MediaConnection(
         b.prepare()
     }
 
+    /**
+     * Has the app play what it finds for [query]. An app with a voice search picks the best match itself
+     * ("something by…"); else the first playable result of its library search is played.
+     */
+    suspend fun playSearch(query: String): SearchPlay {
+        val before = state.value.info
+        val old = if (library) null else legacyBrowser?.takeIf { it.isConnected } ?: connectLegacy()
+        val session = old?.let { runCatching { FwController(context, it.sessionToken) }.getOrNull() }
+        val voice = session?.takeIf { (it.playbackState?.actions ?: 0L) and FwPlaybackState.ACTION_PLAY_FROM_SEARCH != 0L }
+        // What an old-style app says itself: media3 answers for it that it can always be searched.
+        val searchable = old?.extras?.getBoolean(MediaKeys.SEARCH_SUPPORTED, false)
+            ?: ((status.value as? Status.Ready)?.searchSupported == true)
+        DiagLog.add("music: a search in $packageName, " + when {
+            voice != null -> "by its voice search"
+            searchable -> "in its library"
+            else -> "which has none"
+        })
+        when {
+            voice != null -> voice.transportControls.playFromSearch(query, null)
+            searchable -> play(firstPlayable(query) ?: return SearchPlay.NothingFound)
+            else -> return SearchPlay.CantSearch
+        }
+        val started = withTimeoutOrNull(SEARCH_PLAY_TIMEOUT_MS) { state.first { startedBySearch(before, it.info) } }?.info
+            // The very song that was on already: the app says nothing new then.
+            ?: state.value.info?.takeIf { voice == null && it.playing }
+        return started?.let { SearchPlay.Plays(it) } ?: SearchPlay.NothingFound
+    }
+
+    private suspend fun firstPlayable(query: String): MediaItem? = try {
+        search(query, SEARCH_PLAY_RESULTS).firstOrNull { it.mediaMetadata.isPlayable == true }
+    } catch (e: BrowseException) {
+        null
+    }
+
+    /** The app's service is a media3 library by its manifest. [SessionToken.getType] says so of an old-style browser service too. */
+    private fun declaresLibrary(): Boolean = context.packageManager
+        .queryIntentServices(Intent(MediaDiscovery.ACTION_MEDIA3_LIBRARY).setPackage(packageName), 0)
+        .any { it.serviceInfo?.name == app.service.className }
+
     /** A framework controller of the legacy app's session, from [legacyBrowser]'s token. */
     private fun legacyController(): FwController? {
         if (library) return null
@@ -375,12 +468,34 @@ internal class MediaConnection(
 
     // ------------------------------------------------------------- transport (PlaybackSource)
 
-    override fun playPause() {
-        browser?.let { Util.handlePlayPauseButtonAction(it) } ?: connect()
+    override fun playPause(): Boolean {
+        val b = browser ?: run { connect(); return false }
+        val play = Util.shouldShowPlayButton(b)
+        if (play) Util.handlePlayButtonAction(b) else pause()
+        return play
+    }
+
+    override fun play() {
+        browser?.let { if (Util.shouldShowPlayButton(it)) Util.handlePlayButtonAction(it) }
+    }
+
+    /**
+     * Asks it to play, and never pauses it: nothing for one that plays already. One that has to be
+     * started first isn't asked once the music is no longer [wanted].
+     */
+    fun play(wanted: () -> Boolean) {
+        val b = browser ?: return if (refused) startPlayer(wanted) else Unit
+        if (Util.shouldShowPlayButton(b)) Util.handlePlayButtonAction(b)
     }
 
     override fun pause() {
-        browser?.pause()
+        val b = browser ?: return
+        val stop = stopsToPause(
+            playing = !Util.shouldShowPlayButton(b),
+            canPause = b.isCommandAvailable(Player.COMMAND_PLAY_PAUSE),
+            canStop = b.isCommandAvailable(Player.COMMAND_STOP),
+        )
+        if (stop) b.stop() else b.pause()
     }
 
     override fun next() {
@@ -555,7 +670,16 @@ internal class MediaConnection(
         val window = Timeline.Window()
         return (start until end).map { i ->
             val item = timeline.getWindow(i, window).mediaItem
-            QueueEntry(i.toLong(), item.titleText, item.subtitleText, i == current)
+            val md = item.mediaMetadata
+            QueueEntry(
+                id = i.toLong(),
+                title = item.titleText,
+                subtitle = item.subtitleText,
+                current = i == current,
+                artUri = md.artworkUri,
+                artData = md.artworkData,
+                owner = packageName,
+            )
         }
     }
 
@@ -580,7 +704,13 @@ internal class MediaConnection(
         private const val TAG = "AareMedia"
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val SEARCH_NOTIFY_TIMEOUT_MS = 3_000L
+        /** From asking for a search to its first song, over a mobile network. */
+        private const val SEARCH_PLAY_TIMEOUT_MS = 8_000L
+        private const val SEARCH_PLAY_RESULTS = 20
         private const val NOTICE_MS = 10_000L
+
+        /** How long the app is held for its player to start (see [startPlayer]). */
+        private const val START_HOLD_MS = 10_000L
         private const val MAX_RECONNECTS = 5
         private const val MAX_ACTIONS = 4
         private const val MAX_QUEUE = 200
@@ -619,3 +749,7 @@ internal class MediaConnection(
         }
     }
 }
+
+/** Whether [now] is what a search started, [before] having been on when it was asked for. */
+internal fun startedBySearch(before: PlaybackInfo?, now: PlaybackInfo?): Boolean =
+    now != null && now.playing && (before?.playing != true || before.title != now.title || before.artist != now.artist)

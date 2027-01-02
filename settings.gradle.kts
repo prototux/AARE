@@ -19,7 +19,9 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "AARE"
+include(":link")
 include(":aap")
+include(":carplay")
 include(":app")
 include(":headunit")
 include(":xposed")

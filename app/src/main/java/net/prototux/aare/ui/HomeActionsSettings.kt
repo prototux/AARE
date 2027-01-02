@@ -67,6 +67,7 @@ internal fun HomeActionsSettings() {
     var config by remember { mutableStateOf(store.load()) }
     fun save(c: HomeConfig) { config = c; store.save(c) }
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
+    val undo = LocalUndoOffer.current
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Section(stringResource(R.string.home_page_title)) {
@@ -111,13 +112,23 @@ internal fun HomeActionsSettings() {
         HomeDialog.PickPreset -> PresetPicker(close) { dialog = HomeDialog.FillPreset(it) }
         is HomeDialog.FillPreset -> PresetDialog(d.preset, config, close) { save(it); close() }
         is HomeDialog.EditAction -> ActionDialog(d.action, config, close,
-            onDelete = if (d.isNew) null else ({ save(config.copy(actions = config.actions.filterNot { it.id == d.action.id })); close() }),
+            onDelete = if (d.isNew) null else ({
+                val at = config.actions.indexOfFirst { it.id == d.action.id }
+                val gone = config.actions[at]
+                save(config.copy(actions = config.actions - gone)); close()
+                undo?.show(ctx.getString(R.string.undo_deleted, gone.name)) { save(config.copy(actions = config.actions.withBack(gone, at))) }
+            }),
         ) { a ->
             save(config.copy(actions = if (d.isNew) config.actions + a else config.actions.map { if (it.id == a.id) a else it }))
             close()
         }
         is HomeDialog.EditTile -> TileDialog(d.tile, config, close,
-            onDelete = if (d.isNew) null else ({ save(config.copy(tiles = config.tiles.filterNot { it.id == d.tile.id })); close() }),
+            onDelete = if (d.isNew) null else ({
+                val at = config.tiles.indexOfFirst { it.id == d.tile.id }
+                val gone = config.tiles[at]
+                save(config.copy(tiles = config.tiles - gone)); close()
+                undo?.show(ctx.getString(R.string.undo_deleted, gone.name)) { save(config.copy(tiles = config.tiles.withBack(gone, at))) }
+            }),
         ) { t ->
             save(config.copy(tiles = if (d.isNew) config.tiles + t else config.tiles.map { if (it.id == t.id) t else it }))
             close()
@@ -204,7 +215,7 @@ private fun HttpDialog(server: HttpServer, onDismiss: () -> Unit, onSave: (HttpS
         Field(token, { token = it }, stringResource(R.string.home_field_token), hint = stringResource(R.string.home_token_hint), secret = true)
         Field(headers, { headers = it }, stringResource(R.string.home_field_headers), hint = stringResource(R.string.home_headers_hint), lines = 3)
         // Off by default; the subtitle is the warning (nothing on that network is encrypted).
-        Toggle(stringResource(R.string.home_http_lan_title), stringResource(R.string.home_http_lan_subtitle), lanHttp) { lanHttp = it }
+        Toggle(stringResource(R.string.home_http_lan_title), stringResource(R.string.home_http_lan_subtitle), lanHttp, warns = true) { lanHttp = it }
     }
 }
 
@@ -491,5 +502,5 @@ private fun ListRow(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingText(text)
 }

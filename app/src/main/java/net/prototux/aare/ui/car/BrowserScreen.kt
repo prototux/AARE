@@ -45,10 +45,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import net.prototux.aare.settings.AppsPrefs
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
-import net.prototux.aare.Settings
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.host.templates.CarKeyboard
 import net.prototux.aare.host.templates.CarTextField
@@ -77,7 +77,7 @@ internal fun BrowserScreen(runtime: CarRuntime, driving: Boolean, startUrl: Stri
 
 @Composable
 private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: String, modifier: Modifier) {
-    val home = startUrl.ifBlank { Settings.BROWSER_DEFAULT_URL }
+    val home = startUrl.ifBlank { AppsPrefs.BROWSER_DEFAULT_URL }
     var web by remember { mutableStateOf<WebView?>(null) }
     var currentUrl by remember { mutableStateOf(home) }
     var canBack by remember { mutableStateOf(false) }

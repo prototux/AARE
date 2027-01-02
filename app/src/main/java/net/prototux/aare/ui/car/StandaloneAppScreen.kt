@@ -1,6 +1,10 @@
 package net.prototux.aare.ui.car
 
+import android.content.Context
 import android.graphics.SurfaceTexture
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -19,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,8 +48,10 @@ import net.prototux.aare.launch.LaunchModel
 import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.launch.LaunchSession
 import net.prototux.aare.launch.Picture
+import net.prototux.aare.launch.PictureWatch
 import net.prototux.aare.media.Placeholder
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.channels.Channel
 
 /**
  * Hosts an ordinary phone app on the car screen (NewPipe, an emulator, a browser app…). A
@@ -140,7 +147,7 @@ internal fun StandaloneAppScreen(
             // On a car with a knob and no touch, a cursor stands in for the finger.
             CursorPane(Modifier.fillMaxSize()) {
                 LaunchedAppSurface(model, session, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
-                    start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
+                    start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.apps.standaloneKeepScreenAwake) },
                     resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
             }
             // A quiet reminder that this isn't an Android Auto app.
@@ -180,6 +187,20 @@ private fun failureText(failure: LaunchFailure?) = when (failure) {
 }
 
 /**
+ * Shows an app's picture, and has a new one drawn in the UI's next own frame. By itself the view would draw the
+ * car's screen again on whatever beat of the phone's the picture comes, often the one right after the UI's: a video
+ * and the map together did that 10 times a second, and of two frames so close the encoder drops one.
+ */
+private class AppPictureView(context: Context) : TextureView(context) {
+    /** Null while the view is being made, when it already asks to be drawn. */
+    var onChange: (() -> Unit)? = null
+
+    override fun invalidate() { onChange?.invoke() ?: super.invalidate() }
+
+    fun redraw() = super.invalidate()
+}
+
+/**
  * A launched app's picture and touches: a [TextureView] whose surface [start] hands to the helper
  * (once [session] connected it, on its worker), and the car's touches forwarded to the app's
  * display. [model] decides each step and [session] makes it; [onStarted] gets whether it started,
@@ -203,39 +224,65 @@ internal fun LaunchedAppSurface(
     /** Hand a new surface to the app already running on its display instead of starting it again. */
     resumeAfterDrive: Boolean = false,
     audioOnly: Boolean = false,
+    /** Where on the car's screen this is, for the connection log. */
+    place: String = "app screen",
 ) {
     // This surface's number: what a view that outlived it sends still belongs to it, not to the next.
     val number = remember(model) { AtomicInteger() }
-    DisposableEffect(model) {
-        number.set(model.show())
-        onDispose { model.send(LaunchEvent.SurfaceGone) }
-    }
     val latestStart by rememberUpdatedState(start)
     val latestOnStarted by rememberUpdatedState(onStarted)
     val latestDpi by rememberUpdatedState(dpi)
     val latestResumeAfterDrive by rememberUpdatedState(resumeAfterDrive)
     val latestAudioOnly by rememberUpdatedState(audioOnly)
+    val shown = remember { arrayOfNulls<AppPictureView>(1) }
+    /** Opens the app on a new display, into the surface it has now. */
+    val startOver = remember(model) { arrayOf({}) }
+    val watch = remember(model) {
+        val handler = Handler(Looper.getMainLooper())
+        PictureWatch("$packageName, $place", SystemClock::elapsedRealtime, { ms, check -> handler.postDelayed(check, ms) }, askAgain = {
+            // The same surface once more: the helper has the display draw into it.
+            shown[0]?.let { view -> view.surfaceTexture?.let { session.surfaceResized(Picture(Surface(it), view.width, view.height), latestDpi) } }
+        }, startOver = { startOver[0]() })
+    }
+    /** Gives the app's display [st], the texture of this surface's view, [w] x [h] on the screen. With [anew], a new display, whatever the app does. */
+    fun handOver(st: SurfaceTexture, w: Int, h: Int, anew: Boolean = false) {
+        val runsOn = session.surfaceAvailable(
+            LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive && !anew, latestAudioOnly && !anew),
+            Picture(Surface(st), w, h), latestDpi,
+            start = { helper, picture -> latestStart(helper, picture.surface, picture.width, picture.height) },
+            onStarted = { if (!it) watch.notStarted(); latestOnStarted(it) },
+        )
+        // An app that is opened again after a drive is being started, though it was before.
+        watch.handed(w, h, starting = !runsOn)
+    }
+    // Not while its first start still waits for the helper (a root prompt): it would be started twice.
+    startOver[0] = { if (model.started) shown[0]?.let { view -> view.surfaceTexture?.let { handOver(it, view.width, view.height, anew = true) } } }
+    DisposableEffect(model) {
+        number.set(model.show())
+        onDispose {
+            watch.gone()
+            model.send(LaunchEvent.SurfaceGone)
+        }
+    }
+    val changed = remember { Channel<AppPictureView>(Channel.CONFLATED) }
+    LaunchedEffect(changed) { for (view in changed) withFrameNanos { view.redraw() } }
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
-            TextureView(ctx).apply {
+            AppPictureView(ctx).apply {
+                shown[0] = this
+                onChange = { watch.frameArrived(); changed.trySend(this) }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
-                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                        session.surfaceAvailable(
-                            LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly),
-                            Picture(Surface(st), w, h), latestDpi,
-                            start = { helper, picture -> latestStart(helper, picture.surface, picture.width, picture.height) },
-                            onStarted = { latestOnStarted(it) },
-                        )
-                    }
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = handOver(st, w, h)
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                        if (model.started) watch.handed(w, h, starting = false)
                         session.surfaceResized(Picture(Surface(st), w, h), latestDpi)
                     }
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                         model.send(LaunchEvent.SurfaceDestroyed)
                         return true
                     }
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = watch.drawn()
                 }
             }
         },

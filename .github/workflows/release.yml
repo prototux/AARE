@@ -1,5 +1,5 @@
 # Publishes a GitHub release when a version tag (v1.2.3) is pushed:
-#   - the Android app (aare-<version>.apk),
+#   - the Android app (aare-<version>.apk), and the same for Android 6 (aare-<version>-legacy.apk),
 #   - the Magisk module that installs it as a privileged app (aare-<version>-magisk.zip),
 #   - the desktop head unit (aare-headunit-<version>.zip),
 #   - SHA256SUMS.
@@ -28,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Version from the tag
         run: |
@@ -49,7 +49,7 @@ jobs:
           fi
 
       - name: Protocol and head unit tests
-        run: ./gradlew --no-daemon :aap:test :headunit:test
+        run: ./gradlew --no-daemon :link:test :aap:test :carplay:test :headunit:test
 
       - name: Signed release APK
         if: env.HAS_KEY == 'true'
@@ -64,7 +64,9 @@ jobs:
           ./gradlew --no-daemon :app:assembleRelease -PversionName="$VERSION" -PversionCode="$VERSION_CODE"
           rm -f "$AARE_KEYSTORE"
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/aare-$VERSION.apk"
+          cp app/build/outputs/apk/modern/release/app-modern-release.apk "out/aare-$VERSION.apk"
+          # The app's update check looks for this name's ending (UpdateChecker.hasLegacyApk).
+          cp app/build/outputs/apk/legacy/release/app-legacy-release.apk "out/aare-$VERSION-legacy.apk"
 
       - name: Debug APK (no signing key in the secrets)
         if: env.HAS_KEY != 'true'
@@ -72,11 +74,12 @@ jobs:
           echo "::warning::AARE_KEYSTORE_BASE64 is not set: publishing a debug-signed APK"
           ./gradlew --no-daemon :app:assembleDebug -PversionName="$VERSION" -PversionCode="$VERSION_CODE"
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/aare-$VERSION-debug.apk"
+          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "out/aare-$VERSION-debug.apk"
+          cp app/build/outputs/apk/legacy/debug/app-legacy-debug.apk "out/aare-$VERSION-debug-legacy.apk"
 
       - name: Magisk module and desktop head unit
         run: |
-          APK=$(ls out/aare-*.apk)
+          APK=$(ls out/aare-*.apk | grep -v -e -legacy.apk)
           AARE_VERSION="$VERSION" tools/magisk/build-module.sh "$APK"
           cp build/aare-magisk.zip "out/aare-$VERSION-magisk.zip"
           ./gradlew --no-daemon :headunit:installDist
@@ -87,14 +90,16 @@ jobs:
           cd out
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
-          APK=$(ls aare-*.apk)
+          APK=$(ls aare-*.apk | grep -v -e -legacy.apk)
+          LEGACY=$(ls aare-*-legacy.apk)
           SIGNED=$([ "$HAS_KEY" = true ] && echo "signed with AARE's release key" || echo "debug-signed")
           cat > ../notes.md <<NOTES
           ## Downloads
 
           | File | What |
           |---|---|
-          | \`$APK\` | the Android app ($SIGNED): \`adb install -r $APK\` or open it on the phone |
+          | \`$APK\` | the Android app ($SIGNED), for Android 7 and newer: \`adb install -r $APK\` or open it on the phone |
+          | \`$LEGACY\` | the same for Android 6, maintained in best effort: for as long as the libraries AARE is built with still run there |
           | \`aare-$VERSION-magisk.zip\` | rooted phones: installs AARE as a privileged app, for car audio like Android Auto |
           | \`aare-headunit-$VERSION.zip\` | the desktop head unit, to try AARE without a car (needs Java 17+, ffmpeg and adb) |
           | \`SHA256SUMS\` | checksums |

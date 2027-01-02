@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- An A that is a road. Night when the phone is dark, chalk when it is light: the colors are in values and values-night. -->
+    <path android:strokeWidth="1.44" android:strokeLineJoin="round"
+        android:pathData="M28.76,73.33L47.07,37.64L48.09,35.71L48.31,35.38L48.71,34.86L49.15,34.39L49.84,33.81L50.59,33.32L51.27,32.98L52.12,32.68L52.99,32.5L53.87,32.43L54.76,32.47L55.64,32.62L56.49,32.88L56.96,33.08L57.41,33.32L58.16,33.81L58.85,34.39L59.29,34.86L59.69,35.38L59.91,35.71L60.93,37.64L79.24,73.33L70.93,73.33L57.65,37.05L57.39,36.56L57.11,36.16L56.72,35.74L56.27,35.38L55.7,35.05L55.24,34.86L54.59,34.71L54.17,34.67L53.83,34.67L53.41,34.71L52.93,34.82L52.3,35.05L51.87,35.29L51.47,35.58L51.05,35.97L50.61,36.56L50.35,37.05L37.07,73.33z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="45.98" android:startY="32.35" android:endX="62.02" android:endY="75.65"
+                android:startColor="@color/logo_line_start" android:endColor="@color/logo_line_end" />
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="45.98" android:startY="32.35" android:endX="62.02" android:endY="75.65"
+                android:startColor="@color/logo_line_start" android:endColor="@color/logo_line_end" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="@color/logo_dash" android:pathData="M52.95,43.17L55.05,43.17Q55.61,43.17 55.69,43.73L55.75,46.62Q55.83,47.18 55.27,47.18L52.73,47.18Q52.17,47.18 52.25,46.62L52.31,43.73Q52.39,43.17 52.95,43.17zM52.46,51.59L55.54,51.59Q56.26,51.59 56.34,52.32L56.57,57.29Q56.65,58.01 55.92,58.01L52.08,58.01Q51.35,58.01 51.43,57.29L51.66,52.32Q51.74,51.59 52.46,51.59zM51.47,63.22L56.53,63.22Q57.26,63.22 57.34,63.94L57.89,73.33Q57.97,74.05 57.25,74.05L50.75,74.05Q50.03,74.05 50.11,73.33L50.66,63.94Q50.74,63.22 51.47,63.22z" />
+</vector>
