@@ -663,7 +663,6 @@
     <string name="vehicles_builtin_fixes_subtitle">AARE 为特定车机提供的修复：在无线连接失败的车机上不用无线、视频尺寸、导航语音、电动车、屏幕像素形状、退出项的名称、每次改名的 Wi-Fi。关闭时：每辆车的表现与之前相同。vehicles.json 规则可为单辆车开启（builtInFixes）。</string>
     <string name="quirks_section_title">车辆特性</string>
     <string name="quirks_hint">覆盖 vehicles.json 中一辆车的特性：最后连接的车机。自动会保留内置车辆修复和您的 vehicles.json 为该车设定的内容。其他车辆不受影响。</string>
-    <string name="quirks_for_car">针对 %1$s</string>
     <string name="quirks_no_car">连接一次车辆后，即可在此处更改其特性。</string>
     <string name="quirks_automatic">自动</string>
     <string name="quirks_on">开</string>

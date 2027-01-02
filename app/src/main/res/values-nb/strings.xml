@@ -679,7 +679,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Rettinger AARE leverer for bestemte hovedenheter: ingen trådløs der det feiler, videostørrelse, navigasjonsstemme, elbiler, skjermens pikselform, navnet på Avslutt, Wi-Fi som bytter navn hver gang. Av: hver bil fungerer som før. En regel i vehicles.json kan slå dem på for én bil (builtInFixes).</string>
     <string name="quirks_section_title">Bilfinurligheter</string>
     <string name="quirks_hint">Overstyrer vehicles.json sine finurligheter for én bil: hovedenheten som sist koblet til. Automatisk beholder det de innebygde bilrettingene og din vehicles.json sier om den. Andre biler påvirkes ikke.</string>
-    <string name="quirks_for_car">For %1$s</string>
     <string name="quirks_no_car">Koble til en bil én gang: da kan finurlighetene endres her.</string>
     <string name="quirks_automatic">Automatisk</string>
     <string name="quirks_on">På</string>
