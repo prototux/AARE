@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -70,16 +71,17 @@ import net.prototux.aare.Settings
 @Composable
 internal fun HomeHero(
     words: HeroWords, cars: List<HomeCar>, settings: Settings, refresh: Int, steps: Pair<Int, Int>?,
-    onOpenCar: (HomeCar?) -> Unit, buttons: @Composable ColumnScope.() -> Unit,
+    onOpenCar: (HomeCar?) -> Unit, modifier: Modifier = Modifier, buttons: @Composable ColumnScope.() -> Unit,
 ) {
     val dark = isSystemInDarkTheme()
     val sky = HomeSky.of(dark)
     val ground = if (dark) sky.nearHill else Color.White
     val backdrop = if (cars.isEmpty()) Brush.verticalGradient(0f to sky.top, 0.62f to sky.bottom)
         else Brush.verticalGradient(0f to sky.top, 0.3f to (if (dark) sky.bottom else sky.top), 0.6f to ground)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(backdrop)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(backdrop)) {
         val show = rememberCarShow(cars)
-        if (cars.isEmpty()) LogoScene(dark, Modifier.fillMaxWidth()) else CarShow(cars, show, settings, refresh, onOpenCar)
+        if (cars.isEmpty()) LogoScene(dark, Modifier.weight(1f, fill = false).roomy(LOGO_LOWEST, LOGO_HEIGHT).fillMaxWidth())
+            else CarShow(cars, show, settings, refresh, Modifier.weight(1f, fill = false), onOpenCar)
         Column(
             Modifier.fillMaxWidth().then(if (cars.isEmpty()) Modifier.background(ground) else Modifier).padding(20.dp, if (cars.isEmpty()) 20.dp else 8.dp, 20.dp, 22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -130,17 +132,18 @@ private fun rememberCarShow(cars: List<HomeCar>): CarTurns {
 
 /** The cars' screens, one at a time. A tap opens the shown one large, a swipe picks the next one. */
 @Composable
-private fun CarShow(cars: List<HomeCar>, show: CarTurns, settings: Settings, refresh: Int, onOpen: (HomeCar?) -> Unit) {
+private fun CarShow(cars: List<HomeCar>, show: CarTurns, settings: Settings, refresh: Int, modifier: Modifier, onOpen: (HomeCar?) -> Unit) {
     val shown = cars[show.shown.coerceIn(cars.indices)]
     val label = stringResource(R.string.home_car_picture, shown.name)
     val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
     val turns by rememberUpdatedState(show)
-    Box(Modifier.fillMaxWidth().height(SHOW_HEIGHT)) {
+    BoxWithConstraints(modifier.roomy(SHOW_LOWEST, SHOW_HEIGHT).fillMaxWidth()) {
+        val picture = maxHeight - AROUND_PICTURE
         cars.forEachIndexed { i, car ->
             val alpha by animateFloatAsState(if (i == show.shown) 1f else 0f, tween(FADE_MS), label = "car")
             // Drawn: the one shown, the one fading out, and the next one, ready before its turn.
             if (alpha > 0f || i == show.shown || show.auto && i == (show.shown + 1) % cars.size) key(car.name) {
-                CarPicture(car, settings, refresh, PICTURE_HEIGHT, Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp).graphicsLayer { this.alpha = alpha })
+                CarPicture(car, settings, refresh, picture, Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp).graphicsLayer { this.alpha = alpha })
             }
         }
         // Over the pictures, so that nothing in them gets the touch.
@@ -189,7 +192,10 @@ private fun Steps(step: Int, of: Int) {
 private fun animationsOn(context: Context): Boolean = Global.getFloat(context.contentResolver, Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 
 private val SHOW_HEIGHT = 196.dp
-private val PICTURE_HEIGHT = 170.dp
+private val SHOW_LOWEST = 96.dp
+private val AROUND_PICTURE = 26.dp
+private val LOGO_HEIGHT = 180.dp
+private val LOGO_LOWEST = 90.dp
 private val SWIPE = 40.dp
 private const val TURN_MS = 5_000L
 private const val FADE_MS = 1_100

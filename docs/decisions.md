@@ -2946,6 +2946,8 @@ four pages people look for, and *All settings*.
 - **The picture is the car's own screen** (`CarPicture`), drawn by the code that draws the car's, from the same settings
   (`applyLook`): what is changed in the settings shows there. It runs no app, and the map is a drawing. Several cars
   take turns until one is picked; nothing moves with Android's animations off. Before the first car it's the logo.
+- **It fits the phone without scrolling** (`HomeColumn`). The picture gives way first, then the tiles put their words next
+  to their icons. Only very large text or a phone on its side still scrolls.
 - **Sound played elsewhere needs no permission.** With Bluetooth, the phone's speaker or its jack picked for the sound,
   the screen capture is no longer asked for.
 - **The search finds settings, not only pages.** `SettingsIndex` lists them by hand, since a page's settings are only
