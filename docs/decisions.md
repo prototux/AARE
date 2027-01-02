@@ -2934,3 +2934,10 @@ interface is in [assistant-tools.md](assistant-tools.md), since assistants are w
   by" means, else the first playable result of its library. AARE waits for the player to really start, so the assistant
   doesn't say it plays when it doesn't.
 - Only the chosen assistant may call any of this, and only while a car is connected, as before.
+
+## Older music players are opened the way they expect
+
+A music player is either a media3 library or an old-style browser service, and AARE opens the two differently: an old one
+gets the root hints it knows and `playFromMediaId`. Which one it is came from `SessionToken.getType`, and media3 answers
+"library" for both kinds, so the old way never ran: VLC answered with its empty "suggested" root and showed *Nothing here*.
+The player's own manifest decides now (`MediaConnection.declaresLibrary`).
