@@ -2324,7 +2324,7 @@ log sees.
 - **Stays in the service:** the pre-checks, the one connector per series, the counters, the status
   and log lines, the wait itself and the look at the session after it, and the reconnect job with
   its own budget (`WirelessReconnect`).
-- `wirelessCarNotReady` and the retry counts stay in `ProjectionService.kt`, where their tests are.
+- `wirelessCarNotReady` and the retry counts are in `service/WirelessConnection.kt`, next to what uses them.
 
 ## Now playing visualizer: a tap on what the car plays, parked only
 
@@ -2865,7 +2865,7 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   offers both keeps what it has today. Without a choice, the same cars are recognised and connected to in the same way as before.
 - The choice decides which Bluetooth devices count as cars. Some CarPlay cars only call and offer nothing to be called by, so the
   choice made for a car is enough to make it one.
-- `service/ProjectionService.kt` starts a session with any `CarConnector`. Certificates and the order of the wireless setup belong to
+- `service/CurrentSession.kt` starts a session with any `CarConnector`. Certificates and the order of the wireless setup belong to
   the one protocol that has them. Both share the wireless retries.
 - The phone's Bluetooth services for CarPlay are opened with the first connection, not with the app: without that choice nobody
   sees them.
@@ -2963,3 +2963,20 @@ A music player is either a media3 library or an old-style browser service, and A
 gets the root hints it knows and `playFromMediaId`. Which one it is came from `SessionToken.getType`, and media3 answers
 "library" for both kinds, so the old way never ran: VLC answered with its empty "suggested" root and showed *Nothing here*.
 The player's own manifest decides now (`MediaConnection.declaresLibrary`).
+
+## The projection service in parts
+
+`ProjectionService` had grown to 1,450 lines: every way to connect, what follows a session's end, certificates, notifications
+and wake locks. Each is now a class of its own in `service/`. The service makes them, hands them what Android brings (intents, its
+own start and end) and goes when none of them needs it.
+
+- **One class per way to connect**: `UsbConnection`, `WirelessConnection`, `HeadUnitServer`. All of them start the one
+  `CurrentSession`.
+- **Another wireless protocol is one more `WirelessProtocol`**, next to `AapOverWireless` and `CarPlayOverWireless`: it gets ready for a
+  car and makes one attempt. Which cars, the retries and the reconnects are the same for all.
+- **`AfterSession` is the order in which things follow a session's end**: the head unit server (`HeadUnitServer`), the certificates
+  (`CertificateRefusals`), the phone's notification, the wireless reconnects (`ReconnectSeries`), the wake lock, USB
+  (`UsbConnection`). The order matters: a reconnect series takes its own wake lock before the session's is released.
+- As with the session's parts, one that needs another gets it in its constructor, and there are no circles. What goes the other way
+  (a session's start and end, a car that dials the phone) is a function the service passes in.
+- A move, not a rewrite: the same order, threads, actions, notification ids and wake locks, and nothing for other apps or cars changes.
