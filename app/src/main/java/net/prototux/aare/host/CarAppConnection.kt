@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.graphics.Rect
+import android.media.session.MediaSession
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -73,6 +74,9 @@ class CarAppConnection(
     val listening: Boolean get() = microphone.listening
     var apiLevel = 0
         private set
+    /** The hosted app's session for MediaPlaybackTemplate. */
+    var mediaSession by mutableStateOf<MediaSession.Token?>(null)
+        private set
     var libraryVersion: String = ""
         private set
     /** The app's car theme colours, read once (main thread, on first draw). */
@@ -107,7 +111,9 @@ class CarAppConnection(
     private val guidance = CarAppGuidance(shared, calls)
     private val microphone = CarAppMicrophone(shared)
     private val hardware = CarAppHardware(shared)
-    private val host = CarAppHostBinders(shared, replies, templates, mapSurface, alerts, guidance, microphone, hardware)
+    private val host = CarAppHostBinders(shared, replies, templates, mapSurface, alerts, guidance, microphone, hardware) {
+        mediaSession = it
+    }
 
     // ------------------------------------------------------------------ public API (main thread)
 
@@ -399,6 +405,7 @@ class CarAppConnection(
         templates.sessionEnded()
         guidance.sessionEnded()
         started = false
+        mediaSession = null
         alerts.sessionEnded()
         hardware.sessionEnded()
         microphone.sessionEnded()

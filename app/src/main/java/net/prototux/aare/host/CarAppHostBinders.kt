@@ -2,11 +2,14 @@ package net.prototux.aare.host
 
 import android.content.Intent
 import android.location.Location
+import android.media.session.MediaSession
 import android.os.IBinder
+import android.support.v4.media.session.MediaSessionCompat
 import androidx.car.app.IAppHost
 import androidx.car.app.ICarHost
 import androidx.car.app.ISurfaceCallback
 import androidx.car.app.constraints.IConstraintHost
+import androidx.car.app.media.IMediaPlaybackHost
 import androidx.car.app.model.Alert
 import androidx.car.app.navigation.INavigationHost
 import androidx.car.app.navigation.model.Trip
@@ -28,6 +31,7 @@ internal class CarAppHostBinders(
     private val guidance: CarAppGuidance,
     private val microphone: CarAppMicrophone,
     private val hardware: CarAppHardware,
+    private val onMediaSession: (MediaSession.Token) -> Unit,
 ) : CarAppPart(shared) {
     /** What the app is created with in the running session. */
     fun forSession(): ICarHost = Session(replies.current).carHost
@@ -46,6 +50,7 @@ internal class CarAppHostBinders(
                 "navigation" -> navigationHost.asBinder()
                 "constraints" -> constraintHost.asBinder()
                 "hardware" -> hardware.host.asBinder()
+                "media_playback" -> mediaPlaybackHost.asBinder()
                 else -> throw IllegalArgumentException("Unknown host type: $type")
             }
 
@@ -106,6 +111,16 @@ internal class CarAppHostBinders(
 
             override fun getContentLimit(contentType: Int): Int = env.contentLimit(contentType)
             override fun isAppDrivenRefreshEnabled(): Boolean = false
+        }
+
+        private val mediaPlaybackHost = object : IMediaPlaybackHost.Stub() {
+            override fun getInterfaceVersion(): Int = IMediaPlaybackHost.VERSION
+
+            override fun registerMediaSessionToken(token: Bundleable) {
+                val sessionToken = runCatching { (token.get() as? MediaSessionCompat.Token)?.token as? MediaSession.Token }
+                    .getOrNull() ?: return
+                post { onMediaSession(sessionToken) }
+            }
         }
 
         /** Runs [call] on the main thread, unless the session is over by then. */
