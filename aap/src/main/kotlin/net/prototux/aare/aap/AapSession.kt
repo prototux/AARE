@@ -770,7 +770,7 @@ class AapSession(
             if (closed.get()) return@scheduleWithFixedDelay
             if (options.sendPings) sendPing()
             val silent = now() - lastInboundMs
-            if (silent > (if (pingEvidence) deadAfterMs else 60_000L)) giveUp("head unit silent for $silent ms")
+            if (silent > (if (pingEvidence) deadAfterMs else 60_000L)) fail("head unit silent for $silent ms", null)
         }, pingIntervalMs, pingIntervalMs, TimeUnit.MILLISECONDS)
     }
 
@@ -808,9 +808,11 @@ class AapSession(
     // ------------------------------------------------------------------ teardown
 
     /**
-     * Ends the session because of what the head unit does, or doesn't do, on a link that still works. It gets a goodbye
-     * first: one that isn't told goes on with the old session, and takes the next one for a part of it (#450). Before TLS
-     * is up and after a goodbye from either side the link is closed at once.
+     * Ends a session that didn't come up because of what the head unit does, or doesn't do, on a link that still works.
+     * It gets a goodbye first: one that isn't told goes on with the old session, and takes the next one for a part of it
+     * (#450). Before TLS is up and after a goodbye from either side the link is closed at once. Not for a head unit that
+     * goes silent in a running session: that is mostly a gap in its Wi-Fi, and one that is told the user ended it may not
+     * come back by itself.
      */
     private fun giveUp(reason: String, error: Throwable? = null) {
         if (!tlsUp || byeByeSent || headUnitByeBye != null) { fail(reason, error); return }
