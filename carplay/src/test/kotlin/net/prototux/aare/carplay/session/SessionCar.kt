@@ -35,6 +35,8 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     val streams = HashMap<Int, Long>()
     /** All of them, those that are over too: what each was for, by its number. */
     val everyStream = LinkedHashMap<Long, String>()
+    /** Hears the accessory link that goes on inside the session. */
+    var onAccessory: (ByteArray) -> Unit = {}
     /** The phone's answers to what the car asked. */
     val answers = ArrayList<TextMessage>()
 
@@ -55,6 +57,7 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
             body?.let { bodies[name] = it }
             if (name in ignores) continue
             if (name == "TEARDOWN /" && body?.dicts("streams")?.any { it.string("audioType") == "speechRecognition" } == true) microphonePort = null
+            if (name == "iAPSendMessage") body!!.dict("params")!!.bytes("data")!!.let(onAccessory)
             val status = refuses[name]
             if (status != null) { say("RTSP/1.0 $status No", m, ByteArray(0)); continue }
             val content = answer(name, m, body)

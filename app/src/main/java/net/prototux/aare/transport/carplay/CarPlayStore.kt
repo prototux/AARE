@@ -50,9 +50,15 @@ internal class CarPlayStore(context: Context) {
     fun microphoneBreaks(address: String) = prefs.edit { putInt(silentKey(address), BuildConfig.VERSION_CODE) }
 
     /** What a kind of car turned out to want, by its [key][net.prototux.aare.carplay.accessory.AccessoryIdentity.key]. */
-    fun habits(kind: String) = AccessoryHabits(challengeLength = prefs.getInt("challenge $kind", 0).takeIf { it > 0 })
+    fun habits(kind: String): AccessoryHabits {
+        fun length(key: String) = prefs.getInt("$key $kind", 0).takeIf { it > 0 }
+        return AccessoryHabits(challengeLength = length("challenge"), challengeLengthInside = length("challenge inside"))
+    }
 
-    fun remember(kind: String, habits: AccessoryHabits) { habits.challengeLength?.let { prefs.edit { putInt("challenge $kind", it) } } }
+    fun remember(kind: String, habits: AccessoryHabits) = prefs.edit {
+        habits.challengeLength?.let { putInt("challenge $kind", it) }
+        habits.challengeLengthInside?.let { putInt("challenge inside $kind", it) }
+    }
 
     private fun carKey(address: String) = "car ${address.uppercase()}"
     private fun silentKey(address: String) = "no microphone ${address.uppercase()}"

@@ -2791,7 +2791,12 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   reversing camera is what goes wrong most.
 - A touch more than a second after the car took the screen means the phone has it again: some cars give it back without a word.
 - An unanswered question ends the session, except on the connection where the car does the asking: not every car answers there.
-- What one kind of car wants differently is a `SessionHabits` value, and the defaults fit most.
+- What one kind of car wants differently is a `SessionHabits` value, and the defaults fit most. `session/KnownCars.kt` knows the kinds, by
+  what a car says about itself, and holds only what was seen in a real car. What AARE learns about one car itself is kept by the app.
+- **The accessory link goes on inside the session** (`session/AccessoryInside`), from the very start, as many cars close Bluetooth once
+  the session runs, and some leave after 10 s without it. The same code runs in both places; inside, the phone never asks for the Wi-Fi
+  again nor says that a session is possible. Mostly the car begins. Some wait for the phone, and one kind restarts its receiver when
+  the phone says anything there, so who begins is part of the table. When that link breaks, the session goes on.
 
 ### Its connections
 

@@ -185,7 +185,6 @@ class CarPlayLink(
         override fun onShowPhone(address: String?) = listener.onNote("the car asked for the phone's screen${address?.let { " at $it" }.orEmpty()}")
         override fun onNight(on: Boolean) = read(night = on)
         override fun onLimited(on: Boolean) = read(limited = on)
-        override fun onAccessory(bytes: ByteArray) {}
         override fun onNote(line: String) = listener.onNote(line)
 
         override fun onEnded(end: SessionEnd) {

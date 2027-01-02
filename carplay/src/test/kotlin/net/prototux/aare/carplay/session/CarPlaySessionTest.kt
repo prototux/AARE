@@ -2,6 +2,12 @@ package net.prototux.aare.carplay.session
 
 import java.security.SecureRandom
 import net.prototux.aare.carplay.crypto.Signatures
+import net.prototux.aare.carplay.accessory.AccessoryHabits
+import net.prototux.aare.carplay.accessory.FakeCar
+import net.prototux.aare.carplay.accessory.Marker
+import net.prototux.aare.carplay.accessory.Messages
+import net.prototux.aare.carplay.accessory.PhoneAbout
+import net.prototux.aare.carplay.accessory.PhoneTime
 import net.prototux.aare.carplay.input.InputDevice
 import net.prototux.aare.carplay.input.InputEvent
 import net.prototux.aare.carplay.pairing.PairedCar
@@ -24,12 +30,13 @@ class CarPlaySessionTest {
     /** A phone and a car with two cables between them, and a clock that only moves when told. */
     private inner class Drive(
         val car: SessionCar = SessionCar(), known: PairedCar? = null, expectedKey: ByteArray? = null, habits: SessionHabits = SessionHabits(),
+        accessory: AccessoryMemory? = null,
     ) : SessionOpener, SessionListener {
         val heard = ArrayList<String>()
         var paired: PairedCar? = null
         var end: SessionEnd? = null
         var now = 0L
-        val session = CarPlaySession(PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), identity, known, expectedKey, listOf("viewAreas"), 4000, habits,
+        val session = CarPlaySession(PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), identity, known, expectedKey, listOf("viewAreas"), 4000, habits, accessory,
             this, this, car::hearsControl, car::hearsEvents)
 
         init { session.open(now); talk() }
@@ -72,7 +79,6 @@ class CarPlaySessionTest {
         override fun onShowPhone(address: String?) { heard += "show $address" }
         override fun onNight(on: Boolean) { heard += "night $on" }
         override fun onLimited(on: Boolean) { heard += "limited $on" }
-        override fun onAccessory(bytes: ByteArray) { heard += "accessory ${bytes.size}" }
         override fun onEnded(end: SessionEnd) { assertNull(this.end); this.end = end; heard += "ended" }
         override fun onNote(line: String) {}
     }
@@ -212,7 +218,7 @@ class CarPlaySessionTest {
     fun whatElseTheCarAsks() {
         val drive = Drive()
         val before = drive.car.answers.size
-        assertEquals(listOf("key frame", "key frame, cluster", "night true", "limited true", "voice", "accessory 3"), drive.heardSince {
+        assertEquals(listOf("key frame", "key frame, cluster", "night true", "limited true", "voice"), drive.heardSince {
             drive.says("forceKeyFrame"); drive.says("forceKeyFrame", mapOf("uuid" to "small"))
             drive.says("setNightMode", mapOf("nightMode" to true)); drive.says("setLimitedUI", mapOf("limitedUI" to true))
             for (action in 1..3) drive.says("requestSiri", mapOf("siriAction" to action))
@@ -269,6 +275,21 @@ class CarPlaySessionTest {
         assertEquals(listOf("sound MUSIC 48000 7100"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
         // And one without any.
         assertEquals(listOf("no microphone"), Drive(SessionCar().apply { info = info - "audioFormats" }).run { heardSince { session.openMicrophone(now); talk() } })
+    }
+
+    @Test
+    fun theAccessoryLinkGoesOn() {
+        val memory = AccessoryMemory(PhoneAbout("Phone", "en", "id", "02:00:00:00:00:01"), { PhoneTime(0, 0, 0) }, { AccessoryHabits() }, { _, _ -> })
+        val car = SessionCar().apply { info = info + ("manufacturer" to "Audi") }
+        val radio = FakeCar({ car.asks("iAPSendMessage", mapOf("data" to it)) })
+        car.onAccessory = { bytes -> if (bytes.contentEquals(Marker.BYTES)) radio.call() else radio.fromPhone(bytes) }
+        val drive = Drive(car, accessory = memory)
+        assertEquals(listOf(Messages.START_IDENTIFICATION, Messages.IDENTITY_ACCEPTED), radio.ids.take(2)); assertTrue(Messages.AUTHENTICATED in radio.ids)
+        assertTrue("once the screen is set up", car.asked.indexOf("iAPSendMessage") > car.asked.indexOf("SETUP /"))
+        val told = car.asked.count { it == "modesChanged" }
+        drive.pass(31_000)
+        assertEquals("says four times more what it has", told + 4, car.asked.count { it == "modesChanged" })
+        assertNull(drive.end)
     }
 
     // ------------------------------------------------------------------ the end

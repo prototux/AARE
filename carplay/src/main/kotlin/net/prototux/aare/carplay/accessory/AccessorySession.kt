@@ -18,11 +18,14 @@ internal class AccessorySession(
     private val listener: Listener,
     write: (ByteArray) -> Unit,
     private val random: Random = Random.Default,
+    private val place: AccessoryPlace = AccessoryPlace.BLUETOOTH,
 ) {
     interface Listener {
         fun onIdentity(car: AccessoryIdentity)
-        /** [car]'s chip answered a challenge of this length, which its certificate didn't tell. */
+        /** [car]'s chip answered a challenge of another length than its certificate tells. */
         fun onHabits(car: AccessoryIdentity, habits: AccessoryHabits)
+        /** The car has proved what it is, and the phone has introduced itself. */
+        fun onReady() {}
         /** The network to join. Can come again, and with [onStart] too. */
         fun onWifi(wifi: CarWifi)
         /** The car wants to start. Some never say so and go by the network alone. */
@@ -40,8 +43,8 @@ internal class AccessorySession(
     private var lengths: List<Int> = emptyList()
     private var tried = 0
     private var nextLengthAt = NEVER
-    /** The certificate told which length it takes. */
-    private var lengthIsSure = false
+    /** The length it should take, by what worked before or by its certificate. */
+    private var expected: Int? = null
 
     private var greetAgainAt = NEVER
     private var askWifiAgainAt = NEVER
@@ -51,9 +54,13 @@ internal class AccessorySession(
         override fun onUp() = identify()
         override fun onMessage(message: ControlMessage) = take(message)
         override fun onDown(why: String) = listener.onEnded(why)
-    }, random)
+    }, random, place)
 
-    fun open(now: Long, patienceMs: Long) { this.now = now; link.open(now, patienceMs) }
+    /** See [AccessoryLink.open]. */
+    fun open(now: Long, patienceMs: Long?) { this.now = now; link.open(now, patienceMs) }
+
+    /** See [AccessoryLink.mark]. */
+    fun mark(now: Long) { this.now = now; link.mark(now) }
 
     fun receive(bytes: ByteArray, offset: Int, length: Int, now: Long) { this.now = now; link.receive(bytes, offset, length, now) }
 
@@ -78,7 +85,7 @@ internal class AccessorySession(
     private fun identify() {
         authenticated = false; hasWifi = false
         nextLengthAt = NEVER; greetAgainAt = NEVER; askWifiAgainAt = NEVER
-        say(Messages.START_IDENTIFICATION)
+        if (place != AccessoryPlace.SESSION_QUIET) say(Messages.START_IDENTIFICATION)
     }
 
     private fun take(m: ControlMessage) {
@@ -126,8 +133,9 @@ internal class AccessorySession(
             certificate.contains(RSA_KEY) -> RSA_LENGTH
             else -> null
         }
-        lengthIsSure = byKey != null
-        val first = byKey ?: car?.let(habitsOf)?.challengeLength ?: EC_LENGTH
+        // What worked before counts for more: one unit takes another length than its key tells, and only inside the session.
+        expected = car?.let(habitsOf)?.challengeLength(place) ?: byKey
+        val first = expected ?: EC_LENGTH
         lengths = (listOf(first) + listOf(EC_LENGTH, RSA_LENGTH, OLD_LENGTH)).distinct()
         listener.onNote("the car's certificate: ${certificate.size} bytes, ${when (byKey) { EC_LENGTH -> "curve key"; RSA_LENGTH -> "RSA key"; else -> "unknown key" }}")
         challenge()
@@ -148,9 +156,12 @@ internal class AccessorySession(
         authenticated = true
         nextLengthAt = NEVER
         listener.onNote("the car answered a challenge of $tried bytes with $size")
-        if (!lengthIsSure) car?.let { listener.onHabits(it, habitsOf(it).copy(challengeLength = tried)) }
+        if (tried != expected) car?.let { listener.onHabits(it, habitsOf(it).with(place, tried)) }
         say(Messages.AUTHENTICATED)
         greet()
+        listener.onReady()
+        // The session runs: a car that is told again that one is possible gets lost.
+        if (place != AccessoryPlace.BLUETOOTH) return
         wifiAsks = 0
         if (car?.keepsWifiToItself == true) listener.onNote("not asking for the car's Wi-Fi: it lists nothing about it") else askWifi()
         // Cars count on this one only once: saying it again made one stop answering.

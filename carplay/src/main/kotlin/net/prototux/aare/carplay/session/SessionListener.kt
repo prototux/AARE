@@ -18,6 +18,7 @@ data class SessionHabits(
     val controlsAreOn: Boolean = false,
     /** False when it dropped the whole session over its microphone before: it isn't asked again. */
     val microphone: Boolean = true,
+    val accessory: AccessoryStart = AccessoryStart.CAR,
 )
 
 /** A sound stream the car opened. */
@@ -76,8 +77,6 @@ internal interface SessionListener {
     fun onShowPhone(address: String?)
     fun onNight(on: Boolean)
     fun onLimited(on: Boolean)
-    /** For the accessory link, which goes on in here. */
-    fun onAccessory(bytes: ByteArray)
 
     /** Once, and nothing after it. */
     fun onEnded(end: SessionEnd)
