@@ -2985,3 +2985,20 @@ own start and end) and goes when none of them needs it.
 - As with the session's parts, one that needs another gets it in its constructor, and there are no circles. What goes the other way
   (a session's start and end, a car that dials the phone) is a function the service passes in.
 - A move, not a rewrite: the same order, threads, actions, notification ids and wake locks, and nothing for other apps or cars changes.
+
+## The connection to a car app in parts
+
+`CarAppConnection` was 990 lines: an app's life and everything said over its connection, with one `cleanup()` resetting all of it.
+It keeps the life (bound, started, shown, died, released) and what the runtime and the car screen call. The rest is in parts next to
+it: `CarAppCalls` (the calls into the app), `CarAppHostBinders` (what the app calls in us), `CarAppTemplates`, `CarAppMapSurface`,
+`CarAppConfiguration`, `CarAppAlerts`, `CarAppGuidance`, `CarAppMicrophone` and `CarAppHardware`.
+
+- **A part ends with the session, and knows itself what that means** (`sessionEnded`). `cleanup()` calls them in the order it reset
+  the fields: the reply gate first, so nothing of the old session answers into the next; the alert after the app's own binders, as
+  the runtime hears of it; the car's data and the microphone last.
+- **What belongs to the screen outlives the session**: the surface, its visible and stable areas, the slot. So do the last template
+  and the trip, until the next session or the app replaces them.
+- **Two parts are used from binder threads**, `CarAppHardware` and `CarAppMicrophone`. Each has its own "session over" flag, set
+  before it lets go, so an app subscribing or opening the microphone at that very moment leaves nothing behind.
+- The parts get the connection only to name it to `HostEnvironment`, whose calls say which app they are about.
+- A move, not a rewrite: the same binder calls in the same order on the same threads.
