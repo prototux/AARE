@@ -4,12 +4,14 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.net.wifi.WifiManager
 import android.os.Build
+import java.util.Locale
 import kotlinx.coroutines.flow.update
 import net.prototux.aare.DiagAapLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.aap.wireless.WirelessBootstrap
 import net.prototux.aare.aap.wireless.WirelessHandshake
+import net.prototux.aare.car.PhoneBluetoothAddress
 import net.prototux.aare.car.VehicleOverrides
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.link.UntrustedCar
@@ -22,6 +24,7 @@ internal class AapOverWireless(
     private val aap: AapStarter,
     private val approval: CarWifiApproval,
     private val certs: CertificateStore,
+    private val button: CarConnectButton,
 ) : ServicePart(shared), WirelessProtocol {
     override fun prepare(adapter: BluetoothAdapter, device: BluetoothDevice): WirelessSeries? {
         val address = device.address
@@ -44,6 +47,7 @@ internal class AapOverWireless(
         val connector = connector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi)
         return WirelessSeries(connector.missingPermissions(), changingWifi) {
             aap.start(connector.connect(device), LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
+            button.watch(address, connector.setupLink)
         }
     }
 
@@ -58,6 +62,7 @@ internal class AapOverWireless(
     private fun connector(address: String, handshake: WirelessHandshake, phoneName: String?, changingWifi: Boolean) =
         WirelessConnector(context, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.link.instanceId, instanceId = settings.link.instanceId, deviceName = phoneName,
+            phoneBluetoothAddress = PhoneBluetoothAddress.find(context, settings)?.uppercase(Locale.ROOT),
             phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
             preApproveWifi = { credentials -> approval.approve(address, credentials) }, awaitWifiScan = changingWifi,
             wppTcp = wppTcp(handshake, changingWifi)))
@@ -75,14 +80,16 @@ internal class AapOverWireless(
     }
 
     /**
-     * What "Faster wireless reconnect" (opt-in) needs; null when it is off, and for the cars it can't
-     * work with: the adapter handshake has its own fixed messages, and a car that names its Wi-Fi anew
-     * each time has no network to come back to. A head unit certificate that isn't trusted yet gets
-     * the usual Trust prompt; the connection carries on over Bluetooth meanwhile.
+     * What the Wi-Fi setup over the car's network needs: for "Faster wireless reconnect" (opt-in), and
+     * without it only for a car that offers no other way. Null for the cars it can't work with: the
+     * adapter handshake has its own fixed messages, and a car that names its Wi-Fi anew each time has
+     * no network to come back to. A head unit certificate that isn't trusted yet gets the usual Trust
+     * prompt; the connection carries on over Bluetooth meanwhile.
      */
     private fun wppTcp(handshake: WirelessHandshake, changingWifi: Boolean): WirelessConnector.WppTcp? {
-        if (!settings.link.wppOverTcp || handshake == WirelessHandshake.ADAPTER || changingWifi) return null
+        if (handshake == WirelessHandshake.ADAPTER || changingWifi) return null
         return WirelessConnector.WppTcp(identity = { certs.pick(settings.link.certificateIndex).identity }, pins = PinnedHeadUnits(context),
+            always = settings.link.wppOverTcp,
             onUntrusted = { refusal -> main.post { if (!destroyed) untrusted(refusal) } })
     }
 
