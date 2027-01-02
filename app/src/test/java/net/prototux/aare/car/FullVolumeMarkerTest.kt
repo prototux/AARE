@@ -46,9 +46,9 @@ class FullVolumeMarkerTest {
     }
 
     /**
-     * Known gap (docs/decisions.md): a replaced session whose capture restarts before its teardown
-     * takes the marker back, and its end then clears it although the new session still records at
-     * full volume. Pinned here so the step that closes the gap shows as a test change.
+     * Known gap: a session only learns in its teardown that it was replaced. One whose capture
+     * restarts before takes the marker back, and its end then clears it although the new session
+     * still records at full volume. Pinned here so the step that closes the gap shows as a test change.
      */
     @Test fun knownGapAnOldSessionThatHoldsAgainClearsTheNewSessionsMarker() {
         FullVolumeMarker.hold(old)
