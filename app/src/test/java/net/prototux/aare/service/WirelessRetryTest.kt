@@ -31,12 +31,12 @@ class WirelessRetryTest {
     }
 
     @Test fun otherCarsKeepTheUsualBudgetWithoutABluetoothCheck() {
-        assertEquals(ProjectionService.WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = false) { error("not asked for other cars") })
+        assertEquals(WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = false) { error("not asked for other cars") })
     }
 
     @Test fun aChangingWifiScreenGetsLongerOnlyWhileConnectedOverBluetooth() {
-        assertEquals(ProjectionService.WIRELESS_RETRIES_WHILE_CONNECTED, wirelessRetryBudget(changingWifi = true) { true })
-        assertEquals(ProjectionService.WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = true) { false })
+        assertEquals(WIRELESS_RETRIES_WHILE_CONNECTED, wirelessRetryBudget(changingWifi = true) { true })
+        assertEquals(WIRELESS_RETRIES, wirelessRetryBudget(changingWifi = true) { false })
     }
 
     @Test fun aReconnectEndsWithoutBluetoothOnlyForAChangingWifiScreen() {

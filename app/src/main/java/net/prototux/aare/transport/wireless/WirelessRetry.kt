@@ -1,7 +1,7 @@
 package net.prototux.aare.transport.wireless
 
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
-import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.service.WIRELESS_RETRIES
 import net.prototux.aare.service.wirelessCarNotReady
 
 /**
@@ -89,8 +89,8 @@ internal object WirelessRetry {
         if (failure.carNotReady && retryWhenNotReady && retries < allowed && !hasSession()) {
             return Step.RetryAfter(WAITS_MS[minOf(retries, WAITS_MS.lastIndex)], allowed)
         }
-        if (failure.linkFailed && retryWhenNotReady && retries < ProjectionService.WIRELESS_RETRIES && !hasSession() && carConnected()) {
-            return Step.RetryAfter(WAITS_MS[retries], ProjectionService.WIRELESS_RETRIES)
+        if (failure.linkFailed && retryWhenNotReady && retries < WIRELESS_RETRIES && !hasSession() && carConnected()) {
+            return Step.RetryAfter(WAITS_MS[retries], WIRELESS_RETRIES)
         }
         return Step.GiveUp(failure.vpnBlocked)
     }
