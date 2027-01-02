@@ -136,7 +136,6 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">차량 특이 동작</string>
-    <string name="quirks_subtitle">마지막으로 연결된 차량을 위한 수정 사항</string>
     <string name="quirks_hint">마지막으로 연결한 헤드 유닛 한 대에 대해 vehicles.json의 특이 동작을 재정의해요. 자동은 기본 제공 차량 수정과 vehicles.json의 설정을 그대로 따라요. 다른 차량에는 영향이 없어요.</string>
     <string name="quirks_for_car">%1$s용</string>
     <string name="quirks_no_car">차량에 한 번 연결하면 여기서 특이 동작을 변경할 수 있어요.</string>

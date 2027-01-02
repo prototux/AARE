@@ -8,6 +8,7 @@ import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material3.AlertDialog
@@ -36,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,7 +60,7 @@ import net.prototux.aare.transport.wireless.HandshakeChoice
 import rikka.shizuku.Shizuku
 
 @Composable
-internal fun ConnectionSettings(settings: Settings, refresh: Int) {
+internal fun ConnectionSettings(settings: Settings, refresh: Int, openCar: (String) -> Unit) {
     var wireless by remember { mutableStateOf(settings.link.wireless) }
     val ctx = LocalContext.current
     val pinned = remember { net.prototux.aare.PinnedHeadUnits(ctx) }
@@ -64,7 +68,7 @@ internal fun ConnectionSettings(settings: Settings, refresh: Int) {
     // A head unit trusted from the notification while this screen is open shows up right away.
     DisposableEffect(pinned) { onDispose(pinned.listen { pins = pinned.all }) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        KnownCarsSection(settings)
+        KnownCarsSection(settings, openCar)
         ConnectingSection(settings, wireless) { wireless = it; settings.link.wireless = it }
         if (wireless && CarCompanion.supported(ctx)) CompanionCars(settings, pins.keys)
         TrustedHeadUnitsSection(pins) { pinned.forget(it); pins = pinned.all }
@@ -222,15 +226,14 @@ private fun VideoSection(settings: Settings) {
     }
 }
 
+/** The cars AARE connected to, the last one first. Each opens its page. */
 @Composable
-private fun KnownCarsSection(settings: Settings) {
-    var cars by remember { mutableStateOf(settings.cars.knownCars) }
-    // The car "Forget" was pressed for, asked about first.
-    var forgetting by remember { mutableStateOf<String?>(null) }
+private fun KnownCarsSection(settings: Settings, openCar: (String) -> Unit) {
+    val cars = settings.cars.knownCars
     Section(stringResource(R.string.setup_section_your_cars)) {
         if (cars.isEmpty()) Text(stringResource(R.string.setup_cars_empty), style = MaterialTheme.typography.bodyMedium)
         cars.entries.sortedByDescending { it.value }.forEach { (name, time) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openCar(name) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -238,21 +241,8 @@ private fun KnownCarsSection(settings: Settings) {
                     Text(stringResource(R.string.setup_car_last_connected, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(time)),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { forgetting = name }) { Text(stringResource(R.string.setup_action_forget)) }
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        forgetting?.let { name ->
-            AlertDialog(
-                onDismissRequest = { forgetting = null },
-                title = { Text(stringResource(R.string.setup_forget_car_title, name)) },
-                text = { Text(stringResource(R.string.setup_forget_car_body)) },
-                confirmButton = {
-                    TextButton(onClick = { settings.forgetCar(name); cars = settings.cars.knownCars; forgetting = null }) {
-                        Text(stringResource(R.string.setup_action_forget))
-                    }
-                },
-                dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.common_cancel)) } },
-            )
         }
     }
 }

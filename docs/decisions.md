@@ -3039,3 +3039,17 @@ certain methods. A search or *Fix a problem* that leads to one of them unfolds i
 
 The music switches (resume, and what pauses it) moved here from *My cars*. They stay when the sound
 doesn't go through AARE, because they act on the music app, not on the sound.
+
+## A page for each car
+
+What AARE keeps for one car was spread over *My cars* (trust, the quirks of the car connected last),
+*Connect as*, *Sound* and *Display*. Now each car of the list opens its own page, with wireless,
+*Connect as*, trust, where the sound plays, its layout and calibration, and the quirks. So the quirks
+of any car can be changed, not only those of the last one.
+
+Nothing is stored differently. The list knows cars by name and the settings are kept by head unit. A
+car that doesn't announce its Bluetooth address has two: one over USB, one wireless. A choice on the
+page goes to both, and only the one that was changed, so what else they have apart stays. Before, a
+block on wireless made after a USB drive was kept for the USB one and did nothing.
+
+Two cars with the same name are one in the list, so they share a page too.

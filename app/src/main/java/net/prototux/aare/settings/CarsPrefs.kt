@@ -18,6 +18,6 @@ class CarsPrefs internal constructor(private val prefs: SharedPreferences) {
         prefs.edit { putStringSet("known_cars", cars.map { (n, t) -> "$n\t$t" }.toSet()) }
     }
 
-    /** The head unit connected last, by its KnownHeadUnits key: the one the "Car quirks" page is for. */
+    /** The head unit connected last, by its KnownHeadUnits key: the one a search or *Fix a problem* opens the page of. */
     var lastHeadUnit: String? by prefs.textOrNull("last_head_unit")
 }

@@ -690,7 +690,6 @@
     <string name="vehicles_builtin_fixes_title">Wbudowane poprawki dla aut</string>
     <string name="vehicles_builtin_fixes_subtitle">Poprawki dostarczane przez AARE dla konkretnych jednostek głównych: brak połączenia bezprzewodowego tam, gdzie zawodzi, rozmiar wideo, głos nawigacji, auta elektryczne, kształt pikseli ekranu, nazwa pozycji Wyjdź, Wi-Fi zmieniające nazwę za każdym razem. Wyłączone: każde auto działa jak dotąd. Reguła w vehicles.json może je włączyć dla jednego auta (builtInFixes).</string>
     <string name="quirks_section_title">Dziwactwa samochodu</string>
-    <string name="quirks_subtitle">To, jest lista dziwactw.</string>
     <string name="quirks_hint">Zastępuje dziwactwa z vehicles.json dla jednego samochodu: jednostki głównej, z którą połączono się ostatnio. Automatycznie zachowuje to, co mówią o nim wbudowane poprawki dla aut i Twój plik vehicles.json. Inne samochody nie są objęte.</string>
     <string name="quirks_for_car">Dla %1$s</string>
     <string name="quirks_no_car">Połącz się raz z samochodem: jego dziwactwa będzie można potem zmienić tutaj.</string>

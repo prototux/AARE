@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.UpdateChecker
@@ -145,8 +146,14 @@ private fun PhoneScreens() {
     key(settingsGeneration) { AnimatedContent(at, label = "page", transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }) { here -> pages.SaveableStateProvider(here.toString()) {
         val page = here.page
         when {
+            page == Page.CAR -> {
+                val car = here.car ?: remember { lastCar(settings, KnownHeadUnits(ctx)) }
+                PageFrame(car ?: stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
+                    carCards(settings, car, refresh, { refresh++ }, { p, setting -> at = at.to(p, setting) }, back))
+            }
             page != null -> PageFrame(stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
-                cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ }) { p, setting -> at = at.to(p, setting) })
+                cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ },
+                    openCar = { at = at.to(Page.CAR, null).copy(car = it) }) { p, setting -> at = at.to(p, setting) })
             here.list -> PageFrame(stringResource(R.string.settings_all_title), back, null,
                 listOf { AllSettings(settings, query, { query = it }) { p, setting -> at = at.to(p, setting) } })
             else -> HomeColumn { tight ->
@@ -164,20 +171,21 @@ private fun PhoneScreens() {
 /**
  * Where the phone's screen is: home, All settings ([list]), or a [page], with the [setting] the search led to. [list]
  * stays set on a page opened from there, and [from] is the page that led to this one, so that Back returns to them.
+ * [car] is the one [Page.CAR] is about, kept for the way back from a page opened there.
  */
-private data class Place(val page: Page? = null, val list: Boolean = false, val setting: String? = null, val from: Page? = null) {
-    fun to(next: Page, setting: String?) = Place(next, list, setting, page)
+private data class Place(val page: Page? = null, val list: Boolean = false, val setting: String? = null, val from: Page? = null, val car: String? = null) {
+    fun to(next: Page, setting: String?) = Place(next, list, setting, page, car)
 
     fun up(): Place = when {
         page == null -> Place()
-        from != null -> Place(from, list)
+        from != null -> Place(from, list, car = car.takeIf { from == Page.CAR })
         page.parent != null -> Place(page.parent, list)
         else -> Place(list = list)
     }
 
     companion object {
-        val Saver = listSaver<Place, Any?>({ listOf(it.page?.name, it.list, it.setting, it.from?.name) }) { (page, list, setting, from) ->
-            Place(page?.let { Page.valueOf(it as String) }, list as Boolean, setting as String?, from?.let { Page.valueOf(it as String) })
+        val Saver = listSaver<Place, Any?>({ listOf(it.page?.name, it.list, it.setting, it.from?.name, it.car) }) { (page, list, setting, from, car) ->
+            Place(page?.let { Page.valueOf(it as String) }, list as Boolean, setting as String?, from?.let { Page.valueOf(it as String) }, car as String?)
         }
     }
 }
@@ -239,11 +247,11 @@ private fun PageContent(title: String, onBack: () -> Unit, light: Spotlight?, ca
 /** What is on each page, top to bottom. */
 private fun cards(
     page: Page, settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, onImported: () -> Unit,
+    openCar: (String) -> Unit,
     open: (Page, String?) -> Unit,
 ): List<@Composable () -> Unit> = when (page) {
     Page.CARS -> listOf(
-        { ConnectionSettings(settings, refresh) },
-        { CarQuirksCard(settings) },
+        { ConnectionSettings(settings, refresh, openCar) },
         { CarButtonsCard(settings) },
         { Rows { SettingsRow(Page.CAR_DATA.icon, stringResource(Page.CAR_DATA.titleRes), stringResource(R.string.setup_page_car_data_subtitle)) { open(Page.CAR_DATA, null) } } },
     )
@@ -269,5 +277,6 @@ private fun cards(
     Page.ABOUT -> listOf({ UpdatesSection(settings) }, { AboutScreen() })
     Page.FACES -> listOf { FacesSettings(settings) }
     Page.VISUALS -> listOf { VisualizerSection(settings) }
+    Page.CAR -> emptyList() // carCards: it needs to know which car
     Page.CAR_DATA -> listOf { CarDataCard() }
 }

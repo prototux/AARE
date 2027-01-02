@@ -8,10 +8,10 @@ import net.prototux.aare.R
  * *Fix a problem* sends people. SettingsIndexTest reads the pages' code and fails when a setting is missing here.
  */
 internal object SettingsIndex {
-    private val CAR_FIXES = setOf(
+    val CAR_FIXES = listOf(
         R.string.quirks_pixel_aspect_title, R.string.quirks_video_resolutions_title, R.string.quirks_single_channel_capture_title,
         R.string.quirks_wifi_media_silence_title, R.string.quirks_wifi_guidance_silence_title, R.string.quirks_media_on_gain_transient_title,
-        R.string.quirks_pause_on_guidance_only_title, R.string.quirks_ask_again_when_refused_title, R.string.quirks_wireless_title,
+        R.string.quirks_pause_on_guidance_only_title, R.string.quirks_ask_again_when_refused_title,
         R.string.quirks_changing_wifi_title, R.string.quirks_force_electric_title, R.string.quirks_exit_to_car_title,
         R.string.quirks_mic_setup_title, R.string.quirks_video_headers_once_title, R.string.quirks_start_video_on_focus_title,
         R.string.quirks_keep_awake_sound_title, R.string.quirks_ask_projection_title,
@@ -20,26 +20,20 @@ internal object SettingsIndex {
     val titles: Map<Page, List<Int>> = mapOf(
         Page.CARS to listOf(
             R.string.setup_section_connecting, R.string.setup_toggle_wireless_title, R.string.setup_choice_wireless_compat,
-            R.string.setup_toggle_wpp_over_tcp_title,
-            R.string.setup_toggle_bluetooth_on_title, R.string.setup_toggle_bluetooth_off_title,
-            R.string.setup_toggle_auto_pair_title, R.string.setup_section_location,
-            R.string.setup_toggle_location_for_car_apps_title, R.string.setup_toggle_location_on_title,
-            R.string.setup_toggle_location_off_title, R.string.setup_toggle_location_off_always_title,
-            R.string.setup_toggle_car_gps_title, R.string.setup_check_mock_location_title,
-            R.string.setup_check_background_location_title, R.string.setup_section_video, R.string.setup_toggle_60fps_title,
-            R.string.setup_choice_max_resolution, R.string.setup_toggle_force_h264_title,
-            R.string.setup_toggle_software_h264_title, R.string.setup_toggle_constant_bitrate_title,
-            R.string.setup_section_your_cars, R.string.setup_section_trusted_head_units, R.string.setup_section_companion,
-            R.string.setup_toggle_companion_shizuku_title, R.string.aa_section_title, R.string.quirks_section_title,
-            R.string.quirks_pixel_aspect_title, R.string.quirks_video_resolutions_title,
-            R.string.quirks_single_channel_capture_title, R.string.quirks_wifi_media_silence_title,
-            R.string.quirks_wifi_guidance_silence_title, R.string.quirks_media_on_gain_transient_title,
-            R.string.quirks_pause_on_guidance_only_title, R.string.quirks_ask_again_when_refused_title,
-            R.string.quirks_wireless_title, R.string.quirks_changing_wifi_title, R.string.quirks_force_electric_title,
-            R.string.quirks_exit_to_car_title, R.string.quirks_mic_setup_title, R.string.quirks_video_headers_once_title,
-            R.string.quirks_start_video_on_focus_title, R.string.quirks_keep_awake_sound_title,
-            R.string.setup_section_car_buttons, R.string.quirks_ask_projection_title, R.string.setup_bt_address_label,
+            R.string.setup_toggle_wpp_over_tcp_title, R.string.setup_toggle_bluetooth_on_title,
+            R.string.setup_toggle_bluetooth_off_title, R.string.setup_toggle_auto_pair_title,
+            R.string.setup_section_location, R.string.setup_toggle_location_for_car_apps_title,
+            R.string.setup_toggle_location_on_title, R.string.setup_toggle_location_off_title,
+            R.string.setup_toggle_location_off_always_title, R.string.setup_toggle_car_gps_title,
+            R.string.setup_check_mock_location_title, R.string.setup_check_background_location_title,
+            R.string.setup_section_video, R.string.setup_toggle_60fps_title, R.string.setup_choice_max_resolution,
+            R.string.setup_toggle_force_h264_title, R.string.setup_toggle_software_h264_title,
+            R.string.setup_toggle_constant_bitrate_title, R.string.setup_section_your_cars,
+            R.string.setup_section_trusted_head_units, R.string.setup_section_companion,
+            R.string.setup_toggle_companion_shizuku_title, R.string.aa_section_title, R.string.setup_section_car_buttons,
+            R.string.setup_bt_address_label,
         ),
+        Page.CAR to listOf(R.string.quirks_wireless_title, R.string.quirks_section_title) + CAR_FIXES,
         Page.CONNECT_AS to listOf(
             R.string.connect_as_every_car, R.string.connect_as_one_car, R.string.connect_as_carplay,
         ),
@@ -144,7 +138,7 @@ internal object SettingsIndex {
         R.string.huserver_toggle_localhost_title to R.string.huserver_label,
         R.string.obd_adapter_pick to R.string.obd_adapter_title,
         R.string.obd_section to R.string.obd_adapter_title,
-    ) + titles.getValue(Page.CARS).filter { it in CAR_FIXES }.associateWith { R.string.quirks_section_title }
+    ) + (CAR_FIXES + R.string.quirks_wireless_title).associateWith { R.string.quirks_section_title }
 }
 
 /** One thing the search can find: a setting called [title] on [page], or the page itself ([title] null). */
@@ -165,7 +159,8 @@ internal fun searchSettings(query: String, pages: Map<Page, String>, settings: L
         if (words.none { it in t } || words.any { it !in t && it !in p }) return null
         return when { t.startsWith(typed) -> 0; words.any { " $it" in " $t" } -> 1; else -> 2 }
     }
-    val found = pages.map { (p, title) -> SettingHit(p, null) to rank(title, "") } +
+    // One car's page is found by what is on it: without a car it has no title of its own.
+    val found = (pages - Page.CAR).map { (p, title) -> SettingHit(p, null) to rank(title, "") } +
         settings.map { it to it.title?.let { t -> rank(t, pages[it.page].orEmpty()) } }
     return found.mapNotNull { (hit, r) -> r?.let { hit to it } }.sortedBy { it.second }.map { it.first }.distinct()
 }

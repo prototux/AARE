@@ -119,10 +119,11 @@ class KnownHeadUnits(context: Context) {
         prefs.edit { prefs.all.keys.filter { it.substringBefore('#') == k }.forEach { remove(it) } }
     }
 
-    /** Every head unit shown in the car list as [carName]. */
-    fun forgetCar(carName: String) {
-        prefs.all.filter { (k, v) -> k.endsWith(CAR) && v == carName }.keys.forEach { forget(it.substringBefore('#')) }
-    }
+    /** Every head unit shown in the car list as [carName], the last one seen first. A car can be two: one over USB, one wireless. */
+    fun addressesOf(carName: String): List<String> = prefs.all.filter { (k, v) -> k.endsWith(CAR) && v == carName }.keys
+        .map { it.substringBefore('#') }.sortedByDescending { prefs.getLong(it + SEEN, 0L) }
+
+    fun forgetCar(carName: String) = addressesOf(carName).forEach(::forget)
 
     private fun SharedPreferences.Editor.seen(address: String) {
         putLong(key(address) + SEEN, System.currentTimeMillis())

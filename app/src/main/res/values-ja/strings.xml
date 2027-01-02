@@ -136,7 +136,6 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">車の個別対応</string>
-    <string name="quirks_subtitle">これは、個別対応の一覧です。</string>
     <string name="quirks_hint">最後に接続したヘッドユニットの車について、vehicles.jsonの個別対応を上書きします。「自動」は、内蔵の車両別修正とvehicles.jsonの内容をそのまま使います。ほかの車には影響しません。</string>
     <string name="quirks_for_car">対象：%1$s</string>
     <string name="quirks_no_car">一度車に接続すると、ここでその車の個別対応を変更できます。</string>
