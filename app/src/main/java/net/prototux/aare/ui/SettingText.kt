@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.os.ConfigurationCompat
 import java.text.BreakIterator
 import java.util.Locale
 import net.prototux.aare.R
@@ -37,7 +38,7 @@ import net.prototux.aare.R
  */
 @Composable
 internal fun SettingText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodySmall, chip: Int? = null, warns: Boolean = false) {
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val lead = remember(text, locale, warns) { if (warns) null else leadOf(text, locale) }
     var whole by rememberSaveable(text) { mutableStateOf(false) }
     Column(modifier) {
