@@ -3053,3 +3053,18 @@ page goes to both, and only the one that was changed, so what else they have apa
 block on wireless made after a USB drive was kept for the USB one and did nothing.
 
 Two cars with the same name are one in the list, so they share a page too.
+
+## Touches as the car sends them
+
+AARE counted a touch in the touch panel the car declares, and scaled it to the picture. That was a guess from the first
+version, and each car it was wrong for got an exception: no panel declared (#89), a panel larger than the picture (#74), a
+panel the size of the frame (#571). A car that is told which picture it gets knows best where that picture is on its
+screen, and the cars with enough numbers in their reports all send pixels of the visible picture: #74, #89, #172, #571.
+
+- **Used as sent, per car**: *Use touches as sent* on the car's page, or `touchOnVisibleArea` in vehicles.json. It's on by
+  itself only for the head unit of #172, the one that can be told by its name. The unit of #571 can't.
+- **Not the default for every car yet**: a car that works today must keep working, and most reports don't say in which
+  size the touches came. So the connection log now has the first touch (as sent, where it lands, where it would land as
+  sent), the farthest one of the session, and the car's own order of resolutions. When these agree, it can become the
+  default, and the calibration a last resort.
+- Only the first touch and the farthest values are logged, not every touch: those would tell what somebody typed.
