@@ -170,13 +170,26 @@ class CarNotificationListener : NotificationListenerService() {
 
     /** What [sbn] is as an [AppNotice], seen from here on; null if it isn't one for the car. */
     private fun noticeNews(sbn: StatusBarNotification): SeenNotices.News? {
+        if (!forCar(sbn)) return null
         val n = sbn.notification
-        if (sbn.packageName == packageName || sbn.packageName !in settings.messages.noticeApps) return null
-        val progress = n.extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 || n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
-        if (!isNotice(n.flags, n.category, progress)) return null
         val words = AppNotice.words(n, appName(sbn.packageName)) ?: return null
         return seenNotices.news(sbn.key, words, n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0, System.currentTimeMillis())
     }
+
+    /** Whether its app was picked for the car and it is a notice, not a player's or a download's notification. */
+    private fun forCar(sbn: StatusBarNotification): Boolean {
+        val n = sbn.notification
+        if (sbn.packageName == packageName || sbn.packageName !in settings.messages.noticeApps) return false
+        val progress = n.extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 || n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
+        return isNotice(n.flags, n.category, progress)
+    }
+
+    /** The picked apps' notifications now in the shade, newest first, without their icons. */
+    fun notices(): List<AppNotice> =
+        runCatching { activeNotifications }.getOrNull().orEmpty()
+            .filter { forCar(it) && parse(it, withIcon = false) == null }
+            .sortedByDescending { it.postTime }
+            .mapNotNull { sbn -> AppNotice.from(this, sbn, appName(sbn.packageName), quiet = true) { null } }
 
     private fun appName(pkg: String): String =
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)

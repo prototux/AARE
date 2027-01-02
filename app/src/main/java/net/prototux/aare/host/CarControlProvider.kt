@@ -5,8 +5,10 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
 import android.os.Looper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import net.prototux.aare.Settings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,8 +26,6 @@ import java.util.concurrent.TimeUnit
  * setting, never a guess) may call it.
  */
 class CarControlProvider : ContentProvider() {
-    private val main = Handler(Looper.getMainLooper())
-
     override fun onCreate() = true
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
@@ -38,8 +38,8 @@ class CarControlProvider : ContentProvider() {
             "run" -> {
                 val name = arg ?: return null
                 val args = runCatching { JSONObject(extras?.getString("args") ?: "{}") }.getOrDefault(JSONObject())
-                val result = onMain {
-                    val rt = CarRuntime.active ?: return@onMain JSONObject().put("ok", false).put("error", "the car isn't connected")
+                val result = onMain(RUN_TIMEOUT_S) {
+                    val rt = CarRuntime.active ?: return@onMain CarTools.error("the car isn't connected")
                     CarTools.run(rt, name, args)
                 }
                 Bundle().apply { putString("result", result.toString()) }
@@ -48,13 +48,19 @@ class CarControlProvider : ContentProvider() {
         }
     }
 
-    /** The car runtime lives on the main thread; provider calls arrive on binder threads. */
-    private fun <T> onMain(block: () -> T): T {
-        if (Looper.myLooper() == Looper.getMainLooper()) return block()
+    /**
+     * The car runtime lives on the main thread; provider calls arrive on binder threads, where waiting
+     * for [block] holds up nobody but the assistant that asked.
+     */
+    private fun <T> onMain(timeoutS: Long = TIMEOUT_S, block: suspend () -> T): T {
+        check(Looper.myLooper() != Looper.getMainLooper()) { "the car tools can't be called from the main thread" }
         var result: Result<T>? = null
         val done = CountDownLatch(1)
-        main.post { result = runCatching(block); done.countDown() }
-        if (!done.await(10, TimeUnit.SECONDS)) throw IllegalStateException("the car screen is busy")
+        val job = CoroutineScope(Dispatchers.Main).launch { result = runCatching { block() }; done.countDown() }
+        if (!done.await(timeoutS, TimeUnit.SECONDS)) {
+            job.cancel()
+            throw IllegalStateException("the car screen is busy")
+        }
         return result!!.getOrThrow()
     }
 
@@ -63,4 +69,10 @@ class CarControlProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+
+    private companion object {
+        const val TIMEOUT_S = 10L
+        /** A player may have to start (10 s), search (3 s) and load (8 s) first. */
+        const val RUN_TIMEOUT_S = 25L
+    }
 }

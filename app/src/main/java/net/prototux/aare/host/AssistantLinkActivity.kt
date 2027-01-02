@@ -61,7 +61,7 @@ class AssistantLinkActivity : Activity() {
     }
 
     private fun runTool(rt: CarRuntime, name: String, args: JSONObject) {
-        val result = CarTools.run(rt, name, args)
+        val result = CarTools.runNow(rt, name, args)
         if (!result.optBoolean("ok", true)) rt.notice(getString(R.string.notif_assistant_title), result.optString("error"))
     }
 
