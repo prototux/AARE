@@ -144,7 +144,7 @@ private fun RoutingCard(info: RoutingInfo, background: CarColor?, large: Boolean
                     val size = if (large) 48.sp else 36.sp
                     NumberText(
                         CarFormat.distance(d.displayDistance, d.displayUnit),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * 1.17f),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = if (large) 56.sp else 42.sp),
                         color = fg,
                         digits = turnDigits(background, fg),
                     )
@@ -378,7 +378,7 @@ private fun CompactEstimateCard(estimate: TravelEstimate, maxWidth: Dp, modifier
         horizontalArrangement = Arrangement.spacedBy(TripLineGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        values.take(fitting).forEach { (text, color) -> NumberText(text, style, color, digits = displayDigits(color)) }
+        values.take(fitting).forEach { (text, color) -> NumberText(text, style, color, digits = displayDigits(color), softWrap = false) }
     }
 }
 

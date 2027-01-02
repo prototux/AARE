@@ -104,9 +104,16 @@ internal fun numberString(text: String, numbers: Numbers): AnnotatedString =
 
 /** A distance or a time in the theme's digits. [digits]: the colour of lit segments. */
 @Composable
-internal fun NumberText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, digits: Color = color) {
+internal fun NumberText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    digits: Color = color,
+    softWrap: Boolean = true,
+) {
     if (LocalCarSkin.current.numbers != Numbers.SEGMENTS) {
-        Text(text, modifier, style = style, color = color, maxLines = 1, softWrap = false)
+        Text(text, modifier, style = style, color = color, maxLines = 1, softWrap = softWrap)
         return
     }
     val lit = remember(text) { segmentString(text, ghost = false) }
