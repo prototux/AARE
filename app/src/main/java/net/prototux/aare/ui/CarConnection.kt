@@ -41,10 +41,11 @@ import net.prototux.aare.transport.wireless.WirelessConnector
 
 /**
  * How AARE connects to one car: when, and as what; its one-tap wireless and its trust. [name] is null for a paired car
- * that never connected: [headUnits] is its Bluetooth address then.
+ * that never connected: [headUnits] is its Bluetooth address then. [onForgotten]: taking back its trust also put what was
+ * chosen for it back to the start.
  */
 @Composable
-internal fun CarConnectionCard(settings: Settings, name: String?, headUnits: List<String>, recheck: () -> Unit, open: (Page, String?) -> Unit) {
+internal fun CarConnectionCard(settings: Settings, name: String?, headUnits: List<String>, onForgotten: () -> Unit, open: (Page, String?) -> Unit) {
     val ctx = LocalContext.current
     // Only a car with a Bluetooth address is told apart before it connects.
     val paired = remember(headUnits) { headUnits.filter(BluetoothAdapter::checkBluetoothAddress) }
@@ -68,7 +69,7 @@ internal fun CarConnectionCard(settings: Settings, name: String?, headUnits: Lis
         TrustedRow(headUnits) {
             // Only its trust is taken back: it stays this car's head unit, or its page would lose everything else.
             if (name != null) headUnits.filter { known.carName(it) == null }.forEach { known.name(it, name) }
-            recheck()
+            onForgotten()
         }
     }
 }
@@ -182,7 +183,7 @@ private fun OneTapWireless(paired: List<String>, offered: Boolean) {
 private fun TrustedRow(headUnits: List<String>, onForgotten: () -> Unit) {
     val ctx = LocalContext.current
     val pinned = remember { PinnedHeadUnits(ctx) }
-    var pins by remember(headUnits) { mutableStateOf(pinned.all - pinsOfNoCar(pinned.all, headUnits).keys) }
+    val pins = remember(headUnits) { pinned.all - pinsOfNoCar(pinned.all, headUnits).keys }
     var asking by remember { mutableStateOf(false) }
     if (pins.isEmpty()) return
     val title = stringResource(R.string.car_page_trusted)
@@ -196,7 +197,6 @@ private fun TrustedRow(headUnits: List<String>, onForgotten: () -> Unit) {
     }
     if (asking) AskToForget(stringResource(R.string.car_page_forget_trusted_title), R.string.car_page_forget_trusted_body, { asking = false }) {
         pins.keys.forEach(pinned::forget)
-        pins = emptyMap()
         onForgotten()
     }
 }

@@ -35,14 +35,14 @@ internal fun lastCar(settings: Settings, known: KnownHeadUnits): String? {
 /**
  * Everything AARE keeps for the car called [name] in the car list, top to bottom. A choice goes to each of its head
  * units: a car that doesn't say its Bluetooth address is one over USB and another one wirelessly. [refresh] counts up
- * when they may have changed ([recheck]): taking back its trust forgets a head unit.
+ * when they may have changed. [startOver] when its choices did, all at once: taking back its trust forgets them.
  */
 internal fun carCards(
-    settings: Settings, name: String?, refresh: Int, recheck: () -> Unit, open: (Page, String?) -> Unit, onForgotten: () -> Unit,
+    settings: Settings, name: String?, refresh: Int, startOver: () -> Unit, open: (Page, String?) -> Unit, onForgotten: () -> Unit,
 ): List<@Composable () -> Unit> =
     if (name == null) listOf { NoCarYet() }
     else listOf(
-        { CarConnectionCard(settings, name, headUnitsOf(name, refresh), recheck, open) },
+        { CarConnectionCard(settings, name, headUnitsOf(name, refresh), startOver, open) },
         { CarSoundCard(name, refresh) },
         { CarDashboardCard(settings, name) },
         { CarCalibration(settings, name, refresh) },
@@ -51,8 +51,8 @@ internal fun carCards(
     )
 
 /** A paired car that never connected, by its Bluetooth [address]: what can be chosen before the first time. */
-internal fun newCarCards(settings: Settings, address: String, recheck: () -> Unit, open: (Page, String?) -> Unit): List<@Composable () -> Unit> =
-    listOf { CarConnectionCard(settings, null, remember(address) { listOf(address) }, recheck, open) }
+internal fun newCarCards(settings: Settings, address: String, startOver: () -> Unit, open: (Page, String?) -> Unit): List<@Composable () -> Unit> =
+    listOf { CarConnectionCard(settings, null, remember(address) { listOf(address) }, startOver, open) }
 
 @Composable
 internal fun headUnitsOf(name: String, refresh: Int): List<String> {

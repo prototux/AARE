@@ -154,8 +154,12 @@ private fun PhoneScreens() {
                 val open = { p: Page, setting: String? -> at = at.to(p, setting) }
                 // Listed by its Bluetooth address until it has connected.
                 val newCar = car?.takeIf { it !in settings.cars.knownCars && BluetoothAdapter.checkBluetoothAddress(it) }
+                // Counts up when its choices went back to the start: the cards read them again.
+                var version by remember { mutableIntStateOf(0) }
+                val startOver: () -> Unit = { version++; refresh++ }
+                val cards = if (newCar != null) newCarCards(settings, newCar, startOver, open) else carCards(settings, car, refresh, startOver, open, back)
                 PageFrame(newCar?.let { headUnitLabel(ctx, it) } ?: car ?: stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
-                    if (newCar != null) newCarCards(settings, newCar, { refresh++ }, open) else carCards(settings, car, refresh, { refresh++ }, open, back))
+                    cards.map { card -> @Composable { key(version) { card() } } })
             }
             page != null -> PageFrame(stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
                 cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ },

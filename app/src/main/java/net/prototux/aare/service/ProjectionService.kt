@@ -117,7 +117,7 @@ class ProjectionService : Service() {
         server = HeadUnitServer(shared, current, aap)
         val approval = CarWifiApproval(shared)
         val aapOverWireless = AapOverWireless(shared, aap, approval, certs)
-        val carPlayOverWireless = CarPlayOverWireless(shared, current, approval, onDialled = { wireless.connect(it) })
+        val carPlayOverWireless = CarPlayOverWireless(shared, current, approval, onDialled = { wireless.connect(it, asked = wireless.stillAsked(it)) })
         wireless = WirelessConnection(shared, current, awake, approval) { protocol ->
             when (protocol) {
                 CarProtocol.AAP -> aapOverWireless

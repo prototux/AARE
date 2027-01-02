@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,6 +64,7 @@ internal class WirelessConnection(
      * are still starting, and trying again then is still what was asked for.
      */
     private var askedFor: String? = null
+    private var askedAt = 0L
 
     val connecting: Boolean get() = job?.isActive == true
 
@@ -72,7 +74,11 @@ internal class WirelessConnection(
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
         val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
         if (!mayConnectWirelessly(context, address, asked)) return
-        if (asked) askedFor = address
+        if (asked) {
+            askedFor = address
+            askedAt = SystemClock.elapsedRealtime()
+            state.update { it.copy(lastError = null) }
+        }
         val series = protocols(CarProtocols(context).of(address)).prepare(adapter, device) ?: return
         if (series.missingPermissions.isNotEmpty()) {
             log("wireless: missing permissions ${series.missingPermissions.joinToString { it.substringAfterLast('.') }}")
@@ -172,7 +178,8 @@ internal class WirelessConnection(
         context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
     }.getOrNull()?.let(WirelessConnector::connectedOrUnknown) ?: true
 
-    fun stillAsked(address: String): Boolean = address.equals(askedFor, ignoreCase = true)
+    /** The user's tap on Connect for the car at [address] still stands: what follows from it isn't AARE's own doing. */
+    fun stillAsked(address: String): Boolean = address.equals(askedFor, ignoreCase = true) && SystemClock.elapsedRealtime() - askedAt < ASKED_MS
 
     /** The car's screen has shown, or the user ended it: a tap on Connect is used up. */
     fun askedIsDone() { askedFor = null }
@@ -197,6 +204,9 @@ internal class WirelessConnection(
 
     fun close() = CarProtocol.entries.forEach { protocols(it).close() }
 }
+
+/** How long after the tap a car may still be starting, or be the one to call back. */
+private const val ASKED_MS = 3 * 60_000L
 
 /**
  * Whether AARE may connect to the car at [address], by the choice on its page ([WirelessUse]). If not, the log says why:
