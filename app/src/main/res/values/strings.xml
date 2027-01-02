@@ -800,6 +800,8 @@
     <string name="setup_style_custom">Custom</string>
     <string name="theme_built_in">Built in</string>
     <string name="theme_yours">Yours</string>
+    <!-- The name of the theme that is made, once, from what the user had changed. -->
+    <string name="theme_my_look">My look</string>
     <string name="theme_older">Older looks</string>
     <string name="theme_older_line">The themes of earlier versions</string>
     <string name="theme_pictures_by_day">Show the pictures by day</string>

@@ -1,12 +1,14 @@
 package net.prototux.aare.ui.theme
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import net.prototux.aare.R
+import net.prototux.aare.settings.LookPrefs
 
-/** The built-in themes. A new theme is a new entry here (and in the settings' choices). */
+/** The built-in themes, and by their ids also people's own ([ThemeStore]). A new theme is a new entry here (and in the settings' choices). */
 object CarThemes {
     val all: List<CarThemeSpec> get() = listOf(AareTheme, AndroidAutoTheme, AndroidAuto2019Theme, CarPlayTheme, MaterialYouTheme, HighContrastTheme, NightTheme, RetroTheme, FrostedGlassTheme, DarkGlassTheme)
 
@@ -16,11 +18,28 @@ object CarThemes {
 
     fun builtIn(id: String?): CarThemeSpec? = all.firstOrNull { it.id == id }
 
-    /** Whether this version has the theme [id]: a settings file may come from a later one. */
-    fun knows(id: String): Boolean = all.any { it.id == id }
+    /** The theme [id], if this phone has it. */
+    fun find(id: String?): CarThemeSpec? = builtIn(id) ?: ThemeStore.find(id)?.spec
+
+    /** Whether this phone has the theme [id]: a settings file may come from a later version, or from another phone. */
+    fun knows(id: String): Boolean = find(id) != null
 
     /** The theme stored under [id], or AARE's for an unknown or removed one. */
-    fun byId(id: String?): CarThemeSpec = all.firstOrNull { it.id == id } ?: AareTheme
+    fun byId(id: String?): CarThemeSpec = find(id) ?: AareTheme
+
+    /**
+     * The theme [id] as it is drawn on this phone: in the phone's colours if it takes them, with its font, and a
+     * built-in one in the accent [accentId] ([LookPrefs.carAccent]).
+     */
+    fun drawn(id: String?, accentId: String, context: Context): CarThemeSpec {
+        val own = ThemeStore.find(id)
+        val spec = when {
+            own == null -> byId(id).forPhone(context).withAccent(accentId, context)
+            own.file.fromPhone -> own.file.spec(own.id, byId(own.file.base).forPhone(context), CarAccents.fromPhone(context))
+            else -> own.spec
+        }
+        return if (spec.font == CarFont()) spec else spec.copy(typography = spec.typography.inFont(spec.font))
+    }
 }
 
 /** AARE's own look: calm dark surfaces, one river-teal accent (the Aare is famously turquoise). */
