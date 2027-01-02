@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,7 +50,7 @@ import net.prototux.aare.ui.startSafely
  * and the four places people look for. Everything else is under All settings.
  */
 @Composable
-internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, open: (Page) -> Unit) {
+internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refresh: Int, modifier: Modifier, recheck: () -> Unit, open: (Page) -> Unit) {
     val ctx = LocalContext.current
     val cars = remember(refresh, state.connected) { homeCars(settings.cars.knownCars, DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)) }
     // The last car's own choice, else the one for every car.
@@ -70,6 +72,7 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
         refresh = refresh,
         steps = (now as? HomeState.SetUp)?.let { it.step to it.steps },
         onOpenCar = { ctx.startSafely(CarPreviewActivity.intent(ctx, it?.key)) },
+        modifier = modifier,
     ) {
         when (now) {
             is HomeState.SetUp -> HeroButton(R.string.home_continue) { setup.allow(now.next) }
@@ -93,16 +96,17 @@ internal fun HomeTop(onSettings: () -> Unit) {
     }
 }
 
-/** The four pages people look for, and the way to the rest. */
+/** The four pages people look for, and the way to the rest. [tight]: a tile's words go next to its icon. */
 @Composable
-internal fun HomeTiles(open: (Page?) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (pair in listOf(Page.CAR_SCREEN to Page.APPS, Page.SOUND to Page.CARS)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (p in pair.toList()) Tile(p, Modifier.weight(1f)) { open(p) }
+internal fun HomeTiles(tight: Boolean, open: (Page?) -> Unit) {
+    val gap = if (tight) 8.dp else 12.dp
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (pair in listOf(Page.CAR_SCREEN to Page.APPS, Page.SOUND to Page.CARS)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(gap)) {
+            for (p in pair.toList()) Tile(p, tight, Modifier.weight(1f).fillMaxHeight()) { open(p) }
         }
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-                .clickable { open(null) }.padding(horizontal = 18.dp, vertical = 20.dp),
+                .clickable { open(null) }.padding(horizontal = 18.dp, vertical = if (tight) 14.dp else 20.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary)
@@ -112,10 +116,13 @@ internal fun HomeTiles(open: (Page?) -> Unit) {
 }
 
 @Composable
-private fun Tile(page: Page, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick)
-            .heightIn(min = 96.dp).padding(16.dp),
+private fun Tile(page: Page, tight: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val card = modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick)
+    if (tight) Row(card.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Icon(page.icon, null, tint = MaterialTheme.colorScheme.primary)
+        Text(stringResource(page.titleRes), style = MaterialTheme.typography.titleMedium)
+    } else Column(
+        card.heightIn(min = 96.dp).padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Icon(page.icon, null, tint = MaterialTheme.colorScheme.primary)

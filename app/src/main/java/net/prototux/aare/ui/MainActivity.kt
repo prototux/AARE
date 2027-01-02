@@ -65,6 +65,7 @@ import net.prototux.aare.cert.CertificateUpdates
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.home.ConnectionNotes
+import net.prototux.aare.ui.home.HomeColumn
 import net.prototux.aare.ui.home.HomeScreen
 import net.prototux.aare.ui.home.HomeTiles
 import net.prototux.aare.ui.home.HomeTop
@@ -142,17 +143,13 @@ private fun PhoneScreens() {
                 cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ }) { p, setting -> at = at.to(p, setting) })
             here.list -> PageFrame(stringResource(R.string.settings_all_title), back, null,
                 listOf { AllSettings(settings, query, { query = it }) { p, setting -> at = at.to(p, setting) } })
-            // Not a list of items: a banner that isn't there takes no room in a column.
-            else -> Column(
-                Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
+            else -> HomeColumn { tight ->
                 HomeTop { at = Place(list = true) }
                 UpdateBanner()
                 CertificateExpiryBanner()
-                HomeScreen(settings, state, refresh, { refresh++ }) { at = Place(it) }
+                HomeScreen(settings, state, refresh, Modifier.weight(1f, fill = false), { refresh++ }) { at = Place(it) }
                 ConnectionNotes(state)
-                HomeTiles { at = if (it == null) Place(list = true) else Place(it) }
+                HomeTiles(tight) { at = if (it == null) Place(list = true) else Place(it) }
             }
         }
     }} }

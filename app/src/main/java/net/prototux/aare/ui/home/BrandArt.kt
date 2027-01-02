@@ -50,15 +50,22 @@ internal fun LogoScene(dark: Boolean, modifier: Modifier = Modifier) {
     val sky = HomeSky.of(dark)
     val line = listOf(colorResource(R.color.logo_line_start), colorResource(R.color.logo_line_end))
     val dash = colorResource(R.color.logo_dash)
-    Canvas(modifier.aspectRatio(SCENE_WIDTH / SCENE_HEIGHT)) {
-        val k = size.width / SCENE_WIDTH
-        withTransform({ scale(k, k, Offset.Zero); translate(0f, -SCENE_TOP) }) {
+    Canvas(modifier) {
+        val across = size.width / SCENE_WIDTH
+        val k = minOf(across, size.height / SCENE_HEIGHT)
+        // The hills reach from side to side whatever the height; the rest keeps its shape, in the middle.
+        val scene: DrawScope.(DrawScope.() -> Unit) -> Unit = { draw ->
+            withTransform({ translate((size.width - SCENE_WIDTH * k) / 2, 0f); scale(k, k, Offset.Zero); translate(0f, -SCENE_TOP) }) { draw() }
+        }
+        scene {
             if (dark) for ((x, y, r) in STARS) drawCircle(Color.White, r, Offset(x, y))
             else drawCircle(Color(0xFFFFD27A), 21f, Offset(270f, 52f))
+        }
+        withTransform({ scale(across, size.height / SCENE_HEIGHT, Offset.Zero); translate(0f, -SCENE_TOP) }) {
             drawPath(far, sky.farHill)
             drawPath(near, sky.nearHill)
-            logo(road, dashes, line, dash)
         }
+        scene { logo(road, dashes, line, dash) }
     }
 }
 
