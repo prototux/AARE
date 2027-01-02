@@ -193,7 +193,11 @@ private fun PhoneScreens(asked: Place?, onThere: () -> Unit) {
                     // Not read again while the page is open: a part that is switched off there doesn't vanish under the finger.
                     expert = remember(here, settings.app.expertSettings) { ExpertPart.shown(settings, here.setting, ctx::getString) },
                     openCar = { car, setting -> at = at.to(Page.CAR, setting).copy(car = car) }) { p, setting -> at = at.to(p, setting) },
-                above = if (page == Page.CAR_SCREEN || page == Page.THEME_DETAILS) ({ DisplayPicture(settings) }) else null)
+                above = when (page) {
+                    Page.CAR_SCREEN -> ({ DisplayPicture(settings) })
+                    Page.THEME_DETAILS, Page.THEME_SKIN, Page.THEME_LAYOUT, Page.THEME_OPTIONS -> ({ ThemePicture(settings) })
+                    else -> null
+                })
             here.list -> PageFrame(stringResource(R.string.settings_all_title), back, null,
                 listOf { AllSettings(settings, query, { query = it }) { p, setting -> at = at.to(p, setting) } })
             else -> HomeColumn { tight ->
@@ -308,7 +312,10 @@ private fun cards(
     Page.CONNECT_AS -> listOf { ConnectAsSettings(settings, refresh) }
     Page.CAR_SCREEN -> listOf { CarScreenSettings(settings, refresh) { open(it, null) } }
     Page.THEME -> listOf { ThemePage(settings) { open(Page.THEME_DETAILS, null) } }
-    Page.THEME_DETAILS -> listOf { ThemeDetails(settings) }
+    Page.THEME_DETAILS -> listOf { ThemeDetails(settings) { open(it, null) } }
+    Page.THEME_SKIN -> listOf { ThemeSkin(settings) }
+    Page.THEME_LAYOUT -> listOf { ThemeLayoutPage(settings) }
+    Page.THEME_OPTIONS -> listOf { ThemeOptions(settings) }
     Page.KNOB -> listOf({ BleKnobCard(settings) }, { CarButtonsCard(settings) })
     Page.APPS -> listOf { AppsCard(settings) }
     Page.SOUND -> listOf { AudioSettings(settings, state, refresh, recheck) { open(Page.VISUALS, null) } }

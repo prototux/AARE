@@ -11,6 +11,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.theme.OwnTheme
 import net.prototux.aare.ui.theme.ThemeFile
 import net.prototux.aare.ui.theme.toJson
 
@@ -112,6 +113,14 @@ class SettingsBackupTest {
         assertEquals(all, back.values)
         assertEquals(mapOf("own-a1" to theme), back.themes.mapValues { it.value.file })
         assertTrue(back.skipped.isEmpty())
+    }
+
+    @Test
+    fun aLoadedThemeGoesWithTheFileItWas() {
+        val original = ThemeFile("Fjord", base = "retro", corners = 20)
+        val theme = OwnTheme("own-a1", original.copy(corners = 0), original = original)
+        val back = SettingsBackup.import(JSONObject(SettingsBackup.export(emptyMap(), mapOf(theme.id to theme.toStored())).toString()))
+        assertEquals(theme.file to original, back.themes.getValue("own-a1").let { it.file to it.original })
     }
 
     @Test

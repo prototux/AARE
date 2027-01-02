@@ -10,7 +10,10 @@ internal class ThemePictures(val night: ByteArray? = null, val day: ByteArray? =
 }
 
 /** A theme file as it was read: [ignored] are the names in it that AARE doesn't know, often a typo. */
-internal class ReadTheme(val file: ThemeFile, val pictures: ThemePictures = ThemePictures(), val ignored: List<String> = emptyList()) {
+internal class ReadTheme(val file: ThemeFile, val pictures: ThemePictures = ThemePictures(), val ignored: List<String> = emptyList(),
+    /** See [OwnTheme.original]: only in a theme AARE has kept itself. */
+    val original: ThemeFile? = null,
+) {
     /** This, if text on it can be read by day and by night; else a [ThemeException] with the two colours. */
     fun checked(): ReadTheme {
         val weak = file.spec("").weakContrasts().firstOrNull() ?: return this
@@ -27,6 +30,12 @@ internal class ReadTheme(val file: ThemeFile, val pictures: ThemePictures = Them
         }
 
         fun parse(o: JSONObject): ReadTheme = ThemeParser().theme(o)
+
+        /** Reads what [OwnTheme.toStored] wrote. */
+        fun stored(o: JSONObject): ReadTheme {
+            val read = parse(o)
+            return ReadTheme(read.file, read.pictures, read.ignored - ORIGINAL_KEY, o.optJSONObject(ORIGINAL_KEY)?.let { parse(it).file })
+        }
     }
 }
 
@@ -128,6 +137,7 @@ private class ThemeParser {
 }
 
 internal const val FORMAT_KEY = "aareTheme"
+internal const val ORIGINAL_KEY = "original"
 
 /** Of a picture in a file, before it is decoded: AARE keeps a smaller one ([ThemeStore]). */
 internal const val MAX_PICTURE = 8192

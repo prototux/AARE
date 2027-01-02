@@ -26,6 +26,18 @@ class ThemeColorsTest {
         assertTrue("$tried", tried > 500)
     }
 
+    /** Only what a file names can be at fault: the rest gives way. */
+    @Test
+    fun whatNobodyNamedIsReadableOnNamedSurfaces() {
+        for (base in CarThemes.all) for (surface in listOf(Color.White, Color(0xFF101418), Color(0xFFB3261E), Color(0xFFFFB000))) {
+            val named = ThemeColors(background = surface, card = surface)
+            for (accent in listOf(null, "red", "#FFB000")) {
+                val weak = ThemeFile("X", base = base.id, accent = accent, night = named, day = named).spec("").weakContrasts()
+                assertTrue("${base.id} $surface $accent: $weak", weak.isEmpty())
+            }
+        }
+    }
+
     @Test
     fun namedColorsAreUsedAsTheyAre() {
         val named = ThemeColors(Color(0xFF0A1418), Color(0xFF15262D), Color(0xFFE8F1F3), Color(0xFF8AD0E6), Color.Green, Color.Yellow, Color.Cyan, Color.Black, Color.White, Color.Magenta, Color.Gray, LayoutIconColors.of(Color.White))

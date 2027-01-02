@@ -20,6 +20,8 @@ class SettingsIndexTest {
         "home_confirm_title", "home_on_card_title", "home_arrival_toggle_title",
         // On the Advanced page only while connected.
         "settings_section_connection_now",
+        // In place of the theme page, for a file that can't be used.
+        "theme_refused",
     )
 
     @Test fun `every setting on the pages can be found`() {

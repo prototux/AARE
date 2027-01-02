@@ -39,9 +39,9 @@ internal fun Painted.with(named: ThemeColors): Painted {
     if (named == ThemeColors()) return this
     val ground = named.background ?: scheme.background.takeIf { it.alpha == 1f } ?: (backdrop.firstOrNull() ?: Color.Black)
     val card = named.card ?: scheme.surfaceContainer.compositeOver(ground)
-    val text = named.text ?: scheme.onSurface.compositeOver(card)
+    val text = named.text ?: scheme.onSurface.compositeOver(card).readOn(ground, card)
     var s = if (named.surfaces) scheme.onSurfaces(ground, card, text) else scheme
-    if (named.surfaces || named.accent != null) s = s.withPrimary(named.accent ?: s.primary.compositeOver(card), card, text)
+    if (named.surfaces || named.accent != null) s = s.withPrimary(named.accent ?: s.primary.compositeOver(card).seenOn(card, text), card, text)
     named.line?.let { s = s.copy(outline = it, outlineVariant = lerp(card, it, 0.4f)) }
     // The base's own colours for a state were chosen for its surfaces.
     fun seen(c: Color) = if (named.surfaces) c.seenOn(ground, text).seenOn(card, text) else c
@@ -107,6 +107,12 @@ private inline fun Color.towards(other: Color, share: Float, fine: (Color) -> Bo
 }
 
 private val PARTS = floatArrayOf(1f, 0.75f, 0.5f, 0.25f)
+
+/** This as text on both of them, or else black or white. */
+private fun Color.readOn(ground: Color, card: Color): Color {
+    fun least(c: Color) = minOf(contrast(c, ground), contrast(c, card))
+    return if (least(this) >= TEXT_CONTRAST) this else listOf(Color.White, Color.Black).maxBy(::least)
+}
 
 /** This colour, moved towards [text] as far as it takes to be seen on [ground] as an icon is. */
 private fun Color.seenOn(ground: Color, text: Color): Color {

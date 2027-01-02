@@ -13,14 +13,21 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.car.CarStyle
 import net.prototux.aare.ui.car.CarStyles
+import net.prototux.aare.ui.car.ownStyleOf
+import net.prototux.aare.ui.car.setStyleOf
 import net.prototux.aare.ui.car.store
 import net.prototux.aare.ui.car.style
+import net.prototux.aare.ui.car.styleIn
+import net.prototux.aare.ui.car.useIn
 import org.json.JSONObject
 
 /**
@@ -55,7 +62,7 @@ internal object ThemeStore {
         load(context)
         val look = Settings(context).look
         val trial = ThemeTrial(look)
-        trial.started { since -> failedSince(context, since) }
+        trial.started { since, inCar -> failedSince(context, since, inCar) }
         for (b in _broken.value) trial.goBack(b.id, ThemeNotice.Unreadable(b.name, b.reason))
         keepMix(context, look)
     }
@@ -90,27 +97,72 @@ internal object ThemeStore {
 
     /** Adds [file] under an id of its own. Throws when there are too many, or no room on the phone. */
     @Synchronized
-    fun add(context: Context, file: ThemeFile, pictures: ThemePictures = ThemePictures(), id: String = ThemeFolder.newId()): OwnTheme {
+    fun add(context: Context, file: ThemeFile, pictures: ThemePictures = ThemePictures(), id: String = ThemeFolder.newId(), original: ThemeFile? = null): OwnTheme {
         load(context)
         if (find(id) == null && _own.value.size >= MAX_THEMES) throw ThemeException("there are already $MAX_THEMES themes")
-        val theme = OwnTheme(id, file, hasPicture = !pictures.none)
+        val theme = OwnTheme(id, file, !pictures.none, original)
         folder(context).run { writePictures(id, pictures); write(theme) }
         _own.value = (_own.value.filterNot { it.id == id } + theme).sortedBy { it.id }
         _broken.value = _broken.value.filterNot { it.id == id }
         return theme
     }
 
-    /** Adds the theme in [read], [ReadTheme.checked] before, with pictures no larger than a car's screen. Reads and writes files. */
-    suspend fun open(context: Context, read: ReadTheme): OwnTheme = withContext(Dispatchers.IO) {
-        add(context, read.file.copy(name = freeName(read.file.name, names())), read.pictures.fitted())
+    /** A theme that was added and came into use, and what was in use [before]: in every car, or only in [car]. */
+    class Added(val theme: OwnTheme, val before: CarStyle, val car: String? = null)
+
+    /** Adds the theme in [read], [ReadTheme.checked] before, with pictures no larger than a car's screen, and uses it. */
+    suspend fun open(context: Context, read: ReadTheme): Added {
+        val theme = withContext(Dispatchers.IO) {
+            val file = read.file.copy(name = freeName(read.file.name, names()))
+            add(context, file, read.pictures.fitted(), original = file)
+        }
+        val look = Settings(context).look
+        return Added(theme, look.style).also { look.style = theme.style }
+    }
+
+    private val editing = Mutex()
+
+    /**
+     * Changes the theme in use, in the car called [car] if that has one of its own. People's own theme is changed itself.
+     * A built-in one stays as it is: its first change makes a copy ([Added]), which is in use from then on; null when none
+     * was made. [edited] gets the theme and its [OwnTheme.start]. One at a time, or two quick taps would make two copies.
+     */
+    suspend fun edit(context: Context, car: String? = null, edited: (file: ThemeFile, start: ThemeFile) -> ThemeFile): Added? = editing.withLock {
+        val look = Settings(context).look
+        val only = car?.takeIf { look.ownStyleOf(it) != null }
+        val before = if (only == null) look.style else look.styleIn(only)
+        find(before.themeId)?.let { own ->
+            edited(own.file, own.start).let { if (it != own.file) change(context, own.id, it) }
+            return@withLock null
+        }
+        val name = freeName(context.getString(R.string.theme_my_copy, CarThemes.byId(before.themeId).nameIn(context)), names())
+        val plain = ThemeFile(name, base = before.themeId)
+        // With a layout or an accent only where the settings still have those apart (see keepMix).
+        val now = keptLook(name, before.themeId, before.layout, look.carAccent) ?: plain
+        val file = edited(now, plain)
+        if (file == now) return@withLock null
+        val theme = withContext(Dispatchers.IO) { add(context, file) }
+        look.useIn(only, theme.style)
+        look.carAccent = CarAccents.THEME
+        Added(theme, before, only)
+    }
+
+    /** Undoes what made [added]: the theme before is in use again, and it is gone. */
+    suspend fun takeBack(context: Context, added: Added) {
+        val look = Settings(context).look
+        if (added.car != null) look.setStyleOf(added.car, added.before.themeId) else look.style = added.before
+        delete(context, added.theme.id)
     }
 
     /** [id] is [file] now: on the screens at once, in its file soon after. */
     suspend fun change(context: Context, id: String, file: ThemeFile) {
         val old = find(id) ?: return
-        val theme = OwnTheme(id, file, old.hasPicture)
+        val theme = OwnTheme(id, file, old.hasPicture, old.original)
         _own.value = _own.value.map { if (it.id == id) theme else it }
-        Settings(context).look.run { if (carThemeId == id || id in carThemes.values) themeEdits++ }
+        Settings(context).look.run {
+            ThemeTrial(this).forget(id)
+            if (carThemeId == id || id in carThemes.values) themeEdits++
+        }
         withContext(Dispatchers.IO) { writeNow(context, id) }
     }
 
@@ -148,13 +200,13 @@ internal object ThemeStore {
     }
 
     suspend fun undelete(context: Context, was: Deleted) {
-        withContext(Dispatchers.IO) { add(context, was.theme.file, was.pictures, was.theme.id) }
+        withContext(Dispatchers.IO) { add(context, was.theme.file, was.pictures, was.theme.id, was.theme.original) }
         val look = Settings(context).look
         if (was.inUse) look.style = was.theme.style
         if (was.cars.isNotEmpty()) look.carThemes += was.cars.associateWith { was.theme.id }
     }
 
-    /** [id] as a file to share, with its pictures. Reads files. */
+    /** [id] as a file to share, with its pictures and the changes made here. Reads files. */
     fun toFile(context: Context, id: String): String? = find(id)?.file?.toJson(folder(context).pictures(id))?.toString(2)
 
     /** The picture of theme [id] for behind the dashboard, if it brings one. */
@@ -169,14 +221,14 @@ internal object ThemeStore {
         return _own.value.associate { theme ->
             val pictures = if (theme.hasPicture) folder(context).pictures(theme.id) else ThemePictures()
             val size = listOfNotNull(pictures.night, pictures.day).sumOf { it.size } / 3 * 4
-            theme.id to if (size > room) theme.file.toJson() else theme.file.toJson(pictures).also { room -= size }
+            theme.id to if (size > room) theme.toStored() else theme.toStored(pictures).also { room -= size }
         }
     }
 
     /** Puts back the themes of a settings file, then its settings with [restoreSettings], an older file's as [start] does. */
     suspend fun restore(context: Context, themes: Map<String, ReadTheme>, restoreSettings: () -> Unit) {
         withContext(Dispatchers.IO) {
-            for ((id, read) in themes) runCatching { add(context, read.file, read.pictures.fitted(), id) }
+            for ((id, read) in themes) runCatching { add(context, read.file, read.pictures.fitted(), id, read.original) }
                 .onFailure { DiagLog.add("theme of the settings file not added: ${it.javaClass.simpleName}") }
         }
         val look = Settings(context).look
@@ -194,15 +246,32 @@ internal object ThemeStore {
     /** The theme in use is on a screen: the car's, or only on a picture of it. */
     fun shown(settings: Settings, id: String, inCar: Boolean) {
         val trial = ThemeTrial(settings.look)
-        if (trial.shown(id, inCar, System.currentTimeMillis())) main.postDelayed({ trial.lasted(id, inCar) }, ThemeTrial.FIRST_MS)
+        if (!trial.shown(id, inCar, System.currentTimeMillis())) return
+        watchCrashes(trial::crashed)
+        main.postDelayed({ trial.lasted(id, inCar) }, ThemeTrial.FIRST_MS)
+    }
+
+    @Volatile private var noteCrash: (() -> Unit)? = null
+
+    /** [note]s a crash, then does what would have happened without this. */
+    private fun watchCrashes(note: () -> Unit) {
+        val watching = noteCrash != null
+        noteCrash = note
+        if (watching) return
+        val next = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            runCatching { noteCrash?.invoke() }
+            next?.uncaughtException(thread, e)
+        }
     }
 
     /**
-     * Whether AARE's last end, after [since], was its own fault. Before Android 11 nobody knows, and any end counts:
-     * going back once too often is better than never.
+     * Whether AARE's last end, after [since], was its own fault. Before Android 11 nobody knows but for a crash, which is
+     * noted. There any end in the car counts: going back once too often is better than never. On the phone it doesn't, as
+     * swiping AARE away is an end too.
      */
-    private fun failedSince(context: Context, since: Long): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true
+    private fun failedSince(context: Context, since: Long, inCar: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return inCar
         val ends = runCatching { context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 5) }.getOrNull() ?: return true
         return ends.any { it.timestamp >= since && it.reason in FAILURES }
     }
