@@ -122,7 +122,9 @@ internal class CurrentSession(
     private val listener = object : CarSession.Listener {
         override fun onStatus(session: CarSession, status: String) {
             log(status)
-            onIntroduced?.takeIf { session.reachedServiceDiscovery && this@CurrentSession.session === session }?.let { tell ->
+            // One that made room for another, or that closes after the service: what it says isn't how things are any more.
+            if (destroyed || this@CurrentSession.session !== session) return
+            onIntroduced?.takeIf { session.reachedServiceDiscovery }?.let { tell ->
                 onIntroduced = null
                 tell()
             }
