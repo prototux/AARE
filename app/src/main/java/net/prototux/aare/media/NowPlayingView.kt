@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
+import androidx.compose.material3.SliderColors
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -395,7 +395,6 @@ private const val PLAY_FOCUS_TRIES = 4
 private const val PLAY_FOCUS_RETRY_MS = 100L
 
 /** Position extrapolated from the last sample while playing; a slider when seeking is allowed. */
-@OptIn(ExperimentalMaterial3Api::class) // the slider's own track, for a theme's progress
 @Composable
 private fun Progress(info: PlaybackInfo, canSeek: Boolean, timesBeside: Boolean, seekTo: (Long) -> Unit) {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -453,10 +452,12 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, timesBeside: Boolean,
                 Slider(value = value, onValueChange = onDrag, onValueChangeFinished = onDragged, modifier = place,
                     colors = SliderDefaults.colors(thumbColor = color, activeTrackColor = color))
             } else {
-                // The theme's progress is the slider's track, and its end the handle.
-                Slider(value = value, onValueChange = onDrag, onValueChangeFinished = onDragged, modifier = place, thumb = {}, track = {
+                // The theme's progress, with an unseen slider over it for the touches: a slider can't
+                // be given another track in the same way in every version of the library.
+                Box(contentAlignment = Alignment.Center) {
                     TrackProgress(look, { value }, moving = info.playing && !dragging && stepTarget < 0)
-                })
+                    Slider(value = value, onValueChange = onDrag, onValueChangeFinished = onDragged, modifier = place, colors = UnseenSlider)
+                }
             }
         } else if (!ringed()) {
             TrackProgress(look, { fraction }, moving = info.playing, line = 8.dp)
@@ -481,6 +482,12 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, timesBeside: Boolean,
         if (info.durationMs > 0) TrackTime(info.durationMs, timeStyle, timeColor)
     }
 }
+
+private val UnseenSlider: SliderColors
+    @Composable get() = SliderDefaults.colors(
+        thumbColor = Color.Transparent, activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent,
+        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+    )
 
 /** How far one knob step moves the music on (or back). */
 internal const val KNOB_SEEK_MS = 10_000L
