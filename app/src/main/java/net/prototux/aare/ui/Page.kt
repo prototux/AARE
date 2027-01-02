@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import net.prototux.aare.R
 
@@ -35,6 +36,8 @@ internal enum class Page(
     val titleRes: Int, val subtitleRes: Int?, val icon: ImageVector, val group: PageGroup? = null, val parent: Page? = null,
 ) {
     CARS(R.string.settings_page_cars_title, R.string.settings_page_cars_subtitle, Icons.Rounded.DirectionsCar, PageGroup.CONNECTING),
+    /** What holds for every car. */
+    CONNECTION(R.string.settings_page_connection_title, R.string.settings_page_connection_subtitle, Icons.Rounded.Wifi, PageGroup.CONNECTING),
     /** Its line in the list is the choice itself. */
     CONNECT_AS(R.string.connect_as_title, null, Icons.Rounded.Link, PageGroup.CONNECTING),
     CAR_SCREEN(R.string.setup_page_car_screen_title, null, Icons.Rounded.Dashboard, PageGroup.IN_THE_CAR),
@@ -52,5 +55,5 @@ internal enum class Page(
     VISUALS(R.string.visuals_title, null, Icons.Rounded.GraphicEq, parent = SOUND),
     /** One car of the list: its title is the car's name. */
     CAR(R.string.settings_page_cars_title, null, Icons.Rounded.DirectionsCar, parent = CARS),
-    CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.Speed, parent = CARS),
+    CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.Speed, parent = CONNECTION),
 }

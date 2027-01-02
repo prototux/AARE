@@ -155,9 +155,6 @@
     <string name="quirks_pause_on_guidance_only_title">안내 전용일 때 음악 일시정지</string>
     <string name="quirks_pause_on_guidance_only_subtitle">켜기: 차량이 요청 없이 안내 전용 권한을 주면 휴대전화의 음악을 일시정지하고, 차량이 다음에 오디오를 다시 주면 재생해요. 끄기: 음악이 계속 재생돼요.</string>
     <string name="quirks_wireless_title">이 차량과 무선 연결</string>
-    <string name="quirks_wireless_subtitle">자동: 기본 제공 차량 수정이나 vehicles.json이 이 헤드 유닛은 안 된다고 하지 않는 한 무선으로 연결해요. 허용: 그런 경우에도 무선으로 연결해요. 차단: 이 차량에는 무선으로 연결하지 않아요. 다른 차량과 무선 스위치에는 영향이 없어요.</string>
-    <string name="quirks_wireless_allow">허용</string>
-    <string name="quirks_wireless_block">차단</string>
     <string name="ble_knob_title">블루투스 노브</string>
     <string name="ble_knob_hint">노브가 없는 차량 화면을 위한 직접 만든 노브: AARE 노브 프로토콜(docs/ble-knob.md)을 실행하는 ESP32 등. 회전과 버튼은 차량 노브처럼 작동합니다. AARE는 프로젝션 중에 연결합니다. Android 11 이하에서는 찾으려면 위치를 켜야 합니다.</string>
     <string name="ble_knob_scan">노브 찾기</string>
@@ -279,7 +276,6 @@
     <string name="setup_forget_car_body">AARE가 이 헤드 유닛에 대해 기억하는 내용도 함께 삭제돼요. 차량은 다음에 연결될 때 여기에 다시 표시돼요.</string>
     <string name="setup_section_trusted_head_units">신뢰하는 헤드 유닛</string>
     <string name="setup_trusted_head_units_hint">페어링된 무선 차량은 처음 연결할 때 신뢰하고, 새 USB 또는 개발자 헤드 유닛은 신뢰를 탭한 후에만(알림이나 홈 화면에서) 신뢰해요. 지금 연결되어 있는 헤드 유닛만 신뢰하세요. 헤드 유닛이 나중에 다른 인증서를 보내면 다시 물어봐요. 소프트웨어를 업데이트한 경우에만 신뢰하세요.</string>
-    <string name="setup_trusted_head_units_empty">아직 없어요.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">디자인</string>
     <string name="setup_choice_colors">색상</string>

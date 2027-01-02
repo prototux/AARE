@@ -30,8 +30,10 @@ class LookPrefs internal constructor(private val prefs: SharedPreferences) {
 
     /**
      * Where [THEME_AUTO] takes night mode from: the car's own day/night signal ([NIGHT_SOURCE_CAR],
-     * the default) or the phone's ambient light sensor ([NIGHT_SOURCE_LIGHT_SENSOR], with
-     * hysteresis — see `LightNightDecider`). Has no effect with [THEME_DARK] or [THEME_LIGHT].
+     * the default), the phone's ambient light sensor ([NIGHT_SOURCE_LIGHT_SENSOR], with
+     * hysteresis — see `LightNightDecider`) or the sun where the car is ([NIGHT_SOURCE_SUNSET], see
+     * `SunNight`). Has no effect with [THEME_DARK] or [THEME_LIGHT]. One car can have its own
+     * (`KnownHeadUnits.nightSource`).
      */
     var nightSource: String by prefs.text("night_source", NIGHT_SOURCE_CAR)
 
@@ -75,6 +77,8 @@ class LookPrefs internal constructor(private val prefs: SharedPreferences) {
         const val CHROME_HIDE = "hide"
         const val NIGHT_SOURCE_CAR = "car"
         const val NIGHT_SOURCE_LIGHT_SENSOR = "light_sensor"
+        const val NIGHT_SOURCE_SUNSET = "sunset"
+        val NIGHT_SOURCES = listOf(NIGHT_SOURCE_CAR, NIGHT_SOURCE_LIGHT_SENSOR, NIGHT_SOURCE_SUNSET)
         const val WALLPAPER_CUSTOM = "custom"
         /** The user's wallpaper photo, in the app's files. */
         const val WALLPAPER_FILE = "wallpaper.jpg"

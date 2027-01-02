@@ -215,7 +215,7 @@ class CalibrationController(private val host: Host, private val main: Scheduler)
                 val p = frame ?: return
                 val c = TouchCalibration(f.ax, f.bx, f.cx, f.ay, f.by, f.cy,
                     margins[0].toDouble() / p.width, margins[1].toDouble() / p.height,
-                    margins[2].toDouble() / p.width, margins[3].toDouble() / p.height)
+                    margins[2].toDouble() / p.width, margins[3].toDouble() / p.height, p.width, p.height)
                 log("fitted, max error %.4f of the frame: ${c.describe()}".format(f.maxError))
                 candidate = c
                 val centre = CalibrationMath.centre(p.width, p.height, margins.toIntArray())

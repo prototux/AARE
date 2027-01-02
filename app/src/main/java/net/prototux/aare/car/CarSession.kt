@@ -118,6 +118,10 @@ class CarSession(
     /** The head unit listed its services: the connection itself worked, whatever happens next. */
     val reachedServiceDiscovery: Boolean get() = link.introduced
 
+    /** Whether to come back to this car over USB once it said goodbye. One that didn't say who it is may be one to come back to. */
+    @Volatile var reconnectAfterGoodbye = true
+        private set
+
     val rttMs: Long get() = link.roundTripMs
 
     /** The screen-capture consent was given or taken back (from [ProjectionService]). */
@@ -166,14 +170,17 @@ class CarSession(
         DiagLog.add("vehicles.json match keys: make \"${id.make}\", model \"${id.model}\", year \"${id.year}\", " +
             "headUnitMake \"${id.headUnitMake}\", headUnitModel \"${id.headUnitModel}\", headUnitBuild \"${id.headUnitBuild}\", " +
             "protocol ${id.protocol?.let { (major, minor) -> "\"$major.$minor\"" } ?: "unknown"}")
+        // The car list's name for it (Settings.cars.rememberCar).
+        val carName = car.displayName.ifBlank { headUnitName }
         // The per-car vehicles.json match, with this car's "Car quirks" page choices applied on top
         // (VehicleOverrides.effective): the one place this session's quirks are decided.
         shared.vehicleOverride = VehicleOverrides.effective(VehicleOverrides.forHeadUnit(context, id),
-            runCatching { KnownHeadUnits(context).quirks(carKeyOf(car)) }.getOrDefault(QuirkSettings()))
+            runCatching { KnownHeadUnits(context).quirks(carKeyOf(car), carName) }.getOrDefault(QuirkSettings()))
         shared.vehicleOverride?.let { DiagLog.add("vehicles.json override for \"$headUnitName\": $it") }
         rememberHeadUnit(car)
         shared.carKey = carKeyOf(car)
-        shared.carName = car.displayName.ifBlank { headUnitName }
+        shared.carName = carName
+        reconnectAfterGoodbye = shared.vehicleOverride?.reconnectAfterGoodbye ?: settings.cars.reconnectedBefore(carName)
         sound.chooseSoundOutput(shared.carKey)
         video.touchCalibration = runCatching { KnownHeadUnits(context).calibration(shared.carKey) }
             .onFailure { Log.w(TAG, "can't read the touch calibration", it) }.getOrNull()
@@ -181,7 +188,9 @@ class CarSession(
         if (tilts) main.post { if (!shared.closed) { input.carTilts = true; net.prototux.aare.ui.car.CarFocusVisibility.tilt = true } }
         CarData.discovered(car.about, owner = this, forceElectric = shared.vehicleOverride?.forceElectric == true)
         val quirks = shared.vehicleOverride
+        val nightSource = runCatching { KnownHeadUnits(context).nightSource(shared.carKey) }.getOrNull() ?: quirks?.nightSource
         main.post {
+            runtime.carNightSource = nightSource
             runtime.ui.headUnitName = car.displayName.ifBlank { headUnitName }
             listener.onStatus(this, context.getString(R.string.notif_status_connected_to, headUnitName))
             settings.cars.rememberCar(runtime.ui.headUnitName)

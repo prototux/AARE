@@ -59,12 +59,14 @@ internal class CertificateDownloads(
         offered = false
         CertificateUpdates.refresh(context)
         val address = wireless.lastAddress
-        if (reconnectsAfterCertificateDownload(current.info?.kind, settings.link.wireless) && address != null && !current.running) {
+        val asked = address != null && wireless.stillAsked(address)
+        if (reconnectsAfterCertificateDownload(current.info?.kind, settings.link.wireless) && address != null && !current.running &&
+            mayConnectWirelessly(context, address, asked)) {
             // Wireless can reconnect itself over the still-bonded Bluetooth link.
             notifications.certificate(context.getString(R.string.notif_cert_download_ready_title),
                 context.getString(R.string.notif_cert_download_reconnecting), retry = false)
             log("downloaded Android Auto's certificate \"${entry.name}\"; reconnecting wirelessly")
-            wireless.connect(address)
+            wireless.connect(address, asked = asked)
         } else {
             // USB (and anything else): the user reconnects, which re-triggers the flow.
             val ready = if (current.info?.kind == LinkKind.USB) R.string.notif_cert_download_ready_replug else R.string.notif_cert_download_ready_message

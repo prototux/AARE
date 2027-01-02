@@ -126,20 +126,6 @@ internal fun CarQuirksCard(headUnits: List<String>) {
 internal fun changedLine(changed: Int): String =
     if (changed == 0) stringResource(R.string.quirks_all_automatic) else stringResource(R.string.quirks_changed, changed)
 
-/** Whether AARE may connect to this car wirelessly: the one of its fixes that is a choice, not a repair. */
-@Composable
-internal fun CarWirelessRow(headUnits: List<String>) {
-    val known = KnownHeadUnits(LocalContext.current)
-    var wireless by remember(headUnits) {
-        mutableStateOf(headUnits.map { known.quirks(it).wireless }.firstOrNull { it != QuirkChoice.AUTOMATIC } ?: QuirkChoice.AUTOMATIC)
-    }
-    QuirkRow(stringResource(R.string.quirks_wireless_title), stringResource(R.string.quirks_wireless_subtitle), wireless,
-        stringResource(R.string.quirks_wireless_allow), stringResource(R.string.quirks_wireless_block)) { choice ->
-        wireless = choice
-        headUnits.forEach { known.setQuirks(it, known.quirks(it).copy(wireless = choice)) }
-    }
-}
-
 /** [set] changes the one fix that was tapped. */
 @Composable
 private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSettings) -> Unit) {
@@ -172,6 +158,9 @@ private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSetting
     QuirkRow(stringResource(R.string.quirks_changing_wifi_title), stringResource(R.string.quirks_changing_wifi_subtitle), q.changingWifi, on, off) { choice ->
         set { it.copy(changingWifi = choice) }
     }
+    QuirkRow(stringResource(R.string.quirks_wireless_pings_title), stringResource(R.string.quirks_wireless_pings_subtitle), q.wirelessPings, on, off) { choice ->
+        set { it.copy(wirelessPings = choice) }
+    }
     QuirkRow(stringResource(R.string.quirks_force_electric_title), stringResource(R.string.quirks_force_electric_subtitle), q.forceElectric, on, off) { choice ->
         set { it.copy(forceElectric = choice) }
     }
@@ -190,8 +179,11 @@ private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSetting
     QuirkRow(stringResource(R.string.quirks_keep_awake_sound_title), stringResource(R.string.quirks_keep_awake_sound_subtitle), q.keepAwakeSound, on, off) { choice ->
         set { it.copy(keepAwakeSound = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_touch_as_sent_title), stringResource(R.string.quirks_touch_as_sent_subtitle), q.touchOnVisibleArea, on, off) { choice ->
-        set { it.copy(touchOnVisibleArea = choice) }
+    QuirkRow(stringResource(R.string.quirks_scale_touches_title), stringResource(R.string.quirks_scale_touches_subtitle), q.scaleTouches, on, off) { choice ->
+        set { it.copy(scaleTouches = choice) }
+    }
+    QuirkRow(stringResource(R.string.quirks_reconnect_title), stringResource(R.string.quirks_reconnect_subtitle), q.reconnectAfterGoodbye, on, off) { choice ->
+        set { it.copy(reconnectAfterGoodbye = choice) }
     }
     AskProjectionRow(q.askProjectionSeconds) { seconds -> set { it.copy(askProjectionSeconds = seconds) } }
 }

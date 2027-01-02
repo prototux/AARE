@@ -1,5 +1,6 @@
 package net.prototux.aare.ui
 
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -175,9 +176,17 @@ private fun PhoneScreens(asked: Place?, onThere: () -> Unit) {
         val page = here.page
         when {
             page == Page.CAR -> {
-                val car = here.car ?: remember { lastCar(settings, KnownHeadUnits(ctx)) }
-                PageFrame(car ?: stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
-                    carCards(settings, car, refresh, { refresh++ }, { p, setting -> at = at.to(p, setting) }, back))
+                val known = remember { KnownHeadUnits(ctx) }
+                val car = here.car?.let { carOpened(it, settings.cars.knownCars, known::carName) } ?: remember { lastCar(settings, known) }
+                val open = { p: Page, setting: String? -> at = at.to(p, setting) }
+                // Listed by its Bluetooth address until it has connected.
+                val newCar = car?.takeIf { it !in settings.cars.knownCars && BluetoothAdapter.checkBluetoothAddress(it) }
+                // Counts up when its choices went back to the start: the cards read them again.
+                var version by remember { mutableIntStateOf(0) }
+                val startOver: () -> Unit = { version++; refresh++ }
+                val cards = if (newCar != null) newCarCards(settings, newCar, startOver, open) else carCards(settings, car, refresh, startOver, open, back)
+                PageFrame(newCar?.let { headUnitLabel(ctx, it) } ?: car ?: stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
+                    cards.map { card -> @Composable { key(version) { card() } } })
             }
             page != null -> PageFrame(stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
                 cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ },
@@ -194,7 +203,7 @@ private fun PhoneScreens(asked: Place?, onThere: () -> Unit) {
                 HomeScreen(settings, state, refresh, Modifier.weight(1f, fill = false), { refresh++ }) { at = Place(it) }
                 val askedForAddress by ServiceNotifications.phoneAddressWanted.collectAsState()
                 val addressKnown = remember(refresh) { PhoneBluetoothAddress.find(ctx, settings) != null }
-                ConnectionNotes(state, askedForAddress && !addressKnown) { at = Place(Page.CARS, setting = ctx.getString(R.string.setup_bt_address_label)) }
+                ConnectionNotes(state, askedForAddress && !addressKnown) { at = Place(Page.CONNECTION, setting = ctx.getString(R.string.setup_bt_address_label)) }
                 HomeTiles(tight) { at = if (it == null) Place(list = true) else Place(it) }
             }
         }
@@ -291,8 +300,9 @@ private fun cards(
     openCar: (String, String?) -> Unit,
     open: (Page, String?) -> Unit,
 ): List<@Composable () -> Unit> = when (page) {
-    Page.CARS -> listOf(
-        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert) { openCar(it, null) } },
+    Page.CARS -> listOf { MyCars(settings, refresh) { openCar(it, null) } }
+    Page.CONNECTION -> listOf(
+        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert) },
         { Rows { SettingsRow(Page.CAR_DATA.icon, stringResource(Page.CAR_DATA.titleRes), stringResource(R.string.setup_page_car_data_subtitle)) { open(Page.CAR_DATA, null) } } },
     )
     Page.CONNECT_AS -> listOf { ConnectAsSettings(settings, refresh) }

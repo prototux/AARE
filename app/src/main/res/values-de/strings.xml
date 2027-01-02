@@ -80,7 +80,6 @@
     <string name="setup_action_forget">Vergessen</string>
     <string name="setup_section_trusted_head_units">Vertraute Head Units</string>
     <string name="setup_trusted_head_units_hint">Ein gekoppeltes kabelloses Auto wird bei der ersten Verbindung vertraut; einer neuen USB- oder Entwickler-Head-Unit erst, nachdem Sie auf Vertrauen getippt haben (in ihrer Benachrichtigung oder auf dem Startbildschirm). Vertrauen Sie nur einer Head Unit, mit der Sie gerade jetzt verbunden sind. Zeigt eine Head Unit später ein anderes Zertifikat an, werden Sie erneut gefragt: Vertrauen Sie ihr nur, wenn ihre Software aktualisiert wurde.</string>
-    <string name="setup_trusted_head_units_empty">Noch keine.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Aussehen</string>
     <string name="setup_choice_colors">Farben</string>
@@ -717,9 +716,6 @@
     <string name="quirks_pause_on_guidance_only_title">Musik bei reiner Navigation pausieren</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Ein: eine unaufgeforderte Freigabe nur für Navigation durch das Auto pausiert die Musik des Telefons, die bei der nächsten Freigabe des Autos wieder spielt. Aus: die Musik spielt weiter.</string>
     <string name="quirks_wireless_title">Kabellos mit diesem Auto</string>
-    <string name="quirks_wireless_subtitle">Automatisch: verbindet sich kabellos, außer die mitgelieferten Fahrzeugkorrekturen oder deine vehicles.json sagen, dass diese Head Unit es nicht kann. Erlauben: verbindet sich trotzdem kabellos. Blockieren: verbindet sich nie kabellos mit diesem Auto; andere Autos und der Schalter Kabellos sind nicht betroffen.</string>
-    <string name="quirks_wireless_allow">Erlauben</string>
-    <string name="quirks_wireless_block">Blockieren</string>
     <string name="quirks_changing_wifi_title">Jedes Mal ein neuer WLAN-Name</string>
     <string name="quirks_changing_wifi_subtitle">Für Nachrüst-Bildschirme, deren WLAN bei jeder Verbindung anders heißt (carplay_wifi_…). An: warten, bis das Handy dieses Netz sieht, bevor Android gebeten wird, sich zu verbinden, und etwa drei Minuten lang erneut versuchen, solange der Bildschirm per Bluetooth verbunden bleibt. Aus: wie bei jedem Auto.</string>
     <string name="ble_knob_title">Bluetooth-Drehregler</string>
