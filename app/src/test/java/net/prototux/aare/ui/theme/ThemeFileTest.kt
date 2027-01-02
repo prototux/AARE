@@ -107,6 +107,32 @@ class ThemeFileTest {
     }
 
     @Test
+    fun anAccentChosenOnThePhoneReplacesTheFilesOwn() {
+        val start = ReadTheme.parse(fjord).file
+        val red = start.inAccent("red", start)
+        assertEquals(listOf("red", null, null), listOf(red.accentId, red.night.accent, red.day.accent))
+        assertEquals("the rest of its colors stays", start.night.card, red.night.card)
+        assertEquals("and the theme's own comes back", start, red.inAccent(CarAccents.THEME, start))
+    }
+
+    @Test
+    fun everythingInTheAccentAndBack() {
+        val start = ReadTheme.parse(fjord).file
+        val one = start.inAccent("amber", start).inOneColor(true, start)
+        assertEquals(CarAccents.AMBER.dark.primary to Color.Black, one.spec("").day.run { primary to background })
+        assertEquals(start.night, one.inOneColor(false, start).night)
+    }
+
+    @Test
+    fun changesAreCounted() {
+        val start = ThemeFile("X", base = "retro")
+        assertEquals(0, start.copy(name = "Y").changesFrom(start))
+        assertEquals(3, start.copy(corners = 3, font = FontFace.MONO).with(SkinKeys.map, MapLook.EDGES).changesFrom(start))
+        val loaded = ReadTheme.parse(fjord).file
+        assertEquals("what the file itself changes is none", 1, loaded.with(SkinKeys.progress, ProgressLook.LINE).changesFrom(loaded))
+    }
+
+    @Test
     fun whatItDoesNotKnowIsIgnoredAndListed() {
         val read = ReadTheme.parse(theme(""""colour": 1, "_note": "x", "skin": {"fnt": "round", "night": {"texte": "#fff"}}, "options": {"day": {"prgress": "line"}},
             "layout": {"layouts": [{"name": "L", "cards": {"map": [0, 0, 100, 100], "toaster": [0, 0, 1, 1]}}]}"""))

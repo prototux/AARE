@@ -123,3 +123,6 @@ val AareTheme: CarThemeSpec = run {
         shapes = CarShapes,
     )
 }
+
+/** [label], outside of a screen. */
+internal fun CarThemeSpec.nameIn(context: Context): String = if (nameRes != 0) context.getString(nameRes) else name

@@ -51,6 +51,26 @@ internal data class ThemeFile(
     /** This without anything of its own but the name. */
     fun reset() = ThemeFile(name, base = base)
 
+    /** Its accent by id as the settings list them, a colour of its own as "#RRGGBB", or [CarAccents.THEME]. */
+    val accentId: String get() = accent ?: CarAccents.THEME
+
+    /** With the accent [id], by day and by night; [CarAccents.THEME]: as in [start]. */
+    fun inAccent(id: String, start: ThemeFile): ThemeFile {
+        val own = id == CarAccents.THEME
+        return copy(accent = if (own) start.accent else id,
+            night = night.copy(accent = start.night.accent.takeIf { own }), day = day.copy(accent = start.day.accent.takeIf { own }))
+    }
+
+    /** Everything in the accent, or only what the theme has in it: then with the colours of [start]. */
+    fun inOneColor(on: Boolean, start: ThemeFile): ThemeFile =
+        if (on) copy(oneColor = true, night = ThemeColors(), day = ThemeColors()) else copy(oneColor = false, night = start.night, day = start.day)
+
+    /** In how many choices it differs from [other], for a line about it. */
+    fun changesFrom(other: ThemeFile): Int =
+        listOf<(ThemeFile) -> Any?>({ it.font }, { it.italic }, { it.iconShape }, { it.corners }, { it.accent }, { it.oneColor }, { it.night }, { it.day }, { it.layout }, { it.layouts })
+            .count { it(this) != it(other) } +
+            SkinKeys.all.count { choices[it] != other.choices[it] || dayChoices[it] != other.dayChoices[it] }
+
     fun <T : Any> with(key: SkinKey<T>, value: T): ThemeFile {
         val asBase = key.get(builtIn.skin) == value && key.get(builtIn.daySkin) == value
         return copy(choices = if (asBase) choices.without(key) else choices.with(key, value), dayChoices = dayChoices.without(key))

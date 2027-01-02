@@ -31,6 +31,19 @@ class ThemeFolderTest {
     }
 
     @Test
+    fun aLoadedThemeKeepsTheFileItWas() {
+        val original = ThemeFile("Fjord", author = "A", base = "retro", corners = 20)
+        folder.write(OwnTheme("own-a", original.copy(name = "Mine", corners = 0), original = original))
+        folder.write(OwnTheme("own-b", ThemeFile("Copy", base = "carplay", accent = "red")))
+        val (loaded, copy) = folder.read().themes
+        assertEquals(original, loaded.original)
+        assertEquals("back to the file, but for the name", original.copy(name = "Mine"), loaded.start)
+        assertEquals("back to the theme it was made from", ThemeFile("Copy", base = "carplay"), copy.start)
+        val shared = ReadTheme.parse(loaded.file.toJson().toString())
+        assertEquals("only the theme itself is shared", listOf<Any?>(null, emptyList<String>()), listOf(shared.original, shared.ignored))
+    }
+
+    @Test
     fun oneBrokenFileLeavesTheOthers() {
         folder.write(OwnTheme("own-a", ThemeFile("Good")))
         File(dir, "own-b.json").writeText("""{"aareTheme": 1, "name": "Old", "base": "gone"}""")

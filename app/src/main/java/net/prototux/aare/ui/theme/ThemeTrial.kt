@@ -35,16 +35,20 @@ internal class ThemeTrial(private val look: LookPrefs) {
     }
 
     /**
-     * AARE starts. Goes back if the last start ended in a theme's first minute and [failed] says that it was a failure
-     * (told when the minute had begun).
+     * AARE starts. Goes back if the last start ended in a theme's first minute with a crash, or if [failed] says that it
+     * was a failure (told when the minute had begun, and whether it was in the car).
      */
-    fun started(failed: (since: Long) -> Boolean) {
+    fun started(failed: (since: Long, inCar: Boolean) -> Boolean) {
         val trying = look.themeTrying ?: return
         look.themeTrying = null
-        val since = trying.substringAfterLast(SINCE).toLongOrNull() ?: return
+        val crashed = trying.endsWith(CRASHED)
+        val since = trying.removeSuffix(CRASHED).substringAfterLast(SINCE).toLongOrNull() ?: return
         val id = trying.substringBefore(PLACE)
-        if (failed(since)) goBack(id, ThemeNotice.Stopped(CarThemes.find(id)?.name.orEmpty()))
+        if (crashed || failed(since, trying.startsWith(key(id, inCar = true)))) goBack(id, ThemeNotice.Stopped(CarThemes.find(id)?.name.orEmpty()))
     }
+
+    /** AARE crashes now. */
+    fun crashed() { look.themeTrying?.let { if (!it.endsWith(CRASHED)) look.themeTrying = it + CRASHED } }
 
     /** Stops using [id], in every car, and says why. */
     fun goBack(id: String, why: ThemeNotice) {
@@ -69,6 +73,7 @@ internal class ThemeTrial(private val look: LookPrefs) {
         fun key(id: String, inCar: Boolean) = id + PLACE + if (inCar) "car" else "phone"
         private const val PLACE = '@'
         private const val SINCE = '/'
+        private const val CRASHED = "!"
     }
 }
 

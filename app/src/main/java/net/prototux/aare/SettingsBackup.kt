@@ -289,7 +289,7 @@ object SettingsBackup {
         val read = LinkedHashMap<String, ReadTheme>()
         for (id in all.keys()) {
             val theme = all.optJSONObject(id)?.takeIf { ThemeFolder.isId(id) }
-            try { read[id] = ReadTheme.parse(theme ?: throw ThemeException("not a theme")).checked() } catch (_: ThemeException) { skipped += "theme ${id.take(40)}" }
+            try { read[id] = ReadTheme.stored(theme ?: throw ThemeException("not a theme")).checked() } catch (_: ThemeException) { skipped += "theme ${id.take(40)}" }
         }
         return read
     }

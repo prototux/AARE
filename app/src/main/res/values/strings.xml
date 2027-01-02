@@ -811,6 +811,8 @@
     <string name="theme_reset">Back to the theme\'s own look</string>
     <!-- After a tap on another theme, with an Undo button: the user's theme was on a layout that isn't its own. -->
     <string name="theme_mix_replaced">Your own mix was replaced</string>
+    <!-- The name of a copy of a built-in theme, made when something in it is changed: "My Playful". -->
+    <string name="theme_my_copy">My %1$s</string>
     <string name="theme_about_aare">AARE\'s own look: calm surfaces and a teal accent.</string>
     <string name="theme_about_previous">In the style of Android Auto in 2022 and 2023: a taskbar, and cards next to the map.</string>
     <string name="theme_about_legacy">In the style of Android Auto from 2019 on: a bar at the bottom, and your apps as the home screen.</string>

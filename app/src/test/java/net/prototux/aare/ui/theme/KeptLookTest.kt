@@ -57,6 +57,20 @@ class KeptLookTest {
         assertEquals(null, keptLook("My look", "carplay", CarLayout.DOCK, "red")!!.home)
     }
 
+    /** When such a theme gets more colours, who had chosen its one colour keeps that. */
+    @Test
+    fun aThemeInOneColorStaysInIt() {
+        for (id in listOf("retro", "night")) {
+            val before = CarThemes.byId(id)
+            val kept = keptLook("My look", id, CarStyles.of(id).layout, "amber")!!
+            val later = before.copy(singleColor = null, night = AareTheme.night, day = AareTheme.day)
+            val spec = kept.spec("own-1", base = later)
+            assertEquals(id, colors(before.withAccent(CarAccents.AMBER).night), colors(spec.night))
+            assertEquals(id, colors(before.withAccent(CarAccents.AMBER).day), colors(spec.day))
+            assertNull("without an accent it gets the new look", keptLook("My look", id, CarStyles.of(id).layout, CarAccents.THEME))
+        }
+    }
+
     @Test
     fun whatIsNotThereAnyMoreIsNoChange() {
         assertNull("an accent of a later version", keptLook("My look", "aare", CarLayout.TASKBAR, "octarine"))

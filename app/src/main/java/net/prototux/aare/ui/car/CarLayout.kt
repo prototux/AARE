@@ -5,6 +5,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,7 @@ import net.prototux.aare.ui.theme.CarThemes
 import net.prototux.aare.ui.theme.OwnTheme
 import net.prototux.aare.ui.theme.ThemeStore
 import net.prototux.aare.ui.theme.ThemeTrial
+import net.prototux.aare.ui.theme.colorOf
 import net.prototux.aare.ui.theme.label
 
 /** Where things go on the car screen. What they look like is the theme's job (`CarThemeSpec`). */
@@ -74,6 +77,11 @@ internal fun LookPrefs.styleIn(car: String): CarStyle = ownStyleOf(car) ?: style
 /** Null for a car that has the theme of every car. */
 internal fun LookPrefs.ownStyleOf(car: String): CarStyle? = carThemes[car.trim()]?.takeIf(CarThemes::knows)?.let(CarStyles::of)
 
+/** Uses [style] in the car called [car] alone if it has a theme of its own, else in every car. */
+internal fun LookPrefs.useIn(car: String?, style: CarStyle) {
+    if (car != null && ownStyleOf(car) != null) setStyleOf(car, style.themeId) else this.style = style
+}
+
 internal fun LookPrefs.setStyleOf(car: String, themeId: String?) {
     carThemes = if (themeId == null) carThemes - car.trim() else carThemes + (car.trim() to themeId)
 }
@@ -121,7 +129,7 @@ object CarStyles {
  * phone's accent).
  */
 internal fun styleSwatch(value: String): List<Color> {
-    CarAccents.all.firstOrNull { it.id == value }?.let { return listOf(it.dark.primary) }
+    (CarAccents.byId(value)?.dark?.primary ?: colorOf(value))?.let { return listOf(it) }
     val theme = CarThemes.find(value.substringBefore('/')) ?: return emptyList()
     // A glass theme's background is transparent: its backdrop shows its color instead.
     val background = theme.night.background.takeIf { it.alpha == 1f } ?: theme.nightBackdrop.firstOrNull() ?: theme.night.background
@@ -136,25 +144,26 @@ internal fun Swatch(colors: List<Color>, size: Dp) {
         .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
 }
 
-/** The accent colours to choose from, by their ids. */
+/** The accent colours to choose from, by their ids; [used] too if it is a theme file's own colour. */
 @Composable
-internal fun accentOptions(): List<Pair<String, String>> =
+internal fun accentOptions(used: String = CarAccents.THEME): List<Pair<String, String>> =
     listOf(CarAccents.THEME to stringResource(R.string.accent_theme)) +
         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) listOf(CarAccents.PHONE to stringResource(R.string.accent_phone)) else emptyList()) +
-        CarAccents.all.map { it.id to stringResource(it.nameRes) }
+        CarAccents.all.map { it.id to stringResource(it.nameRes) } + (if (used.startsWith('#')) listOf(used to used) else emptyList())
 
-/** The theme in the car's settings, drawn by [select]: one of those there are. What a theme lets change is changed on the phone. */
-@Suppress("UNUSED_PARAMETER") // the accent is part of a theme now: these two go with the caller's next change
+/** The theme in the car's settings, and its accent, drawn by [select]. Everything else a theme lets change is changed on the phone. */
 @Composable
 internal fun ThemeChoices(
     style: CarStyle,
-    accentId: String = CarAccents.THEME,
+    accentId: String,
     select: @Composable (title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) -> Unit,
     onStyle: (CarStyle) -> Unit,
-    onAccent: (accentId: String) -> Unit = {},
+    onAccent: (accentId: String) -> Unit,
 ) {
     val styles = CarStyles.choices.let { if (style in it) it else it + style }
     select(stringResource(R.string.setup_choice_theme), styles.map { it.value to it.label() }, style.value) { picked ->
         styles.firstOrNull { it.value == picked }?.let(onStyle)
     }
+    Spacer(Modifier.height(12.dp))
+    select(stringResource(R.string.setup_choice_accent), accentOptions(accentId), accentId, onAccent)
 }
