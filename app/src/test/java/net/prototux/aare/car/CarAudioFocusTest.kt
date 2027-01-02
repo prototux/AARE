@@ -20,7 +20,8 @@ class CarAudioFocusTest {
         override fun at(timeMs: Long, task: Runnable) { tasks[task] = timeMs }
         override fun cancel(task: Runnable) { tasks.remove(task) }
     }
-    private val focus = CarAudioFocus({ request, afterSound -> sent += request to afterSound }, scheduler) { now }
+    private var keepMs = 27_000L
+    private val focus = CarAudioFocus({ request, afterSound -> sent += request to afterSound }, scheduler, { keepMs }) { now }
 
     /** Moves the clock to [ms], running what falls due on the way, as the main handler would. */
     private fun advanceTo(ms: Long) {
@@ -42,6 +43,90 @@ class CarAudioFocusTest {
         focus.media.request(true)
         focus.media.request(false)
         assertEquals(listOf(MUSIC to SOON, RELEASE to AFTER_SOUND), sent)
+    }
+
+    /** Music plays with the car's focus, then its stream closes at [now]. */
+    private fun musicGoesSilent() {
+        focus.media.request(true)
+        car(FocusState.GAIN)
+        focus.media.request(false)
+    }
+
+    @Test fun aShortSilenceKeepsTheFocus() {
+        musicGoesSilent()
+        advanceTo(20_000)
+        focus.media.request(true)
+        advanceTo(120_000)
+        assertEquals("asked once, nothing given back", listOf(MUSIC), sentSince(0))
+        assertTrue(focus.media.granted)
+    }
+
+    @Test fun aLongSilenceGivesTheFocusBack() {
+        musicGoesSilent()
+        advanceTo(26_999)
+        assertEquals(listOf(MUSIC), sentSince(0))
+        advanceTo(27_000)
+        assertEquals(RELEASE to AFTER_SOUND, sent.last())
+        car(FocusState.LOSS)
+        advanceTo(120_000)
+        assertEquals("once", listOf(MUSIC, RELEASE), sentSince(0))
+        focus.media.request(true)
+        assertEquals("the next song asks again", listOf(MUSIC, RELEASE, MUSIC), sentSince(0))
+    }
+
+    @Test fun withNoTimeToKeepItTheFocusGoesBackWithTheStream() {
+        keepMs = 0
+        musicGoesSilent()
+        assertEquals(listOf(MUSIC to SOON, RELEASE to AFTER_SOUND), sent)
+        focus.media.request(true)
+        assertEquals(MUSIC, sent.last().first)
+    }
+
+    @Test fun theCarTakingTheSoundEndsTheKeeping() {
+        for (word in listOf(FocusState.LOSS, FocusState.LOSS_TRANSIENT, FocusState.GAIN_TRANSIENT_GUIDANCE_ONLY)) {
+            val before = sent.size
+            musicGoesSilent()
+            car(word, unsolicited = true)
+            assertEquals(word.name, listOf(MUSIC, RELEASE), sentSince(before))
+            // As before, had it been given back with the stream: the car handing the sound back leaves nothing held.
+            car(FocusState.GAIN, unsolicited = true)
+            advanceTo(now + 60_000)
+            assertEquals(word.name, listOf(MUSIC, RELEASE), sentSince(before))
+        }
+    }
+
+    @Test fun whatTheCarTookFromPlayingMusicGoesBackWithTheStream() {
+        focus.media.request(true)
+        car(FocusState.GAIN)
+        car(FocusState.LOSS_TRANSIENT, unsolicited = true)
+        focus.media.request(false)
+        assertEquals(listOf(MUSIC, RELEASE), sentSince(0))
+    }
+
+    @Test fun nothingIsKeptOnceNothingPlaysToTheCar() {
+        focus.stopKeeping()
+        assertTrue(sent.isEmpty())
+        musicGoesSilent()
+        focus.stopKeeping()
+        assertEquals(listOf(MUSIC, RELEASE), sentSince(0))
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test fun theSessionsEndKeepsNothing() {
+        musicGoesSilent()
+        focus.close()
+        assertEquals(listOf(MUSIC, RELEASE), sentSince(0))
+        // Music that plays to the end: its stream closes after that.
+        musicGoesSilent()
+        assertEquals(RELEASE, sent.last().first)
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test fun theTimeCountsFromTheLastSound() {
+        assertEquals(27_000L, CarAudioFocus.keepMs(30, silenceMs = 3_000))
+        assertEquals("with the stream", 0L, CarAudioFocus.keepMs(0, silenceMs = 3_000))
+        assertEquals("a stream that stays open that long itself", 0L, CarAudioFocus.keepMs(30, silenceMs = 30_000))
+        assertEquals("no rule", CarAudioFocus.keepMs(CarAudioFocus.KEEP_MUSIC_SECONDS, 3_000), CarAudioFocus.keepMs(null, 3_000))
     }
 
     @Test fun aPromptDucksThenHandsTheFocusBackToTheMusic() {

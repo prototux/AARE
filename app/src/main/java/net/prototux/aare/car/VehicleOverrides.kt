@@ -43,6 +43,11 @@ data class VehicleOverride(
      * open through a short pause (AARE's default: 0).
      */
     val musicRestSeconds: Int? = null,
+    /**
+     * Seconds without music after which the car gets its sound focus back (AARE's default:
+     * [CarAudioFocus.KEEP_MUSIC_SECONDS]). 0: together with the end of the music's stream.
+     */
+    val keepMusicFocusSeconds: Int? = null,
     /** Music keeps playing on a GAIN_TRANSIENT granted to a navigation prompt (AARE's default: only navigation voice does). */
     val mediaOnGainTransient: Boolean? = null,
     /** An unsolicited GAIN_TRANSIENT_GUIDANCE_ONLY from the car pauses the phone's music until its next gain (AARE's default: yes). */
@@ -124,6 +129,7 @@ data class VehicleOverride(
         wifiMediaStartSilence = wifiMediaStartSilence ?: base.wifiMediaStartSilence,
         wifiGuidanceStartSilence = wifiGuidanceStartSilence ?: base.wifiGuidanceStartSilence,
         musicRestSeconds = musicRestSeconds ?: base.musicRestSeconds,
+        keepMusicFocusSeconds = keepMusicFocusSeconds ?: base.keepMusicFocusSeconds,
         mediaOnGainTransient = mediaOnGainTransient ?: base.mediaOnGainTransient,
         pauseOnGuidanceOnly = pauseOnGuidanceOnly ?: base.pauseOnGuidanceOnly,
         askAgainWhenRefused = askAgainWhenRefused ?: base.askAgainWhenRefused,
@@ -155,7 +161,8 @@ data class VehicleOverride(
         "dropOverflow" to dropOverflow, "pairAgainWhenRunning" to pairAgainWhenRunning, "sensorChannelFirst" to sensorChannelFirst,
         "videoResolutions" to videoResolutions, "pixelAspect" to pixelAspect, "reportedPixelAspect" to reportedPixelAspect, "singleChannelCapture" to singleChannelCapture,
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
-        "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "musicRestSeconds" to musicRestSeconds, "mediaOnGainTransient" to mediaOnGainTransient,
+        "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "musicRestSeconds" to musicRestSeconds,
+        "keepMusicFocusSeconds" to keepMusicFocusSeconds, "mediaOnGainTransient" to mediaOnGainTransient,
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless,
         "changingWifi" to changingWifi, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "limitFrameRate" to limitFrameRate, "startVideoOnFocus" to startVideoOnFocus,
@@ -525,7 +532,8 @@ object VehicleOverrides {
                 pixelAspect = float(a, "pixelAspect"), reportedPixelAspect = bool(a, "reportedPixelAspect"),
                 singleChannelCapture = bool(a, "singleChannelCapture"),
                 forceElectric = bool(a, "forceElectric"), wifiMediaStartSilence = int(a, "wifiMediaStartSilence"),
-                wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), musicRestSeconds = int(a, "musicRestSeconds"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
+                wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), musicRestSeconds = int(a, "musicRestSeconds"),
+                keepMusicFocusSeconds = int(a, "keepMusicFocusSeconds"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), askAgainWhenRefused = bool(a, "askAgainWhenRefused"), wireless = bool(a, "wireless"),
                 changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"), limitFrameRate = bool(a, "limitFrameRate"), startVideoOnFocus = bool(a, "startVideoOnFocus"),

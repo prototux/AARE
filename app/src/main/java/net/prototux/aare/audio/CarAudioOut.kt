@@ -12,9 +12,9 @@ import net.prototux.aare.link.SoundStream
  * Streams phone audio from a [PcmSource] to one of the car's audio channels (media or
  * navigation guidance).
  *
- * The car's stream is opened when sound starts and closed after a few seconds of silence, so the
- * head unit can go back to its own sources, like the official app does. [Focus] asks the car for
- * the right audio focus around it: full focus for media, a transient ducking one for guidance.
+ * The car's stream is opened when sound starts and closed after a few seconds of silence. [Focus]
+ * asks the car for the right audio focus around it, full focus for media, a transient ducking one for
+ * guidance, and decides when the head unit gets it back for its own sources.
  * The stream starts once the car grants focus; the sound captured meanwhile (up to [MAX_QUEUED_MS]
  * of it) is kept and sent first, so a navigation prompt doesn't lose its first words.
  */

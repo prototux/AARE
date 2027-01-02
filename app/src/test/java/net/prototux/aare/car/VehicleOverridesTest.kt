@@ -280,6 +280,14 @@ class VehicleOverridesTest {
         assertEquals("a Ford with another maker's radio", null, rest("Ford", "Pioneer"))
     }
 
+    @Test fun keepMusicFocusOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Ford"},"apply":{"keepMusicFocusSeconds":0}}]}""").single().override
+        assertEquals(0, rule.keepMusicFocusSeconds)
+        assertEquals("0 is a value, not unset", 0, rule.over(VehicleOverride(keepMusicFocusSeconds = 60)).keepMusicFocusSeconds)
+        assertEquals(0, VehicleOverride().over(rule).keepMusicFocusSeconds)
+        assertEquals("unset: AARE's default", null, VehicleOverride().keepMusicFocusSeconds)
+    }
+
     @Test fun optInIsParsed() {
         val rules = VehicleOverrides.parse("""{"rules":[{"optIn":true,"match":{"make":"Ford"},"apply":{"dpi":1}},{"match":{"make":"Ford"},"apply":{"dpi":2}}]}""")
         assertEquals(listOf(true, false), rules.map { it.optIn })
