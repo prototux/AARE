@@ -43,7 +43,7 @@ val RetroTheme: CarThemeSpec = run {
         night = night.scheme,
         dayColors = day.colors,
         nightColors = night.colors,
-        typography = typography.glowing(night.colors.digits),
+        typography = typography.glowing(night.colors.display ?: night.scheme.onSurface),
         shapes = Shapes(extraSmall = RoundedCornerShape(0.dp), small = square, medium = square, large = square, extraLarge = square),
         appIcon = RoundedCornerShape(4.dp),
         dimens = CarDimens(cardRadius = 2.dp),

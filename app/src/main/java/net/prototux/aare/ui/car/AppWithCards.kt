@@ -1,11 +1,17 @@
 package net.prototux.aare.ui.car
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import net.prototux.aare.R
@@ -79,7 +85,7 @@ internal fun AppWithCards(
 internal fun LayoutSwitchButton(state: CarUiState, actions: CarActions, ratio: Float, size: Dp = LocalCarDimens.current.touchTarget) {
     if (!state.canPickDashLayout()) return
     val label = stringResource(R.string.rail_button_layouts)
-    RailButton(false, size, null, { state.layoutSwitchPressed(actions) }) { tint ->
-        DashLayoutIcon(state, ratio, LocalCarDimens.current.iconSize, tint, label)
+    Box(Modifier.size(size).clip(CircleShape).carClickable(CircleShape) { state.layoutSwitchPressed(actions) }, contentAlignment = Alignment.Center) {
+        DashLayoutIcon(state, ratio, LocalCarDimens.current.iconSize, MaterialTheme.colorScheme.onSurface, label)
     }
 }
