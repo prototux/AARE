@@ -21,6 +21,8 @@ import net.prototux.aare.ui.car.DashNode
 import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.NamedDashLayout
 import net.prototux.aare.ui.car.SplitAxis
+import net.prototux.aare.ui.layout.PhoneEditorTab
+import net.prototux.aare.ui.layout.PhoneLayoutEditorContent
 import net.prototux.aare.ui.theme.PhoneTheme
 import org.junit.Rule
 import org.junit.Test

@@ -1,4 +1,4 @@
-package net.prototux.aare.ui
+package net.prototux.aare.ui.layout
 
 import net.prototux.aare.ui.car.CARD_SWATCHES
 import net.prototux.aare.ui.car.DashLayoutStore
