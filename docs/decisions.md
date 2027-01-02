@@ -3111,3 +3111,15 @@ car is the last one that was connected; with several, it can be picked.
 
 The setup of the first start can be gone through again under *About*: what is allowed, and a button for what isn't.
 The home screen shows it only while something is missing.
+
+## The car bar's buttons: one meaning each
+
+- **The clock, the battery and the bell are one button**, as large as the others, that opens the notifications. The bell
+  alone was 40 dp, half of what a finger needs while driving, and a larger one next to the clock would have cost the bar
+  an app.
+- **Home and Apps are two buttons where there's room**: Home is always the dashboard, Apps always the app list. On
+  shorter screens (600 dp and less on the side rail) an app or the phone's status would have to leave the bar for it, so there it's
+  one button as before, which shows what it does next.
+- **The Dock** had a button called Home that showed the Apps icon and opened the app list. It's called Apps now, and the
+  Dock has the same status button as the rail, so the notifications are one tap away there too.
+- **Classic**: Home goes to the app grid and nowhere else. It used to open the last app when the grid was showing already.

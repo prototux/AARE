@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.media.Pill
@@ -118,15 +119,19 @@ private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** The bell next to the clock, with the number of unseen notifications. */
+/** The bell as a button of its own, where the clock isn't next to it. */
 @Composable
 internal fun NotificationBell(ui: CarUiState, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-        // The badge inside the bell's circle, not on its edge, where the circle cut it off.
-        BadgedBox(badge = {
-            if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
-        }) {
-            Icon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-        }
+    val d = LocalCarDimens.current
+    Box(Modifier.size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) { Bell(ui, d.iconSize) }
+}
+
+/** The bell with the number of unseen notifications. */
+@Composable
+internal fun Bell(ui: CarUiState, size: Dp) {
+    BadgedBox(badge = {
+        if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
+    }) {
+        Icon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size))
     }
 }
