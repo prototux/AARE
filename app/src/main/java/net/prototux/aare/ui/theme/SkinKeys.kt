@@ -1,7 +1,6 @@
 package net.prototux.aare.ui.theme
 
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 /** The parts of a theme file the choices of a [CarSkin] are in, as the phone's pages have them. */
 internal enum class SkinPart(val id: String) { SKIN("skin"), LAYOUT("layout"), OPTIONS("options") }
