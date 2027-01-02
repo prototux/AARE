@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -201,11 +202,18 @@ private fun PageFrame(title: String, onBack: () -> Unit, light: Spotlight?, card
         if (light == null) LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             for (card in cards) item { card() }
         } else CompositionLocalProvider(LocalSpotlight provides light) {
+            // A long page takes a moment to lay out whole: its title is there first, so that the tap is seen to work.
+            var ready by remember(light) { mutableStateOf(false) }
             var lost by remember(light) { mutableStateOf(false) }
-            LaunchedEffect(light) { delay(PAGE_FADES_IN); lost = light.lost }
+            LaunchedEffect(light) {
+                repeat(2) { withFrameNanos { } }
+                ready = true
+                delay(PAGE_FADES_IN)
+                lost = light.lost
+            }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (lost) Text(stringResource(R.string.settings_not_shown), Modifier.padding(horizontal = 18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                for (card in cards) card()
+                if (ready) for (card in cards) card()
             }
         }
     }

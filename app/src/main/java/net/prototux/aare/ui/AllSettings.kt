@@ -46,9 +46,10 @@ import net.prototux.aare.Settings
  */
 @Composable
 internal fun AllSettings(settings: Settings, query: String, onQuery: (String) -> Unit, open: (Page, String?) -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SearchField(query, onQuery)
-        if (query.isNotBlank()) Found(query, open)
+        if (query.isNotBlank()) Found(query) { page, setting -> keyboard?.hide(); open(page, setting) }
         else for (group in PageGroup.entries) {
             Text(stringResource(group.titleRes), Modifier.padding(start = 18.dp, top = 4.dp).semantics { heading() },
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
