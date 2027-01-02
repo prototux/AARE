@@ -4,10 +4,9 @@ Most "AARE doesn't work with my car" reports come down to certificates. This pag
 Android Auto checks, why AARE passes on some head units and fails on others, and how to find out
 which case you are in.
 
-Sources: the reverse-engineering notes in [research/gearhead-notes.md](research/gearhead-notes.md)
-(§1, Google's Android Auto app 17.7), the AAP protobuf definitions in `aap/src/main/proto/`, and
-tests against Google's Desktop Head Unit (DHU), open-source head units and AARE's own desktop head
-unit. What isn't verified is marked as such.
+Sources: the [protocol notes](https://github.com/prototux/AARE/wiki/Protocol-notes) on the wiki, the AAP
+protobuf definitions in `aap/src/main/proto/`, and tests against Google's Desktop Head Unit (DHU),
+open-source head units and AARE's own desktop head unit. What isn't verified is marked as such.
 
 ## How the handshake works
 
