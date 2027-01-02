@@ -89,8 +89,7 @@ private fun Found(query: String, open: (Page, String?) -> Unit) {
     val language = LocalConfiguration.current
     val pages = remember(language) { Page.entries.associateWith { ctx.getString(it.titleRes) } }
     val settings = remember(language) {
-        SettingsIndex.titles.flatMap { (p, titles) -> titles.map { SettingHit(p, ctx.getString(it)) } } +
-            PROBLEMS.map { SettingHit(Page.FIX, ctx.getString(it.title)) }
+        SettingsIndex.titles.flatMap { (p, titles) -> titles.map { SettingHit(p, ctx.getString(it)) } }
     }
     val hits = remember(query, settings) { searchSettings(query, pages, settings) }
     if (hits.isEmpty()) Text(stringResource(R.string.settings_search_nothing, query.trim()), Modifier.padding(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

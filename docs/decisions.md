@@ -3095,3 +3095,19 @@ screen, and the cars with enough numbers in their reports all send pixels of the
   sent), the farthest one of the session, and the car's own order of resolutions. When these agree, it can become the
   default, and the calibration a last resort.
 - Only the first touch and the farthest values are logged, not every touch: those would tell what somebody typed.
+
+## Fix a problem, for one car
+
+The page named the setting for a problem and sent people there; they then had to find the right car, the right switch
+among seventeen, and the way back. Now a car's own fixes are turned on right under the problem, with *Try*, and taken
+back with *Undo* or *Undo all*. They're the fixes of the car's page, not a second set, so both pages always agree. The
+car is the last one that was connected; with several, it can be picked.
+
+- **Nothing is tried by AARE itself**, and nothing is on that wasn't tapped: a fix changes what a car gets, and only the
+  person in the car sees whether it helped.
+- A fix counts from the next connection, and the page says so.
+- **Reporting** starts here too: one button records the next connection in detail, and the log is saved and the issues
+  opened from the same place.
+
+The setup of the first start can be gone through again under *About*: what is allowed, and a button for what isn't.
+The home screen shows it only while something is missing.

@@ -1651,6 +1651,12 @@
 
     <!-- Fix a problem: what goes wrong in a car, and which settings help -->
     <string name="fix_intro">What happens in the car?</string>
+    <string name="fix_which_car">Which car?</string>
+    <string name="fix_try">Try</string>
+    <!-- %1$s: the car\'s name -->
+    <string name="fix_on_for">On for %1$s from the next connection</string>
+    <string name="fix_after_connecting">Connect to the car once to try this.</string>
+    <string name="fix_undo_all">Undo all</string>
     <string name="fix_open">Open</string>
     <string name="fix_closed">Closed</string>
     <string name="fix_one_at_a_time">Try these one at a time, and connect again after each.</string>
@@ -1674,5 +1680,15 @@
     <string name="fix_touch">Touches land in the wrong place</string>
     <string name="fix_touch_text">Turn on the first one for the car and connect again. If taps are still off, calibrate the touchscreen while connected.</string>
     <string name="fix_report">Report a bug</string>
-    <string name="fix_report_text">Turn on the detailed log, let it happen again, then attach the log to a new issue.</string>
+    <string name="fix_report_text">Nothing helped? AARE can record the next connection in detail.</string>
+    <string name="fix_report_start">Start recording</string>
+    <string name="fix_report_recording">Recording. Connect to the car and let it happen again. Then save the log and attach it to a new issue.</string>
+    <string name="fix_report_stop">Stop</string>
+    <!-- On the About page: what AARE is allowed to do, as in the first setup -->
+    <string name="setup_again_title">Setup</string>
+    <string name="setup_again_text">What a drive needs from the phone.</string>
+    <string name="setup_again_permissions">Microphone, Bluetooth, location and calls</string>
+    <string name="setup_again_notifications">Messages and directions</string>
+    <string name="setup_again_sound">Sound in the car</string>
+    <string name="setup_again_allowed">Allowed</string>
 </resources>

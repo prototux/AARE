@@ -35,24 +35,37 @@ import net.prototux.aare.SessionAapLog
 import net.prototux.aare.Settings
 import net.prototux.aare.devlog.DevLog
 
+/** Writes every retained line of the connection log to a file the user picks, to attach to a bug report. */
 @Composable
-internal fun LogCard() {
+internal fun rememberLogSaver(): () -> Unit {
     val ctx = LocalContext.current
-    val settings = remember { Settings(ctx) }
-    val log by DiagLog.lines.collectAsState()
-    val title = stringResource(R.string.setup_section_connection_log)
-    // Writes every retained line to a file the user picks, to attach to a bug report.
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(DiagLog.lines.value.joinToString("\n").toByteArray()) }
         }.onFailure { Toast.makeText(ctx, it.message, Toast.LENGTH_SHORT).show() }
     }
+    return { save.launch("aare-log.txt") }
+}
+
+/** Whether the connection log has every message, for a bug report. Holds for a session that is running too. */
+internal fun recordVerbosely(settings: Settings, on: Boolean) {
+    settings.app.verboseProtocolLog = on
+    SessionAapLog.verbose = on
+}
+
+@Composable
+internal fun LogCard() {
+    val ctx = LocalContext.current
+    val settings = remember { Settings(ctx) }
+    val log by DiagLog.lines.collectAsState()
+    val title = stringResource(R.string.setup_section_connection_log)
+    val save = rememberLogSaver()
     Section(title) {
         // Always shown, so the trace can be turned on before connecting.
         var verbose by remember { mutableStateOf(settings.app.verboseProtocolLog) }
         Toggle(stringResource(R.string.setup_toggle_verbose_log_title), stringResource(R.string.setup_toggle_verbose_log_subtitle), verbose) {
-            verbose = it; settings.app.verboseProtocolLog = it; SessionAapLog.verbose = it
+            verbose = it; recordVerbosely(settings, it)
         }
         if (log.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
@@ -66,7 +79,7 @@ internal fun LogCard() {
                     ctx.getSystemService(ClipboardManager::class.java)
                         ?.setPrimaryClip(ClipData.newPlainText(title, log.joinToString("\n")))
                 }) { Text(stringResource(android.R.string.copy)) }
-                TextButton(onClick = { save.launch("aare-log.txt") }) { Text(stringResource(R.string.setup_log_save)) }
+                TextButton(onClick = { save() }) { Text(stringResource(R.string.setup_log_save)) }
                 TextButton(onClick = { DiagLog.clear() }) { Text(stringResource(R.string.common_clear)) }
             }
         }
