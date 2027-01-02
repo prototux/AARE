@@ -23,6 +23,8 @@ Services, no account.
 - **Your voice assistant:** the steering-wheel button opens the phone's assistant. Car-aware ones
   like [Lapin](https://github.com/prototux/lapin) answer over the map, hear the car's microphone
   and can drive the car screen: *"take me to the nearest charger"*, *"read my messages"*.
+- **[AARE Voice](https://github.com/prototux/AARE-Voice)** (experimental): a voice assistant made for
+  AARE that runs entirely on your phone, without a cloud service, in English and French.
 - **Google Maps and Waze directions:** their next turn shows on the dashboard and on the car's
   instrument cluster. On a rooted phone, an optional module even runs Google Maps, Waze, Spotify
   and the other apps Google locks to Android Auto.
@@ -159,7 +161,8 @@ On the wiki: [Using AARE](https://github.com/prototux/AARE/wiki/Using-AARE#style
 
 ### Voice assistant
 
-On the wiki: [Using AARE](https://github.com/prototux/AARE/wiki/Using-AARE#voice-assistant).
+On the wiki: [Using AARE](https://github.com/prototux/AARE/wiki/Using-AARE#voice-assistant), with
+[AARE Voice](https://github.com/prototux/AARE/wiki/Using-AARE#aare-voice), which runs entirely on the phone.
 
 ## Apps
 
