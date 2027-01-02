@@ -1,7 +1,9 @@
 package net.prototux.aare.car
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.ParcelUuid
 import net.prototux.aare.KnownHeadUnits
@@ -40,6 +42,21 @@ class CarProtocols(private val settings: Settings, private val known: KnownHeadU
     fun isCar(address: String, services: Array<out ParcelUuid>?): Boolean = when (of(address)) {
         CarProtocol.AAP -> WirelessConnector.hasAaUuid(services)
         // Some of these cars only call, and offer nothing to be called by: then the choice made for the car tells.
-        CarProtocol.CARPLAY -> known.protocol(address) == CarProtocol.CARPLAY || services.orEmpty().any { it.uuid == CarPlayServices.CAR }
+        CarProtocol.CARPLAY -> known.protocol(address) == CarProtocol.CARPLAY || speaksCarPlay(services)
+    }
+
+    /** The paired devices to choose a protocol for. None without the right to see them. */
+    @SuppressLint("MissingPermission")
+    fun paired(context: Context): List<BluetoothDevice> = try {
+        context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty()
+            .filter { known.protocol(it.address) != null || known.carName(it.address) != null || mayBeCar(it.uuids, it.bluetoothClass?.deviceClass) }
+    } catch (_: SecurityException) { emptyList() }
+
+    companion object {
+        /** By what it offers, or by what it says it is: some cars offer nothing. */
+        internal fun mayBeCar(services: Array<out ParcelUuid>?, kind: Int?): Boolean = WirelessConnector.hasAaUuid(services) || speaksCarPlay(services) ||
+            kind == BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO || kind == BluetoothClass.Device.AUDIO_VIDEO_HANDSFREE
+
+        private fun speaksCarPlay(services: Array<out ParcelUuid>?) = services.orEmpty().any { it.uuid == CarPlayServices.CAR }
     }
 }

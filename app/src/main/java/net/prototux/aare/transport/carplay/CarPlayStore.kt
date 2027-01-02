@@ -3,6 +3,8 @@ package net.prototux.aare.transport.carplay
 import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
+import net.prototux.aare.Settings
+import net.prototux.aare.car.PhoneBluetoothAddress
 import net.prototux.aare.carplay.accessory.AccessoryHabits
 import net.prototux.aare.carplay.pairing.PairedCar
 import net.prototux.aare.carplay.pairing.PhoneIdentity
@@ -21,6 +23,15 @@ internal class CarPlayStore(context: Context) {
         if (id != null && secret != null) return PhoneIdentity(id, secret)
         PhoneIdentity.new().also { new -> prefs.edit(commit = true) { putString("phone_id", new.id); putString("phone_secret", encode(new.secret)) } }
     }
+
+    /**
+     * The phone's Bluetooth address: cars know it by that one. Null if nobody can tell. Once read through Shizuku or
+     * root it's kept here, not in the setting of the same name: that one is sent to other cars too, which work without.
+     * Not on the main thread.
+     */
+    fun phoneAddress(context: Context, settings: Settings): String? = PhoneBluetoothAddress.find(context, settings)
+        ?: prefs.getString("phone_address", null)
+        ?: PhoneBluetoothAddress.ask(context)?.also { prefs.edit { putString("phone_address", it) } }
 
     fun car(address: String): PairedCar? {
         val (id, key) = prefs.getString(carKey(address), null)?.split(' ', limit = 2)?.takeIf { it.size == 2 } ?: return null

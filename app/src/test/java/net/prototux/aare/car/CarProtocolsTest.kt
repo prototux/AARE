@@ -1,13 +1,16 @@
 package net.prototux.aare.car
 
+import android.bluetooth.BluetoothClass
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.MemoryPrefs
 import net.prototux.aare.Settings
+import net.prototux.aare.privileged.FixedRun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,5 +49,20 @@ class CarProtocolsTest {
         known.setProtocol(one, CarProtocol.AAP)
         assertEquals(CarProtocol.AAP, cars.of(one)); assertEquals(CarProtocol.CARPLAY, cars.of(other))
         assertFalse("headphones are no car", cars.isCar(other, null))
+    }
+
+    @Test
+    fun whatToOfferAChoiceFor() {
+        assertTrue(CarProtocols.mayBeCar(null, BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO))
+        assertFalse(CarProtocols.mayBeCar(null, BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES))
+        assertFalse(CarProtocols.mayBeCar(null, null))
+    }
+
+    @Test
+    fun thePhonesAddress() {
+        assertEquals("00:14:09:A6:C1:A7", PhoneBluetoothAddress.answer(FixedRun(0, "00:14:09:a6:c1:a7\n")))
+        assertNull("hidden from apps", PhoneBluetoothAddress.answer(FixedRun(0, "02:00:00:00:00:00")))
+        assertNull(PhoneBluetoothAddress.answer(FixedRun(0, "null")))
+        assertNull(PhoneBluetoothAddress.answer(FixedRun(255, "00:14:09:a6:c1:a7")))
     }
 }

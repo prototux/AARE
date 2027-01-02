@@ -11,6 +11,7 @@ import android.os.Process
 import net.prototux.aare.privileged.HelperCaller
 import net.prototux.aare.privileged.HiddenApi
 import kotlin.system.exitProcess
+import net.prototux.aare.privileged.PrivilegedCommand
 
 /**
  * Runs in a process Shizuku starts with adb (shell) rights, which may answer a Bluetooth pairing
@@ -50,6 +51,8 @@ class ShellBluetoothService : IShellBluetooth.Stub {
     override fun enableBluetooth(): String? = PhoneBluetoothPower.runAsShell(on = true)
 
     override fun disableBluetooth(): String? = PhoneBluetoothPower.runAsShell(on = false)
+
+    override fun phoneAddress(): String? = PhoneBluetoothAddress.answer(PrivilegedCommand.BluetoothAddress.run())
 
     override fun destroy() {
         exitProcess(0)

@@ -149,7 +149,8 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
         private fun link(its: CarWifiNetwork, here: NetworkInterface, to: Receiver, listener: CarLinkListener) = CarPlayLink(its, to, SessionSettings(
             phone = PhoneDescription(options.phoneName, options.bluetoothAddress, wifiAddressFrom(here.inetAddresses.toList()) ?: NO_ADDRESS),
             identity = store.identity(), known = store.car(device.address), expectedKey = start?.publicKey, features = emptyList(), habits = SessionHabits()),
-            bluetoothAddress = device.address, listener, remember = { store.remember(device.address, it) }, soundThroughCar = { rules?.invoke()?.soundThroughCar != false })
+            bluetoothAddress = device.address, listener, remember = { store.remember(device.address, it) }, soundThroughCar = { rules?.invoke()?.soundThroughCar != false },
+            knownAs = runCatching { device.name }.getOrNull().orEmpty())
 
         private fun told(start: CarStart) {
             val (visit, here) = synchronized(open) { (visit ?: return) to on }

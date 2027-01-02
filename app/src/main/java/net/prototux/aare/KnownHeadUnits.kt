@@ -62,7 +62,8 @@ class KnownHeadUnits(context: Context) {
 
     fun setProtocol(address: String, protocol: CarProtocol?) {
         if (address.isBlank()) return
-        prefs.edit { if (protocol == null) remove(key(address) + PROTOCOL) else putString(key(address) + PROTOCOL, protocol.id) }
+        prefs.edit { if (protocol == null) remove(key(address) + PROTOCOL) else { putString(key(address) + PROTOCOL, protocol.id); seen(address) } }
+        trim()
     }
 
     fun anySpeaks(protocol: CarProtocol): Boolean = prefs.all.any { (k, v) -> k.endsWith(PROTOCOL) && v == protocol.id }

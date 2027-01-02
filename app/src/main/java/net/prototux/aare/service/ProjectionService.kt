@@ -81,11 +81,12 @@ import net.prototux.aare.transport.wireless.WirelessException
 import net.prototux.aare.transport.wireless.WirelessRetry
 import net.prototux.aare.ui.MainActivity
 import kotlin.concurrent.thread
+import kotlinx.coroutines.withContext
 import net.prototux.aare.car.CarConnector
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.car.CarProtocols
-import net.prototux.aare.car.PhoneBluetoothAddress
 import net.prototux.aare.transport.carplay.CarPlayServices
+import net.prototux.aare.transport.carplay.CarPlayStore
 import net.prototux.aare.transport.carplay.CarPlayWireless
 
 /**
@@ -319,16 +320,12 @@ class ProjectionService : Service() {
 
     /** As [connectWireless], in the other protocol. */
     private fun connectCarPlay(adapter: android.bluetooth.BluetoothAdapter, device: android.bluetooth.BluetoothDevice, retryWhenNotReady: Boolean) {
-        val own = PhoneBluetoothAddress.find(this, settings)
-        if (own == null) {
-            log("carplay: not connecting, the phone's Bluetooth address isn't known. Type it in AARE's settings: Connection, \"Phone Bluetooth address\"")
-            _state.update { it.copy(lastError = getString(R.string.carplay_needs_bluetooth_address)) }
-            return
-        }
         val missing = WirelessConnector(this, DiagAapLog).missingPermissions()
         // Without them not even its services can be offered; the series says what is missing.
         val services = if (missing.isEmpty()) carPlayServices(adapter) else null
         connectWirelessSeries(device, missing, changingWifi = false, retryWhenNotReady) {
+            val own = withContext(Dispatchers.IO) { CarPlayStore(this@ProjectionService).phoneAddress(this@ProjectionService, settings) }
+                ?: throw WirelessException(getString(R.string.carplay_needs_bluetooth_address))
             val name = runCatching { adapter.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: Build.MODEL
             val carPlay = CarPlayWireless(this, DiagAapLog, services!!, CarPlayWireless.Options(name, own) { credentials -> approveWifi(device.address, credentials) })
             val connector = carPlay.connect(adapter, device)

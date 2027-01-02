@@ -1546,5 +1546,20 @@
     <string name="visualizer_art_background">Album art in the background</string>
     <string name="visualizer_art_background_subtitle">The album art, faded, behind now playing and the full-screen visualizer.</string>
     <string name="setup_switch_visualizer_full_screen">Full-screen visualizer (while moving, needs Passenger mode)</string>
-    <string name="carplay_needs_bluetooth_address">CarPlay cars recognise a phone by its Bluetooth address, which Android keeps from apps. Type it in under Connection, \"Phone Bluetooth address\".</string>
+    <string name="connect_as_title">Connect as</string>
+    <string name="connect_as_subtitle">Android Auto or CarPlay, for every car or just one</string>
+    <string name="connect_as_every_car">For every car</string>
+    <string name="connect_as_one_car">For one car</string>
+    <string name="connect_as_same">Same as above</string>
+    <string name="connect_as_next">A change counts from the next connection.</string>
+    <string name="connect_as_aap">Android Auto</string>
+    <string name="connect_as_aap_hint">By cable or wirelessly. Right for nearly every car.</string>
+    <string name="connect_as_carplay">CarPlay</string>
+    <string name="connect_as_carplay_experimental">CarPlay (experimental)</string>
+    <string name="connect_as_carplay_hint">For cars that only have CarPlay. Wireless only: picture, touch and sound. Calls stay on Bluetooth, and the car\'s microphone and second screen don\'t work yet.</string>
+    <string name="connect_as_wireless_off">Wireless is off in AARE. Turn it on under Connection, or the car can\'t connect.</string>
+    <string name="connect_as_address">This phone\'s Bluetooth address</string>
+    <string name="connect_as_address_hint">CarPlay cars recognise the phone by it, and Android hides it from apps. Find it in Android\'s settings: About phone. With Shizuku or root, AARE finds it by itself.</string>
+    <string name="connect_as_address_found">AARE knows this phone\'s Bluetooth address, which CarPlay cars recognise it by.</string>
+    <string name="carplay_needs_bluetooth_address">CarPlay cars recognise the phone by its Bluetooth address, which Android hides from apps. Type it in under \"Connect as\" in AARE\'s settings.</string>
 </resources>

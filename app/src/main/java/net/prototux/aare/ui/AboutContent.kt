@@ -106,6 +106,7 @@ object AboutOss {
                 OssComponent("kotlinx.coroutines", "Apache-2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
                 OssComponent("Protocol Buffers (protobuf-javalite)", "BSD-3-Clause", "https://github.com/protocolbuffers/protobuf"),
                 OssComponent("Shizuku API", "MIT", "https://github.com/RikkaApps/Shizuku-API"),
+                OssComponent("Bouncy Castle", "MIT", "https://github.com/bcgit/bc-java"),
                 OssComponent("Android Hidden API Bypass", "Apache-2.0", "https://github.com/LSPosed/AndroidHiddenApiBypass"),
                 // Brought in by the libraries above.
                 OssComponent("Kotlin standard library (JetBrains)", "Apache-2.0", "https://github.com/JetBrains/kotlin"),
