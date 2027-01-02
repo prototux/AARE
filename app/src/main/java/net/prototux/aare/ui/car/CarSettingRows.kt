@@ -119,7 +119,7 @@ internal fun Choice(title: String, options: List<Pair<String, String>>, selected
             options.forEach { (value, label) ->
                 // Outlined: on the section's card the others would hardly show.
                 val outline = if (value == selected) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
-                Pill(label, selected = value == selected, height = LocalCarDimens.current.touchTarget, modifier = outline, onClick = { onSelect(value) })
+                Pill(label, selected = value == selected, modifier = outline, onClick = { onSelect(value) })
             }
         }
     }

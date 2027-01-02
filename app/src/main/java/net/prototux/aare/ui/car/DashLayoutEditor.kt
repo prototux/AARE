@@ -850,7 +850,7 @@ private fun ToolbarButton(
     val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
     Row(
         modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = LocalCarDimens.current.touchTarget)
             .clip(shape)
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer)
             .carClickable(shape, onClick = onClick)

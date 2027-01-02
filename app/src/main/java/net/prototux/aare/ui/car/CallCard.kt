@@ -140,7 +140,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
             Text(stringResource(R.string.phone_in_call_elapsed, call.name, timeStr), color = LocalCarColors.current.onCall,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 420.dp))
             Spacer(Modifier.width(12.dp))
-            if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_hang_up), LocalCarColors.current.decline, Modifier.focusRequester(hangUp), size = LocalCarDimens.current.touchTarget - 16.dp) { actions.endCall() }
+            if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_hang_up), LocalCarColors.current.decline, Modifier.focusRequester(hangUp)) { actions.endCall() }
         }
     }
 }

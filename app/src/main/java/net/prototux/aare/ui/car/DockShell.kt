@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import androidx.compose.ui.res.stringResource
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,34 +115,35 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
     val voice: @Composable () -> Unit = {
         val scheme = MaterialTheme.colorScheme
         val stop = state.voiceButtonIsStop
-        Box(Modifier.size(52.dp).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> scheme.secondaryContainer })
+        Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> scheme.secondaryContainer })
             .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
-            if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
-            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer)
+            if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError, modifier = Modifier.size(LocalCarDimens.current.iconSize))
+            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer,
+                modifier = Modifier.size(LocalCarDimens.current.iconSize))
         }
     }
     // The home button: the app grid, or the dashboard when already on it.
     val homeButton: @Composable () -> Unit = {
         val home = state.screen == CarScreen.Launcher
-        Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
+        Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
             // A long press: the layout switch (see DashLayoutSwitch), once there's a saved layout.
             .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.layoutSwitchPressed(actions) }) else null) {
                 if (home) actions.goHome() else actions.openLauncher()
             }, contentAlignment = Alignment.Center) {
             Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(LocalCarDimens.current.iconSize))
         }
     }
     if (horizontal) {
         Row(
             // carBackdrop: a glass theme's dock is transparent, over its night backdrop (the dock is always night).
-            Modifier.fillMaxWidth().height(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
+            Modifier.fillMaxWidth().height(dockSize()).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { if (state.chrome.clock) Clock(); PhoneStatusIcons(state.chrome) }
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOfNotNull(nav, media, phone).forEach { app -> DockButton(app) { actions.openApp(app) } }
             }
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { voice(); homeButton() }
@@ -148,7 +151,7 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         return@CarTheme
     }
     Column(
-        Modifier.fillMaxHeight().width(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
+        Modifier.fillMaxHeight().width(dockSize()).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.chrome.clock) Clock()
@@ -158,10 +161,10 @@ private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = f
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
+                listOfNotNull(nav, media, phone).forEach { app -> DockButton(app) { actions.openApp(app) } }
             }
         }
         voice()
@@ -195,7 +198,7 @@ private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = true
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { app ->
                                 Column(Modifier.width(130.dp).carClickable(MaterialTheme.shapes.medium) { actions.openApp(app) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                    DockIcon(app, 88, null)
+                                    DockIcon(app, 88)
                                     Spacer(Modifier.height(8.dp))
                                     Text(app.label, color = scheme.onSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                 }
@@ -217,11 +220,21 @@ private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = true
     }
 }
 
+/** How wide the dock is, or how high along the bottom: a full-size button and some room around it. */
 @Composable
-private fun DockIcon(app: CarAppEntry, sizeDp: Int, onClick: (() -> Unit)?) {
+private fun dockSize(): Dp = maxOf(96.dp, LocalCarDimens.current.touchTarget + 12.dp)
+
+/** An app in the dock: the icon as it was, with the space around it to press too. */
+@Composable
+private fun DockButton(app: CarAppEntry, onClick: () -> Unit) {
     val shape = LocalCarTheme.current.appIcon
-    val m = Modifier.size(sizeDp.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer)
-    Box(m.carClickable(shape, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(shape).carClickable(shape, onClick = onClick), contentAlignment = Alignment.Center) { DockIcon(app, 60) }
+}
+
+@Composable
+private fun DockIcon(app: CarAppEntry, sizeDp: Int) {
+    val shape = LocalCarTheme.current.appIcon
+    Box(Modifier.size(sizeDp.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         val icon = app.icon
         if (icon != null) Image(icon.asImageBitmap(), app.label, Modifier.size((sizeDp * 0.82f).dp).clip(shape), colorFilter = appIconFilter())
         else Text(app.label.take(1), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = (sizeDp / 2.5f).sp, fontWeight = FontWeight.SemiBold)

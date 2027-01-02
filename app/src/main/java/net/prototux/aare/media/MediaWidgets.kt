@@ -101,11 +101,11 @@ internal fun CircleButton(
 
 /** A pill with an optional icon: tabs, "Retry", error actions. */
 @Composable
-internal fun Pill(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, height: Dp = 56.dp, modifier: Modifier = Modifier) {
+internal fun Pill(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null, modifier: Modifier = Modifier) {
     val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     Row(
-        modifier.height(height).clip(MaterialTheme.shapes.large).background(bg)
+        modifier.height(LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.large).background(bg)
             .carClickable(MaterialTheme.shapes.large, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
