@@ -34,6 +34,16 @@ data class PlaybackInfo(
     val playWanted: Boolean = playing,
 )
 
+/** What came of [MediaHub.playSearch]. */
+sealed interface SearchPlay {
+    data class Plays(val info: PlaybackInfo) : SearchPlay
+    data object NothingFound : SearchPlay
+    /** The app has no search for others to use. */
+    data object CantSearch : SearchPlay
+    data object NotConnected : SearchPlay
+    data object InCall : SearchPlay
+}
+
 /** One track of the playing app's queue. */
 data class MediaQueueItem(
     val id: Long,
@@ -118,6 +128,13 @@ interface MediaHub {
     var startWith: () -> MediaApp?
         get() = { null }
         set(_) {}
+
+    /**
+     * Has [app] look for [query] and play what it finds, as the driver said it; back once it plays, or with the
+     * reason why not. Takes as long as the app needs to start and search.
+     */
+    suspend fun playSearch(app: MediaApp, query: String): SearchPlay = SearchPlay.NotConnected
+
     fun next()
     fun previous()
     fun pause()

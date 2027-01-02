@@ -212,6 +212,16 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         start.cancel()
     }
 
+    override suspend fun playSearch(app: MediaApp, query: String): SearchPlay {
+        if (inCall()) return SearchPlay.InCall
+        forgetPress()
+        select(app)
+        if (!awaitConnection(CONNECT_MS)) return SearchPlay.NotConnected
+        val c = _connection.value?.takeIf { it.app.service == app.service } ?: return SearchPlay.NotConnected
+        // It took a while: a call may have started meanwhile.
+        return if (inCall()) SearchPlay.InCall else c.playSearch(query)
+    }
+
     override fun next() {
         target()?.next()
     }
