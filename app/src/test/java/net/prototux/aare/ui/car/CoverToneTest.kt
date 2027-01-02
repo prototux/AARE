@@ -19,14 +19,17 @@ class CoverToneTest {
     /** A colour as the screen gets it. */
     private fun Color.shown() = Color(toArgb())
 
-    private fun cover(vararg colors: Color) = IntArray(24 * 24) { colors[it * colors.size / (24 * 24)].toArgb() }
+    private fun cover(first: Color, vararg others: Int): IntArray {
+        val colors = intArrayOf(first.toArgb(), *others)
+        return IntArray(24 * 24) { colors[it * colors.size / (24 * 24)] }
+    }
 
     private val covers: List<IntArray> = buildList {
         for (hue in 0 until 360 step 8) for (saturation in listOf(0.1f, 0.4f, 0.7f, 1f)) for (lightness in listOf(0.05f, 0.25f, 0.5f, 0.75f, 0.95f)) {
             val c = Color.hsl(hue.toFloat(), saturation, lightness)
             add(cover(c))
-            add(cover(c, Color.White, Color.Black))
-            add(cover(c, Color.hsl((hue + 150f) % 360f, saturation, lightness)))
+            add(cover(c, Color.White.toArgb(), Color.Black.toArgb()))
+            add(cover(c, Color.hsl((hue + 150f) % 360f, saturation, lightness).toArgb()))
         }
         add(cover(Color.White)); add(cover(Color.Black)); add(cover(Color.Gray)); add(IntArray(0))
     }
@@ -49,17 +52,17 @@ class CoverToneTest {
 
     @Test fun theToneIsTheCoversOwn() {
         for (hue in 0 until 360 step 15) {
-            val found = coverTone(cover(Color.hsl(hue.toFloat(), 0.7f, 0.4f), Color.White, Color.Black)).hue
+            val found = coverTone(cover(Color.hsl(hue.toFloat(), 0.7f, 0.4f), Color.White.toArgb(), Color.Black.toArgb())).hue
             val apart = kotlin.math.abs(found - hue).let { minOf(it, 360 - it) }
             assertTrue("$hue: $found", apart < 4f)
         }
         // Two colours far apart: the stronger one, not the brown between them.
         val teal = Color.hsl(185f, 0.8f, 0.4f)
-        assertEquals(185f, coverTone(cover(teal, teal, Color.hsl(25f, 0.8f, 0.5f))).hue, 6f)
+        assertEquals(185f, coverTone(cover(teal, teal.toArgb(), Color.hsl(25f, 0.8f, 0.5f).toArgb())).hue, 6f)
     }
 
     @Test fun aGreyCoverStaysGrey() {
-        for (c in listOf(cover(Color.White), cover(Color.Black), cover(Color.White, Color.Gray, Color.Black), IntArray(0))) assertEquals(0f, coverTone(c).strength)
+        for (c in listOf(cover(Color.White), cover(Color.Black), cover(Color.White, Color.Gray.toArgb(), Color.Black.toArgb()), IntArray(0))) assertEquals(0f, coverTone(c).strength)
         val card = toneColors(coverTone(cover(Color.Gray)), night = true).card
         assertEquals(card.red, card.green, 0.01f); assertEquals(card.red, card.blue, 0.01f)
     }
