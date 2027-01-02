@@ -77,6 +77,8 @@ class CarSession(
     /** The head unit has answered at all: this link reaches it. */
     val reachedHeadUnit: Boolean get() = link.answered
     val videoDescription: String get() = video.videoDescription
+    /** The car shows AARE, rather than its own screen. */
+    val pictureShown: Boolean get() = video.channel?.focused == true
 
     fun start() {
         // The head unit is waiting for our first answer: start the protocol before the UI work.
