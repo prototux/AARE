@@ -26,6 +26,7 @@ internal class PlaySpeaker(private val use: SoundUse, override val format: Sound
 
     /** Called again and again until it's [started], while the sound waits. */
     override fun startPlayback() {
+        if (!playing) sent = 0
         playing = true
         if (sender != null) return
         val now = System.nanoTime()
@@ -41,7 +42,11 @@ internal class PlaySpeaker(private val use: SoundUse, override val format: Sound
         if (use == SoundUse.PROMPT) { sender = null; askAgainAt = null; close() }
     }
 
-    override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean = sender?.play(buf, offset, length) ?: false.also { dropped++ }
+    override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
+        val took = sender?.play(buf, offset, length) ?: false.also { dropped++ }
+        if (took) sent++
+        return took
+    }
 
     /** The car opened it. Too late for a prompt that is over: it's closed at once. */
     fun opened(sender: SoundSender) {
@@ -52,11 +57,12 @@ internal class PlaySpeaker(private val use: SoundUse, override val format: Sound
     // ------------------------------------------------------------------ for the connection log: the car confirms nothing
 
     private var dropped = 0L
+    private var sent = 0
     override val ackless get() = true
     override val dropsOverflow get() = false
     override val underflows get() = 0
     override val droppedChunks get() = dropped + (sender?.lost ?: 0)
-    override val streamSent get() = 0
+    override val streamSent get() = sent
     override val streamAcks get() = 0
     override val streamTaken get() = 0
     override val maxUnacked get() = 0
