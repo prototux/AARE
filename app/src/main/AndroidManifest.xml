@@ -6,7 +6,7 @@
       Car App Library apps only accept hosts they trust. Apps built with androidx.car.app up to
       1.8.0-beta01 also trust a host that holds this permission; on a phone no system package
       defines it, so we define it (normal protection) and hold it. Newer library versions ignore it
-      on phones: those apps need our signing digest in their allow-list instead (see docs).
+      on phones: those apps need our signing digest in their allow-list instead (wiki: Car app hosting).
     -->
     <permission
         android:name="android.car.permission.TEMPLATE_RENDERER"
