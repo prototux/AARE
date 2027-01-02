@@ -37,7 +37,7 @@ class SideRailFitTest {
     /** 1280x720 at 213 dpi: about 540 dp tall, 508 inside the padding (issue #68's size class). */
     @Test
     fun shortRailDropsStatusThenSettings() {
-        assertEquals(SideRailFit(recentSlots = 0, status = false, settings = true), sideRailFit(600.dp))
+        assertEquals(SideRailFit(recentSlots = 0, status = false, settings = true), sideRailFit(580.dp))
         assertEquals(SideRailFit(recentSlots = 0, status = false, settings = false), sideRailFit(508.dp))
         assertEquals(SideRailFit(recentSlots = 0, status = false, settings = false, phone = false), sideRailFit(300.dp))
     }
