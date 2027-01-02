@@ -237,6 +237,12 @@ private val WALLPAPERS = mapOf(
 )
 val WALLPAPER_NAMES = WALLPAPERS.keys.toList()
 
+internal fun wallpaperLabel(name: String): Int = when (name) {
+    "dusk" -> R.string.setup_wallpaper_dusk
+    "forest" -> R.string.setup_wallpaper_forest
+    else -> R.string.setup_wallpaper_ocean
+}
+
 /** The dashboard's wallpaper, filling [modifier]; nothing for "none". */
 @Composable
 internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {

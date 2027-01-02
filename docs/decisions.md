@@ -3053,3 +3053,16 @@ page goes to both, and only the one that was changed, so what else they have apa
 block on wireless made after a USB drive was kept for the USB one and did nothing.
 
 Two cars with the same name are one in the list, so they share a page too.
+
+## The Display and Dashboard pages
+
+*Display* was one page of three screens' length, and what a choice does was only to be seen in the car. Now the small
+picture of the home screen stays above it and changes with each choice, drawn by the car screen's own code. What decides
+the look comes first; the bar, the app list and the split screen are folded under *Customize*.
+
+The dashboard has a page of its own. Each layout has a small picture of where its cards are: the map and the music in
+their own colors, since those two say most about a layout. Tapped, the car shows it; the pencil edits it. Before, a tap
+opened the editor and a small radio button picked the layout: the bigger target did the rarer thing.
+
+A deleted layout comes back with *Undo* instead of a question before each delete. Its pictures are kept until the page
+is opened the next time, so that it comes back whole. Deleting a car's screen with all its layouts still asks.

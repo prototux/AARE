@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.ui.graphics.vector.ImageVector
 import net.prototux.aare.R
 
@@ -44,7 +45,8 @@ internal enum class Page(
     FIX(R.string.settings_page_fix_title, null, Icons.Rounded.Build, PageGroup.HELP),
     ADVANCED(R.string.setup_page_advanced_title, R.string.settings_page_advanced_subtitle, Icons.Rounded.Tune, PageGroup.HELP),
     ABOUT(R.string.settings_page_about_title, null, Icons.Rounded.Info, PageGroup.HELP),
-    FACES(R.string.faces_page_title, null, Icons.Rounded.Schedule, parent = CAR_SCREEN),
+    DASHBOARD(R.string.setup_section_dashboard, R.string.dash_page_subtitle, Icons.Rounded.Widgets, parent = CAR_SCREEN),
+    FACES(R.string.faces_page_title, null, Icons.Rounded.Schedule, parent = DASHBOARD),
     VISUALS(R.string.visuals_title, null, Icons.Rounded.GraphicEq, parent = SOUND),
     /** One car of the list: its title is the car's name. */
     CAR(R.string.settings_page_cars_title, null, Icons.Rounded.DirectionsCar, parent = CARS),

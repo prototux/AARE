@@ -31,6 +31,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.ui.LocalUndoOffer
 import net.prototux.aare.ui.car.CardImages
 import net.prototux.aare.ui.car.DEFAULT_GUTTER_DP
 import net.prototux.aare.ui.car.DashLayoutStore
@@ -80,19 +81,22 @@ private fun PhoneEditor(settings: Settings) {
     var store by remember { mutableStateOf(DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)) }
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
     var renameTarget by remember { mutableStateOf<RenameTarget?>(null) }
-    // Asked before deleting: a layout (its id), or a car's whole screen size (id null).
+    val undo = LocalUndoOffer.current
+    // Asked before deleting a car's whole screen size.
     var removeTarget by remember { mutableStateOf<RemoveTarget?>(null) }
     var copyTarget by remember { mutableStateOf<CopyTarget?>(null) }
 
     // Stay in sync when the car connects (remembering a new HU / size) or edits a layout on-screen.
     val latestStore by rememberUpdatedState(store)
     val appCtx = ctx.applicationContext
+    // Pictures of layouts deleted since the page was opened: Undo may bring one back, so they go at the next visit.
+    val undoable = remember { mutableSetOf<String>() }
     // [current]: the store just saved, when the state hasn't caught up with it yet (a delete).
     fun pruneUnusedImages(current: DashLayoutStore = latestStore) {
         // Layouts saved by a newer AARE read as empty here: their pictures are still in use, by
         // the layouts we can't read. Keep them all (a downgrade must not lose them).
         if (current.fromNewerVersion) return
-        val used = current.imageIds()
+        val used = current.imageIds() + undoable
         CoroutineScope(Dispatchers.IO).launch { CardImages.prune(appCtx, used) }
     }
     DisposableEffect(settings) {
@@ -104,7 +108,7 @@ private fun PhoneEditor(settings: Settings) {
         settings.registerListener(listener)
         onDispose {
             settings.unregisterListener(listener)
-            // Clean up any pictures dropped by layout deletions when leaving.
+            // Clean up the pictures nothing uses any more when leaving.
             pruneUnusedImages()
         }
     }
@@ -155,6 +159,9 @@ private fun PhoneEditor(settings: Settings) {
                 }
                 HeadUnitLayoutBlock(
                     entry = store.forHeadUnit(key),
+                    automatic = phoneEditorContentSize(store.forHeadUnit(key)).let { (w, h) ->
+                        defaultDashLayout(w, h, DEFAULT_GUTTER_DP, settings.dashboard.dashboardCards, mapBig = settings.dashboard.dashboardMapBig)
+                    },
                     connected = key == liveKey,
                     onSelect = { layoutId -> persist(store.selectLayout(key, layoutId)) },
                     onEdit = { layoutId -> editorTarget = EditorTarget(key, layoutId) },
@@ -173,10 +180,17 @@ private fun PhoneEditor(settings: Settings) {
                         if (headUnits.size > 1) copyTarget = CopyTarget(key, layout) else copyLayoutTo(layout, key, key)
                     },
                     onRename = { layout -> renameTarget = RenameTarget(key, layout.id, layout.name) },
-                    onDelete = { layout -> removeTarget = RemoveTarget(key, layout.id, layout.name) },
+                    onDelete = { layout ->
+                        val was = store.forHeadUnit(key)
+                        undoable += store.imageIds()
+                        persist(store.deleteLayout(key, layout.id))
+                        undo?.show(ctx.getString(R.string.undo_deleted, layout.name)) {
+                            persist(store.restoreLayout(key, layout, was.layouts.indexOf(layout), was.activeLayoutId == layout.id))
+                        }
+                    },
                     onMove = { layout, by -> persist(store.moveLayout(key, layout.id, by)) },
                     onStar = { layout -> persist(store.setFavorite(key, layout.id, !layout.favorite)) },
-                    onRemoveHeadUnit = { removeTarget = RemoveTarget(key, null, key.headUnitName) },
+                    onRemoveHeadUnit = { removeTarget = RemoveTarget(key, key.headUnitName) },
                 )
             }
         }
@@ -203,10 +217,10 @@ private fun PhoneEditor(settings: Settings) {
     }
 
     removeTarget?.let { rt ->
-        RemoveLayoutDialog(
+        RemoveHeadUnitDialog(
             target = rt,
             onConfirm = {
-                val next = if (rt.layoutId != null) store.deleteLayout(rt.key, rt.layoutId) else store.forgetHeadUnit(rt.key)
+                val next = store.forgetHeadUnit(rt.key)
                 persist(next)
                 removeTarget = null
                 pruneUnusedImages(next)

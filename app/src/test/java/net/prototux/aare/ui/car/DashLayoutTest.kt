@@ -1425,6 +1425,24 @@ class DashLayoutTest {
     }
 
     @Test
+    fun aDeletedLayoutComesBackWhereItWas() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val (a, b, c) = listOf("a", "b", "c").map { NamedDashLayout(it, it.uppercase(), DashNode.Leaf("l$it", "map")) }
+        val before = listOf(a, b, c).fold(DashLayoutStore().rememberHeadUnit(car)) { s, l -> s.saveLayout(car, l, activate = l == b) }
+        val deleted = before.deleteLayout(car, "b")
+        assertNull(deleted.forHeadUnit(car).activeLayoutId)
+        assertEquals(before, deleted.restoreLayout(car, b, 1, wasActive = true))
+        // Another layout was picked since: it stays the one the car shows.
+        assertEquals("c", deleted.selectLayout(car, "c").restoreLayout(car, b, 1, wasActive = true).forHeadUnit(car).activeLayoutId)
+        // One made since took its id: both stay.
+        val reused = deleted.saveLayout(car, c.copy(id = "b", name = "New"), activate = false).restoreLayout(car, b, 1, wasActive = false)
+        assertEquals(listOf("A", "B", "C", "New"), reused.forHeadUnit(car).layouts.map { it.name })
+        assertEquals(4, reused.forHeadUnit(car).layouts.map { it.id }.toSet().size)
+        // The car was forgotten since: nothing to put it back into.
+        assertEquals(DashLayoutStore(), deleted.forgetHeadUnit(car).restoreLayout(car, b, 1, wasActive = true))
+    }
+
+    @Test
     fun theReadyMadeLayoutsAreOnlyOffered() {
         val car = HeadUnitKey("Mazda Connect", 1700, 640)
         val starters = starterDashLayouts("Commute", "Music first")
