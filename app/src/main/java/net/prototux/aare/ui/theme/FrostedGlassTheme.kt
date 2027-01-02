@@ -98,7 +98,7 @@ val FrostedGlassTheme: CarThemeSpec = run {
         ),
         typography = CarTypography,
         shapes = CarShapes,
-        cardBorder = 1.dp,
+        skin = CarSkin(card = CardLook(line = 1.dp)),
     )
 }
 

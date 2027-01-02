@@ -117,6 +117,12 @@ data class CarColors(
     val yellow: Color,
     /** Text on a light background an app supplied (white text goes on dark ones). */
     val inkOnLight: Color,
+    /** A second accent for what is running ([running]); null: the accent. */
+    val run: Color? = null,
+    /** A third one for what warns ([warning]); null: [red]. */
+    val warn: Color? = null,
+    /** The digits of clocks and gauges ([digits]); null: the text's. */
+    val display: Color? = null,
     /** The picture on the button that switches dashboard layouts; null: in the colour of the bar's other icons. */
     val layoutIcon: LayoutIconColors? = null,
 )
@@ -134,8 +140,7 @@ val LocalCarColors = staticCompositionLocalOf { AareTheme.nightColors }
 
 /**
  * A car-screen theme: what things look like (colours, type, shapes, sizes), not where they go;
- * that is the layout's job (see `CarLayout`). Every value is plain data, so a theme could later be
- * read from a file; for now a new theme is a new entry in [CarThemes].
+ * that is the layout's job (see `CarLayout`). Every value is plain data.
  */
 @Immutable
 data class CarThemeSpec(
@@ -165,20 +170,17 @@ data class CarThemeSpec(
      * (`CarAccents`), or the one the settings pick. [day] and [night] are then rebuilt by `tinted`.
      */
     val singleColor: String? = null,
-    /** An outline around the dashboard cards, in the outline colour (0: none). */
-    val cardBorder: Dp = 0.dp,
     /** A phosphor-like halo around text, in the accent colour (single-colour themes). */
     val glow: Boolean = false,
-    /** App icons drawn in the accent colour instead of their own (single-colour themes). */
-    val tintIcons: Boolean = false,
-    /** The clock on a seven-segment display ([SegmentFont]), its unlit segments faintly behind. */
-    val segmentClock: Boolean = false,
     /**
      * A gradient behind the whole screen, for themes whose surfaces are translucent (glass); empty:
      * the background color alone.
      */
     val dayBackdrop: List<Color> = emptyList(),
     val nightBackdrop: List<Color> = emptyList(),
+    /** How its parts are drawn, by night and, unless [daySkin] says otherwise, by day. */
+    val skin: CarSkin = CarSkin(),
+    val daySkin: CarSkin = skin,
 )
 
 /** The theme's backdrop gradient behind a whole screen, in the colors now applied; none when it has none. */
@@ -216,6 +218,7 @@ fun CarTheme(night: Boolean, theme: CarThemeSpec = LocalCarTheme.current, conten
         CompositionLocalProvider(
             LocalCarTheme provides theme,
             LocalCarColors provides if (night) theme.nightColors else theme.dayColors,
+            LocalCarSkin provides if (night) theme.skin else theme.daySkin,
             LocalCarDimens provides theme.dimens.scaled(LocalCarControlScale.current, LocalCarTouchScale.current),
             content = content,
         )

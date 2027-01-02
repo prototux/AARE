@@ -22,5 +22,5 @@ val NightTheme: CarThemeSpec = CarThemeSpec(
     typography = CarTypography,
     shapes = CarShapes,
     singleColor = CarAccents.AMBER.id,
-    tintIcons = true,
+    skin = CarSkin(icons = IconLook(IconDrawing.TINTED)),
 ).tinted(CarAccents.AMBER)

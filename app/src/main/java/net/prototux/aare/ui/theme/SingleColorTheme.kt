@@ -76,7 +76,7 @@ private fun Typography.glowing(color: Color): Typography {
  */
 @Composable
 fun appIconFilter(): ColorFilter? {
-    if (!LocalCarTheme.current.tintIcons) return null
+    if (LocalCarSkin.current.icons.drawing != IconDrawing.TINTED) return null
     val t = MaterialTheme.colorScheme.primary
     // Each output channel is the pixel's luminance times the accent's channel; alpha kept.
     fun row(c: Float) = floatArrayOf(0.2126f * c, 0.7152f * c, 0.0722f * c, 0f, 0f)

@@ -30,7 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.prototux.aare.ui.theme.LocalCarDimens
-import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.LocalCarSkin
 
 /** True inside the layout editor: the cards are shown but not used, so they aren't knob panes. */
 internal val LocalDashEditing = staticCompositionLocalOf { false }
@@ -57,7 +57,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     val r = LocalCarDimens.current.cardRadius
     // On the dashboard, the card's corners as set in its layout (the theme's unless changed).
     val shape = LocalCardShape.current ?: RoundedCornerShape(r)
-    val border = LocalCarTheme.current.cardBorder
+    val border = LocalCarSkin.current.card.line
     // A background of its own (the layout editor's): the theme's surfaces and text follow it (cardScheme).
     val own = LocalCardColor.current
     val image = LocalCardImage.current

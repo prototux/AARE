@@ -12,7 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.LocalCarSkin
+import net.prototux.aare.ui.theme.Numbers
 import net.prototux.aare.ui.theme.SegmentFont
 
 @Composable
@@ -28,7 +29,7 @@ internal fun Clock() {
     val text = android.text.format.DateFormat.format(
         if (android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)) "H:mm" else "h:mm", now,
     ).toString()
-    if (LocalCarTheme.current.segmentClock) SegmentClock(text)
+    if (LocalCarSkin.current.numbers == Numbers.SEGMENTS) SegmentClock(text)
     else Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
 }
 
