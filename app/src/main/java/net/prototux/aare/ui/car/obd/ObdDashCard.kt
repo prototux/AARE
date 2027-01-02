@@ -58,7 +58,7 @@ private class Reading(val icon: ImageVector, val label: String, val value: Strin
  * The Cockpit's dashboard card: the speed with the gear, the rev counter as a bar with its scale
  * under it (the range and the red line from the app's settings), and a tile for each value.
  * In the theme's own colours, like the other dashboard cards. Shown only while the adapter gives
- * readings (CarShell); [compact] for a thin strip.
+ * readings (DashSlot); [compact] for a thin strip.
  */
 @Composable
 internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {

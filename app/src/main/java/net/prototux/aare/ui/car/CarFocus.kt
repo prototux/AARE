@@ -113,8 +113,8 @@ internal fun focusRingShown(focused: Boolean, keyInput: Boolean, cardGlowing: Bo
     focused && keyInput && !cardGlowing
 
 /**
- * True while a dashboard card glows because focus just entered its area on a knob car (see Card
- * in CarShell): the focus ring waits until the glow fades or the knob moves again, so the driver
+ * True while a dashboard card glows because focus just entered its area on a knob car (see
+ * [Card]): the focus ring waits until the glow fades or the knob moves again, so the driver
  * sees the card, then the item.
  */
 internal val LocalCardGlowing = compositionLocalOf { false }
