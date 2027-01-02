@@ -91,7 +91,7 @@ class CoverToneTest {
         for (theme in CarThemes.all.filter { it.nightBackdrop.isEmpty() && it.dayBackdrop.isEmpty() }) for (night in listOf(false, true)) {
             val scheme = if (night) theme.night else theme.day
             // A single-colour theme is dark by day too.
-            val dark = scheme.onSurface.luminance() > 0.5f
+            val dark = isLightText(scheme.onSurface)
             val texts = listOf(scheme.onSurface, scheme.onSurfaceVariant)
             val alpha = blurAlpha(scheme.surfaceContainer, texts, dark)
             for (c in listOf(Color.White, Color.Black, Color.Yellow, Color.Blue, Color.Red, Color.Gray)) {
