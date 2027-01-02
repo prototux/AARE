@@ -13,9 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -54,9 +51,7 @@ internal fun ClusterTurnCard(ui: CarUiState, runtime: CarRuntime, modifier: Modi
                 }
             }
             phone != null -> {
-                phone.arrow?.let { a ->
-                    Image(a.asImageBitmap(), null, Modifier.size(96.dp), colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface, BlendMode.SrcIn))
-                }
+                PhoneArrow(phone, MaterialTheme.colorScheme.onSurface, Modifier.size(96.dp))
                 Text(phone.primary, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (phone.secondary.isNotBlank()) Text(phone.secondary, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 2)
                 if (phone.detail.isNotBlank()) {
