@@ -124,7 +124,7 @@ internal fun CarQuirksCard(headUnits: List<String>) {
             val before = headUnits.associateWith(known::quirks)
             before.forEach { (unit, had) -> known.setQuirks(unit, QuirkSettings(wireless = had.wireless)) }
             q = known.quirks(headUnits.first())
-            undo?.show(message) { before.forEach(known::setQuirks); q = known.quirks(headUnits.first()) }
+            undo?.show(message) { for ((headUnit, quirks) in before) known.setQuirks(headUnit, quirks); q = known.quirks(headUnits.first()) }
         }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.quirks_reset)) }
         CarQuirkRows(q) { change -> headUnits.forEach { known.setQuirks(it, change(known.quirks(it))) }; q = change(q) }
     }
