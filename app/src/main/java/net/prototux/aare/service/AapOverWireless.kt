@@ -4,12 +4,14 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.net.wifi.WifiManager
 import android.os.Build
+import java.util.Locale
 import kotlinx.coroutines.flow.update
 import net.prototux.aare.DiagAapLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.aap.wireless.WirelessBootstrap
 import net.prototux.aare.aap.wireless.WirelessHandshake
+import net.prototux.aare.car.PhoneBluetoothAddress
 import net.prototux.aare.car.VehicleOverrides
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.link.UntrustedCar
@@ -60,6 +62,7 @@ internal class AapOverWireless(
     private fun connector(address: String, handshake: WirelessHandshake, phoneName: String?, changingWifi: Boolean) =
         WirelessConnector(context, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.link.instanceId, instanceId = settings.link.instanceId, deviceName = phoneName,
+            phoneBluetoothAddress = PhoneBluetoothAddress.find(context, settings)?.uppercase(Locale.ROOT),
             phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
             preApproveWifi = { credentials -> approval.approve(address, credentials) }, awaitWifiScan = changingWifi,
             wppTcp = wppTcp(handshake, changingWifi)))

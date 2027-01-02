@@ -223,6 +223,11 @@ class WirelessBootstrap(
         /** phone_info.device_name (the head unit may show it); only sent with [instanceId]. */
         val deviceName: String? = null,
         /**
+         * phone_info.bluetooth_address, null when unknown: Android hides the phone's own from apps.
+         * Only sent over TCP ([tcp]), from WPP 4.0 on: over RFCOMM the head unit sees whom it talks to.
+         */
+        val phoneBluetoothAddress: String? = null,
+        /**
          * After answering a WifiVersionRequest, send a WifiPingRequest this often for the rest of the
          * link (Android Auto: 1 s; Google's receiver library closes the link after 10 s without one);
          * 0 disables.
@@ -618,10 +623,11 @@ class WirelessBootstrap(
             .setMinor(request?.takeIf { it.hasMinor() }?.minor ?: 0)
             .setStatus(WppStatus.SUCCESS)
         options.deviceSerial?.let { response.setDeviceSerial(it) }
-        // No bluetooth_address: reading the phone's own MAC needs the privileged LOCAL_MAC_ADDRESS
-        // permission, which AARE does not request; the receiver knows the link by its RFCOMM peer address.
         options.instanceId?.let { id ->
-            response.setDeviceInfo(WppWifiDeviceInfo.newBuilder().setDeviceId(id).apply { options.deviceName?.let { deviceName = it } })
+            response.setDeviceInfo(WppWifiDeviceInfo.newBuilder().setDeviceId(id).apply {
+                options.deviceName?.let { deviceName = it }
+                options.phoneBluetoothAddress?.takeIf { options.tcp != null && headUnitAtLeast(4, 0) }?.let { bluetoothAddress = it }
+            })
         }
         request?.takeIf { it.hasSupportedWifiChannelType() }?.let { response.setSelectedWifiChannelType(it.supportedWifiChannelType) }
         // Over TCP, the token of the head unit's WifiSetupInfo shows it we are the phone it gave it to.
@@ -937,9 +943,10 @@ class WirelessBootstrap(
     /**
      * Reports how joining the network went, with an error_message only for
      * [WppStatus.PHONE_WIFI_DISABLED]: a text the head unit may show the driver (so never our
-     * internal error text).
+     * internal error text). Not over TCP from WPP 4.5 on: the phone being there says it.
      */
     private fun sendConnectionStatus(status: Int) {
+        if (options.tcp != null && headUnitAtLeast(4, 5)) return
         val message = if (status == WppStatus.PHONE_WIFI_DISABLED) PHONE_WIFI_DISABLED_MESSAGE else null
         val payload = WifiConnectionStatus.newBuilder()
             .setStatus(Status.forNumber(status) ?: Status.STATUS_WIFI_NETWORK_UNAVAILABLE)

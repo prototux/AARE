@@ -95,7 +95,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         val joinTimeoutMs: Long = 40_000,
         /**
          * Joining a stored network for WPP over TCP: short, since Bluetooth is the way back when the
-         * car's access point is not there.
+         * car's access point is not there. A network from a WifiSetupInfo gets [joinTimeoutMs].
          */
         val tcpJoinTimeoutMs: Long = 10_000,
         /** Gearhead: 10 s, 3 tries. The head unit's server may come up a bit after its Wi-Fi. */
@@ -270,7 +270,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             }
             try {
                 // A head unit with a stored TCP configuration gets WPP over TCP, no RFCOMM.
-                if (wppOverTcp) tcpConfigs.get(device.address)?.let { config -> overTcp(config, setupToken = null)?.let { return it } }
+                if (wppOverTcp) tcpConfigs.get(device.address)?.let { config -> overTcp(config)?.let { return it } }
                 // Over RFCOMM; a second run after a WifiSetupInfo whose TCP attempt failed, which then
                 // carries on over RFCOMM (its next WifiSetupInfo in this attempt is declined, see onSetupInfo).
                 repeat(2) {
@@ -283,9 +283,9 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                             runCatching { socket.close() }
                             net.release()
                             val setup = outcome.setup
-                            val config = WppTcpConfig(setup.endpoint, setup.credentials, setup.version)
+                            val config = WppTcpConfig(setup.endpoint, setup.credentials, setup.version, fromSetupInfo = true)
                             if (wppOverTcp) tcpConfigs.put(device.address, config)
-                            overTcp(config, setup.setupToken)?.let { return it }
+                            overTcp(config, setup)?.let { return it }
                             log.w("wireless: WPP over TCP failed after the head unit asked for it; Bluetooth again")
                         }
                     }
@@ -355,21 +355,23 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
          * WPP over TCP: join the stored network, TLS to the head unit's WPP
          * server, the WPP exchange there, then AAP on the same network. Returns null when it failed:
          * the failure counts against TCP with this head unit (see [WppTcpConfigs]), except a
-         * certificate the user has not trusted yet and without [WppTcp.always], and the caller goes
-         * on over RFCOMM.
+         * certificate the user has not trusted yet, a network from a WifiSetupInfo that wasn't
+         * joined and without [WppTcp.always], and the caller goes on over RFCOMM. [justSent]: the
+         * WifiSetupInfo [config] is from, when the head unit sent it in this attempt.
          */
-        private fun overTcp(config: WppTcpConfig, setupToken: ByteArray?): Transport? {
+        private fun overTcp(config: WppTcpConfig, justSent: WppSetup? = null): Transport? {
             val tls = options.wppTcp ?: return null
             log.i("wireless: WPP over TCP with this head unit: $config")
             // Bluetooth isn't the way back for a head unit that offers only this: time enough to approve its network.
-            val net = newNetwork(if (wppOverTcp) options.tcpJoinTimeoutMs else options.joinTimeoutMs)
+            val net = newNetwork(if (config.fromSetupInfo) options.joinTimeoutMs else options.tcpJoinTimeoutMs)
             val joined = when (val result = net.join(config.credentials)) {
                 is JoinResult.Joined -> result
                 is JoinResult.Failed -> {
                     checkNotAborted()
+                    val why = WirelessBootstrapException("could not join its network: ${result.message}", result.status,
+                        joinFailed = result.status == WppStatus.WIFI_NETWORK_UNAVAILABLE)
                     // Often just the car's access point coming up slowly: one more strike, not the end of TCP.
-                    countTcpFailure(config, WirelessBootstrapException("could not join its network: ${result.message}", result.status,
-                        joinFailed = result.status == WppStatus.WIFI_NETWORK_UNAVAILABLE))
+                    if (config.fromSetupInfo) setupNetworkNotJoined(why, justSent != null) else countTcpFailure(config, why)
                     net.release()
                     network = null
                     return null
@@ -389,7 +391,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 val socket = WppTls.serve(raw, tls.identity(), tls.pins, WPP_PIN_PREFIX + device.address)
                 wpp = socket
                 log.i("wireless: WPP over TLS (${socket.session.protocol}) with $host:${config.endpoint.port}")
-                return when (val outcome = bootstrap(socket.inputStream, socket.outputStream, net, WirelessBootstrap.TcpLink(joined, setupToken), config)) {
+                return when (val outcome = bootstrap(socket.inputStream, socket.outputStream, net, WirelessBootstrap.TcpLink(joined, justSent?.setupToken), config)) {
                     is Outcome.Ready -> aap(net, outcome.ip, outcome.port).also { tcpConfigs.succeeded(device.address) }
                     is Outcome.MovingToTcp -> throw WirelessException("unexpected WifiSetupInfo over TCP")
                 }
@@ -412,6 +414,20 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 bootstrap = null; wppLink = null; transport = null; tcp = null; wpp = null; network = null
                 return null
             }
+        }
+
+        /**
+         * The network of a WifiSetupInfo wasn't joined, which says nothing about TCP with its head unit:
+         * nothing is counted, and where it serves TCP is forgotten, for its next WifiSetupInfo to say anew.
+         * One in this same attempt is only taken when what failed was stored, not [justSent].
+         */
+        private fun setupNetworkNotJoined(why: Exception, justSent: Boolean) {
+            if (wppOverTcp) tcpConfigs.drop(device.address)
+            if (justSent) {
+                tcpFailed = true
+                onlyWayFailed = why
+            }
+            log.w("wireless: WPP over TCP: ${why.message}; trying Bluetooth")
         }
 
         /** Counts a failed TCP attempt against [config]'s head unit (see [WppTcpConfigs.failed]) and says what happens next. */
@@ -478,7 +494,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     net.join(credentials).also { if (it is JoinResult.Joined) joinedWith = credentials }
 
                 override fun onReady(ip: String, port: Int) {
-                    keep(offered, joinedWith)
+                    keep(offered, joinedWith, fromSetupInfo = stored?.fromSetupInfo == true)
                     ready.complete(Outcome.Ready(ip, port))
                 }
 
@@ -544,16 +560,16 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         /**
          * Stores the endpoint a head unit offered in its version request with the credentials that got
          * us onto its network, for WPP over TCP next time; not for a DYNAMIC
-         * access point, whose credentials change.
+         * access point, whose credentials change. [fromSetupInfo]: it says so over the link a WifiSetupInfo led to.
          */
-        private fun keep(offered: Pair<WppEndpoint, WppVersion>?, credentials: WifiCredentials?) {
+        private fun keep(offered: Pair<WppEndpoint, WppVersion>?, credentials: WifiCredentials?, fromSetupInfo: Boolean) {
             if (offered == null || credentials == null) return
             val (endpoint, version) = offered
             if (credentials.accessPointType == ACCESS_POINT_DYNAMIC) {
                 log.i("wireless: not keeping WPP over TCP for this head unit: its access point is DYNAMIC")
                 return
             }
-            if (tcpConfigs.put(device.address, WppTcpConfig(endpoint, credentials, version))) {
+            if (tcpConfigs.put(device.address, WppTcpConfig(endpoint, credentials, version, fromSetupInfo))) {
                 log.i("wireless: WPP over TCP at ${endpoint.ip}:${endpoint.port} from the next connection with this head unit")
             } else {
                 log.i("wireless: WPP over TCP failed with this head unit at WPP $version: not keeping its endpoint")
