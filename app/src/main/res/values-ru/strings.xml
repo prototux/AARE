@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Звук в автомобиле</string>
     <string name="audio_toggle_enable_title">Звук телефона в автомобиле</string>
     <string name="audio_toggle_enable_subtitle">Музыка, подкасты, ассистент и, в зависимости от метода, голос навигации</string>
-    <string name="audio_method_policy">Системная маршрутизация звука (как Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, музыка и навигация отдельно (как Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku или root</string>
     <string name="audio_method_root_policy">Root, музыка и навигация отдельно</string>

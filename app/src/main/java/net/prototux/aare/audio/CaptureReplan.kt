@@ -46,7 +46,6 @@ object CaptureReplan {
         forcedBefore != forcedNow -> "the capture method was changed"
         !before.shizuku && now.shizuku -> "Shizuku is available now"
         !before.root && now.root -> "root is available now"
-        !before.privileged && now.privileged -> "system audio routing is available now"
         !before.playbackCapture && now.playbackCapture -> "the screen-capture consent is there now"
         // Nothing changed between the two looks: "Car audio" was switched on, mostly. Not named, as
         // the rule can't tell it from a change seen while the setting was off.

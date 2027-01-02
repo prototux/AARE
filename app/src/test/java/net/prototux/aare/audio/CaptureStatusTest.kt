@@ -1,6 +1,5 @@
 package net.prototux.aare.audio
 
-import net.prototux.aare.audio.CaptureMethod.AUDIO_POLICY
 import net.prototux.aare.audio.CaptureMethod.PLAYBACK_CAPTURE
 import net.prototux.aare.audio.CaptureMethod.ROOT_POLICY
 import net.prototux.aare.audio.CaptureMethod.SHIZUKU
@@ -18,7 +17,7 @@ class CaptureStatusTest {
     private fun setup(
         sdk: Int = 36, rootFound: Boolean = false, rootAllowed: Boolean = false,
         shizukuInstalled: Boolean = false, shizukuRunning: Boolean = false, shizukuAllowed: Boolean = false, consent: Boolean = false,
-    ) = CaptureStatus.Setup(sdk, false, rootFound, rootAllowed, shizukuInstalled, shizukuRunning, shizukuAllowed, consent)
+    ) = CaptureStatus.Setup(sdk, rootFound, rootAllowed, shizukuInstalled, shizukuRunning, shizukuAllowed, consent)
 
     private fun CaptureStatus.Report.of(m: CaptureMethod) = methods.single { it.method == m }
 
@@ -26,7 +25,6 @@ class CaptureStatusTest {
         val r = CaptureStatus.report(setup(), live = null, refused = emptyMap(), forced = null)
         assertNull(r.active)
         assertFalse(r.connected)
-        assertEquals(State.NOT_AVAILABLE, r.of(AUDIO_POLICY).state)
         assertEquals(Reason.NOT_ROOTED, r.of(ROOT_POLICY).reason)
         assertEquals(Reason.SHIZUKU_NOT_INSTALLED, r.of(SHIZUKU_POLICY).reason)
         assertEquals(State.NEEDS_SETUP, r.of(PLAYBACK_CAPTURE).state)

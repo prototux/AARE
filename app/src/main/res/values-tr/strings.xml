@@ -633,7 +633,6 @@
     <string name="audio_why_unknown">neden belirtilmedi</string>
     <string name="audio_why_backup">Hazır, yedek olarak.</string>
     <string name="audio_why_not_tried">Denenmedi: başka bir yöntem zorlanıyor.</string>
-    <string name="audio_why_not_system_app">AARE bir sistem uygulaması olarak yüklü değil.</string>
     <string name="audio_why_android_too_old">Daha yeni bir Android sürümü gerekir.</string>
     <string name="audio_why_not_rooted">Bu telefon rootlu değil.</string>
     <string name="audio_why_root_not_allowed">Root bulundu, henüz izin verilmedi.</string>
@@ -657,7 +656,6 @@
     <string name="audio_toggle_enable_subtitle">Müzik, podcast\'ler, asistan ve yönteme bağlı olarak navigasyon sesi</string>
     <string name="audio_toggle_full_volume_title">Araca tam ses</string>
     <string name="audio_toggle_full_volume_subtitle">Sesi Android Auto gibi tam seviyede gönderir ve düzeyi araç ayarlar. Bununla ilk sürüşten önce aracın sesini kısın: eskisinden çok daha yüksek çalar. Kapalı: telefonun medya sesi geçerlidir. Ses politikası yakalama (AARE sistem uygulaması olarak, Shizuku veya root), Android 12 ve üzeri. Bir sonraki bağlantıda etkinleşir.</string>
-    <string name="audio_method_policy">Sistem uygulaması olarak</string>
     <string name="audio_method_shizuku_policy">Ses yönlendirme (Shizuku)</string>
     <string name="audio_method_shizuku">Çıkış kaydı</string>
     <string name="audio_method_root_policy">Ses yönlendirme (root)</string>

@@ -633,7 +633,6 @@
     <string name="audio_why_unknown">이유가 제공되지 않았어요</string>
     <string name="audio_why_backup">대체 방식으로 준비되었어요.</string>
     <string name="audio_why_not_tried">시도 안 함: 다른 방식이 강제로 지정되어 있어요.</string>
-    <string name="audio_why_not_system_app">AARE가 시스템 앱으로 설치되어 있지 않아요.</string>
     <string name="audio_why_android_too_old">더 최신 Android 버전이 필요해요.</string>
     <string name="audio_why_not_rooted">이 휴대전화는 루팅되어 있지 않아요.</string>
     <string name="audio_why_root_not_allowed">루트를 찾았지만 아직 허용되지 않았어요.</string>
@@ -657,7 +656,6 @@
     <string name="audio_toggle_enable_subtitle">음악, 팟캐스트, 어시스턴트와 방식에 따라 내비게이션 음성도 전달해요</string>
     <string name="audio_toggle_full_volume_title">차량에 최대 볼륨으로 전달</string>
     <string name="audio_toggle_full_volume_subtitle">Android Auto처럼 소리를 최대 볼륨으로 보내고 차량이 음량을 정해요. 이 설정으로 처음 운전하기 전에 차량 볼륨을 낮추세요. 이전보다 훨씬 크게 재생돼요. 끄기: 휴대전화의 미디어 볼륨이 적용돼요. 오디오 정책 캡처(AARE 시스템 앱, Shizuku 또는 루트), Android 12 이상에서 사용할 수 있어요. 다음 연결부터 적용돼요.</string>
-    <string name="audio_method_policy">시스템 앱으로</string>
     <string name="audio_method_shizuku_policy">오디오 라우팅 (Shizuku)</string>
     <string name="audio_method_shizuku">출력 녹음</string>
     <string name="audio_method_root_policy">오디오 라우팅 (루트)</string>

@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Audio mașină</string>
     <string name="audio_toggle_enable_title">Audio telefon în mașină</string>
     <string name="audio_toggle_enable_subtitle">Muzică, podcasturi, asistentul și, în funcție de metodă, vocea de navigație</string>
-    <string name="audio_method_policy">Direcționarea audio a sistemului (ca Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, muzică și navigație separat (ca Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku sau root</string>
     <string name="audio_method_root_policy">Root, muzică și navigație separat</string>

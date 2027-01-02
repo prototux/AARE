@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Auton äänet</string>
     <string name="audio_toggle_enable_title">Puhelimen äänet autossa</string>
     <string name="audio_toggle_enable_subtitle">Musiikki, podcastit, avustaja ja menetelmästä riippuen navigoinnin ääniohjaus</string>
-    <string name="audio_method_policy">Järjestelmän äänen reititys (kuten Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, musiikki ja navigointi erikseen (kuten Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku tai root</string>
     <string name="audio_method_root_policy">Root, musiikki ja navigointi erikseen</string>

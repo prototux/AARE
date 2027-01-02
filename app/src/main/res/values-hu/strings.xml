@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Autó hangja</string>
     <string name="audio_toggle_enable_title">Telefon hangja az autóban</string>
     <string name="audio_toggle_enable_subtitle">Zene, podcastok, az asszisztens, és a módtól függően a navigációs hang</string>
-    <string name="audio_method_policy">Rendszerszintű hang-útválasztás (mint az Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, a zene és a navigáció különválasztva (mint az Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku vagy root</string>
     <string name="audio_method_root_policy">Root, a zene és a navigáció különválasztva</string>

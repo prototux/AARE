@@ -130,11 +130,6 @@ enum class Capability(
     /** Root allowed by the user and not refused by su since; asked for in AARE (Root.ask). */
     ROOT(Build.VERSION_CODES.M) {
         override fun granted(context: Context) = Privileged.now(context).rootUsable
-    },
-
-    /** AARE installed as a privileged system app (MODIFY_AUDIO_ROUTING): the audio policy capture. Nothing to open. */
-    PRIVILEGED_AUDIO(Build.VERSION_CODES.M) {
-        override fun granted(context: Context) = hasPermission(context, "android.permission.MODIFY_AUDIO_ROUTING")
     };
 
     /** Whether it is granted now. Reads the phone; any thread. */

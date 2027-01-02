@@ -9,7 +9,6 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.audio.AudioPolicySource
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureMethods
 import net.prototux.aare.audio.CaptureOrder
@@ -215,7 +214,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
             CaptureOrder.Plan.NoMethod -> {
                 publishCapture(active = null)
                 // Screen capture is all that's left, and Android only asks for it on the phone.
-                val onlyCapture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && p == null && !CaptureMethods.env(context, false).let { it.root || it.shizuku || it.privileged }
+                val onlyCapture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && p == null && !CaptureMethods.env(context, false).let { it.root || it.shizuku }
                 runtime.notice(context.getString(R.string.audio_settings_title),
                     context.getString(if (onlyCapture) R.string.audio_notice_allow_capture else R.string.audio_notice_setup_hint))
                 return
@@ -227,14 +226,10 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         val rate = format.sampleRate
         val ch = format.channels
         val source: PcmSource = when (method) {
-            CaptureMethod.AUDIO_POLICY, CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY -> {
+            CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY -> {
                 val usages = CaptureOrder.policyUsages(guidance, singleChannel,
                     carHasGuidance = audio.any { it.stream == SoundStream.GUIDANCE })
-                when (method) {
-                    CaptureMethod.AUDIO_POLICY -> AudioPolicySource(context, usages, rate, ch, captureVolume())
-                    CaptureMethod.SHIZUKU_POLICY -> PolicySource(context, ShellAudio, usages, rate, ch, captureVolume())
-                    else -> PolicySource(context, RootAudio, usages, rate, ch, captureVolume())
-                }
+                PolicySource(context, if (method == CaptureMethod.SHIZUKU_POLICY) ShellAudio else RootAudio, usages, rate, ch, captureVolume())
             }
             CaptureMethod.SHIZUKU -> {
                 // Shizuku when root is refused, or root's own method already failed here.

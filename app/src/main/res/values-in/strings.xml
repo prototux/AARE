@@ -611,7 +611,6 @@
     <string name="audio_why_unknown">tidak ada alasan</string>
     <string name="audio_why_backup">Siap, sebagai cadangan.</string>
     <string name="audio_why_not_tried">Belum dicoba: metode lain dipaksa.</string>
-    <string name="audio_why_not_system_app">AARE tidak dipasang sebagai aplikasi sistem.</string>
     <string name="audio_why_android_too_old">Memerlukan versi Android yang lebih baru.</string>
     <string name="audio_why_not_rooted">Ponsel ini tidak di-root.</string>
     <string name="audio_why_root_not_allowed">Root ditemukan, belum diizinkan.</string>
@@ -635,7 +634,6 @@
     <string name="audio_toggle_enable_subtitle">Musik, podcast, asisten, dan, tergantung metode, suara navigasi</string>
     <string name="audio_toggle_full_volume_title">Volume penuh ke mobil</string>
     <string name="audio_toggle_full_volume_subtitle">Mengirim suara pada volume penuh, seperti Android Auto, dan mobil mengatur levelnya. Kecilkan volume mobil sebelum perjalanan pertama dengan ini: suaranya jauh lebih keras dari sebelumnya. Mati: volume media ponsel berlaku. Penangkapan kebijakan audio (AARE sebagai aplikasi sistem, Shizuku, atau root), Android 12 ke atas. Berlaku pada koneksi berikutnya.</string>
-    <string name="audio_method_policy">Sebagai aplikasi sistem</string>
     <string name="audio_method_shizuku_policy">Perutean audio (Shizuku)</string>
     <string name="audio_method_shizuku">Perekaman keluaran</string>
     <string name="audio_method_root_policy">Perutean audio (root)</string>

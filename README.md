@@ -120,8 +120,7 @@ Download `aare-<version>.apk` from the [releases](https://github.com/prototux/AA
 open it on the phone (or `adb install -r aare-<version>.apk`), or get it with
 [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/prototux/AARE)
 to stay up to date. AARE also tells you on its home screen when a new release is out. Each release
-also has the Magisk module (rooted phones, see [Car audio](https://github.com/prototux/AARE/wiki/Car-audio); deprecated, removed in the
-next release) and the desktop head unit.
+also has the desktop head unit.
 
 Releases are signed with AARE's release key, SHA-256
 `63:EF:0D:E1:DB:2C:09:BB:7F:B2:5C:E7:EA:4A:DC:35:38:AF:42:3B:88:52:78:B5:9D:F2:88:9C:7F:18:28:6F`.

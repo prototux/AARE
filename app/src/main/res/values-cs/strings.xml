@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Zvuk v autě</string>
     <string name="audio_toggle_enable_title">Zvuk telefonu v autě</string>
     <string name="audio_toggle_enable_subtitle">Hudba, podcasty, asistent a, podle metody, hlas navigace</string>
-    <string name="audio_method_policy">Systémové směrování zvuku (jako Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, hudba a navigace oddělené (jako Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku nebo root</string>
     <string name="audio_method_root_policy">Root, hudba a navigace oddělené</string>

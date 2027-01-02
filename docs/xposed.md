@@ -8,7 +8,7 @@ This page explains how the hooks work. To install the module, or to add an app t
 start with [xposed/README.md](../xposed/README.md).
 
 It exists so a user who already runs LSPosed can let AARE stand in for Google's Android Auto host
-with hooks, instead of the Magisk privileged-app module or a per-session consent tap. It adds no new
+with hooks, instead of a per-session consent tap. It adds no new
 capability: everything it does has another route in AARE already.
 
 ## The hooks
@@ -75,20 +75,15 @@ see [Status and risks](#status-and-risks). For another app, follow
 
 - **`AppOpsService.checkOperation` for `PROJECT_MEDIA` → allowed for AARE.** AARE's
   `createScreenCaptureIntent()` then returns a token without the consent dialog.
-- **`PermissionManagerService…checkUidPermission` → granted for AARE's privileged permissions.**
-  The set mirrors `tools/magisk/privapp-permissions-aare.xml`
-  (`CAPTURE_AUDIO_OUTPUT`, `MODIFY_AUDIO_ROUTING`).
 - **`OomAdjuster.setIntermediateAdjLSP` → an `oom_adj` below 0 for AARE (kill protection).** While its
   foreground service runs, AARE gets -700 (a persistent service) instead of 200 (perceptible). Android's
   low memory killer never picks an app below 0. The car apps AARE hosts take over its priority, so they
   are protected too. The price: if one of them leaks memory, Android can't stop it. Written for Android
   15; where the method is missing, the hook is skipped.
 
-**Limit:** these relax only framework-level checks. `CAPTURE_AUDIO_OUTPUT` is also enforced natively
-in `audioserver`, which a Java-layer hook does not reach, so system audio capture still needs the
-native privileged grant — the Magisk module, or the `su`/Shizuku audio backends. The permission hook
-is best-effort: system_server internals are renamed between Android versions, so it tries the known
-class/method shapes and skips the hook if none match, rather than risking a boot loop.
+**Limit:** these relax only framework-level checks. Capturing the phone's whole sound is also checked natively
+in `audioserver`, which a Java-layer hook does not reach, so for spoken directions AARE still needs root or
+Shizuku (Android 12 and newer).
 
 ## Status and risks
 

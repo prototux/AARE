@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Audio voiture</string>
     <string name="audio_toggle_enable_title">Audio du téléphone dans la voiture</string>
     <string name="audio_toggle_enable_subtitle">Musique, podcasts, assistant et, selon la méthode, voix de navigation</string>
-    <string name="audio_method_policy">Routage audio système (comme Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, musique et navigation séparées (comme Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku ou root</string>
     <string name="audio_method_root_policy">Root, musique et navigation séparées</string>

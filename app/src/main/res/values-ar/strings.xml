@@ -345,7 +345,6 @@
     <string name="audio_settings_title">صوت السيارة</string>
     <string name="audio_toggle_enable_title">صوت الهاتف في السيارة</string>
     <string name="audio_toggle_enable_subtitle">الموسيقى، البودكاست، المساعد الصوتي، وصوت التنقّل حسب الطريقة المستخدمة</string>
-    <string name="audio_method_policy">توجيه صوت النظام (مثل Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku، مع فصل الموسيقى عن التنقّل (مثل Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku أو root</string>
     <string name="audio_method_root_policy">root، مع فصل الموسيقى عن التنقّل</string>

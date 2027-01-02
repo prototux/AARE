@@ -1,6 +1,5 @@
 # Publishes a GitHub release when a version tag (v1.2.3) is pushed:
 #   - the Android app (aare-<version>.apk), and the same for Android 6 (aare-<version>-legacy.apk),
-#   - the Magisk module that installs it as a privileged app (aare-<version>-magisk.zip),
 #   - the desktop head unit (aare-headunit-<version>.zip),
 #   - SHA256SUMS.
 #
@@ -77,11 +76,8 @@ jobs:
           cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "out/aare-$VERSION-debug.apk"
           cp app/build/outputs/apk/legacy/debug/app-legacy-debug.apk "out/aare-$VERSION-debug-legacy.apk"
 
-      - name: Magisk module and desktop head unit
+      - name: Desktop head unit
         run: |
-          APK=$(ls out/aare-*.apk | grep -v -e -legacy.apk)
-          AARE_VERSION="$VERSION" tools/magisk/build-module.sh "$APK"
-          cp build/aare-magisk.zip "out/aare-$VERSION-magisk.zip"
           ./gradlew --no-daemon :headunit:installDist
           (cd headunit/build/install && zip -qr "$GITHUB_WORKSPACE/out/aare-headunit-$VERSION.zip" aare-headunit)
 
@@ -100,7 +96,6 @@ jobs:
           |---|---|
           | \`$APK\` | the Android app ($SIGNED), for Android 7 and newer: \`adb install -r $APK\` or open it on the phone |
           | \`$LEGACY\` | the same for Android 6, maintained in best effort: for as long as the libraries AARE is built with still run there |
-          | \`aare-$VERSION-magisk.zip\` | rooted phones: installs AARE as a privileged app, for car audio like Android Auto |
           | \`aare-headunit-$VERSION.zip\` | the desktop head unit, to try AARE without a car (needs Java 17+, ffmpeg and adb) |
           | \`SHA256SUMS\` | checksums |
 

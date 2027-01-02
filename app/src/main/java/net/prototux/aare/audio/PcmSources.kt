@@ -22,7 +22,6 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
-import net.prototux.aare.permissions.Capability
 import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.HelperLease
 import net.prototux.aare.privileged.Privileged
@@ -44,11 +43,9 @@ interface PcmSource {
 
 /** How AARE captures the phone's audio, best first. [label] is for the log, [title] for the screen. */
 enum class CaptureMethod(val label: String, @StringRes val title: Int) {
-    /** Android Auto's own way: an audio policy (privileged app, see tools/magisk). Music and navigation voice apart. */
-    AUDIO_POLICY("System audio routing (like Android Auto)", R.string.audio_method_policy),
-    /** The same audio policy, registered by a Shizuku (adb rights) process: the shell holds MODIFY_AUDIO_ROUTING. */
+    /** An audio policy, registered by a Shizuku (adb rights) process: the shell holds MODIFY_AUDIO_ROUTING. Music and navigation voice apart. */
     SHIZUKU_POLICY("Shizuku, music and navigation apart (like Android Auto)", R.string.audio_method_shizuku_policy),
-    /** The same audio policy again, registered by a root helper (su) dropped to the shell uid: no Shizuku app, no Magisk module. */
+    /** The same audio policy again, registered by a root helper (su) dropped to the shell uid: no Shizuku app. */
     ROOT_POLICY("Root, music and navigation apart", R.string.audio_method_root_policy),
     /** The phone's whole output through Shizuku (adb rights) or root (su): navigation voice included, mixed with music. */
     SHIZUKU("Shizuku or root", R.string.audio_method_shizuku),
@@ -68,7 +65,6 @@ object CaptureMethods {
     fun setup(context: Context, playbackConsent: Boolean, privileged: PrivilegedState = Privileged.now(context)): CaptureStatus.Setup =
         CaptureStatus.Setup(
             sdk = Build.VERSION.SDK_INT,
-            privileged = Capability.PRIVILEGED_AUDIO.granted(context),
             rootFound = privileged.rootFound,
             rootAllowed = privileged.rootUsable,
             shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
@@ -83,7 +79,6 @@ object CaptureMethods {
     fun env(context: Context, playbackConsent: Boolean): CaptureOrder.Env {
         val p = Privileged.now(context)
         return CaptureOrder.Env(
-            privileged = Capability.PRIVILEGED_AUDIO.granted(context),
             shizuku = p.audioShizuku,
             root = p.audioRoot,
             playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
@@ -166,8 +161,8 @@ class PlaybackCaptureSource(private val projection: MediaProjection, private val
 
 /**
  * Android Auto's way: an audio policy whose mix takes the matching usages away from the phone's
- * speaker and loops them back to a recorder. Registering one needs MODIFY_AUDIO_ROUTING: a
- * privileged app (tools/magisk) or the shell, which Shizuku runs [ShellAudioService] as.
+ * speaker and loops them back to a recorder. Registering one needs MODIFY_AUDIO_ROUTING,
+ * which the shell holds: Shizuku or root runs [ShellAudioService] as it.
  */
 internal object AudioPolicyCapture {
     private const val RULE_MATCH_ATTRIBUTE_USAGE = 0x1
@@ -290,36 +285,6 @@ internal object AudioPolicyCapture {
     }
 
     private const val ROLE_OUTPUT = 2
-}
-
-/** [AudioPolicyCapture] in AARE itself: needs AARE installed in /system/priv-app (tools/magisk). */
-class AudioPolicySource(
-    private val context: Context,
-    private val usages: IntArray,
-    private val rate: Int,
-    private val channels: Int,
-    private val volume: Int = AudioPolicyCapture.VOLUME_AS_IS,
-) : PcmSource {
-    private var handle: AudioPolicyCapture.Handle? = null
-    override var failure: String? = null
-        private set
-
-    override fun start(): Boolean = try {
-        handle = AudioPolicyCapture.open(context, context.getSystemService(AudioManager::class.java), usages, rate, channels, Looper.getMainLooper(), volume = volume)
-        true
-    } catch (e: Throwable) {
-        Log.w(TAG, "audio policy capture unavailable", e)
-        failure = describeFailure(e)
-        release()
-        false
-    }
-
-    override fun read(buf: ByteArray, offset: Int, length: Int): Int = handle?.record?.read(buf, offset, length) ?: -1
-
-    override fun release() {
-        handle?.close()
-        handle = null
-    }
 }
 
 /**

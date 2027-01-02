@@ -1,6 +1,5 @@
 package net.prototux.aare.audio
 
-import net.prototux.aare.audio.CaptureMethod.AUDIO_POLICY
 import net.prototux.aare.audio.CaptureMethod.PLAYBACK_CAPTURE
 import net.prototux.aare.audio.CaptureMethod.ROOT_POLICY
 import net.prototux.aare.audio.CaptureMethod.SHIZUKU
@@ -13,8 +12,8 @@ import org.junit.Test
 
 /** When a drive's capture is planned again, and which failed methods get another try. */
 class CaptureReplanTest {
-    private fun env(privileged: Boolean = false, shizuku: Boolean = false, root: Boolean = false, playback: Boolean = false) =
-        CaptureOrder.Env(privileged, shizuku, root, playback)
+    private fun env(shizuku: Boolean = false, root: Boolean = false, playback: Boolean = false) =
+        CaptureOrder.Env(shizuku, root, playback)
 
     private val nothing = env()
     private val shizuku = env(shizuku = true)
@@ -30,7 +29,6 @@ class CaptureReplanTest {
         assertTrue(d.plan)
         assertEquals("Shizuku is available now", d.what)
         assertEquals("root is available now", decide(nothing, env(root = true)).what)
-        assertEquals("system audio routing is available now", decide(nothing, env(privileged = true)).what)
         assertEquals("the screen-capture consent is there now", decide(nothing, env(playback = true)).what)
     }
 
@@ -42,7 +40,7 @@ class CaptureReplanTest {
 
     @Test fun aRunningStreamIsNeverPlannedAgainWhateverChanged() {
         assertEquals(silent, decide(nothing, shizuku, nothingPlaying = false))
-        assertEquals(silent, decide(env(playback = true), env(privileged = true, shizuku = true, root = true, playback = true), nothingPlaying = false))
+        assertEquals(silent, decide(env(playback = true), env(shizuku = true, root = true, playback = true), nothingPlaying = false))
         assertEquals(silent, decide(shizuku, shizuku, nothingPlaying = false, forcedBefore = null, forcedNow = SHIZUKU_POLICY))
         // Its failed methods stay as they are too: clearing them would change what a later step down takes.
         assertEquals(silent, decide(env(playback = true), env(shizuku = true, playback = true), nothingPlaying = false, failed = setOf(SHIZUKU_POLICY)))
@@ -104,7 +102,7 @@ class CaptureReplanTest {
 
     @Test fun eachMethodIsClearedByItsOwnMeansOnly() {
         val gains = mapOf(
-            AUDIO_POLICY to env(privileged = true), ROOT_POLICY to env(root = true),
+            ROOT_POLICY to env(root = true),
             SHIZUKU_POLICY to shizuku, PLAYBACK_CAPTURE to env(playback = true),
         )
         val failed = gains.keys
@@ -113,12 +111,12 @@ class CaptureReplanTest {
 
     @Test fun aMethodIsOfferedExactlyWhenOneOfItsMeansIsThere() {
         val flags = listOf(false, true)
-        for (p in flags) for (s in flags) for (r in flags) for (c in flags) for (m in CaptureMethod.entries) {
-            val e = env(p, s, r, c)
+        for (s in flags) for (r in flags) for (c in flags) for (m in CaptureMethod.entries) {
+            val e = env(s, r, c)
             assertEquals(CaptureOrder.means(e, m).any { it }, CaptureOrder.offers(e, m))
         }
         assertTrue(CaptureOrder.offers(env(root = true), SHIZUKU) && CaptureOrder.offers(shizuku, SHIZUKU))
-        assertFalse(CaptureOrder.offers(env(privileged = true, playback = true), SHIZUKU))
+        assertFalse(CaptureOrder.offers(env(playback = true), SHIZUKU))
     }
 
     @Test fun aMethodWhoseMeansWentAwayIsNotCleared() {

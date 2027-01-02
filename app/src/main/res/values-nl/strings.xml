@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Autoaudio</string>
     <string name="audio_toggle_enable_title">Telefoonaudio in de auto</string>
     <string name="audio_toggle_enable_subtitle">Muziek, podcasts, de assistent en, afhankelijk van de methode, navigatiestem</string>
-    <string name="audio_method_policy">Systeemaudiorouting (zoals Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, muziek en navigatie apart (zoals Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku of root</string>
     <string name="audio_method_root_policy">Root, muziek en navigatie apart</string>
