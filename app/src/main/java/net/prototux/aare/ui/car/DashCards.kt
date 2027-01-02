@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
@@ -78,6 +79,8 @@ import net.prototux.aare.R
 import net.prototux.aare.car.Calls
 import net.prototux.aare.car.CarData
 import net.prototux.aare.host.templates.CarFormat
+import net.prototux.aare.host.templates.isNight
+import net.prototux.aare.host.templates.looksLikeMonochromeGlyph
 import net.prototux.aare.host.templates.maneuverVector
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -165,7 +168,8 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             // The apps' arrows are thin line drawings: thickened, so they read at a glance.
             val m = Modifier.size(dp.dp).boldGlyph((dp * 0.035f).dp)
             when {
-                icon != null -> Image(icon, null, m)
+                // White, drawn for a dark screen: in the text's colour on a light card.
+                icon != null -> Image(icon, null, m, colorFilter = if (rememberWhiteGlyph(icon)) ColorFilter.tint(tint) else null)
                 step == null && phone?.arrow != null -> PhoneArrow(phone, tint, Modifier.size(dp.dp), bare = m)
                 vector != null -> Icon(vector, null, m, tint = tint)
                 else -> Icon(Icons.Rounded.Navigation, null, m, tint = tint)
@@ -237,6 +241,13 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             }
         }
     }
+}
+
+/** [icon] is a white glyph that a light theme's card would hide. */
+@Composable
+private fun rememberWhiteGlyph(icon: ImageBitmap): Boolean {
+    val light = !MaterialTheme.colorScheme.isNight
+    return light && remember(icon) { looksLikeMonochromeGlyph(IntArray(icon.width * icon.height).also(icon::readPixels)) }
 }
 
 // ---------------------------------------------------------------- clock

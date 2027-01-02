@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import net.prototux.aare.car.CarData
+import net.prototux.aare.host.templates.LocalTripShownElsewhere
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 @Composable
@@ -42,7 +44,10 @@ internal fun Dashboard(
         SideEffect { state.automaticDashLayout = plan.automatic }
         val knobFocus = rememberDashKnobFocus(state, plan.previewing)
         val switching = rememberLayoutSwitching(state, plan.previewing, plan.editor)
-        DashGrid(plan, knobFocus, switching, state, actions, navMap, hasContent, ownCards)
+        val tripCard = plan.geometry.leaves.any { it.leaf.cardId == DashCard.TRIP.id }
+        CompositionLocalProvider(LocalTripShownElsewhere provides tripCard) {
+            DashGrid(plan, knobFocus, switching, state, actions, navMap, hasContent, ownCards)
+        }
         if (plan.editor == null && key != null) {
             // The shelf docks to the screen's edge, like a tab pulled out; the name keeps the dashboard's margin.
             DashLayoutShelf(state, actions, w, h, plan.automatic)
