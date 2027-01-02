@@ -18,7 +18,7 @@ import net.prototux.aare.carplay.sound.SoundPackets
 /**
  * The made-up car as a program, to run next to the app on a phone: it takes one connection at the
  * given port for so many seconds, touches the screen and shows its camera on the way, and writes
- * down what it got: `screen.h264`, a `sound-….pcm` (16 bit, low byte first) or `.aac` for each use, and a line for
+ * down what it got: `screen.h264`, `cluster.h264`, a `sound-….pcm` (16 bit, low byte first) or `.aac` for each use, and a line for
  * each event. Its microphone hears a tone of 660 Hz for as long as the phone listens.
  */
 fun main(args: Array<String>) {
@@ -26,40 +26,44 @@ fun main(args: Array<String>) {
     val out = File(folder).apply { mkdirs() }
     val began = System.nanoTime()
     fun say(line: String) = println("%7.3f %s".format((System.nanoTime() - began) / 1e9, line))
-    val picture = FileOutputStream(File(out, "screen.h264"))
     val car = SessionCar()
+    car.enables = listOf("viewAreas", "altScreen")
     car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "manufacturer" to "Audi", "audioFormats" to listOf(
         mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15)),
         mapOf("type" to 102, "audioType" to "media", "audioOutputFormats" to (1L shl 23)),
         mapOf("type" to 100, "audioType" to "speechRecognition", "audioOutputFormats" to (1L shl 6), "audioInputFormats" to (1L shl 6)),
         mapOf("type" to 101, "audioType" to "default", "audioOutputFormats" to (1L shl 15))))
-    var box: SealedBox? = null
-    var frames = 0L
     var unread = 0
-    val start = byteArrayOf(0, 0, 0, 1)
 
-    val server = CarServer(car, port.toInt()) { head, body ->
-        when (head[4].toInt()) {
-            1 -> {
+    /** Writes one screen's pictures down. */
+    class Film(private val name: String, private val to: FileOutputStream, private val box: () -> SealedBox, private val say: (String) -> Unit, private val onUnread: () -> Unit) {
+        var frames = 0L
+        private val start = byteArrayOf(0, 0, 0, 1)
+        private val key by lazy(box)
+
+        fun take(head: ByteArray, body: ByteArray) {
+            if (head[4].toInt() == 1) {
                 // The two parameter sets, out of the record a decoder usually gets.
                 val b = ByteBuffer.wrap(body); b.position(6)
                 val first = ByteArray(b.short.toInt()).also(b::get); b.get()
                 val second = ByteArray(b.short.toInt()).also(b::get)
-                picture.write(start + first + start + second)
+                to.write(start + first + start + second)
                 val size = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
-                say("configuration, ${size.getFloat(16).toInt()}x${size.getFloat(20).toInt()}")
-            }
-            0 -> {
-                val key = box ?: SealedBox.of(derive(car.pairing.shared, "DataStream-Salt${car.streams[110]}", "DataStream-Output-Encryption-Key")).also { box = it }
-                val units = key.open(SealedBox.nonce(frames++), body, head)
-                if (units == null) unread++ else {
-                    val b = ByteBuffer.wrap(units)
-                    while (b.remaining() > 4) { val unit = ByteArray(b.int).also(b::get); picture.write(start + unit) }
-                    if (frames == 1L) say("first picture")
-                }
+                say("$name configuration, ${size.getFloat(16).toInt()}x${size.getFloat(20).toInt()}")
+            } else if (head[4].toInt() == 0) {
+                val units = key.open(SealedBox.nonce(frames++), body, head) ?: return onUnread()
+                val b = ByteBuffer.wrap(units)
+                while (b.remaining() > 4) { val unit = ByteArray(b.int).also(b::get); to.write(start + unit) }
+                if (frames == 1L) say("first picture on the $name")
             }
         }
     }
+    fun film(name: String, type: Int) = Film(name, FileOutputStream(File(out, "$name.h264")),
+        { SealedBox.of(derive(car.pairing.shared, "DataStream-Salt${car.streams[type]}", "DataStream-Output-Encryption-Key")) }, ::say) { unread++ }
+    val screen = film("screen", 110)
+    val cluster = film("cluster", 111)
+
+    val server = CarServer(car, port.toInt(), onCluster = cluster::take, onScreen = screen::take)
     // As an Audi does: it goes on with the accessory link in the session once the phone is heard there.
     val radio = FakeCar({ car.asks("iAPSendMessage", mapOf("data" to it)) })
     car.onAccessory = { bytes -> if (bytes.contentEquals(Marker.BYTES)) radio.call() else radio.fromPhone(bytes) }
@@ -96,8 +100,9 @@ fun main(args: Array<String>) {
         radio.say(Messages.ASK_ROUTE) { u16(0, 1) }
     }
     until(at + 6); say("touch in the middle"); touch(true, 640, 240); Thread.sleep(80); touch(false, 640, 240)
-    until(at + 9); say("camera"); camera(true); val before = frames
-    until(at + 12); say("camera off, ${frames - before} pictures meanwhile"); camera(false)
+    until(at + 9); say("camera"); camera(true); val before = screen.frames
+    until(at + 12); say("camera off, ${screen.frames - before} pictures meanwhile"); camera(false)
+    until(at + 13); say("shows the cluster, which got ${cluster.frames} pictures so far"); server.act { asks("showUI", mapOf("uuid" to "small", "url" to "maps:/car/instrumentcluster")) }
     until(at + 15); say("night"); server.act { asks("setNightMode", mapOf("nightMode" to true)) }
     until(at + seconds.toDouble()); tell()
 
@@ -119,8 +124,8 @@ fun main(args: Array<String>) {
             for (p in packets) open(p.bytes, keys.getValue(stream))!!.let { b -> if (type == 102) to.write(aacHead(b.size) + b) else to.write(ByteArray(b.size) { b[it xor 1] }) }
         }
     }
-    say("pictures $frames, screen messages ${server.screen.size}, sound packets ${sound.size}, syncs ${server.syncs.size}, signs of life ${server.signs.size}, unreadable $unread")
-    picture.close(); server.close()
+    say("pictures ${screen.frames}, on the cluster ${cluster.frames}, screen messages ${server.screen.size}, sound packets ${sound.size}, syncs ${server.syncs.size}, signs of life ${server.signs.size}, unreadable $unread")
+    server.close()
     System.exit(0)
 }
 

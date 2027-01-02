@@ -16,9 +16,11 @@ enum class AccessoryStart {
  * What the phone says it can do, to a receiver of this [version]. The car turns on what it can do too, and one that finds
  * nothing of its own in the list turns the phone's screen down. Another leaves when there is any list.
  */
-internal fun featuresFor(version: String?): List<String> = if (version?.startsWith(NO_FEATURES) == true) emptyList() else listOf("viewAreas", "uiContext")
+internal fun featuresFor(version: String?): List<String> = if (version?.startsWith(NO_FEATURES) == true) emptyList() else listOf("viewAreas", "uiContext", CLUSTER_SCREEN)
 
 private const val NO_FEATURES = "475."
+/** On in both, the phone may draw on the instrument cluster too. */
+internal const val CLUSTER_SCREEN = "altScreen"
 
 /**
  * What the kinds of cars need that differ from most, by what they say about themselves. Only what

@@ -1556,7 +1556,7 @@
     <string name="connect_as_aap_hint">By cable or wirelessly. Right for nearly every car.</string>
     <string name="connect_as_carplay">CarPlay</string>
     <string name="connect_as_carplay_experimental">CarPlay (experimental)</string>
-    <string name="connect_as_carplay_hint">For cars that only have CarPlay. Wireless only: picture, touch, sound and the car\'s microphone. Calls stay on Bluetooth, and a second screen doesn\'t work yet.</string>
+    <string name="connect_as_carplay_hint">For cars that only have CarPlay. Wireless only: picture, touch, sound, the car\'s microphone and its second screen. Calls stay on Bluetooth.</string>
     <string name="connect_as_wireless_off">Wireless is off in AARE. Turn it on under Connection, or the car can\'t connect.</string>
     <string name="connect_as_address">This phone\'s Bluetooth address</string>
     <string name="connect_as_address_hint">CarPlay cars recognise the phone by it, and Android hides it from apps. Find it in Android\'s settings: About phone. With Shizuku or root, AARE finds it by itself.</string>

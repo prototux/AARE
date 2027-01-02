@@ -49,7 +49,8 @@ class CarPlayConnectionTest {
 
     private val listener = object : ConnectionListener {
         override fun onPaired(car: PairedCar) { heard += "paired" }
-        override fun onCar(car: CarInfo, controls: List<InputDevice>) { heard += "car" }
+        override fun onCar(car: CarInfo, controls: List<InputDevice>, cluster: CarDisplay?) { heard += "car" }
+        override fun onClusterShown(on: Boolean) {}
         override fun onScreen(display: CarDisplay, screen: ScreenSender) { this@CarPlayConnectionTest.screen = screen; heard += "screen" }
         override fun onRunning() { heard += "running" }
         override fun onSound(sound: SoundSender) { this@CarPlayConnectionTest.sound = sound; heard += "sound" }

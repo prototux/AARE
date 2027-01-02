@@ -153,7 +153,7 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
             identity = store.identity(), known = store.car(device.address), expectedKey = start?.publicKey, habits = store.sessionHabits(device.address), encoder = ::AacEncoder,
             accessory = AccessoryMemory(about(), ::time, { store.habits(it.key) }, { car, habits -> store.remember(car.key, habits) }, news)),
             bluetoothAddress = device.address, listener, remember = { store.remember(device.address, it) }, soundThroughCar = { rules?.invoke()?.soundThroughCar != false },
-            knownAs = runCatching { device.name }.getOrNull().orEmpty(), onMicrophoneBreaks = { store.microphoneBreaks(device.address) })
+            knownAs = runCatching { device.name }.getOrNull().orEmpty(), onBreaks = { store.breaks(device.address, it) })
 
         private fun told(start: CarStart) {
             val (visit, here) = synchronized(open) { (visit ?: return) to on }

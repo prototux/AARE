@@ -60,12 +60,13 @@ class CarPlaySessionTest {
 
         override fun onPaired(car: PairedCar) { paired = car; heard += "paired" }
         override fun openEvents(eventPort: Int, keepAlivePort: Int?) { heard += "session $eventPort $keepAlivePort"; session.eventsOpen(now) }
-        override fun onCar(car: CarInfo, controls: List<InputDevice>) { heard += "car ${car.screen!!.width} ${controls.size}" }
-        override fun openScreen(display: CarDisplay, port: Int, messages: VideoMessages) { heard += "screen $port"; session.screenOpen(now) }
+        override fun onCar(car: CarInfo, controls: List<InputDevice>, cluster: CarDisplay?) { heard += "car ${car.screen!!.width} ${controls.size}${cluster?.let { " and ${it.width}" }.orEmpty()}" }
+        override fun openScreen(display: CarDisplay, port: Int, messages: VideoMessages) { heard += if (display.cluster) "cluster $port" else "screen $port"; session.screenOpen(now) }
         override fun onRunning() { heard += "running" }
         override fun onScreenOwner(phone: Boolean) { heard += if (phone) "screen: phone" else "screen: car" }
         override fun onSoundOwner(phone: Boolean, forNow: Boolean) { heard += if (phone) "sound: phone" else "sound: car" }
         override fun onKeyFrameNeeded(cluster: Boolean) { heard += if (cluster) "key frame, cluster" else "key frame" }
+        override fun onClusterShown(on: Boolean) { heard += "cluster shown $on" }
         override fun openSound(stream: SoundStream) { heard += "sound ${stream.use} ${stream.format.sound.sampleRate}${if (stream.format.compressed) " AAC" else ""} ${stream.ports.data}" }
         override fun closeSound(use: SoundUse) { heard += "silence $use" }
         override fun onNoSound(use: SoundUse, why: String) { heard += "no sound $use" }
@@ -181,6 +182,45 @@ class CarPlaySessionTest {
         assertEquals(listOf("screen 7110", "running", "sound MUSIC 48000 7100"), drive.heard.takeLast(3))
         // Without sound it begins all the same.
         assertEquals(listOf("no sound MUSIC", "running"), Drive(SessionCar().apply { info = info - "audioFormats" }, habits = SessionHabits(beginsOnce = true)).heard.takeLast(2))
+    }
+
+    // ------------------------------------------------------------------ the cluster
+
+    private fun withCluster() = SessionCar().apply { enables = listOf("altScreen", "viewAreas") }
+
+    @Test
+    fun theCluster() {
+        val drive = Drive(withCluster())
+        assertEquals(listOf("car 1280 1 and 400", "screen 7110", "running"), drive.heard.takeLast(3))
+        val asked = drive.car.asked.size
+        // The main screen first, and the cluster when that has been running for a while.
+        drive.pass(1_900); assertEquals(0, drive.car.asked.drop(asked).count { it == "SETUP /" })
+        assertEquals(listOf("cluster 7110"), drive.heardSince { drive.pass(200) })
+        assertEquals(listOf("SETUP /", "RECORD /"), drive.car.asked.drop(asked).filter { it != "POST /feedback" })
+        drive.car.bodies["SETUP /"]!!.dicts("streams").single().let { assertEquals("small", it.string("uuid")); assertEquals(111, it.int("type")) }
+        assertTrue(drive.car.streams[110] != drive.car.streams[111])
+        assertEquals(listOf("cluster shown true", "cluster shown false", "key frame, cluster"), drive.heardSince {
+            drive.says("showUI", mapOf("uuid" to "small", "url" to "maps:/car/instrumentcluster")); drive.says("stopUI", mapOf("uuid" to "small")); drive.says("showUI", mapOf("uuid" to "other"))
+            drive.says("forceKeyFrame", mapOf("uuid" to "small"))
+        })
+    }
+
+    @Test
+    fun aCarThatCantTakeIt() {
+        val refuses = Drive(withCluster())
+        refuses.car.refuses["SETUP /"] = 400
+        assertEquals(emptyList<String>(), refuses.heardSince { refuses.pass(20_000) }); assertEquals(LinkStage.RUNNING, refuses.session.stage)
+        // One that leaves, or says nothing more, just after it was asked. Later it's for another reason.
+        val leaves = Drive(withCluster()); leaves.pass(4_000); leaves.session.lost("gone"); assertTrue(leaves.end!!.overCluster)
+        val silent = Drive(withCluster()); silent.car.ignores += "SETUP /"; silent.pass(30_000); assertTrue(silent.end!!.overCluster)
+        val later = Drive(withCluster()); later.pass(20_000); later.session.lost("gone"); assertFalse(later.end!!.overCluster)
+        val closed = Drive(withCluster()); closed.pass(4_000); closed.session.close(closed.now); closed.talk(); assertFalse(closed.end!!.overCluster)
+        // It isn't asked again, and neither are those that begin only once.
+        for (habits in listOf(SessionHabits(cluster = false), SessionHabits(beginsOnce = true))) {
+            val drive = Drive(withCluster(), habits = habits)
+            drive.pass(10_000)
+            assertTrue("car 1280 1" in drive.heard); assertNull(drive.car.streams[111])
+        }
     }
 
     // ------------------------------------------------------------------ during the drive

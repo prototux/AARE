@@ -44,6 +44,13 @@ internal class ScreenSender(
     /** From a frame handed over to it being on its way. */
     @Volatile var latencyMs = 0L
         private set
+    /** Whether the car shows it. While it doesn't it gets a picture a second, a whole one each time. */
+    @Volatile var shown = true
+        set(on) {
+            if (field == on) return
+            field = on
+            if (on) { lock.withLock { needsWhole = true }; onKeyFrameNeeded() }
+        }
     val backlog: Int get() = lock.withLock { waiting.size }
 
     fun start() = thread(name = "car-screen", isDaemon = true) { run() }.let {}
@@ -56,6 +63,7 @@ internal class ScreenSender(
 
     /** A picture from the encoder, made at [madeAt] of [System.nanoTime]. [whole]: it needs none before it. Not kept: the buffer is free again. */
     fun send(data: ByteArray, offset: Int, length: Int, madeAt: Long, whole: Boolean) {
+        if (!shown && !whole) return
         val units = H264.frame(data, offset, length)
         if (units.isEmpty()) return
         val late = lock.withLock {
@@ -99,6 +107,7 @@ internal class ScreenSender(
                     out.write(messages.keepAlive(if (stats) about(sent - framesThen) else null))
                     framesThen = sent
                     signAt = System.nanoTime() + SIGN_EVERY
+                    if (!shown) onKeyFrameNeeded()
                 }
                 out.flush()
             }

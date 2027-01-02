@@ -72,7 +72,7 @@ internal class CarInfo(
                 id = d.raw("uuid"), width = width, height = height,
                 widthMm = d.int("widthPhysical")?.takeIf { it > 0 }, heightMm = d.int("heightPhysical")?.takeIf { it > 0 },
                 fps = d.int("maxFPS")?.takeIf { it > 0 } ?: 30,
-                cluster = d.int("type") == CLUSTER,
+                cluster = d.int("type") == CLUSTER || d.string("name").orEmpty().contains("cluster", ignoreCase = true),
             )
         }
 
