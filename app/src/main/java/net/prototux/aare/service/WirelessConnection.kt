@@ -10,13 +10,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.prototux.aare.DiagAapLog
+import net.prototux.aare.DiagLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.aap.wireless.WirelessBootstrapException
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.car.CarProtocols
-import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.VehicleOverrides
+import net.prototux.aare.car.WirelessUse
 import net.prototux.aare.transport.wireless.WirelessConnector
 import net.prototux.aare.transport.wireless.WirelessException
 import net.prototux.aare.transport.wireless.WirelessRetry
@@ -57,29 +58,34 @@ internal class WirelessConnection(
     var lastAddress: String? = null
         private set
 
+    /**
+     * The car the user tapped Connect for, until its screen has shown: some cars close their first session while they
+     * are still starting, and trying again then is still what was asked for.
+     */
+    private var askedFor: String? = null
+
     val connecting: Boolean get() = job?.isActive == true
 
-    fun connect(address: String, retryWhenNotReady: Boolean = true) {
+    /** [asked]: the user tapped Connect for this car. Everything else is AARE's own doing, which the user can switch off for a car. */
+    fun connect(address: String, retryWhenNotReady: Boolean = true, asked: Boolean = false) {
         if (current.running || connecting) return
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
         val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
-        // Blocked for this car on its "Car quirks" page: never wireless, whatever else says.
-        val known = KnownHeadUnits(context)
-        if (known.quirks(address).wireless == QuirkChoice.OFF) {
-            log("wireless: ${known.carName(address) ?: address} is blocked on its Car quirks page, not connecting")
+        if (!mayConnectWirelessly(context, address, asked)) return
+        if (asked) askedFor = address
+        val series = protocols(CarProtocols(context).of(address)).prepare(adapter, device) ?: return
+        if (series.missingPermissions.isNotEmpty()) {
+            log("wireless: missing permissions ${series.missingPermissions.joinToString { it.substringAfterLast('.') }}")
+            // Whoever tapped waits for an answer.
+            if (asked) state.update { it.copy(lastError = context.getString(R.string.home_fix_permissions)) }
             return
         }
-        val series = protocols(CarProtocols(context).of(address)).prepare(adapter, device) ?: return
         start(device, series, retryWhenNotReady)
     }
 
     /** One wireless connection, with its retries. */
     private fun start(device: BluetoothDevice, series: WirelessSeries, retryWhenNotReady: Boolean) {
         val address = device.address
-        if (series.missingPermissions.isNotEmpty()) {
-            log("wireless: missing permissions ${series.missingPermissions.joinToString { it.substringAfterLast('.') }}")
-            return
-        }
         lastAddress = address
         log("wireless: connecting to $address")
         state.update { it.copy(status = context.getString(R.string.notif_status_connecting_wirelessly)) }
@@ -147,7 +153,8 @@ internal class WirelessConnection(
         if (current.running) { log("wireless: already connected; unplug USB first to connect wirelessly"); scheduleIdleStop(); return }
         val connector = WirelessConnector(context, DiagAapLog)
         if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
-        val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList()).firstOrNull()
+        val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList())
+            .firstOrNull { mayConnectWirelessly(context, it.address, asked = false) }
         if (device == null) {
             log("wireless: no Android Auto car connected over Bluetooth to probe")
             scheduleIdleStop()
@@ -164,6 +171,11 @@ internal class WirelessConnection(
     fun bluetoothConnected(address: String): Boolean = runCatching {
         context.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(address)
     }.getOrNull()?.let(WirelessConnector::connectedOrUnknown) ?: true
+
+    fun stillAsked(address: String): Boolean = address.equals(askedFor, ignoreCase = true)
+
+    /** The car's screen has shown, or the user ended it: a tap on Connect is used up. */
+    fun askedIsDone() { askedFor = null }
 
     /** Waits for the connection on its way, if there is one, however it ends. */
     suspend fun join() {
@@ -184,6 +196,19 @@ internal class WirelessConnection(
     }
 
     fun close() = CarProtocol.entries.forEach { protocols(it).close() }
+}
+
+/**
+ * Whether AARE may connect to the car at [address], by the choice on its page ([WirelessUse]). If not, the log says why:
+ * also why a car nearby is left alone.
+ */
+internal fun mayConnectWirelessly(context: Context, address: String, asked: Boolean): Boolean {
+    val known = KnownHeadUnits(context)
+    val use = known.wirelessUse(address)
+    if (use.allows(asked)) return true
+    val why = if (use == WirelessUse.NEVER) "is never connected to wirelessly" else "is only connected to when asked"
+    DiagLog.add("wireless: ${known.carName(address) ?: address} $why (the choice on its page), not connecting")
+    return false
 }
 
 /**

@@ -28,7 +28,7 @@ internal class AapOverWireless(
         val known = KnownHeadUnits(context)
         // Wireless projection doesn't start with head units known not to support it, going by who
         // the head unit said it was last time (vehicles.json `wireless: false`, unless the car's
-        // "Car quirks" page allows it); never with one that already worked wirelessly.
+        // page says to try anyway); never with one that already worked wirelessly.
         known.skipWireless(address) {
             VehicleOverrides.effective(VehicleOverrides.forHeadUnit(context, it), known.quirks(address))?.wireless == false
         }?.let { denied ->

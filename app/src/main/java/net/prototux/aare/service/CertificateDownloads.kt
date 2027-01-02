@@ -58,7 +58,8 @@ internal class CertificateDownloads(
         offered = false
         CertificateUpdates.refresh(context)
         val address = wireless.lastAddress
-        if (reconnectsAfterCertificateDownload(current.info?.kind, settings.link.wireless) && address != null && !current.running) {
+        if (reconnectsAfterCertificateDownload(current.info?.kind, settings.link.wireless) && address != null && !current.running &&
+            mayConnectWirelessly(context, address, asked = false)) {
             // Wireless can reconnect itself over the still-bonded Bluetooth link.
             notifications.certificate(context.getString(R.string.notif_cert_download_ready_title),
                 context.getString(R.string.notif_cert_download_reconnecting), retry = false)

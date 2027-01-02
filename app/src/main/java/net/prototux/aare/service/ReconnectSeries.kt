@@ -40,6 +40,7 @@ internal class ReconnectSeries(
 
     /** After a session, whatever it ran over. [phoneRefused]: the head unit turned the phone's certificate down, which another try won't change. */
     fun onSessionEnded(end: LinkEnd, phoneRefused: Boolean) {
+        if (end.during == LinkStage.RUNNING) wireless.askedIsDone()
         val address = bluetooth.address ?: return
         used = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - current.startedAt,
             onCarScreen = end.during == LinkStage.RUNNING, used = used)
@@ -59,7 +60,8 @@ internal class ReconnectSeries(
                 BluetoothDevice.BOND_BONDED
         }.getOrDefault(false)
         return WirelessReconnect.shouldReconnect(linkDropped, userEnded, settings.link.wireless, bonded,
-            bluetoothDisconnected = WirelessReconnect.bluetoothWentDown(bluetooth.downAt, droppedAt))
+            bluetoothDisconnected = WirelessReconnect.bluetoothWentDown(bluetooth.downAt, droppedAt)) &&
+            mayConnectWirelessly(context, address, asked = wireless.stillAsked(address))
     }
 
     /**
@@ -91,7 +93,7 @@ internal class ReconnectSeries(
                     finish("the car's Bluetooth is not connected"); return@launch
                 }
                 if (!current.running) {
-                    wireless.connect(address, retryWhenNotReady = false)
+                    wireless.connect(address, retryWhenNotReady = false, asked = wireless.stillAsked(address))
                     wireless.join()
                 }
                 if (current.running) return@launch
@@ -132,6 +134,7 @@ internal class ReconnectSeries(
     /** The user ended the connection: nothing reconnects until the next session. */
     fun endedByUser() {
         userEnded = true
+        wireless.askedIsDone()
         finish(null)
     }
 

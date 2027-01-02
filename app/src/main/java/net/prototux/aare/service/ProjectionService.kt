@@ -133,7 +133,7 @@ class ProjectionService : Service() {
         goForeground()
         when (intent?.action) {
             ACTION_USB -> IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)?.let { usb.open(it) }
-            ACTION_WIRELESS -> intent.getStringExtra(EXTRA_DEVICE)?.let { wireless.connect(it) }
+            ACTION_WIRELESS -> intent.getStringExtra(EXTRA_DEVICE)?.let { wireless.connect(it, asked = intent.getBooleanExtra(EXTRA_ASKED, false)) }
             ACTION_PROBE_WIRELESS -> wireless.probeConnected()
             ACTION_AUDIO_CONSENT -> IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
                 ?.let { consent.accept(intent.getIntExtra(EXTRA_RESULT_CODE, 0), it) }
@@ -281,6 +281,7 @@ class ProjectionService : Service() {
         const val ACTION_WIRELESS = "net.prototux.aare.WIRELESS"
         const val ACTION_PROBE_WIRELESS = "net.prototux.aare.PROBE_WIRELESS"
         const val EXTRA_DEVICE = "device"
+        const val EXTRA_ASKED = "asked"
         const val ACTION_AUDIO_CONSENT = "net.prototux.aare.AUDIO_CONSENT"
         const val EXTRA_RESULT_CODE = "code"
         const val EXTRA_RESULT_DATA = "data"
@@ -333,11 +334,13 @@ class ProjectionService : Service() {
         }
 
         /**
-         * A wireless head unit appeared. Starting a foreground service from the background can be
-         * refused; then a notification lets the driver start it with one tap.
+         * A wireless head unit appeared, or the user [asked] for it. Starting a foreground service from
+         * the background can be refused; then a notification lets the driver start it with one tap.
          */
-        fun startWireless(context: Context, address: String) {
-            val intent = Intent(context, ProjectionService::class.java).setAction(ACTION_WIRELESS).putExtra(EXTRA_DEVICE, address)
+        fun startWireless(context: Context, address: String, asked: Boolean = false) {
+            // Before anything starts or shows: a car that waits for the user gets no notification either.
+            if (!mayConnectWirelessly(context, address, asked)) return
+            val intent = Intent(context, ProjectionService::class.java).setAction(ACTION_WIRELESS).putExtra(EXTRA_DEVICE, address).putExtra(EXTRA_ASKED, asked)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {

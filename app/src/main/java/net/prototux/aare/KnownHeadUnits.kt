@@ -9,6 +9,7 @@ import net.prototux.aare.link.HeadUnitIdentity
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.VehicleMatch
+import net.prototux.aare.car.WirelessUse
 import net.prototux.aare.car.calibration.TouchCalibration
 import org.json.JSONObject
 
@@ -16,7 +17,8 @@ import org.json.JSONObject
  * Who each head unit said it was in its last session, by Bluetooth address, on this phone only.
  * Some quirks are needed before a session tells us who the car is: projection doesn't start
  * wireless projection with head units known not to support it, looked up the same way (vehicles.json
- * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration, sound output and whether its knob tilts. Forgetting a car or its
+ * `wireless: false`). Also what the user chose for it on its car's page (quirks, when to connect,
+ * touch calibration, sound output) and whether its knob tilts. Forgetting a car or its
  * certificate forgets it here too, and only the [MAX] most recently seen head units are kept.
  */
 class KnownHeadUnits(context: Context) {
@@ -56,6 +58,20 @@ class KnownHeadUnits(context: Context) {
             quirks.askProjectionSeconds?.let { putString(ask, it.toString()) } ?: remove(ask)
         }
     }
+
+    /** When AARE connects to [address] wirelessly: by itself unless the user chose otherwise, also before its first connection. */
+    fun wirelessUse(address: String): WirelessUse = WirelessUse.of(quirks(address).wireless, prefs.getBoolean(key(address) + WHEN_ASKED, false))
+
+    fun setWirelessUse(address: String, use: WirelessUse) {
+        if (address.isBlank()) return
+        setQuirks(address, quirks(address).copy(wireless = use.quirk))
+        prefs.edit { if (use.waits) putBoolean(key(address) + WHEN_ASKED, true) else remove(key(address) + WHEN_ASKED); seen(address) }
+        trim()
+    }
+
+    /** The head units AARE only connects to when the user asks ([WirelessUse.WHEN_ASKED]). */
+    fun whenAsked(): List<String> = prefs.all.filter { (k, v) -> k.endsWith(WHEN_ASKED) && v == true }.keys
+        .map { it.removeSuffix(WHEN_ASKED) }.filter { wirelessUse(it) == WirelessUse.WHEN_ASKED }
 
     /** What AARE speaks with [address], or null for the choice made for every car (Settings.link.protocol). */
     fun protocol(address: String): CarProtocol? = CarProtocol.byId(prefs.getString(key(address) + PROTOCOL, null))
@@ -156,6 +172,7 @@ class KnownHeadUnits(context: Context) {
         private const val TILTS = "#tilts"
         private const val SOUND_OUTPUT = "#sound_output"
         private const val PROTOCOL = "#protocol"
+        private const val WHEN_ASKED = "#when_asked"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */
         const val MAX = 32
 
