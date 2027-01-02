@@ -359,7 +359,9 @@ class CarPlaySessionTest {
         val drive = Drive(SessionCar().apply { ignores += "TEARDOWN /" })
         // Just before the next sign of life is due.
         drive.pass(990)
-        drive.session.close(drive.now); drive.pass(700)
+        drive.session.close(drive.now); drive.talk()
+        assertEquals("TEARDOWN /", drive.car.asked.last())
+        drive.pass(700)
         assertNull("the car has time to answer", drive.end)
         assertEquals("TEARDOWN /", drive.car.asked.last())
         drive.pass(200)
