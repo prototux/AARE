@@ -12,7 +12,8 @@ import net.prototux.aare.carplay.sound.SoundPackets
 /**
  * The made-up car as a program, to run next to the app on a phone: it takes one connection at the
  * given port for so many seconds, touches the screen and shows its camera on the way, and writes
- * down what it got: `screen.h264`, `sound.pcm` (16 bit, low byte first) and a line for each event.
+ * down what it got: `screen.h264`, `sound-100.pcm` and `sound-101.pcm` (48 kHz, 16 bit, low byte
+ * first) for the music and the spoken directions, and a line for each event.
  */
 fun main(args: Array<String>) {
     val (port, seconds, folder) = args
@@ -21,6 +22,9 @@ fun main(args: Array<String>) {
     fun say(line: String) = println("%7.3f %s".format((System.nanoTime() - began) / 1e9, line))
     val picture = FileOutputStream(File(out, "screen.h264"))
     val car = SessionCar()
+    car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "audioFormats" to listOf(
+        mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15)),
+        mapOf("type" to 101, "audioType" to "default", "audioOutputFormats" to (1L shl 15))))
     var box: SealedBox? = null
     var frames = 0L
     var unread = 0
@@ -52,7 +56,7 @@ fun main(args: Array<String>) {
     var told = 0
     fun tell() = synchronized(car) { while (told < car.asked.size) car.asked[told++].let { if (it != "POST /feedback") say("phone: $it") } }
     fun until(second: Double) { while ((System.nanoTime() - began) / 1e9 < second) { Thread.sleep(20); tell() } }
-    while ("RECORD /" !in synchronized(car) { car.asked.toList() }) { until((System.nanoTime() - began) / 1e9 + 0.1); if ((System.nanoTime() - began) / 1e9 > 120) { say("nobody came"); return } }
+    while ("RECORD /" !in synchronized(car) { car.asked.toList() }) { until((System.nanoTime() - began) / 1e9 + 0.1); if ((System.nanoTime() - began) / 1e9 > 40) { say("nobody came"); return } }
     val at = (System.nanoTime() - began) / 1e9
     fun touch(down: Boolean, x: Int, y: Int) = server.act {
         asks("hidSendReport", beside = mapOf("uuid" to 1, "hidReport" to byteArrayOf(if (down) 1 else 0, x.toByte(), (x shr 8).toByte(), y.toByte(), (y shr 8).toByte())))
@@ -65,14 +69,14 @@ fun main(args: Array<String>) {
     until(at + seconds.toDouble()); tell()
 
     val sound = server.sound.toList()
-    FileOutputStream(File(out, "sound.pcm")).use { to ->
-        val key = car.streams[100]?.let { SoundPackets.key(car.pairing.shared, it) }
-        for (p in sound) key?.open(ByteArray(4) + p.bytes.copyOfRange(p.bytes.size - 8, p.bytes.size), p.bytes.copyOfRange(SoundPackets.HEAD, p.bytes.size - 8), p.bytes.copyOfRange(4, SoundPackets.HEAD))
+    for ((stream, packets) in sound.groupBy { it.bytes[1].toInt() and 0x7F }) FileOutputStream(File(out, "sound-$stream.pcm")).use { to ->
+        val key = car.streams[stream]?.let { SoundPackets.key(car.pairing.shared, it) }
+        val gaps = packets.zipWithNext { a, b -> (b.at - a.at) / 1e6 }.sorted()
+        say("sound $stream: ${packets.size} packets" + if (gaps.isEmpty()) "" else ", between two: median %.1f ms, 99 %% under %.1f ms, longest %.1f ms".format(gaps[gaps.size / 2], gaps[gaps.size * 99 / 100], gaps.last()))
+        for (p in packets) key?.open(ByteArray(4) + p.bytes.copyOfRange(p.bytes.size - 8, p.bytes.size), p.bytes.copyOfRange(SoundPackets.HEAD, p.bytes.size - 8), p.bytes.copyOfRange(4, SoundPackets.HEAD))
             ?.let { pcm -> to.write(ByteArray(pcm.size) { pcm[it xor 1] }) } ?: unread++
     }
-    val gaps = sound.zipWithNext { a, b -> (b.at - a.at) / 1e6 }.sorted()
     say("pictures $frames, screen messages ${server.screen.size}, sound packets ${sound.size}, syncs ${server.syncs.size}, signs of life ${server.signs.size}, unreadable $unread")
-    if (gaps.isNotEmpty()) say("between two sound packets: median %.1f ms, 99 %% under %.1f ms, longest %.1f ms".format(gaps[gaps.size / 2], gaps[gaps.size * 99 / 100], gaps.last()))
     picture.close(); server.close()
     System.exit(0)
 }

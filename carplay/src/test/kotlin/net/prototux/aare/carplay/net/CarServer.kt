@@ -16,7 +16,7 @@ import net.prototux.aare.carplay.session.SessionCar
 
 /** The made-up car on real connections, on this computer only. */
 internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** Each message of the screen: its head and the rest. */ private val onScreen: (ByteArray, ByteArray) -> Unit = { _, _ -> }) : Closeable {
-    val address: InetAddress = InetAddress.getLoopbackAddress()
+    val address: InetAddress = InetAddress.getByName("127.0.0.1")
     private val controls = ServerSocket(port, 5, address)
     private val events = ServerSocket(0, 5, address)
     private val screens = ServerSocket(0, 5, address)

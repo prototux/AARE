@@ -2821,3 +2821,23 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   for the next invitation instead of trying again and again.
 - An invitation during a session means the car wants a new one.
 - Invitations and announcements that carry another receiver's number are left alone.
+- **The announcements are AARE's own** (`meeting/dns/`), not Android's: Android's follow the whole app's network, and moving the app
+  to the car's Wi-Fi would cut its map and weather off from the internet. They need `CHANGE_WIFI_MULTICAST_STATE`, or some phones
+  drop the questions of the car.
+- `link/CarPlayVisit.kt` keeps one drive alive over several connections, until the car has introduced itself: a first refusal isn't
+  the end of the drive.
+
+### In the app
+
+- **The protocol is a choice, never a guess** (`car/CarProtocol.kt`): one for every car, one per car that replaces it. A car that
+  offers both keeps what it has today. Without a choice, the same cars are recognised and connected to in the same way as before.
+- The choice decides which Bluetooth devices count as cars. Some CarPlay cars only call and offer nothing to be called by, so the
+  choice made for a car is enough to make it one.
+- `service/ProjectionService.kt` starts a session with any `CarConnector`. Certificates and the order of the wireless setup belong to
+  the one protocol that has them. Both share the wireless retries.
+- The phone's Bluetooth services for CarPlay are opened with the first connection, not with the app: without that choice nobody
+  sees them.
+- **CarPlay cars know a phone by its Bluetooth address, which Android hides from apps.** AARE reads it through Shizuku or root, else
+  it has to be typed in. What was read is kept apart from the setting of that name: that one is also sent to other cars, and those
+  work without it.
+- The phone's secret and its paired cars are in a preferences file of their own, which a settings backup doesn't know.
