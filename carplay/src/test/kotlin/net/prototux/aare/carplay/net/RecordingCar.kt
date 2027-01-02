@@ -7,6 +7,9 @@ import java.nio.ByteOrder
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.sin
+import net.prototux.aare.carplay.accessory.FakeCar
+import net.prototux.aare.carplay.accessory.Marker
+import net.prototux.aare.carplay.accessory.Messages
 import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.crypto.derive
 import net.prototux.aare.carplay.session.SessionCar
@@ -25,7 +28,7 @@ fun main(args: Array<String>) {
     fun say(line: String) = println("%7.3f %s".format((System.nanoTime() - began) / 1e9, line))
     val picture = FileOutputStream(File(out, "screen.h264"))
     val car = SessionCar()
-    car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "audioFormats" to listOf(
+    car.info = SessionCar.INFO + mapOf("name" to "Made-up car", "manufacturer" to "Audi", "audioFormats" to listOf(
         mapOf("type" to 100, "audioType" to "media", "audioOutputFormats" to (1L shl 15)),
         mapOf("type" to 100, "audioType" to "speechRecognition", "audioOutputFormats" to (1L shl 6), "audioInputFormats" to (1L shl 6)),
         mapOf("type" to 101, "audioType" to "default", "audioOutputFormats" to (1L shl 15))))
@@ -56,6 +59,16 @@ fun main(args: Array<String>) {
             }
         }
     }
+    // As an Audi does: it goes on with the accessory link in the session once the phone is heard there.
+    val radio = FakeCar({ car.asks("iAPSendMessage", mapOf("data" to it)) })
+    car.onAccessory = { bytes -> if (bytes.contentEquals(Marker.BYTES)) radio.call() else radio.fromPhone(bytes) }
+    var heard = 0
+    fun hear() = synchronized(car) {
+        while (heard < radio.heard.size) radio.heard[heard++].let { m ->
+            val song = m.takeIf { it.id == Messages.SONG }?.run { ", \"${group(0)?.string(1)}\" by ${group(0)?.string(12)}, ${group(1)?.u8(0)?.let { if (it == 1) "plays" else "paused" }} in ${group(1)?.string(7)}" }
+            say("accessory: $m${song.orEmpty()}")
+        }
+    }
     say("waiting at port ${server.port}")
     thread(isDaemon = true) {
         var at = 0
@@ -68,14 +81,19 @@ fun main(args: Array<String>) {
         }
     }
     var told = 0
-    fun tell() = synchronized(car) { while (told < car.asked.size) car.asked[told++].let { if (it != "POST /feedback") say("phone: $it") } }
-    fun until(second: Double) { while ((System.nanoTime() - began) / 1e9 < second) { Thread.sleep(20); tell() } }
+    fun tell() = synchronized(car) { while (told < car.asked.size) car.asked[told++].let { if (it != "POST /feedback" && it != "iAPSendMessage") say("phone: $it") } }
+    fun until(second: Double) { while ((System.nanoTime() - began) / 1e9 < second) { Thread.sleep(20); tell(); hear() } }
     while ("RECORD /" !in synchronized(car) { car.asked.toList() }) { until((System.nanoTime() - began) / 1e9 + 0.1); if ((System.nanoTime() - began) / 1e9 > 40) { say("nobody came"); return } }
     val at = (System.nanoTime() - began) / 1e9
     fun touch(down: Boolean, x: Int, y: Int) = server.act {
         asks("hidSendReport", beside = mapOf("uuid" to 1, "hidReport" to byteArrayOf(if (down) 1 else 0, x.toByte(), (x shr 8).toByte(), y.toByte(), (y shr 8).toByte())))
     }
     fun camera(on: Boolean) = server.act { asks("changeModes", mapOf("resources" to listOf(mapOf("resourceID" to 1, "transferType" to if (on) 3 else 4)))) }
+    until(at + 3); say("asks for the song and the route")
+    server.act {
+        radio.say(Messages.ASK_SONG) { group(0) { listOf(0, 1, 4, 6, 12).forEach(::flag) }; group(1) { listOf(0, 1, 7).forEach(::flag) } }
+        radio.say(Messages.ASK_ROUTE) { u16(0, 1) }
+    }
     until(at + 6); say("touch in the middle"); touch(true, 640, 240); Thread.sleep(80); touch(false, 640, 240)
     until(at + 9); say("camera"); camera(true); val before = frames
     until(at + 12); say("camera off, ${frames - before} pictures meanwhile"); camera(false)
