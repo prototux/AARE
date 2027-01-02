@@ -26,7 +26,7 @@ import net.prototux.aare.privileged.HelperBinding
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.privileged.ShizukuHelper
 import net.prototux.aare.privileged.runFixed
-import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.service.ServiceNotifications
 import java.util.concurrent.Executors
 
 /**
@@ -156,7 +156,7 @@ class PhoneBluetoothPower(private val context: Context, private val settings: Se
     private fun showNotice() {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            nm.createNotificationChannel(NotificationChannel(ProjectionService.CHANNEL,
+            nm.createNotificationChannel(NotificationChannel(ServiceNotifications.CHANNEL,
                 context.getString(R.string.notif_channel_connection), NotificationManager.IMPORTANCE_LOW))
         }
         // Android's prompt needs BLUETOOTH_CONNECT from Android 12; without it, the Bluetooth settings.
@@ -166,7 +166,7 @@ class PhoneBluetoothPower(private val context: Context, private val settings: Se
         val tap = PendingIntent.getActivity(context, NOTIFICATION_ID, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val text = context.getString(R.string.notif_bluetooth_off_text)
-        val n = androidx.core.app.NotificationCompat.Builder(context, ProjectionService.CHANNEL)
+        val n = androidx.core.app.NotificationCompat.Builder(context, ServiceNotifications.CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.notif_bluetooth_off_title))
             .setContentText(text)

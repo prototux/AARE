@@ -53,6 +53,6 @@ class WirelessRetryTest {
             o.joinTimeoutMs + 3 * o.bootstrap.messageTimeoutMs + o.bootstrap.phoneStartRetryLimitMs +
             o.tcpAttempts * (o.tcpConnectTimeoutMs + 1_000L)
         val wait = maxOf(WirelessRetry.WAITS_MS.max(), WirelessReconnect.delayBefore(WirelessReconnect.ATTEMPTS)!!)
-        assertTrue("${attempt + wait} ms", attempt + wait < ProjectionService.CONNECTING_AWAKE_MS)
+        assertTrue("${attempt + wait} ms", attempt + wait < ServiceWakeLocks.CONNECTING_AWAKE_MS)
     }
 }
