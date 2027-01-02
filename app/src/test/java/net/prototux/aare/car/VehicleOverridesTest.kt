@@ -365,31 +365,13 @@ class VehicleOverridesTest {
         assertEquals(true, VehicleOverrides.effective(null, QuirkSettings(startVideoOnFocus = QuirkChoice.ON))?.startVideoOnFocus)
     }
 
-    @Test fun builtInRuleStartsMazdaConnectVideoOnFocus() {
-        val cx5 = HeadUnitIdentity("Mazda", "452482d33db62d7a4ef02603b518ea0a",
-            "Mazda 452482d33db62d7a4ef02603b518ea0a Visteon Connectivity Master Unit",
-            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
-        val o = VehicleOverrides.resolve(emptyList(), builtIn, cx5)
-        assertEquals(true, o?.startVideoOnFocus)
-        assertEquals("the microphone keeps its SETUP (#476)", null, o?.micSetup)
-        assertEquals("the media key is left as it is until a car shows it needs more", null, o?.focusOnMediaKey)
-        val mazda6 = cx5.copy(model = "MAZ_CMU-150", name = "Mazda MAZ_CMU-150 Visteon Connectivity Master Unit")
-        assertEquals(true, VehicleOverrides.resolve(emptyList(), builtIn, mazda6)?.startVideoOnFocus)
-    }
-
-    /** Only the head units the rule was made for: every other car keeps the START on the Config. */
-    @Test fun mazdaConnectRuleMatchesExactly() {
-        val cx5 = HeadUnitIdentity("Mazda", "x", "Mazda x Visteon Connectivity Master Unit",
-            headUnitMake = "Visteon", headUnitModel = "Connectivity Master Unit", protocol = 1 to 5)
-        fun startsOnFocus(id: HeadUnitIdentity) = VehicleOverrides.resolve(emptyList(), builtIn, id)?.startVideoOnFocus
-        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "Panasonic", headUnitModel = "CMU3A", name = "Mazda x Panasonic CMU3A")))
-        assertEquals(null, startsOnFocus(cx5.copy(headUnitModel = "Connectivity Master Unit 2")))
-        assertEquals(null, startsOnFocus(cx5.copy(headUnitMake = "", headUnitModel = "")))
-        assertEquals(null, startsOnFocus(cx5.copy(make = "Mazda Motor Europe")))
-        assertEquals(null, startsOnFocus(cx5.copy(make = "Ford")))
-        assertEquals(null, startsOnFocus(HeadUnitIdentity("Volkswagen", "VW_7_A0_HATCHBACK", "Volkswagen VW_7_A0_HATCHBACK Visteon MIB Regio",
-            headUnitMake = "Visteon", headUnitModel = "MIB Regio")))
-        assertEquals("one built-in rule turns it on", 1, builtIn.count { it.override.startVideoOnFocus == true })
+    /** Every car starts that way: a rule is only for one that can't. */
+    @Test fun theVideoStartsOnFocusUnlessACarSaysOtherwise() {
+        fun startsOnFocus(vehicle: VehicleOverride?) = SessionRules(vehicle, soundThroughCar = true).toAapRules().startVideoOnFocus
+        assertEquals(true, startsOnFocus(null))
+        assertEquals(true, startsOnFocus(VehicleOverrides.effective(null, QuirkSettings())))
+        assertEquals(false, startsOnFocus(VehicleOverrides.effective(null, QuirkSettings(startVideoOnFocus = QuirkChoice.OFF))))
+        assertEquals(0, builtIn.count { it.override.startVideoOnFocus != null })
     }
 
     @Test fun focusOnMediaKeyFromARule() {

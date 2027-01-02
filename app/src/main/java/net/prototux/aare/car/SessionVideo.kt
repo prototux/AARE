@@ -125,10 +125,10 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
             }
         }
 
-        override fun onFocusMessage(focus: ScreenFocus, asked: Boolean) {
-            DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} $focus")
+        override fun onFocusMessage(focus: ScreenFocus, asked: Boolean, byItself: Boolean) {
+            DiagLog.add("video focus: car ${if (asked) "asks for" else if (byItself) "goes by itself to" else "answers"} $focus")
             // The car shows the projection after all: the "hasn't shown AARE" status goes. Only the car's
-            // own message counts, not the start a quirk makes without an answer (startVideoOnFocus).
+            // own message counts, not the start made without an answer.
             if (focus == ScreenFocus.PROJECTED) main.post {
                 if (closed || !notShownNotice) return@post
                 notShownNotice = false
@@ -446,8 +446,8 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
     // The head unit normally answers the focus request sent with START. Some setups (Mazda with an
     // AAWireless dongle) sometimes never do, and the car screen stays black until the driver
     // switches to the car's own screen and back: ask again a few times while it has said nothing.
-    // With vehicles.json startVideoOnFocus, the stream then starts anyway, as the car may be waiting
-    // for video before it answers (from filipeniquini's VW Play fix, #162).
+    // After the last one the stream starts anyway, as the car may be waiting for video before it
+    // answers (from filipeniquini's VW Play fix, #162).
     /** The phone's status says the car hasn't shown AARE (the focus asks went unanswered); main thread. */
     private var notShownNotice = false
 

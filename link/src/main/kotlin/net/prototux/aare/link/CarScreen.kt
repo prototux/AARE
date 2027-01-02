@@ -112,6 +112,6 @@ interface CarScreenListener {
     fun onKeyFrameNeeded()
     /** The car changed what it does with the edges: lay the picture out with [area], then call [applied]. */
     fun onArea(area: ScreenArea, applied: () -> Unit) = applied()
-    /** What the car said it shows, before it's acted on; [asked] when it was a request and not an answer. For the log. */
-    fun onFocusMessage(focus: ScreenFocus, asked: Boolean) {}
+    /** What the car said it shows, before it's acted on; [asked] when it was a request and not an answer, [byItself] when nobody asked. For the log. */
+    fun onFocusMessage(focus: ScreenFocus, asked: Boolean, byItself: Boolean = false) {}
 }

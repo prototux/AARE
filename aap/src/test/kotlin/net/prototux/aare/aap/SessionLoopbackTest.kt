@@ -57,7 +57,7 @@ open class SessionLoopbackTest {
     protected open val sensorChannelFirst = false
 
     /** Whether the video starts only once the head unit gives it focus (the vehicles.json quirk). */
-    protected open val startVideoOnFocus = false
+    protected open val startVideoOnFocus = true
     private val modernNav get() = headUnitMinor >= 6
 
     private lateinit var hu: HeadUnitSimulator
@@ -179,7 +179,7 @@ open class SessionLoopbackTest {
         assertTrue("session should reach RUNNING", running.await(10, TimeUnit.SECONDS))
         assertTrue(focusGained.await(5, TimeUnit.SECONDS))
         val order = listOf(hu.videoEvents.poll(3, TimeUnit.SECONDS), hu.videoEvents.poll(3, TimeUnit.SECONDS))
-        // START on the Config, then the focus request; or (a Mazda Connect unit) START only once the car gave focus.
+        // START only once the car gave focus; or, turned off, START on the Config, then the focus request.
         assertEquals(if (startVideoOnFocus) listOf("focus", "start") else listOf("start", "focus"), order)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
         while (hu.codecConfigs.get() == 0 && System.nanoTime() < deadline) Thread.sleep(10)
@@ -660,11 +660,8 @@ class SensorFirstSessionLoopbackTest : SessionLoopbackTest() {
     override val sensorChannelFirst = true
 }
 
-/**
- * The same sessions with the video started only once the head unit gives it focus (the
- * vehicles.json quirk), as a Mazda Connect unit (Visteon) needs to show the picture, at the protocol it speaks.
- */
-class StartOnFocusSessionLoopbackTest : SessionLoopbackTest() {
+/** The same sessions with the video started on the head unit's Config, before it gives the focus (the vehicles.json quirk). */
+class StartOnConfigSessionLoopbackTest : SessionLoopbackTest() {
     override val headUnitMinor = 5
-    override val startVideoOnFocus = true
+    override val startVideoOnFocus = false
 }
