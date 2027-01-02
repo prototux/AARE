@@ -26,7 +26,7 @@ class AapScreenEvents(private val session: AapSession, private val listener: Car
     override fun onVideoFocus(projected: Boolean) = listener.onVideoFocus(projected)
     override fun onKeyFrameNeeded() = listener.onKeyFrameNeeded()
     override fun onUiConfig(config: UiConfig, applied: () -> Unit) = listener.onArea(config.toScreenArea(session.screenRules()), applied)
-    override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) = listener.onFocusMessage(mode.toScreenFocus(), asked)
+    override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean, byItself: Boolean) = listener.onFocusMessage(mode.toScreenFocus(), asked, byItself)
 }
 
 fun List<VideoConfiguration>.toVideoOffers(session: AapSession): List<VideoOffer> = session.screenRules().let { rules -> map { it.toVideoOffer(rules) } }

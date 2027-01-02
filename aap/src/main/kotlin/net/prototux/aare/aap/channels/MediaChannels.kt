@@ -380,7 +380,7 @@ class VideoChannel(
     private val uiReplyWaitMs: Long = UI_REPLY_WAIT_MS,
     /**
      * START the stream only once the head unit gives the projection focus, not as soon as it sends
-     * its Config (vehicles.json `startVideoOnFocus`). Off by default.
+     * its Config (`AapRules.startVideoOnFocus`, on unless vehicles.json says otherwise).
      */
     private val startOnFocus: Boolean = false,
 ) : MediaSinkChannel(service, "video", codec), CarScreen {
@@ -406,7 +406,7 @@ class VideoChannel(
         fun onUiConfig(config: UiConfig, applied: () -> Unit) = applied()
 
         /** Every focus message from the head unit, before it's acted on: [asked] when it was a request, not an answer. For the log. */
-        fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {}
+        fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean, byItself: Boolean = false) {}
     }
 
     val configs: List<VideoConfiguration> = service.mediaSinkService.videoConfigsList
@@ -470,6 +470,8 @@ class VideoChannel(
     private val startLock = Any()
     /** The configuration is chosen and [startIndex] holds it: a focus may start the stream. */
     private var indexChosen = false
+    /** When that was, for the connection log. */
+    private var configuredAtNs = 0L
     /**
      * With [startOnFocus], [assumeProjectedIfUnanswered] started the stream before the car said
      * anything: its first projected focus replaces that stream with a fresh one.
@@ -502,10 +504,12 @@ class VideoChannel(
         synchronized(startLock) {
             startIndex = index
             indexChosen = true
-            focusHeard = false
-            // A Mazda Connect unit (Visteon) that got START before focus took every frame, acked it,
-            // and kept its own screen. With [startOnFocus], [setFocus] starts the stream once the car
-            // hands over its screen, the codec config and a key frame following.
+            configuredAtNs = System.nanoTime()
+            // A screen handed over before the Config counts as the answer; its own screen doesn't, so it's asked again.
+            focusHeard = focused
+            // Several cars that got START before they gave focus took every frame, acked it, and kept
+            // their own screen. With [startOnFocus], [setFocus] starts the stream once the car hands
+            // over its screen, the codec config and a key frame following.
             if (!startOnFocus || (focused && !started)) startStream(index)
         }
         listener.onVideoStart(index, configs[index])
@@ -521,7 +525,7 @@ class VideoChannel(
         when (msg.id) {
             MediaMsg.VIDEO_FOCUS_NOTIFICATION -> {
                 val n = VideoFocusNotification.parseFrom(msg.bodyBytes())
-                listener.onVideoFocusMessage(n.focus, asked = false)
+                listener.onVideoFocusMessage(n.focus, asked = false, byItself = n.unsolicited)
                 setFocus(n.focus)
             }
             MediaMsg.VIDEO_FOCUS_REQUEST -> {
@@ -599,10 +603,11 @@ class VideoChannel(
                 // Some head units throw their decoder away while they show their own screen (the
                 // reverse camera on LG GEN5, #109) and only build a new one on a START: if we stopped
                 // the stream for a full native focus, start a fresh session now so the picture returns.
-                // With [startOnFocus], a focus before the Config waits for it: [startFromConfig] starts then.
-                if (!started && (!startOnFocus || indexChosen)) {
+                // A focus before the Config waits for it: [startFromConfig] starts then.
+                if (!started && indexChosen) {
                     startStream(startIndex)
                     startedUnanswered = assumed
+                    session.log.i("video: started ${(System.nanoTime() - configuredAtNs) / 1_000_000} ms after the car was ready for it")
                 }
                 synchronized(lock) { needKeyFrame = true; while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) } }
                 // Resend the codec config after the (re)start, the same as at connection.

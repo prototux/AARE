@@ -56,8 +56,10 @@ internal enum class CarFix(
     ASK_PROJECTION(R.string.quirks_ask_projection_title, R.string.quirks_ask_projection_subtitle,
         { q -> when (q.askProjectionSeconds) { null -> QuirkChoice.AUTOMATIC; 0 -> QuirkChoice.OFF; else -> QuirkChoice.ON } },
         { q, c -> q.copy(askProjectionSeconds = if (c == QuirkChoice.ON) QuirkSettings.ASK_PROJECTION_CHOICES.first() else null) }),
-    START_VIDEO_ON_FOCUS(R.string.quirks_start_video_on_focus_title, R.string.quirks_start_video_on_focus_subtitle,
-        { it.startVideoOnFocus }, { q, c -> q.copy(startVideoOnFocus = c) }),
+    /** The other way round: *Start video on focus* is how every car starts, so the fix is to turn it off. */
+    VIDEO_AT_ONCE(R.string.fix_video_at_once, R.string.fix_video_at_once_hint,
+        { if (it.startVideoOnFocus == QuirkChoice.OFF) QuirkChoice.ON else QuirkChoice.AUTOMATIC },
+        { q, c -> q.copy(startVideoOnFocus = if (c == QuirkChoice.ON) QuirkChoice.OFF else c) }),
     MUSIC_DURING_DIRECTIONS(R.string.quirks_media_on_gain_transient_title, R.string.quirks_media_on_gain_transient_subtitle,
         { it.mediaOnGainTransient }, { q, c -> q.copy(mediaOnGainTransient = c) }),
     ASK_FOR_SOUND_AGAIN(R.string.quirks_ask_again_when_refused_title, R.string.quirks_ask_again_when_refused_subtitle,
