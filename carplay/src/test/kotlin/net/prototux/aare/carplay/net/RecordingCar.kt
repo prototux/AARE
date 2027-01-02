@@ -18,7 +18,7 @@ import net.prototux.aare.carplay.sound.SoundPackets
 /**
  * The made-up car as a program, to run next to the app on a phone: it takes one connection at the
  * given port for so many seconds, touches the screen and shows its camera on the way, and writes
- * down what it got: `screen.h264`, `cluster.h264`, a `sound-….pcm` (16 bit, low byte first) or `.aac` for each use, and a line for
+ * down what it got: `screen.h264`, `cluster.h264` (as a "motorcycle", the fourth word, `screen.h265`, and its description `screen.hvc1`), a `sound-….pcm` (16 bit, low byte first) or `.aac` for each use, and a line for
  * each event. Its microphone hears a tone of 660 Hz for as long as the phone listens.
  */
 fun main(args: Array<String>) {
@@ -33,6 +33,13 @@ fun main(args: Array<String>) {
         mapOf("type" to 102, "audioType" to "media", "audioOutputFormats" to (1L shl 23)),
         mapOf("type" to 100, "audioType" to "speechRecognition", "audioOutputFormats" to (1L shl 6), "audioInputFormats" to (1L shl 6)),
         mapOf("type" to 101, "audioType" to "default", "audioOutputFormats" to (1L shl 15))))
+    val motorcycle = args.getOrNull(3) == "motorcycle"
+    if (motorcycle) {
+        car.enables = emptyList()
+        car.info = car.info + mapOf("name" to "Motorcycle", "manufacturer" to "Guangzhou Chuangrui", "sourceVersion" to "475.8.2",
+            "displays" to listOf(mapOf("uuid" to "main", "widthPixels" to 800, "heightPixels" to 1280)),
+            "displayPanels" to listOf(mapOf("widthPixels" to 800, "heightPixels" to 1280, "initialVideoStreams" to listOf(mapOf("uuid" to "main", "originYPixels" to 224)))))
+    }
     var unread = 0
 
     /** Writes one screen's pictures down. */
@@ -42,7 +49,13 @@ fun main(args: Array<String>) {
         private val key by lazy(box)
 
         fun take(head: ByteArray, body: ByteArray) {
-            if (head[4].toInt() == 1) {
+            if (head[4].toInt() == 1 && motorcycle) {
+                File(out, "$name.hvc1").writeBytes(body)
+                // Past the picture's description and the decoder's, to its three sets.
+                val b = ByteBuffer.wrap(body); b.position(86 + 8 + 23)
+                repeat(3) { b.get(); b.short; to.write(start + ByteArray(b.short.toInt()).also(b::get)) }
+                say("$name described, head ${(4..7).joinToString("") { "%02x".format(head[it]) }}")
+            } else if (head[4].toInt() == 1) {
                 // The two parameter sets, out of the record a decoder usually gets.
                 val b = ByteBuffer.wrap(body); b.position(6)
                 val first = ByteArray(b.short.toInt()).also(b::get); b.get()
@@ -55,10 +68,11 @@ fun main(args: Array<String>) {
                 val b = ByteBuffer.wrap(units)
                 while (b.remaining() > 4) { val unit = ByteArray(b.int).also(b::get); to.write(start + unit) }
                 if (frames == 1L) say("first picture on the $name")
+                if (head[5].toInt() != 0) say("a picture to start with, of kind ${units[4].toInt() shr 1 and 0x3F}")
             }
         }
     }
-    fun film(name: String, type: Int) = Film(name, FileOutputStream(File(out, "$name.h264")),
+    fun film(name: String, type: Int) = Film(name, FileOutputStream(File(out, if (motorcycle) "$name.h265" else "$name.h264")),
         { SealedBox.of(derive(car.pairing.shared, "DataStream-Salt${car.streams[type]}", "DataStream-Output-Encryption-Key")) }, ::say) { unread++ }
     val screen = film("screen", 110)
     val cluster = film("cluster", 111)

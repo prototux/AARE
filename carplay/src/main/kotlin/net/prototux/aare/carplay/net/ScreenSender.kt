@@ -1,20 +1,23 @@
 package net.prototux.aare.carplay.net
 
 import java.io.IOException
+import java.io.OutputStream
 import java.net.Socket
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 import net.prototux.aare.carplay.video.H264
+import net.prototux.aare.carplay.video.H265
 import net.prototux.aare.carplay.video.VideoMessages
+import net.prototux.aare.link.Sides
 
 /**
  * Sends the picture of one screen, with a thread of its own, and a sign of life in between: the car
  * ends the session when that stays away.
  *
  * When the car or its Wi-Fi can't keep up, what waits is dropped and the picture starts afresh with a
- * whole one. [width] and [height] are the screen's.
+ * whole one. [width] and [height] are the screen's, of which the car covers [covered] itself.
  */
 internal class ScreenSender(
     private val socket: Socket,
@@ -25,6 +28,7 @@ internal class ScreenSender(
     private val stats: Boolean,
     private val onKeyFrameNeeded: () -> Unit,
     private val onLost: (String) -> Unit,
+    private val covered: Sides? = null,
 ) {
     private class Frame(val units: ByteArray, val madeAt: Long, val whole: Boolean) { val cameAt = System.nanoTime() }
 
@@ -32,9 +36,15 @@ internal class ScreenSender(
     private val changed = lock.newCondition()
     private val waiting = ArrayDeque<Frame>()
     private var configuration: ByteArray? = null
+    /** With H.265 it goes only where it's needed: that car's own phones don't repeat it either. */
+    private var configurationDue = true
     /** Nothing but a whole picture makes sense to the car now. */
     private var needsWhole = true
     private var closed = false
+
+    /** The picture is H.265 and not H.264. To be set before anything is sent. */
+    @Volatile var h265 = false
+    private val codec get() = if (h265) H265(width, height) else H264
 
     /** Frames that were dropped to catch up. */
     @Volatile var dropped = 0L
@@ -57,14 +67,17 @@ internal class ScreenSender(
 
     /** The encoder's own configuration, as it makes it ahead of the first picture. */
     fun configure(data: ByteArray, offset: Int, length: Int) {
-        val record = H264.configuration(data, offset, length) ?: return
+        val record = codec.configuration(data, offset, length) ?: return
         lock.withLock { configuration = record }
     }
+
+    /** The next whole picture is one the car asked for: it may have to start its decoder anew. */
+    fun startAnew() = lock.withLock { configurationDue = true }
 
     /** A picture from the encoder, made at [madeAt] of [System.nanoTime]. [whole]: it needs none before it. Not kept: the buffer is free again. */
     fun send(data: ByteArray, offset: Int, length: Int, madeAt: Long, whole: Boolean) {
         if (!shown && !whole) return
-        val units = H264.frame(data, offset, length)
+        val units = codec.frame(data, offset, length)
         if (units.isEmpty()) return
         val late = lock.withLock {
             if (closed) return
@@ -97,9 +110,11 @@ internal class ScreenSender(
                     waiting.removeFirstOrNull()
                 }
                 if (frame != null) {
-                    // Some cars forget it while they show something else, and it's small.
-                    if (frame.whole) lock.withLock { configuration }?.let { out.write(messages.configuration(it, width, height)) }
-                    out.write(messages.frame(frame.units, frame.madeAt))
+                    if (h265) writeH265(out, frame) else {
+                        // Some cars forget it while they show something else, and it's small.
+                        if (frame.whole) lock.withLock { configuration }?.let { out.write(messages.configuration(it, width, height)) }
+                        out.write(messages.frame(frame.units, frame.madeAt))
+                    }
                     sent++
                     latencyMs = (System.nanoTime() - frame.cameAt) / 1_000_000
                 }
@@ -114,6 +129,12 @@ internal class ScreenSender(
         } catch (e: IOException) {
             if (!lock.withLock { closed }) onLost("the picture's connection broke: ${e.message}")
         }
+    }
+
+    private fun writeH265(out: OutputStream, frame: Frame) {
+        val entry = lock.withLock { configuration?.takeIf { frame.whole && configurationDue }?.also { configurationDue = false } }
+        if (entry != null) out.write(messages.configurationH265(entry, width, height, covered, frame.madeAt))
+        out.write(messages.frameH265(frame.units, frame.madeAt, opens = entry != null))
     }
 
     private fun about(frames: Long): Map<String, Any> = mapOf(

@@ -9,6 +9,7 @@ import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.crypto.derive
 import net.prototux.aare.carplay.session.PhoneClock
 import net.prototux.aare.carplay.session.PropertyList
+import net.prototux.aare.link.Sides
 
 /**
  * The messages of a screen's own connection: a head of 128 bytes, then the picture.
@@ -28,6 +29,29 @@ internal class VideoMessages private constructor(private val cipher: Cipher) {
     /** A picture made at [nanos] of the phone's clock. */
     fun frame(units: ByteArray, nanos: Long): ByteArray {
         val head = head(FRAME, units.size + cipher.more) { putLong(8, PhoneClock.time(nanos)) }
+        return head + cipher.encrypt(units, head)
+    }
+
+    /**
+     * The same two for H.265, as an iPhone sends them. The one car known to need it showed nothing until
+     * all of it was alike, so this is kept apart from the above, which the others are happy with. The car
+     * covers [covered] of the screen itself. [nanos]: when the picture that follows was made.
+     */
+    fun configurationH265(entry: ByteArray, width: Int, height: Int, covered: Sides?, nanos: Long): ByteArray =
+        head(CONFIGURATION, entry.size) {
+            put(6, H265_CONFIGURATION); put(7, STAY_AWAKE)
+            putLong(8, PhoneClock.time(nanos))
+            putFloat(16, width.toFloat()); putFloat(20, height.toFloat())
+            val (left, top, right, bottom) = covered ?: Sides(0, 0, 0, 0)
+            for (at in listOf(32, 48)) {
+                putFloat(at, left.toFloat()); putFloat(at + 4, top.toFloat())
+                putFloat(at + 8, (width - left - right).toFloat()); putFloat(at + 12, (height - top - bottom).toFloat())
+            }
+        } + entry
+
+    /** [opens]: the first after a configuration. */
+    fun frameH265(units: ByteArray, nanos: Long, opens: Boolean): ByteArray {
+        val head = head(FRAME, units.size + cipher.more) { put(6, 0); if (opens) put(5, OPENS); putLong(8, PhoneClock.time(nanos)) }
         return head + cipher.encrypt(units, head)
     }
 
@@ -53,6 +77,10 @@ internal class VideoMessages private constructor(private val cipher: Cipher) {
         private const val KEEP_ALIVE = 2
         private const val KEEP_ALIVE_WITH_STATS = 5
         private const val ENCRYPTED: Byte = 0x04
+        /** Mind the times, encrypted, a whole description, and one that nobody has a name for. */
+        private const val H265_CONFIGURATION: Byte = 0x1E
+        private const val STAY_AWAKE: Byte = 0x01
+        private const val OPENS: Byte = 0x10
 
         /** For a car the phone is paired with. [secret] is what the pairing gave, [stream] the number the stream was set up with. */
         fun encrypted(secret: ByteArray, stream: Long): VideoMessages {

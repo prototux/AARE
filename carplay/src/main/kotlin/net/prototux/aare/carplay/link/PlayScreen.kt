@@ -4,15 +4,27 @@ import kotlin.math.abs
 import net.prototux.aare.carplay.net.ScreenSender
 import net.prototux.aare.carplay.session.CarDisplay
 import net.prototux.aare.link.CarScreen
+import net.prototux.aare.link.ScreenArea
 import net.prototux.aare.link.VideoCodecKind
 import net.prototux.aare.link.VideoOffer
 
 /** The car's main screen, as the app knows any. */
-internal class PlayScreen(display: CarDisplay, private val takeIt: () -> Unit, private val leaveIt: () -> Unit) : CarScreen {
-    /** What the car states, and the phone follows: there's nothing to choose. */
-    val offer = VideoOffer(display.width, display.height, display.fps, density = density(display), codec = VideoCodecKind.H264)
+internal class PlayScreen(
+    display: CarDisplay,
+    /** What it shows, best first. H.264 is always there, for phones that can't make the others. */
+    codecs: List<VideoCodecKind> = listOf(VideoCodecKind.H264),
+    private val takeIt: () -> Unit, private val leaveIt: () -> Unit,
+) : CarScreen {
+    /** The car states the size, and the phone follows. */
+    val offers = codecs.map { VideoOffer(display.width, display.height, display.fps, density = density(display), codec = it, area = ScreenArea(insets = display.covered)) }
+    /** The one that is used. */
+    var offer = offers.last()
+        private set
+
+    fun use(codec: VideoCodecKind) { offer = offers.firstOrNull { it.codec == codec } ?: offers.last() }
 
     @Volatile var sender: ScreenSender? = null
+        set(its) { its?.h265 = offer.codec == VideoCodecKind.H265; field = its }
     @Volatile override var focused = false
     override val opened get() = sender != null
     /** The phone has the screen until the car takes it, and hears of it then. */

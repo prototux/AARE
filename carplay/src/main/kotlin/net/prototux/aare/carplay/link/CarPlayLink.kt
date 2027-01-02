@@ -15,6 +15,7 @@ import net.prototux.aare.carplay.session.Activity
 import net.prototux.aare.carplay.session.CarDisplay
 import net.prototux.aare.carplay.session.CarInfo
 import net.prototux.aare.carplay.session.SessionEnd
+import net.prototux.aare.carplay.session.showsOnlyH265
 import net.prototux.aare.carplay.sound.SoundUse
 import net.prototux.aare.link.CarAbout
 import net.prototux.aare.link.CarControls
@@ -39,6 +40,7 @@ import net.prototux.aare.link.HeadUnitIdentity
 import net.prototux.aare.link.LinkEnd
 import net.prototux.aare.link.LinkStage
 import net.prototux.aare.link.SoundFormat
+import net.prototux.aare.link.VideoCodecKind
 
 /** What a car may turn out not to take, see [CarPlayLink]. */
 enum class CarPart { MICROPHONE, CLUSTER }
@@ -122,7 +124,8 @@ class CarPlayLink(
             stage = LinkStage.OPENING
             val display = car.screen ?: return
             val its = listener.onCar(introduction(car))
-            screen = PlayScreen(display, takeIt = { connection.tell { takeScreen(it) } }, leaveIt = { connection.tell { showCar(it) } })
+            val h265 = showsOnlyH265(car.receiver, car.manufacturer, car.model, car.name, knownAs)
+            screen = PlayScreen(display, if (h265) listOf(VideoCodecKind.H265, VideoCodecKind.H264) else listOf(VideoCodecKind.H264), takeIt = { connection.tell { takeScreen(it) } }, leaveIt = { connection.tell { showCar(it) } })
             speakers = (if (soundThroughCar()) listOf(SoundUse.MUSIC, SoundUse.PROMPT) else emptyList()).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it.sound) } }.toMap()
             microphone = car.sound.input(SoundUse.ASSISTANT)?.sound?.takeIf { settings.habits.microphone }?.let { format ->
                 PlayMicrophone(format, ask = { connection.tell { openMicrophone(it) } }, leave = { connection.tell { closeMicrophone(it) } })
@@ -133,7 +136,8 @@ class CarPlayLink(
             val input = Controls(controls, display)
             its.onOffered(CarOffer(screen = screen, cluster = this@CarPlayLink.cluster, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null, microphone = microphone,
                 route = settings.accessory?.news?.guidance, media = settings.accessory?.news?.media))
-            its.pickVideoCodec(listOf(screen.offer))
+            screen.use(its.pickVideoCodec(screen.offers))
+            if (h265 && screen.offer.codec != VideoCodecKind.H265) listener.onNote("this screen is known to show only H.265, and the phone sends ${screen.offer.codec?.label}: it may stay black")
             its.screen.chooseOffer(listOf(screen.offer), emptyList())
             if (car.night != null || car.limited != null) read(car.night, car.limited)
         }
@@ -189,7 +193,11 @@ class CarPlayLink(
             listener.onSoundFocus(CarFocus(if (phone) FocusState.GAIN else if (forNow) FocusState.LOSS_TRANSIENT else FocusState.LOSS, unsolicited = true))
         }
 
-        override fun onKeyFrameNeeded(cluster: Boolean) { (if (cluster) clusterListener else parts?.screen)?.onKeyFrameNeeded() }
+        override fun onKeyFrameNeeded(cluster: Boolean) {
+            val its = parts ?: return
+            (if (cluster) this@CarPlayLink.cluster else screen)?.sender?.startAnew()
+            (if (cluster) clusterListener else its.screen)?.onKeyFrameNeeded()
+        }
 
         override fun onInput(event: InputEvent) {
             val to = parts?.controls ?: return
