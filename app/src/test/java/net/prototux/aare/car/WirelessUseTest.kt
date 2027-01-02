@@ -27,9 +27,14 @@ class WirelessUseTest {
         assertTrue(WirelessUse.WHEN_ASKED.allows(asked = true))
     }
 
+    @Test fun `the tap counts until the end of the drive`() {
+        assertTrue(WirelessUse.WHEN_ASKED.allows(asked = false, sameDrive = true))
+    }
+
     @Test fun `never is never, by itself is always`() {
         for (asked in listOf(true, false)) {
             assertFalse(WirelessUse.NEVER.allows(asked))
+            assertFalse(WirelessUse.NEVER.allows(asked, sameDrive = true))
             assertTrue(WirelessUse.BY_ITSELF.allows(asked))
             assertTrue(WirelessUse.BY_ITSELF_ANYWAY.allows(asked))
         }
