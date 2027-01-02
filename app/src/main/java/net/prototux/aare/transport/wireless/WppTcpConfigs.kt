@@ -10,8 +10,8 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Where a head unit serves WPP over TCP and how to join its access point first (see
- * docs/decisions.md). [version]: the head unit's WPP version when it told us.
+ * Where a head unit serves WPP over TCP and how to join its access point first: kept, as the phone
+ * has to be on that network before it can ask. [version]: the head unit's WPP version when it told us.
  */
 internal class WppTcpConfig(val endpoint: WppEndpoint, val credentials: WifiCredentials, val version: WppVersion) {
     /** For the log: nothing that says whose car it is. */

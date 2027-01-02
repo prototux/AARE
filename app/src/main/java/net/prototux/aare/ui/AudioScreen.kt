@@ -78,10 +78,9 @@ import net.prototux.aare.tts.VoiceEngines
 import rikka.shizuku.Shizuku
 
 /**
- * The car audio page (the design chosen in docs/decisions.md): what you hear in the car and through
- * which method, the method selector, the methods in the order AARE tries them, why the others aren't
- * used, navigation voice, then the car microphone and the sound settings. Everything comes from
- * CaptureStatus.
+ * The car audio page: what you hear in the car and through which method, the method selector, the
+ * methods in the order AARE tries them, why the others aren't used, navigation voice, then the car
+ * microphone and the sound settings. Everything comes from CaptureStatus.
  */
 @Composable
 internal fun AudioSettings(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, openVisuals: () -> Unit) {

@@ -128,7 +128,8 @@ internal class WirelessConnection(
                             // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
                             val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
                             state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why) }
-                            // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
+                            // No idle stop here, nor on the early returns above, for now: the next try would then mostly start
+                            // from the Bluetooth receiver with the service stopped, which nobody has checked on a phone.
                             return@launch
                         }
                     }

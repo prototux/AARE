@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
  *
  * It shows [ProjectionService]'s own notification, same id and channel: Android keeps a notification
  * that another foreground service of the app still uses, so there is one AARE notification
- * whichever of the two stops first (see docs/decisions.md).
+ * whichever of the two stops first. A silent channel of its own would make it two: Android always
+ * lists a foreground service's notification.
  */
 class LocationBridgeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
