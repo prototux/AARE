@@ -130,14 +130,16 @@ internal class UsbConnection(shared: ServiceShared, private val current: Current
     /**
      * After [session], over USB or not. A USB link that dropped while still plugged in usually comes
      * back: retry a few times. Not one whose certificate was refused ([untrusted]): it would be
-     * refused again until the user trusts it.
+     * refused again until the user trusts it. A wireless link that dropped can go on over USB when the
+     * head unit is plugged in too: that is tried before the first wireless try. If it can't be opened
+     * right away, only wireless goes on ([reconnectingWirelessly]), not a wait for USB next to it.
      */
-    fun onSessionEnded(session: CarSession, untrusted: Boolean) {
+    fun onSessionEnded(session: CarSession, untrusted: Boolean, reconnectingWirelessly: Boolean) {
         // The budget counts drops in a row, not per plug-in: a head unit that drops each link at once is not retried forever.
         // Nor does a long wait for a silent head unit count as a session that worked.
         if (session.reachedServiceDiscovery && SystemClock.elapsedRealtime() - current.startedAt > RETRY_RESET_MS) retries = 0
         val acc = accessory
-        if (acc != null && !untrusted && retries++ < RETRIES) {
+        if (acc != null && !untrusted && (!reconnectingWirelessly || canOpen(acc)) && retries++ < RETRIES) {
             awaitHeadUnit(UsbReattach.id(acc))
         } else {
             accessory = null
@@ -145,6 +147,12 @@ internal class UsbConnection(shared: ServiceShared, private val current: Current
             scheduleIdleStop()
         }
     }
+
+    /** Whether the head unit of [accessory] is plugged in now and can be opened without asking. */
+    private fun canOpen(accessory: UsbAccessory): Boolean = runCatching {
+        val usb = context.getSystemService(UsbManager::class.java)
+        usb.accessoryList?.firstOrNull { UsbReattach.same(it, accessory) }?.let(usb::hasPermission) == true
+    }.getOrDefault(false)
 
     /** Waits for the head unit of a dropped USB link to come back, then reconnects (see [UsbReattach.next]). */
     private fun awaitHeadUnit(wanted: UsbReattach.Id) {

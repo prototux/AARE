@@ -165,6 +165,7 @@ class ProjectionService : Service() {
         awake.releaseSession()
         scope.cancel()
         _state.value = State()
+        notifications.clearOngoing()
         super.onDestroy()
     }
 

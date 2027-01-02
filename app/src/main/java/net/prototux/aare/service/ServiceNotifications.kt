@@ -26,6 +26,11 @@ internal class ServiceNotifications(private val context: Context, private val co
         manager.notify(ONGOING_ID, ongoing(text))
     }
 
+    /** The service is gone: nothing is ongoing, even if something was shown while it stopped. */
+    fun clearOngoing() {
+        manager.cancel(ONGOING_ID)
+    }
+
     /**
      * Asks the user to trust a head unit certificate the phone refused; they reconnect after.
      * Open-source and Google's desktop head units ship certificates whose private keys are

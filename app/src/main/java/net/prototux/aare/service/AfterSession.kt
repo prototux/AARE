@@ -33,6 +33,6 @@ internal class AfterSession(
         reconnects.onSessionEnded(end, phoneRefused)
         // Not before a reconnect series holds its own: the phone could fall asleep in between.
         awake.releaseSession()
-        usb.onSessionEnded(session, untrusted = end.untrusted != null)
+        usb.onSessionEnded(session, untrusted = end.untrusted != null, reconnectingWirelessly = reconnects.running)
     }
 }
