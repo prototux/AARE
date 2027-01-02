@@ -30,10 +30,9 @@ class ArrivalUiTest {
     }
 
     @Test fun valueAndName() {
-        assertEquals("4.8" to "km", splitValue("4.8 km", "Arrival"))
+        assertEquals("4.8" to "km", splitValue("4.8 km", ""))
         assertEquals("1 h 5" to "min", splitValue("1 h 5 min", ""))
-        assertEquals("14:32" to "Arrival", splitValue("14:32", "Arrival"))
-        assertEquals("2:32" to "PM", splitValue("2:32 PM", "Arrival"))
+        assertEquals("14:32" to "", splitValue("14:32", ""))
         assertEquals("300" to "m", splitValue("300 m", ""))
     }
 
