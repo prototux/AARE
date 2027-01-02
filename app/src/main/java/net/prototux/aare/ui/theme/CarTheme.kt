@@ -123,6 +123,11 @@ data class CarColors(
     val warn: Color? = null,
     /** The digits of clocks and gauges ([digits]); null: the text's. */
     val display: Color? = null,
+    /** A dial's face, and its ticks and numbers; null: the lowest surface, and the text's colour. */
+    val dial: Color? = null,
+    val dialInk: Color? = null,
+    /** App icons drawn as symbols; null: the accent inside a frame, else the text's colour. */
+    val icon: Color? = null,
     /** The picture on the button that switches dashboard layouts; null: in the colour of the bar's other icons. */
     val layoutIcon: LayoutIconColors? = null,
 )
