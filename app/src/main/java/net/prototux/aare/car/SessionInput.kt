@@ -134,7 +134,7 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
         if (!net.prototux.aare.ui.car.CarFocusVisibility.isTilt(code) || resolveCarKeyAction(carKeyMap, code) != null) return
         net.prototux.aare.ui.car.CarFocusVisibility.tilt = true
         if (fromBleKnob) {
-            if (!bleKnobTilts) { bleKnobTilts = true; settings.bleKnobTilts = true }
+            if (!bleKnobTilts) { bleKnobTilts = true; settings.controls.bleKnobTilts = true }
         } else if (!carTilts) {
             carTilts = true
             runCatching { KnownHeadUnits(context).markTilts(carKey, carName) }
@@ -173,7 +173,7 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
     }
 
     /**
-     * The Bluetooth knob paired in the settings (Settings.bleKnobAddress), for head units without
+     * The Bluetooth knob paired in the settings (Settings.controls.bleKnobAddress), for head units without
      * a knob of their own: its turns and keys go where the car's would.
      */
     private var bleKnob: BleKnob? = null
@@ -182,8 +182,8 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
 
     fun startBleKnob() {
         bleKnobWanted = true
-        val address = settings.bleKnobAddress ?: return
-        bleKnobTilts = settings.bleKnobTilts
+        val address = settings.controls.bleKnobAddress ?: return
+        bleKnobTilts = settings.controls.bleKnobTilts
         bleKnob = BleKnob(context, address) { e ->
             main.post {
                 if (closed) return@post
@@ -206,20 +206,20 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
     private val homeKey = LongPressKey(onPress = { runtime.ui.homePressed(runtime.actions) }, onLongPress = video::exitToCar)
 
     /**
-     * `Settings.carKeyMap`, `carKeyHoldMap` and the codes of `Settings.carKeysSeen`, kept here: [onKey] runs on
+     * `Settings.controls.carKeyMap`, `carKeyHoldMap` and the codes of `Settings.controls.carKeysSeen`, kept here: [onKey] runs on
      * every press and every release, and decoding both string sets each time is waste. Refreshed
      * when the "Car buttons" chooser changes them (main thread only).
      */
-    private var carKeyMap: Map<Int, String> = settings.carKeyMap
-    private var carKeyHoldMap: Map<Int, String> = settings.carKeyHoldMap
-    private var carKeysSeen: Set<Int> = settings.carKeysSeen.keys
+    private var carKeyMap: Map<Int, String> = settings.controls.carKeyMap
+    private var carKeyHoldMap: Map<Int, String> = settings.controls.carKeyHoldMap
+    private var carKeysSeen: Set<Int> = settings.controls.carKeysSeen.keys
     private val carKeyPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            "car_key_map" -> main.post { carKeyMap = settings.carKeyMap }
-            "car_key_hold_map" -> main.post { carKeyHoldMap = settings.carKeyHoldMap }
-            "car_keys_seen" -> main.post { carKeysSeen = settings.carKeysSeen.keys }
+            "car_key_map" -> main.post { carKeyMap = settings.controls.carKeyMap }
+            "car_key_hold_map" -> main.post { carKeyHoldMap = settings.controls.carKeyHoldMap }
+            "car_keys_seen" -> main.post { carKeysSeen = settings.controls.carKeysSeen.keys }
             "record_car_screen" -> {
-                val on = settings.recordCarScreen
+                val on = settings.video.recordCarScreen
                 video.recordCarScreen = on
                 video.captureSink?.onRecordingSettingChanged(on)
             }
@@ -246,7 +246,7 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
         // For the "Car buttons" chooser: every key the car has ever sent, by a readable name.
         if (code !in carKeysSeen) {
             carKeysSeen = carKeysSeen + code
-            settings.rememberCarKey(code, KeyEvent.keyCodeToString(code))
+            settings.controls.rememberCarKey(code, KeyEvent.keyCodeToString(code))
         }
         // Some head units send a media key while they set up, before AARE has a car screen (a
         // play as the session starts): acting on it would start the music the driver didn't ask
@@ -324,14 +324,14 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
     var carListsKnob = false
 
     /**
-     * The knob's press on the dashboard, with Settings.dashboardLayoutHold: a long one is the layout
+     * The knob's press on the dashboard, with Settings.dashboard.dashboardLayoutHold: a long one is the layout
      * switch (knob cars only, so D-pad cars keep theirs). Not while a call rings: a press answers it.
      * A key with an action of its own for holding it ([keyHolds]) never gets here held.
      */
     private val dashboardKnobPress = DashboardKnobPress(
         active = {
             val ui = runtime.ui
-            settings.dashboardLayoutHold && (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard &&
+            settings.dashboard.dashboardLayoutHold && (net.prototux.aare.ui.car.CarFocusVisibility.rotary || carListsKnob) && ui.screen == CarScreen.Dashboard &&
                 ui.canPickDashLayout() && ui.call?.ringing != true && CarKnobCapture.handler == null && !VideoFloatingPlace.holdMoves
         },
         onLongPress = { runtime.ui.layoutSwitchPressed(runtime.actions) },

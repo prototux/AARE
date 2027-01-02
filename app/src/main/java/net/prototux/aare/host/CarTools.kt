@@ -4,6 +4,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.Conversation
 import net.prototux.aare.permissions.Capability
+import net.prototux.aare.settings.LookPrefs
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.PhoneStatusInfo
@@ -199,12 +200,12 @@ object CarTools {
 
     private fun display(rt: CarRuntime, mode: String): JSONObject {
         val theme = when (mode) {
-            "dark" -> Settings.THEME_DARK
-            "light" -> Settings.THEME_LIGHT
-            "auto" -> Settings.THEME_AUTO
+            "dark" -> LookPrefs.THEME_DARK
+            "light" -> LookPrefs.THEME_LIGHT
+            "auto" -> LookPrefs.THEME_AUTO
             else -> return error("unknown mode $mode")
         }
-        Settings(rt.context).carTheme = theme
+        Settings(rt.context).look.carTheme = theme
         return ok(mode)
     }
 

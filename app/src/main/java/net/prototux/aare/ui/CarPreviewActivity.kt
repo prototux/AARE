@@ -75,7 +75,7 @@ class CarPreviewActivity : ComponentActivity() {
         runtime = CarRuntime(this, lifecycleScope, settings, MediaHub(this, lifecycleScope), primary = false)
         runtime.ui.preview = true
         runtime.microphone = { sink, stopped -> mic.open(sink, stopped) }
-        val cars = DashLayoutStore.fromJson(settings.dashboardLayouts).knownHeadUnits()
+        val cars = DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts).knownHeadUnits()
         // No car known: the phone's own size, as before. Else ask first (one car too: using the phone
         // as a screen of its own is the other choice), so nothing (a hosted map) starts at a size it
         // then has to leave.

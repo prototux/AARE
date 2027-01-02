@@ -108,8 +108,8 @@ object CaptureMethods {
         val settings = Settings(context)
         return silentConsentWanted(
             sdk = Build.VERSION.SDK_INT,
-            carAudio = settings.carAudio && (settings.soundOutput.throughCar || KnownHeadUnits(context).anyThroughCar()),
-            method = { CaptureOrder.best(env(context, playbackConsent = true), forced = settings.forcedCaptureMethod) },
+            carAudio = settings.sound.carAudio && (settings.sound.soundOutput.throughCar || KnownHeadUnits(context).anyThroughCar()),
+            method = { CaptureOrder.best(env(context, playbackConsent = true), forced = settings.sound.forcedCaptureMethod) },
             withoutAsking = { consentWithoutAsking(context) },
         )
     }
@@ -120,7 +120,7 @@ object CaptureMethods {
 
     /** The method to use now (see [CaptureOrder.best]), skipping [exclude] (methods that already failed). */
     fun best(context: Context, projection: MediaProjection?, exclude: Set<CaptureMethod> = emptySet()): CaptureMethod? =
-        CaptureOrder.best(env(context, projection != null), exclude, Settings(context).forcedCaptureMethod)
+        CaptureOrder.best(env(context, projection != null), exclude, Settings(context).sound.forcedCaptureMethod)
 }
 
 internal fun pcmFormat(rate: Int, channels: Int, out: Boolean): AudioFormat = AudioFormat.Builder()
@@ -238,7 +238,7 @@ internal object AudioPolicyCapture {
         return Handle(audioManager, p, record, fullVolume = volume == VOLUME_FULL)
     }
 
-    /** [open]'s volume: the loop back's volume as it is, at full volume while recording (Settings.carAudioFullVolume), or full volume left by a killed session put back first. */
+    /** [open]'s volume: the loop back's volume as it is, at full volume while recording (Settings.sound.carAudioFullVolume), or full volume left by a killed session put back first. */
     const val VOLUME_AS_IS = 0
     const val VOLUME_FULL = 1
     const val VOLUME_REPAIR = 2
@@ -246,7 +246,7 @@ internal object AudioPolicyCapture {
     /**
      * The phone puts its own media volume on the loop back, as on any output: at its default index
      * (8 of 25 on a Pixel) some 30 dB below full, so the car played it faintly at a normal volume.
-     * Android Auto sends at full volume and the car sets the level, so with Settings.carAudioFullVolume
+     * Android Auto sends at full volume and the car sets the level, so with Settings.sound.carAudioFullVolume
      * the loop back's output gets full volume while AARE records it, then the behavior it had
      * (Android keeps the setting, and other recorders of that output would get full volume too).
      *

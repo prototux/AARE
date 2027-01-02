@@ -475,7 +475,7 @@ private data class RenameTarget(
  * Phone-app dashboard layout editor section ("Personalize layout"), placed inside the Dashboard
  * settings section next to `DashboardCardsEditor`.
  *
- * Reads and writes [Settings.dashboardLayouts] immediately so edits appear live on a connected car.
+ * Reads and writes [Settings.dashboard.dashboardLayouts] immediately so edits appear live on a connected car.
  */
 @Composable
 internal fun DashLayoutPhoneEditor(settings: Settings) {
@@ -490,7 +490,7 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
 @Composable
 private fun PhoneEditor(settings: Settings) {
     val ctx = LocalContext.current
-    var store by remember { mutableStateOf(DashLayoutStore.fromJson(settings.dashboardLayouts)) }
+    var store by remember { mutableStateOf(DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)) }
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
     var renameTarget by remember { mutableStateOf<RenameTarget?>(null) }
     // Asked before deleting: a layout (its id), or a car's whole screen size (id null).
@@ -511,7 +511,7 @@ private fun PhoneEditor(settings: Settings) {
     DisposableEffect(settings) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, prefKey ->
             if (prefKey == "dashboard_layouts") {
-                store = DashLayoutStore.fromJson(settings.dashboardLayouts)
+                store = DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)
             }
         }
         settings.registerListener(listener)
@@ -524,7 +524,7 @@ private fun PhoneEditor(settings: Settings) {
 
     fun persist(next: DashLayoutStore) {
         store = next
-        settings.dashboardLayouts = next.toJson()
+        settings.dashboard.dashboardLayouts = next.toJson()
     }
 
     val formatName: (Int) -> String = { n -> ctx.getString(R.string.dash_layout_name, n) }
@@ -574,7 +574,7 @@ private fun PhoneEditor(settings: Settings) {
                     onNew = {
                         val entry = store.forHeadUnit(key)
                         val (cw, ch) = phoneEditorContentSize(entry)
-                        val seed = defaultDashLayout(cw, ch, DEFAULT_GUTTER_DP, settings.dashboardCards, mapBig = settings.dashboardMapBig)
+                        val seed = defaultDashLayout(cw, ch, DEFAULT_GUTTER_DP, settings.dashboard.dashboardCards, mapBig = settings.dashboard.dashboardMapBig)
                         val id = nextLayoutId(entry.layouts.map { it.id })
                         val name = nextLayoutName(entry.layouts.map { it.name }, formatName)
                         persist(store.saveLayout(key, NamedDashLayout(id, name, seed), activate = true))
@@ -596,13 +596,13 @@ private fun PhoneEditor(settings: Settings) {
     }
 
     editorTarget?.let { target ->
-        CompositionLocalProvider(LocalThemeCorner provides CarThemes.byId(settings.carThemeId).dimens.cardRadius.value) {
+        CompositionLocalProvider(LocalThemeCorner provides CarThemes.byId(settings.look.carThemeId).dimens.cardRadius.value) {
             PhoneLayoutEditorDialog(
                 store = store,
                 key = target.key,
                 initialLayoutId = target.layoutId,
-                cardOrder = settings.dashboardCards,
-                mapBig = settings.dashboardMapBig,
+                cardOrder = settings.dashboard.dashboardCards,
+                mapBig = settings.dashboard.dashboardMapBig,
                 formatName = formatName,
                 onStoreChange = { persist(it) },
                 onRequestRename = { id, name -> renameTarget = RenameTarget(target.key, id, name) },

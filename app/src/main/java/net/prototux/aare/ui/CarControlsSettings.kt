@@ -44,8 +44,8 @@ private const val CAR_BUTTON_DEFAULT = "default"
 @Composable
 internal fun BleKnobCard(settings: Settings) {
     val ctx = LocalContext.current
-    var address by remember { mutableStateOf(settings.bleKnobAddress) }
-    var name by remember { mutableStateOf(settings.bleKnobName) }
+    var address by remember { mutableStateOf(settings.controls.bleKnobAddress) }
+    var name by remember { mutableStateOf(settings.controls.bleKnobName) }
     val connected by net.prototux.aare.knob.BleKnob.connected.collectAsState()
     var bonded by remember(address) { mutableStateOf(address?.let { net.prototux.aare.knob.BleKnob.bonded(ctx, it) } ?: false) }
     var pairing by remember { mutableStateOf<net.prototux.aare.knob.BleKnobPairing?>(null) }
@@ -67,7 +67,7 @@ internal fun BleKnobCard(settings: Settings) {
         pairing = net.prototux.aare.knob.BleKnobPairing(ctx, a) { ok ->
             pairing = null
             if (ok) {
-                settings.bleKnobAddress = a; settings.bleKnobName = n; address = a; name = n; bonded = true
+                settings.controls.bleKnobAddress = a; settings.controls.bleKnobName = n; address = a; name = n; bonded = true
             } else {
                 pairFailed = true
             }
@@ -101,7 +101,7 @@ internal fun BleKnobCard(settings: Settings) {
                     TextButton(enabled = pairing == null, onClick = { pair(a, name) }) { Text(stringResource(R.string.ble_knob_pair)) }
                 }
                 TextButton(onClick = {
-                    settings.bleKnobAddress = null; settings.bleKnobName = null; address = null; name = null
+                    settings.controls.bleKnobAddress = null; settings.controls.bleKnobName = null; address = null; name = null
                 }) { Text(stringResource(R.string.ble_knob_forget)) }
             }
         }
@@ -140,9 +140,9 @@ internal fun BleKnobCard(settings: Settings) {
 /** Lets the user remap a key the car has sent (SessionInput.onKey) to one of AARE's own actions. */
 @Composable
 internal fun CarButtonsCard(settings: Settings) {
-    val seen = remember { settings.carKeysSeen }
-    var map by remember { mutableStateOf(settings.carKeyMap) }
-    var holds by remember { mutableStateOf(settings.carKeyHoldMap) }
+    val seen = remember { settings.controls.carKeysSeen }
+    var map by remember { mutableStateOf(settings.controls.carKeyMap) }
+    var holds by remember { mutableStateOf(settings.controls.carKeyHoldMap) }
     val options = listOf(CAR_BUTTON_DEFAULT to stringResource(R.string.setup_car_button_default)) +
         CarKeyAction.entries.map { it.id to stringResource(it.labelRes) }
     Section(stringResource(R.string.setup_section_car_buttons)) {
@@ -169,13 +169,13 @@ internal fun CarButtonsCard(settings: Settings) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             SelectField(stringResource(R.string.setup_car_button_press), options, map[code] ?: CAR_BUTTON_DEFAULT) { choice ->
                 map = if (choice == CAR_BUTTON_DEFAULT) map - code else map + (code to choice)
-                settings.carKeyMap = map
+                settings.controls.carKeyMap = map
             }
             if (KeyHolds.canHold(code)) {
                 Spacer(Modifier.height(4.dp))
                 SelectField(stringResource(R.string.setup_car_button_hold), options, holds[code] ?: CAR_BUTTON_DEFAULT) { choice ->
                     holds = if (choice == CAR_BUTTON_DEFAULT) holds - code else holds + (code to choice)
-                    settings.carKeyHoldMap = holds
+                    settings.controls.carKeyHoldMap = holds
                 }
             }
         }

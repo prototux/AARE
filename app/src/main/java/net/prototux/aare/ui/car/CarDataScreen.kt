@@ -46,7 +46,7 @@ internal fun CarDataScreen(modifier: Modifier) {
     val obdStatus by ObdReader.status.collectAsState()
     val obd by ObdReader.readings.collectAsState()
     val ctx = LocalContext.current
-    val obdOn = remember { Settings(ctx).obdAdapter }
+    val obdOn = remember { Settings(ctx).extras.obdAdapter }
     val rows = carDataLines(car, proj) + if (obdOn && car.connected) obdDataLines(obdStatus, obd) else emptyList()
     if (rows.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -138,7 +138,7 @@ private fun xyz(v: CarVector): String? =
     listOf(v.x, v.y, v.z).let { if (it.all { c -> c == null }) null else it.joinToString(", ") { c -> c?.let { "%.2f".format(it) } ?: "–" } }
 
 /**
- * (label, value) for the OBD2 adapter's readings (Settings.obdAdapter), shared by the car screen and
+ * (label, value) for the OBD2 adapter's readings (Settings.extras.obdAdapter), shared by the car screen and
  * the phone's Car data page: its state first, then what the car answered.
  */
 @Composable

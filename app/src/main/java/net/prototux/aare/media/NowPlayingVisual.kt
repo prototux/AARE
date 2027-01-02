@@ -24,13 +24,14 @@ import net.prototux.aare.audio.PcmTap
 import net.prototux.aare.audio.Spectrum
 import net.prototux.aare.audio.SpectrumAnalyzer
 import net.prototux.aare.audio.SpectrumBallistics
+import net.prototux.aare.settings.VisualizerPrefs
 
 /**
  * Something the now-playing screen draws from the sound going to the car. In-tree only: the
  * registry is a list, no loading. [SpectrumVisual] is the one there is.
  */
 interface NowPlayingVisual {
-    /** Stored in [Settings.nowPlayingVisual]. */
+    /** Stored in [Settings.visualizer.nowPlayingVisual]. */
     val id: String
     /**
      * Draws [frames]. [stereo]: left channel on the left half and right on the right, low
@@ -47,7 +48,7 @@ object NowPlayingVisuals {
     /** Now playing's visual: none while [driving], so the plain player and its controls stay. */
     fun onNowPlaying(id: String, driving: Boolean): NowPlayingVisual? = if (driving) null else byId(id)
     /** The one full screen and the dashboard card draw: now playing's, or the first when that's off. */
-    fun style(settings: Settings): NowPlayingVisual = byId(settings.nowPlayingVisual) ?: all.first()
+    fun style(settings: Settings): NowPlayingVisual = byId(settings.visualizer.nowPlayingVisual) ?: all.first()
 }
 
 /**
@@ -69,23 +70,23 @@ internal fun visualStyle(settings: Settings, bars: String? = null): VisualStyle 
     val custom = bars?.let { net.prototux.aare.ui.car.decodeColor(it) }?.let(::Color)
     val accent = custom ?: MaterialTheme.colorScheme.primary
     val spectral = when (bars) {
-        null -> settings.visualizerColors != Settings.VISUAL_COLORS_SYSTEM
+        null -> settings.visualizer.visualizerColors != VisualizerPrefs.VISUAL_COLORS_SYSTEM
         net.prototux.aare.ui.car.BARS_SPECTRUM -> true
         else -> false
     }
     val stops = if (spectral) SPECTRAL else null
     return VisualStyle(
         stops, accent, accent.copy(alpha = 0.6f),
-        rounded = settings.visualizerBars == Settings.VISUAL_BARS_ROUNDED,
-        peaks = settings.visualizerPeaks,
-        alpha = settings.visualizerOpacityPct / 100f,
+        rounded = settings.visualizer.visualizerBars == VisualizerPrefs.VISUAL_BARS_ROUNDED,
+        peaks = settings.visualizer.visualizerPeaks,
+        alpha = settings.visualizer.visualizerOpacityPct / 100f,
     )
 }
 
 /** How fast the bars fall, in dB a second (the floor is 60 dB down). */
-internal fun fallDbPerSec(settings: Settings): Float = when (settings.visualizerFall) {
-    Settings.VISUAL_FALL_SLOW -> 20f
-    Settings.VISUAL_FALL_FAST -> 90f
+internal fun fallDbPerSec(settings: Settings): Float = when (settings.visualizer.visualizerFall) {
+    VisualizerPrefs.VISUAL_FALL_SLOW -> 20f
+    VisualizerPrefs.VISUAL_FALL_FAST -> 90f
     else -> 45f
 }
 

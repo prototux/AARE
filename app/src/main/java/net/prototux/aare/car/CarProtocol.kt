@@ -12,7 +12,7 @@ import net.prototux.aare.transport.carplay.CarPlayServices
 import net.prototux.aare.transport.wireless.WirelessConnector
 
 /**
- * What AARE speaks with a car: one choice for every car (Settings.protocol), and one per car that
+ * What AARE speaks with a car: one choice for every car (Settings.link.protocol), and one per car that
  * replaces it (KnownHeadUnits.protocol). Another protocol is an entry here, a module that speaks it,
  * and a [CarConnector] the service starts it with.
  */
@@ -30,10 +30,10 @@ enum class CarProtocol(val id: String) {
 class CarProtocols(private val settings: Settings, private val known: KnownHeadUnits) {
     constructor(context: Context) : this(Settings(context), KnownHeadUnits(context))
 
-    fun of(address: String): CarProtocol = known.protocol(address) ?: settings.protocol
+    fun of(address: String): CarProtocol = known.protocol(address) ?: settings.link.protocol
 
     /** AARE may have to speak it at the next drive. */
-    fun mayNeed(protocol: CarProtocol): Boolean = settings.protocol == protocol || known.anySpeaks(protocol)
+    fun mayNeed(protocol: CarProtocol): Boolean = settings.link.protocol == protocol || known.anySpeaks(protocol)
 
     /** Whether [device] takes a wireless connection in the protocol chosen for it, by the services Android has cached of it. Needs BLUETOOTH_CONNECT. */
     @SuppressLint("MissingPermission")

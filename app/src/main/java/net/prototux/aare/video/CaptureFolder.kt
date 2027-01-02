@@ -19,7 +19,7 @@ import java.util.Locale
  */
 object CaptureFolder {
     /** The picked folder, or null for AARE's own. */
-    fun chosen(context: Context): Uri? = Settings(context).captureFolder?.let(Uri::parse)
+    fun chosen(context: Context): Uri? = Settings(context).video.captureFolder?.let(Uri::parse)
 
     /**
      * Keeps access to [tree] across restarts and makes it the folder; null goes back to AARE's own.
@@ -34,8 +34,8 @@ object CaptureFolder {
             return false
         }
         // Let go of the old folder, so AARE doesn't hold on to folders it no longer uses.
-        settings.captureFolder?.let { old -> if (old != tree?.toString()) runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), flags) } }
-        settings.captureFolder = tree?.toString()
+        settings.video.captureFolder?.let { old -> if (old != tree?.toString()) runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), flags) } }
+        settings.video.captureFolder = tree?.toString()
         return true
     }
 

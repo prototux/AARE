@@ -90,7 +90,7 @@ internal class CarAppList(
     }
 
     private fun apply(found: List<CarAppInfo>, messaging: List<PhoneApp>) {
-        val hidden = settings.hiddenApps
+        val hidden = settings.apps.hiddenApps
         val assistantPkg = assistantPackage()
         hosted.carApps.clear()
         val entries = ArrayList<CarAppEntry>()
@@ -119,14 +119,14 @@ internal class CarAppList(
         entries += CarAppEntry(CarRuntime.PHONE_ID, context.packageName, context.getString(R.string.setup_app_entry_phone), builtinIcon(R.drawable.ic_car_phone), CarAppKind.PHONE)
         entries += CarAppEntry(CarRuntime.SETTINGS_ID, context.packageName, context.getString(R.string.setup_app_entry_settings), builtinIcon(R.drawable.ic_car_settings), CarAppKind.SETTINGS)
         entries += CarAppEntry(CarRuntime.NOTIFICATIONS_ID, context.packageName, context.getString(R.string.setup_app_entry_notifications), builtinIcon(R.drawable.ic_car_notifications), CarAppKind.NOTIFICATIONS)
-        if (settings.phoneScreen && phoneScreenAllowed) {
+        if (settings.apps.phoneScreen && phoneScreenAllowed) {
             entries += CarAppEntry(CarRuntime.PHONE_SCREEN_ID, context.packageName, context.getString(R.string.phone_section_title), builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
         }
         // Ordinary phone apps the user allowed onto the car screen (parked only by default; needs root/Shizuku).
         // Listed even when the package is hidden (see inAppList).
-        if (settings.standaloneApps && Privileged.now(context).appLauncher) {
-            val rules = settings.standaloneDrivingRules
-            for (pkg in settings.standaloneAppPackages) {
+        if (settings.apps.standaloneApps && Privileged.now(context).appLauncher) {
+            val rules = settings.apps.standaloneDrivingRules
+            for (pkg in settings.apps.standaloneAppPackages) {
                 val info = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
                 val label = context.packageManager.getApplicationLabel(info).toString()
                 // A calendar app shows today's date on its icon, like it does on the phone's own home screen.
@@ -136,20 +136,20 @@ internal class CarAppList(
                     isNavigation = isStandaloneNavigation(rules[pkg], isNavigationApp(info)))
             }
         }
-        if (settings.browser) {
+        if (settings.apps.browser) {
             entries += CarAppEntry(CarRuntime.BROWSER_ID, context.packageName, context.getString(R.string.browser_app_label), builtinIcon(R.drawable.ic_car_browser), CarAppKind.BROWSER)
         }
         if (HomeHub.config.value.hasContent) {
             entries += CarAppEntry(CarRuntime.HOME_ID, context.packageName, context.getString(R.string.home_app_label), builtinIcon(R.drawable.ic_car_home), CarAppKind.HOME)
         }
         // The OBD2 app: only with the adapter setting on, so turning that off removes it all.
-        if (settings.obdAdapter) {
+        if (settings.extras.obdAdapter) {
             entries += CarAppEntry(CarRuntime.OBD_ID, context.packageName, context.getString(R.string.obd_app_label), builtinIcon(R.drawable.ic_car_obd), CarAppKind.OBD)
         }
-        if (settings.carDataApp) {
+        if (settings.extras.carDataApp) {
             entries += CarAppEntry(CarRuntime.CAR_DATA_ID, context.packageName, context.getString(R.string.car_data_app_label), builtinIcon(R.drawable.ic_car_data), CarAppKind.CAR_DATA)
         }
-        if (settings.videos) {
+        if (settings.videos.videos) {
             entries += CarAppEntry(CarRuntime.VIDEOS_ID, context.packageName, context.getString(R.string.videos_app_label), builtinIcon(R.drawable.ic_car_videos), CarAppKind.VIDEOS)
         }
         for (m in messaging) {
@@ -157,7 +157,7 @@ internal class CarAppList(
             entries += CarAppEntry(CarRuntime.messagingId(m.packageName), m.packageName, m.label, m.icon, CarAppKind.MESSAGING)
         }
         // The order chosen on the phone first, then alphabetical.
-        val order = settings.appOrder.withIndex().associate { (i, k) -> k to i }
+        val order = settings.apps.appOrder.withIndex().associate { (i, k) -> k to i }
         entries.sortWith(compareBy<CarAppEntry>({ order[orderKey(it)] ?: Int.MAX_VALUE }, { it.label.lowercase() }))
         // Not an app, so outside the user's order: always last, like Android Auto's "Exit".
         if (exitToCar != null) {
@@ -174,14 +174,14 @@ internal class CarAppList(
         if (ui.activeNavAppId == null) {
             // A hosted app first when the same package is also launched as a phone app.
             val nav = entries.filter { it.isNavigation && it.id !in hosted.finished }.sortedBy { it.kind != CarAppKind.NAVIGATION }
-            ui.activeNavAppId = (nav.firstOrNull { it.packageName == settings.lastNavApp } ?: nav.singleOrNull())?.id
+            ui.activeNavAppId = (nav.firstOrNull { it.packageName == settings.apps.lastNavApp } ?: nav.singleOrNull())?.id
         }
         if (ui.activeMediaAppId == null) {
             val mediaEntries = entries.filter { it.kind == CarAppKind.MEDIA }
-            val lastPicked = mediaEntries.firstOrNull { it.packageName == settings.lastMediaApp }
+            val lastPicked = mediaEntries.firstOrNull { it.packageName == settings.apps.lastMediaApp }
             // Only when the user never chose one and nothing is already playing: don't fight the
             // "what's playing" pick (set elsewhere as playback starts) or override a real choice.
-            val fallback = if (lastPicked == null && settings.lastMediaApp == null && media.playback.value == null)
+            val fallback = if (lastPicked == null && settings.apps.lastMediaApp == null && media.playback.value == null)
                 pickDefaultMediaApp(mediaEntries.map { it.packageName })?.let { pkg -> mediaEntries.firstOrNull { it.packageName == pkg } }
             else null
             ui.activeMediaAppId = (lastPicked ?: fallback)?.id
@@ -189,9 +189,9 @@ internal class CarAppList(
     }
 
     /** The chosen assistant's package, or the phone's default assistant. */
-    fun assistantPackage(): String? = settings.assistantPackage ?: Assistants.phoneDefault(context)
+    fun assistantPackage(): String? = settings.assistant.assistantPackage ?: Assistants.phoneDefault(context)
 
-    /** How [Settings.appOrder] names an entry: its package, or its id for AARE's own apps. */
+    /** How [Settings.apps.appOrder] names an entry: its package, or its id for AARE's own apps. */
     private fun orderKey(e: CarAppEntry) = e.orderKey(context.packageName)
 
     private fun builtinIcon(res: Int) = ContextCompat.getDrawable(context, res)?.toBitmap(128, 128)

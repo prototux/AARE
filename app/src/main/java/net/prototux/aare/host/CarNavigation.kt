@@ -35,7 +35,7 @@ internal class CarNavigation(
         // One navigation at a time, as in Android Auto: the other app is told to stop.
         hosted.connections.values.filter { it !== app && it.navigating }.forEach { it.stopNavigation() }
         navigatingApp = app
-        hosted.idOf(app)?.let { ui.activeNavAppId = it; settings.lastNavApp = app.info.packageName }
+        hosted.idOf(app)?.let { ui.activeNavAppId = it; settings.apps.lastNavApp = app.info.packageName }
     }
 
     fun navigationEnded(app: CarAppConnection) {
@@ -129,7 +129,7 @@ internal class CarNavigation(
         }
         val target = when {
             own != null -> hosted.connections.values.firstOrNull { it.info.service == own }
-                ?: hosted.carApps.entries.firstOrNull { it.value.service == own && it.value.packageName !in settings.hiddenApps }?.let { hosted.connection(it.key) }
+                ?: hosted.carApps.entries.firstOrNull { it.value.service == own && it.value.packageName !in settings.apps.hiddenApps }?.let { hosted.connection(it.key) }
             isNavigate -> hosted.navConnection()
             else -> null
         }

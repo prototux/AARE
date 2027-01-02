@@ -17,7 +17,7 @@ import android.util.Log
 import java.util.Locale
 
 /**
- * One dictation for a voice reply (Settings.voiceReply), with the phone's speech recognizer: the
+ * One dictation for a voice reply (Settings.messages.voiceReply), with the phone's speech recognizer: the
  * same one voice typing uses, so with *Car microphone for phone apps* (CarMicForApps) on it hears
  * the car's microphone like any app, and AARE handles no microphone itself. Main thread only.
  *

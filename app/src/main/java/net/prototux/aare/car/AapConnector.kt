@@ -34,7 +34,7 @@ class AapConnector(
     override val name: String get() = transport.name
 
     override fun connect(listener: CarLinkListener, rules: () -> SessionRules): CarLink = AapLink(
-        transport, identity, phone(), SessionAapLog.also { it.verbose = settings.verboseProtocolLog },
+        transport, identity, phone(), SessionAapLog.also { it.verbose = settings.app.verboseProtocolLog },
         SessionOptions(sendPings = wireless, pins = PinnedHeadUnits(context), peerKey = peerKey, trustOnFirstUse = trustOnFirstUse,
             clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion,
             versionRequestTimeoutMs = if (wireless) SessionOptions.VERSION_REQUEST_TIMEOUT_MS else SessionOptions.USB_VERSION_REQUEST_TIMEOUT_MS),
@@ -42,7 +42,7 @@ class AapConnector(
     ) { rules().toAapRules() }
 
     private fun phone() = PhoneDescription(
-        deviceName = deviceName(), label = "Android", instanceId = settings.instanceId,
+        deviceName = deviceName(), label = "Android", instanceId = settings.link.instanceId,
         smallIcon = icon(32), mediumIcon = icon(64), largeIcon = icon(128),
     )
 

@@ -156,10 +156,10 @@ fun VideoPlayerScreen(
     /** Bumped on every key or touch: shows the controls for a while. */
     var pokes by remember { mutableIntStateOf(0) }
     var controls by remember { mutableStateOf(true) }
-    var syncMs by remember { mutableIntStateOf(settings.videoSyncMs) }
-    var fit by remember { mutableStateOf(VideoFit.of(settings.videoFit)) }
+    var syncMs by remember { mutableIntStateOf(settings.videos.videoSyncMs) }
+    var fit by remember { mutableStateOf(VideoFit.of(settings.videos.videoFit)) }
     /** Zoom in percent of the fitted picture, 0 for just filling the screen; [fillPct] is what that is now. */
-    var zoomPct by remember { mutableIntStateOf(settings.videoZoomPct) }
+    var zoomPct by remember { mutableIntStateOf(settings.videos.videoZoomPct) }
     var fillPct by remember { mutableIntStateOf(100) }
     var lastScrub by remember { mutableLongStateOf(0L) }
     /** Clicks in a row the same way (each within [SCRUB_STREAK_MS] of the last): the step grows with it. */
@@ -211,18 +211,18 @@ fun VideoPlayerScreen(
     }
     fun nudgeSync(ms: Int) {
         syncMs = (syncMs + ms).coerceIn(-SYNC_MAX_MS, SYNC_MAX_MS)
-        settings.videoSyncMs = syncMs
+        settings.videos.videoSyncMs = syncMs
         CarVideoPlayer.syncMs = syncMs
         pokes++
     }
     fun zoomBy(steps: Int) {
         zoomPct = nudgeZoom(zoomPct, fillPct, steps)
-        settings.videoZoomPct = zoomPct
+        settings.videos.videoZoomPct = zoomPct
         pokes++
     }
     fun nextFit() {
         fit = fit.next()
-        settings.videoFit = fit.id
+        settings.videos.videoFit = fit.id
         pokes++
     }
     fun playPause() {

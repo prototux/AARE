@@ -41,7 +41,7 @@ import net.prototux.aare.car.QuirkSettings
 internal fun VehicleOverridesCard() {
     val ctx = LocalContext.current
     val settings = remember { Settings(ctx) }
-    var carFixes by remember { mutableStateOf(settings.builtInCarFixes) }
+    var carFixes by remember { mutableStateOf(settings.link.builtInCarFixes) }
     val file = remember { net.prototux.aare.car.VehicleOverrides.file(ctx) }
     var count by remember { mutableIntStateOf(net.prototux.aare.car.VehicleOverrides.ruleCount(ctx)) }
     var problem by remember { mutableStateOf(net.prototux.aare.car.VehicleOverrides.problem(ctx)) }
@@ -57,7 +57,7 @@ internal fun VehicleOverridesCard() {
         Text(stringResource(R.string.vehicles_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Toggle(stringResource(R.string.vehicles_builtin_fixes_title), stringResource(R.string.vehicles_builtin_fixes_subtitle), carFixes) {
-            carFixes = it; settings.builtInCarFixes = it
+            carFixes = it; settings.link.builtInCarFixes = it
         }
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.vehicles_rule_count, count), style = MaterialTheme.typography.bodyMedium)
@@ -110,7 +110,7 @@ private fun QuirkRow(title: String, subtitle: String, value: QuirkChoice, onLabe
 internal fun CarQuirksCard(settings: Settings) {
     val ctx = LocalContext.current
     val known = remember { KnownHeadUnits(ctx) }
-    val car = remember { settings.lastHeadUnit?.takeIf { known.carName(it) != null } }
+    val car = remember { settings.cars.lastHeadUnit?.takeIf { known.carName(it) != null } }
     Section(stringResource(R.string.quirks_section_title)) {
         Text(stringResource(R.string.quirks_subtitle), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(4.dp))

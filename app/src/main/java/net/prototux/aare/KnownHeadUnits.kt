@@ -24,7 +24,7 @@ class KnownHeadUnits(context: Context) {
 
     fun get(address: String): HeadUnitIdentity? = prefs.getString(key(address), null)?.let { decode(it) }
 
-    /** [carName]: the name the car list shows for it (Settings.knownCars), so that forgetting the car forgets this too. */
+    /** [carName]: the name the car list shows for it (Settings.cars.knownCars), so that forgetting the car forgets this too. */
     fun put(address: String, id: HeadUnitIdentity, carName: String) {
         if (address.isBlank()) return
         prefs.edit { putString(key(address), encode(id)); putString(key(address) + CAR, carName); seen(address) }
@@ -57,7 +57,7 @@ class KnownHeadUnits(context: Context) {
         }
     }
 
-    /** What AARE speaks with [address], or null for the choice made for every car (Settings.protocol). */
+    /** What AARE speaks with [address], or null for the choice made for every car (Settings.link.protocol). */
     fun protocol(address: String): CarProtocol? = CarProtocol.byId(prefs.getString(key(address) + PROTOCOL, null))
 
     fun setProtocol(address: String, protocol: CarProtocol?) {
@@ -68,7 +68,7 @@ class KnownHeadUnits(context: Context) {
 
     fun anySpeaks(protocol: CarProtocol): Boolean = prefs.all.any { (k, v) -> k.endsWith(PROTOCOL) && v == protocol.id }
 
-    /** Where the sound plays in [address], or null for the choice made for every car (Settings.soundOutput). */
+    /** Where the sound plays in [address], or null for the choice made for every car (Settings.sound.soundOutput). */
     fun soundOutput(address: String): SoundOutput? = SoundOutput.byId(prefs.getString(key(address) + SOUND_OUTPUT, null))
 
     fun setSoundOutput(address: String, output: SoundOutput?) {

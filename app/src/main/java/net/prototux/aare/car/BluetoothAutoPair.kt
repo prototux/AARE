@@ -20,7 +20,7 @@ import net.prototux.aare.privileged.ShizukuHelper
 import java.util.concurrent.Executors
 
 /**
- * Opt-in (Settings.autoPairCarBluetooth): pairs the phone with the connected car's Bluetooth for
+ * Opt-in (Settings.link.autoPairCarBluetooth): pairs the phone with the connected car's Bluetooth for
  * calls without Android's pairing dialog. The checks are [BluetoothPairing]'s (the car's passkey or
  * PIN against Android's pairing request, [PairingCheck]); this only adds what an app can't do
  * itself, through Shizuku ([ShellBluetoothService]): confirm a numeric comparison that matched

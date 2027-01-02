@@ -93,8 +93,8 @@ internal fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> 
             SetupChecklist.Item.PERMISSIONS ->
                 Check(stringResource(R.string.setup_check_permissions_title), stringResource(R.string.setup_check_permissions_subtitle), row.done) {
                     rationaleBefore = runtimePerms.filter(::rationale).toSet()
-                    askedBefore = settings.requestedPermissions
-                    settings.requestedPermissions = askedBefore + runtimePerms
+                    askedBefore = settings.app.requestedPermissions
+                    settings.app.requestedPermissions = askedBefore + runtimePerms
                     permissions.launch(runtimePerms.toTypedArray())
                 }
             SetupChecklist.Item.NOTIFICATION_ACCESS -> Check(stringResource(R.string.setup_check_notification_access_title),

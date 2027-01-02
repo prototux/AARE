@@ -71,7 +71,7 @@ class LightNightDecider(
 
 /**
  * Feeds [LightNightDecider] from the phone's own light sensor while a setting asks for it
- * (Settings.nightSource), instead of the car's own day/night signal. Sensor events, the timer that
+ * (Settings.look.nightSource), instead of the car's own day/night signal. Sensor events, the timer that
  * ends the stability window and [onNightChanged] all run on the main thread. After [stop] nothing
  * is delivered any more, even a callback already queued.
  */

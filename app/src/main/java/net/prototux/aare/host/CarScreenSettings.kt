@@ -12,6 +12,8 @@ import net.prototux.aare.car.LightSensorFeed
 import net.prototux.aare.car.shown
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.link.CarChrome
+import net.prototux.aare.settings.BarPrefs
+import net.prototux.aare.settings.LookPrefs
 import net.prototux.aare.ui.car.AppListLook
 import net.prototux.aare.ui.car.AppListStyle
 import net.prototux.aare.ui.car.CarLayout
@@ -93,7 +95,7 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
     /** The car's own day/night signal, if it sent one. */
     private var carNight: Boolean? = null
 
-    /** The phone's light sensor's night/day reading, while Settings.nightSource asks for it. */
+    /** The phone's light sensor's night/day reading, while Settings.look.nightSource asks for it. */
     private var lightNight: Boolean? = null
 
     private var lightSensor: LightSensorFeed? = null
@@ -124,7 +126,7 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
     }
 
     /** Whether a speed would change anything: the limits aren't on already, nor lifted by passenger mode. */
-    val speedDecidesLimits: Boolean get() = !carDriving && !settings.ignoreDriving
+    val speedDecidesLimits: Boolean get() = !carDriving && !settings.driving.ignoreDriving
 
     /** The car's day/night signal changed. */
     fun carNightMode(night: Boolean) {
@@ -135,21 +137,21 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
     /** Applies the theme and bar position settings (also when they change during a drive). */
     fun apply() {
         updateLightSensor()
-        ui.assistantStopStyle = settings.assistantStopStyle
-        val night = when (settings.carTheme) {
-            Settings.THEME_DARK -> true
-            Settings.THEME_LIGHT -> false
+        ui.assistantStopStyle = settings.assistant.assistantStopStyle
+        val night = when (settings.look.carTheme) {
+            LookPrefs.THEME_DARK -> true
+            LookPrefs.THEME_LIGHT -> false
             // The light sensor hasn't reported yet (just switched on, or unavailable): fall back
             // to the car's own signal rather than guessing, so the screen doesn't start wrong.
-            else -> if (settings.nightSource == Settings.NIGHT_SOURCE_LIGHT_SENSOR) lightNight ?: carNight ?: true else carNight ?: true
+            else -> if (settings.look.nightSource == LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR) lightNight ?: carNight ?: true else carNight ?: true
         }
         if (ui.night != night) {
             ui.night = night
             hosted.configurationChanged()
         }
-        val position = settings.railPosition
+        val position = settings.bar.railPosition
         // Passenger mode lifts the driving restrictions (keyboard, list lengths, phone screen).
-        val restricted = (carDriving || carMoving) && !settings.ignoreDriving
+        val restricted = (carDriving || carMoving) && !settings.driving.ignoreDriving
         val changed = ui.drivingRestricted != restricted
         ui.drivingRestricted = restricted
         // A phone assistant shown through the launcher is parked only, like other launched apps.
@@ -157,54 +159,54 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
         // The Cockpit's track pages (timed runs, lap timer, dyno) are parked only too.
         net.prototux.aare.obdapp.ObdApp.trackAllowed = !ui.drivingRestricted
         if (changed) onDrivingRestricted?.invoke()
-        ui.theme = CarThemes.byId(settings.carThemeId).forPhone(context).withAccent(settings.carAccent, context)
-        ui.layout = CarLayout.byId(settings.carLayoutId)
-        ui.textScale = CarTextSize.byId(settings.carTextSize).fontScale
-        ui.controlScale = CarControlSize.byId(settings.carControlSize).scale
-        ui.darkBar = settings.darkBar
-        ui.hideBar = settings.hideBar
-        ui.barButtonPosition = settings.barButtonPosition
+        ui.theme = CarThemes.byId(settings.look.carThemeId).forPhone(context).withAccent(settings.look.carAccent, context)
+        ui.layout = CarLayout.byId(settings.look.carLayoutId)
+        ui.textScale = CarTextSize.byId(settings.look.carTextSize).fontScale
+        ui.controlScale = CarControlSize.byId(settings.look.carControlSize).scale
+        ui.darkBar = settings.bar.darkBar
+        ui.hideBar = settings.bar.hideBar
+        ui.barButtonPosition = settings.bar.barButtonPosition
         // Shown again for good (setting off, or driving): the next time it hides, it starts hidden.
         if (!ui.barHideable) ui.barRevealed = false
-        ui.dashboardCards = DashCard.parse(settings.dashboardCards)
-        ui.dashboardMapBig = settings.dashboardMapBig
-        ui.appListStyle = AppListStyle.byId(settings.appListStyle)
-        ui.appListLook = AppListLook.parse(settings.appListLook)
-        ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboardLayouts)
-        ui.dashboardCustom = settings.dashboardCustom
-        ui.dashboardLayoutPreview = settings.dashboardLayoutPreview
-        ui.dashTakeTurns = settings.dashboardTakeTurns
-        ui.dashRotateSeconds = settings.dashboardRotateSeconds
-        ui.mediaCardButtonsSink = settings.mediaCardButtonsSink
-        applyClockFace(settings.clockFace)
+        ui.dashboardCards = DashCard.parse(settings.dashboard.dashboardCards)
+        ui.dashboardMapBig = settings.dashboard.dashboardMapBig
+        ui.appListStyle = AppListStyle.byId(settings.apps.appListStyle)
+        ui.appListLook = AppListLook.parse(settings.apps.appListLook)
+        ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)
+        ui.dashboardCustom = settings.dashboard.dashboardCustom
+        ui.dashboardLayoutPreview = settings.dashboard.dashboardLayoutPreview
+        ui.dashTakeTurns = settings.dashboard.dashboardTakeTurns
+        ui.dashRotateSeconds = settings.dashboard.dashboardRotateSeconds
+        ui.mediaCardButtonsSink = settings.dashboard.mediaCardButtonsSink
+        applyClockFace(settings.dashboard.clockFace)
         // Driving without Passenger mode: no layout editing.
         // The classic style has no dashboard to edit.
         if (ui.drivingRestricted || ui.layout == CarLayout.CLASSIC) ui.editingLayout = false
-        ui.weatherInBar = settings.showWeather
-        ui.chrome = CarChrome.shown(settings.carChrome, headUnitChrome)
-        ui.railWidgets = RailWidget.parse(settings.railWidgets)
-        ui.railButtons = RailEndButton.parse(settings.railButtons)
-        ui.railApps = settings.railApps
-        ui.compactRail = settings.compactRail
-        ui.railSpacing = settings.railSpacing
-        val wallpaper = settings.wallpaper
-        if (wallpaper != ui.wallpaper || (wallpaper == Settings.WALLPAPER_CUSTOM && ui.wallpaperImage == null)) {
+        ui.weatherInBar = settings.look.showWeather
+        ui.chrome = CarChrome.shown(settings.look.carChrome, headUnitChrome)
+        ui.railWidgets = RailWidget.parse(settings.bar.railWidgets)
+        ui.railButtons = RailEndButton.parse(settings.bar.railButtons)
+        ui.railApps = settings.bar.railApps
+        ui.compactRail = settings.bar.compactRail
+        ui.railSpacing = settings.bar.railSpacing
+        val wallpaper = settings.look.wallpaper
+        if (wallpaper != ui.wallpaper || (wallpaper == LookPrefs.WALLPAPER_CUSTOM && ui.wallpaperImage == null)) {
             ui.wallpaper = wallpaper
             ui.wallpaperImage = null
-            if (wallpaper == Settings.WALLPAPER_CUSTOM) scope.launch {
+            if (wallpaper == LookPrefs.WALLPAPER_CUSTOM) scope.launch {
                 ui.wallpaperImage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { android.graphics.BitmapFactory.decodeFile(java.io.File(context.filesDir, Settings.WALLPAPER_FILE).path) }.getOrNull()
+                    runCatching { android.graphics.BitmapFactory.decodeFile(java.io.File(context.filesDir, LookPrefs.WALLPAPER_FILE).path) }.getOrNull()
                 }
             }
         }
-        ui.railBottom = position == Settings.RAIL_BOTTOM
+        ui.railBottom = position == BarPrefs.RAIL_BOTTOM
         ui.driverOnRight = rightHandDrive
         ui.railOnRight = when (position) {
-            Settings.RAIL_LEFT -> false
-            Settings.RAIL_RIGHT -> true
+            BarPrefs.RAIL_LEFT -> false
+            BarPrefs.RAIL_RIGHT -> true
             else -> rightHandDrive
         }
-        ui.splitScreenSetting = settings.splitScreen
+        ui.splitScreenSetting = settings.look.splitScreen
         // Turned off (or switched to a layout split doesn't support): close an active split rather
         // than leave a pane the setting no longer allows opening another one into.
         if (!ui.splitScreenSetting || ui.layout != CarLayout.TASKBAR) ui.secondaryAppId = null
@@ -224,11 +226,11 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
 
     /**
      * Starts or stops the phone's light sensor: on only while the colours follow day/night
-     * ([Settings.THEME_AUTO]) and [Settings.nightSource] is the light sensor, so a fixed dark or
+     * ([LookPrefs.THEME_AUTO]) and [Settings.look.nightSource] is the light sensor, so a fixed dark or
      * light theme never keeps the sensor awake.
      */
     private fun updateLightSensor() {
-        val wanted = !stopped && settings.carTheme == Settings.THEME_AUTO && settings.nightSource == Settings.NIGHT_SOURCE_LIGHT_SENSOR
+        val wanted = !stopped && settings.look.carTheme == LookPrefs.THEME_AUTO && settings.look.nightSource == LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR
         if (wanted && lightSensor == null) {
             // Called on the main thread, and never after the feed's stop() (it drops queued callbacks).
             val feed = LightSensorFeed(context) { night -> lightNight = night; apply() }

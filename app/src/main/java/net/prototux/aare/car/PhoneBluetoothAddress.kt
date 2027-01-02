@@ -29,7 +29,7 @@ internal object PhoneBluetoothAddress {
      */
     @SuppressLint("MissingPermission", "HardwareIds") // checked right before
     fun find(context: Context, settings: Settings): String? {
-        val set = settings.phoneBluetoothAddress.trim()
+        val set = settings.link.phoneBluetoothAddress.trim()
         val fromSecure = runCatching {
             android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_address")
         }.getOrNull()

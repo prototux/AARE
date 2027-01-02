@@ -7,7 +7,7 @@ import net.prototux.aare.link.CarKeyCodes
 
 /**
  * What a remapped steering-wheel or dash button does (`SessionInput.onKey`), one of AARE's own
- * actions. Stored by [id] in `Settings.carKeyMap`; a key with no entry there keeps its normal
+ * actions. Stored by [id] in `Settings.controls.carKeyMap`; a key with no entry there keeps its normal
  * behaviour, so an action here is never mandatory to pick.
  */
 enum class CarKeyAction(val id: String, @StringRes val labelRes: Int) {
@@ -40,7 +40,7 @@ enum class CarKeyAction(val id: String, @StringRes val labelRes: Int) {
 fun resolveCarKeyAction(map: Map<Int, String>, code: Int): CarKeyAction? = map[code]?.let(CarKeyAction::byId)
 
 /**
- * The encoding behind `Settings.carKeyMap`, `carKeyHoldMap` and `carKeysSeen` (a code to a string:
+ * The encoding behind `Settings.controls.carKeyMap`, `carKeyHoldMap` and `carKeysSeen` (a code to a string:
  * an action id, or a readable key name): one `SharedPreferences` string set entry per key, as
  * "code\tvalue". Pure, so it's tested without a `SharedPreferences` of its own.
  */

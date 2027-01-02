@@ -45,7 +45,7 @@ class CarTtsService : TextToSpeechService() {
     }
 
     private fun newEngine(): DelegateEngine? {
-        val chosen = VoiceEngines.delegate(this, Settings(this).voiceEngine) ?: run {
+        val chosen = VoiceEngines.delegate(this, Settings(this).sound.voiceEngine) ?: run {
             DiagLog.add("car voice: no other voice engine installed to speak with")
             return null
         }
@@ -59,7 +59,7 @@ class CarTtsService : TextToSpeechService() {
      */
     @Synchronized
     private fun engine(): DelegateEngine? {
-        val wanted = VoiceEngines.delegate(this, Settings(this).voiceEngine)?.packageName
+        val wanted = VoiceEngines.delegate(this, Settings(this).sound.voiceEngine)?.packageName
         val current = engine
         if (current != null && current.packageName == wanted && !current.lost) return current
         if (current?.lost == true) DiagLog.add("car voice: lost the voice engine (updated or restarted?), binding to it again")

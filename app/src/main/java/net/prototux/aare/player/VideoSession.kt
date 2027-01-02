@@ -130,7 +130,7 @@ internal object VideoSession {
         CarPlayerAudio.setActive(true)
         // Not the title: people post this log in issues.
         DiagLog.add("car video: playing ${when { item.liveChannelId != null -> "a Live TV channel"; item.jellyfinId != null -> "a Jellyfin video"; else -> "a video from the phone" }}")
-        CarVideoPlayer.syncMs = settings.videoSyncMs
+        CarVideoPlayer.syncMs = settings.videos.videoSyncMs
         val s = MainScope()
         scope = s
         var preparing = s.launch { prepare(appContext, p, item, settings, again = false) }
@@ -176,7 +176,7 @@ internal object VideoSession {
             var justOpened: JellyfinLiveStream? = null
             val opened = try {
                 withContext(Dispatchers.IO + NonCancellable) {
-                    runCatching { client.openLiveStream(liveId, settings.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
+                    runCatching { client.openLiveStream(liveId, settings.videos.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
                         .also { justOpened = it.getOrNull() }
                 }
             } catch (e: CancellationException) {
@@ -202,7 +202,7 @@ internal object VideoSession {
             val client = JellyfinClient(account)
             headers = client.playbackHeaders()
             val streamResult = withContext(Dispatchers.IO) {
-                runCatching { client.stream(id, settings.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
+                runCatching { client.stream(id, settings.videos.jellyfinMaxKbps, java.util.Locale.getDefault().isO3Language) }
             }
             if (player !== p) return
             val refusal = streamResult.exceptionOrNull() as? PlainHttpRefused
@@ -319,7 +319,7 @@ internal object VideoSession {
                 Mode.FLOATING -> false
             }
             if (player == null || !gone) return@post
-            val place = placeAfterLeaving(wantsToPlay, cardOnScreen = cardsOnScreen > 0, window = settings.videoSmallWindow)
+            val place = placeAfterLeaving(wantsToPlay, cardOnScreen = cardsOnScreen > 0, window = settings.videos.videoSmallWindow)
             if (place != null) mode = place else close()
         }
     }
@@ -344,7 +344,7 @@ internal object VideoSession {
      * they're the music's. [musicPlays]: the phone's own media does.
      */
     fun onMediaKey(context: Context, settings: Settings, code: Int, down: Boolean, musicPlays: Boolean): Boolean {
-        if (!videoTakesKeys(mode.takeIf { player != null }, settings.videoSmallWindow, videoPlays = press() == PlayPress.PAUSE, musicPlays)) return false
+        if (!videoTakesKeys(mode.takeIf { player != null }, settings.videos.videoSmallWindow, videoPlays = press() == PlayPress.PAUSE, musicPlays)) return false
         when (code) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> if (!down) playPause()
             KeyEvent.KEYCODE_MEDIA_PLAY -> if (!down && press() != PlayPress.PAUSE) playPause()
@@ -379,7 +379,7 @@ internal object VideoSession {
 /**
  * Where a video goes when the last view showing it leaves the screen; null: it closes, keeping its
  * place. Only one that plays on goes anywhere: to the dashboard's Video card if that is on screen
- * now, else to the small [window] if the user wants it (Settings.videoSmallWindow).
+ * now, else to the small [window] if the user wants it (Settings.videos.videoSmallWindow).
  */
 internal fun placeAfterLeaving(playsOn: Boolean, cardOnScreen: Boolean, window: Boolean): VideoSession.Mode? = when {
     !playsOn -> null
@@ -393,7 +393,7 @@ internal fun placeAfterLeaving(playsOn: Boolean, cardOnScreen: Boolean, window: 
  * plays, and while neither does, as the video is what's on screen. Not once something else plays and
  * the video is paused, or held back by it: that's what the driver hears.
  *
- * Only for a video in the dashboard's card, or with the small [window] on (Settings.videoSmallWindow);
+ * Only for a video in the dashboard's card, or with the small [window] on (Settings.videos.videoSmallWindow);
  * otherwise they go where they went before there was either. [mode]: where the video is, null with none open.
  */
 internal fun videoTakesKeys(mode: VideoSession.Mode?, window: Boolean, videoPlays: Boolean, musicPlays: Boolean): Boolean =

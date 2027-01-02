@@ -112,8 +112,8 @@ internal fun CertificateExpiryBanner() {
  */
 @Composable
 internal fun OldAndroidNotice(settings: Settings) {
-    val legacy = BuildConfig.LEGACY && !settings.legacyNoticeDismissed
-    val old = Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !settings.oldAndroidNoticeDismissed
+    val legacy = BuildConfig.LEGACY && !settings.app.legacyNoticeDismissed
+    val old = Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !settings.app.oldAndroidNoticeDismissed
     if (!legacy && !old) return
     var open by remember { mutableStateOf(true) }
     if (!open) return
@@ -132,8 +132,8 @@ internal fun OldAndroidNotice(settings: Settings) {
         },
         confirmButton = {
             TextButton(onClick = {
-                if (dontShowAgain && old) settings.oldAndroidNoticeDismissed = true
-                if (dontShowAgain && legacy) settings.legacyNoticeDismissed = true
+                if (dontShowAgain && old) settings.app.oldAndroidNoticeDismissed = true
+                if (dontShowAgain && legacy) settings.app.legacyNoticeDismissed = true
                 open = false
             }) { Text(stringResource(R.string.common_ok)) }
         },

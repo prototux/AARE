@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 
-/** A button at the driver's end of the rail or taskbar (Settings.railButtons), chosen and ordered by the user. */
+/** A button at the driver's end of the rail or taskbar (Settings.bar.railButtons), chosen and ordered by the user. */
 enum class RailEndButton(
     /** Stored in the settings: never change it once released. */
     val id: String,

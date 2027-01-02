@@ -50,9 +50,9 @@ internal fun LogCard() {
     }
     Section(title) {
         // Always shown, so the trace can be turned on before connecting.
-        var verbose by remember { mutableStateOf(settings.verboseProtocolLog) }
+        var verbose by remember { mutableStateOf(settings.app.verboseProtocolLog) }
         Toggle(stringResource(R.string.setup_toggle_verbose_log_title), stringResource(R.string.setup_toggle_verbose_log_subtitle), verbose) {
-            verbose = it; settings.verboseProtocolLog = it; SessionAapLog.verbose = it
+            verbose = it; settings.app.verboseProtocolLog = it; SessionAapLog.verbose = it
         }
         if (log.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
@@ -92,16 +92,16 @@ internal fun DeveloperLogCard() {
         }
     }
     Section(stringResource(R.string.setup_section_developer_log)) {
-        var enabled by remember { mutableStateOf(settings.developerMode) }
+        var enabled by remember { mutableStateOf(settings.app.developerMode) }
         val path = remember { DevLog.folderPath(ctx) }
         Toggle(stringResource(R.string.setup_toggle_dev_log_title), stringResource(R.string.setup_toggle_dev_log_subtitle, path), enabled) {
-            enabled = it; settings.developerMode = it
+            enabled = it; settings.app.developerMode = it
             if (it) DevLog.start(ctx) else DevLog.stop(ctx)
         }
-        var privacy by remember { mutableStateOf(settings.developerLogPrivacy) }
+        var privacy by remember { mutableStateOf(settings.app.developerLogPrivacy) }
         Toggle(stringResource(R.string.setup_toggle_dev_log_privacy_title), stringResource(R.string.setup_toggle_dev_log_privacy_subtitle), privacy) {
-            privacy = it; settings.developerLogPrivacy = it
-            if (settings.developerMode) DevLog.restart(ctx)
+            privacy = it; settings.app.developerLogPrivacy = it
+            if (settings.app.developerMode) DevLog.restart(ctx)
         }
         TextButton(onClick = { save.launch("aare-developer-log.txt") }) { Text(stringResource(R.string.setup_dev_log_save)) }
     }

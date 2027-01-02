@@ -134,7 +134,7 @@ class CarSession(
      * The one exception is [identityKey]: a `changingWifi` screen that announces no address.
      */
     private fun rememberHeadUnit(car: CarIntroduction) {
-        // The car list's name for it (Settings.rememberCar), so that forgetting the car forgets this.
+        // The car list's name for it (Settings.cars.rememberCar), so that forgetting the car forgets this.
         val carName = car.displayName.ifBlank { headUnitName }
         val announced = announcedAddress(car)
         val wirelessPeer = peerKey.trim().uppercase().takeIf { wireless && BluetoothAdapter.checkBluetoothAddress(it) }
@@ -143,7 +143,7 @@ class CarSession(
             val key = identityKey(announced, wirelessPeer, shared.vehicleOverride?.changingWifi == true)
             if (key != null) store.put(key, car.identity, carName) else store.name(peerKey, carName)
             wirelessPeer?.let { store.markWirelessWorked(it, carName) }
-            settings.lastHeadUnit = carKeyOf(car)
+            settings.cars.lastHeadUnit = carKeyOf(car)
         }.onFailure { Log.w(TAG, "can't remember the head unit", it) }
     }
 
@@ -182,7 +182,7 @@ class CarSession(
         main.post {
             runtime.ui.headUnitName = car.displayName.ifBlank { headUnitName }
             listener.onStatus(this, context.getString(R.string.notif_status_connected_to, headUnitName))
-            settings.rememberCar(runtime.ui.headUnitName)
+            settings.cars.rememberCar(runtime.ui.headUnitName)
             // "Exit to car" named after the car, or left out (vehicles.json, the built-in car fixes).
             if (quirks?.exitToCar == false) runtime.exitToCar = null
             runtime.exitLabel = ExitLabel.of(quirks?.exitLabel, car.displayName, id.make, carFixes = quirks?.builtInFixes == true)
@@ -241,10 +241,10 @@ class CarSession(
             sensors.start()
             input.startBleKnob()
             // Opt-in: engine data from an OBD2 adapter for the Car data viewers (held only while connected).
-            if (settings.obdAdapter) net.prototux.aare.obdapp.ObdApp.attach(context)
-            if (settings.obdAdapter) net.prototux.aare.obd.ObdReader.start(context, simulated = settings.obdSimulated && BuildConfig.DEBUG, owner = this)
+            if (settings.extras.obdAdapter) net.prototux.aare.obdapp.ObdApp.attach(context)
+            if (settings.extras.obdAdapter) net.prototux.aare.obd.ObdReader.start(context, simulated = settings.extras.obdSimulated && BuildConfig.DEBUG, owner = this)
             messages.start()
-            if (settings.resumeMedia) runtime.resumeMedia()
+            if (settings.sound.resumeMedia) runtime.resumeMedia()
             carStatus.startPlaybackAndPhone()
             pauses.start()
             bluetooth.startCalls()

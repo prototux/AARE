@@ -102,7 +102,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
     val ctx = LocalContext.current
     val settings = remember(ctx) { Settings(ctx) }
     val density = LocalDensity.current
-    var offset by remember { mutableStateOf(Offset(settings.callBarOffsetX, settings.callBarOffsetY)) }
+    var offset by remember { mutableStateOf(Offset(settings.calls.callBarOffsetX, settings.calls.callBarOffsetY)) }
     var barSize by remember { mutableStateOf(IntSize.Zero) }
     // Knob / D-pad: once the call is picked up, focus moves from Answer (gone) to Hang up.
     val hangUp = remember { FocusRequester() }
@@ -127,7 +127,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
                 .pointerInput(barSize, maxX, maxY) {
                     detectDragGestures(
                         onDrag = { _, drag -> offset = clamp(offset + drag) },
-                        onDragEnd = { settings.callBarOffsetX = offset.x; settings.callBarOffsetY = offset.y },
+                        onDragEnd = { settings.calls.callBarOffsetX = offset.x; settings.calls.callBarOffsetY = offset.y },
                     )
                 }
                 .padding(12.dp).clip(MaterialTheme.shapes.large).background(LocalCarColors.current.accept)

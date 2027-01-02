@@ -33,17 +33,17 @@ import rikka.shizuku.Shizuku
 /** Opt-in: launch ordinary phone apps on the car screen (parked only; needs root or Shizuku). */
 @Composable
 internal fun StandaloneAppsSection(settings: Settings, ctx: android.content.Context) {
-    var enabled by remember { mutableStateOf(settings.standaloneApps) }
-    var keepAwake by remember { mutableStateOf(settings.standaloneKeepScreenAwake) }
-    var mediaVideo by remember { mutableStateOf(settings.mediaVideo) }
-    var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
-    var rules by remember { mutableStateOf(settings.standaloneDrivingRules) }
+    var enabled by remember { mutableStateOf(settings.apps.standaloneApps) }
+    var keepAwake by remember { mutableStateOf(settings.apps.standaloneKeepScreenAwake) }
+    var mediaVideo by remember { mutableStateOf(settings.videos.mediaVideo) }
+    var allowed by remember { mutableStateOf(settings.apps.standaloneAppPackages) }
+    var rules by remember { mutableStateOf(settings.apps.standaloneDrivingRules) }
     val available = rememberPrivileged(ctx).appLauncher
     Section(stringResource(R.string.standalone_section_title)) {
         Text(stringResource(R.string.standalone_section_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(8.dp))
         Toggle(stringResource(R.string.standalone_toggle_title), stringResource(R.string.standalone_toggle_subtitle), enabled) {
-            enabled = it; settings.standaloneApps = it
+            enabled = it; settings.apps.standaloneApps = it
         }
         if (enabled && !available) {
             Text(stringResource(R.string.standalone_need_root), style = MaterialTheme.typography.bodySmall,
@@ -55,10 +55,10 @@ internal fun StandaloneAppsSection(settings: Settings, ctx: android.content.Cont
                 stringResource(R.string.standalone_keep_awake_subtitle),
                 keepAwake,
             ) {
-                keepAwake = it; settings.standaloneKeepScreenAwake = it
+                keepAwake = it; settings.apps.standaloneKeepScreenAwake = it
             }
             Toggle(stringResource(R.string.standalone_media_video_title), stringResource(R.string.standalone_media_video_subtitle), mediaVideo) {
-                mediaVideo = it; settings.mediaVideo = it
+                mediaVideo = it; settings.videos.mediaVideo = it
             }
             val apps by produceState<List<LaunchableApp>?>(null) {
                 value = withContext(Dispatchers.IO) { launchableApps(ctx) }
@@ -71,12 +71,12 @@ internal fun StandaloneAppsSection(settings: Settings, ctx: android.content.Cont
                 list.forEach { (pkg, label, icon, navigation) ->
                     AppRow(icon, label, pkg, pkg in allowed) { on ->
                         allowed = if (on) allowed + pkg else allowed - pkg
-                        settings.standaloneAppPackages = allowed
+                        settings.apps.standaloneAppPackages = allowed
                     }
                     if (pkg in allowed) {
                         DrivingRuleChoice(rules[pkg], navigation) { rule ->
                             rules = rules + (pkg to rule)
-                            settings.standaloneDrivingRules = rules
+                            settings.apps.standaloneDrivingRules = rules
                         }
                     }
                 }

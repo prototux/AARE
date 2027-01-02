@@ -110,7 +110,7 @@ class CarRuntime(
     @Volatile override var carLocation: Location? = null
     @Volatile override var carHeading: Float? = null
     // From the setting at once: an app asking before the car's first sensor batch must get the right answer.
-    @Volatile override var carLocationShared: Boolean = settings.carGpsForPhone
+    @Volatile override var carLocationShared: Boolean = settings.driving.carGpsForPhone
 
     override fun contentLimit(type: Int): Int = when (type) {
         // Android Auto's usual limits: generous when parked, shorter lists while driving.
@@ -176,7 +176,7 @@ class CarRuntime(
             "car_text_size", "car_control_size", "night_source", "assistant_stop", "rail_apps", "compact_rail", "rail_spacing", "rail_widgets", "split_screen", "app_list_style", "app_list_look" -> main.post { screen.apply() }
             "wallpaper" -> main.post { ui.wallpaper = ""; screen.apply() }
             "rail_buttons" -> main.post { screen.apply() }
-            "video_small_window" -> main.post { if (!settings.videoSmallWindow) VideoSession.closeWindow() }
+            "video_small_window" -> main.post { if (!settings.videos.videoSmallWindow) VideoSession.closeWindow() }
             // Apps shown or hidden from the phone: update the car's app list now.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order", "standalone_driving_rules",
             "standalone_apps", "standalone_app_pkgs", "browser", "car_data_app", "videos" -> main.post { refreshApps() }
@@ -301,19 +301,19 @@ class CarRuntime(
 
         /**
          * Built-in apps the user may hide from the car's app grid, the same way as any third-party
-         * app (`Settings.hiddenApps`, keyed by these fixed ids instead of a package). Only the grid:
+         * app (`Settings.apps.hiddenApps`, keyed by these fixed ids instead of a package). Only the grid:
          * they stay in [CarUiState.apps] for the bell, the call card and the call keys.
          * [SETTINGS_ID] is deliberately not here: hiding it would lock the user out of the car-side
          * settings from the car itself, with no way back in short of reconnecting and using the phone.
          */
         val HIDEABLE_BUILTIN_IDS = setOf(PHONE_ID, NOTIFICATIONS_ID)
 
-        /** The built-ins of [hidden] (Settings.hiddenApps) the app grid leaves out; never Settings. */
+        /** The built-ins of [hidden] (Settings.apps.hiddenApps) the app grid leaves out; never Settings. */
         fun launcherHiddenIds(hidden: Set<String>): Set<String> = HIDEABLE_BUILTIN_IDS intersect hidden
 
         /**
          * Whether [pkg]'s entry of [kind] goes in the car's app list, with [hidden] the packages
-         * hidden on the phone (Settings.hiddenApps). Hiding a package takes its native entries off
+         * hidden on the phone (Settings.apps.hiddenApps). Hiding a package takes its native entries off
          * (car app, media, messaging). A launched phone app ([CarAppKind.STANDALONE]) stays: picking
          * it is a later, more explicit choice than hiding the package. The native entries stay as
          * they are, not replaced by it: the launched version is parked-only by default, so a visible

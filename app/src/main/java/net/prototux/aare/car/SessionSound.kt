@@ -35,6 +35,7 @@ import net.prototux.aare.link.SoundStream
 import net.prototux.aare.link.pcm.PcmFormat
 import net.prototux.aare.player.CarPlayerAudio
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.settings.SoundPrefs
 import net.prototux.aare.tts.CarVoice
 
 /**
@@ -69,7 +70,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
 
     fun chooseSoundOutput(car: String) {
         val own = runCatching { KnownHeadUnits(context).soundOutput(car) }.getOrNull()
-        soundOutput = own ?: settings.soundOutput
+        soundOutput = own ?: settings.sound.soundOutput
         if (soundOutput.throughCar) return
         DiagLog.add("sound output: ${soundOutput.id}${if (own != null) " (this car's choice)" else ""}")
         main.post { if (!closed && forcedOutput == null) forcedOutput = ForcedOutput(context, soundOutput).also { it.start() } }
@@ -82,7 +83,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
             if (type != SoundStream.MEDIA && type != SoundStream.GUIDANCE) return
             if (!isPrimary(speaker)) return
             // Navigation voice through AARE's voice engine doesn't depend on capturing the phone's sound.
-            val wanted = settings.carAudio || (type == SoundStream.GUIDANCE && settings.carVoice)
+            val wanted = settings.sound.carAudio || (type == SoundStream.GUIDANCE && settings.sound.carVoice)
             DiagLog.add("car audio: car offers ${type.name.lowercase()} at ${format.sampleRate} Hz x ${format.channels}${if (wanted) "" else " (not used: car audio is off)"}")
             main.post {
                 if (closed) return@post
@@ -120,7 +121,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
      */
     fun onCaptureConsentChanged() = main.post {
         consentSeen()
-        if (closed || !settings.carAudio) return@post
+        if (closed || !settings.sound.carAudio) return@post
         failedCapture -= CaptureMethod.PLAYBACK_CAPTURE
         // A screen capture that ended with its consent starts here, not a second time after its delay
         // (its limiter keeps the restart counted). Media only, as the loop: screen capture feeds no other channel.
@@ -146,7 +147,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
     private var replanSeen: Pair<CaptureOrder.Env, CaptureMethod?>? = null
     private var privilegedWatch: AutoCloseable? = null
     private val captureSettings = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == Settings.CAR_AUDIO_KEY || key == Settings.CAPTURE_METHOD_KEY) main.post { replanAudio() }
+        if (key == SoundPrefs.CAR_AUDIO_KEY || key == SoundPrefs.CAPTURE_METHOD_KEY) main.post { replanAudio() }
     }
 
     /** [onCaptureConsentChanged] plans with the consent itself: [replanAudio] mustn't take it for news later, and try a failed screen capture again. */
@@ -170,13 +171,13 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
     private fun replanAudio() {
         if (closed) return
         val media = mediaChannel
-        val now = CaptureMethods.env(context, projection() != null) to settings.forcedCaptureMethod
+        val now = CaptureMethods.env(context, projection() != null) to settings.sound.forcedCaptureMethod
         val before = replanSeen ?: now
         replanSeen = now
         // A stream of the video player that failed is left silent, and a split method's restart starts the other channel again.
         val nothingPlaying = media?.format != null && awaitsStart(media) && !CarPlayerAudio.wantsChannel &&
             pendingRestarts.values.none { it.both || media in it.channels }
-        val replan = CaptureReplan.decide(closed, nothingPlaying, before.first, now.first, settings.carAudio, before.second, now.second, failedCapture)
+        val replan = CaptureReplan.decide(closed, nothingPlaying, before.first, now.first, settings.sound.carAudio, before.second, now.second, failedCapture)
         failedCapture -= replan.clear
         if (!replan.plan || media == null) return
         DiagLog.add("car audio: ${replan.what}, starting the capture")
@@ -200,10 +201,10 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         val guidance = channel.stream == SoundStream.GUIDANCE
         val singleChannel = vehicleOverride?.singleChannelCapture == true
         val p = projection()
-        val best = if (settings.carAudio) CaptureMethods.best(context, p, failedCapture) else null
+        val best = if (settings.sound.carAudio) CaptureMethods.best(context, p, failedCapture) else null
         val method = when (val plan = CaptureOrder.plan(best, guidance, singleChannel)) {
             CaptureOrder.Plan.Skip -> {
-                if (guidance && settings.carVoice && !singleChannel) {
+                if (guidance && settings.sound.carVoice && !singleChannel) {
                     startOut(channel, CarVoice.Source(PcmFormat(format.sampleRate, format.channels)), null)
                 }
                 return
@@ -294,7 +295,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
     private fun captureEnded(channel: CarSpeaker, method: CaptureMethod, ended: CarAudioOut.Ended, why: String?) {
         val limiter = restartLimits.getOrPut(method) { CaptureRestartLimiter(SystemClock::elapsedRealtime) }
         val next = CaptureRecovery.decide(method, ended, hadWorked = method in workedCapture,
-            forced = settings.forcedCaptureMethod != null, restart = limiter.next(), restartPending = method in pendingRestarts)
+            forced = settings.sound.forcedCaptureMethod != null, restart = limiter.next(), restartPending = method in pendingRestarts)
         when (val action = next.action) {
             is CaptureRecovery.Action.Restart -> {
                 limiter.record()
@@ -395,7 +396,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         // A video's sound taking the channel over from the capture: the phone stays muted. The music
         // the video pauses fades out meanwhile, and would be heard from the phone for a moment.
         val videoAfterCopy = !closed && media && playerHasMedia && phoneMute.on
-        phoneMute.set((copying || videoAfterCopy) && settings.mutePhoneWhileCapturing)
+        phoneMute.set((copying || videoAfterCopy) && settings.sound.mutePhoneWhileCapturing)
     }
 
     /** The car's media channel, once set up (main thread). */
@@ -414,7 +415,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
                 } else if (playerHasMedia) {
                     audioOuts.remove(SoundStream.MEDIA)?.stop()
                     playerHasMedia = false
-                    if (settings.carAudio) {
+                    if (settings.sound.carAudio) {
                         DiagLog.add("car video: ${if (CarPlayerAudio.active) "not playing" else "closed"}, the capture has the media channel")
                         startAudio(ch)
                     }
@@ -460,26 +461,26 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
     /** [method] failed for [why]: shown now, and remembered for this phone (main thread). */
     private fun captureFailed(method: CaptureMethod, why: String?) {
         CaptureStatus.publish(owner = this) { it.copy(failed = it.failed + (method to why)) }
-        settings.captureRefusals = settings.captureRefusals + (method to CaptureStatus.Refusal(why, System.currentTimeMillis()))
+        settings.sound.captureRefusals = settings.sound.captureRefusals + (method to CaptureStatus.Refusal(why, System.currentTimeMillis()))
     }
 
     /** [method] started: whatever this phone refused before, it works now (main thread). */
     private fun captureWorks(method: CaptureMethod) {
-        val refused = settings.captureRefusals
-        if (method in refused) settings.captureRefusals = refused - method
+        val refused = settings.sound.captureRefusals
+        if (method in refused) settings.sound.captureRefusals = refused - method
     }
 
     /**
-     * The loop back's volume for a capture (Settings.carAudioFullVolume). Full volume a killed
+     * The loop back's volume for a capture (Settings.sound.carAudioFullVolume). Full volume a killed
      * session left behind is put back when the setting is off, so off has no lasting effect.
      */
     private fun captureVolume(): Int = when {
-        settings.carAudioFullVolume && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        settings.sound.carAudioFullVolume && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             FullVolumeMarker.hold(owner = this)
-            settings.carAudioFullVolumeLeft = true
+            settings.sound.carAudioFullVolumeLeft = true
             net.prototux.aare.audio.AudioPolicyCapture.VOLUME_FULL
         }
-        settings.carAudioFullVolumeLeft -> net.prototux.aare.audio.AudioPolicyCapture.VOLUME_REPAIR
+        settings.sound.carAudioFullVolumeLeft -> net.prototux.aare.audio.AudioPolicyCapture.VOLUME_REPAIR
         else -> net.prototux.aare.audio.AudioPolicyCapture.VOLUME_AS_IS
     }
 
@@ -508,7 +509,7 @@ internal class SessionSound(shared: SessionShared, focus: CarSoundFocus) : Sessi
         forcedOutput?.stop(); forcedOutput = null
         // The captures closed with the session (above): the loop back's volume is as it was,
         // unless a newer session's captures hold it at full volume.
-        if (FullVolumeMarker.release(owner = this)) settings.carAudioFullVolumeLeft = false
+        if (FullVolumeMarker.release(owner = this)) settings.sound.carAudioFullVolumeLeft = false
     }
 
     companion object {

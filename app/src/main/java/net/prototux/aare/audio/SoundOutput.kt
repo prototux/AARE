@@ -3,7 +3,7 @@ package net.prototux.aare.audio
 import android.media.AudioDeviceInfo
 
 /**
- * Where the phone's sound plays during a drive: one choice for every car (Settings.soundOutput), and
+ * Where the phone's sound plays during a drive: one choice for every car (Settings.sound.soundOutput), and
  * one per car that replaces it (KnownHeadUnits.soundOutput). With anything but [CAR], AARE opens no
  * sound channel, captures and mutes nothing, and leaves the music alone when the car takes its sound
  * back: the phone plays as it does without AARE.

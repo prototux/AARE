@@ -14,7 +14,7 @@ object AndroidAapLog : AapLog {
 /**
  * The car session's protocol log. Always to logcat (tag "AareAap"); when [verbose] is on, every
  * line — including the per-frame debug trace — also goes to the in-app [DiagLog], so a reporter can
- * capture the protocol trace and export it without adb. Off by default (Settings.verboseProtocolLog).
+ * capture the protocol trace and export it without adb. Off by default (Settings.app.verboseProtocolLog).
  */
 object SessionAapLog : AapLog {
     @Volatile var verbose = false

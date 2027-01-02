@@ -57,14 +57,14 @@ import rikka.shizuku.Shizuku
 
 @Composable
 internal fun ConnectionSettings(settings: Settings, refresh: Int) {
-    var wireless by remember { mutableStateOf(settings.wireless) }
+    var wireless by remember { mutableStateOf(settings.link.wireless) }
     val ctx = LocalContext.current
     val pinned = remember { net.prototux.aare.PinnedHeadUnits(ctx) }
     var pins by remember { mutableStateOf(pinned.all) }
     // A head unit trusted from the notification while this screen is open shows up right away.
     DisposableEffect(pinned) { onDispose(pinned.listen { pins = pinned.all }) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ConnectingSection(settings, wireless) { wireless = it; settings.wireless = it }
+        ConnectingSection(settings, wireless) { wireless = it; settings.link.wireless = it }
         if (wireless && CarCompanion.supported(ctx)) CompanionCars(settings, pins.keys)
         AndroidAutoCard(refresh)
         // Builds without the check (stores that update the app themselves) have nothing to set here.
@@ -79,18 +79,18 @@ internal fun ConnectionSettings(settings: Settings, refresh: Int) {
 @Composable
 private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless: (Boolean) -> Unit) {
     val ctx = LocalContext.current
-    var wppOverTcp by remember { mutableStateOf(settings.wppOverTcp) }
-    var wirelessCompat by remember { mutableStateOf(settings.wirelessCompatibility) }
-    var resume by remember { mutableStateOf(settings.resumeMedia) }
-    var pauseWhileRecording by remember { mutableStateOf(settings.pauseWhileRecording) }
-    var pauseForCarMic by remember { mutableStateOf(settings.pauseForCarMic) }
-    var listenChime by remember { mutableStateOf(settings.listenChime) }
-    var pauseWhileAppTalks by remember { mutableStateOf(settings.pauseWhileAppTalks) }
-    var callsOnSpeaker by remember { mutableStateOf(settings.callsOnPhoneSpeaker) }
-    var resumeAfterCall by remember { mutableStateOf(settings.resumeAfterCall) }
-    var callsToCar by remember { mutableStateOf(settings.callsToCar) }
-    var autoPair by remember { mutableStateOf(settings.autoPairCarBluetooth) }
-    var btAddr by remember { mutableStateOf(settings.phoneBluetoothAddress) }
+    var wppOverTcp by remember { mutableStateOf(settings.link.wppOverTcp) }
+    var wirelessCompat by remember { mutableStateOf(settings.link.wirelessCompatibility) }
+    var resume by remember { mutableStateOf(settings.sound.resumeMedia) }
+    var pauseWhileRecording by remember { mutableStateOf(settings.sound.pauseWhileRecording) }
+    var pauseForCarMic by remember { mutableStateOf(settings.sound.pauseForCarMic) }
+    var listenChime by remember { mutableStateOf(settings.sound.listenChime) }
+    var pauseWhileAppTalks by remember { mutableStateOf(settings.sound.pauseWhileAppTalks) }
+    var callsOnSpeaker by remember { mutableStateOf(settings.calls.callsOnPhoneSpeaker) }
+    var resumeAfterCall by remember { mutableStateOf(settings.calls.resumeAfterCall) }
+    var callsToCar by remember { mutableStateOf(settings.calls.callsToCar) }
+    var autoPair by remember { mutableStateOf(settings.link.autoPairCarBluetooth) }
+    var btAddr by remember { mutableStateOf(settings.link.phoneBluetoothAddress) }
     Section(stringResource(R.string.setup_section_connecting)) {
         Toggle(stringResource(R.string.setup_toggle_wireless_title), stringResource(R.string.setup_toggle_wireless_subtitle), wireless) { onWireless(it); if (it) ProjectionService.probeWireless(ctx) }
         if (wireless) {
@@ -98,59 +98,59 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
                 HandshakeChoice.AUTO to stringResource(R.string.setup_choice_wireless_compat_auto),
                 HandshakeChoice.BUILT_IN to stringResource(R.string.setup_choice_wireless_compat_builtin),
                 HandshakeChoice.ADAPTER to stringResource(R.string.setup_choice_wireless_compat_adapter),
-            ), wirelessCompat) { wirelessCompat = it; settings.wirelessCompatibility = it }
+            ), wirelessCompat) { wirelessCompat = it; settings.link.wirelessCompatibility = it }
             Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             // Needs Android 11, and the standard order of the setup messages.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wirelessCompat != HandshakeChoice.ADAPTER) {
                 Toggle(stringResource(R.string.setup_toggle_wpp_over_tcp_title), stringResource(R.string.setup_toggle_wpp_over_tcp_subtitle), wppOverTcp) {
-                    wppOverTcp = it; settings.wppOverTcp = it
+                    wppOverTcp = it; settings.link.wppOverTcp = it
                     // Either way: off drops what was stored (the cars' Wi-Fi passwords too), on gives cars that failed before another try.
                     net.prototux.aare.transport.wireless.WppTcpConfigs(ctx).forgetAll()
                 }
             }
         }
-        Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
+        Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.sound.resumeMedia = it }
         Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
-            pauseWhileRecording = it; settings.pauseWhileRecording = it
+            pauseWhileRecording = it; settings.sound.pauseWhileRecording = it
         }
         Toggle(stringResource(R.string.setup_toggle_pause_for_car_mic_title), stringResource(R.string.setup_toggle_pause_for_car_mic_subtitle), pauseForCarMic) {
-            pauseForCarMic = it; settings.pauseForCarMic = it
+            pauseForCarMic = it; settings.sound.pauseForCarMic = it
         }
         Toggle(stringResource(R.string.setup_toggle_listen_chime_title), stringResource(R.string.setup_toggle_listen_chime_subtitle), listenChime) {
-            listenChime = it; settings.listenChime = it
+            listenChime = it; settings.sound.listenChime = it
         }
         Toggle(stringResource(R.string.setup_toggle_pause_while_app_talks_title), stringResource(R.string.setup_toggle_pause_while_app_talks_subtitle), pauseWhileAppTalks) {
-            pauseWhileAppTalks = it; settings.pauseWhileAppTalks = it
+            pauseWhileAppTalks = it; settings.sound.pauseWhileAppTalks = it
         }
         Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker) {
-            callsOnSpeaker = it; settings.callsOnPhoneSpeaker = it
+            callsOnSpeaker = it; settings.calls.callsOnPhoneSpeaker = it
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall) {
-                resumeAfterCall = it; settings.resumeAfterCall = it
+                resumeAfterCall = it; settings.calls.resumeAfterCall = it
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
             Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
-                callsToCar = it; settings.callsToCar = it
+                callsToCar = it; settings.calls.callsToCar = it
             }
         }
-        var bluetoothOn by remember { mutableStateOf(settings.bluetoothOnInCar) }
+        var bluetoothOn by remember { mutableStateOf(settings.calls.bluetoothOnInCar) }
         Toggle(stringResource(R.string.setup_toggle_bluetooth_on_title), stringResource(R.string.setup_toggle_bluetooth_on_subtitle), bluetoothOn) {
-            bluetoothOn = it; settings.bluetoothOnInCar = it
+            bluetoothOn = it; settings.calls.bluetoothOnInCar = it
         }
         if (bluetoothOn) {
-            var bluetoothOff by remember { mutableStateOf(settings.bluetoothOffAfterCar) }
+            var bluetoothOff by remember { mutableStateOf(settings.calls.bluetoothOffAfterCar) }
             Toggle(stringResource(R.string.setup_toggle_bluetooth_off_title), stringResource(R.string.setup_toggle_bluetooth_off_subtitle), bluetoothOff) {
-                bluetoothOff = it; settings.bluetoothOffAfterCar = it
+                bluetoothOff = it; settings.calls.bluetoothOffAfterCar = it
             }
         }
         Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
-            autoPair = it; settings.autoPairCarBluetooth = it
+            autoPair = it; settings.link.autoPairCarBluetooth = it
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(btAddr, { btAddr = it; settings.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),
+        OutlinedTextField(btAddr, { btAddr = it; settings.link.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.setup_bt_address_label)) },
             supportingText = { Text(stringResource(R.string.setup_bt_address_hint)) },
             singleLine = true)
@@ -160,13 +160,13 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
 @Composable
 private fun UpdatesSection(settings: Settings) {
     val ctx = LocalContext.current
-    var checkUpdates by remember { mutableStateOf(settings.checkUpdates) }
+    var checkUpdates by remember { mutableStateOf(settings.app.checkUpdates) }
     // What "Check now" found, shown next to it; [checking] while it asks.
     var updateStatus by remember { mutableStateOf<String?>(null) }
     val checking = stringResource(R.string.update_checking)
     if (BuildConfig.UPDATE_CHECK) Section(stringResource(R.string.setup_section_updates)) {
         Toggle(stringResource(R.string.setup_toggle_updates_title), stringResource(R.string.setup_toggle_updates_subtitle), checkUpdates) {
-            checkUpdates = it; settings.checkUpdates = it; UpdateChecker.refresh(ctx, force = it)
+            checkUpdates = it; settings.app.checkUpdates = it; UpdateChecker.refresh(ctx, force = it)
             updateStatus = null
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,7 +190,7 @@ private fun UpdatesSection(settings: Settings) {
 @Composable
 private fun LocationSection(settings: Settings, refresh: Int) {
     val ctx = LocalContext.current
-    var carGps by remember { mutableStateOf(settings.carGpsForPhone) }
+    var carGps by remember { mutableStateOf(settings.driving.carGpsForPhone) }
     // Read here, not in the Section's lambda, so coming back from Developer options re-checks it.
     @Suppress("UNUSED_EXPRESSION") refresh
     val mockAllowed = Capability.MOCK_LOCATION.granted(ctx)
@@ -198,29 +198,29 @@ private fun LocationSection(settings: Settings, refresh: Int) {
     Section(stringResource(R.string.setup_section_location)) {
         val locationPrivileged = rememberPrivileged()
         if (locationPrivileged.locationBridge) {
-            var bridge by remember { mutableStateOf(settings.locationForCarApps) }
+            var bridge by remember { mutableStateOf(settings.driving.locationForCarApps) }
             Toggle(stringResource(R.string.setup_toggle_location_for_car_apps_title), stringResource(R.string.setup_toggle_location_for_car_apps_subtitle), bridge) {
-                bridge = it; settings.locationForCarApps = it
+                bridge = it; settings.driving.locationForCarApps = it
             }
         }
         if (locationPrivileged.locationSwitch) {
-            var locationOn by remember { mutableStateOf(settings.locationOnInCar) }
+            var locationOn by remember { mutableStateOf(settings.driving.locationOnInCar) }
             Toggle(stringResource(R.string.setup_toggle_location_on_title), stringResource(R.string.setup_toggle_location_on_subtitle), locationOn) {
-                locationOn = it; settings.locationOnInCar = it
+                locationOn = it; settings.driving.locationOnInCar = it
             }
-            var locationOff by remember { mutableStateOf(settings.locationOffAfterCar) }
+            var locationOff by remember { mutableStateOf(settings.driving.locationOffAfterCar) }
             Toggle(stringResource(R.string.setup_toggle_location_off_title), stringResource(R.string.setup_toggle_location_off_subtitle), locationOff) {
-                locationOff = it; settings.locationOffAfterCar = it
+                locationOff = it; settings.driving.locationOffAfterCar = it
             }
             if (locationOff) {
-                var offAlways by remember { mutableStateOf(settings.locationOffAlways) }
+                var offAlways by remember { mutableStateOf(settings.driving.locationOffAlways) }
                 Toggle(stringResource(R.string.setup_toggle_location_off_always_title), stringResource(R.string.setup_toggle_location_off_always_subtitle), offAlways) {
-                    offAlways = it; settings.locationOffAlways = it
+                    offAlways = it; settings.driving.locationOffAlways = it
                 }
             }
         }
         Toggle(stringResource(R.string.setup_toggle_car_gps_title), stringResource(R.string.setup_toggle_car_gps_subtitle), carGps) {
-            carGps = it; settings.carGpsForPhone = it
+            carGps = it; settings.driving.carGpsForPhone = it
         }
         if (carGps) Check(stringResource(R.string.setup_check_mock_location_title), stringResource(R.string.setup_check_mock_location_subtitle), mockAllowed) {
             ctx.openFix(Capability.MOCK_LOCATION)
@@ -234,32 +234,32 @@ private fun LocationSection(settings: Settings, refresh: Int) {
 
 @Composable
 private fun VideoSection(settings: Settings) {
-    var fps60 by remember { mutableStateOf(settings.prefer60fps) }
-    var maxH by remember { mutableIntStateOf(settings.maxVideoHeight) }
-    var forceH264 by remember { mutableStateOf(settings.forceH264) }
-    var softwareH264 by remember { mutableStateOf(settings.softwareH264Encoder) }
-    var constantBitrate by remember { mutableStateOf(settings.constantBitrateVideo) }
+    var fps60 by remember { mutableStateOf(settings.video.prefer60fps) }
+    var maxH by remember { mutableIntStateOf(settings.video.maxVideoHeight) }
+    var forceH264 by remember { mutableStateOf(settings.video.forceH264) }
+    var softwareH264 by remember { mutableStateOf(settings.video.softwareH264Encoder) }
+    var constantBitrate by remember { mutableStateOf(settings.video.constantBitrateVideo) }
     Section(stringResource(R.string.setup_section_video)) {
-        Toggle(stringResource(R.string.setup_toggle_60fps_title), stringResource(R.string.setup_toggle_60fps_subtitle), fps60) { fps60 = it; settings.prefer60fps = it }
+        Toggle(stringResource(R.string.setup_toggle_60fps_title), stringResource(R.string.setup_toggle_60fps_subtitle), fps60) { fps60 = it; settings.video.prefer60fps = it }
         Choices(stringResource(R.string.setup_choice_max_resolution), listOf(480, 720, 1080, 1440).map { "$it" to "${it}p" }, "$maxH") {
-            maxH = it.toInt(); settings.maxVideoHeight = maxH
+            maxH = it.toInt(); settings.video.maxVideoHeight = maxH
         }
         Text(stringResource(R.string.setup_hint_lower_resolution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.forceH264 = it }
+        Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.video.forceH264 = it }
         if (forceH264) {
             Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264) {
-                softwareH264 = it; settings.softwareH264Encoder = it
+                softwareH264 = it; settings.video.softwareH264Encoder = it
             }
         }
         Toggle(stringResource(R.string.setup_toggle_constant_bitrate_title), stringResource(R.string.setup_toggle_constant_bitrate_subtitle), constantBitrate) {
-            constantBitrate = it; settings.constantBitrateVideo = it
+            constantBitrate = it; settings.video.constantBitrateVideo = it
         }
     }
 }
 
 @Composable
 private fun KnownCarsSection(settings: Settings) {
-    var cars by remember { mutableStateOf(settings.knownCars) }
+    var cars by remember { mutableStateOf(settings.cars.knownCars) }
     // The car "Forget" was pressed for, asked about first.
     var forgetting by remember { mutableStateOf<String?>(null) }
     Section(stringResource(R.string.setup_section_your_cars)) {
@@ -282,7 +282,7 @@ private fun KnownCarsSection(settings: Settings) {
                 title = { Text(stringResource(R.string.setup_forget_car_title, name)) },
                 text = { Text(stringResource(R.string.setup_forget_car_body)) },
                 confirmButton = {
-                    TextButton(onClick = { settings.forgetCar(name); cars = settings.knownCars; forgetting = null }) {
+                    TextButton(onClick = { settings.forgetCar(name); cars = settings.cars.knownCars; forgetting = null }) {
                         Text(stringResource(R.string.setup_action_forget))
                     }
                 },
@@ -337,7 +337,7 @@ private fun TrustedHeadUnitsSection(pins: Map<String, Set<String>>, onForget: (S
 private fun CompanionCars(settings: Settings, trustedKeys: Set<String>) {
     val ctx = LocalContext.current
     var cars by remember { mutableStateOf(CarCompanion.cars(ctx)) }
-    var shizukuWifi by remember { mutableStateOf(settings.companionWifiShizuku) }
+    var shizukuWifi by remember { mutableStateOf(settings.link.companionWifiShizuku) }
     var failure by remember { mutableStateOf<String?>(null) }
     // The association's own callback reports the result; this only notices a dismissed dialog.
     val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { cars = CarCompanion.cars(ctx) }
@@ -366,7 +366,7 @@ private fun CompanionCars(settings: Settings, trustedKeys: Set<String>) {
         if (cars.isEmpty() && candidates.isEmpty()) Text(stringResource(R.string.setup_companion_empty), style = MaterialTheme.typography.bodyMedium)
         failure?.let { Text(stringResource(R.string.setup_companion_failed, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         if (cars.isNotEmpty()) Toggle(stringResource(R.string.setup_toggle_companion_shizuku_title), stringResource(R.string.setup_toggle_companion_shizuku_subtitle), shizukuWifi) {
-            shizukuWifi = it; settings.companionWifiShizuku = it
+            shizukuWifi = it; settings.link.companionWifiShizuku = it
         }
     }
 }

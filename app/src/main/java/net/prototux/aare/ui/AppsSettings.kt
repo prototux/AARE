@@ -54,6 +54,7 @@ import net.prototux.aare.host.CarAppInfo
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.host.PhoneApp
 import net.prototux.aare.host.UnsupportedCarApp
+import net.prototux.aare.settings.BarPrefs
 import net.prototux.aare.ui.car.RailButtonsEditor
 import net.prototux.aare.ui.car.RailEndButton
 import net.prototux.aare.ui.car.movedAmong
@@ -66,12 +67,12 @@ private class LauncherLists(val carApps: List<CarAppInfo>, val media: List<Phone
 @Composable
 internal fun AppsCard(settings: Settings) {
     val ctx = LocalContext.current
-    var hidden by remember { mutableStateOf(settings.hiddenApps) }
-    var phoneScreen by remember { mutableStateOf(settings.phoneScreen) }
-    var browser by remember { mutableStateOf(settings.browser) }
-    var browserUrl by remember { mutableStateOf(settings.browserUrl) }
-    var videos by remember { mutableStateOf(settings.videos) }
-    var videoWindow by remember { mutableStateOf(settings.videoSmallWindow) }
+    var hidden by remember { mutableStateOf(settings.apps.hiddenApps) }
+    var phoneScreen by remember { mutableStateOf(settings.apps.phoneScreen) }
+    var browser by remember { mutableStateOf(settings.apps.browser) }
+    var browserUrl by remember { mutableStateOf(settings.apps.browserUrl) }
+    var videos by remember { mutableStateOf(settings.videos.videos) }
+    var videoWindow by remember { mutableStateOf(settings.videos.videoSmallWindow) }
     var videosAllowed by remember { mutableStateOf(net.prototux.aare.player.LocalVideos.granted(ctx)) }
     val videoPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         videosAllowed = ok
@@ -102,13 +103,13 @@ internal fun AppsCard(settings: Settings) {
             val messages = messaging.filter { it.packageName !in shown }
             // Every pick, also one whose package has a native entry: launcherCandidates keeps it
             // when that entry is hidden, as the car does (CarRuntime.inAppList).
-            val launched = if (settings.standaloneApps && launcher) settings.standaloneAppPackages else emptySet()
+            val launched = if (settings.apps.standaloneApps && launcher) settings.apps.standaloneAppPackages else emptySet()
             LauncherLists(car, media, messages, if (launched.isEmpty()) emptyList() else launchableApps(ctx).filter { it.pkg in launched })
         }
     }
     fun toggle(pkg: String, visible: Boolean) {
         hidden = if (visible) hidden - pkg else hidden + pkg
-        settings.hiddenApps = hidden
+        settings.apps.hiddenApps = hidden
     }
     val l = lists
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -144,24 +145,24 @@ internal fun AppsCard(settings: Settings) {
             // car-side settings from the car itself.
             AppRow(null, stringResource(R.string.setup_app_entry_phone), stringResource(R.string.setup_app_builtin_subtitle), CarRuntime.PHONE_ID !in hidden) { toggle(CarRuntime.PHONE_ID, it) }
             AppRow(null, stringResource(R.string.setup_app_entry_notifications), stringResource(R.string.setup_app_builtin_subtitle), CarRuntime.NOTIFICATIONS_ID !in hidden) { toggle(CarRuntime.NOTIFICATIONS_ID, it) }
-            AppRow(null, stringResource(R.string.phone_section_title), stringResource(R.string.phone_app_row_subtitle), phoneScreen) { phoneScreen = it; settings.phoneScreen = it }
-            AppRow(null, stringResource(R.string.browser_app_label), stringResource(R.string.browser_app_row_subtitle), browser) { browser = it; settings.browser = it }
+            AppRow(null, stringResource(R.string.phone_section_title), stringResource(R.string.phone_app_row_subtitle), phoneScreen) { phoneScreen = it; settings.apps.phoneScreen = it }
+            AppRow(null, stringResource(R.string.browser_app_label), stringResource(R.string.browser_app_row_subtitle), browser) { browser = it; settings.apps.browser = it }
             if (browser) {
                 OutlinedTextField(
-                    value = browserUrl, onValueChange = { browserUrl = it; settings.browserUrl = it },
+                    value = browserUrl, onValueChange = { browserUrl = it; settings.apps.browserUrl = it },
                     label = { Text(stringResource(R.string.browser_url_label)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
                 Text(stringResource(R.string.browser_hint_parked), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
-            AppRow(null, stringResource(R.string.videos_app_label), stringResource(R.string.videos_app_row_subtitle), videos) { videos = it; settings.videos = it }
+            AppRow(null, stringResource(R.string.videos_app_label), stringResource(R.string.videos_app_row_subtitle), videos) { videos = it; settings.videos.videos = it }
             if (videos) {
                 Check(stringResource(R.string.videos_check_permission_title), stringResource(R.string.videos_check_permission_subtitle), videosAllowed) {
                     videoPermission.launch(net.prototux.aare.player.LocalVideos.permission)
                 }
                 Toggle(stringResource(R.string.videos_small_window_title), stringResource(R.string.videos_small_window_subtitle), videoWindow) {
-                    videoWindow = it; settings.videoSmallWindow = it
+                    videoWindow = it; settings.videos.videoSmallWindow = it
                 }
                 JellyfinSettings(settings)
             }
@@ -215,12 +216,12 @@ private fun launcherCandidates(l: LauncherLists, hidden: Set<String>, phoneScree
 @Composable
 private fun AppOrder(settings: Settings, l: LauncherLists, hidden: Set<String>, phoneScreen: Boolean, browser: Boolean, videos: Boolean) {
     val all = launcherCandidates(l, hidden, phoneScreen, browser, videos)
-    var order by remember { mutableStateOf(settings.appOrder) }
+    var order by remember { mutableStateOf(settings.apps.appOrder) }
     val index = order.withIndex().associate { (i, k) -> k to i }
     val sorted = all.sortedWith(compareBy({ index[it.first] ?: Int.MAX_VALUE }, { it.second.lowercase() }))
     fun move(i: Int, by: Int) {
         val merged = order.movedAmong(sorted.map { it.first }, i, by)
-        order = merged; settings.appOrder = merged
+        order = merged; settings.apps.appOrder = merged
     }
     Section(stringResource(R.string.setup_section_app_order)) {
         val drag = remember { RowDrag() }
@@ -243,22 +244,22 @@ private fun AppOrder(settings: Settings, l: LauncherLists, hidden: Set<String>, 
 @Composable
 private fun RailAppsSection(settings: Settings, l: LauncherLists, hidden: Set<String>, phoneScreen: Boolean, browser: Boolean, videos: Boolean) {
     val candidates = launcherCandidates(l, hidden, phoneScreen, browser, videos)
-    var compact by remember { mutableStateOf(settings.compactRail) }
-    var spacing by remember { mutableStateOf(settings.railSpacing) }
-    var chosen by remember { mutableStateOf(settings.railApps) }
-    var buttons by remember { mutableStateOf(RailEndButton.parse(settings.railButtons)) }
-    fun setChosen(keys: List<String>) { chosen = keys; settings.railApps = keys }
+    var compact by remember { mutableStateOf(settings.bar.compactRail) }
+    var spacing by remember { mutableStateOf(settings.bar.railSpacing) }
+    var chosen by remember { mutableStateOf(settings.bar.railApps) }
+    var buttons by remember { mutableStateOf(RailEndButton.parse(settings.bar.railButtons)) }
+    fun setChosen(keys: List<String>) { chosen = keys; settings.bar.railApps = keys }
     val chosenIndex = chosen.withIndex().associate { (i, k) -> k to i }
     val sorted = candidates.sortedWith(compareBy({ chosenIndex[it.first] ?: Int.MAX_VALUE }, { it.second.lowercase() }))
     Section(stringResource(R.string.setup_section_car_rail)) {
         Text(stringResource(R.string.setup_car_rail_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Toggle(stringResource(R.string.setup_toggle_compact_rail_title), stringResource(R.string.setup_toggle_compact_rail_subtitle), compact) {
-            compact = it; settings.compactRail = it
+            compact = it; settings.bar.compactRail = it
         }
         Spacer(Modifier.height(8.dp))
-        val gap = spacing ?: railGapDp(compact, bottom = settings.railPosition == Settings.RAIL_BOTTOM)
-        fun setSpacing(dp: Int?) { spacing = dp; settings.railSpacing = dp }
+        val gap = spacing ?: railGapDp(compact, bottom = settings.bar.railPosition == BarPrefs.RAIL_BOTTOM)
+        fun setSpacing(dp: Int?) { spacing = dp; settings.bar.railSpacing = dp }
         Text(stringResource(R.string.setup_rail_spacing), style = MaterialTheme.typography.bodyLarge)
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { setSpacing(gap - 1) }, enabled = gap > 0) { Text("\u2212") }
@@ -269,7 +270,7 @@ private fun RailAppsSection(settings: Settings, l: LauncherLists, hidden: Set<St
             TextButton(onClick = { setSpacing(null) }, enabled = spacing != null) { Text(stringResource(R.string.setup_rail_spacing_reset)) }
         }
         Spacer(Modifier.height(8.dp))
-        RailButtonsEditor(buttons, 48.dp) { buttons = it; settings.railButtons = it.map(RailEndButton::id) }
+        RailButtonsEditor(buttons, 48.dp) { buttons = it; settings.bar.railButtons = it.map(RailEndButton::id) }
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.dash_menu_apps), style = MaterialTheme.typography.titleMedium)
         val drag = remember { RowDrag() }

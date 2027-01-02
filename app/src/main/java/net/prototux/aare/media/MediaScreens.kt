@@ -137,7 +137,7 @@ internal fun MediaAppScreen(hub: DefaultMediaHub, app: MediaApp, driving: Boolea
     // With a visualizer, now playing takes the whole screen: the bar's two buttons float over it.
     // Not while driving: the visual is off then, and the usual top bar is back.
     @Suppress("UNUSED_EXPRESSION") hub.visualSettings // recompose when they change
-    val floating = ui.view == MediaView.NOW_PLAYING && NowPlayingVisuals.onNowPlaying(hub.settings.nowPlayingVisual, driving) != null
+    val floating = ui.view == MediaView.NOW_PLAYING && NowPlayingVisuals.onNowPlaying(hub.settings.visualizer.nowPlayingVisual, driving) != null
     Box(
         modifier
             .background(MaterialTheme.colorScheme.background)

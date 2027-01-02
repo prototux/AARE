@@ -61,12 +61,12 @@ internal class CarControls(
     override fun dismissEvent(event: NextEvent) = feeds.dismissEvent(event)
     override fun saveDashLayouts(json: String) {
         ui.dashLayouts = DashLayoutStore.fromJson(json)
-        settings.dashboardLayouts = json
+        settings.dashboard.dashboardLayouts = json
     }
 
     override fun moveBarButton(x: Float, y: Float) {
-        settings.barButtonPosition = x to y
-        ui.barButtonPosition = settings.barButtonPosition
+        settings.bar.barButtonPosition = x to y
+        ui.barButtonPosition = settings.bar.barButtonPosition
     }
     override fun switchDashLayout(layoutId: String?) {
         val key = ui.headUnitKey ?: return
@@ -74,7 +74,7 @@ internal class CarControls(
         if (store !== ui.dashLayouts) saveDashLayouts(store.toJson())
         // A saved layout shows only with the dashboard set to Custom.
         if (layoutId != null && !ui.dashboardCustom) {
-            settings.dashboardCustom = true
+            settings.dashboard.dashboardCustom = true
             ui.dashboardCustom = true
         }
     }
@@ -118,17 +118,17 @@ internal class CarControls(
         when (app.kind) {
             CarAppKind.MEDIA -> {
                 ui.activeMediaAppId = app.id
-                settings.lastMediaApp = app.packageName
+                settings.apps.lastMediaApp = app.packageName
                 media.apps.value.firstOrNull { it.packageName == app.packageName }?.let { media.select(it) }
             }
             CarAppKind.NAVIGATION -> {
                 ui.activeNavAppId = app.id
-                settings.lastNavApp = app.packageName
+                settings.apps.lastNavApp = app.packageName
                 hosted.connection(app.id)?.connect()
             }
             CarAppKind.STANDALONE -> if (app.isNavigation) {
                 ui.activeNavAppId = app.id
-                settings.lastNavApp = app.packageName
+                settings.apps.lastNavApp = app.packageName
             }
             else -> hosted.connection(app.id)?.connect()
         }

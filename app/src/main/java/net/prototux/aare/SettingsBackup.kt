@@ -3,13 +3,14 @@ package net.prototux.aare
 import java.io.InputStream
 import org.json.JSONArray
 import org.json.JSONObject
+import net.prototux.aare.settings.LookPrefs
 
 /**
- * AARE's settings (Settings.kt's SharedPreferences) as JSON, for exporting to a file and
+ * AARE's settings ([Settings]' SharedPreferences) as JSON, for exporting to a file and
  * importing it back. Pure mapping, with no SharedPreferences or Context of its own, so it's
  * tested directly; MainActivity does the actual file picking (SAF) and overwrite confirmation.
  *
- * Only the keys in [ALLOWED] move, each with the SharedPreferences type Settings.kt reads it
+ * Only the keys in [ALLOWED] move, each with the SharedPreferences type Settings reads it
  * with. A file is not trusted: an entry with another key or another type is skipped, because
  * writing an Int where Settings calls getBoolean would throw ClassCastException on every launch.
  *
@@ -26,8 +27,8 @@ object SettingsBackup {
     enum class Type(val tag: String) { STRING("s"), BOOLEAN("b"), INT("i"), LONG("l"), FLOAT("f"), STRING_SET("set") }
 
     /**
-     * The settings that may be exported and imported, with the type Settings.kt reads each one
-     * with. A setting added to Settings.kt stays out until it's added here: before adding one,
+     * The settings that may be exported and imported, with the type Settings reads each one
+     * with. A new setting stays out until it's added here: before adding one,
      * check it isn't in [BLOCKED], device-specific, or a secret (home-automation servers, MQTT
      * hosts and users, tokens and passwords never go in a file the user may share).
      */
@@ -181,9 +182,9 @@ object SettingsBackup {
     )
 
     /**
-     * Keys Settings.kt keeps that aren't settings to carry to another phone: this phone's or this
+     * Keys Settings keeps that aren't settings to carry to another phone: this phone's or this
      * car's own state, bookkeeping, and anything personal or secret. Neither exported nor
-     * reported on import (a file carrying one is just skipped). Every key Settings.kt uses is in
+     * reported on import (a file carrying one is just skipped). Every key Settings uses is in
      * exactly one of [ALLOWED], [BLOCKED] or this set: a test fails on a new key that isn't, so
      * each new setting gets a decision about the backup.
      */
@@ -247,7 +248,7 @@ object SettingsBackup {
             val type = ALLOWED[key]
             val value = type?.let { decode(it, settings.get(key)) }
             // The photo behind "custom" isn't in the file, so it would leave the dashboard blank.
-            if (value == null || (key == "wallpaper" && value == Settings.WALLPAPER_CUSTOM)) skipped += key
+            if (value == null || (key == "wallpaper" && value == LookPrefs.WALLPAPER_CUSTOM)) skipped += key
             else values[key] = value
         }
         return Imported(values, skipped, blocked)

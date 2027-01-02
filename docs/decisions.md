@@ -1278,12 +1278,12 @@ No Home/Work shortcuts: AARE has none for hosted navigation apps either.
 ## Settings export and import
 
 Exports and imports go through an allow-list (`SettingsBackup.ALLOWED`): each setting that may move
-between phones, with the `SharedPreferences` type Settings.kt reads it with. A setting added later
+between phones, with the `SharedPreferences` type `Settings` reads it with. A setting added later
 stays out until someone adds it there on purpose.
 
-Every key Settings.kt uses has to be in one of three lists: `ALLOWED`, `BLOCKED`, or
+Every key `Settings` uses has to be in one of three lists: `ALLOWED`, `BLOCKED`, or
 `NOT_BACKED_UP` (this phone's or car's own state, bookkeeping, and anything personal or secret). A
-test scans Settings.kt and fails on a key in none of them. Without it, a new setting is silently
+test scans `Settings.kt` and the `settings` package and fails on a key in none of them. Without it, a new setting is silently
 left out of backups, and nobody notices until a phone is replaced.
 
 - An import file is not trusted. An entry with an unknown key, a blocked key or another type than
@@ -2873,3 +2873,16 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   it has to be typed in. What was read is kept apart from the setting of that name: that one is also sent to other cars, and those
   work without it.
 - The phone's secret and its paired cars are in a preferences file of their own, which a settings backup doesn't know.
+
+## Settings: one class per topic
+
+`Settings` had grown to 163 properties in one class of 1,149 lines, from 199 in 1.0.0. It now only holds the topics
+(`settings.video`, `settings.sound`, `settings.messages`…), each a class of its own in the `settings` package.
+
+- **Nothing stored changes**: one file, the same keys, the same defaults, the same rules for values from older versions. All
+  properties were compared with the old class, for a new and an old install: what they read, and what each write stores.
+- A plain setting is one line, `var videos: Boolean by prefs.boolean("videos", false)` (`settings/Stored.kt`). Each read still asks
+  the store: several `Settings` live at once, and one must see what another wrote.
+- The topics are made on first use, as `Settings` is often made for a single value.
+- What belongs to several topics stays in `Settings`: a new install's defaults, forgetting a car, the backup.
+- The properties kept their names, so a search finds their whole history.

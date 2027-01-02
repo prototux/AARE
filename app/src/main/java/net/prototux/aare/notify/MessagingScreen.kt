@@ -71,7 +71,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 /**
  * A messaging app on the car screen, as Android Auto shows it: the conversations of its
  * notifications, read aloud, marked as read, or answered with the car keyboard when parked.
- * Message text is hidden while driving; it is read aloud instead. With Settings.voiceReply, a
+ * Message text is hidden while driving; it is read aloud instead. With Settings.messages.voiceReply, a
  * reply can also be dictated, while driving too: it is read back and sent on Send or a spoken "yes".
  */
 @Composable
@@ -86,7 +86,7 @@ internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRun
     var openKey by remember(app.id) { mutableStateOf<String?>(null) }
     var replying by remember(app.id) { mutableStateOf(false) }
     var voiceReplying by remember(app.id) { mutableStateOf(false) }
-    val voiceReply = remember { Settings(context).voiceReply }
+    val voiceReply = remember { Settings(context).messages.voiceReply }
     val open = conversations?.firstOrNull { it.key == openKey }
 
     // The car keyboard is for parked use only.

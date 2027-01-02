@@ -53,7 +53,7 @@ class VideoEncoder(
     /** SPS/PPS only in the codec config, not repeated before key frames (vehicles.json `videoHeadersOnce`). */
     private val headersOnce: Boolean = false,
     /**
-     * Opt-in (Settings.softwareH264Encoder): H.264 from the phone's software encoder instead of the
+     * Opt-in (Settings.video.softwareH264Encoder): H.264 from the phone's software encoder instead of the
      * default one, for head units that play the default encoder's stream as a slideshow. If the
      * phone has no software encoder or it fails to start, the default encoder is used.
      */

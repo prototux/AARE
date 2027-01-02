@@ -22,7 +22,7 @@ class DrivingMode(context: Context, private val settings: Settings) {
 
     fun start() {
         restoreLeftOver(context, nm, prefs)
-        if (!settings.dndWhileDriving || !Capability.DO_NOT_DISTURB.granted(context)) return
+        if (!settings.messages.dndWhileDriving || !Capability.DO_NOT_DISTURB.granted(context)) return
         val current = nm.currentInterruptionFilter
         // Already quieter than "priority only": leave it.
         if (current != NotificationManager.INTERRUPTION_FILTER_ALL) return
@@ -43,11 +43,11 @@ class DrivingMode(context: Context, private val settings: Settings) {
 
     /** A message arrived (notification key [key]); answers it if auto-reply is on. Main thread. */
     fun onMessage(key: String, group: Boolean) {
-        if (!settings.autoReply || group) return
+        if (!settings.messages.autoReply || group) return
         val listener = CarNotificationListener.instance ?: return
         val c = listener.conversations().firstOrNull { it.key == key } ?: return
         if (!c.canReply || !replied.add(c.packageName + "/" + c.title)) return
-        if (listener.reply(c, settings.autoReplyText)) DiagLog.add("driving: auto-replied to a message")
+        if (listener.reply(c, settings.messages.autoReplyText)) DiagLog.add("driving: auto-replied to a message")
     }
 
     companion object {

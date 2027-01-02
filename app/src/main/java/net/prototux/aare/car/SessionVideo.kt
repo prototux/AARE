@@ -45,7 +45,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
     // encoder callback thread; without it a restart can leave them seeing a stale display/mapper.
     @Volatile private var encoder: VideoEncoder? = null
     @Volatile var captureSink: CarScreenCaptureSink? = null
-    @Volatile var recordCarScreen: Boolean = settings.recordCarScreen
+    @Volatile var recordCarScreen: Boolean = settings.video.recordCarScreen
     @Volatile var display: ProjectionDisplay? = null
     @Volatile var touch: TouchMapper? = null
     /** The video codec matched to this head unit (phone-hardware ∩ car-advertised), chosen at discovery. */
@@ -71,9 +71,9 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
 
     /** Matches the head unit's advertised video codecs against what this phone can hardware-encode. */
     fun pickVideoCodec(offers: List<VideoOffer>): VideoCodecKind {
-        val kind = matchVideoCodec(offers.mapNotNull { it.codec }.toSet(), settings.forceH264) { VideoEncoder.hardwareEncodes(it) }
+        val kind = matchVideoCodec(offers.mapNotNull { it.codec }.toSet(), settings.video.forceH264) { VideoEncoder.hardwareEncodes(it) }
         val line = "video codec: ${kind.label} (car offers ${offers.map { it.codecName }.distinct().joinToString()}" +
-            (if (settings.forceH264) ", H.264 forced" else "") + ")"
+            (if (settings.video.forceH264) ", H.264 forced" else "") + ")"
         Log.i(TAG, line)
         DiagLog.add(line)
         return kind
@@ -82,9 +82,9 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
     fun videoListener(rightHandDrive: Boolean) = object : CarScreenListener {
         override fun chooseOffer(offers: List<VideoOffer>, preferred: List<Int>): Int {
             offeredVideo = offers
-            val limit = vehicleOverride?.maxHeight ?: settings.maxVideoHeight
+            val limit = vehicleOverride?.maxHeight ?: settings.video.maxVideoHeight
             val chosen = chooseVideo(offers, preferred, limit,
-                vehicleOverride?.prefer60fps ?: settings.prefer60fps, videoCodec, vehicleOverride?.videoResolutions)
+                vehicleOverride?.prefer60fps ?: settings.video.prefer60fps, videoCodec, vehicleOverride?.videoResolutions)
             DiagLog.add("video sizes: car offers ${describeOffers(offers)}; limit ${limit}p, using #$chosen")
             return chosen
         }
@@ -266,7 +266,7 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
         touchCalibration?.let { DiagLog.add("calibration: using the one saved for ${carName}: ${it.describe()}") }
 
         val ch = channel ?: return
-        recordCarScreen = settings.recordCarScreen
+        recordCarScreen = settings.video.recordCarScreen
         // lateinit: the sink below needs to know whether its encoder is still the current one.
         lateinit var enc: VideoEncoder
         val projectionSink = object : VideoEncoder.Sink {
@@ -315,12 +315,12 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
             isRecordingWanted = { recordCarScreen },
             requestKeyFrame = { encoder?.requestKeyFrame() },
             // The switch says whether it records: left on, it would promise a video that isn't being made.
-            onRecordingOver = { main.post { if (!closed) settings.recordCarScreen = false } },
+            onRecordingOver = { main.post { if (!closed) settings.video.recordCarScreen = false } },
         )
         val limitFrameRate = vehicleOverride?.limitFrameRate != false
-        enc = VideoEncoder(w, h, fps, kind = videoCodec, constantBitrate = settings.constantBitrateVideo,
+        enc = VideoEncoder(w, h, fps, kind = videoCodec, constantBitrate = settings.video.constantBitrateVideo,
             headersOnce = vehicleOverride?.videoHeadersOnce == true, limitFrameRate = limitFrameRate,
-            softwareH264 = settings.forceH264 && settings.softwareH264Encoder, sink = capture)
+            softwareH264 = settings.video.forceH264 && settings.video.softwareH264Encoder, sink = capture)
         enc.start()
         encoder = enc
         captureSink = capture
@@ -468,9 +468,9 @@ internal class SessionVideo(shared: SessionShared) : SessionPart(shared) {
         calibration.close()
         teardownVideo()
         // A recording left on ends with the car (saved above), so the next drive isn't recorded by surprise.
-        if (settings.recordCarScreen) {
+        if (settings.video.recordCarScreen) {
             recordCarScreen = false
-            settings.recordCarScreen = false
+            settings.video.recordCarScreen = false
             DiagLog.add("car screen recording: switched off with the car")
         }
     }

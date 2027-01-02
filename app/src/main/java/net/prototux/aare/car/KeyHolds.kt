@@ -3,7 +3,7 @@ package net.prototux.aare.car
 import android.view.KeyEvent
 
 /**
- * The car's buttons that have an action of their own for holding them (`Settings.carKeyHoldMap`).
+ * The car's buttons that have an action of their own for holding them (`Settings.controls.carKeyHoldMap`).
  * Such a button can't act when it goes down, as nobody knows yet which of the two it is: its down
  * waits. Let go soon, it is [pass]ed on with the up after it, and the button does what it does
  * without this. Held (the key injector's long press, or the car's), the action runs through [onHold]
