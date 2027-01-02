@@ -24,6 +24,7 @@ import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import com.google.protobuf.CodedInputStream
 import com.google.protobuf.InvalidProtocolBufferException
 import com.google.protobuf.MessageLite
+import java.io.IOException
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
@@ -33,6 +34,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.SSLException
 
 /** The phone's TLS identity. */
 class PhoneIdentity(val certificate: X509Certificate, val privateKey: PrivateKey, val chain: List<X509Certificate> = emptyList())
@@ -79,8 +81,8 @@ class SessionOptions(
         const val VERSION_REQUEST_TIMEOUT_MS = 15_000L
         /**
          * Over USB some head units open the accessory long before they talk on it (a Mazda 6 took
-         * up to 25 s). Waiting costs little there: an unplugged cable ends the read at once, and a
-         * head unit that attaches again replaces the silent session.
+         * up to 25 s). Waiting costs little there: unplugging ends the read of a link that was up, and
+         * a head unit that attaches again replaces the silent session.
          */
         const val USB_VERSION_REQUEST_TIMEOUT_MS = 45_000L
     }
@@ -174,6 +176,9 @@ class AapSession(
      * before TLS began.
      */
     @Volatile var certificateRefusal: CertificateRefusal? = null
+        private set
+    /** A read or a write on the link failed: nothing reaches the head unit on it any more. */
+    @Volatile var linkLost = false
         private set
     @Volatile private var tlsStarted = false
     @Volatile var discovery: ServiceDiscoveryResponse? = null
@@ -373,6 +378,7 @@ class AapSession(
                 m.onSent?.invoke()
             }
         } catch (e: Throwable) {
+            noteLinkError(e)
             fail("write failed", e)
         }
     }
@@ -387,8 +393,14 @@ class AapSession(
         } catch (e: FramingException) {
             onFramingError(e)
         } catch (e: Throwable) {
+            noteLinkError(e)
             fail(if (closed.get()) "closed" else "read failed", e)
         }
+    }
+
+    /** Sets [linkLost], but not for the error that the phone's own close causes. */
+    private fun noteLinkError(e: Throwable) {
+        if (!closed.get() && isLinkError(e)) linkLost = true
     }
 
     /**
@@ -845,6 +857,10 @@ class AapSession(
         private const val DEFERRED_OPEN_MS = 1_000L
 
         private fun now() = System.nanoTime() / 1_000_000
+
+        /** Whether [e] comes from the link rather than from what was read on it: TLS and protobuf errors are [IOException]s too. */
+        internal fun isLinkError(e: Throwable): Boolean =
+            e is IOException && e !is SSLException && e !is InvalidProtocolBufferException
 
         /** The protocol version the phone answers to a head unit asking for [major].[minor]. */
         internal fun versionReply(major: Int, minor: Int): Pair<Int, Int> =

@@ -39,6 +39,8 @@ internal class CurrentSession(
         private set
 
     val running: Boolean get() = session != null
+    /** A session runs that a wireless link can't take the place of ([SessionInfo.givesWay]). */
+    val occupied: Boolean get() = session?.let { info?.givesWay(it.reachedHeadUnit) != true } ?: false
     /** When the running or last session started (elapsedRealtime); 0 before the first. */
     val startedAt: Long get() = info?.startedAt ?: 0L
     /** The running session came in over the head unit server's LAN listener, which turns off after it. */
@@ -50,6 +52,11 @@ internal class CurrentSession(
     /** What follows the LAN session is decided: nothing later (a session's end, the service's) decides it again. */
     fun lanSettled() {
         info = info?.settled()
+    }
+
+    /** Whether the running session's USB link may be a lost one that Android still lists: see [SessionInfo.maybeGone]. */
+    fun linkMaybeGone(maybe: Boolean) {
+        info = info?.copy(maybeGone = maybe)
     }
 
     /**
@@ -64,6 +71,10 @@ internal class CurrentSession(
         mirror: Boolean = true, lanOneShot: Boolean = false, onIntroduced: (() -> Unit)? = null,
     ): Boolean {
         if (destroyed) return false
+        session?.takeIf { kind == LinkKind.WIRELESS && !occupied }?.let { silent ->
+            log("USB: no word from the head unit on a link that may be gone; ${connector.name} takes over")
+            dropSilent(silent)
+        }
         if (running) {
             log("already connected; refusing ${connector.name}")
             return false
