@@ -56,8 +56,8 @@ sealed interface JoinResult {
 enum class WirelessHandshake {
     /**
      * What strict built-in head units need: a version response carrying the device serial and
-     * phone_info, the credentials asked for at once after the start request, the start response
-     * and the connection status once joined, and phone pings throughout.
+     * phone_info, the credentials asked for at once after the start request and the start response
+     * right behind, the connection status once joined, and phone pings throughout.
      */
     BUILT_IN,
 
@@ -105,8 +105,8 @@ class WirelessBootstrapException(
  * The orders seen in the wild are all accepted: version request then start request (openauto
  * sends both back to back, real cars too), a bare start request (WirelessAndroidAutoDongle, which
  * aborts unless the next thing it reads is our WifiInfoRequest), and credentials sent without
- * being asked. The head unit is only told "success" once [Listener.connectWifi] says the phone
- * really is on the network. A head unit that answers our version response and then waits can be
+ * being asked. A start request is answered at once, as some head units send nothing more before that;
+ * that the phone is on the network, the connection status says, once [Listener.connectWifi] did. A head unit that answers our version response and then waits can be
  * sent our own WifiStartRequest (see [Options.phoneStartDelayMs]).
  *
  * The same exchange runs over TCP (WPP over TCP, [Options.tcp]) once a head unit told us where:
@@ -285,7 +285,7 @@ class WirelessBootstrap(
         private set
 
     /** The head unit's AAP server, from its WifiStartRequest or from its answer to ours ([phoneStarted]). */
-    private class Endpoint(val ip: String, val port: Int, val phoneStarted: Boolean)
+    private class Endpoint(val ip: String, val port: Int)
 
     private sealed class Negotiated {
         /** [credentials] is null over TCP, where the phone is already on the network. */
@@ -353,12 +353,8 @@ class WirelessBootstrap(
             }
             if (ip != endpoint.ip) log.w("wireless: head unit sent no usable IP (\"${endpoint.ip}\"), using the gateway $ip")
 
-            // Order as the official phone (aa-proxy-rs and open-headunit both expect 7 then 6). The
-            // dongle hangs up after reading two frames, so failing to send these is not fatal: the
+            // The dongle hangs up after reading two frames, so failing to send this is not fatal: the
             // head unit already knows everything it needs and the TCP connect is the real test.
-            // A head unit that answered our own WifiStartRequest has nothing to get a response to, and
-            // the adapter order already acknowledged the start request when it came.
-            if (!adapterOrder && !endpoint.phoneStarted) sendQuietly(WppMessageId.START_RESPONSE, startResponse(joined.localAddress, WppStatus.SUCCESS))
             sendConnectionStatus(WppStatus.SUCCESS)
             ensureOpen()
             state = State.READY
@@ -514,12 +510,14 @@ class WirelessBootstrap(
                         if (request.hasReason()) " (reason ${request.reason})" else "")
                     checkPort(request.port, request.hasPort())
                     if (start != null) log.w("wireless: repeated WifiStartRequest, using the latest one")
-                    start = Endpoint(request.ipAddress, request.port, phoneStarted = false)
+                    start = Endpoint(request.ipAddress, request.port)
                     phoneStartDueAt = Long.MAX_VALUE
-                    // Adapters wait for this acknowledgement before they take the info request.
-                    if (adapterOrder) send(WppMessageId.START_RESPONSE, startResponse(null, WppStatus.SUCCESS))
+                    // Adapters wait for the answer before they take the info request. Others take nothing
+                    // but the info request first, and some of them send no credentials before the answer.
+                    if (adapterOrder) answerStart()
                     // A phone that already has the credentials skips the info request.
                     if (credentials == null && infoRequests == 0) requestInfo()
+                    if (!adapterOrder) answerStart()
                     deadline = now() + options.messageTimeoutMs
                 }
                 WppMessageId.START_RESPONSE -> {
@@ -533,7 +531,7 @@ class WirelessBootstrap(
                         WppStatus.SUCCESS -> {
                             log.i("wireless: head unit accepted our WifiStartRequest, AAP server ${response.ipAddress}:${response.port}")
                             checkPort(response.port, response.hasPort())
-                            start = Endpoint(response.ipAddress, response.port, phoneStarted = true)
+                            start = Endpoint(response.ipAddress, response.port)
                             if (credentials == null && infoRequests == 0) requestInfo()
                         }
                         // Keep asking through these, 2 s apart, for 50 s.
@@ -943,6 +941,10 @@ class WirelessBootstrap(
             if (!closed.get()) log.w("wireless: could not send ${WppMessageId.name(id)}: $e")
         }
     }
+
+    /** The answer to a WifiStartRequest. Before the join there is no address to give, which head units only log. */
+    private fun answerStart() =
+        sendQuietly(WppMessageId.START_RESPONSE, startResponse(options.tcp?.joined?.localAddress, WppStatus.SUCCESS))
 
     private fun startResponse(localAddress: String?, status: Int): ByteArray =
         WifiStartResponse.newBuilder()

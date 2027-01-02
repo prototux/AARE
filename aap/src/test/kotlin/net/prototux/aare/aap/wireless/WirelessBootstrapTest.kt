@@ -133,11 +133,12 @@ class WirelessBootstrapTest {
         assertEquals(2, version.minor)
         assertEquals(WppStatus.SUCCESS, version.status)
         hu.expect(WppMessageId.INFO_REQUEST)
-        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
-
+        // answered at once, before there is an address to give
         val start = WifiStartResponse.parseFrom(hu.expect(WppMessageId.START_RESPONSE).payload)
         assertEquals(WppStatus.SUCCESS, start.status.number)
-        assertEquals("10.0.0.23", start.ipAddress)
+        assertFalse(start.hasIpAddress())
+
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
         assertEquals(WppStatus.SUCCESS, status(hu.expect(WppMessageId.CONNECTION_STATUS)))
         assertEquals("10.0.0.1" to 5000, phone.ready.poll(2, TimeUnit.SECONDS))
 
@@ -312,9 +313,9 @@ class WirelessBootstrapTest {
         assertEquals(WppMessageId.INFO_REQUEST, hu.read().id)
         hu.send(WppMessageId.INFO_RESPONSE, infoResponse(mode = WppSecurityMode.WPA2_WPA3_PERSONAL, bssid = ""))
         assertTrue(joinStarted.await(2, TimeUnit.SECONDS))
-        // then it reads two frames, whatever they are (here keepalive pings), and hangs up
+        // then it reads two frames, whatever they are (here the start response and a keepalive ping), and hangs up
+        assertEquals(WppMessageId.START_RESPONSE, hu.read().id)
         assertEquals(WppMessageId.PING_REQUEST, hu.read().id)
-        hu.read()
         hu.hangUp()
 
         // losing the link after the credentials is not fatal: the TCP connect is what matters
@@ -346,12 +347,12 @@ class WirelessBootstrapTest {
 
         hu.send(WppMessageId.START_REQUEST, startRequest())
         hu.expect(WppMessageId.INFO_REQUEST)
+        hu.expect(WppMessageId.START_RESPONSE)
         hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
         phone.credentials.take()
         hu.send(WppMessageId.PING_REQUEST, WifiPingRequest.newBuilder().setTimestamp(42).build())
         assertEquals(42, WifiPingRequest.parseFrom(hu.expect(WppMessageId.PING_RESPONSE).payload).timestamp)
         release.countDown()
-        hu.expect(WppMessageId.START_RESPONSE)
         hu.expect(WppMessageId.CONNECTION_STATUS)
     }
 
@@ -362,8 +363,9 @@ class WirelessBootstrapTest {
 
         hu.send(WppMessageId.START_REQUEST, startRequest())
         hu.expect(WppMessageId.INFO_REQUEST)
+        hu.expect(WppMessageId.START_RESPONSE)
         hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
-        // only a failed WifiConnectionStatus: no WifiStartResponse claiming success
+        // that the start was taken says nothing about the network: only this does
         val frame = hu.read()
         assertEquals(WppMessageId.CONNECTION_STATUS, frame.id)
         val connectionStatus = WifiConnectionStatus.parseFrom(frame.payload)
@@ -385,6 +387,7 @@ class WirelessBootstrapTest {
         start(Phone { JoinResult.Failed(WppStatus.WIFI_NETWORK_UNAVAILABLE, "no address on \"AndroidAuto-HU\" after 40 s") })
         hu.send(WppMessageId.START_REQUEST, startRequest())
         hu.expect(WppMessageId.INFO_REQUEST)
+        hu.expect(WppMessageId.START_RESPONSE)
         hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
         val connectionStatus = WifiConnectionStatus.parseFrom(hu.expect(WppMessageId.CONNECTION_STATUS).payload)
         assertEquals(WppStatus.WIFI_NETWORK_UNAVAILABLE, connectionStatus.status.number)
@@ -461,6 +464,7 @@ class WirelessBootstrapTest {
         start(phone)
         hu.send(WppMessageId.START_REQUEST, startRequest())
         hu.expect(WppMessageId.INFO_REQUEST)
+        hu.expect(WppMessageId.START_RESPONSE)
         hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
         assertEquals(WppStatus.WIFI_NETWORK_UNAVAILABLE, status(hu.expect(WppMessageId.CONNECTION_STATUS)))
         awaitEnd()
@@ -495,6 +499,7 @@ class WirelessBootstrapTest {
 
         hu.send(WppMessageId.START_REQUEST, startRequest())
         hu.expect(WppMessageId.INFO_REQUEST)
+        hu.expect(WppMessageId.START_RESPONSE)
         hu.send(WppMessageId.INFO_RESPONSE, infoResponse(mode = WppSecurityMode.WPA2_ENTERPRISE))
         assertEquals(WppStatus.WIFI_INCORRECT_CREDENTIALS, status(hu.expect(WppMessageId.CONNECTION_STATUS)))
         awaitEnd()
@@ -530,16 +535,20 @@ class WirelessBootstrapTest {
         assertFalse(WirelessBootstrap.isDongle(null))
     }
 
+    /** Some head units send no credentials before their start request is answered. */
     @Test(timeout = 10_000)
-    fun infoRequestIsRetried() {
+    fun theStartRequestIsAnsweredAtOnceAndTheInfoRequestRetried() {
         val phone = Phone { JoinResult.Joined() }
         start(phone, WirelessBootstrap.Options(messageTimeoutMs = 3_000, infoRetryMs = 200, keepaliveIntervalMs = 0, frameGapMs = 0))
 
         hu.send(WppMessageId.START_REQUEST, startRequest())
-        hu.expect(WppMessageId.INFO_REQUEST)
-        hu.expect(WppMessageId.INFO_REQUEST) // first one "lost"
+        assertEquals(WppMessageId.INFO_REQUEST, hu.read().id)
+        assertEquals(WppMessageId.START_RESPONSE, hu.read().id)
+        assertEquals("the first one \"lost\"", WppMessageId.INFO_REQUEST, hu.read().id)
         hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
-        hu.expect(WppMessageId.START_RESPONSE)
+        var frame = hu.read()
+        while (frame.id == WppMessageId.INFO_REQUEST) frame = hu.read()
+        assertEquals("answered once", WppMessageId.CONNECTION_STATUS, frame.id)
         assertNotNull(phone.ready.poll(2, TimeUnit.SECONDS))
     }
 
@@ -556,7 +565,8 @@ class WirelessBootstrapTest {
         assertTrue(e.message.orEmpty(), e.message.orEmpty().contains("timed out after 1000 ms waiting for a WifiInfoResponse"))
         assertTrue("the caller redials", e.whileNegotiating)
         // one request, then one every 200 ms until the 1 s timeout: more than the 3 a fixed count would allow
-        assertTrue("${requests.size} requests", requests.size >= 4 && requests.all { it.id == WppMessageId.INFO_REQUEST })
+        assertTrue("${requests.size} requests", requests.count { it.id == WppMessageId.INFO_REQUEST } >= 4)
+        assertEquals("the start request was answered once", 1, requests.count { it.id != WppMessageId.INFO_REQUEST })
     }
 
     @Test(timeout = 10_000)
@@ -680,7 +690,8 @@ class WirelessBootstrapTest {
 
         hu.send(WppMessageId.START_REQUEST, startRequest(ip = "192.168.4.1"))
         assertEquals(WppMessageId.INFO_REQUEST, hu.read().id)
-        // the dongle aborts on anything else; the info response is withheld, so nothing else is due
+        assertEquals(WppMessageId.START_RESPONSE, hu.read().id)
+        // the info response is withheld, so nothing else is due
         val next = LinkedBlockingQueue<Result<WppFrame>>()
         thread(name = "hu-reader", isDaemon = true) { next.put(runCatching { hu.read() }) }
         assertNull("the phone sent something unprompted", next.poll(300, TimeUnit.MILLISECONDS))
