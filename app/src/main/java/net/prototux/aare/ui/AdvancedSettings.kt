@@ -46,6 +46,7 @@ import net.prototux.aare.SettingsBackup
 import net.prototux.aare.root.Root
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.ui.theme.ThemeStore
 import net.prototux.aare.video.CaptureFolder
 import net.prototux.aare.video.CarScreenshot
 
@@ -198,11 +199,12 @@ internal fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val json = SettingsBackup.export(settings.all).toString(2)
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }
-                    .onFailure { DiagLog.add("settings export failed: ${it.javaClass.simpleName}") }.isSuccess
+                runCatching {
+                    val json = SettingsBackup.export(settings.all, ThemeStore.forBackup(ctx)).toString(2)
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) }
+                }.onFailure { DiagLog.add("settings export failed: ${it.javaClass.simpleName}") }.isSuccess
             }
             if (!ok) Toast.makeText(ctx, R.string.setup_backup_export_failed, Toast.LENGTH_LONG).show()
         }
@@ -238,7 +240,7 @@ internal fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
                             Toast.makeText(ctx, R.string.setup_backup_import_failed, Toast.LENGTH_LONG).show()
                             return@launch
                         }
-                        settings.restore(imported.values)
+                        ThemeStore.restore(ctx, imported.themes) { settings.restore(imported.values) }
                         if (imported.skipped.isNotEmpty()) DiagLog.add("settings import skipped ${imported.skipped.size}: ${imported.skipped.joinToString(limit = 10)}")
                         if (imported.blocked.isNotEmpty()) DiagLog.add("settings import left blocked keys unchanged: ${imported.blocked.joinToString()}")
                         val done = (if (imported.skipped.isEmpty()) ctx.getString(R.string.setup_backup_import_done)
