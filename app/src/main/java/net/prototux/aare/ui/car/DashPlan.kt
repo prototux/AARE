@@ -82,23 +82,21 @@ internal fun rememberDashPlan(
     // Dashboard), as many as there is room for, the first getting the big space.
     // With the layout shelf open, the layout tried there (see DashLayoutShelf).
     val previewing = editor == null && key != null && state.layoutPickerOpen
-    val custom = if (previewing) state.layoutPreviewId != null else state.shownDashLayout != null
-    val store = if (previewing) state.dashLayouts.selectLayout(key!!, state.layoutPreviewId) else state.dashLayouts
+    val custom = if (previewing) state.dashLayoutById(state.layoutPreviewId) else state.dashLayoutInUse()
     val automatic = defaultDashLayout(w, h, gutter.value, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
     // A layout only tried isn't drawn at its own density yet: whether its cards have room is asked at that one.
-    val (fitW, fitH) = if (previewing) contentSizeAt(w, h, state.densityDpi, store.forHeadUnit(key!!).activeLayout.let { it?.densityDpi ?: state.carDensityDpi.takeIf { dpi -> dpi > 0 } })
+    val (fitW, fitH) = if (previewing) contentSizeAt(w, h, state.densityDpi, custom?.densityDpi ?: state.carDensityDpi.takeIf { it > 0 })
         else w to h
-    val saved = if (editor != null || key == null || !custom) null
-        else store.resolveLayout(key, fitW, fitH, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id }, hasContent, known,
-            emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig)
+    val saved = if (editor != null || custom == null) null
+        else state.dashLayouts.resolveLayout(key ?: HeadUnitKey.SHARED, fitW, fitH, gutter.value, DISPLAY_MIN_SIZES, state.dashboardCards.map { it.id },
+            hasContent, known, emptyPolicy = EmptyCardPolicy.PER_CARD, mapBig = state.dashboardMapBig, layout = custom)
     val resolved = editor?.tree ?: saved?.root ?: automatic
-    val spacing = editSpacing ?: saved?.layoutId?.let { id -> store.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
-        ?.let { dashSpacing(it.gapDp, it.marginDp, gutter.value) } ?: dashSpacing(null, null, gutter.value)
+    // The corners and background of the layout shown (null: the theme's), which each card can override.
+    val shownLayout = if (editor != null) editor.active else custom?.takeIf { it.id == saved?.layoutId }
+    val spacing = editSpacing ?: shownLayout?.let { dashSpacing(it.gapDp, it.marginDp, gutter.value) }
+        ?: dashSpacing(null, null, gutter.value)
     val cw = spacing.width(w)
     val ch = spacing.height(h)
-    // The corners and background of the layout shown (null: the theme's), which each card can override.
-    val shownLayout = if (editor != null) editor.active
-        else saved?.layoutId?.let { id -> store.forHeadUnit(key!!).layouts.firstOrNull { it.id == id } }
     val themeRadius = LocalCarDimens.current.cardRadius
     // A card set to hide when empty that always shows a little (the phone, between calls) shrinks to a strip
     // instead. Not in the editor, which shows every card at its size.
