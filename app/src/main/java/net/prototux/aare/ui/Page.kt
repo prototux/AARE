@@ -3,6 +3,7 @@ package net.prototux.aare.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -55,6 +56,9 @@ internal enum class Page(
     THEME(R.string.setup_choice_theme, null, Icons.Rounded.Palette, parent = CAR_SCREEN),
     /** Everything a theme lets change. */
     THEME_DETAILS(R.string.look_customize, null, Icons.Rounded.Tune, parent = THEME),
+    THEME_SKIN(R.string.theme_page_skin, R.string.theme_page_skin_line, Icons.Rounded.Brush, parent = THEME_DETAILS),
+    THEME_LAYOUT(R.string.setup_choice_layout, R.string.theme_page_layout_line, Icons.Rounded.Dashboard, parent = THEME_DETAILS),
+    THEME_OPTIONS(R.string.theme_page_options, R.string.theme_page_options_line, Icons.Rounded.Widgets, parent = THEME_DETAILS),
     DASHBOARD(R.string.setup_section_dashboard, R.string.dash_page_subtitle, Icons.Rounded.Widgets, parent = CAR_SCREEN),
     FACES(R.string.faces_page_title, null, Icons.Rounded.Schedule, parent = DASHBOARD),
     VISUALS(R.string.visuals_title, null, Icons.Rounded.GraphicEq, parent = SOUND),
