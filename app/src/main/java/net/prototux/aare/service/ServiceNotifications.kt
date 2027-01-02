@@ -170,7 +170,7 @@ internal class ServiceNotifications(
             _phoneAddressWanted.value = true
             ensureChannel(context)
             val open = PendingIntent.getActivity(context, PHONE_ADDRESS_ID,
-                MainActivity.openSetting(context, Page.CARS, R.string.setup_bt_address_label), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                MainActivity.openSetting(context, Page.CONNECTION, R.string.setup_bt_address_label), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val text = context.getString(R.string.notif_phone_address_text)
             context.getSystemService(NotificationManager::class.java).notify(PHONE_ADDRESS_ID, builder(context).setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.notif_phone_address_title)).setContentText(text)

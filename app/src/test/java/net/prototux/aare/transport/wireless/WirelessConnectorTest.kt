@@ -3,6 +3,10 @@ package net.prototux.aare.transport.wireless
 import java.io.IOException
 import java.net.SocketException
 import java.net.SocketTimeoutException
+import net.prototux.aare.aap.wireless.JoinResult
+import net.prototux.aare.aap.wireless.WirelessBootstrap
+import net.prototux.aare.aap.wireless.WirelessHandshake
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +15,27 @@ import org.junit.Test
 class WirelessConnectorTest {
     // What Network's socket factory throws when the bind is refused (the message of its ErrnoException cause).
     private val refused = "Binding socket to network 129 failed: EPERM (Operation not permitted)"
+
+    private val first = WirelessBootstrap.Options()
+
+    @Test
+    fun aCarThatDoesNotStartIsAskedOnEveryDialButOnlyWaitedForOnARedial() {
+        val dial = WirelessConnector.asking(first, waitedBefore = false)
+        assertEquals(WirelessBootstrap.PHONE_START_DELAY_MS, dial.phoneStartDelayMs)
+        assertFalse(dial.waitsOutNotYet)
+        val redial = WirelessConnector.asking(first, waitedBefore = true)
+        assertEquals(WirelessBootstrap.PHONE_START_DELAY_MS, redial.phoneStartDelayMs)
+        assertTrue(redial.waitsOutNotYet)
+    }
+
+    @Test
+    fun adaptersAndTheCarsOwnNetworkAreOnlyAskedOnARedial() {
+        val tcp = first.copy(tcp = WirelessBootstrap.TcpLink(JoinResult.Joined()))
+        for (options in listOf(first.copy(adapter = true), first.copy(handshake = WirelessHandshake.ADAPTER), tcp)) {
+            assertEquals(0L, WirelessConnector.asking(options, waitedBefore = false).phoneStartDelayMs)
+            assertEquals(WirelessBootstrap.PHONE_START_DELAY_MS, WirelessConnector.asking(options, waitedBefore = true).phoneStartDelayMs)
+        }
+    }
 
     @Test
     fun aRefusedBindIsTheVpn() {

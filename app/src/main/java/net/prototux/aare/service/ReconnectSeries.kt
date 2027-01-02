@@ -13,6 +13,7 @@ import net.prototux.aare.R
 import net.prototux.aare.link.LinkEnd
 import net.prototux.aare.link.LinkStage
 import net.prototux.aare.transport.wireless.WirelessReconnect
+import net.prototux.aare.transport.wireless.WirelessRetry
 
 /** Reconnects a wireless session whose link dropped mid-drive, and decides when not to ([WirelessReconnect]). */
 internal class ReconnectSeries(
@@ -45,7 +46,10 @@ internal class ReconnectSeries(
      * restart their own Bluetooth, which ends the series here and starts AARE once it's back (#421).
      */
     fun onSessionEnded(end: LinkEnd, phoneRefused: Boolean, restart: Boolean) {
-        val address = bluetooth.address ?: return
+        val address = bluetooth.address
+        // Somebody pressed the car's button: as good as a tap on Connect.
+        if (restart && address != null) wireless.askedFor(address) else if (end.during == LinkStage.RUNNING) wireless.askedIsDone()
+        if (address == null) return
         used = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - current.startedAt,
             onCarScreen = end.during == LinkStage.RUNNING, used = used)
         val dropped = restart || WirelessReconnect.linkDropped(end.error, goodbye = end.carSaidGoodbye, refused = end.carRefused || phoneRefused)
@@ -64,29 +68,36 @@ internal class ReconnectSeries(
                 BluetoothDevice.BOND_BONDED
         }.getOrDefault(false)
         return WirelessReconnect.shouldReconnect(linkDropped, userEnded, settings.link.wireless, bonded,
-            bluetoothDisconnected = WirelessReconnect.bluetoothWentDown(bluetooth.downAt, droppedAt))
+            bluetoothDisconnected = WirelessReconnect.bluetoothWentDown(bluetooth.downAt, droppedAt)) &&
+            mayConnectWirelessly(context, address, asked = wireless.stillAsked(address))
     }
 
     /**
      * One connection attempt (without the "car not ready" retries, which have their own budget)
-     * after each growing wait, until a session starts, the budget is spent, the user stops AARE or
-     * the car's Bluetooth disconnects. A session that starts ends the series only once it has run
+     * after each growing wait, until a session starts, the budget is spent, the user stops AARE, the
+     * car's Bluetooth disconnects or nothing there takes the dial. While its Bluetooth stays up, the
+     * attempts go on after the budget for some minutes. A session that starts ends the series only once it has run
      * for a while: if it drops again soon, its onEnded continues this one.
      */
     private fun start(address: String) {
         job?.cancel()
         val lock = awake.connecting()
         job = scope.launch {
+            // How the last attempt of this series failed; null before one did.
+            var failure: WirelessRetry.Failure? = null
             while (true) {
                 lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
                 // Checked before each announce and wait too: wireless turned off during an attempt
                 // ends the series now, so the idle stop can run, instead of after one more wait.
                 if (!current.running && !wanted(address, linkDropped = true)) { finish("the car went away or wireless was turned off"); return@launch }
                 val attempt = used + 1
-                val wait = WirelessReconnect.delayBefore(attempt) ?: break
+                val inBudget = attempt <= WirelessReconnect.ATTEMPTS
+                val wait = (if (inBudget) WirelessReconnect.delayBefore(attempt) else delayWhileThere(address, failure)) ?: break
                 used = attempt
-                log("wireless: the link to the car dropped; reconnecting in ${wait / 1000} s ($attempt/${WirelessReconnect.ATTEMPTS})")
-                val status = context.getString(R.string.notif_status_reconnecting, attempt, WirelessReconnect.ATTEMPTS)
+                log(if (inBudget) "wireless: the link to the car dropped; reconnecting in ${wait / 1000} s ($attempt/${WirelessReconnect.ATTEMPTS})"
+                    else "wireless: the car is still there over Bluetooth; trying again in ${wait / 1000} s")
+                val status = if (inBudget) context.getString(R.string.notif_status_reconnecting, attempt, WirelessReconnect.ATTEMPTS)
+                    else context.getString(R.string.notif_status_connecting_wirelessly)
                 state.update { it.copy(status = status) }
                 notifications.showOngoing(status)
                 delay(wait)
@@ -96,14 +107,21 @@ internal class ReconnectSeries(
                     finish("the car's Bluetooth is not connected"); return@launch
                 }
                 if (!current.running) {
-                    wireless.connect(address, retryWhenNotReady = false)
+                    wireless.connect(address, retryWhenNotReady = false, asked = wireless.stillAsked(address))
                     wireless.join()
                 }
                 if (current.running) return@launch
+                failure = wireless.lastFailure
+                if (WirelessReconnect.gone(failure?.unreachable == true, wireless.bluetoothLink(address), overWifiToo = settings.link.wppOverTcp)) {
+                    finish("the car is gone, its Bluetooth is off or out of reach"); return@launch
+                }
             }
-            finish("no link after ${WirelessReconnect.ATTEMPTS} attempts")
+            finish("no link after $used attempts")
         }.releasing(lock)
     }
+
+    private fun delayWhileThere(address: String, failure: WirelessRetry.Failure?): Long? = WirelessReconnect.delayWhileThere(
+        wireless.bluetoothLink(address), mayPass = failure?.mayPass == true, sinceDropMs = SystemClock.elapsedRealtime() - droppedAt)
 
     /** Ends a reconnect series (or the watch of a session not reconnected); [why] is logged if there was one. */
     private fun finish(why: String?) {
@@ -137,6 +155,7 @@ internal class ReconnectSeries(
     /** The user ended the connection: nothing reconnects until the next session. */
     fun endedByUser() {
         userEnded = true
+        wireless.askedIsDone()
         finish(null)
     }
 

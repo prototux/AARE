@@ -135,7 +135,7 @@ internal fun rememberPhoneLayoutEdit(
     formatName: (Int) -> String,
     onStoreChange: (DashLayoutStore) -> Unit,
 ): PhoneLayoutEdit {
-    val entry = store.forHeadUnit(key)
+    val entry = store.editorEntry(key)
     val ui = remember { PhoneEditorUi() }
     val state = remember(key, initialLayoutId) { PhoneEditorState(ui, initialLayoutId, initialTab) }
     val activeSaved = state.editingLayoutId?.let { id -> entry.layouts.firstOrNull { it.id == id } }

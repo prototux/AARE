@@ -31,21 +31,25 @@ internal class AapOverWireless(
         val known = KnownHeadUnits(context)
         // Wireless projection doesn't start with head units known not to support it, going by who
         // the head unit said it was last time (vehicles.json `wireless: false`, unless the car's
-        // "Car quirks" page allows it); never with one that already worked wirelessly.
+        // page says to try anyway); never with one that already worked wirelessly.
         known.skipWireless(address) {
             VehicleOverrides.effective(VehicleOverrides.forHeadUnit(context, it), known.quirks(address))?.wireless == false
         }?.let { denied ->
             log("wireless: ${denied.name.ifBlank { address }} doesn't do wireless Android Auto (vehicles.json), not connecting")
             return null
         }
-        val changingWifi = changingWifi(context, address)
+        val rules = rulesBeforeSession(context, address)
+        val changingWifi = rules?.changingWifi == true
         if (changingWifi) log("wireless: this car names its Wi-Fi anew each time: waiting for it in a scan, retrying longer while it is connected")
         val handshake = handshake(address)
         // One connector for the whole series of attempts: it keeps what it learnt from one
         // attempt for the next (which head units wait for the phone to ask them to start, an
         // adapter's one quick first try), and the handshake stays the same throughout.
-        val connector = connector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi)
-        return WirelessSeries(connector.missingPermissions(), changingWifi) {
+        val connector = connector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi, rules?.wirelessPings)
+        // An adapter expects a quick dial, and has no hands-free or music of its own to wait for.
+        val adapterDialled = handshake == WirelessHandshake.ADAPTER || WirelessBootstrap.isDongle(runCatching { device.name }.getOrNull())
+        val firstDialWorked = if (adapterDialled || !connector.dialsBluetooth(device)) null else connector::firstDialWorked
+        return WirelessSeries(connector.missingPermissions(), changingWifi, firstDialWorked) {
             aap.start(connector.connect(device), LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
             button.watch(address, connector.setupLink)
         }
@@ -59,11 +63,11 @@ internal class AapOverWireless(
      * The adapter handshake leaves both out. A car associated as a companion device can have its
      * Wi-Fi request approved without Android's dialog ([CarWifiApproval]).
      */
-    private fun connector(address: String, handshake: WirelessHandshake, phoneName: String?, changingWifi: Boolean) =
+    private fun connector(address: String, handshake: WirelessHandshake, phoneName: String?, changingWifi: Boolean, pings: Boolean?) =
         WirelessConnector(context, DiagAapLog, WirelessConnector.Options(bootstrap = WirelessBootstrap.Options(
             deviceSerial = settings.link.instanceId, instanceId = settings.link.instanceId, deviceName = phoneName,
             phoneBluetoothAddress = PhoneBluetoothAddress.find(context, settings)?.uppercase(Locale.ROOT),
-            phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake),
+            phoneWifiFrequencies = ::phoneWifiFrequencies, handshake = handshake, phonePings = pings),
             preApproveWifi = { credentials -> approval.approve(address, credentials) }, awaitWifiScan = changingWifi,
             wppTcp = wppTcp(handshake, changingWifi)))
 

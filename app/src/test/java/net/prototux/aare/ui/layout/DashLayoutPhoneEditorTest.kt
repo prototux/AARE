@@ -65,6 +65,18 @@ class DashLayoutPhoneEditorTest {
     }
 
     @Test
+    fun theSharedLayoutsAreDrawnForACarsScreenThatIsNotSavedWithThem() {
+        val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
+        val store = DashLayoutStore().saveLayout(HeadUnitKey.SHARED, NamedDashLayout("s", "S", mapLeaf)).rememberContentSize(mazda, 1580, 616, 160)
+        val entry = store.editorEntry(HeadUnitKey.SHARED)
+        assertEquals(1580f to 616f, phoneEditorContentSize(entry))
+        assertEquals(160, entry.carDensityDpi)
+        assertEquals("s", entry.activeLayout?.id)
+        assertEquals(0, store.forHeadUnit(HeadUnitKey.SHARED).contentWidthDp)
+        assertEquals(store.forHeadUnit(mazda), store.editorEntry(mazda))
+    }
+
+    @Test
     fun fitCanvasScalePreservesAspectRatioWithinPhoneBounds() {
         // Wide Mazda dashboard fits phone width 340 dp.
         val wide = fitCanvasScale(1580f, 616f, maxCanvasWidthDp = 340f, maxCanvasHeightDp = 360f)

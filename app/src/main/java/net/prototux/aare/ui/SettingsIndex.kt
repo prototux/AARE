@@ -14,29 +14,31 @@ internal object SettingsIndex {
         R.string.quirks_pause_on_guidance_only_title, R.string.quirks_ask_again_when_refused_title,
         R.string.quirks_changing_wifi_title, R.string.quirks_force_electric_title, R.string.quirks_exit_to_car_title,
         R.string.quirks_mic_setup_title, R.string.quirks_video_headers_once_title, R.string.quirks_start_video_on_focus_title,
-        R.string.quirks_keep_awake_sound_title, R.string.quirks_ask_projection_title, R.string.quirks_touch_as_sent_title,
+        R.string.quirks_keep_awake_sound_title, R.string.quirks_ask_projection_title, R.string.quirks_scale_touches_title,
+        R.string.quirks_reconnect_title, R.string.quirks_wireless_pings_title,
     )
 
     val titles: Map<Page, List<Int>> = mapOf(
-        Page.CARS to listOf(
-            R.string.setup_section_connecting, R.string.setup_toggle_wireless_title, R.string.setup_choice_wireless_compat,
-            R.string.setup_toggle_wpp_over_tcp_title, R.string.setup_toggle_bluetooth_on_title,
-            R.string.setup_toggle_bluetooth_off_title, R.string.setup_toggle_auto_pair_title,
+        Page.CARS to listOf(R.string.setup_section_your_cars, R.string.setup_section_trusted_head_units),
+        Page.CONNECTION to listOf(
+            R.string.setup_section_connecting, R.string.setup_toggle_wireless_title, R.string.setup_toggle_bluetooth_on_title,
+            R.string.setup_toggle_bluetooth_off_title,
             R.string.setup_section_location, R.string.setup_toggle_location_for_car_apps_title,
             R.string.setup_toggle_location_on_title, R.string.setup_toggle_location_off_title,
             R.string.setup_toggle_location_off_always_title, R.string.setup_toggle_car_gps_title,
             R.string.setup_check_mock_location_title, R.string.setup_check_background_location_title,
             R.string.setup_section_video, R.string.setup_toggle_60fps_title, R.string.setup_choice_max_resolution,
             R.string.setup_toggle_force_h264_title, R.string.setup_toggle_software_h264_title,
-            R.string.setup_toggle_constant_bitrate_title, R.string.setup_section_your_cars,
-            R.string.setup_section_trusted_head_units, R.string.setup_section_companion,
-            R.string.setup_toggle_companion_shizuku_title, R.string.aa_section_title,
-            R.string.setup_bt_address_label,
+            R.string.setup_toggle_constant_bitrate_title,
+            R.string.connection_more_title, R.string.setup_choice_wireless_compat, R.string.setup_toggle_wpp_over_tcp_title,
+            R.string.setup_toggle_companion_shizuku_title, R.string.setup_toggle_auto_pair_title, R.string.setup_bt_address_label,
+            R.string.aa_section_title,
         ),
-        Page.CAR to listOf(R.string.quirks_wireless_title, R.string.quirks_section_title) + CAR_FIXES,
-        Page.CONNECT_AS to listOf(
-            R.string.connect_as_every_car, R.string.connect_as_one_car, R.string.connect_as_carplay,
-        ),
+        Page.CAR to listOf(
+            R.string.quirks_wireless_title, R.string.connect_as_title, R.string.setup_section_companion, R.string.car_page_trusted,
+            R.string.dash_mode_title, R.string.calibration_title, R.string.quirks_section_title,
+        ) + CAR_FIXES,
+        Page.CONNECT_AS to listOf(R.string.connect_as_every_car, R.string.connect_as_carplay),
         Page.CAR_SCREEN to listOf(
             R.string.setup_section_look, R.string.setup_choice_colors, R.string.setup_choice_night_source,
             R.string.look_customize, R.string.setup_choice_bar, R.string.app_list_style_title,
@@ -44,7 +46,7 @@ internal object SettingsIndex {
             R.string.setup_toggle_split_screen_title, R.string.setup_choice_text_size, R.string.setup_choice_control_size,
             R.string.setup_section_driving, R.string.setup_toggle_passenger_title, R.string.phone_section_title,
             R.string.phone_toggle_enable_title, R.string.phone_check_touch_title,
-            R.string.calibration_title, R.string.setup_choice_theme, R.string.setup_choice_accent,
+            R.string.setup_choice_theme, R.string.setup_choice_accent,
         ),
         Page.DASHBOARD to listOf(
             R.string.dash_page_layout, R.string.dash_mode_title, R.string.dash_layout_preview_title,
@@ -120,7 +122,8 @@ internal object SettingsIndex {
     val shownBy: Map<Int, Int> = mapOf(
         R.string.setup_choice_wireless_compat to R.string.setup_toggle_wireless_title,
         R.string.setup_toggle_wpp_over_tcp_title to R.string.setup_toggle_wireless_title,
-        R.string.setup_section_companion to R.string.setup_toggle_wireless_title,
+        R.string.setup_section_companion to R.string.quirks_wireless_title,
+        R.string.setup_section_trusted_head_units to R.string.setup_section_your_cars,
         R.string.setup_toggle_companion_shizuku_title to R.string.setup_toggle_wireless_title,
         R.string.setup_toggle_bluetooth_off_title to R.string.setup_toggle_bluetooth_on_title,
         R.string.setup_toggle_location_for_car_apps_title to R.string.setup_section_location,
@@ -129,7 +132,6 @@ internal object SettingsIndex {
         R.string.setup_toggle_location_off_always_title to R.string.setup_section_location,
         R.string.setup_check_mock_location_title to R.string.setup_toggle_car_gps_title,
         R.string.setup_toggle_software_h264_title to R.string.setup_toggle_force_h264_title,
-        R.string.connect_as_one_car to R.string.connect_as_every_car,
         R.string.setup_choice_night_source to R.string.setup_choice_colors,
         R.string.dash_rotate_title to R.string.dash_take_turns_title,
         R.string.dash_map_big_title to R.string.dash_mode_title,

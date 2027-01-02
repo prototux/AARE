@@ -36,7 +36,12 @@ internal object WirelessRetry {
          * connection, or the user was just asked to trust its setup certificate.
          */
         val linkFailed: Boolean,
-    )
+        /** Nothing took the Bluetooth connection. */
+        val unreachable: Boolean = false,
+    ) {
+        /** Another attempt, a little later, may go better. */
+        val mayPass: Boolean get() = carNotReady || linkFailed
+    }
 
     sealed interface Step {
         /** Dial again at once, not as one of the retries. */
@@ -66,6 +71,7 @@ internal object WirelessRetry {
                     it is WirelessBootstrapException && it.joinFailed && !wifiDialog ||
                     it is WppCertificateRefusedException
             },
+            unreachable = chain.any { it is WirelessException && it.serviceUnreachable },
         )
     }
 

@@ -11,3 +11,9 @@ internal fun PlaybackInfo.toTrack(cover: ByteArray?) = Track(
     durationMillis = durationMs.takeIf { it > 0 },
     cover = cover,
 )
+
+/**
+ * Whether the car is told that this plays. A player that loads the next song makes no sound for a moment: that is
+ * "paused" for the car, unless it takes it badly ([VehicleOverride.playingBetweenSongs]).
+ */
+internal fun PlaybackInfo.playsForCar(betweenSongs: Boolean): Boolean = playing || (betweenSongs && playWanted)

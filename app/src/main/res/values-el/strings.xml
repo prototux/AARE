@@ -136,7 +136,6 @@
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Ιδιαιτερότητες αυτοκινήτου</string>
     <string name="quirks_hint">Παράκαμψη των ιδιαιτεροτήτων του vehicles.json για ένα αυτοκίνητο: το head unit που συνδέθηκε τελευταίο. Το Αυτόματο κρατά ό,τι ορίζουν γι\' αυτό οι ενσωματωμένες διορθώσεις και το vehicles.json σας. Τα άλλα αυτοκίνητα δεν επηρεάζονται.</string>
-    <string name="quirks_for_car">Για %1$s</string>
     <string name="quirks_no_car">Συνδεθείτε μία φορά σε αυτοκίνητο: οι ιδιαιτερότητές του μπορούν τότε να αλλάξουν εδώ.</string>
     <string name="quirks_automatic">Αυτόματο</string>
     <string name="quirks_on">Ενεργό</string>
@@ -156,9 +155,6 @@
     <string name="quirks_pause_on_guidance_only_title">Παύση μουσικής σε αποκλειστική καθοδήγηση</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Ενεργό: μια αυτόκλητη παραχώρηση μόνο για καθοδήγηση από το αυτοκίνητο θέτει σε παύση τη μουσική του τηλεφώνου, η οποία συνεχίζει στην επόμενη παραχώρηση του αυτοκινήτου. Ανενεργό: η μουσική συνεχίζει να παίζει.</string>
     <string name="quirks_wireless_title">Ασύρματη σύνδεση με αυτό το αυτοκίνητο</string>
-    <string name="quirks_wireless_subtitle">Αυτόματο: ασύρματη σύνδεση εκτός αν οι ενσωματωμένες διορθώσεις ή το vehicles.json σας ορίζουν ότι αυτό το head unit δεν μπορεί. Να επιτρέπεται: ασύρματη σύνδεση ακόμη και τότε. Αποκλεισμός: καμία ασύρματη σύνδεση με αυτό το αυτοκίνητο· τα άλλα αυτοκίνητα και ο διακόπτης Ασύρματη σύνδεση δεν επηρεάζονται.</string>
-    <string name="quirks_wireless_allow">Να επιτρέπεται</string>
-    <string name="quirks_wireless_block">Αποκλεισμός</string>
     <string name="ble_knob_title">Περιστροφικό χειριστήριο Bluetooth</string>
     <string name="ble_knob_hint">Ένα δικό σας περιστροφικό χειριστήριο, για οθόνη αυτοκινήτου που δεν έχει: ένα ESP32 ή κάτι παρόμοιο με το πρωτόκολλο χειριστηρίου του AARE (docs/ble-knob.md). Οι περιστροφές και τα κουμπιά του λειτουργούν όπως το χειριστήριο ενός αυτοκινήτου. Το AARE συνδέεται σε αυτό όσο προβάλλει. Σε Android 11 και παλαιότερα, για να βρεθεί χρειάζεται ενεργή τοποθεσία.</string>
     <string name="ble_knob_scan">Εύρεση χειριστηρίου</string>
@@ -280,7 +276,6 @@
     <string name="setup_forget_car_body">Διαγράφεται επίσης ό,τι θυμάται το AARE για το head unit του. Το αυτοκίνητο εμφανίζεται ξανά εδώ την επόμενη φορά που θα συνδεθεί.</string>
     <string name="setup_section_trusted_head_units">Αξιόπιστα head unit</string>
     <string name="setup_trusted_head_units_hint">Ένα ζευγαρωμένο ασύρματο αυτοκίνητο θεωρείται αξιόπιστο στην πρώτη σύνδεση· ένα νέο head unit USB ή προγραμματιστή μόνο αφού πατήσετε Εμπιστοσύνη (στην ειδοποίησή του ή στην αρχική οθόνη). Εμπιστευτείτε μόνο ένα head unit στο οποίο είστε συνδεδεμένοι αυτή τη στιγμή. Αν ένα head unit εμφανίσει αργότερα διαφορετικό πιστοποιητικό, θα ερωτηθείτε ξανά: εμπιστευτείτε το μόνο αν το λογισμικό του ενημερώθηκε.</string>
-    <string name="setup_trusted_head_units_empty">Κανένα ακόμη.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Εμφάνιση</string>
     <string name="setup_choice_colors">Χρώματα</string>

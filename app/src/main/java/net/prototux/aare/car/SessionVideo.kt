@@ -178,7 +178,7 @@ internal class SessionVideo(
 
     /** The offer the projection runs with (main thread), with the last area the car gave. */
     private var videoOffer: VideoOffer? = null
-    /** Every resolution the car offered: touch maps against its largest, not the one chosen (#269). */
+    /** Every resolution the car offered: a touch that is scaled maps against its largest, not the one chosen (#269). */
     @Volatile private var offeredVideo: List<VideoOffer> = emptyList()
 
     /** Where the UI goes in the frame (main thread). Compose state: a UI config update re-lays it out in place. */
@@ -225,13 +225,13 @@ internal class SessionVideo(
         runtime.showCarScreen(logicalWidth, logicalHeight, carDpi = dpi, vehicleDpi = vehicleOverride?.dpi)
         runtime.rightHandDrive = rightHandDrive
         projectionLayout.value = layout
-        // Pass the declared panel as-is (0 when the head unit declares none); the mapper resolves
-        // the source resolution, including 0x0, visible-pixel and under-declared panels.
+        // The declared panel as-is (0 when the head unit declares none): for the log, and for a head unit
+        // whose touches are scaled.
         val inputCh = touchSize
         val native = offeredVideo.map(::visibleSize).maxByOrNull { it.first.toLong() * it.second }
         touch = TouchMapper(inputCh?.first ?: 0, inputCh?.second ?: 0, layout,
-            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight, calibration = touchCalibration,
-            onVisibleArea = vehicleOverride?.touchOnVisibleArea == true)
+            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight,
+            calibration = touchCalibration?.forPicture(layout.width, layout.height), scaled = vehicleOverride?.scalesTouches == true)
         // The calibration tool works on the frame with the car's own area (a run in progress ends).
         videoOffer?.let { calibration.onProjection(CalibrationController.Projection(layout.width, layout.height, carLayoutOf(it), touchCalibration)) }
     }

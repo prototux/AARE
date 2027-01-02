@@ -80,7 +80,10 @@ class TouchCalibrationTest {
     fun encodesAndDecodes() {
         val c = TouchCalibration(1.0 / 32767, 1e-7, 0.001, -2e-7, 1.0 / 32767, -0.002, 0.01, 0.02, 0.03, 0.04)
         assertEquals(c, TouchCalibration.decode(c.encode()))
+        val sized = c.copy(width = 1920, height = 1080)
+        assertEquals(sized, TouchCalibration.decode(sized.encode()))
         assertNull(TouchCalibration.decode("2;1;2"))
+        assertNull(TouchCalibration.decode(sized.encode().replaceFirst("2;", "1;")))
         assertNull(TouchCalibration.decode("1;a;0;0;0;0;0;0;0;0;0"))
         assertNull(TouchCalibration.decode(null))
     }
@@ -95,6 +98,35 @@ class TouchCalibrationTest {
         assertEquals(640f, plain.mapX(640), 0.001f)
         assertEquals(0.5, c.x(16383.5, 0.0), 1e-9)
         TouchMapper(1280, 720, layout, calibration = c).map(ev(16383, 16383)) // must not throw
+    }
+
+    /** A calibration says by itself where a touch lands: how the touches of a car without one are used changes nothing for it. */
+    @Test
+    fun aCalibrationReplacesTheScalingToo() {
+        val layout = ProjectionLayout.of(1920, 1080, 0, 440, null, null)
+        // A car that counts in the pixels it shows, 1920x640, as saved before the picture's size was.
+        val c = TouchCalibration.decode("1;${1.0 / 1920};0.0;0.0;0.0;${1.0 / 1080};${220.0 / 1080};0.0;${220.0 / 1080};0.0;${220.0 / 1080}")!!
+        val lands = listOf(false, true).map { scaled -> TouchMapper(800, 480, layout, calibration = c.forPicture(1920, 1080), scaled = scaled).land(961, 313) }
+        assertEquals(961.0, lands[0].first.toDouble(), 0.01)
+        assertEquals(533.0, lands[0].second.toDouble(), 0.01)
+        assertEquals(lands[0], lands[1])
+    }
+
+    /** Where the touches of a car that counts in pixels land at another resolution than the one it was calibrated at. */
+    @Test
+    fun aCalibrationInPixelsFollowsThePicture() {
+        val fullHd = TouchCalibration(1.02 / 1920, 0.0, 0.01, 0.0, 0.99 / 1080, 0.0, 0.0, 0.0, 0.0, 0.0, 1920, 1080)
+        val hd = fullHd.forPicture(1280, 720)
+        assertEquals(fullHd.x(960.0, 540.0), hd.x(640.0, 360.0), 1e-9)
+        assertEquals(fullHd.y(960.0, 540.0), hd.y(640.0, 360.0), 1e-9)
+        assertEquals(fullHd, fullHd.forPicture(1920, 1080))
+        // Without the size it was made at, or for a panel with units of its own, the numbers mean the same at any resolution.
+        val unsized = fullHd.copy(width = 0, height = 0)
+        assertEquals(unsized, unsized.forPicture(1280, 720))
+        val panel = TouchCalibration(1.0 / 32767, 0.0, 0.0, 0.0, 1.0 / 32767, 0.0, 0.0, 0.0, 0.0, 0.0, 1920, 1080)
+        assertEquals(panel, panel.forPicture(1280, 720))
+        val smaller = TouchCalibration(1.0 / 1024, 0.0, 0.0, 0.0, 1.0 / 600, 0.0, 0.0, 0.0, 0.0, 0.0, 1280, 720)
+        assertEquals(smaller, smaller.forPicture(1920, 1080))
     }
 
     @Test

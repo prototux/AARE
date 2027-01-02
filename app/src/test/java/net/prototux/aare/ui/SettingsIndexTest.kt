@@ -12,7 +12,7 @@ class SettingsIndexTest {
 
     /** Titles that are no place to go to: parts of a dialog, a notice or another setting. */
     private val elsewhere = setOf(
-        "setup_old_android_dont_show_again", "setup_car_button_press", "setup_car_button_hold", "quirks_for_car", "obd_simulated_title",
+        "setup_old_android_dont_show_again", "setup_car_button_press", "setup_car_button_hold", "obd_simulated_title",
         // The car Fix a problem is about.
         "fix_which_car",
         // The smart home page's dialogs.

@@ -68,7 +68,6 @@
     <string name="setup_action_forget">忘记</string>
     <string name="setup_section_trusted_head_units">已信任的车机</string>
     <string name="setup_trusted_head_units_hint">已配对的无线车辆会在首次连接时自动被信任；新的 USB 或开发者车机则需要你点按“信任”（在其通知或主屏幕中）后才会被信任。请只信任当前正在连接的车机。若车机之后出现不同的证书，系统会再次询问：仅在其软件已更新的情况下才应信任。</string>
-    <string name="setup_trusted_head_units_empty">暂无。</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">外观</string>
     <string name="setup_choice_colors">颜色</string>
@@ -663,7 +662,6 @@
     <string name="vehicles_builtin_fixes_subtitle">AARE 为特定车机提供的修复：在无线连接失败的车机上不用无线、视频尺寸、导航语音、电动车、屏幕像素形状、退出项的名称、每次改名的 Wi-Fi。关闭时：每辆车的表现与之前相同。vehicles.json 规则可为单辆车开启（builtInFixes）。</string>
     <string name="quirks_section_title">车辆特性</string>
     <string name="quirks_hint">覆盖 vehicles.json 中一辆车的特性：最后连接的车机。自动会保留内置车辆修复和您的 vehicles.json 为该车设定的内容。其他车辆不受影响。</string>
-    <string name="quirks_for_car">针对 %1$s</string>
     <string name="quirks_no_car">连接一次车辆后，即可在此处更改其特性。</string>
     <string name="quirks_automatic">自动</string>
     <string name="quirks_on">开</string>
@@ -683,9 +681,6 @@
     <string name="quirks_pause_on_guidance_only_title">仅限引导时暂停音乐</string>
     <string name="quirks_pause_on_guidance_only_subtitle">开：车辆主动发出的仅限引导授权会暂停手机音乐，并在车辆下一次授权时重新播放。关：音乐继续播放。</string>
     <string name="quirks_wireless_title">与此车辆的无线连接</string>
-    <string name="quirks_wireless_subtitle">自动：除非内置车辆修复或您的 vehicles.json 表明此车机不支持，否则进行无线连接。允许：即便如此也进行无线连接。禁止：永不与此车辆建立无线连接；其他车辆及无线连接开关不受影响。</string>
-    <string name="quirks_wireless_allow">允许</string>
-    <string name="quirks_wireless_block">禁止</string>
     <string name="quirks_changing_wifi_title">每次都是新的 Wi-Fi 名称</string>
     <string name="quirks_changing_wifi_subtitle">适用于每次连接时 Wi-Fi 都换新名称的后装屏幕（carplay_wifi_…）。开启：等手机看到该网络后再请求 Android 连接，并在屏幕保持蓝牙连接期间持续重试约三分钟。关闭：与其他车辆相同。</string>
     <string name="ble_knob_title">蓝牙旋钮</string>

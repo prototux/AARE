@@ -119,15 +119,17 @@ class ProjectionService : Service() {
         shared = ServiceShared(this, settings, main, scope, notifications, _state, ::scheduleIdleStop)
         consent = CaptureConsent(shared, goForeground = { goForeground(mediaProjection = true) }, onChanged = { current.session?.onCaptureConsentChanged() })
         current = CurrentSession(shared, media, consent, awake,
-            onStarting = { kind, peerKey -> button.letGo(); reconnects.onSessionStarting(kind, peerKey) }, onEnded = { session, end -> afterSession.onEnded(session, end) })
+            onStarting = { kind, peerKey -> CarArrival(this).over(); button.letGo(); reconnects.onSessionStarting(kind, peerKey) },
+            // Once more at the end: the car's Bluetooth may have come up during the session.
+            onEnded = { session, end -> CarArrival(this).over(); afterSession.onEnded(session, end) })
         val aap = AapStarter(shared, current, certs)
         usb = UsbConnection(shared, current, aap, onUnplugged = { replug.clear() })
         replug = ReplugNotice(shared)
         server = HeadUnitServer(shared, current, aap)
-        button = CarConnectButton(CarButtonPart(shared, current, awake, connectTo = { wireless.connect(it) }), SystemClock::elapsedRealtime)
+        button = CarConnectButton(CarButtonPart(shared, current, awake, connectTo = { wireless.connect(it, asked = true) }), SystemClock::elapsedRealtime)
         val approval = CarWifiApproval(shared)
         val aapOverWireless = AapOverWireless(shared, aap, approval, certs, button)
-        val carPlayOverWireless = CarPlayOverWireless(shared, current, approval, onDialled = { wireless.connect(it) })
+        val carPlayOverWireless = CarPlayOverWireless(shared, current, approval, onDialled = { wireless.connect(it, asked = wireless.stillAsked(it)) })
         wireless = WirelessConnection(shared, current, awake, approval, onConnecting = { button.letGo() }) { protocol ->
             when (protocol) {
                 CarProtocol.AAP -> aapOverWireless
@@ -144,14 +146,14 @@ class ProjectionService : Service() {
         when (intent?.action) {
             ACTION_USB -> accessory(intent)?.let(usb::onAttached)
             ACTION_PROBE_USB -> accessory(intent)?.let(usb::probe)
-            ACTION_WIRELESS -> intent.getStringExtra(EXTRA_DEVICE)?.let { wireless.connect(it) }
+            ACTION_WIRELESS -> intent.getStringExtra(EXTRA_DEVICE)?.let { wireless.connect(it, asked = intent.getBooleanExtra(EXTRA_ASKED, false)) }
             ACTION_PROBE_WIRELESS -> wireless.probeConnected()
             ACTION_JOINED_BY_HAND -> wireless.joinedByHand()
             ACTION_AUDIO_CONSENT -> IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
                 ?.let { consent.accept(intent.getIntExtra(EXTRA_RESULT_CODE, 0), it) }
             ACTION_DOWNLOAD_CERT -> downloads.start()
-            ACTION_STOP -> { stopEverything(); return START_NOT_STICKY }
-            ACTION_DISCONNECT -> disconnect()
+            ACTION_STOP -> { CarArrival(this).over(); stopEverything(); return START_NOT_STICKY }
+            ACTION_DISCONNECT -> { CarArrival(this).over(); disconnect() }
         }
         server.applySettings()
         // Nothing to do: go away (USB attach and the Bluetooth receiver start us again when needed).
@@ -305,6 +307,7 @@ class ProjectionService : Service() {
         const val ACTION_PROBE_WIRELESS = "net.prototux.aare.PROBE_WIRELESS"
         const val ACTION_JOINED_BY_HAND = "net.prototux.aare.JOINED_BY_HAND"
         const val EXTRA_DEVICE = "device"
+        const val EXTRA_ASKED = "asked"
         const val ACTION_AUDIO_CONSENT = "net.prototux.aare.AUDIO_CONSENT"
         const val EXTRA_RESULT_CODE = "code"
         const val EXTRA_RESULT_DATA = "data"
@@ -367,11 +370,13 @@ class ProjectionService : Service() {
         }
 
         /**
-         * A wireless head unit appeared. Starting a foreground service from the background can be
-         * refused; then a notification lets the driver start it with one tap.
+         * A wireless head unit appeared, or the user [asked] for it. Starting a foreground service from
+         * the background can be refused; then a notification lets the driver start it with one tap.
          */
-        fun startWireless(context: Context, address: String) {
-            val intent = Intent(context, ProjectionService::class.java).setAction(ACTION_WIRELESS).putExtra(EXTRA_DEVICE, address)
+        fun startWireless(context: Context, address: String, asked: Boolean = false) {
+            // Before anything starts or shows: a car that waits for the user gets no notification either.
+            if (!mayConnectWirelessly(context, address, asked)) return
+            val intent = Intent(context, ProjectionService::class.java).setAction(ACTION_WIRELESS).putExtra(EXTRA_DEVICE, address).putExtra(EXTRA_ASKED, asked)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {

@@ -32,7 +32,8 @@ class PhoneLayoutEditTest {
         }
     }
 
-    private val empty = DashLayoutStore().rememberContentSize(car, 1580, 616)
+    // The editor for one car only opens once it has a dashboard of its own.
+    private val empty = DashLayoutStore().rememberContentSize(car, 1580, 616).setOwn(car.headUnitName, true)
     private fun saved(root: DashNode) = empty.saveLayout(car, NamedDashLayout("l1", "Main", root), activate = true)
 
     @Test

@@ -236,9 +236,9 @@ class PhoneLocationOwnerTest {
     }
 
     /**
-     * Known gap (docs/decisions.md): a replaced session that stops sharing and shares again before
-     * its teardown takes the providers back, and its end then removes them although the new
-     * session still feeds. Pinned here so the step that closes the gap shows as a test change.
+     * Known gap: a session only learns in its teardown that it was replaced. One that stops sharing
+     * and shares again before takes the providers back, and its end then removes them although the
+     * new session still feeds. Pinned here so the step that closes the gap shows as a test change.
      */
     @Test fun knownGapAnOldSessionThatSharesAgainRemovesTheNewSessionsProviders() {
         val a = feed()

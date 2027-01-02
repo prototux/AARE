@@ -59,6 +59,45 @@ class WirelessReconnectTest {
         assertNull(WirelessReconnect.delayBefore(0))
     }
 
+    /** The waits of a whole series in which each attempt takes 10 s and fails, to a car whose Bluetooth [connected] tells at each time. */
+    private fun waits(mayPass: Boolean = true, connected: (Long) -> Boolean?): List<Long> {
+        var now = 0L
+        val waits = mutableListOf<Long>()
+        while (waits.size < 100) {
+            val wait = WirelessReconnect.delayBefore(waits.size + 1) ?: WirelessReconnect.delayWhileThere(connected(now), mayPass, now) ?: break
+            waits += wait
+            now += wait + 10_000
+        }
+        return waits
+    }
+
+    @Test
+    fun aCarThatIsStillThereIsDialledForTenMinutes() {
+        val waits = waits { true }
+        assertEquals(setOf(WirelessReconnect.THERE_EVERY_MS), waits.drop(5).toSet())
+        assertTrue("${waits.size} attempts", waits.size in 15..30)
+    }
+
+    @Test
+    fun withItsBluetoothDownTheBudgetIsAll() {
+        assertEquals(5, waits { false }.size)
+        assertEquals("nor when Android won't say", 5, waits { null }.size)
+        assertEquals("gone after two minutes", 6, waits { it < 120_000 }.size)
+    }
+
+    /** The driver said no to the car's Wi-Fi, or the session was refused: asking on and on helps nobody. */
+    @Test
+    fun aFailureThatStaysEndsWithTheBudget() = assertEquals(5, waits(mayPass = false) { true }.size)
+
+    @Test
+    fun aCarNobodyAnswersInIsGoneOnceItsBluetoothIsDownToo() {
+        assertTrue(WirelessReconnect.gone(unreachable = true, connected = false, overWifiToo = false))
+        assertFalse("switched on, only busy", WirelessReconnect.gone(unreachable = true, connected = true, overWifiToo = false))
+        assertFalse("Android won't say", WirelessReconnect.gone(unreachable = true, connected = null, overWifiToo = false))
+        assertFalse("an adapter that hangs up after the setup took the dial", WirelessReconnect.gone(unreachable = false, connected = false, overWifiToo = false))
+        assertFalse("its Wi-Fi may be next", WirelessReconnect.gone(unreachable = true, connected = false, overWifiToo = true))
+    }
+
     @Test
     fun aSessionThatRanAWhileStartsAFreshBudget() {
         assertEquals(0, WirelessReconnect.usedAfter(sessionMs = 5 * 60_000, onCarScreen = true, used = 3))

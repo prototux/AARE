@@ -124,7 +124,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Perbaikan yang disertakan AARE untuk head unit tertentu: tanpa nirkabel jika gagal, ukuran video, suara navigasi, mobil listrik, bentuk piksel layar, label Keluar. Mati: semua mobil bekerja seperti sebelumnya. Aturan vehicles.json dapat mengaktifkannya untuk satu mobil (builtInFixes).</string>
     <string name="quirks_section_title">Keunikan mobil</string>
     <string name="quirks_hint">Timpa keunikan vehicles.json untuk satu mobil: head unit yang terakhir terhubung. Otomatis mengikuti perbaikan mobil bawaan dan vehicles.json Anda. Mobil lain tidak terpengaruh.</string>
-    <string name="quirks_for_car">Untuk %1$s</string>
     <string name="quirks_no_car">Hubungkan ke mobil sekali: keunikannya lalu dapat diubah di sini.</string>
     <string name="quirks_automatic">Otomatis</string>
     <string name="quirks_on">Nyala</string>
@@ -144,9 +143,6 @@
     <string name="quirks_pause_on_guidance_only_title">Jeda musik saat hanya panduan</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Nyala: pemberian hanya-panduan tanpa diminta dari mobil menjeda musik ponsel, yang diputar lagi pada pemberian fokus berikutnya dari mobil. Mati: musik tetap diputar.</string>
     <string name="quirks_wireless_title">Nirkabel dengan mobil ini</string>
-    <string name="quirks_wireless_subtitle">Otomatis: hubungkan secara nirkabel kecuali perbaikan mobil bawaan atau vehicles.json Anda menyatakan head unit ini tidak bisa. Izinkan: tetap hubungkan secara nirkabel. Blokir: jangan pernah terhubung nirkabel ke mobil ini; mobil lain dan sakelar Nirkabel tidak terpengaruh.</string>
-    <string name="quirks_wireless_allow">Izinkan</string>
-    <string name="quirks_wireless_block">Blokir</string>
     <string name="ble_knob_title">Kenop Bluetooth</string>
     <string name="ble_knob_hint">Kenop buatan sendiri, untuk layar mobil yang tidak memilikinya: ESP32 atau sejenisnya yang menjalankan protokol kenop AARE (docs/ble-knob.md). Putaran dan tombolnya bekerja seperti kenop mobil. AARE terhubung ke kenop saat memproyeksikan. Di Android 11 dan sebelumnya, untuk menemukannya lokasi harus aktif.</string>
     <string name="ble_knob_scan">Cari kenop</string>
@@ -267,7 +263,6 @@
     <string name="setup_forget_car_body">Apa yang diingat AARE tentang head unit-nya juga dihapus. Mobil muncul lagi di sini saat terhubung berikutnya.</string>
     <string name="setup_section_trusted_head_units">Head unit tepercaya</string>
     <string name="setup_trusted_head_units_hint">Mobil nirkabel yang dipasangkan dipercaya pada koneksi pertamanya; head unit USB atau pengembang baru hanya setelah Anda mengetuk Percayai (di notifikasinya atau di layar utama). Hanya percayai head unit yang sedang terhubung dengan Anda sekarang. Jika head unit menampilkan sertifikat berbeda nanti, Anda ditanya lagi: percayai hanya jika perangkat lunaknya diperbarui.</string>
-    <string name="setup_trusted_head_units_empty">Belum ada.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Tampilan</string>
     <string name="setup_choice_colors">Warna</string>

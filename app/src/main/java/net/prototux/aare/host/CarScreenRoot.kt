@@ -42,6 +42,7 @@ import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarSettingsScreen
 import net.prototux.aare.ui.car.CarShell
 import net.prototux.aare.ui.car.DashCardHooks
+import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.HomeScreen
 import net.prototux.aare.ui.car.LocalDashCardHooks
 import net.prototux.aare.ui.car.LocalMediaCardBackdrop
@@ -54,6 +55,7 @@ import net.prototux.aare.ui.car.drawnDensity
 import net.prototux.aare.ui.car.headUnitKey
 import net.prototux.aare.ui.car.layoutDensityDpi
 import net.prototux.aare.ui.car.layoutHidesRail
+import net.prototux.aare.ui.car.layoutKey
 import net.prototux.aare.ui.car.layoutShelfOpen
 import net.prototux.aare.ui.car.railHiddenForLayout
 import net.prototux.aare.ui.theme.CarTheme
@@ -128,9 +130,11 @@ internal fun CarScreenRoot(runtime: CarRuntime, modifier: Modifier = Modifier) {
                         CarAppKind.PHONE -> PhoneScreen(runtime, mod)
                         CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, ui.drivingRestricted, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
                             layoutEditorShown = ui.layout != CarLayout.CLASSIC) {
-                            // Personalizing means using the layouts: switch the dashboard to them.
-                            if (!settings.dashboard.dashboardCustom) settings.dashboard.dashboardCustom = true
-                            ui.dashboardCustom = true
+                            // Personalizing means using the layouts: switch the shared dashboard to them, if that is the one edited.
+                            if (ui.layoutKey == HeadUnitKey.SHARED) {
+                                if (!settings.dashboard.dashboardCustom) settings.dashboard.dashboardCustom = true
+                                ui.dashboardCustom = true
+                            }
                             ui.editingLayout = true
                             ui.screen = CarScreen.Dashboard
                         }

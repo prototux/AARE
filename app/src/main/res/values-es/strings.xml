@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Olvidar</string>
     <string name="setup_section_trusted_head_units">Unidades centrales de confianza</string>
     <string name="setup_trusted_head_units_hint">Un coche emparejado por conexión inalámbrica es de confianza desde su primera conexión; una unidad central nueva por USB o de desarrollador solo lo es después de tocar Confiar (en su notificación o en la pantalla principal). Solo confíes en una unidad central a la que estés conectado en ese momento. Si una unidad central muestra un certificado distinto más adelante, se te vuelve a preguntar: confía en ella solo si se actualizó su software.</string>
-    <string name="setup_trusted_head_units_empty">Ninguna todavía.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Aspecto</string>
     <string name="setup_choice_colors">Colores</string>
@@ -679,7 +678,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Correcciones que AARE incluye para unidades principales concretas: sin conexión inalámbrica donde falla, tamaño de vídeo, voz de navegación, coches eléctricos, forma de los píxeles de la pantalla, nombre de Salir, Wi-Fi que cambia de nombre cada vez. Desactivado: cada coche funciona como antes. Una regla de vehicles.json puede activarlas para un coche (builtInFixes).</string>
     <string name="quirks_section_title">Rarezas del coche</string>
     <string name="quirks_hint">Anula las rarezas de vehicles.json para un coche: la unidad principal conectada más recientemente. Automático conserva lo que las correcciones de coche integradas y tu vehicles.json indican para él. Los demás coches no se ven afectados.</string>
-    <string name="quirks_for_car">Para %1$s</string>
     <string name="quirks_no_car">Conéctate a un coche una vez: sus rarezas podrán cambiarse aquí.</string>
     <string name="quirks_automatic">Automático</string>
     <string name="quirks_on">Activado</string>
@@ -699,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Pausar música solo con guía</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Activado: una concesión solo de guía no solicitada por el coche pausa la música del teléfono, que vuelve a sonar en la siguiente concesión del coche. Desactivado: la música sigue sonando.</string>
     <string name="quirks_wireless_title">Inalámbrica con este coche</string>
-    <string name="quirks_wireless_subtitle">Automático: se conecta de forma inalámbrica salvo que las correcciones de coche integradas o tu vehicles.json indiquen que esta unidad principal no puede. Permitir: se conecta de forma inalámbrica aun así. Bloquear: nunca se conecta de forma inalámbrica a este coche; los demás coches y el interruptor Inalámbrica no se ven afectados.</string>
-    <string name="quirks_wireless_allow">Permitir</string>
-    <string name="quirks_wireless_block">Bloquear</string>
     <string name="quirks_changing_wifi_title">Wi-Fi con nombre nuevo cada vez</string>
     <string name="quirks_changing_wifi_subtitle">Para pantallas genéricas cuya Wi-Fi cambia de nombre en cada conexión (carplay_wifi_…). Activado: espera a que el móvil vea esa red antes de pedir a Android que se conecte, y sigue reintentando unos tres minutos mientras la pantalla siga conectada por Bluetooth. Desactivado: como con cualquier coche.</string>
     <string name="ble_knob_title">Mando Bluetooth</string>

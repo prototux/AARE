@@ -68,7 +68,6 @@
     <string name="setup_action_forget">نسيان</string>
     <string name="setup_section_trusted_head_units">وحدات التحكم الموثوقة</string>
     <string name="setup_trusted_head_units_hint">تصبح السيارة اللاسلكية المقترنة موثوقة عند أول اتصال؛ أما وحدة التحكم الجديدة عبر USB أو وحدة تحكم المطوّرين فلا تصبح موثوقة إلا بعد النقر على "وثوق" (في إشعارها أو في الشاشة الرئيسية). لا تثق إلا بوحدة تحكم متصل بها الآن فعلًا. إذا أظهرت وحدة التحكم شهادة مختلفة لاحقًا، سيُطلب منك التأكيد مرة أخرى: لا تثق بها إلا إذا كان برنامجها قد تم تحديثه.</string>
-    <string name="setup_trusted_head_units_empty">لا شيء حتى الآن.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">المظهر</string>
     <string name="setup_choice_colors">الألوان</string>
@@ -663,7 +662,6 @@
     <string name="vehicles_builtin_fixes_subtitle">إصلاحات يوفرها AARE لوحدات رأسية محددة: بدون اتصال لاسلكي حيث يفشل، حجم الفيديو، صوت الملاحة، السيارات الكهربائية، شكل بكسلات الشاشة، اسم زر الخروج, شبكة Wi-Fi يتغيّر اسمها في كل مرة. عند الإيقاف: تعمل كل سيارة كما كانت من قبل. يمكن لقاعدة في vehicles.json تفعيلها لسيارة واحدة (builtInFixes).</string>
     <string name="quirks_section_title">خصوصيات السيارة</string>
     <string name="quirks_hint">تجاوز خصوصيات vehicles.json لسيارة واحدة: الوحدة الرأسية المتصلة آخرًا. تلقائي يحافظ على ما تقوله إصلاحات السيارات المدمجة وملف vehicles.json لهذه السيارة. السيارات الأخرى لا تتأثر.</string>
-    <string name="quirks_for_car">لـ %1$s</string>
     <string name="quirks_no_car">اتصل بسيارة مرة واحدة: يمكن بعد ذلك تغيير خصوصياتها هنا.</string>
     <string name="quirks_automatic">تلقائي</string>
     <string name="quirks_on">مفعّل</string>
@@ -683,9 +681,6 @@
     <string name="quirks_pause_on_guidance_only_title">إيقاف الموسيقى عند التوجيه فقط</string>
     <string name="quirks_pause_on_guidance_only_subtitle">مفعّل: منح التوجيه فقط غير المطلوب من السيارة يوقف موسيقى الهاتف مؤقتًا، وتُشغَّل مجددًا عند منح السيارة التالي. معطّل: تستمر الموسيقى في التشغيل.</string>
     <string name="quirks_wireless_title">الاتصال اللاسلكي بهذه السيارة</string>
-    <string name="quirks_wireless_subtitle">تلقائي: الاتصال لاسلكيًا إلا إذا قالت إصلاحات السيارات المدمجة أو vehicles.json إن هذه الوحدة الرأسية لا تستطيع. سماح: الاتصال لاسلكيًا حتى في هذه الحالة. حظر: عدم الاتصال لاسلكيًا بهذه السيارة مطلقًا؛ لا يؤثر ذلك على السيارات الأخرى أو مفتاح الاتصال اللاسلكي.</string>
-    <string name="quirks_wireless_allow">سماح</string>
-    <string name="quirks_wireless_block">حظر</string>
     <string name="quirks_changing_wifi_title">اسم Wi-Fi جديد في كل مرة</string>
     <string name="quirks_changing_wifi_subtitle">للشاشات غير الأصلية التي تحمل شبكة Wi-Fi فيها اسمًا جديدًا في كل اتصال (carplay_wifi_…). عند التشغيل: ينتظر حتى يرى الهاتف تلك الشبكة قبل أن يطلب من Android الانضمام إليها، ويواصل إعادة المحاولة نحو ثلاث دقائق ما دامت الشاشة متصلة عبر البلوتوث. عند الإيقاف: كأي سيارة.</string>
     <string name="ble_knob_title">مقبض بلوتوث</string>
