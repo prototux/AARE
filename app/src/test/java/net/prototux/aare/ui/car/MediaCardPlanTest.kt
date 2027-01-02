@@ -111,4 +111,11 @@ class MediaCardPlanTest {
         val from = plan(CoverPlace.FULL, 448, 392).textFrom(392.dp, 24.dp, sizes(448, 392))
         assertTrue("$from", from in 0.4f..0.6f)
     }
+
+    @Test fun aLowWideCardHasItsCoverInTheRow() {
+        fun inRow(place: CoverPlace, width: Int) = sizes(width, 190).let { mediaCardInRow(CoverLook(place), plan(place, width, 190), it) }
+        assertTrue(inRow(CoverPlace.BESIDE, 1240))
+        assertFalse("no room for the titles", inRow(CoverPlace.BESIDE, 440))
+        assertFalse("not what the theme wants", inRow(CoverPlace.SMALL, 1240))
+    }
 }

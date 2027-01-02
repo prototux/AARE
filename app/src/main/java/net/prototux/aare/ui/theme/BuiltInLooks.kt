@@ -268,7 +268,7 @@ val GlassTheme: CarThemeSpec = FrostedGlassTheme.copy(
     ),
     day = FrostedGlassTheme.day.ofGlass(
         card = Color.White.copy(alpha = 0.78f), solid = c(0xF2F7F9), text = c(0x0E1518), quiet = c(0x333E44),
-        accent = c(0x00566E), onAccent = Color.White, line = Color.White.copy(alpha = 0.9f),
+        accent = c(0x00566E), onAccent = Color.White, line = c(0x0E1518).copy(alpha = 0.22f), // seen on a white map
     ),
     nightBackdrop = listOf(c(0x0A1A24), c(0x12465A), c(0x35265E), c(0x1A1230)),
     dayBackdrop = listOf(c(0xCFE8EE), c(0xA9DCE6), c(0xD3BDEE), c(0xF2DCE4)),

@@ -115,20 +115,29 @@ internal fun MediaCard(state: CarUiState, actions: CarActions, compact: Boolean,
             if (compact) MediaCardPlan(if (skin.cover.place == CoverPlace.NONE) CoverPlace.NONE else CoverPlace.SMALL)
             else mediaCardPlan(skin.cover, skin.progress, skin.play.wheel && !state.mediaCardButtonsSink, np?.art != null, ownBackground, sizes)
         }
+        // Too low for the cover beside the titles, but wide: everything in one row, as in a thin strip.
+        val inRow = compact || !island && low && mediaCardInRow(skin.cover, plan, sizes)
         // A ring needs a round play button to be around.
         val ringed = skin.progress == ProgressLook.RING && skin.play.shape == PlayShape.ROUND
         val clock = if (np != null && np.durationMs > 0 && (!compact || ringed)) rememberTrackClock(np.positionMs, np.durationMs, np.playing, np.updatedAtMs) else null
         // There also without a position to show: the button stays the same one.
         val ring: (() -> Float)? = if (ringed) ({ clock?.fraction() ?: 0f }) else null
-        MediaCardBackground(np, compact, skin.cover, plan, ownBackground, plan.textFrom(maxHeight, pad, sizes), backdrop)
+        MediaCardBackground(np, inRow, skin.cover, plan, ownBackground, plan.textFrom(maxHeight, pad, sizes), backdrop)
         val content: @Composable () -> Unit = { MediaTitles(np, media, plan, plan.titleLines(sizes)) }
-        if (compact) {
+        if (inRow) {
             Row(Modifier.fillMaxSize().padding(cardPadding(16.dp, 0.dp)), verticalAlignment = Alignment.CenterVertically) {
                 if (plan.place != CoverPlace.NONE) {
                     Art(np, 80)
                     Spacer(Modifier.width(16.dp))
                 }
-                Column(Modifier.weight(1f)) { content() }
+                Column(Modifier.weight(1f)) {
+                    content()
+                    if (!compact && clock != null && ring == null) {
+                        Spacer(Modifier.height(BESIDE_BAR_GAP))
+                        TrackProgress(plan.progress, clock::fraction, clock.playing, line = CARD_LINE)
+                    }
+                }
+                if (!compact) Spacer(Modifier.width(16.dp))
                 MediaButtons(np, actions, ring = ring)
             }
         } else {

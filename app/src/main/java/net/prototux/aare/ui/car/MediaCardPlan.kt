@@ -124,6 +124,13 @@ private fun beside(progress: ProgressLook, buttons: Dp, s: MediaCardSizes): Medi
     }
 }
 
+/** Whether a low card ([mediaCardLow]) has the width for cover, titles and buttons in one row, where the theme wants the cover beside the titles. */
+internal fun mediaCardInRow(look: CoverLook, plan: MediaCardPlan, s: MediaCardSizes): Boolean =
+    look.place == CoverPlace.BESIDE && plan.place == CoverPlace.SMALL &&
+        s.width >= ROW_COVER + BESIDE_GAP * 2 + LEAST_TITLES + s.touch * 3
+
+private val ROW_COVER = 80.dp
+
 /** With a plain line the card is as simple as AARE's own, which has no times. */
 private val ProgressLook.hasTimes: Boolean get() = this != ProgressLook.LINE && this != ProgressLook.RING
 
