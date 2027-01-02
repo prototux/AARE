@@ -82,6 +82,11 @@ internal data class HeadUnitLayouts(
     val carDensityDpi: Int = 0,
     /** The car has a dashboard of its own, these layouts or the automatic one; else it follows [HeadUnitKey.SHARED]. */
     val own: Boolean = false,
+    /**
+     * How much of the width the cards take over a map drawn edge to edge, in percent, as set on this screen; 0: as the
+     * layout says. A layout the user made keeps its own instead ([DashLayoutStore.setLayoutRoot]).
+     */
+    val cardsPercent: Int = 0,
 ) {
     /** The active saved layout, or null when automatic layout is selected. */
     val activeLayout: NamedDashLayout?
@@ -175,6 +180,17 @@ internal data class DashLayoutStore(
         if (current.contentWidthDp == widthDp && current.contentHeightDp == heightDp && current.carDensityDpi == dpi) return known
         return known.copy(entries = known.entries + (key to current.copy(contentWidthDp = widthDp, contentHeightDp = heightDp, carDensityDpi = dpi)))
     }
+
+    /** Sets how much of [key]'s screen the cards take over a map drawn edge to edge ([HeadUnitLayouts.cardsPercent]). */
+    fun setCardsPercent(key: HeadUnitKey, percent: Int): DashLayoutStore {
+        if (fromNewerVersion) return this
+        val known = rememberHeadUnit(key)
+        val current = known.entries[key] ?: return this
+        return if (current.cardsPercent == percent) this else known.copy(entries = known.entries + (key to current.copy(cardsPercent = percent)))
+    }
+
+    /** Moves [layoutId]'s cards to the places [root] gives them. */
+    fun setLayoutRoot(key: HeadUnitKey, layoutId: String, root: DashNode): DashLayoutStore = editLayout(key, layoutId) { it.copy(root = root) }
 
     /** Sets [layoutId]'s screen density (null: Auto), clamped to [DASH_DENSITY_MIN]..[DASH_DENSITY_MAX]. */
     fun setLayoutDensity(key: HeadUnitKey, layoutId: String, densityDpi: Int?): DashLayoutStore {
@@ -416,6 +432,7 @@ internal data class DashLayoutStore(
             if (entry.own) huObj.put("own", true)
             if (entry.contentWidthDp > 0 && entry.contentHeightDp > 0) huObj.put("cw", entry.contentWidthDp).put("ch", entry.contentHeightDp)
             if (entry.carDensityDpi > 0) huObj.put("dpi", entry.carDensityDpi)
+            if (entry.cardsPercent > 0) huObj.put("cards", entry.cardsPercent)
             hus.put(putLayouts(huObj, entry))
         }
         return JSONObject()
@@ -460,7 +477,8 @@ internal data class DashLayoutStore(
                 val key = HeadUnitKey(huName, w, h)
                 entries[key] = HeadUnitLayouts(key, activeIn(huObj, layouts), layouts,
                     contentWidthDp = huObj.optPositiveInt("cw") ?: 0, contentHeightDp = huObj.optPositiveInt("ch") ?: 0,
-                    carDensityDpi = huObj.optInt("dpi", 0).coerceAtLeast(0), own = huObj.optBoolean("own", false))
+                    carDensityDpi = huObj.optInt("dpi", 0).coerceAtLeast(0), own = huObj.optBoolean("own", false),
+                    cardsPercent = huObj.optInt("cards", 0).coerceIn(0, 100))
             }
             return DashLayoutStore(entries)
         }

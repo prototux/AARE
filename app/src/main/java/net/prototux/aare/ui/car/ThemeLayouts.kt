@@ -23,11 +23,15 @@ private class CutLayouts(val layouts: List<ThemeLayout>, val screen: LayoutScree
 
 @Volatile private var lastCut: CutLayouts? = null
 
+/** What this car's screen is among them; an ordinary one until its size is known. */
+internal val CarUiState.layoutScreen: LayoutScreen
+    get() = if (screenWidthDp <= 0 || screenHeightDp <= 0) LayoutScreen.ANY else LayoutScreen.of(screenWidthDp.toFloat(), screenHeightDp.toFloat())
+
 /** The layouts the theme brings for this screen; none for most themes. */
 internal val CarUiState.themeDashLayouts: List<NamedDashLayout>
     get() {
         val layouts = theme.layouts.ifEmpty { return emptyList() }
-        val screen = if (screenWidthDp <= 0 || screenHeightDp <= 0) LayoutScreen.ANY else LayoutScreen.of(screenWidthDp.toFloat(), screenHeightDp.toFloat())
+        val screen = layoutScreen
         lastCut?.let { if (it.layouts === layouts && it.screen == screen) return it.cut }
         return themeDashLayouts(layouts, screen).also { lastCut = CutLayouts(layouts, screen, it) }
     }

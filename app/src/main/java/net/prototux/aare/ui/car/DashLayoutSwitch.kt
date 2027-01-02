@@ -62,12 +62,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LayoutIconColors
 import net.prototux.aare.ui.theme.LocalCarTouchScale
 import net.prototux.aare.ui.theme.OverMap
