@@ -246,7 +246,8 @@ private storage), which *Save developer log* exports. *Hide personal data* (on b
 addresses, network and device names it recognises, but read the file before attaching it. Turning
 developer mode off deletes the files.
 
-Before sending a pull request, run `./build.sh :aap:test` and build the app.
+Before sending a pull request, read [Design decisions](https://github.com/prototux/AARE/wiki/Design-decisions):
+what's settled, why, and what would change our mind. Then run `./build.sh :aap:test` and build the app.
 
 Every car-screen control must be reachable, highlighted and usable by a knob or D-pad, not just by
 touch (`Modifier.carClickable` in `ui/car/CarFocus.kt`); a gesture (drag, swipe) needs a key path
