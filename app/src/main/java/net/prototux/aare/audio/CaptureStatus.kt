@@ -9,8 +9,6 @@ object CaptureStatus {
     /** What the phone offers, in more detail than [CaptureOrder.Env]: enough to say why not. */
     data class Setup(
         val sdk: Int,
-        /** AARE holds MODIFY_AUDIO_ROUTING itself (the privileged install). */
-        val privileged: Boolean,
         /** An su binary is there (Root.found), and the user allowed root (and su hasn't refused it since). */
         val rootFound: Boolean,
         val rootAllowed: Boolean,
@@ -21,7 +19,6 @@ object CaptureStatus {
         val consent: Boolean,
     ) {
         val env: CaptureOrder.Env get() = CaptureOrder.Env(
-            privileged = privileged,
             shizuku = sdk >= S && shizukuRunning && shizukuAllowed,
             root = sdk >= S && rootAllowed,
             playbackCapture = sdk >= Q && consent,
@@ -52,7 +49,7 @@ object CaptureStatus {
     }
 
     enum class Reason {
-        NOT_SYSTEM_APP, ANDROID_TOO_OLD, NOT_ROOTED, ROOT_NOT_ALLOWED,
+        ANDROID_TOO_OLD, NOT_ROOTED, ROOT_NOT_ALLOWED,
         SHIZUKU_NOT_INSTALLED, SHIZUKU_NOT_RUNNING, SHIZUKU_NOT_ALLOWED, NO_CONSENT,
     }
 
@@ -109,7 +106,6 @@ object CaptureStatus {
             else -> null
         }
         return when (m) {
-            CaptureMethod.AUDIO_POLICY -> none(Reason.NOT_SYSTEM_APP)
             CaptureMethod.ROOT_POLICY -> root ?: none(Reason.NOT_ROOTED)
             CaptureMethod.SHIZUKU_POLICY -> shizuku ?: none(Reason.SHIZUKU_NOT_INSTALLED)
             // Either would do: say the one the user can act on, root first, as the order goes.

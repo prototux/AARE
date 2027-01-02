@@ -30,7 +30,7 @@ class SetupChecklistTest {
     fun everythingDoneHidesTheCard() {
         assertEquals(emptyList<Row>(), rows(Build.VERSION_CODES.M, *all))
         assertEquals(emptyList<Row>(), rows(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Capability.RUNTIME_PERMISSIONS,
-            Capability.NOTIFICATION_LISTENER, Capability.PRIVILEGED_AUDIO))
+            Capability.NOTIFICATION_LISTENER, Capability.SCREEN_CAPTURE))
     }
 
     @Test

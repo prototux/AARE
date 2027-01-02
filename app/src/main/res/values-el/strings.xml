@@ -633,7 +633,6 @@
     <string name="audio_why_unknown">δεν δόθηκε αιτιολογία</string>
     <string name="audio_why_backup">Έτοιμη, ως εφεδρική.</string>
     <string name="audio_why_not_tried">Δεν δοκιμάστηκε: επιβάλλεται άλλη μέθοδος.</string>
-    <string name="audio_why_not_system_app">Το AARE δεν είναι εγκατεστημένο ως εφαρμογή συστήματος.</string>
     <string name="audio_why_android_too_old">Απαιτεί νεότερη έκδοση Android.</string>
     <string name="audio_why_not_rooted">Αυτό το τηλέφωνο δεν έχει root.</string>
     <string name="audio_why_root_not_allowed">Βρέθηκε root, δεν επιτρέπεται ακόμη.</string>
@@ -657,7 +656,6 @@
     <string name="audio_toggle_enable_subtitle">Μουσική, podcast, ο βοηθός και, ανάλογα με τη μέθοδο, η φωνή πλοήγησης</string>
     <string name="audio_toggle_full_volume_title">Πλήρης ένταση προς το αυτοκίνητο</string>
     <string name="audio_toggle_full_volume_subtitle">Στέλνει τον ήχο σε πλήρη ένταση, όπως το Android Auto, και το αυτοκίνητο ορίζει το επίπεδο. Χαμηλώστε την ένταση του αυτοκινήτου πριν την πρώτη διαδρομή με αυτό: ακούγεται πολύ πιο δυνατά από πριν. Ανενεργό: ισχύει η ένταση πολυμέσων του τηλεφώνου. Καταγραφή πολιτικής ήχου (το AARE ως εφαρμογή συστήματος, Shizuku ή root), Android 12 και νεότερο. Ισχύει από την επόμενη σύνδεση.</string>
-    <string name="audio_method_policy">Ως εφαρμογή συστήματος</string>
     <string name="audio_method_shizuku_policy">Δρομολόγηση ήχου (Shizuku)</string>
     <string name="audio_method_shizuku">Εγγραφή εξόδου</string>
     <string name="audio_method_root_policy">Δρομολόγηση ήχου (root)</string>

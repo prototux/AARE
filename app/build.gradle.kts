@@ -132,8 +132,7 @@ dependencies {
     // Jellyfin re-encodes heavy files for the car as HLS.
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.kotlinx.coroutines.android)
-    // Car audio without the screen-capture consent: through Shizuku (adb rights), or Android's
-    // audio-policy interface when installed as a privileged app (tools/magisk).
+    // Car audio without the screen-capture consent: through Shizuku (adb rights).
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.hiddenapibypass)

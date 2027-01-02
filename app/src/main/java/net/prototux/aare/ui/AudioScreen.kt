@@ -104,8 +104,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
     val voiceReady = voiceEnabled && voiceDefault && voiceSpeaker != null
     val setup = CaptureMethods.setup(ctx, state.audioCapture, privileged)
     val report = CaptureStatus.report(setup, live, settings.sound.captureRefusals, forced)
-    // The system app (Magisk module) is on its way out: shown only where it is installed.
-    val shown = report.methods.filter { it.method != CaptureMethod.AUDIO_POLICY || setup.privileged }
+    val shown = report.methods
     // Screen capture is offered only when nothing better can work, so nobody grants a right AARE won't use.
     val othersWork = shown.any { it.method != CaptureMethod.PLAYBACK_CAPTURE && (it.state == State.IN_USE || it.state == State.BACKUP) }
     val act = Actions(
@@ -571,7 +570,6 @@ private fun whyText(e: CaptureStatus.Entry): String = when (e.state) {
     State.NOT_TRIED -> stringResource(R.string.audio_why_not_tried)
     State.IN_USE -> ""
     State.NEEDS_SETUP, State.NOT_AVAILABLE -> stringResource(when (e.reason) {
-        Reason.NOT_SYSTEM_APP -> R.string.audio_why_not_system_app
         Reason.ANDROID_TOO_OLD -> R.string.audio_why_android_too_old
         Reason.NOT_ROOTED -> R.string.audio_why_not_rooted
         Reason.ROOT_NOT_ALLOWED -> R.string.audio_why_root_not_allowed
@@ -584,7 +582,6 @@ private fun whyText(e: CaptureStatus.Entry): String = when (e.state) {
 
 /** What each method needs, as tags. */
 private fun tags(m: CaptureMethod): List<Int> = when (m) {
-    CaptureMethod.AUDIO_POLICY -> emptyList()
     CaptureMethod.ROOT_POLICY -> listOf(R.string.audio_tag_root, R.string.audio_tag_android12)
     CaptureMethod.SHIZUKU_POLICY -> listOf(R.string.audio_tag_shizuku, R.string.audio_tag_android12)
     CaptureMethod.SHIZUKU -> listOf(R.string.audio_tag_root_or_shizuku, R.string.audio_tag_android12)

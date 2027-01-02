@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Âm thanh xe hơi</string>
     <string name="audio_toggle_enable_title">Âm thanh điện thoại trên xe</string>
     <string name="audio_toggle_enable_subtitle">Nhạc, podcast, trợ lý ảo và, tùy phương thức, giọng điều hướng</string>
-    <string name="audio_method_policy">Định tuyến âm thanh hệ thống (giống Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, nhạc và điều hướng tách riêng (giống Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku hoặc root</string>
     <string name="audio_method_root_policy">Root, nhạc và điều hướng tách riêng</string>

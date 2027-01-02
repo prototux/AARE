@@ -24,11 +24,10 @@ object SetupChecklist {
     data class Row(val item: Item, val done: Boolean)
 
     /**
-     * A way to send the car audio: the privileged system app, Shizuku or root with their car audio
-     * gate, or a screen-capture consent.
+     * A way to send the car audio: Shizuku or root with their car audio gate, or a screen-capture consent.
      */
     fun audio(granted: (Capability) -> Boolean, privileged: PrivilegedState): Boolean =
-        granted(Capability.PRIVILEGED_AUDIO) || privileged.audioShizuku || privileged.audioRoot || granted(Capability.SCREEN_CAPTURE)
+        privileged.audioShizuku || privileged.audioRoot || granted(Capability.SCREEN_CAPTURE)
 
     /**
      * Whether the certificate step is over: a [valid] Google-issued certificate (downloaded or imported) that is kept

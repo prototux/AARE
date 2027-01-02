@@ -351,7 +351,6 @@
     <string name="audio_settings_title">Bilaudio</string>
     <string name="audio_toggle_enable_title">Telefonaudio i bilen</string>
     <string name="audio_toggle_enable_subtitle">Musik, podcasts, assistenten og, afhængigt af metoden, navigationsstemmen</string>
-    <string name="audio_method_policy">Systemlydstyring (som Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, musik og navigation separat (som Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku eller root</string>
     <string name="audio_method_root_policy">Root, musik og navigation separat</string>

@@ -1203,7 +1203,6 @@
     <string name="audio_why_unknown">no reason given</string>
     <string name="audio_why_backup">Ready, as a backup.</string>
     <string name="audio_why_not_tried">Not tried: another method is forced.</string>
-    <string name="audio_why_not_system_app">AARE isn\'t installed as a system app.</string>
     <string name="audio_why_android_too_old">Needs a newer Android version.</string>
     <string name="audio_why_not_rooted">This phone isn\'t rooted.</string>
     <string name="audio_why_root_not_allowed">Root found, not allowed yet.</string>
@@ -1227,7 +1226,6 @@
     <string name="audio_toggle_enable_subtitle">Music, podcasts, the assistant and, depending on the method, navigation voice</string>
     <string name="audio_toggle_full_volume_title">Full volume to the car</string>
     <string name="audio_toggle_full_volume_subtitle">Much louder: turn the car\'s volume down before the first drive with it. The car then sets the level. Off: the phone\'s media volume applies. Needs audio policy capture (AARE as a system app, Shizuku or root), Android 12 and later.</string>
-    <string name="audio_method_policy">As a system app</string>
     <string name="audio_method_shizuku_policy">Audio routing (Shizuku)</string>
     <string name="audio_method_shizuku">Output recording</string>
     <string name="audio_method_root_policy">Audio routing (root)</string>

@@ -633,7 +633,6 @@
     <string name="audio_why_unknown">理由は示されていません</string>
     <string name="audio_why_backup">代替として準備ができています。</string>
     <string name="audio_why_not_tried">未試行：ほかの方式が強制されています。</string>
-    <string name="audio_why_not_system_app">AAREがシステムアプリとしてインストールされていません。</string>
     <string name="audio_why_android_too_old">より新しいAndroidのバージョンが必要です。</string>
     <string name="audio_why_not_rooted">このスマートフォンはroot化されていません。</string>
     <string name="audio_why_root_not_allowed">rootは見つかりましたが、まだ許可されていません。</string>
@@ -657,7 +656,6 @@
     <string name="audio_toggle_enable_subtitle">音楽、ポッドキャスト、アシスタント、そして方式によってはナビ音声</string>
     <string name="audio_toggle_full_volume_title">車へ最大音量で送信</string>
     <string name="audio_toggle_full_volume_subtitle">Android Autoと同様に、音を最大音量で送り、音量は車側で調整します。この方式で最初に運転する前に、車の音量を下げてください。以前よりずっと大きな音で再生されます。オフ：スマートフォンのメディア音量が適用されます。オーディオポリシーのキャプチャ（システムアプリとしてのAARE、Shizuku、またはroot）、Android 12以降。次の接続から有効になります。</string>
-    <string name="audio_method_policy">システムアプリとして</string>
     <string name="audio_method_shizuku_policy">オーディオルーティング（Shizuku）</string>
     <string name="audio_method_shizuku">出力の録音</string>
     <string name="audio_method_root_policy">オーディオルーティング（root）</string>

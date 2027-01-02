@@ -1,6 +1,5 @@
 package net.prototux.aare.audio
 
-import net.prototux.aare.audio.CaptureMethod.AUDIO_POLICY
 import net.prototux.aare.audio.CaptureMethod.PLAYBACK_CAPTURE
 import net.prototux.aare.audio.CaptureMethod.ROOT_POLICY
 import net.prototux.aare.audio.CaptureMethod.SHIZUKU
@@ -41,16 +40,6 @@ class CaptureRecoveryTest {
 
     private val table = listOf(
         //  method            ended             hadWorked forced restart  action     remembered
-        Row(AUDIO_POLICY,     REFUSED_AT_START, false,    false, null,    alone,     true),
-        Row(AUDIO_POLICY,     REFUSED_AT_START, true,     false, null,    alone,     true),
-        Row(AUDIO_POLICY,     REFUSED_AT_START, false,    true,  null,    alone,     true),
-        Row(AUDIO_POLICY,     REFUSED_AT_START, true,     true,  null,    alone,     true),
-        Row(AUDIO_POLICY,     DIED,             false,    false, null,    alone,     true),
-        Row(AUDIO_POLICY,     DIED,             false,    true,  null,    alone,     true),
-        Row(AUDIO_POLICY,     DIED,             true,     false, true,    again,     false),
-        Row(AUDIO_POLICY,     DIED,             true,     false, false,   alone,     true),
-        Row(AUDIO_POLICY,     DIED,             true,     true,  true,    again,     false),
-        Row(AUDIO_POLICY,     DIED,             true,     true,  false,   giveUp,    true),
         Row(ROOT_POLICY,      REFUSED_AT_START, false,    false, null,    both,      true),
         Row(ROOT_POLICY,      REFUSED_AT_START, true,     false, null,    both,      true),
         Row(ROOT_POLICY,      REFUSED_AT_START, false,    true,  null,    both,      true),

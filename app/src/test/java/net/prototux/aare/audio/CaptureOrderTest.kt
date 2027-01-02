@@ -1,6 +1,5 @@
 package net.prototux.aare.audio
 
-import net.prototux.aare.audio.CaptureMethod.AUDIO_POLICY
 import net.prototux.aare.audio.CaptureMethod.PLAYBACK_CAPTURE
 import net.prototux.aare.audio.CaptureMethod.ROOT_POLICY
 import net.prototux.aare.audio.CaptureMethod.SHIZUKU
@@ -12,8 +11,8 @@ import org.junit.Test
 
 /** The capture fallback order, and what each car channel does with the method it gets. */
 class CaptureOrderTest {
-    private fun env(privileged: Boolean = false, shizuku: Boolean = false, root: Boolean = false, playback: Boolean = false) =
-        CaptureOrder.Env(privileged, shizuku, root, playback)
+    private fun env(shizuku: Boolean = false, root: Boolean = false, playback: Boolean = false) =
+        CaptureOrder.Env(shizuku, root, playback)
 
     /** Every method [env] goes through, each one failing in turn. */
     private fun ladder(env: CaptureOrder.Env): List<CaptureMethod> {
@@ -21,9 +20,9 @@ class CaptureOrderTest {
         while (true) failed += CaptureOrder.best(env, failed) ?: return failed.toList()
     }
 
-    @Test fun thePrivilegedInstallComesFirstThenRootThenShizuku() {
-        assertEquals(listOf(AUDIO_POLICY, ROOT_POLICY, SHIZUKU_POLICY, SHIZUKU, PLAYBACK_CAPTURE),
-            ladder(env(privileged = true, shizuku = true, root = true, playback = true)))
+    @Test fun rootComesFirstThenShizuku() {
+        assertEquals(listOf(ROOT_POLICY, SHIZUKU_POLICY, SHIZUKU, PLAYBACK_CAPTURE),
+            ladder(env(shizuku = true, root = true, playback = true)))
     }
 
     @Test fun shizukuAloneSplitsThenMixes() {
@@ -40,7 +39,7 @@ class CaptureOrderTest {
     }
 
     @Test fun aForcedMethodIsTheOnlyOneTried() {
-        val all = env(privileged = true, shizuku = true, root = true, playback = true)
+        val all = env(shizuku = true, root = true, playback = true)
         assertEquals(SHIZUKU, CaptureOrder.best(all, forced = SHIZUKU))
         // Failed, or not offered: no fallback.
         assertNull(CaptureOrder.best(all, exclude = setOf(SHIZUKU), forced = SHIZUKU))
@@ -48,7 +47,7 @@ class CaptureOrderTest {
     }
 
     @Test fun theGuidanceChannelOnlyTakesTheSplitMethods() {
-        for (m in listOf(AUDIO_POLICY, SHIZUKU_POLICY, ROOT_POLICY)) {
+        for (m in listOf(SHIZUKU_POLICY, ROOT_POLICY)) {
             assertEquals(CaptureOrder.Plan.Capture(m), CaptureOrder.plan(m, guidance = true, singleChannel = false))
         }
         for (m in listOf(SHIZUKU, PLAYBACK_CAPTURE)) {
@@ -58,8 +57,8 @@ class CaptureOrderTest {
     }
 
     @Test fun aSingleChannelCarLeavesItsGuidanceChannelUnused() {
-        assertEquals(CaptureOrder.Plan.Skip, CaptureOrder.plan(AUDIO_POLICY, guidance = true, singleChannel = true))
-        assertEquals(CaptureOrder.Plan.Capture(AUDIO_POLICY), CaptureOrder.plan(AUDIO_POLICY, guidance = false, singleChannel = true))
+        assertEquals(CaptureOrder.Plan.Skip, CaptureOrder.plan(ROOT_POLICY, guidance = true, singleChannel = true))
+        assertEquals(CaptureOrder.Plan.Capture(ROOT_POLICY), CaptureOrder.plan(ROOT_POLICY, guidance = false, singleChannel = true))
     }
 
     @Test fun withNoMethodOnlyTheMediaChannelSaysSo() {
