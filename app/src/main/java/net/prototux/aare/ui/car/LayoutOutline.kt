@@ -17,9 +17,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import net.prototux.aare.ui.theme.LayoutIconColors
+import net.prototux.aare.ui.theme.LocalCarColors
 
-/** One card of a layout's outline. [filled]: the map, or a card too small to have a hole. */
-internal data class OutlineBox(val rect: Rect, val filled: Boolean)
+/** One card of a layout's outline: the [map], or another one. [solid]: too small to have a hole. */
+internal data class OutlineBox(val rect: Rect, val map: Boolean, val solid: Boolean = false) {
+    /** What fills the box, in [colors]. */
+    fun fill(colors: LayoutIconColors): Color = when {
+        map -> colors.map
+        solid -> colors.line
+        else -> colors.card
+    }
+}
 
 /**
  * [root] as an icon in a square of [size]: a box for each card, where the layout puts it, on a
@@ -40,17 +49,24 @@ internal fun layoutOutline(root: DashNode, ratio: Float, size: Float, line: Floa
             left + maxOf(l.rect.left + l.rect.width - inset, l.rect.left + inset + 1f),
             top + maxOf(l.rect.top + l.rect.height - inset, l.rect.top + inset + 1f),
         )
-        OutlineBox(r, l.leaf.cardId == DashCard.MAP.id || minOf(r.width, r.height) < line * 2)
+        OutlineBox(r, map = l.leaf.cardId == DashCard.MAP.id, solid = minOf(r.width, r.height) < line * 2)
     }
 }
 
 /**
  * The layout the dashboard shows (or tries, with the shelf open) as an outline, drawn from the layout
  * itself so each has its own; the general icon before the dashboard was ever drawn. [ratio]: the
- * dashboard's width by its height.
+ * dashboard's width by its height. [colors]: by default the theme's own, or [tint].
  */
 @Composable
-internal fun DashLayoutIcon(state: CarUiState, ratio: Float, size: Dp, tint: Color, label: String?) {
+internal fun DashLayoutIcon(
+    state: CarUiState,
+    ratio: Float,
+    size: Dp,
+    tint: Color,
+    label: String?,
+    colors: LayoutIconColors = LocalCarColors.current.layoutIcon ?: LayoutIconColors.of(tint),
+) {
     val root = state.dashLayoutOnScreen()
     if (root == null) {
         Icon(Icons.Rounded.Dashboard, label, Modifier.size(size), tint)
@@ -59,11 +75,12 @@ internal fun DashLayoutIcon(state: CarUiState, ratio: Float, size: Dp, tint: Col
     val described = if (label == null) Modifier else Modifier.semantics { contentDescription = label; role = Role.Image }
     Canvas(Modifier.size(size).then(described)) {
         val line = this.size.width * LINE
-        layoutOutline(root, ratio, this.size.width, line).forEach { (r, filled) ->
+        layoutOutline(root, ratio, this.size.width, line).forEach { box ->
+            val r = box.rect
             // Small boxes with the corners of large ones would be dots.
             val corner = CornerRadius(minOf(line, minOf(r.width, r.height) * 0.25f))
-            drawRoundRect(tint, r.topLeft, r.size, corner, style = Stroke(line))
-            if (filled) drawRoundRect(tint, r.topLeft, r.size, corner, alpha = 0.45f)
+            drawRoundRect(box.fill(colors), r.topLeft, r.size, corner)
+            drawRoundRect(colors.line, r.topLeft, r.size, corner, style = Stroke(line))
         }
     }
 }
