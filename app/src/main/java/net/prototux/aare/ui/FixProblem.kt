@@ -54,27 +54,29 @@ internal val PROBLEMS = listOf(
     Problem(R.string.fix_refused, R.string.fix_refused_text, OnPage(Page.ADVANCED, R.string.cert_section_title)),
     Problem(R.string.fix_wireless, R.string.fix_wireless_text, OnPage(Page.CARS, R.string.setup_choice_wireless_compat), CarFix.CHANGING_WIFI,
         CarFix.NO_WIRELESS_PINGS),
+    Problem(R.string.fix_reconnect, R.string.fix_reconnect_text, CarFix.RECONNECT),
     Problem(R.string.fix_no_picture, R.string.fix_one_at_a_time,
         OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.VIDEO_HEADERS_ONCE, OnPage(Page.CARS, R.string.setup_toggle_force_h264_title)),
     Problem(R.string.fix_black_screen, R.string.fix_one_at_a_time,
         OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.ASK_PROJECTION, CarFix.VIDEO_AT_ONCE),
     Problem(R.string.fix_slideshow, R.string.fix_one_at_a_time,
         OnPage(Page.CARS, R.string.setup_toggle_force_h264_title), OnPage(Page.CARS, R.string.setup_toggle_software_h264_title)),
+    Problem(R.string.fix_night, R.string.fix_night_text, OnPage(Page.CAR_SCREEN, R.string.setup_choice_night_source)),
     Problem(R.string.fix_no_sound, R.string.fix_no_sound_text,
         OnPage(Page.SOUND, R.string.audio_how_title), OnPage(Page.SOUND, R.string.sound_output_title)),
     Problem(R.string.fix_music_stops, R.string.fix_music_stops_text, CarFix.MUSIC_DURING_DIRECTIONS),
     Problem(R.string.fix_music_back, R.string.fix_music_back_text, CarFix.ASK_FOR_SOUND_AGAIN),
     Problem(R.string.fix_not_heard, R.string.fix_not_heard_text, OnPage(Page.MESSAGES, R.string.setup_toggle_calls_speaker_title)),
     Problem(R.string.fix_calls_on_phone, R.string.fix_calls_on_phone_text, OnPage(Page.MESSAGES, R.string.setup_toggle_calls_to_car_title)),
-    Problem(R.string.fix_touch, R.string.fix_touch_text, CarFix.TOUCH_AS_SENT, OnPage(Page.CAR_SCREEN, R.string.calibration_title)),
+    Problem(R.string.fix_touch, R.string.fix_touch_text, CarFix.SCALE_TOUCHES, OnPage(Page.CAR, R.string.calibration_title)),
 )
 
 /**
  * *Fix a problem*: what goes wrong, and behind each what to try. A car's own fixes are turned on right here, for the
- * car it is about; [open] leads to a setting on its page.
+ * car it is about; [open] leads to a setting on its page, [openCar] to one on that car's.
  */
 @Composable
-internal fun FixProblem(settings: Settings, refresh: Int, open: (Page, String?) -> Unit) {
+internal fun FixProblem(settings: Settings, refresh: Int, openCar: (String, String?) -> Unit, open: (Page, String?) -> Unit) {
     // The last one connected first: most likely the one with the problem.
     val cars = remember(refresh) { settings.cars.knownCars.entries.sortedByDescending { it.value }.map { it.key } }
     var car by rememberSaveable(cars) { mutableStateOf(cars.firstOrNull()) }
@@ -82,7 +84,12 @@ internal fun FixProblem(settings: Settings, refresh: Int, open: (Page, String?) 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (cars.size > 1) Section(null) { Select(stringResource(R.string.fix_which_car), cars.map { it to it }, car.orEmpty()) { car = it } }
         Text(stringResource(R.string.fix_intro), Modifier.padding(horizontal = 18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Rows { for (p in PROBLEMS) ProblemRow(p, car, fixes, open) }
+        // A step on a car's page is about the car picked here, not about the one connected last.
+        val openStep = { page: Page, setting: String? ->
+            val picked = car
+            if (page == Page.CAR && picked != null) openCar(picked, setting) else open(page, setting)
+        }
+        Rows { for (p in PROBLEMS) ProblemRow(p, car, fixes, openStep) }
         if (fixes != null && fixes.changed > 0) ChangedForCar(car.orEmpty(), fixes)
         ReportCard(settings)
     }

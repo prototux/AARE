@@ -2,6 +2,7 @@ package net.prototux.aare.audio
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import net.prototux.aare.DiagLog
@@ -82,7 +83,9 @@ class CarAudioOutTest {
         override val underflows = 0
         override val droppedChunks = 0L
         override val streamSent = 0
-        override val streamAcks = 0
+        /** A car that never acks, however much it takes. */
+        @Volatile var neverAcks = false
+        override val streamAcks get() = if (neverAcks) 0 else sentNow
         override val streamTaken get() = if (slow) minOf(sentNow, takenSlowly) else sentNow
         override val maxUnacked = 1
         override val maxAckGapMs = 0L
@@ -130,8 +133,10 @@ class CarAudioOutTest {
         silenceMs: Long = CarAudioOut.SILENCE_MS,
         sink: FakeSink = FakeSink(stream),
         holdThroughStalls: Boolean = false,
+        holdBeforeFirstAck: Boolean = false,
         fadeIn: Boolean = false,
         restMs: Long = 0,
+        lowered: () -> Boolean = { false },
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
@@ -143,7 +148,7 @@ class CarAudioOutTest {
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { endings += it; failures.incrementAndGet(); failed.countDown() },
             clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls, fadeIn = fadeIn,
-            restMs = restMs)
+            holdBeforeFirstAck = holdBeforeFirstAck, restMs = restMs, lowered = lowered)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -161,6 +166,25 @@ class CarAudioOutTest {
         assertTrue("starts quiet: ${levels[0]}", levels[0] < 0x100)
         assertTrue("rising: $levels", levels[1] in (levels[0] + 1) until 0x4040)
         assertEquals(List(6) { 0x4040 }, levels.drop(4))
+    }
+
+    @Test fun musicIsLoweredUnderAPromptAndComesBack() {
+        val prompt = AtomicBoolean()
+        val (r, _) = run(sounds(0..39), lowered = prompt::get) { _, i -> prompt.set(i in 10..24) }
+        val levels = r.sink.levels.toList()
+        assertEquals("the stream goes on", 40, levels.size)
+        assertEquals(List(10) { 0x4040 }, levels.take(10))
+        // A fade, two messages long, not a step.
+        assertTrue("$levels", levels[11] in 0x1000 until 0x4040)
+        val low = (0x4040 * CarAudioOut.UNDER_PROMPT).toInt()
+        assertEquals(List(10) { low }, levels.subList(14, 24))
+        assertEquals(List(10) { 0x4040 }, levels.takeLast(10))
+        assertEquals(listOf(true, false), r.focus.requests)
+    }
+
+    @Test fun aPromptIsNeverLowered() {
+        val (r, _) = run(sounds(0..9), stream = SoundStream.GUIDANCE, lowered = { true })
+        assertEquals(List(10) { 0x4040 }, r.sink.levels.toList())
     }
 
     @Test fun promptsDontFadeIn() {
@@ -202,8 +226,8 @@ class CarAudioOutTest {
         assertEquals((0..19).toList(), r.sink.sent)
     }
 
-    @Test fun musicThroughAStalledWirelessLinkComesLateButWhole() {
-        // The link stalls from message 6 to 15 (640 ms), then catches up: without the bigger hold
+    @Test fun musicThroughAStalledLinkComesLateButWhole() {
+        // No acks from message 6 to 15 (640 ms), then the car catches up: without the bigger hold
         // the live backlog (4) would lose 6 of them.
         val sink = FakeSink(SoundStream.MEDIA)
         val (r, _) = run(sounds(0..29), sink = sink, holdThroughStalls = true) { _, i -> sink.stalled = i in 6..15 }
@@ -216,8 +240,18 @@ class CarAudioOutTest {
         assertEquals((0..59).toList(), r.sink.sent)
     }
 
+    @Test fun aCarThatHasAckedNothingIsOnlyHeldForOverWiFi() {
+        fun sent(wireless: Boolean): List<Int> {
+            val sink = FakeSink(SoundStream.MEDIA).apply { neverAcks = true }
+            return run(sounds(0..29), sink = sink, holdThroughStalls = true, holdBeforeFirstAck = wireless) { _, i -> sink.stalled = i in 6..15 }.first.sink.sent
+        }
+        assertEquals((0..29).toList(), sent(wireless = true))
+        // Over USB it may never ack: the live backlog only, so that it's given up on as soon as before.
+        assertTrue("some of the stall was let go", sent(wireless = false).size < 30)
+    }
+
     @Test fun withoutTheHoldAStallKeepsOnlyTheLiveBacklog() {
-        // USB, or AARE's own player: as before, the oldest go so the music stays near real time.
+        // AARE's own player: the oldest go so the music stays near real time.
         val sink = FakeSink(SoundStream.MEDIA)
         val (r, _) = run(sounds(0..29), sink = sink) { _, i -> sink.stalled = i in 6..15 }
         assertTrue("some of the stall was let go", r.sink.sent.size < 30)

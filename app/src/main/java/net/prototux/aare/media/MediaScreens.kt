@@ -263,7 +263,7 @@ private fun BrowseBody(hub: DefaultMediaHub, ui: MediaUi, status: MediaConnectio
             ErrorCard(
                 error,
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                onRetry = if (status is MediaConnection.Status.Failed) ui.connection::retry else null,
+                onRetry = if (status is MediaConnection.Status.Failed && status.mayRetry) ui.connection::retry else null,
             )
         }
         when {

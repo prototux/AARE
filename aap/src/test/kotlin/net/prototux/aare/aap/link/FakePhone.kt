@@ -71,6 +71,7 @@ internal class FakePhone : CarLinkListener, CarParts {
     override fun onPhoneButton(button: CarPhoneButton) { pressed += button }
     override val bluetooth = object : CarBluetoothListener {
         override fun onPairingAnswer(alreadyPaired: Boolean, ok: Boolean) = Unit
+        override fun onPairingDelayed() = Unit
         override fun onDigits(digits: String) = Unit
     }
     override fun phoneBluetoothAddress(): String? = null

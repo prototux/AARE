@@ -69,6 +69,7 @@ class CalibrationControllerTest {
         assertFalse(ctl.capturing)
         val c = host.applied!!
         assertEquals(0.5, c.x(16383.5, 0.0), 1e-4)
+        assertEquals("saved with the picture it was made on", 1280 to 720, c.width to c.height)
         ctl.close()
     }
 

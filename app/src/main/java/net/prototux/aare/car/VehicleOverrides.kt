@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import net.prototux.aare.Settings
 import net.prototux.aare.link.HeadUnitIdentity
+import net.prototux.aare.settings.LookPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -24,6 +25,8 @@ data class VehicleOverride(
     val openServices: Set<String>? = null,
     /** Whether to send SETUP on the microphone channel when it opens (AARE's default: yes). */
     val micSetup: Boolean? = null,
+    /** Announce a voice session to the car while the phone's own apps use its microphone, as car apps do (AARE's default: no). */
+    val voiceSessionForPhoneApps: Boolean? = null,
     /** The only video resolutions to pick, as "800x480" (when the head unit offers one of them). */
     val videoResolutions: Set<String>? = null,
     /** Width / height of one of the car screen's pixels (see [PixelAspect]); 1 is square. */
@@ -43,6 +46,13 @@ data class VehicleOverride(
      * open through a short pause (AARE's default: 0).
      */
     val musicRestSeconds: Int? = null,
+    /**
+     * Seconds without music after which the car gets its sound focus back (AARE's default:
+     * [CarAudioFocus.KEEP_MUSIC_SECONDS]). 0: together with the end of the music's stream.
+     */
+    val keepMusicFocusSeconds: Int? = null,
+    /** Ask the car for a navigation prompt's focus even while the music has it (AARE's default: no, the music's covers the prompt). */
+    val askFocusForPrompts: Boolean? = null,
     /** Music keeps playing on a GAIN_TRANSIENT granted to a navigation prompt (AARE's default: only navigation voice does). */
     val mediaOnGainTransient: Boolean? = null,
     /** An unsolicited GAIN_TRANSIENT_GUIDANCE_ONLY from the car pauses the phone's music until its next gain (AARE's default: yes). */
@@ -82,10 +92,17 @@ data class VehicleOverride(
     val sensorChannelFirst: Boolean? = null,
     /** Send the video's SPS/PPS only in the codec config, not again before every key frame (AARE's default: every key frame). */
     val videoHeadersOnce: Boolean? = null,
-    /** Touches are pixels of the visible area inside the margins: used as sent, whatever touch panel the car declares (AARE's default: counted in that panel). */
-    val touchOnVisibleArea: Boolean? = null,
     /** Ping the car over Bluetooth while connected wirelessly (AARE's default: yes, but for cars that speak the first wireless version). */
     val wirelessPings: Boolean? = null,
+    /**
+     * Connect again over USB once the car said goodbye, as long as the cable stays in (AARE's default: only to a car it
+     * knew before this was a choice, [net.prototux.aare.settings.CarsPrefs.reconnectedBefore]).
+     */
+    val reconnectAfterGoodbye: Boolean? = null,
+    /** Where the car screen's night mode comes from, one of [LookPrefs.NIGHT_SOURCES] (AARE's default: the setting for every car). */
+    val nightSource: String? = null,
+    /** Touches are counted in the touch panel the car declares and scaled to the picture (AARE's default: used as sent, see [scalesTouches]). */
+    val scaleTouches: Boolean? = null,
     /** Send no more video frames a second than the configuration in use says (AARE's default: yes). */
     val limitFrameRate: Boolean? = null,
     /**
@@ -107,7 +124,15 @@ data class VehicleOverride(
      * unlock (AARE's default: on Samsung phones, see [net.prototux.aare.audio.UnlockFreezeGuard]).
      */
     val keepAwakeSound: Boolean? = null,
+    /** Tell the car the music plays while the player loads the next song (AARE's default: it is told "paused", see [playsForCar]). */
+    val playingBetweenSongs: Boolean? = null,
 ) {
+    /**
+     * [scaleTouches]; where nothing says so, only with margins of its own: whoever set those did it with
+     * touches scaled to fit them.
+     */
+    val scalesTouches: Boolean get() = scaleTouches ?: (widthMargin != null || heightMargin != null)
+
     /** These overrides, with [base]'s for every field left unset: a user rule over a built-in one. */
     fun over(base: VehicleOverride?): VehicleOverride = if (base == null) this else VehicleOverride(
         dpi = dpi ?: base.dpi,
@@ -118,6 +143,7 @@ data class VehicleOverride(
         skipServices = skipServices ?: base.skipServices,
         openServices = openServices ?: base.openServices,
         micSetup = micSetup ?: base.micSetup,
+        voiceSessionForPhoneApps = voiceSessionForPhoneApps ?: base.voiceSessionForPhoneApps,
         videoResolutions = videoResolutions ?: base.videoResolutions,
         pixelAspect = pixelAspect ?: base.pixelAspect,
         reportedPixelAspect = reportedPixelAspect ?: base.reportedPixelAspect,
@@ -126,6 +152,8 @@ data class VehicleOverride(
         wifiMediaStartSilence = wifiMediaStartSilence ?: base.wifiMediaStartSilence,
         wifiGuidanceStartSilence = wifiGuidanceStartSilence ?: base.wifiGuidanceStartSilence,
         musicRestSeconds = musicRestSeconds ?: base.musicRestSeconds,
+        keepMusicFocusSeconds = keepMusicFocusSeconds ?: base.keepMusicFocusSeconds,
+        askFocusForPrompts = askFocusForPrompts ?: base.askFocusForPrompts,
         mediaOnGainTransient = mediaOnGainTransient ?: base.mediaOnGainTransient,
         pauseOnGuidanceOnly = pauseOnGuidanceOnly ?: base.pauseOnGuidanceOnly,
         askAgainWhenRefused = askAgainWhenRefused ?: base.askAgainWhenRefused,
@@ -140,12 +168,15 @@ data class VehicleOverride(
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
         limitFrameRate = limitFrameRate ?: base.limitFrameRate,
-        touchOnVisibleArea = touchOnVisibleArea ?: base.touchOnVisibleArea,
+        nightSource = nightSource ?: base.nightSource,
+        scaleTouches = scaleTouches ?: base.scaleTouches,
+        reconnectAfterGoodbye = reconnectAfterGoodbye ?: base.reconnectAfterGoodbye,
         askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
         startVideoOnFocus = startVideoOnFocus ?: base.startVideoOnFocus,
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
         askAfterCallDelayMs = askAfterCallDelayMs ?: base.askAfterCallDelayMs,
         keepAwakeSound = keepAwakeSound ?: base.keepAwakeSound,
+        playingBetweenSongs = playingBetweenSongs ?: base.playingBetweenSongs,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -155,17 +186,22 @@ data class VehicleOverride(
     override fun toString(): String = listOf(
         "dpi" to dpi, "widthMargin" to widthMargin, "heightMargin" to heightMargin, "maxHeight" to maxHeight,
         "prefer60fps" to prefer60fps, "skipServices" to skipServices, "openServices" to openServices, "micSetup" to micSetup,
+        "voiceSessionForPhoneApps" to voiceSessionForPhoneApps,
         "dropOverflow" to dropOverflow, "pairAgainWhenRunning" to pairAgainWhenRunning, "sensorChannelFirst" to sensorChannelFirst,
         "videoResolutions" to videoResolutions, "pixelAspect" to pixelAspect, "reportedPixelAspect" to reportedPixelAspect, "singleChannelCapture" to singleChannelCapture,
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
-        "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "musicRestSeconds" to musicRestSeconds, "mediaOnGainTransient" to mediaOnGainTransient,
+        "wifiGuidanceStartSilence" to wifiGuidanceStartSilence, "musicRestSeconds" to musicRestSeconds,
+        "keepMusicFocusSeconds" to keepMusicFocusSeconds, "askFocusForPrompts" to askFocusForPrompts, "mediaOnGainTransient" to mediaOnGainTransient,
         "pauseOnGuidanceOnly" to pauseOnGuidanceOnly, "askAgainWhenRefused" to askAgainWhenRefused, "wireless" to wireless,
         "changingWifi" to changingWifi, "wirelessPings" to wirelessPings, "exitToCar" to exitToCar, "exitLabel" to exitLabel,
         "builtInFixes" to builtInFixes, "videoHeadersOnce" to videoHeadersOnce, "limitFrameRate" to limitFrameRate, "startVideoOnFocus" to startVideoOnFocus,
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
         "askAfterCallDelayMs" to askAfterCallDelayMs,
         "keepAwakeSound" to keepAwakeSound,
-        "touchOnVisibleArea" to touchOnVisibleArea,
+        "playingBetweenSongs" to playingBetweenSongs,
+        "nightSource" to nightSource,
+        "scaleTouches" to scaleTouches,
+        "reconnectAfterGoodbye" to reconnectAfterGoodbye,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -282,9 +318,9 @@ enum class QuirkChoice(val pref: String) {
  * The "Car quirks" settings page, for one head unit (kept with it in KnownHeadUnits): one
  * [QuirkChoice] per vehicles.json quirk that has a clear on/off meaning, applied on top of that
  * car's vehicles.json resolution. See [VehicleOverrides.effective]. Fields [VehicleOverride] has
- * no setting for (dpi, margins, maxHeight, prefer60fps, skip/openServices, exitLabel) are never
+ * no setting for (dpi, margins, maxHeight, prefer60fps, skip/openServices, exitLabel, nightSource, playingBetweenSongs) are never
  * touched: those stay vehicles.json only, or have their own setting elsewhere (prefer60fps,
- * maxHeight: Settings.video.prefer60fps / maxVideoHeight).
+ * maxHeight: Settings.video.prefer60fps / maxVideoHeight; nightSource: the car's page).
  */
 data class QuirkSettings(
     val pixelAspect: QuirkChoice = QuirkChoice.AUTOMATIC,
@@ -305,7 +341,8 @@ data class QuirkSettings(
     val askProjectionSeconds: Int? = null,
     val startVideoOnFocus: QuirkChoice = QuirkChoice.AUTOMATIC,
     val keepAwakeSound: QuirkChoice = QuirkChoice.AUTOMATIC,
-    val touchOnVisibleArea: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val scaleTouches: QuirkChoice = QuirkChoice.AUTOMATIC,
+    val reconnectAfterGoodbye: QuirkChoice = QuirkChoice.AUTOMATIC,
     val wirelessPings: QuirkChoice = QuirkChoice.AUTOMATIC,
 ) {
     /** Every choice by its stored name (see [of]); [askProjectionSeconds] is stored apart, as a number. */
@@ -316,12 +353,20 @@ data class QuirkSettings(
         "ask_again_when_refused" to askAgainWhenRefused, "wireless" to wireless, "changing_wifi" to changingWifi,
         "force_electric" to forceElectric, "exit_to_car" to exitToCar, "mic_setup" to micSetup,
         "video_headers_once" to videoHeadersOnce, "start_video_on_focus" to startVideoOnFocus,
-        "keep_awake_sound" to keepAwakeSound, "touch_on_visible_area" to touchOnVisibleArea, "wireless_pings" to wirelessPings,
+        "keep_awake_sound" to keepAwakeSound, SCALE_TOUCHES to scaleTouches,
+        RECONNECT_AFTER_GOODBYE to reconnectAfterGoodbye,
+        "wireless_pings" to wirelessPings,
     )
 
     companion object {
         /** The stored name of [askProjectionSeconds]. */
         const val ASK_PROJECTION_SECONDS = "ask_projection_seconds"
+
+        /** The stored name of [scaleTouches]. */
+        const val SCALE_TOUCHES = "scale_touches"
+
+        /** The name of [reconnectAfterGoodbye]. */
+        const val RECONNECT_AFTER_GOODBYE = "reconnect_after_goodbye"
 
         /** The times offered on the page, in seconds (Off is 0). */
         val ASK_PROJECTION_CHOICES = listOf(60, 90, 120)
@@ -337,7 +382,8 @@ data class QuirkSettings(
             changingWifi = choice("changing_wifi"), forceElectric = choice("force_electric"),
             exitToCar = choice("exit_to_car"), micSetup = choice("mic_setup"),
             videoHeadersOnce = choice("video_headers_once"), startVideoOnFocus = choice("start_video_on_focus"),
-            keepAwakeSound = choice("keep_awake_sound"), touchOnVisibleArea = choice("touch_on_visible_area"),
+            keepAwakeSound = choice("keep_awake_sound"), scaleTouches = choice(SCALE_TOUCHES),
+            reconnectAfterGoodbye = choice(RECONNECT_AFTER_GOODBYE),
             wirelessPings = choice("wireless_pings"),
         )
     }
@@ -433,7 +479,8 @@ object VehicleOverrides {
             askProjectionSeconds = quirks.askProjectionSeconds ?: base.askProjectionSeconds,
             startVideoOnFocus = forced(quirks.startVideoOnFocus, base.startVideoOnFocus),
             keepAwakeSound = forced(quirks.keepAwakeSound, base.keepAwakeSound),
-            touchOnVisibleArea = forced(quirks.touchOnVisibleArea, base.touchOnVisibleArea),
+            scaleTouches = forced(quirks.scaleTouches, base.scaleTouches),
+            reconnectAfterGoodbye = forced(quirks.reconnectAfterGoodbye, base.reconnectAfterGoodbye),
             wirelessPings = forced(quirks.wirelessPings, base.wirelessPings),
             // Nothing matched and no setting forced a field: stay null, like no vehicles.json rule at all.
         ).takeUnless { it == VehicleOverride() }
@@ -525,20 +572,26 @@ object VehicleOverrides {
                 dpi = int(a, "dpi"), widthMargin = int(a, "widthMargin"), heightMargin = int(a, "heightMargin"),
                 maxHeight = int(a, "maxHeight"), prefer60fps = bool(a, "prefer60fps"),
                 skipServices = strings(a, "skipServices"), openServices = strings(a, "openServices"),
-                micSetup = bool(a, "micSetup"), dropOverflow = bool(a, "dropOverflow"),
+                micSetup = bool(a, "micSetup"), voiceSessionForPhoneApps = bool(a, "voiceSessionForPhoneApps"), dropOverflow = bool(a, "dropOverflow"),
                 pairAgainWhenRunning = bool(a, "pairAgainWhenRunning"), sensorChannelFirst = bool(a, "sensorChannelFirst"),
                 videoResolutions = strings(a, "videoResolutions"),
                 pixelAspect = float(a, "pixelAspect"), reportedPixelAspect = bool(a, "reportedPixelAspect"),
                 singleChannelCapture = bool(a, "singleChannelCapture"),
                 forceElectric = bool(a, "forceElectric"), wifiMediaStartSilence = int(a, "wifiMediaStartSilence"),
-                wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), musicRestSeconds = int(a, "musicRestSeconds"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
+                wifiGuidanceStartSilence = int(a, "wifiGuidanceStartSilence"), musicRestSeconds = int(a, "musicRestSeconds"),
+                keepMusicFocusSeconds = int(a, "keepMusicFocusSeconds"), askFocusForPrompts = bool(a, "askFocusForPrompts"), mediaOnGainTransient = bool(a, "mediaOnGainTransient"),
                 pauseOnGuidanceOnly = bool(a, "pauseOnGuidanceOnly"), askAgainWhenRefused = bool(a, "askAgainWhenRefused"), wireless = bool(a, "wireless"),
                 changingWifi = bool(a, "changingWifi"), exitToCar = bool(a, "exitToCar"), exitLabel = str(a, "exitLabel"), builtInFixes = bool(a, "builtInFixes"),
                 videoHeadersOnce = bool(a, "videoHeadersOnce"), limitFrameRate = bool(a, "limitFrameRate"), startVideoOnFocus = bool(a, "startVideoOnFocus"),
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
                 askAfterCallDelayMs = int(a, "askAfterCallDelayMs"),
                 keepAwakeSound = bool(a, "keepAwakeSound"),
-                touchOnVisibleArea = bool(a, "touchOnVisibleArea"), wirelessPings = bool(a, "wirelessPings"),
+                playingBetweenSongs = bool(a, "playingBetweenSongs"),
+                nightSource = str(a, "nightSource")?.also { if (it !in LookPrefs.NIGHT_SOURCES) throw RuleProblem("nightSource isn't one of ${LookPrefs.NIGHT_SOURCES.joinToString()}") },
+                // touchOnVisibleArea: the same question asked the other way round, in files written before 2.0.
+                scaleTouches = bool(a, "scaleTouches") ?: bool(a, "touchOnVisibleArea")?.not(),
+                reconnectAfterGoodbye = bool(a, "reconnectAfterGoodbye"),
+                wirelessPings = bool(a, "wirelessPings"),
             ),
             optIn = r.optBoolean("optIn", false),
         )
@@ -556,7 +609,7 @@ object VehicleOverrides {
                 "dpi": 160, "widthMargin": 0, "heightMargin": 0, "maxHeight": 1080, "prefer60fps": true,
                 "skipServices": [], "openServices": [], "micSetup": true, "dropOverflow": false,
                 "pairAgainWhenRunning": false, "sensorChannelFirst": false, "videoHeadersOnce": false, "limitFrameRate": true,
-                "startVideoOnFocus": false, "askProjectionSeconds": 0, "askAfterCallDelayMs": 0
+                "startVideoOnFocus": false, "askProjectionSeconds": 0, "askAfterCallDelayMs": 0, "scaleTouches": false
               }
             }
           ]

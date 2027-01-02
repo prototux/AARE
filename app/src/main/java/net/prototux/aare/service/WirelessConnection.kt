@@ -70,7 +70,7 @@ internal class WirelessConnection(
     val connecting: Boolean get() = job?.isActive == true
 
     fun connect(address: String, retryWhenNotReady: Boolean = true) {
-        if (current.running || connecting) return
+        if (current.occupied || connecting) return
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
         val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
         // Blocked for this car on its "Car quirks" page: never wireless, whatever else says.
@@ -106,7 +106,7 @@ internal class WirelessConnection(
             lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
             first?.whenReady()
             // The car may have been plugged in meanwhile.
-            if (current.running) return@launch
+            if (current.occupied) return@launch
             // Right after the Bluetooth link comes up some cars accept the connection but don't
             // start projecting yet (the Mach-E hangs up after a few silent seconds, #74); a
             // little later they do. The retries run in this job, so the service stays up meanwhile.
@@ -134,7 +134,7 @@ internal class WirelessConnection(
                     log("wireless: ${e.message}")
                     val failure = WirelessRetry.classify(e, series.changingWifi, approval.mayHaveAsked).also { lastFailure = it }
                     val step = WirelessRetry.next(failure, retries, restartRedials, retryWhenNotReady,
-                        hasSession = { current.running },
+                        hasSession = { current.occupied },
                         budget = { wirelessRetryBudget(series.changingWifi) { WirelessConnector.isConnected(device) } },
                         carConnected = { bluetoothConnected(address) })
                     when (step) {
@@ -159,7 +159,7 @@ internal class WirelessConnection(
                                 retries--
                                 log("wireless: the car's hands-free or music has connected, trying now")
                             }
-                            if (!current.running) continue
+                            if (!current.occupied) continue
                             return@launch
                         }
                         is WirelessRetry.Step.GiveUp -> {
@@ -193,7 +193,7 @@ internal class WirelessConnection(
      */
     fun probeConnected() {
         if (!settings.link.wireless || connecting) { scheduleIdleStop(); return }
-        if (current.running) { log("wireless: already connected; unplug USB first to connect wirelessly"); scheduleIdleStop(); return }
+        if (current.occupied) { log("wireless: already connected; unplug USB first to connect wirelessly"); scheduleIdleStop(); return }
         val connector = WirelessConnector(context, DiagAapLog)
         if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
         val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList()).firstOrNull()

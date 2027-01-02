@@ -152,7 +152,6 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Car quirks</string>
-    <string name="quirks_for_car">For %1$s</string>
     <string name="quirks_hint">For when something doesn\'t work in this car. Automatic keeps what the built-in car fixes and your vehicles.json say for it. Other cars are not affected.</string>
     <!-- Under "Car quirks" while it's folded; %1$d: how many fixes were changed -->
     <string name="quirks_changed">Changed: %1$d, the rest on Automatic</string>
@@ -222,8 +221,10 @@
     <string name="quirks_seconds">%1$d s</string>
     <string name="quirks_start_video_on_focus_title">Start video on focus</string>
     <string name="quirks_start_video_on_focus_subtitle">Try Off when the picture comes only after ten seconds or more. Automatic and On: the video starts once the car hands over its screen, or after 12 seconds if the car says nothing. Off: as soon as the car is ready for it.</string>
-    <string name="quirks_touch_as_sent_title">Use touches as sent</string>
-    <string name="quirks_touch_as_sent_subtitle">Try On when taps land beside your finger. On: a touch goes exactly where the car says, not fitted to the touchscreen size the car declares. Automatic: on for head units known to need it. A saved calibration goes before this.</string>
+    <string name="quirks_scale_touches_title">Fit touches to the picture</string>
+    <string name="quirks_scale_touches_subtitle">Try On when taps land beside your finger, by more the farther you tap from the top left corner. On: touches are stretched from the touchscreen size the car declares to the picture. Automatic: used exactly as the car sends them, but for head units known to need this. A saved calibration goes before this.</string>
+    <string name="quirks_reconnect_title">Connect again after the car ends it</string>
+    <string name="quirks_reconnect_subtitle">For USB. Try On when AARE stays off after the car ended the connection. On: AARE connects again by itself. Off: it waits until you plug the cable in again or tap Connect in AARE. Automatic: on for cars AARE knew before version 2.0, off for new ones.</string>
     <string name="quirks_keep_awake_sound_title">Keep the sound going at unlock</string>
     <string name="quirks_keep_awake_sound_subtitle">Try On when the car\'s sound skips as you unlock the phone or open an app. Some phones pause AARE for about a second then. On: while the car gets sound, AARE plays a sound too quiet to hear on the phone, and phones that spare apps playing sound leave it alone. Automatic: on for Samsung phones. Off: never. Applies from the next connection.</string>
     <string name="vehicles_malformed_at">vehicles.json has an error at line %1$d, column %2$d (%3$s): its rules are ignored.</string>
@@ -303,7 +304,8 @@
     <string name="setup_toggle_auto_pair_title">Pair the car\'s Bluetooth automatically</string>
     <string name="setup_toggle_auto_pair_subtitle">Pairs for calls with the car you connect to, without Android\'s dialog. Only when that car asks for it over Android Auto and the code matches the one it sent. Never any other device. Needs Shizuku running and AARE allowed in it.</string>
     <string name="setup_bt_address_label">Phone Bluetooth address (optional)</string>
-    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. Find it in Settings &gt; About phone &gt; Status. Leave empty if your car already works.</string>
+    <string name="setup_bt_address_hint">Some head units show a black screen until they know which phone is connected. AARE finds the address itself with Shizuku or root, and asks you when a car needs it. It\'s in Settings &gt; About phone &gt; Status.</string>
+    <string name="setup_bt_address_found">AARE found it by itself and tells it to the cars that need it.</string>
     <string name="setup_section_updates">Updates</string>
     <string name="setup_toggle_updates_title">Check for updates</string>
     <string name="setup_toggle_updates_subtitle">Warn on the home screen when a newer release is on GitHub. Off never connects to the internet.</string>
@@ -375,6 +377,7 @@
     <string name="setup_choice_night_source">Night mode from</string>
     <string name="setup_choice_night_source_car">The car</string>
     <string name="setup_choice_night_source_light_sensor">Phone\'s light sensor</string>
+    <string name="setup_choice_night_source_sunset">Sunset and sunrise</string>
     <string name="setup_choice_bar">Bar</string>
     <string name="setup_choice_bar_auto">Driver\'s side</string>
     <string name="setup_choice_status_items">Clock, signal and battery</string>
@@ -865,7 +868,7 @@
     <string name="msg_check_dnd_access_title">Allow AARE to turn on Do Not Disturb</string>
     <string name="msg_check_dnd_access_subtitle">Android asks once</string>
     <string name="msg_toggle_autoreply_title">Auto-reply</string>
-    <string name="msg_toggle_autoreply_subtitle">Answer people who write, once per conversation per drive (not groups)</string>
+    <string name="msg_toggle_autoreply_subtitle">Answer people who write, once per conversation per drive. Not groups, and not while the phone is on Total silence or Alarms only</string>
     <string name="msg_autoreply_field_label">Reply</string>
     <!-- Sent to contacts while driving, unless the user wrote their own reply. -->
     <string name="msg_autoreply_default">I\'m driving right now, I\'ll answer later.</string>
@@ -935,7 +938,7 @@
     <string name="sound_output_bluetooth">Bluetooth</string>
     <string name="sound_output_speaker">Phone speaker</string>
     <string name="sound_output_jack">Headphone jack</string>
-    <string name="sound_output_same">Same as above</string>
+    <string name="sound_output_own_choice">%1$s has its own choice: change it on its page, under My cars.</string>
     <string name="sound_output_hint_car">Music and navigation voice go to the car over the same connection as the picture.</string>
     <string name="sound_output_hint_bluetooth">AARE sends no sound to the car. The phone plays over Bluetooth, as it does without AARE: choose Bluetooth as the source in the car. Some cars stop Bluetooth music while AARE is connected wirelessly; USB works better there.</string>
     <string name="sound_output_hint_phone">AARE sends no sound to the car. Everything plays from the phone, and the car\'s volume knob doesn\'t change it.</string>
@@ -1153,6 +1156,7 @@
     <string name="notif_cert_download_progress">Downloading Android Auto\'s certificate…</string>
     <string name="notif_cert_download_ready_title">Certificate ready</string>
     <string name="notif_cert_download_ready_message">Android Auto\'s certificate was added. Reconnect to the head unit to use it.</string>
+    <string name="notif_cert_download_ready_replug">The certificate was added. Unplug the cable and plug it in again to use it.</string>
     <string name="notif_cert_download_reconnecting">Android Auto\'s certificate was added. Reconnecting to the head unit…</string>
     <string name="notif_cert_download_failed">Couldn\'t download the certificate: %1$s</string>
     <string name="notif_status_connecting_wirelessly">Connecting wirelessly…</string>
@@ -1176,6 +1180,12 @@
     <string name="notif_cert_dates_title">Check the car\'s date and time</string>
     <string name="notif_cert_not_yet_valid_message">the head unit says AARE\'s certificate isn\'t valid yet: its clock is probably behind. Set the car\'s date and time, then reconnect</string>
     <string name="notif_cert_expired_message">the head unit says AARE\'s certificate has expired: if it hasn\'t, the car\'s clock is ahead. Set the car\'s date and time, or get a newer certificate under Advanced, then reconnect</string>
+    <string name="notif_replug">The car refused AARE\'s certificate. Unplug the cable and plug it in again.</string>
+    <string name="notif_replug_download">The car refused AARE\'s certificate. Download the one it accepts, then unplug the cable and plug it in again.</string>
+    <string name="home_phone_address_text">The car didn\'t show AARE. Some cars wait until they know which phone is connected, and AARE needs the phone\'s Bluetooth address to tell them.</string>
+    <string name="home_phone_address_button">Enter the address</string>
+    <string name="notif_phone_address_title">The car isn\'t showing AARE</string>
+    <string name="notif_phone_address_text">Some cars wait until they know which phone is connected, and Android doesn\'t tell AARE the phone\'s Bluetooth address. Tap to enter it.</string>
     <string name="notif_car_nearby_title">Car nearby</string>
     <string name="notif_car_nearby_text">Tap to connect wirelessly</string>
     <string name="notif_status_connecting_to">Connecting to %1$s</string>
@@ -1568,7 +1578,8 @@
     <string name="setup_switch_visualizer_full_screen">Full-screen visualizer (while moving, needs Passenger mode)</string>
     <string name="connect_as_title">Connect as</string>
     <string name="connect_as_every_car">For every car</string>
-    <string name="connect_as_one_car">For one car</string>
+    <string name="connect_as_one_car">For a car that never connected</string>
+    <string name="connect_as_not_connected">Paired cars that AARE hasn\'t connected to yet. The others have this choice on their page, under My cars.</string>
     <string name="connect_as_same">Same as above</string>
     <string name="connect_as_next">A change counts from the next connection.</string>
     <string name="connect_as_aap">Android Auto</string>
@@ -1585,9 +1596,21 @@
     <!-- The phone's home screen: one big card with a picture, two lines and a button -->
     <string name="home_set_up">Set up AARE</string>
     <string name="home_step">Step %1$d of %2$d</string>
+    <string name="home_next_certificate">Many cars refuse AARE\'s own certificate. Get Google\'s from a public GitHub repository, checked once a day.</string>
+    <string name="home_download_certificate">Download and keep updated</string>
+    <string name="home_skip">Skip</string>
+    <string name="cert_setup_retry">Try again</string>
+    <string name="cert_setup_failed_network">Couldn\'t download the certificate. Check your internet connection and try again.</string>
+    <string name="cert_setup_failed_gone">The certificate repository is gone. You can import a certificate later, under Advanced.</string>
+    <string name="cert_setup_failed_rejected">The downloaded certificate was rejected. Try again later, or skip this.</string>
+    <string name="cert_setup_failed_expired">The repository\'s certificate has expired. Try again in a few days, or skip this.</string>
+    <string name="cert_setup_failed">Couldn\'t save the certificate. Try again.</string>
+    <string name="cert_setup_done_title">Certificate ready</string>
+    <string name="cert_setup_done_text">Valid until %1$s. AARE checks for a newer one once a day. You can turn that off under Advanced.</string>
     <string name="home_next_permissions">Next: a few permissions, such as the microphone, Bluetooth and location, for what the car asks of the phone.</string>
     <string name="home_next_notifications">Next: notifications, so messages and directions reach the car.</string>
     <string name="home_next_sound">Next: sound, so that the phone\'s music plays in the car.</string>
+    <string name="home_connect">Connect</string>
     <string name="home_continue">Continue</string>
     <string name="home_allow_with_shizuku">Allow it all with Shizuku</string>
     <string name="home_ready_first">Ready for your car</string>
@@ -1658,9 +1681,13 @@
     <string name="fix_refused_text">Cars with Google\'s head unit software only accept a certificate issued by Google. AARE can download the one from the latest Android Auto app.</string>
     <string name="fix_wireless">Wireless won\'t connect</string>
     <string name="fix_wireless_text">A VPN on the phone can take the car\'s Wi-Fi: leave AARE out of it, or turn it off for a try. Then try these, one at a time.</string>
+    <string name="fix_reconnect">AARE stays off after the car ended the connection</string>
+    <string name="fix_reconnect_text">Over USB, AARE then waits until you plug the cable in again or tap Connect on its home screen. For a car that ends the connection when you didn\'t ask it to, turn this on.</string>
     <string name="fix_no_picture">Sound plays, but no picture</string>
     <string name="fix_black_screen">The screen stays black after connecting</string>
     <string name="fix_slideshow">The picture is a slideshow</string>
+    <string name="fix_night">The car screen stays bright at night</string>
+    <string name="fix_night_text">Some cars always say it\'s day. Night mode can go by sunset and sunrise instead: for every car, or for one on its page under My cars.</string>
     <string name="fix_no_sound">No sound in the car</string>
     <string name="fix_no_sound_text">See which method works on this phone, and that the sound isn\'t sent somewhere else.</string>
     <string name="fix_music_stops">Music stops during directions</string>
@@ -1681,6 +1708,9 @@
     <!-- On the About page: what AARE is allowed to do, as in the first setup -->
     <string name="setup_again_title">Setup</string>
     <string name="setup_again_text">What a drive needs from the phone.</string>
+    <string name="setup_again_certificate">Google\'s certificate</string>
+    <string name="setup_again_download">Download</string>
+    <string name="setup_again_ready">Downloaded and kept updated</string>
     <string name="setup_again_permissions">Microphone, Bluetooth, location and calls</string>
     <string name="setup_again_notifications">Messages and directions</string>
     <string name="setup_again_sound">Sound in the car</string>

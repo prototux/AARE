@@ -679,7 +679,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Korrigeringar som AARE levererar för vissa huvudenheter: ingen trådlös anslutning där den misslyckas, videostorlek, navigeringsröst, elbilar, skärmens pixelform, namnet på Avsluta, Wi-Fi som byter namn varje gång. Av: varje bil fungerar som förut. En regel i vehicles.json kan slå på dem för en bil (builtInFixes).</string>
     <string name="quirks_section_title">Bilens egenheter</string>
     <string name="quirks_hint">Åsidosätt vehicles.json:s egenheter för en bil: den huvudenhet som anslöts senast. Automatiskt behåller det som de inbyggda bilkorrigeringarna och din vehicles.json säger om den. Andra bilar påverkas inte.</string>
-    <string name="quirks_for_car">För %1$s</string>
     <string name="quirks_no_car">Anslut till en bil en gång: dess egenheter kan sedan ändras här.</string>
     <string name="quirks_automatic">Automatiskt</string>
     <string name="quirks_on">På</string>

@@ -56,6 +56,7 @@ internal enum class CarFix(
         { if (it.wirelessPings == QuirkChoice.OFF) QuirkChoice.ON else QuirkChoice.AUTOMATIC },
         { q, c -> q.copy(wirelessPings = if (c == QuirkChoice.ON) QuirkChoice.OFF else c) },
         setting = R.string.quirks_wireless_pings_title),
+    RECONNECT(R.string.quirks_reconnect_title, R.string.quirks_reconnect_subtitle, { it.reconnectAfterGoodbye }, { q, c -> q.copy(reconnectAfterGoodbye = c) }),
     VIDEO_HEADERS_ONCE(R.string.quirks_video_headers_once_title, R.string.quirks_video_headers_once_subtitle,
         { it.videoHeadersOnce }, { q, c -> q.copy(videoHeadersOnce = c) }),
     /** A time to keep asking; the shortest one to begin with. */
@@ -71,8 +72,8 @@ internal enum class CarFix(
         { it.mediaOnGainTransient }, { q, c -> q.copy(mediaOnGainTransient = c) }),
     ASK_FOR_SOUND_AGAIN(R.string.quirks_ask_again_when_refused_title, R.string.quirks_ask_again_when_refused_subtitle,
         { it.askAgainWhenRefused }, { q, c -> q.copy(askAgainWhenRefused = c) }),
-    TOUCH_AS_SENT(R.string.quirks_touch_as_sent_title, R.string.quirks_touch_as_sent_subtitle,
-        { it.touchOnVisibleArea }, { q, c -> q.copy(touchOnVisibleArea = c) });
+    SCALE_TOUCHES(R.string.quirks_scale_touches_title, R.string.quirks_scale_touches_subtitle,
+        { it.scaleTouches }, { q, c -> q.copy(scaleTouches = c) });
 
     fun isOn(q: QuirkSettings): Boolean = value(q) == QuirkChoice.ON
 

@@ -679,7 +679,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Correzioni fornite da AARE per specifiche unità principali: niente wireless dove non funziona, dimensione del video, voce di navigazione, auto elettriche, forma dei pixel dello schermo, nome della voce Esci, Wi-Fi che cambia nome ogni volta. Disattivato: ogni auto funziona come prima. Una regola di vehicles.json può attivarle per un\'auto (builtInFixes).</string>
     <string name="quirks_section_title">Stranezze dell\'auto</string>
     <string name="quirks_hint">Sovrascrivi le stranezze di vehicles.json per un\'auto: l\'unità principale connessa più di recente. Automatico mantiene quanto dicono le correzioni auto integrate e il tuo vehicles.json per quell\'auto. Le altre auto non sono interessate.</string>
-    <string name="quirks_for_car">Per %1$s</string>
     <string name="quirks_no_car">Connettiti una volta a un\'auto: le sue stranezze potranno poi essere modificate qui.</string>
     <string name="quirks_automatic">Automatico</string>
     <string name="quirks_on">Attivo</string>
