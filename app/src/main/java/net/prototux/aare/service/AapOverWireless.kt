@@ -46,7 +46,10 @@ internal class AapOverWireless(
         // attempt for the next (which head units wait for the phone to ask them to start, an
         // adapter's one quick first try), and the handshake stays the same throughout.
         val connector = connector(address, handshake, runCatching { adapter.name }.getOrNull(), changingWifi, rules?.wirelessPings)
-        return WirelessSeries(connector.missingPermissions(), changingWifi) {
+        // An adapter expects a quick dial, and has no hands-free or music of its own to wait for.
+        val adapterDialled = handshake == WirelessHandshake.ADAPTER || WirelessBootstrap.isDongle(runCatching { device.name }.getOrNull())
+        val firstDialWorked = if (adapterDialled || !connector.dialsBluetooth(device)) null else connector::firstDialWorked
+        return WirelessSeries(connector.missingPermissions(), changingWifi, firstDialWorked) {
             aap.start(connector.connect(device), LinkKind.WIRELESS, peerKey = address, wirelessHandshake = handshake)
             button.watch(address, connector.setupLink)
         }

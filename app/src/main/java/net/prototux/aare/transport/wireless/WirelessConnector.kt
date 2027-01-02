@@ -217,6 +217,16 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
     @Volatile var setupLink: SetupLink? = null
         private set
 
+    /**
+     * Whether the head unit took this connector's very first Bluetooth dial and said where to go on.
+     * Null while that isn't known, and for one that was cancelled.
+     */
+    @Volatile var firstDialWorked: Boolean? = null
+        private set
+
+    /** Whether a connection to [device] begins with a Bluetooth dial, rather than on its stored network. */
+    fun dialsBluetooth(device: BluetoothDevice): Boolean = !wppOverTcp || tcpConfigs.get(device.address) == null
+
     /** A wireless adapter got its one quick first try (see [WirelessBootstrap.isDongle]); for this connector's attempts. */
     private val dongleQuickTryUsed = AtomicBoolean(false)
 
@@ -259,6 +269,10 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         /** This attempt is an adapter's quick first try (see [bootstrapOptions]). */
         private var quickTry = false
         private var headUnitModel: String? = null
+
+        private fun dialWent(well: Boolean) {
+            if (firstDialWorked == null && !aborted.get()) firstDialWorked = well
+        }
 
         fun run(): Transport {
             requirePermissions(requiredPermissions())
@@ -464,6 +478,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     return socket
                 } catch (e: IOException) {
                     last = e
+                    dialWent(well = false)
                     runCatching { socket.close() }
                     log.w("wireless: RFCOMM attempt $attempt/${options.rfcommAttempts} to ${device.address} failed: ${e.message}")
                     if (attempt < options.rfcommAttempts) Thread.sleep(1_000L * attempt)
@@ -547,8 +562,10 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             return try {
                 // The bootstrap bounds itself (message timeouts, our own start requests, join timeout); this is a backstop.
                 ready.get(options.joinTimeoutMs + 3 * options.bootstrap.messageTimeoutMs + options.bootstrap.phoneStartRetryLimitMs, TimeUnit.MILLISECONDS)
+                    .also { if (link == null) dialWent(well = true) }
             } catch (e: ExecutionException) {
                 val cause = e.cause ?: e
+                if (link == null && cause is WirelessBootstrapException) dialWent(well = !cause.whileNegotiating)
                 if (link == null && cause is WirelessBootstrapException && cause.noStartRequest && waitingForPhone.add(device.address)) {
                     log.i("wireless: the head unit didn't start; the next attempt asks it to for longer")
                 }

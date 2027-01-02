@@ -38,6 +38,8 @@ internal class WirelessSeries(
     val missingPermissions: List<String>,
     /** See [changingWifi]. */
     val changingWifi: Boolean,
+    /** Whether the car took the first Bluetooth dial, once that is known ([FirstDial]). Null: it isn't to wait for anything. */
+    val firstDialWorked: (() -> Boolean?)? = null,
     /** One attempt: connects and starts the session, or throws. */
     val connect: suspend () -> Unit,
 )
@@ -95,17 +97,33 @@ internal class WirelessConnection(
         state.update { it.copy(status = context.getString(R.string.notif_status_connecting_wirelessly)) }
         val lock = awake.connecting()
         val profiles = CarProfiles(shared, device).also { it.open(adapter) }
+        // To reconnect isn't the first dial, the car had a session already; and a car that isn't connected
+        // over Bluetooth, which the user may still pick, doesn't tell whether it was dialled too early.
+        val first = if (retryWhenNotReady && series.firstDialWorked != null && bluetoothConnected(address)) {
+            FirstDial(KnownHeadUnits(context), address, profiles::up, profiles::arrives, ::log)
+        } else null
         job = scope.launch {
+            lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
+            first?.whenReady()
+            // The car may have been plugged in meanwhile.
+            if (current.running) return@launch
             // Right after the Bluetooth link comes up some cars accept the connection but don't
             // start projecting yet (the Mach-E hangs up after a few silent seconds, #74); a
             // little later they do. The retries run in this job, so the service stays up meanwhile.
             var retries = 0
             var restartRedials = 0
+            var dialled = false
             while (true) {
                 lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
                 approval.newAttempt()
                 // Beside the dial, which doesn't wait for Android's answer.
-                scope.launch { log("wireless: dialling with ${CarProfile.describe(profiles.up())}") }
+                val redial = dialled
+                dialled = true
+                scope.launch {
+                    val up = profiles.up()
+                    if (!redial) first?.dialledWith(up)
+                    log("wireless: dialling with ${CarProfile.describe(up)}")
+                }
                 try {
                     series.connect()
                     lastFailure = null
@@ -156,7 +174,12 @@ internal class WirelessConnection(
                     }
                 }
             }
-        }.releasing(lock).also { it.invokeOnCompletion { profiles.close() } }
+        }.releasing(lock).also {
+            it.invokeOnCompletion {
+                first?.went(series.firstDialWorked?.invoke())
+                profiles.close()
+            }
+        }
     }
 
     /** What the driver has to do when [e] is the car's setup certificate not being trusted (yet); null for any other failure. */

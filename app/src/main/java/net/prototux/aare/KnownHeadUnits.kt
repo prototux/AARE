@@ -113,6 +113,14 @@ class KnownHeadUnits(context: Context) {
         trim()
     }
 
+    /** How many more first wireless dials to [address] wait for its hands-free or music (DialTiming): it didn't take one lately. */
+    fun drivesToWait(address: String): Int = prefs.getInt(key(address) + DRIVES_TO_WAIT, 0)
+
+    fun setDrivesToWait(address: String, drives: Int) {
+        if (address.isBlank()) return
+        prefs.edit { if (drives == 0) remove(key(address) + DRIVES_TO_WAIT) else putInt(key(address) + DRIVES_TO_WAIT, drives) }
+    }
+
     /** Everything known about [address] (a trusted certificate forgotten: Bluetooth addresses only mean something here). */
     fun forget(address: String) {
         val k = key(address)
@@ -149,6 +157,7 @@ class KnownHeadUnits(context: Context) {
 
     companion object {
         private const val WIRELESS_WORKED = "#wireless_worked"
+        private const val DRIVES_TO_WAIT = "#drives_to_wait"
         private const val CAR = "#car"
         private const val SEEN = "#seen"
         private const val QUIRK = "#quirk_"
