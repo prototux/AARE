@@ -69,7 +69,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.ArrivalLook
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarSkin
 import java.util.Date
 import java.util.SimpleTimeZone
 import java.util.TimeZone
@@ -87,8 +89,9 @@ internal fun NavigationTemplateView(t: NavigationTemplate) {
         val estimate = t.destinationTravelEstimate
         val width = if (narrow) maxWidth else panelWidth()
         val top = Modifier.align(Alignment.TopStart).width(width)
+        val large = LocalCarSkin.current.turn.large && largeTurnFits(width.value, maxHeight.value, LocalDensity.current.fontScale)
         when (info) {
-            is RoutingInfo -> if (compact) CompactRoutingCard(info, t.backgroundColor, top.obstructsMap()) else RoutingCard(info, t.backgroundColor, top.obstructsMap())
+            is RoutingInfo -> if (compact) CompactRoutingCard(info, t.backgroundColor, top.obstructsMap()) else RoutingCard(info, t.backgroundColor, large, top.obstructsMap())
             is MessageInfo -> MessageInfoCard(info, t.backgroundColor, top.obstructsMap())
         }
         if (estimate != null && compact) {
@@ -98,16 +101,16 @@ internal fun NavigationTemplateView(t: NavigationTemplate) {
         } else if (estimate != null) {
             // narrow screens: leave room for the map action strip at the bottom end
             val w = if (narrow) maxWidth - MapActionStripRoom else width
-            TravelEstimateCard(estimate, Modifier.align(Alignment.BottomStart).width(w).obstructsMap())
+            TravelEstimateCard(estimate, w, Modifier.align(Alignment.BottomStart).width(w).obstructsMap())
         }
     }
 }
 
-/** Colours of the turn card: the app's background colour, or our accent container. */
+/** Colours of the turn card: the app's background colour, or our accent container (always, if the theme says so). */
 @Composable
 private fun turnCardColors(background: CarColor?): Pair<Color, Color> {
     val scheme = MaterialTheme.colorScheme
-    return if (background.isSet()) {
+    return if (turnCardUsesApp(LocalCarSkin.current.turn.color, background.isSet())) {
         val bg = carColor(background, scheme.primaryContainer)
         bg to contentColorOn(bg)
     } else {
@@ -115,9 +118,15 @@ private fun turnCardColors(background: CarColor?): Pair<Color, Color> {
     }
 }
 
+/** Segments on the turn card: the theme's display colour on the theme's own card, else the card's content colour. */
 @Composable
-private fun RoutingCard(info: RoutingInfo, background: CarColor?, modifier: Modifier) {
+private fun turnDigits(background: CarColor?, fg: Color): Color =
+    if (turnCardUsesApp(LocalCarSkin.current.turn.color, background.isSet())) fg else displayDigits(fg)
+
+@Composable
+private fun RoutingCard(info: RoutingInfo, background: CarColor?, large: Boolean, modifier: Modifier) {
     val (bg, fg) = turnCardColors(background)
+    val skin = LocalCarSkin.current
     val r = LocalCarDimens.current.cardRadius
     Column(modifier.shadow(8.dp, RoundedCornerShape(r)).clip(RoundedCornerShape(r)).background(bg)) {
         val step = info.currentStep
@@ -128,19 +137,21 @@ private fun RoutingCard(info: RoutingInfo, background: CarColor?, modifier: Modi
             return@Column
         }
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            ManeuverIcon(step.maneuver, 76.dp, fg)
+            ManeuverIcon(step.maneuver, if (large) 96.dp else 76.dp, fg)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 info.currentDistance?.let { d ->
-                    Text(
+                    val size = if (large) 48.sp else 36.sp
+                    NumberText(
                         CarFormat.distance(d.displayDistance, d.displayUnit),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 36.sp, lineHeight = 42.sp),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = if (large) 56.sp else 42.sp),
                         color = fg,
-                        maxLines = 1,
+                        digits = turnDigits(background, fg),
                     )
                 }
                 val cue = if (!CarText.isNullOrEmpty(step.cue)) step.cue else step.road
-                CarTextView(cue, style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 2)
+                val cueStyle = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge
+                CarTextView(capitalized(cue, skin.capitals), style = cueStyle, color = fg, maxLines = 2)
             }
         }
         val dim = Color.Black.copy(alpha = 0.16f)
@@ -175,16 +186,16 @@ private fun CompactRoutingCard(info: RoutingInfo, background: CarColor?, modifie
         ManeuverIcon(step.maneuver, 44.dp, fg)
         Spacer(Modifier.width(12.dp))
         info.currentDistance?.let { d ->
-            Text(
+            NumberText(
                 CarFormat.distance(d.displayDistance, d.displayUnit),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = fg,
-                maxLines = 1,
+                digits = turnDigits(background, fg),
             )
             Spacer(Modifier.width(12.dp))
         }
         val cue = if (!CarText.isNullOrEmpty(step.cue)) step.cue else step.road
-        CarTextView(cue, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1)
+        CarTextView(capitalized(cue, LocalCarSkin.current.capitals), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1)
     }
 }
 
@@ -225,7 +236,8 @@ private fun NextStepStrip(next: Step, fg: Color, bg: Color) {
         Spacer(Modifier.width(12.dp))
         ManeuverIcon(next.maneuver, 32.dp, fg)
         Spacer(Modifier.width(12.dp))
-        CarTextView(if (!CarText.isNullOrEmpty(next.cue)) next.cue else next.road, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = fg)
+        val cue = if (!CarText.isNullOrEmpty(next.cue)) next.cue else next.road
+        CarTextView(capitalized(cue, LocalCarSkin.current.capitals), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }
 
@@ -310,7 +322,7 @@ private fun MessageInfoCard(info: MessageInfo, background: CarColor?, modifier: 
             Spacer(Modifier.width(18.dp))
         }
         Column(Modifier.weight(1f)) {
-            CarTextView(info.title, style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 2)
+            CarTextView(capitalized(info.title, LocalCarSkin.current.capitals), style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 2)
             CarTextView(info.text, style = MaterialTheme.typography.bodyMedium, color = fg.copy(alpha = 0.85f), maxLines = 3)
         }
     }
@@ -339,9 +351,24 @@ private fun CompactEstimateCard(estimate: TravelEstimate, maxWidth: Dp, modifier
         estimate.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) to carColor(estimate.remainingDistanceColor, scheme.onSurfaceVariant) },
     )
     val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+    val skin = LocalCarSkin.current
+    if (skin.turn.arrival == ArrivalLook.COLUMNS) {
+        val arrivalName = stringResource(R.string.dash_trip_arrival_label)
+        // the clock time stays whole ("2:32 PM"), the rest is a number over its unit
+        val columns = values.map { (text, color) ->
+            val (value, name) = if (text == arrival) text to arrivalName else splitValue(text, "")
+            ArrivalValue(value, name, color)
+        }
+        ArrivalColumns(
+            columns, style, maxWidth - TripLinePadding * 2, spread = false,
+            modifier.shadow(6.dp, RoundedCornerShape(r)).clip(RoundedCornerShape(r)).background(scheme.surfaceContainer)
+                .padding(horizontal = TripLinePadding, vertical = 8.dp),
+        )
+        return
+    }
     val measurer = rememberTextMeasurer()
     val fitting = with(LocalDensity.current) {
-        val widths = values.map { (text, _) -> measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toFloat() }
+        val widths = values.map { (text, _) -> measurer.measure(numberString(text, skin.numbers), style, maxLines = 1, softWrap = false).size.width.toFloat() }
         valuesThatFit(widths, TripLineGap.toPx(), (maxWidth - TripLinePadding * 2).toPx())
     }
     if (fitting == 0) return
@@ -351,7 +378,7 @@ private fun CompactEstimateCard(estimate: TravelEstimate, maxWidth: Dp, modifier
         horizontalArrangement = Arrangement.spacedBy(TripLineGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        values.take(fitting).forEach { (text, color) -> Text(text, style = style, color = color, maxLines = 1, softWrap = false) }
+        values.take(fitting).forEach { (text, color) -> NumberText(text, style, color, digits = displayDigits(color), softWrap = false) }
     }
 }
 
@@ -359,31 +386,47 @@ private val TripLineGap = 14.dp
 private val TripLinePadding = 16.dp
 
 @Composable
-private fun TravelEstimateCard(estimate: TravelEstimate, modifier: Modifier) {
+private fun TravelEstimateCard(estimate: TravelEstimate, width: Dp, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val r = LocalCarDimens.current.cardRadius
     val arrival = remember(estimate.arrivalTimeAtDestination) { estimate.arrivalTimeAtDestination?.let { arrivalText(it, context) } }
     val remaining = CarFormat.duration(estimate.remainingTimeSeconds)
     val distance = estimate.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) }
+    val card = modifier.shadow(8.dp, RoundedCornerShape(r)).clip(RoundedCornerShape(r)).background(scheme.surfaceContainer)
+        .heightIn(min = LocalCarDimens.current.touchTarget).padding(horizontal = 22.dp, vertical = 12.dp)
+    if (LocalCarSkin.current.turn.arrival == ArrivalLook.COLUMNS) {
+        val arrivalName = stringResource(R.string.dash_trip_arrival_label)
+        val values = listOfNotNull(
+            arrival?.let { (it to arrivalName) to scheme.onSurface },
+            remaining?.let { splitValue(it, "") to carColor(estimate.remainingTimeColor, scheme.onSurface) },
+            distance?.let { splitValue(it, "") to carColor(estimate.remainingDistanceColor, scheme.onSurface) },
+        ).map { (split, color) -> ArrivalValue(split.first, split.second, color) }
+        Column(card) {
+            ArrivalColumns(values, MaterialTheme.typography.headlineSmall, width - 44.dp, spread = true, Modifier.fillMaxWidth())
+            CarTextView(estimate.tripText, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1)
+        }
+        return
+    }
     Row(
-        modifier.shadow(8.dp, RoundedCornerShape(r)).clip(RoundedCornerShape(r)).background(scheme.surfaceContainer)
-            .heightIn(min = LocalCarDimens.current.touchTarget).padding(horizontal = 22.dp, vertical = 12.dp),
+        card,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             if (arrival != null) {
-                Text(arrival, style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface, maxLines = 1)
+                NumberText(arrival, MaterialTheme.typography.headlineSmall, scheme.onSurface, digits = displayDigits(scheme.onSurface))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (remaining != null) {
-                    Text(remaining, style = MaterialTheme.typography.titleMedium, color = carColor(estimate.remainingTimeColor, scheme.primary), maxLines = 1)
+                    val color = carColor(estimate.remainingTimeColor, scheme.primary)
+                    NumberText(remaining, MaterialTheme.typography.titleMedium, color, digits = displayDigits(color))
                 }
                 if (remaining != null && distance != null) {
                     Text("  ·  ", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
                 }
                 if (distance != null) {
-                    Text(distance, style = MaterialTheme.typography.titleMedium, color = carColor(estimate.remainingDistanceColor, scheme.onSurfaceVariant), maxLines = 1)
+                    val color = carColor(estimate.remainingDistanceColor, scheme.onSurfaceVariant)
+                    NumberText(distance, MaterialTheme.typography.titleMedium, color, digits = displayDigits(color))
                 }
             }
         }
