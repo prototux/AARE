@@ -76,4 +76,15 @@ class KnownHeadUnitsCalibrationTest {
         settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:02"
         assertEquals(false, settings.controls.bleKnobTilts)
     }
+
+    @Test fun aCarIsAllItsHeadUnitsTheLastOneSeenFirst() {
+        known.name("usb:Peugeot|3008", "Peugeot")
+        known.setCalibration("AA:BB:CC:DD:EE:FF", cal, "Citroen")
+        Thread.sleep(5) // the time each was seen, in ms, is the order
+        known.name("00:14:09:A6:C1:A7", "Peugeot")
+        assertEquals(listOf("00:14:09:A6:C1:A7", "USB:PEUGEOT|3008"), known.addressesOf("Peugeot"))
+        known.forgetCar("Peugeot")
+        assertEquals(emptyList<String>(), known.addressesOf("Peugeot"))
+        assertEquals(listOf("AA:BB:CC:DD:EE:FF"), known.addressesOf("Citroen"))
+    }
 }

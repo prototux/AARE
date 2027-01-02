@@ -124,7 +124,6 @@
     <string name="vehicles_builtin_fixes_title">Perbaikan mobil bawaan</string>
     <string name="vehicles_builtin_fixes_subtitle">Perbaikan yang disertakan AARE untuk head unit tertentu: tanpa nirkabel jika gagal, ukuran video, suara navigasi, mobil listrik, bentuk piksel layar, label Keluar. Mati: semua mobil bekerja seperti sebelumnya. Aturan vehicles.json dapat mengaktifkannya untuk satu mobil (builtInFixes).</string>
     <string name="quirks_section_title">Keunikan mobil</string>
-    <string name="quirks_subtitle">Perbaikan untuk mobil yang terakhir terhubung</string>
     <string name="quirks_hint">Timpa keunikan vehicles.json untuk satu mobil: head unit yang terakhir terhubung. Otomatis mengikuti perbaikan mobil bawaan dan vehicles.json Anda. Mobil lain tidak terpengaruh.</string>
     <string name="quirks_for_car">Untuk %1$s</string>
     <string name="quirks_no_car">Hubungkan ke mobil sekali: keunikannya lalu dapat diubah di sini.</string>

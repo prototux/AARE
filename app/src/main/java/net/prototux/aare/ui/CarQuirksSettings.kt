@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -102,85 +103,102 @@ private fun QuirkRow(title: String, subtitle: String, value: QuirkChoice, onLabe
 }
 
 /**
- * "Car quirks": every vehicles.json quirk that has a clear on/off meaning, overridable for one car,
- * the head unit connected last (kept with it in KnownHeadUnits, so Forget clears it). Automatic
- * keeps what the built-in car fixes and the user's vehicles.json say for it; On/Off force it.
+ * "Car quirks": every vehicles.json quirk that has a clear on/off meaning, overridable for one car
+ * (kept with its [headUnits] in KnownHeadUnits, so Forget clears it). Automatic keeps what the
+ * built-in car fixes and the user's vehicles.json say for it; On/Off force it. Only what is changed
+ * here is written, so two head units of a car keep what else they have apart.
  */
 @Composable
-internal fun CarQuirksCard(settings: Settings) {
-    val ctx = LocalContext.current
-    val known = remember { KnownHeadUnits(ctx) }
-    val car = remember { settings.cars.lastHeadUnit?.takeIf { known.carName(it) != null } }
-    Section(stringResource(R.string.quirks_section_title)) {
-        Text(stringResource(R.string.quirks_subtitle), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(4.dp))
+internal fun CarQuirksCard(headUnits: List<String>) {
+    val known = KnownHeadUnits(LocalContext.current)
+    val undo = LocalUndoOffer.current
+    var q by remember(headUnits) { mutableStateOf(known.quirks(headUnits.first())) }
+    val changed = q.changed
+    Folded(
+        stringResource(R.string.quirks_section_title),
+        if (changed == 0) stringResource(R.string.quirks_all_automatic) else stringResource(R.string.quirks_changed, changed), SettingsIndex.CAR_FIXES,
+    ) {
         SettingText(stringResource(R.string.quirks_hint))
-        Spacer(Modifier.height(8.dp))
-        if (car == null) {
-            Text(stringResource(R.string.quirks_no_car), style = MaterialTheme.typography.bodyMedium)
-        } else {
-            CarQuirkRows(car, known)
-        }
+        val message = stringResource(R.string.quirks_reset)
+        if (changed > 0) OutlinedButton(onClick = {
+            val before = headUnits.associateWith(known::quirks)
+            before.forEach { (unit, had) -> known.setQuirks(unit, QuirkSettings(wireless = had.wireless)) }
+            q = known.quirks(headUnits.first())
+            undo?.show(message) { before.forEach(known::setQuirks); q = known.quirks(headUnits.first()) }
+        }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.quirks_reset)) }
+        CarQuirkRows(q) { change -> headUnits.forEach { known.setQuirks(it, change(known.quirks(it))) }; q = change(q) }
     }
 }
 
+/** How many fixes aren't on Automatic. Wireless has its own place on the car's page. */
+private val QuirkSettings.changed: Int
+    get() = copy(wireless = QuirkChoice.AUTOMATIC).byName().values.count { it != QuirkChoice.AUTOMATIC } + if (askProjectionSeconds != null) 1 else 0
+
+/** Whether AARE may connect to this car wirelessly: the one of its fixes that is a choice, not a repair. */
 @Composable
-private fun CarQuirkRows(car: String, known: KnownHeadUnits) {
-    var q by remember(car) { mutableStateOf(known.quirks(car)) }
-    fun set(next: QuirkSettings) { q = next; known.setQuirks(car, next) }
+internal fun CarWirelessRow(headUnits: List<String>) {
+    val known = KnownHeadUnits(LocalContext.current)
+    var wireless by remember(headUnits) {
+        mutableStateOf(headUnits.map { known.quirks(it).wireless }.firstOrNull { it != QuirkChoice.AUTOMATIC } ?: QuirkChoice.AUTOMATIC)
+    }
+    QuirkRow(stringResource(R.string.quirks_wireless_title), stringResource(R.string.quirks_wireless_subtitle), wireless,
+        stringResource(R.string.quirks_wireless_allow), stringResource(R.string.quirks_wireless_block)) { choice ->
+        wireless = choice
+        headUnits.forEach { known.setQuirks(it, known.quirks(it).copy(wireless = choice)) }
+    }
+}
+
+/** [set] changes the one fix that was tapped. */
+@Composable
+private fun CarQuirkRows(q: QuirkSettings, set: ((QuirkSettings) -> QuirkSettings) -> Unit) {
     val on = stringResource(R.string.quirks_on)
     val off = stringResource(R.string.quirks_off)
-    Text(stringResource(R.string.quirks_for_car, known.carName(car).orEmpty().ifBlank { car }), style = MaterialTheme.typography.titleSmall)
-    QuirkRow(stringResource(R.string.quirks_pixel_aspect_title), stringResource(R.string.quirks_pixel_aspect_subtitle), q.pixelAspect, on, off) {
-        set(q.copy(pixelAspect = it))
+    QuirkRow(stringResource(R.string.quirks_pixel_aspect_title), stringResource(R.string.quirks_pixel_aspect_subtitle), q.pixelAspect, on, off) { choice ->
+        set { it.copy(pixelAspect = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_video_resolutions_title), stringResource(R.string.quirks_video_resolutions_subtitle), q.videoResolutions, on, off) {
-        set(q.copy(videoResolutions = it))
+    QuirkRow(stringResource(R.string.quirks_video_resolutions_title), stringResource(R.string.quirks_video_resolutions_subtitle), q.videoResolutions, on, off) { choice ->
+        set { it.copy(videoResolutions = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_single_channel_capture_title), stringResource(R.string.quirks_single_channel_capture_subtitle), q.singleChannelCapture, on, off) {
-        set(q.copy(singleChannelCapture = it))
+    QuirkRow(stringResource(R.string.quirks_single_channel_capture_title), stringResource(R.string.quirks_single_channel_capture_subtitle), q.singleChannelCapture, on, off) { choice ->
+        set { it.copy(singleChannelCapture = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_wifi_media_silence_title), stringResource(R.string.quirks_wifi_media_silence_subtitle), q.wifiMediaStartSilence, on, off) {
-        set(q.copy(wifiMediaStartSilence = it))
+    QuirkRow(stringResource(R.string.quirks_wifi_media_silence_title), stringResource(R.string.quirks_wifi_media_silence_subtitle), q.wifiMediaStartSilence, on, off) { choice ->
+        set { it.copy(wifiMediaStartSilence = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_wifi_guidance_silence_title), stringResource(R.string.quirks_wifi_guidance_silence_subtitle), q.wifiGuidanceStartSilence, on, off) {
-        set(q.copy(wifiGuidanceStartSilence = it))
+    QuirkRow(stringResource(R.string.quirks_wifi_guidance_silence_title), stringResource(R.string.quirks_wifi_guidance_silence_subtitle), q.wifiGuidanceStartSilence, on, off) { choice ->
+        set { it.copy(wifiGuidanceStartSilence = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_media_on_gain_transient_title), stringResource(R.string.quirks_media_on_gain_transient_subtitle), q.mediaOnGainTransient, on, off) {
-        set(q.copy(mediaOnGainTransient = it))
+    QuirkRow(stringResource(R.string.quirks_media_on_gain_transient_title), stringResource(R.string.quirks_media_on_gain_transient_subtitle), q.mediaOnGainTransient, on, off) { choice ->
+        set { it.copy(mediaOnGainTransient = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_pause_on_guidance_only_title), stringResource(R.string.quirks_pause_on_guidance_only_subtitle), q.pauseOnGuidanceOnly, on, off) {
-        set(q.copy(pauseOnGuidanceOnly = it))
+    QuirkRow(stringResource(R.string.quirks_pause_on_guidance_only_title), stringResource(R.string.quirks_pause_on_guidance_only_subtitle), q.pauseOnGuidanceOnly, on, off) { choice ->
+        set { it.copy(pauseOnGuidanceOnly = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_ask_again_when_refused_title), stringResource(R.string.quirks_ask_again_when_refused_subtitle), q.askAgainWhenRefused, on, off) {
-        set(q.copy(askAgainWhenRefused = it))
+    QuirkRow(stringResource(R.string.quirks_ask_again_when_refused_title), stringResource(R.string.quirks_ask_again_when_refused_subtitle), q.askAgainWhenRefused, on, off) { choice ->
+        set { it.copy(askAgainWhenRefused = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_wireless_title), stringResource(R.string.quirks_wireless_subtitle), q.wireless,
-        stringResource(R.string.quirks_wireless_allow), stringResource(R.string.quirks_wireless_block)) {
-        set(q.copy(wireless = it))
+    QuirkRow(stringResource(R.string.quirks_changing_wifi_title), stringResource(R.string.quirks_changing_wifi_subtitle), q.changingWifi, on, off) { choice ->
+        set { it.copy(changingWifi = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_changing_wifi_title), stringResource(R.string.quirks_changing_wifi_subtitle), q.changingWifi, on, off) {
-        set(q.copy(changingWifi = it))
+    QuirkRow(stringResource(R.string.quirks_force_electric_title), stringResource(R.string.quirks_force_electric_subtitle), q.forceElectric, on, off) { choice ->
+        set { it.copy(forceElectric = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_force_electric_title), stringResource(R.string.quirks_force_electric_subtitle), q.forceElectric, on, off) {
-        set(q.copy(forceElectric = it))
+    QuirkRow(stringResource(R.string.quirks_exit_to_car_title), stringResource(R.string.quirks_exit_to_car_subtitle), q.exitToCar, on, off) { choice ->
+        set { it.copy(exitToCar = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_exit_to_car_title), stringResource(R.string.quirks_exit_to_car_subtitle), q.exitToCar, on, off) {
-        set(q.copy(exitToCar = it))
+    QuirkRow(stringResource(R.string.quirks_mic_setup_title), stringResource(R.string.quirks_mic_setup_subtitle), q.micSetup, on, off) { choice ->
+        set { it.copy(micSetup = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_mic_setup_title), stringResource(R.string.quirks_mic_setup_subtitle), q.micSetup, on, off) {
-        set(q.copy(micSetup = it))
+    QuirkRow(stringResource(R.string.quirks_video_headers_once_title), stringResource(R.string.quirks_video_headers_once_subtitle), q.videoHeadersOnce, on, off) { choice ->
+        set { it.copy(videoHeadersOnce = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_video_headers_once_title), stringResource(R.string.quirks_video_headers_once_subtitle), q.videoHeadersOnce, on, off) {
-        set(q.copy(videoHeadersOnce = it))
+    QuirkRow(stringResource(R.string.quirks_start_video_on_focus_title), stringResource(R.string.quirks_start_video_on_focus_subtitle), q.startVideoOnFocus, on, off) { choice ->
+        set { it.copy(startVideoOnFocus = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_start_video_on_focus_title), stringResource(R.string.quirks_start_video_on_focus_subtitle), q.startVideoOnFocus, on, off) {
-        set(q.copy(startVideoOnFocus = it))
+    QuirkRow(stringResource(R.string.quirks_keep_awake_sound_title), stringResource(R.string.quirks_keep_awake_sound_subtitle), q.keepAwakeSound, on, off) { choice ->
+        set { it.copy(keepAwakeSound = choice) }
     }
-    QuirkRow(stringResource(R.string.quirks_keep_awake_sound_title), stringResource(R.string.quirks_keep_awake_sound_subtitle), q.keepAwakeSound, on, off) {
-        set(q.copy(keepAwakeSound = it))
-    }
-    AskProjectionRow(q.askProjectionSeconds) { set(q.copy(askProjectionSeconds = it)) }
+    AskProjectionRow(q.askProjectionSeconds) { seconds -> set { it.copy(askProjectionSeconds = seconds) } }
 }
 
 /** "Ask to be shown at connection": Automatic (null), Off (0), or how many seconds to keep asking. */

@@ -46,5 +46,7 @@ internal enum class Page(
     ABOUT(R.string.settings_page_about_title, null, Icons.Rounded.Info, PageGroup.HELP),
     FACES(R.string.faces_page_title, null, Icons.Rounded.Schedule, parent = CAR_SCREEN),
     VISUALS(R.string.visuals_title, null, Icons.Rounded.GraphicEq, parent = SOUND),
+    /** One car of the list: its title is the car's name. */
+    CAR(R.string.settings_page_cars_title, null, Icons.Rounded.DirectionsCar, parent = CARS),
     CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.Speed, parent = CARS),
 }

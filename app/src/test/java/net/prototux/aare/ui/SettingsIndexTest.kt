@@ -87,6 +87,11 @@ class SettingsIndexTest {
         assertTrue("Silence the phone while the car plays" in find("car"))
     }
 
+    @Test fun `a car's own page isn't a second My cars`() {
+        val hits = searchSettings("my cars", pages + (Page.CAR to "My cars"), settings + SettingHit(Page.CAR, "Video headers only once"))
+        assertEquals(listOf(SettingHit(Page.CARS, null), SettingHit(Page.CARS, "Your cars")), hits)
+    }
+
     @Test fun `nothing typed, nothing found`() {
         assertEquals(emptyList<String>(), find("  "))
         assertEquals(emptyList<String>(), find("zebra"))

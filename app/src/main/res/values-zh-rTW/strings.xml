@@ -136,7 +136,6 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">車輛特殊處理</string>
-    <string name="quirks_subtitle">針對最後連線車輛的修正</string>
     <string name="quirks_hint">為單一車輛（最後連線的車機）覆寫 vehicles.json 的特殊處理。「自動」會沿用內建車輛修正與你的 vehicles.json 對該車的設定。不影響其他車輛。</string>
     <string name="quirks_for_car">適用於 %1$s</string>
     <string name="quirks_no_car">請先連線到車輛一次，之後即可在此變更其特殊處理。</string>

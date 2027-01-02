@@ -256,7 +256,7 @@ private fun SoundOutputSection(
 /** The choice for one car that leaves it to the one for every car. */
 private const val SAME = "same"
 
-private fun outputName(o: SoundOutput): Int = when (o) {
+internal fun outputName(o: SoundOutput): Int = when (o) {
     SoundOutput.CAR -> R.string.sound_output_car
     SoundOutput.BLUETOOTH -> R.string.sound_output_bluetooth
     SoundOutput.SPEAKER -> R.string.sound_output_speaker
@@ -491,28 +491,6 @@ private fun CarVoiceSection(
             style = MaterialTheme.typography.bodyMedium,
             color = if (speaker == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-/** A section folded by default, with [line] on what's set in it. Opened with a tap, or for a search that leads to one of [settings]. */
-@Composable
-private fun Folded(title: String, line: String, settings: List<Int>, content: @Composable () -> Unit) {
-    val light = LocalSpotlight.current
-    val wanted = light != null && settings.any { light.names(stringResource(it)) }
-    var open by rememberSaveable(title, wanted) { mutableStateOf(wanted) }
-    val state = stringResource(if (open) R.string.fix_open else R.string.fix_closed)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.semantics { stateDescription = state }.padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).spotlight(title)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-        }
-        if (open) Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) { content() }
     }
 }
 

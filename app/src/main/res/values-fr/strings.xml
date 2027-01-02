@@ -690,7 +690,6 @@
     <string name="vehicles_builtin_fixes_title">Correctifs voiture intégrés</string>
     <string name="vehicles_builtin_fixes_subtitle">Correctifs fournis par AARE pour certains autoradios : pas de sans-fil là où il échoue, taille de la vidéo, voix de navigation, voitures électriques, forme des pixels de l\'écran, nom de l\'entrée Quitter, Wi-Fi qui change de nom à chaque fois. Désactivé : chaque voiture fonctionne comme avant. Une règle de vehicles.json peut les activer pour une voiture (builtInFixes).</string>
     <string name="quirks_section_title">Bizarreries de la voiture</string>
-    <string name="quirks_subtitle">Ceci, est la liste des bizarreries.</string>
     <string name="quirks_hint">Remplace les bizarreries de vehicles.json pour une voiture : l\'autoradio connecté en dernier. Automatique conserve ce que les correctifs voiture intégrés et votre vehicles.json indiquent pour elle. Les autres voitures ne sont pas concernées.</string>
     <string name="quirks_for_car">Pour %1$s</string>
     <string name="quirks_no_car">Connectez-vous une fois à une voiture : ses bizarreries pourront ensuite être modifiées ici.</string>

@@ -18,8 +18,8 @@ Most built-in rules are **built-in car fixes**, marked `"optIn": true`: they app
 your file says `"builtInFixes": true`. Without them every car behaves as it did before they were
 shipped. See [Built-in rules](#built-in-rules).
 
-Some quirks also have a switch per car in *Advanced > Car quirks*, for the head unit connected
-last: pixel aspect correction, the video resolution limit, single-channel navigation voice, the
+Some quirks also have a switch per car, on the car's own page (*My cars*, then the car) under
+*Car quirks*: pixel aspect correction, the video resolution limit, single-channel navigation voice, the
 Wi-Fi start silences, music during navigation prompts (GAIN_TRANSIENT answering a prompt's
 request), pausing it on guidance-only, wireless with this car (Allow, or Block: never wirelessly
 to this car, other cars unchanged), forcing electric, the "Exit to car" entry and the microphone

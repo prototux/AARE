@@ -690,7 +690,6 @@
     <string name="vehicles_builtin_fixes_title">Vestavěné opravy pro auta</string>
     <string name="vehicles_builtin_fixes_subtitle">Opravy, které AARE dodává pro konkrétní jednotky: bez bezdrátového připojení tam, kde selhává, velikost videa, hlas navigace, elektromobily, tvar pixelů obrazovky, název položky Ukončit, Wi-Fi, která pokaždé mění název. Vypnuto: každé auto funguje jako dřív. Pravidlo ve vehicles.json je může zapnout pro jedno auto (builtInFixes).</string>
     <string name="quirks_section_title">Zvláštnosti auta</string>
-    <string name="quirks_subtitle">Toto, je seznam zvláštností.</string>
     <string name="quirks_hint">Přepíše zvláštnosti ze souboru vehicles.json pro jedno auto: jednotku připojenou jako poslední. Automaticky zachová to, co o něm říkají vestavěné opravy pro auta a váš vehicles.json. Ostatní auta nejsou ovlivněna.</string>
     <string name="quirks_for_car">Pro %1$s</string>
     <string name="quirks_no_car">Jednou se připojte k autu: jeho zvláštnosti pak můžete změnit zde.</string>

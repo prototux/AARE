@@ -690,7 +690,6 @@
     <string name="vehicles_builtin_fixes_title">Ingebouwde autocorrecties</string>
     <string name="vehicles_builtin_fixes_subtitle">Correcties die AARE meelevert voor bepaalde head units: geen draadloos waar het mislukt, videoformaat, navigatiestem, elektrische auto\'s, pixelvorm van het scherm, naam van Afsluiten, wifi die elke keer anders heet. Uit: elke auto werkt zoals voorheen. Een regel in vehicles.json kan ze voor één auto inschakelen (builtInFixes).</string>
     <string name="quirks_section_title">Autokuren</string>
-    <string name="quirks_subtitle">Dit, is de lijst met kuren.</string>
     <string name="quirks_hint">Overschrijft de kuren van vehicles.json voor één auto: de head unit die het laatst verbonden was. Automatisch houdt aan wat de ingebouwde autocorrecties en uw vehicles.json daarvoor zeggen. Andere auto\'s worden niet beïnvloed.</string>
     <string name="quirks_for_car">Voor %1$s</string>
     <string name="quirks_no_car">Maak eenmaal verbinding met een auto: de kuren kunnen dan hier worden gewijzigd.</string>
