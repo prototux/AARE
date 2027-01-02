@@ -172,9 +172,9 @@ internal fun BlockGauge(value: Float?, scale: GaugeScale, modifier: Modifier = M
 
 @Composable
 private fun Blocks(lit: Int, count: Int, redAt: Float?, modifier: Modifier) {
-    val normal = CarColorsNow.running
-    val amber = CarColorsNow.yellow
-    val red = CarColorsNow.warning
+    val normal = LocalCarColors.current.running
+    val amber = LocalCarColors.current.yellow
+    val red = LocalCarColors.current.warning
     Canvas(modifier) {
         val gap = size.width / count * 0.25f
         val width = (size.width - gap * (count - 1)) / count
@@ -186,8 +186,6 @@ private fun Blocks(lit: Int, count: Int, redAt: Float?, modifier: Modifier) {
         }
     }
 }
-
-private val CarColorsNow @Composable get() = LocalCarColors.current
 
 /** The numbers of [scale], each under its place in the row. */
 @Composable
