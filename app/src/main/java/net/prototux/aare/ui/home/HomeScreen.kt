@@ -40,6 +40,7 @@ import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.permissions.SetupChecklist
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.CarPreviewActivity
+import net.prototux.aare.ui.JoinCarWifiActivity
 import net.prototux.aare.ui.Page
 import net.prototux.aare.ui.Pill
 import net.prototux.aare.ui.car.DashLayoutStore
@@ -148,7 +149,8 @@ private fun TileName(name: String) {
 internal fun ConnectionNotes(state: ProjectionService.State) {
     val ctx = LocalContext.current
     val trust = state.pendingTrust
-    if (trust == null && state.lastError == null) return
+    val wifi = state.joinByHand
+    if (trust == null && wifi == null && state.lastError == null) return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.lastError?.let {
@@ -161,6 +163,10 @@ internal fun ConnectionNotes(state: ProjectionService.State) {
             Pill(stringResource(R.string.setup_trust_fingerprint_suffix, label, trust.fingerprint.take(16)), null) {
                 ProjectionService.trust(ctx, trust.peerKey, trust.fingerprint)
             }
+        }
+        if (wifi != null) {
+            Text(stringResource(R.string.join_wifi_text, wifi.ssid), style = MaterialTheme.typography.bodyMedium)
+            Pill(stringResource(R.string.join_wifi_action), null) { ctx.startActivity(Intent(ctx, JoinCarWifiActivity::class.java)) }
         }
     }
 }

@@ -64,6 +64,8 @@ class ProjectionService : Service() {
         val lastError: String? = null,
         /** The last head unit certificate refused as not trusted yet (new or changed), for the Trust button. */
         val pendingTrust: UntrustedCar? = null,
+        /** Android didn't join the car's Wi-Fi: the person can, in Android's settings. */
+        val joinByHand: WifiToJoin? = null,
     )
 
     private val main = Handler(Looper.getMainLooper())
@@ -139,6 +141,7 @@ class ProjectionService : Service() {
             ACTION_USB -> IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)?.let { usb.open(it) }
             ACTION_WIRELESS -> intent.getStringExtra(EXTRA_DEVICE)?.let { wireless.connect(it) }
             ACTION_PROBE_WIRELESS -> wireless.probeConnected()
+            ACTION_JOINED_BY_HAND -> wireless.joinedByHand()
             ACTION_AUDIO_CONSENT -> IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
                 ?.let { consent.accept(intent.getIntExtra(EXTRA_RESULT_CODE, 0), it) }
             ACTION_DOWNLOAD_CERT -> downloads.start()
@@ -171,6 +174,7 @@ class ProjectionService : Service() {
         scope.cancel()
         _state.value = State()
         notifications.clearOngoing()
+        notifications.clearJoinByHand()
         super.onDestroy()
     }
 
@@ -290,6 +294,7 @@ class ProjectionService : Service() {
         const val ACTION_DOWNLOAD_CERT = "net.prototux.aare.DOWNLOAD_CERT"
         const val ACTION_WIRELESS = "net.prototux.aare.WIRELESS"
         const val ACTION_PROBE_WIRELESS = "net.prototux.aare.PROBE_WIRELESS"
+        const val ACTION_JOINED_BY_HAND = "net.prototux.aare.JOINED_BY_HAND"
         const val EXTRA_DEVICE = "device"
         const val ACTION_AUDIO_CONSENT = "net.prototux.aare.AUDIO_CONSENT"
         const val EXTRA_RESULT_CODE = "code"
@@ -341,9 +346,14 @@ class ProjectionService : Service() {
         }
 
         /** Try to connect to a car already on Bluetooth (#56): opening AARE, or enabling wireless. */
-        fun probeWireless(context: Context) {
+        fun probeWireless(context: Context) = connectToNearby(context, ACTION_PROBE_WIRELESS)
+
+        /** The same once the person is back from joining the car's Wi-Fi in Android's settings. */
+        fun joinedByHand(context: Context) = connectToNearby(context, ACTION_JOINED_BY_HAND)
+
+        private fun connectToNearby(context: Context, action: String) {
             if (!Settings(context).link.wireless) return
-            ContextCompat.startForegroundService(context, Intent(context, ProjectionService::class.java).setAction(ACTION_PROBE_WIRELESS))
+            ContextCompat.startForegroundService(context, Intent(context, ProjectionService::class.java).setAction(action))
         }
 
         /**

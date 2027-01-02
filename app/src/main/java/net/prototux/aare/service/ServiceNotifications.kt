@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import net.prototux.aare.R
 import net.prototux.aare.link.UntrustedCar
+import net.prototux.aare.ui.JoinCarWifiActivity
 import net.prototux.aare.ui.MainActivity
 
 /**
@@ -73,14 +74,39 @@ internal class ServiceNotifications(private val context: Context, private val co
         manager.notify(CERTIFICATE_ID, builder.build())
     }
 
+    /**
+     * Android didn't join the car's Wi-Fi: [JoinCarWifiActivity] copies its password and opens the
+     * Wi-Fi settings. The password stays in [ProjectionService.State], out of the intent.
+     */
+    fun offerJoinByHand(wifi: WifiToJoin) {
+        val join = PendingIntent.getActivity(context, JOIN_BY_HAND_ID, Intent(context, JoinCarWifiActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val text = context.getString(R.string.join_wifi_text, wifi.ssid)
+        manager.notify(JOIN_BY_HAND_ID, builder(context)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.join_wifi_title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(join)
+            .setAutoCancel(true)
+            .addAction(Notification.Action.Builder(null, context.getString(R.string.join_wifi_action), join).build())
+            .build())
+    }
+
+    /** Connected, failed for another reason, or the service and with it the password are gone. */
+    fun clearJoinByHand() {
+        manager.cancel(JOIN_BY_HAND_ID)
+    }
+
     companion object {
         const val CHANNEL = "connection"
         private const val CHANNEL_WAITING = "waiting"
         /** The ongoing notification's, shared by [LocationBridgeService]. */
         const val ONGOING_ID = 1
-        // 3 = trust prompt (TrustReceiver), 5 = CertificateUpdates.
+        // 3 = trust prompt (TrustReceiver), 5 = CertificateUpdates, 6 = VoipCalls.
         private const val CAR_NEARBY_ID = 2
         private const val CERTIFICATE_ID = 4
+        private const val JOIN_BY_HAND_ID = 7
 
         /**
          * The service's ongoing notification showing [text]. [keepingConsent]: no car, only a

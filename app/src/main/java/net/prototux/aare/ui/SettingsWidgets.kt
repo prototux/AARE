@@ -121,10 +121,12 @@ internal fun Check(title: String, subtitle: String, done: Boolean, onClick: () -
  * Opens a settings screen or a link. Some phones lack the screen (Go builds and OEM ROMs drop some)
  * or have no browser: then [fallback] opens instead, or a short message, rather than a crash. No
  * resolveActivity() check first: package visibility hides browsers from it without a <queries> entry.
+ * Whether something opened.
  */
-internal fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
+internal fun Context.startSafely(intent: Intent, fallback: Intent? = null): Boolean {
     val opened = listOfNotNull(intent, fallback).any { runCatching { startActivity(it) }.isSuccess }
     if (!opened) Toast.makeText(this, R.string.setup_nothing_to_open, Toast.LENGTH_SHORT).show()
+    return opened
 }
 
 // ---------------------------------------------------------------- settings

@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -131,7 +132,9 @@ internal class WirelessConnection(
                         is WirelessRetry.Step.GiveUp -> {
                             // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
                             val why = if (step.vpnBlocked) context.getString(R.string.wireless_error_vpn_blocks_car_wifi) else trustNeeded(e) ?: e.message
-                            state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why) }
+                            val byHand = wifiToJoinByHand(e, approval.asked)
+                            state.update { it.copy(status = context.getString(R.string.notif_status_not_connected), lastError = why, joinByHand = byHand) }
+                            if (byHand != null) notifications.offerJoinByHand(byHand) else notifications.clearJoinByHand()
                             // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
                             return@launch
                         }
@@ -163,6 +166,18 @@ internal class WirelessConnection(
         }
         log("wireless: ${device.address} already connected over Bluetooth, connecting")
         connect(device.address)
+    }
+
+    /**
+     * The person was in Android's Wi-Fi settings to join the car's network ([WifiToJoin]): connect. An
+     * attempt that still waits for Android to join it ends first, a new one finds the phone on it.
+     */
+    fun joinedByHand() {
+        val waiting = job
+        scope.launch {
+            waiting?.cancelAndJoin()
+            probeConnected()
+        }
     }
 
     /**
