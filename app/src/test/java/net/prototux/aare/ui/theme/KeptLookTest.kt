@@ -79,4 +79,15 @@ class KeptLookTest {
         assertNull("an accent of a later version", keptLook("My look", "aare", CarLayout.TASKBAR, "octarine"))
         assertEquals("a theme that is gone was drawn as AARE's", "aare", keptLook("My look", "gone", CarLayout.DOCK, "theme")!!.base)
     }
+
+    @Test
+    fun theSameLookIsKeptOnce() {
+        val kept = keptLook("My look", "carplay", CarLayout.TASKBAR, CarAccents.THEME)!!
+        val own = listOf(OwnTheme("own-1", kept, false, null))
+        assertEquals("own-1", own.alike(keptLook("My look 2", "carplay", CarLayout.TASKBAR, CarAccents.THEME)!!)?.id)
+        assertNull("another layout", own.alike(keptLook("My look 2", "carplay", CarLayout.CLASSIC, CarAccents.THEME)!!))
+        assertNull("another accent", own.alike(keptLook("My look 2", "carplay", CarLayout.TASKBAR, "amber")!!))
+        assertNull("changed since", listOf(OwnTheme("own-1", kept.copy(corners = 4), false, null)).alike(kept))
+        assertNull("from a file", listOf(OwnTheme("own-1", kept, false, kept)).alike(kept))
+    }
 }
