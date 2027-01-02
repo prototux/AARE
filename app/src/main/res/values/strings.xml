@@ -1205,6 +1205,7 @@
     <string name="notif_car_nearby_title">Car nearby</string>
     <string name="notif_car_nearby_text">Tap to connect wirelessly</string>
     <string name="notif_status_connecting_to">Connecting to %1$s</string>
+    <string name="notif_status_waiting_for_car">Waiting for the car to start</string>
     <string name="notif_status_connected_to">Connected to %1$s</string>
     <string name="notif_status_projecting_to">Projecting to %1$s</string>
     <string name="notif_status_car_not_showing">%1$s hasn\'t shown AARE: switch to the car\'s own screen and back</string>

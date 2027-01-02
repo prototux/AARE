@@ -61,7 +61,7 @@ class CarSession(
     private val link: CarLink = connector.connect(this) { SessionRules(shared.vehicleOverride, sound.soundOutput.throughCar) }.also { shared.link = it }
     private val linkName = connector.name
 
-    private val video: SessionVideo = SessionVideo(shared) { shown -> bluetooth.onPicture(shown) }
+    private val video: SessionVideo = SessionVideo(shared, onPicture = { shown -> bluetooth.onPicture(shown) }, onScreen = { given -> bluetooth.onScreen(given) })
     private val sound = SessionSound(shared, link.soundFocus)
     private val pauses = MusicPauses(shared, sound)
     private val microphone = SessionMicrophone(shared, pauses)
@@ -76,6 +76,8 @@ class CarSession(
     val headUnitName: String get() = shared.headUnitName
     /** The head unit has answered at all: this link reaches it. */
     val reachedHeadUnit: Boolean get() = link.answered
+    /** The car only checked whether this phone can project: its real connection is still to come ([CarLink.onlyChecked]). */
+    val onlyChecked: Boolean get() = link.onlyChecked
     val videoDescription: String get() = video.videoDescription
     /** The car shows AARE, rather than its own screen. */
     val pictureShown: Boolean get() = video.channel?.focused == true
@@ -93,7 +95,8 @@ class CarSession(
         runtime.start()
         input.start()
         sound.watchCaptureMeans()
-        listener.onStatus(this, context.getString(R.string.notif_status_connecting_to, linkName))
+        listener.onStatus(this, if (onlyChecked) context.getString(R.string.notif_status_waiting_for_car)
+            else context.getString(R.string.notif_status_connecting_to, linkName))
     }
 
     fun stop() = link.stop()
@@ -163,6 +166,11 @@ class CarSession(
      */
     private fun carKeyOf(car: CarIntroduction): String = announcedAddress(car) ?: peerKey.trim()
 
+    override fun onSupportCheck() {
+        DiagLog.add("the car only checks whether this phone can project, and was told that it can; it connects again when it wants to")
+        main.post { if (!shared.closed && onlyChecked) listener.onStatus(this, context.getString(R.string.notif_status_waiting_for_car)) }
+    }
+
     override fun onCar(car: CarIntroduction): CarParts {
         val id = car.identity
         shared.headUnitName = id.name
@@ -228,6 +236,7 @@ class CarSession(
             carStatus.mediaDisplay = offer.media
             carStatus.phoneDisplay = offer.phone
             offer.bluetooth?.let(this@CarSession.bluetooth::open)
+                ?: DiagLog.add("car bluetooth: not announcing the phone to the car, no Bluetooth service of the car is open")
             // A car that lists the rotary controller has a knob before its first turn (the layout switch's hold).
             val listsKnob = offer.controls?.hasKnob == true
             main.post {

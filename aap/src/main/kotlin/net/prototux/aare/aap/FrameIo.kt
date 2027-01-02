@@ -149,7 +149,12 @@ class FramingException(message: String) : AapException(message)
  * into 16 KiB transfers regardless of frame boundaries, and the head unit stopped reading and
  * reset USB on the first message over [Frame.MAX_PAYLOAD] bytes (usually the first real video frame).
  */
-class FrameWriter(output: OutputStream, private val cryptor: () -> Cryptor?) {
+class FrameWriter(
+    output: OutputStream,
+    /** Hears how long the link takes for each frame; the encryption doesn't count. */
+    private val pace: LinkPace? = null,
+    private val cryptor: () -> Cryptor?,
+) {
     private val output = output
     private val frame = ByteArray(Frame.EXTENDED_SIZE + Frame.MAX_PAYLOAD + 1024)
 
@@ -192,6 +197,7 @@ class FrameWriter(output: OutputStream, private val cryptor: () -> Cryptor?) {
                 frame[p++] = (length ushr 8).toByte()
                 frame[p++] = length.toByte()
             }
+            pace?.writeBegins()
             if (p + bodyLen <= frame.size) {
                 System.arraycopy(body, bodyOff, frame, p, bodyLen)
                 output.write(frame, 0, p + bodyLen)
@@ -200,6 +206,7 @@ class FrameWriter(output: OutputStream, private val cryptor: () -> Cryptor?) {
                 output.write(body, bodyOff, bodyLen)
             }
             output.flush() // one frame per write, see the class comment
+            pace?.writeEnded()
             offset += chunk
         } while (offset < length)
     }

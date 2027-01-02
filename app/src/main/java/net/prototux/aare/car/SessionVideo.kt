@@ -37,7 +37,12 @@ import net.prototux.aare.video.VideoEncoder
  * screen (video focus). [onPicture] hears once that the car shows the picture, or that it still
  * hasn't well after the video's start (main thread).
  */
-internal class SessionVideo(shared: SessionShared, private val onPicture: (shown: Boolean) -> Unit) : SessionPart(shared) {
+internal class SessionVideo(
+    shared: SessionShared,
+    private val onPicture: (shown: Boolean) -> Unit,
+    /** AARE asks the car again for its screen, or the car gives it; for the connection log. Any thread. */
+    private val onScreen: (given: Boolean) -> Unit,
+) : SessionPart(shared) {
 
     /** The main screen's channel, once the car listed it. */
     var channel: CarScreen? = null
@@ -114,6 +119,7 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
 
         override fun onVideoFocus(projected: Boolean) {
             DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
+            if (projected) onScreen(true)
             main.post {
                 if (projected) logNextKeyFrame = true
                 encoder?.setSuspended(!projected)
@@ -443,7 +449,7 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
                 return
             }
             DiagLog.add("video focus: the car shows its own screen, asking to be shown (${ask.secondsIn(now)} s of ${ask.windowSeconds} s)")
-            ch.requestProjectedFocus()
+            askForScreen(ch)
             main.postDelayed(this, ask.everyMs)
         }
     }
@@ -471,11 +477,16 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
                 }
                 is VideoWatch.FocusAction.AskFocus -> {
                     DiagLog.add(action.line)
-                    ch.requestProjectedFocus()
+                    askForScreen(ch)
                     main.postDelayed(this, videoWatch.focusRetryMs)
                 }
             }
         }
+    }
+
+    private fun askForScreen(ch: CarScreen) {
+        ch.requestProjectedFocus()
+        onScreen(false)
     }
 
     private fun pictureShown() {
@@ -492,7 +503,7 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
         val ch = channel ?: return
         if (closed || !videoWatch.askAfterPairing(touches)) return
         DiagLog.add("video focus: not shown yet and the car knows the phone now, asking once more")
-        ch.requestProjectedFocus()
+        askForScreen(ch)
     }
 
     fun stop() {

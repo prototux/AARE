@@ -102,7 +102,9 @@ class CarPlayConnectionTest {
 
         connection.close()
         expect("ended")
-        assertEquals("closed", end.why); assertEquals("TEARDOWN /", synchronized(server.car) { server.car.asked.last() })
+        assertEquals("closed", end.why)
+        // The car reads it in its own time.
+        until("the goodbye") { synchronized(server.car) { server.car.asked.last() } == "TEARDOWN /" }
     }
 
     /** Like a real one, it keeps the latest frame, and this one loses the fifth. */

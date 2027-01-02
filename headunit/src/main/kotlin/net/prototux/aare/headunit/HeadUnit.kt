@@ -170,6 +170,9 @@ class HeadUnit(
     private val chWifi = 14
     private val chPhone = 15
     private val phoneText = PhoneStatusText()
+    /** The phone was only asked whether it can project ([Sim.askFirst]): the next connection is the real one. */
+    @Volatile var checkedOnly = false
+        private set
 
     private val cryptor = Cryptor(identity.certificate, identity.privateKey, identity.chain, client = true)
     @Volatile private var tlsUp = false
@@ -457,6 +460,12 @@ class HeadUnit(
             ControlMsg.SERVICE_DISCOVERY_REQUEST -> {
                 val req = ServiceDiscoveryRequest.parseFrom(m.bodyBytes())
                 phoneName = req.deviceName.ifEmpty { req.labelText }
+                if (config.sim.askFirst) {
+                    checkedOnly = true
+                    send(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, supportCheck())
+                    ui.status("Asked $phoneName only whether it can project")
+                    return
+                }
                 send(0, ControlMsg.SERVICE_DISCOVERY_RESPONSE, discovery())
                 // Like a car with its hands-free link up: calls can go through it.
                 send(0, ControlMsg.CALL_AVAILABILITY_STATUS, aap_protobuf.service.control.message.CallAvailabilityStatusOuterClass
@@ -481,7 +490,7 @@ class HeadUnit(
                 NavFocusNotification.newBuilder().setFocusType(NavFocusType.NAV_FOCUS_PROJECTED).build())
             ControlMsg.BYEBYE_REQUEST -> {
                 send(0, ControlMsg.BYEBYE_RESPONSE, ByeByeResponse.getDefaultInstance())
-                close("the phone ended the session")
+                close("the phone ended the session" + if (checkedOnly) " (${ByeByeRequest.parseFrom(m.bodyBytes()).reason})" else "")
             }
             ControlMsg.BYEBYE_RESPONSE -> close("disconnected")
             ControlMsg.BATTERY_STATUS_NOTIFICATION -> ui.phone(phoneText.battery(m.bodyBytes()))
@@ -652,6 +661,10 @@ class HeadUnit(
         config.height >= 720 -> Triple(VideoCodecResolutionType.VIDEO_1280x720, 1280, 720)
         else -> Triple(VideoCodecResolutionType.VIDEO_800x480, 800, 480)
     }
+
+    /** Who this car is, and that it only checks whether the phone can project (--ask-first). */
+    internal fun supportCheck(): ServiceDiscoveryResponse =
+        discovery().toBuilder().clearChannels().setProbeForSupport(true).build()
 
     internal fun discovery(): ServiceDiscoveryResponse {
         val res = codecSize.first
