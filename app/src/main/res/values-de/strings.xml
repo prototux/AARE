@@ -698,7 +698,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Korrekturen, die AARE für bestimmte Head Units mitbringt: kein Kabellos, wo es scheitert, Videogröße, Navigationsansagen, Elektroautos, Pixelform des Bildschirms, Name des Beenden-Eintrags, WLAN, das jedes Mal anders heißt. Aus: jedes Auto verhält sich wie bisher. Eine Regel in vehicles.json kann sie für ein Auto einschalten (builtInFixes).</string>
     <string name="quirks_section_title">Auto-Eigenheiten</string>
     <string name="quirks_hint">Überschreibt die Eigenheiten aus vehicles.json für ein Auto: die zuletzt verbundene Head Unit. Automatisch behält, was die mitgelieferten Fahrzeugkorrekturen und deine vehicles.json dafür festlegen. Andere Autos sind nicht betroffen.</string>
-    <string name="quirks_for_car">Für %1$s</string>
     <string name="quirks_no_car">Verbinde dich einmal mit einem Auto: seine Eigenheiten lassen sich dann hier ändern.</string>
     <string name="quirks_automatic">Automatisch</string>
     <string name="quirks_on">Ein</string>

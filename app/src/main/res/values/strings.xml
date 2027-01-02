@@ -152,7 +152,6 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Car quirks</string>
-    <string name="quirks_for_car">For %1$s</string>
     <string name="quirks_hint">For when something doesn\'t work in this car. Automatic keeps what the built-in car fixes and your vehicles.json say for it. Other cars are not affected.</string>
     <!-- Under "Car quirks" while it's folded; %1$d: how many fixes were changed -->
     <string name="quirks_changed">Changed: %1$d, the rest on Automatic</string>
@@ -933,7 +932,7 @@
     <string name="sound_output_bluetooth">Bluetooth</string>
     <string name="sound_output_speaker">Phone speaker</string>
     <string name="sound_output_jack">Headphone jack</string>
-    <string name="sound_output_same">Same as above</string>
+    <string name="sound_output_own_choice">%1$s has its own choice: change it on its page, under My cars.</string>
     <string name="sound_output_hint_car">Music and navigation voice go to the car over the same connection as the picture.</string>
     <string name="sound_output_hint_bluetooth">AARE sends no sound to the car. The phone plays over Bluetooth, as it does without AARE: choose Bluetooth as the source in the car. Some cars stop Bluetooth music while AARE is connected wirelessly; USB works better there.</string>
     <string name="sound_output_hint_phone">AARE sends no sound to the car. Everything plays from the phone, and the car\'s volume knob doesn\'t change it.</string>
@@ -1566,7 +1565,8 @@
     <string name="setup_switch_visualizer_full_screen">Full-screen visualizer (while moving, needs Passenger mode)</string>
     <string name="connect_as_title">Connect as</string>
     <string name="connect_as_every_car">For every car</string>
-    <string name="connect_as_one_car">For one car</string>
+    <string name="connect_as_one_car">For a car that never connected</string>
+    <string name="connect_as_not_connected">Paired cars that AARE hasn\'t connected to yet. The others have this choice on their page, under My cars.</string>
     <string name="connect_as_same">Same as above</string>
     <string name="connect_as_next">A change counts from the next connection.</string>
     <string name="connect_as_aap">Android Auto</string>
@@ -1583,6 +1583,17 @@
     <!-- The phone's home screen: one big card with a picture, two lines and a button -->
     <string name="home_set_up">Set up AARE</string>
     <string name="home_step">Step %1$d of %2$d</string>
+    <string name="home_next_certificate">Many cars refuse AARE\'s own certificate. Get Google\'s from a public GitHub repository, checked once a day.</string>
+    <string name="home_download_certificate">Download and keep updated</string>
+    <string name="home_skip">Skip</string>
+    <string name="cert_setup_retry">Try again</string>
+    <string name="cert_setup_failed_network">Couldn\'t download the certificate. Check your internet connection and try again.</string>
+    <string name="cert_setup_failed_gone">The certificate repository is gone. You can import a certificate later, under Advanced.</string>
+    <string name="cert_setup_failed_rejected">The downloaded certificate was rejected. Try again later, or skip this.</string>
+    <string name="cert_setup_failed_expired">The repository\'s certificate has expired. Try again in a few days, or skip this.</string>
+    <string name="cert_setup_failed">Couldn\'t save the certificate. Try again.</string>
+    <string name="cert_setup_done_title">Certificate ready</string>
+    <string name="cert_setup_done_text">Valid until %1$s. AARE checks for a newer one once a day. You can turn that off under Advanced.</string>
     <string name="home_next_permissions">Next: a few permissions, such as the microphone, Bluetooth and location, for what the car asks of the phone.</string>
     <string name="home_next_notifications">Next: notifications, so messages and directions reach the car.</string>
     <string name="home_next_sound">Next: sound, so that the phone\'s music plays in the car.</string>
@@ -1677,6 +1688,9 @@
     <!-- On the About page: what AARE is allowed to do, as in the first setup -->
     <string name="setup_again_title">Setup</string>
     <string name="setup_again_text">What a drive needs from the phone.</string>
+    <string name="setup_again_certificate">Google\'s certificate</string>
+    <string name="setup_again_download">Download</string>
+    <string name="setup_again_ready">Downloaded and kept updated</string>
     <string name="setup_again_permissions">Microphone, Bluetooth, location and calls</string>
     <string name="setup_again_notifications">Messages and directions</string>
     <string name="setup_again_sound">Sound in the car</string>

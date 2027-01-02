@@ -37,12 +37,14 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.audio.SoundOutput
+import net.prototux.aare.cert.CertificateSetup
 import net.prototux.aare.permissions.SetupChecklist
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.ui.CarPreviewActivity
 import net.prototux.aare.ui.JoinCarWifiActivity
 import net.prototux.aare.ui.Page
 import net.prototux.aare.ui.Pill
+import net.prototux.aare.ui.SetupSteps
 import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.lastOutput
 import net.prototux.aare.ui.rememberSetupSteps
@@ -66,7 +68,7 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
     }
 
     HomeHero(
-        words = heroWords(now, state, cars, inCar, settings.link.wireless, output),
+        words = heroWords(now, state, cars, inCar, settings.link.wireless, output, setup.certificate),
         cars = if (inCar != null) listOf(inCar) else cars,
         settings = settings,
         refresh = refresh,
@@ -75,7 +77,9 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
         modifier = modifier,
     ) {
         when (now) {
-            is HomeState.SetUp -> HeroButton(R.string.home_continue) { setup.allow(now.next) }
+            is HomeState.SetUp ->
+                if (now.next == SetupChecklist.Item.CERTIFICATE) CertificateButtons(setup)
+                else HeroButton(R.string.home_continue) { setup.allow(now.next) }
             is HomeState.Fix -> HeroButton(fixButton(now.missing)) { setup.allow(now.missing) }
             is HomeState.Ready -> HeroButton(R.string.home_see_car_screen) { ctx.startSafely(Intent(ctx, CarPreviewActivity::class.java)) }
             is HomeState.InCar -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -83,8 +87,27 @@ internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refr
                 HeroButton(R.string.setup_disconnect, quiet = now.noSound) { ProjectionService.disconnect(ctx) }
             }
         }
-        if (setup.shizuku && !state.connected) HeroButton(R.string.home_allow_with_shizuku, quiet = true) { setup.allow(SetupChecklist.Item.SHIZUKU_GRANT) }
+        // Not beside the certificate step: one thing first, and Shizuku doesn't do that one.
+        val certificateNext = (now as? HomeState.SetUp)?.next == SetupChecklist.Item.CERTIFICATE
+        if (setup.shizuku && !state.connected && !certificateNext) HeroButton(R.string.home_allow_with_shizuku, quiet = true) { setup.allow(SetupChecklist.Item.SHIZUKU_GRANT) }
     }
+}
+
+/** The certificate step's buttons: the download, which also turns the daily update on, and the way past it. */
+@Composable
+private fun CertificateButtons(setup: SetupSteps) {
+    val download = setup.certificate
+    val running = download == CertificateSetup.Download.Running
+    HeroButton(
+        when {
+            running -> R.string.cert_action_downloading
+            download is CertificateSetup.Download.Failed -> R.string.cert_setup_retry
+            else -> R.string.home_download_certificate
+        },
+        enabled = !running,
+    ) { setup.allow(SetupChecklist.Item.CERTIFICATE) }
+    // Not while it downloads: skipping wouldn't stop it, and it turns the update on.
+    if (!running) HeroButton(R.string.home_skip, quiet = true) { setup.skipCertificate() }
 }
 
 /** AARE's name and the way to all settings. */
@@ -173,8 +196,12 @@ internal fun ConnectionNotes(state: ProjectionService.State) {
 internal class HeroWords(val title: String, val text: String)
 
 @Composable
-private fun heroWords(now: HomeState, state: ProjectionService.State, cars: List<HomeCar>, inCar: HomeCar?, wireless: Boolean, output: SoundOutput): HeroWords = when (now) {
+private fun heroWords(
+    now: HomeState, state: ProjectionService.State, cars: List<HomeCar>, inCar: HomeCar?, wireless: Boolean, output: SoundOutput,
+    certificate: CertificateSetup.Download,
+): HeroWords = when (now) {
     is HomeState.SetUp -> HeroWords(stringResource(R.string.home_set_up), stringResource(when (now.next) {
+        SetupChecklist.Item.CERTIFICATE -> (certificate as? CertificateSetup.Download.Failed)?.message ?: R.string.home_next_certificate
         SetupChecklist.Item.NOTIFICATION_ACCESS -> R.string.home_next_notifications
         SetupChecklist.Item.AUDIO -> R.string.home_next_sound
         else -> R.string.home_next_permissions

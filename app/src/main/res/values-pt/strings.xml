@@ -681,7 +681,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Correções que o AARE traz para unidades principais específicas: sem ligação sem fios onde falha, tamanho do vídeo, voz de navegação, carros elétricos, forma dos píxeis do ecrã, nome da entrada Sair, Wi-Fi que muda de nome todas as vezes. Desligado: cada carro funciona como antes. Uma regra no vehicles.json pode ativá-las para um carro (builtInFixes).</string>
     <string name="quirks_section_title">Manias do carro</string>
     <string name="quirks_hint">Substitui as manias do vehicles.json para um carro: a unidade principal ligada mais recentemente. Automático mantém o que as correções de carro integradas e o seu vehicles.json dizem para ele. Os outros carros não são afetados.</string>
-    <string name="quirks_for_car">Para %1$s</string>
     <string name="quirks_no_car">Ligue-se uma vez a um carro: as suas manias podem depois ser alteradas aqui.</string>
     <string name="quirks_automatic">Automático</string>
     <string name="quirks_on">Ligado</string>

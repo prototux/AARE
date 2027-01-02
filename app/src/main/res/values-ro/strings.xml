@@ -679,7 +679,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Corecții livrate de AARE pentru anumite unități principale: fără wireless unde eșuează, dimensiunea video, vocea navigației, mașini electrice, forma pixelilor ecranului, numele intrării Ieșire, Wi-Fi care își schimbă numele de fiecare dată. Dezactivat: fiecare mașină funcționează ca înainte. O regulă din vehicles.json le poate activa pentru o mașină (builtInFixes).</string>
     <string name="quirks_section_title">Particularitățile mașinii</string>
     <string name="quirks_hint">Suprascrie particularitățile din vehicles.json pentru o singură mașină: unitatea principală conectată ultima. Automat păstrează ce spun corecțiile auto integrate și vehicles.json pentru ea. Celelalte mașini nu sunt afectate.</string>
-    <string name="quirks_for_car">Pentru %1$s</string>
     <string name="quirks_no_car">Conectează-te o dată la o mașină: particularitățile ei pot fi apoi schimbate aici.</string>
     <string name="quirks_automatic">Automat</string>
     <string name="quirks_on">Pornit</string>
