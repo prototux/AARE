@@ -32,6 +32,9 @@ class AppPrefs internal constructor(private val prefs: SharedPreferences) {
      */
     var certAutoUpdate: Boolean by prefs.boolean("cert_auto_update", false)
 
+    /** The setup's certificate step was skipped: not asked again there (About still offers the download). */
+    var certStepSkipped: Boolean by prefs.boolean("cert_step_skipped", false)
+
     // Certificate-update state (see CertificateUpdates): when the repository was last asked, and
     // the expiry warning already notified and the one dismissed, as "name|expired" keys.
     var certUpdateLastCheckMs: Long by prefs.long("cert_update_last_check_ms", 0)

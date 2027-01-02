@@ -183,7 +183,7 @@ private fun PhoneScreens(asked: Place?, onThere: () -> Unit) {
                 cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ },
                     // Not read again while the page is open: a part that is switched off there doesn't vanish under the finger.
                     expert = remember(here, settings.app.expertSettings) { ExpertPart.shown(settings, here.setting, ctx::getString) },
-                    openCar = { at = at.to(Page.CAR, null).copy(car = it) }) { p, setting -> at = at.to(p, setting) },
+                    openCar = { car, setting -> at = at.to(Page.CAR, setting).copy(car = car) }) { p, setting -> at = at.to(p, setting) },
                 above = if (page == Page.CAR_SCREEN) ({ DisplayPicture(settings) }) else null)
             here.list -> PageFrame(stringResource(R.string.settings_all_title), back, null,
                 listOf { AllSettings(settings, query, { query = it }) { p, setting -> at = at.to(p, setting) } })
@@ -288,22 +288,22 @@ private fun PageContent(title: String, onBack: () -> Unit, light: Spotlight?, ca
 private fun cards(
     page: Page, settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, onImported: () -> Unit,
     expert: Set<ExpertPart>,
-    openCar: (String) -> Unit,
+    openCar: (String, String?) -> Unit,
     open: (Page, String?) -> Unit,
 ): List<@Composable () -> Unit> = when (page) {
     Page.CARS -> listOf(
-        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert, openCar) },
+        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert) { openCar(it, null) } },
         { Rows { SettingsRow(Page.CAR_DATA.icon, stringResource(Page.CAR_DATA.titleRes), stringResource(R.string.setup_page_car_data_subtitle)) { open(Page.CAR_DATA, null) } } },
     )
     Page.CONNECT_AS -> listOf { ConnectAsSettings(settings, refresh) }
-    Page.CAR_SCREEN -> listOf({ CarScreenSettings(settings, refresh) { open(Page.DASHBOARD, null) } }, { TouchCalibrationCard() })
+    Page.CAR_SCREEN -> listOf { CarScreenSettings(settings, refresh) { open(Page.DASHBOARD, null) } }
     Page.KNOB -> listOf({ BleKnobCard(settings) }, { CarButtonsCard(settings) })
     Page.APPS -> listOf { AppsCard(settings) }
     Page.SOUND -> listOf { AudioSettings(settings, state, refresh, recheck) { open(Page.VISUALS, null) } }
     Page.ASSISTANT -> listOf { AssistantCard(settings) }
     Page.MESSAGES -> listOf({ MessageSettings(settings, refresh) }, { CallsSection(settings) })
     Page.SMART_HOME -> listOf { HomeActionsSettings() }
-    Page.FIX -> listOf { FixProblem(settings, refresh, open) }
+    Page.FIX -> listOf { FixProblem(settings, refresh, openCar, open) }
     Page.ADVANCED -> listOfNotNull(
         if (state.connected) ({ ConnectionNowCard(state) }) else null,
         { ExpertCard(settings, recheck) },

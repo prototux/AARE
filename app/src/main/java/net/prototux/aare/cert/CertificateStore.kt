@@ -40,12 +40,17 @@ class CertificateStore(private val context: Context) {
      * one, which always works.
      */
     fun entries(): List<Entry> {
-        val imported = dir.listFiles { f -> f.isDirectory && f.name != "_generated" }.orEmpty().sortedBy { it.name }.mapNotNull { load(it) }
-        return imported + Entry(GENERATED, generated(), removable = false)
+        return imported() + Entry(GENERATED, generated(), removable = false)
     }
+
+    private fun imported(): List<Entry> =
+        dir.listFiles { f -> f.isDirectory && f.name != "_generated" }.orEmpty().sortedBy { it.name }.mapNotNull { load(it) }
 
     /** Whether a Google-issued certificate (downloaded or imported) is available to offer. */
     fun hasGoogleCertificate(): Boolean = offersGoogleIssued(entries(), Date())
+
+    /** The same, not expired. Unlike [entries] it never generates AARE's own certificate: cheap enough for a screen. */
+    fun hasValidGoogleCertificate(now: Date = Date()): Boolean = imported().any { it.isGoogleIssued && it.notAfter.after(now) }
 
     /** AARE's own certificate, from the release build's assets; null in builds made without it. */
     /** Identity to offer for attempt [index] (wraps around). */

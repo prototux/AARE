@@ -125,15 +125,15 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
     val known = remember { KnownHeadUnits(ctx) }
     val car = remember { settings.cars.lastHeadUnit?.takeIf { known.carName(it) != null } }
     var output by remember { mutableStateOf(settings.sound.soundOutput) }
-    var carOutput by remember { mutableStateOf(car?.let(known::soundOutput)) }
     // How the sound gets to the car matters only while some car gets it through AARE.
-    val throughAare = output.throughCar || carOutput?.throughCar == true
+    val someCar = remember { known.anyThroughCar() }
+    val throughAare = output.throughCar || someCar
     var carAudio by remember { mutableStateOf(settings.sound.carAudio) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (throughAare && carAudio) StatusCard(report, voiceReady = voiceReady, mutePhone = mutePhone)
         SoundOutputSection(
             output, { output = it; settings.sound.soundOutput = it },
-            car?.let { known.carName(it).orEmpty().ifBlank { it } }, carOutput, { carOutput = it; known.setSoundOutput(car.orEmpty(), it) },
+            ownChoice = car?.takeIf { known.soundOutput(it) != null }?.let { known.carName(it).orEmpty().ifBlank { it } },
             canHold = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && (privileged.shellAudioHelper || privileged.audioRoot),
         ) {
             if (!throughAare) return@SoundOutputSection
@@ -218,14 +218,15 @@ private fun Part(title: Int, content: @Composable () -> Unit) {
     content()
 }
 
-/** Where the sound plays: for every car, and for the one connected last ([carName], null before the first drive). [mainSwitch] comes first. */
+/**
+ * Where the sound plays, for every car; a car's own choice is on its page. [ownChoice]: the car connected last, when it
+ * has one, so that a change here that doesn't reach it is no surprise. [mainSwitch] comes first.
+ */
 @Composable
 private fun SoundOutputSection(
     output: SoundOutput,
     onOutput: (SoundOutput) -> Unit,
-    carName: String?,
-    carOutput: SoundOutput?,
-    onCarOutput: (SoundOutput?) -> Unit,
+    ownChoice: String?,
     canHold: Boolean,
     mainSwitch: @Composable () -> Unit,
 ) {
@@ -233,28 +234,20 @@ private fun SoundOutputSection(
     Section(stringResource(R.string.sound_output_title)) {
         mainSwitch()
         Select(null, options, output.id) { id -> SoundOutput.byId(id)?.let(onOutput) }
-        if (carName != null) {
-            Spacer(Modifier.height(12.dp))
-            Select(stringResource(R.string.quirks_for_car, carName), listOf(SAME to stringResource(R.string.sound_output_same)) + options,
-                carOutput?.id ?: SAME) { onCarOutput(SoundOutput.byId(it)) }
-        }
+        if (ownChoice != null) Text(stringResource(R.string.sound_output_own_choice, ownChoice), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
-        val shown = carOutput ?: output
         val hints = listOfNotNull(
-            when (shown) {
+            when (output) {
                 SoundOutput.CAR -> R.string.sound_output_hint_car
                 SoundOutput.BLUETOOTH -> R.string.sound_output_hint_bluetooth
                 SoundOutput.SPEAKER, SoundOutput.JACK -> R.string.sound_output_hint_phone
             },
-            if (shown.throughCar) null else if (canHold) R.string.sound_output_hint_held else R.string.sound_output_hint_not_held,
+            if (output.throughCar) null else if (canHold) R.string.sound_output_hint_held else R.string.sound_output_hint_not_held,
             R.string.sound_output_hint_next,
         )
         for (h in hints) Text(stringResource(h), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
-/** The choice for one car that leaves it to the one for every car. */
-private const val SAME = "same"
 
 internal fun outputName(o: SoundOutput): Int = when (o) {
     SoundOutput.CAR -> R.string.sound_output_car

@@ -679,7 +679,6 @@
     <string name="vehicles_builtin_fixes_subtitle">AAREn mukana tulevat korjaukset tietyille keskusyksiköille: ei langatonta yhteyttä, jos se ei toimi, videon koko, navigoinnin ääni, sähköautot, näytön pikselien muoto, Poistu-kohdan nimi, Wi-Fi, jonka nimi vaihtuu joka kerta. Pois: jokainen auto toimii kuten ennen. vehicles.json-sääntö voi ottaa ne käyttöön yhdelle autolle (builtInFixes).</string>
     <string name="quirks_section_title">Auton kummallisuudet</string>
     <string name="quirks_hint">Korvaa vehicles.jsonin kummallisuudet yhdelle autolle: viimeksi yhdistetylle keskusyksikölle. Automaattinen säilyttää sen, mitä sisäänrakennetut autokorjaukset ja vehicles.json-tiedostosi siitä sanovat. Muut autot eivät vaikutu.</string>
-    <string name="quirks_for_car">Kohteelle %1$s</string>
     <string name="quirks_no_car">Yhdistä autoon kerran: sen kummallisuuksia voi silloin muuttaa tässä.</string>
     <string name="quirks_automatic">Automaattinen</string>
     <string name="quirks_on">Päällä</string>

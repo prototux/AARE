@@ -679,7 +679,6 @@
     <string name="vehicles_builtin_fixes_subtitle">Az AARE által adott javítások bizonyos fejegységekhez: nincs vezeték nélküli kapcsolat, ahol nem működik, videóméret, navigációs hang, elektromos autók, a képernyő pixeleinek alakja, a Kilépés elem neve, minden alkalommal más nevű Wi-Fi. Ki: minden autó úgy működik, mint eddig. Egy vehicles.json-szabály egy autóhoz bekapcsolhatja őket (builtInFixes).</string>
     <string name="quirks_section_title">Autós furcsaságok</string>
     <string name="quirks_hint">A vehicles.json furcsaságait felülírja egy autóra: a legutóbb csatlakoztatott fejegységre. Az Automatikus megtartja, amit róla a beépített autójavítások és a vehicles.json mond. Más autókra nincs hatással.</string>
-    <string name="quirks_for_car">Ehhez: %1$s</string>
     <string name="quirks_no_car">Csatlakozz egyszer egy autóhoz: ekkor itt módosíthatók a furcsaságai.</string>
     <string name="quirks_automatic">Automatikus</string>
     <string name="quirks_on">Be</string>
