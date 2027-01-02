@@ -57,6 +57,9 @@ class CarAppConnection(
     /** Human-readable reason when [status] is FAILED. */
     var error by mutableStateOf<String?>(null)
         private set
+    /** Whether trying again can help when [status] is FAILED. Opening the app anew always tries ([setVisible]). */
+    var mayRetry by mutableStateOf(true)
+        private set
     val template: Template? get() = templates.template
     val templateId: String? get() = templates.templateId
     /** How many screens the app has stacked: 1 on its first, where its Back does nothing. */
@@ -256,7 +259,7 @@ class CarAppConnection(
 
         override fun onServiceDisconnected(name: ComponentName) = onAppDied()
         override fun onBindingDied(name: ComponentName) = onAppDied()
-        override fun onNullBinding(name: ComponentName) = fail(context.getString(R.string.carapp_error_refused, info.label), "it refused the binding")
+        override fun onNullBinding(name: ComponentName) = fail(context.getString(R.string.carapp_error_refused, info.label), "it refused the binding", mayRetry = false)
     }
 
     /** Reports the death of [binder] to the session that is running now, and to no later one. */
@@ -281,7 +284,7 @@ class CarAppConnection(
             val appMin = appInfo?.minCarAppApiLevel ?: CarAppApiLevels.LEVEL_1
             libraryVersion = appInfo?.libraryDisplayVersion ?: ""
             if (appMin > hostMax) {
-                fail(context.getString(R.string.carapp_error_api_level, info.label, appMin, hostMax), "it needs car API level $appMin, the host has $hostMax")
+                fail(context.getString(R.string.carapp_error_api_level, info.label, appMin, hostMax), "it needs car API level $appMin, the host has $hostMax", mayRetry = false)
                 return@call
             }
             apiLevel = minOf(appLatest, hostMax)
@@ -349,6 +352,7 @@ class CarAppConnection(
         // (onBindingDied especially) leaks bindings and keeps the service alive.
         unbind()
         status = Status.FAILED
+        mayRetry = true
         error = context.getString(R.string.carapp_error_stopped, info.label)
         // Reconnect while it's on screen, a few times: apps get killed and restarted by the OS. The count
         // starts afresh only after a while up: an app that crashes right after it starts (Blitzer.de with
@@ -372,13 +376,17 @@ class CarAppConnection(
         }
     }
 
-    /** [message] is shown on the car screen; [reason] goes to the log, without the app's own text. */
-    private fun fail(message: String, reason: String) {
+    /**
+     * [message] is shown on the car screen; [reason] goes to the log, without the app's own text. Without
+     * [mayRetry] the screen has no "Try again": the app would only refuse again.
+     */
+    private fun fail(message: String, reason: String, mayRetry: Boolean = true) {
         Log.w(TAG, "${info.packageName}: $message")
         DiagLog.add("car apps: ${info.packageName} didn't start: $reason")
         cleanup()
         unbind()
         status = Status.FAILED
+        this.mayRetry = mayRetry
         error = message
     }
 
@@ -405,10 +413,12 @@ class CarAppConnection(
     /** A call of the running session failed: only while it starts is that the end of it. */
     private fun callFailed(call: String, message: String) {
         if (status == Status.CONNECTING) {
+            val refused = refusesOtherHosts(message)
             fail(
-                if (refusesOtherHosts(message)) context.getString(R.string.carapp_error_google_only, info.label)
+                if (refused) context.getString(R.string.carapp_error_google_only, info.label)
                 else context.getString(R.string.carapp_error_cant_start, info.label, message.lineSequence().first().take(120)),
                 startFailureReason(call, message),
+                mayRetry = !refused,
             )
         }
     }
