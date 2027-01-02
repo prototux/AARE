@@ -251,15 +251,20 @@ class WirelessBootstrap(
         val phoneWifiFrequencies: () -> Set<Int>? = { null },
         /**
          * After a version exchange, send our own (empty) WifiStartRequest if the head unit has sent
-         * none after this long; 0 (the default) never does. For a redial to a head unit that
-         * waited for the phone last time ([WirelessBootstrapException.noStartRequest]); see
-         * [PHONE_START_DELAY_MS].
+         * none after this long; 0 (the default) never does. See [PHONE_START_DELAY_MS].
          */
         val phoneStartDelayMs: Long = 0,
         /** Ask again this often while the head unit answers "not yet" or "already started" (2 s)... */
         val phoneStartRetryMs: Long = 2_000,
-        /** ...until this long after our first WifiStartRequest (50 s). */
+        /** ...until this long after our first WifiStartRequest (50 s), which then ends the link. */
         val phoneStartRetryLimitMs: Long = 50_000,
+        /** A WifiStartRequest of ours that got no answer for this long ends the link, but never before [messageTimeoutMs]. */
+        val phoneStartAnswerMs: Long = 10_000,
+        /**
+         * Whether those last two hold. If not, as on the first dial to a head unit, the link ends after
+         * [messageTimeoutMs] without its start request, whatever it answers: a new link may help it more.
+         */
+        val waitsOutNotYet: Boolean = true,
         /**
          * Whether this phone runs WPP over TCP (Android 11 and up): only then is a
          * wpp_info reported ([Listener.onWppEndpoint]) and a WifiSetupInfo followed
@@ -423,9 +428,7 @@ class WirelessBootstrap(
         var heardFromHeadUnit = false
         var versionAnswered = false
         var deadline = now() + options.firstMessageTimeoutMs
-        // Our own WifiStartRequest: when the next one is due, and when the first one went out.
-        var phoneStartDueAt = Long.MAX_VALUE
-        var phoneStartFirstAt = 0L
+        var ours: PhoneStart? = null
         // A WifiSetupInfo that came first, and when it is followed if nothing else comes (see Options.loneSetupInfoWaitMs).
         var loneSetup: WppSetup? = null
         var loneSetupDueAt = Long.MAX_VALUE
@@ -440,9 +443,12 @@ class WirelessBootstrap(
             infoRequestedAt = now()
         }
 
+        fun hangUpAt() = if (start == null) maxOf(deadline, ours?.worthUntil ?: 0) else deadline
+
         while (start == null || (credentials == null && options.tcp == null)) {
             val infoDueAt = if (infoRequests > 0 && credentials == null) infoRequestedAt + options.infoRetryMs else Long.MAX_VALUE
-            val event = inbox.poll(maxOf(0, minOf(deadline, infoDueAt, phoneStartDueAt, loneSetupDueAt) - now()), TimeUnit.MILLISECONDS)
+            val askAt = ours?.dueAt ?: PhoneStart.NEVER
+            val event = inbox.poll(maxOf(0, minOf(hangUpAt(), infoDueAt, askAt, loneSetupDueAt) - now()), TimeUnit.MILLISECONDS)
             ensureOpen()
             if (event == null) {
                 val setup = loneSetup
@@ -452,14 +458,18 @@ class WirelessBootstrap(
                     follow(setup)?.let { return it }
                     continue
                 }
-                if (now() >= deadline) {
+                if (now() >= hangUpAt()) {
                     val waitingFor = when {
                         !heardFromHeadUnit -> "the head unit's first message (is a projection already running on the head unit?)"
                         start == null && credentials == null -> "a WifiStartRequest (is a projection already running on the head unit?)"
                         start == null -> "a WifiStartRequest after the credentials"
                         else -> "a WifiInfoResponse"
                     }
-                    val waitedMs = if (heardFromHeadUnit) options.messageTimeoutMs else options.firstMessageTimeoutMs
+                    val waitedMs = when {
+                        !heardFromHeadUnit -> options.firstMessageTimeoutMs
+                        hangUpAt() > deadline -> ours?.waitedMs(now())
+                        else -> options.messageTimeoutMs
+                    }
                     throw fail("timed out after $waitedMs ms waiting for $waitingFor", noStartRequest = start == null && versionAnswered)
                 }
                 if (now() >= infoDueAt) {
@@ -467,10 +477,9 @@ class WirelessBootstrap(
                     log.w("wireless: no credentials yet, asking again")
                     requestInfo()
                 }
-                if (now() >= phoneStartDueAt) {
+                if (now() >= askAt) {
                     log.i("wireless: no WifiStartRequest from the head unit, sending ours")
-                    if (phoneStartFirstAt == 0L) phoneStartFirstAt = now()
-                    phoneStartDueAt = Long.MAX_VALUE
+                    ours?.sent(now())
                     send(WppMessageId.START_REQUEST, ByteArray(0))
                 }
                 continue
@@ -496,12 +505,7 @@ class WirelessBootstrap(
                     val model = answerVersionRequest(frame.payload)
                     versionAnswered = true
                     // Each exchange (re)starts the wait for the head unit's own request.
-                    phoneStartFirstAt = 0L
-                    // This built-in Haval waits for the phone on the very first Bluetooth connection.
-                    val delay = if (!adapterOrder && isHavalHeadUnit(model)) {
-                        options.phoneStartDelayMs.takeIf { it in 1L..HAVAL_PHONE_START_DELAY_MS } ?: HAVAL_PHONE_START_DELAY_MS
-                    } else options.phoneStartDelayMs
-                    phoneStartDueAt = if (start == null && delay > 0) now() + delay else Long.MAX_VALUE
+                    ours = if (start == null) phoneStart(model) else null
                     deadline = now() + options.messageTimeoutMs
                 }
                 WppMessageId.START_REQUEST -> {
@@ -511,7 +515,7 @@ class WirelessBootstrap(
                     checkPort(request.port, request.hasPort())
                     if (start != null) log.w("wireless: repeated WifiStartRequest, using the latest one")
                     start = Endpoint(request.ipAddress, request.port)
-                    phoneStartDueAt = Long.MAX_VALUE
+                    ours?.notNeeded()
                     // Adapters wait for the answer before they take the info request. Others take nothing
                     // but the info request first, and some of them send no credentials before the answer.
                     if (adapterOrder) answerStart()
@@ -521,14 +525,16 @@ class WirelessBootstrap(
                     deadline = now() + options.messageTimeoutMs
                 }
                 WppMessageId.START_RESPONSE -> {
-                    deadline = now() + options.messageTimeoutMs
-                    if (phoneStartFirstAt == 0L || start != null) {
+                    val request = ours?.takeIf { it.asked && start == null }
+                    if (request == null) {
                         log.w("wireless: ignoring a WifiStartResponse we did not wait for")
+                        deadline = now() + options.messageTimeoutMs
                         continue
                     }
                     val response = parse("WifiStartResponse") { WifiStartResponse.parseFrom(frame.payload) }
                     when (val status = response.status.number) {
                         WppStatus.SUCCESS -> {
+                            deadline = now() + options.messageTimeoutMs
                             log.i("wireless: head unit accepted our WifiStartRequest, AAP server ${response.ipAddress}:${response.port}")
                             checkPort(response.port, response.hasPort())
                             start = Endpoint(response.ipAddress, response.port)
@@ -536,9 +542,8 @@ class WirelessBootstrap(
                         }
                         // Keep asking through these, 2 s apart, for 50 s.
                         WppStatus.WIFI_NOT_YET_STARTED, WppStatus.PROJECTION_ALREADY_STARTED ->
-                            if (now() - phoneStartFirstAt <= options.phoneStartRetryLimitMs) {
+                            if (request.notYet(now())) {
                                 log.i("wireless: head unit answered our WifiStartRequest with status $status, asking again")
-                                phoneStartDueAt = now() + options.phoneStartRetryMs
                             } else {
                                 log.w("wireless: head unit still answers our WifiStartRequest with status $status, no longer asking")
                             }
@@ -570,6 +575,17 @@ class WirelessBootstrap(
         }
         val endpoint = checkNotNull(start)
         return Negotiated.Started(endpoint, credentials)
+    }
+
+    /** Our own start request to the head unit whose version was just answered, of this [model]. */
+    private fun phoneStart(model: String?): PhoneStart {
+        // This built-in Haval waits for the phone on the very first Bluetooth connection.
+        val haval = !adapterOrder && isHavalHeadUnit(model)
+        val delay = if (haval) {
+            options.phoneStartDelayMs.takeIf { it in 1L..HAVAL_PHONE_START_DELAY_MS } ?: HAVAL_PHONE_START_DELAY_MS
+        } else options.phoneStartDelayMs
+        return PhoneStart(now(), delay, options.phoneStartRetryMs, options.phoneStartRetryLimitMs, options.phoneStartAnswerMs,
+            patient = haval || options.waitsOutNotYet)
     }
 
     /** Offers [setup] to the listener: the move to TCP, or null when it declined. */
@@ -1050,8 +1066,8 @@ class WirelessBootstrap(
         fun isDongle(bluetoothName: String?): Boolean = bluetoothName != null && DONGLE_NAMES.any { it in bluetoothName }
 
         /**
-         * [Options.phoneStartDelayMs] for a redial to a head unit that waited for the phone last
-         * time: it gets 5 s to start by itself before we ask.
+         * [Options.phoneStartDelayMs] outside of tests: a head unit gets 5 s to start by itself before we ask. Those
+         * that do take 4 s at most in the logs so far, but for one (#232), which takes our request well.
          */
         const val PHONE_START_DELAY_MS = 5_000L
 

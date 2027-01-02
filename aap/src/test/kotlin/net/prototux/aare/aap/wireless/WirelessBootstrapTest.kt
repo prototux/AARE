@@ -937,6 +937,75 @@ class WirelessBootstrapTest {
         assertTrue("$requests start requests", requests in 2..5)
     }
 
+    /** Answers every start request of ours with "not yet" until [untilMs], then with yes. Returns how long the phone stayed. */
+    private fun notYetUntil(untilMs: Long, options: WirelessBootstrap.Options): Long {
+        val since = System.nanoTime()
+        fun passedMs() = (System.nanoTime() - since) / 1_000_000
+        start(Phone { JoinResult.Joined() }, options)
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        runCatching {
+            while (true) {
+                if (hu.read().id != WppMessageId.START_REQUEST) continue
+                hu.send(WppMessageId.START_RESPONSE, if (passedMs() < untilMs) startResponse(Status.STATUS_WIFI_NOT_YET_STARTED)
+                    else startResponse(Status.STATUS_SUCCESS, ip = "10.0.0.9", port = 5288))
+                if (passedMs() >= untilMs) break
+            }
+        }
+        if (failure == null && passedMs() >= untilMs) return passedMs()
+        awaitEnd()
+        return passedMs()
+    }
+
+    @Test(timeout = 10_000)
+    fun notYetKeepsTheLinkPastTheMessageTimeout() {
+        notYetUntil(900, phoneStartOptions().copy(messageTimeoutMs = 300, phoneStartAnswerMs = 300))
+        assertEquals("the head unit started at last", WppMessageId.INFO_REQUEST, hu.read().id)
+    }
+
+    @Test(timeout = 10_000)
+    fun notYetEndsTheLinkAtItsLimit() {
+        val tookMs = notYetUntil(5_000, phoneStartOptions(limitMs = 600).copy(messageTimeoutMs = 300))
+        assertTrue("$tookMs ms", tookMs in 600..1_500)
+        assertTrue((failure as WirelessBootstrapException).noStartRequest)
+    }
+
+    /** A car that a new link helps must get it as soon as if it had never been asked. */
+    @Test(timeout = 10_000)
+    fun onTheFirstDialNotYetEndsTheLinkAtTheMessageTimeout() {
+        val tookMs = notYetUntil(5_000, phoneStartOptions().copy(messageTimeoutMs = 500, waitsOutNotYet = false))
+        assertTrue("$tookMs ms", tookMs in 500..1_300)
+        assertTrue("so the redial can wait it out", (failure as WirelessBootstrapException).noStartRequest)
+    }
+
+    @Test(timeout = 10_000)
+    fun anUnansweredRequestEndsTheLinkEarly() {
+        val since = System.nanoTime()
+        start(Phone { JoinResult.Joined() }, phoneStartOptions().copy(messageTimeoutMs = 300, phoneStartAnswerMs = 400))
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        hu.expect(WppMessageId.VERSION_RESPONSE)
+        hu.expect(WppMessageId.START_REQUEST)
+        awaitEnd()
+        val tookMs = (System.nanoTime() - since) / 1_000_000
+        assertTrue("$tookMs ms", tookMs in 450..1_300)
+        assertTrue((failure as WirelessBootstrapException).noStartRequest)
+    }
+
+    /** The one head unit known to take longer than we wait says "not yet", and starts by itself right after (#232). */
+    @Test(timeout = 10_000)
+    fun aHeadUnitMayStartByItselfAfterNotYet() {
+        val phone = Phone { JoinResult.Joined() }
+        start(phone, phoneStartOptions().copy(waitsOutNotYet = false))
+        hu.send(WppMessageId.VERSION_REQUEST, versionRequest())
+        hu.expect(WppMessageId.VERSION_RESPONSE)
+        hu.expect(WppMessageId.START_REQUEST)
+        hu.send(WppMessageId.START_RESPONSE to startResponse(Status.STATUS_WIFI_NOT_YET_STARTED), WppMessageId.START_REQUEST to startRequest())
+        assertEquals(WppMessageId.INFO_REQUEST, hu.read().id)
+        assertEquals(WppMessageId.START_RESPONSE, hu.read().id)
+        hu.send(WppMessageId.INFO_RESPONSE, infoResponse())
+        assertEquals("not asked again", WppMessageId.CONNECTION_STATUS, hu.read().id)
+        assertEquals("10.0.0.1" to 5288, phone.ready.poll(2, TimeUnit.SECONDS))
+    }
+
     @Test(timeout = 10_000)
     fun noPhoneStartRequestByDefault() {
         start(Phone { JoinResult.Joined() }, WirelessBootstrap.Options(
