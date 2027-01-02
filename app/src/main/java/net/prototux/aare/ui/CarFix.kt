@@ -45,9 +45,10 @@ internal fun rememberCarFixes(headUnits: List<String>): CarFixes? {
     return remember(headUnits) { if (headUnits.isEmpty()) null else CarFixes(known, headUnits) }
 }
 
-/** A fix that *Fix a problem* can turn on for a car. [hint] begins with when to try it. */
+/** A fix that *Fix a problem* can turn on for a car. [hint] begins with when to try it; [setting] is the one it changes on the car's page. */
 internal enum class CarFix(
     override val title: Int, val hint: Int, private val value: (QuirkSettings) -> QuirkChoice, private val with: (QuirkSettings, QuirkChoice) -> QuirkSettings,
+    val setting: Int = title,
 ) : Step {
     CHANGING_WIFI(R.string.quirks_changing_wifi_title, R.string.quirks_changing_wifi_subtitle, { it.changingWifi }, { q, c -> q.copy(changingWifi = c) }),
     VIDEO_HEADERS_ONCE(R.string.quirks_video_headers_once_title, R.string.quirks_video_headers_once_subtitle,
@@ -56,8 +57,11 @@ internal enum class CarFix(
     ASK_PROJECTION(R.string.quirks_ask_projection_title, R.string.quirks_ask_projection_subtitle,
         { q -> when (q.askProjectionSeconds) { null -> QuirkChoice.AUTOMATIC; 0 -> QuirkChoice.OFF; else -> QuirkChoice.ON } },
         { q, c -> q.copy(askProjectionSeconds = if (c == QuirkChoice.ON) QuirkSettings.ASK_PROJECTION_CHOICES.first() else null) }),
-    START_VIDEO_ON_FOCUS(R.string.quirks_start_video_on_focus_title, R.string.quirks_start_video_on_focus_subtitle,
-        { it.startVideoOnFocus }, { q, c -> q.copy(startVideoOnFocus = c) }),
+    /** The other way round: *Start video on focus* is how every car starts, so the fix is to turn it off. */
+    VIDEO_AT_ONCE(R.string.fix_video_at_once, R.string.fix_video_at_once_hint,
+        { if (it.startVideoOnFocus == QuirkChoice.OFF) QuirkChoice.ON else QuirkChoice.AUTOMATIC },
+        { q, c -> q.copy(startVideoOnFocus = if (c == QuirkChoice.ON) QuirkChoice.OFF else c) },
+        setting = R.string.quirks_start_video_on_focus_title),
     MUSIC_DURING_DIRECTIONS(R.string.quirks_media_on_gain_transient_title, R.string.quirks_media_on_gain_transient_subtitle,
         { it.mediaOnGainTransient }, { q, c -> q.copy(mediaOnGainTransient = c) }),
     ASK_FOR_SOUND_AGAIN(R.string.quirks_ask_again_when_refused_title, R.string.quirks_ask_again_when_refused_subtitle,
