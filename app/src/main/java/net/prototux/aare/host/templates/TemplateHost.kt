@@ -46,6 +46,9 @@ interface TemplateHost {
     /** Action.BACK, or the system back key: asks the app to pop its screen. */
     fun back()
 
+    /** The player of the app's media session, for MediaPlaybackTemplate; null while the app shared none. */
+    val mediaPlayer: (@Composable (Modifier) -> Unit)? get() = null
+
     /** Loads a CarIcon (app resources, bitmaps, URIs, standard icons) at roughly [sizePx]. */
     fun loadIcon(icon: CarIcon, sizePx: Int): ImageBitmap?
 

@@ -2,6 +2,7 @@ package net.prototux.aare.media
 
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.media.session.MediaSession
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -145,6 +146,10 @@ interface MediaHub {
      */
     @Composable
     fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?)
+
+    /** The now-playing view of a car app's own [session]. [onBrowse] returns to the app's library. */
+    @Composable
+    fun SessionPlayer(session: MediaSession.Token, driving: Boolean, modifier: Modifier, onBrowse: () -> Unit) {}
 
     /**
      * The visualizer behind the dashboard's media card; nothing when it's off. [ownCard]: the
