@@ -53,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,8 +61,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,17 +81,21 @@ import java.util.TimeZone
 @Composable
 internal fun NavigationTemplateView(t: NavigationTemplate) {
     val compact = LocalCompactMap.current
-    // in the dashboard card only the turn card stays, so the map keeps most of the card
+    // in the dashboard card only the turn and one line of the trip stay, so the map keeps most of the card
     MapScaffold(t.actionStrip, t.mapActionStrip, t.panModeDelegate, inCompact = true) {
         val info = t.navigationInfo
-        val estimate = t.destinationTravelEstimate.takeIf { !compact }
+        val estimate = t.destinationTravelEstimate
         val width = if (narrow) maxWidth else panelWidth()
         val top = Modifier.align(Alignment.TopStart).width(width)
         when (info) {
             is RoutingInfo -> if (compact) CompactRoutingCard(info, t.backgroundColor, top.obstructsMap()) else RoutingCard(info, t.backgroundColor, top.obstructsMap())
             is MessageInfo -> MessageInfoCard(info, t.backgroundColor, top.obstructsMap())
         }
-        if (estimate != null) {
+        if (estimate != null && compact) {
+            // a low map keeps its height for the turn
+            val room = maxHeight >= 190.dp && !LocalTripShownElsewhere.current
+            if (room) CompactEstimateCard(estimate, maxWidth, Modifier.align(Alignment.BottomStart).obstructsMap())
+        } else if (estimate != null) {
             // narrow screens: leave room for the map action strip at the bottom end
             val w = if (narrow) maxWidth - MapActionStripRoom else width
             TravelEstimateCard(estimate, Modifier.align(Alignment.BottomStart).width(w).obstructsMap())
@@ -310,6 +317,47 @@ private fun MessageInfoCard(info: MessageInfo, background: CarColor?, modifier: 
 }
 
 /** Arrival time, remaining time and distance, trip text: one calm line of glanceable facts. */
+/** The dashboard has a card with the trip already: its map doesn't repeat it. */
+internal val LocalTripShownElsewhere = staticCompositionLocalOf { false }
+
+/** How many of the values, each as wide as in [widths], fit side by side with [gap] between them into [room]. */
+internal fun valuesThatFit(widths: List<Float>, gap: Float, room: Float): Int {
+    var used = -gap
+    return widths.takeWhile { used += gap + it; used <= room }.size
+}
+
+/** The trip in one line over the dashboard's map: arrival, time left and distance left, as many as fit in [maxWidth]. */
+@Composable
+private fun CompactEstimateCard(estimate: TravelEstimate, maxWidth: Dp, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val r = LocalCarDimens.current.cardRadius
+    val arrival = remember(estimate.arrivalTimeAtDestination) { estimate.arrivalTimeAtDestination?.let { arrivalText(it, context) } }
+    val values = listOfNotNull(
+        arrival?.let { it to scheme.onSurface },
+        CarFormat.duration(estimate.remainingTimeSeconds)?.let { it to carColor(estimate.remainingTimeColor, scheme.primary) },
+        estimate.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) to carColor(estimate.remainingDistanceColor, scheme.onSurfaceVariant) },
+    )
+    val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+    val measurer = rememberTextMeasurer()
+    val fitting = with(LocalDensity.current) {
+        val widths = values.map { (text, _) -> measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toFloat() }
+        valuesThatFit(widths, TripLineGap.toPx(), (maxWidth - TripLinePadding * 2).toPx())
+    }
+    if (fitting == 0) return
+    Row(
+        modifier.shadow(6.dp, RoundedCornerShape(r)).clip(RoundedCornerShape(r)).background(scheme.surfaceContainer)
+            .heightIn(min = 48.dp).padding(horizontal = TripLinePadding, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(TripLineGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        values.take(fitting).forEach { (text, color) -> Text(text, style = style, color = color, maxLines = 1, softWrap = false) }
+    }
+}
+
+private val TripLineGap = 14.dp
+private val TripLinePadding = 16.dp
+
 @Composable
 private fun TravelEstimateCard(estimate: TravelEstimate, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
