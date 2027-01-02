@@ -92,7 +92,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
         var resumeAfterTalk: Job? = null
         var talkSince = 0L
         var latest = emptyList<Pair<PlaybackSource, SourceState>>()
-        combine(ours, others) { a, b -> withSessionActions(a, b) + b }.collect { all ->
+        combine(ours, others) { a, b -> a + b }.collect { all ->
             latest = all
             val playingNow = all.filter { (_, st) -> st.info?.playing == true }.map { it.first }
             val playing = playingNow.map { it.key to it.packageName }
