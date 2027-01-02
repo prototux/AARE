@@ -71,8 +71,7 @@ internal fun CertificatesCard(certs: CertificateStore, state: ProjectionService.
         else { pickCert = uri; keyPicker.launch(arrayOf("*/*")) }
     }
     Section(stringResource(R.string.cert_section_title)) {
-        Text(stringResource(R.string.cert_hint),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.cert_hint))
         Spacer(Modifier.height(8.dp))
         entries.forEach { e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

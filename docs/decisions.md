@@ -3016,3 +3016,15 @@ driving with one tap. It has three sections now, *Driving*, *Look* and *Dashboar
 - **Car data shows up to four large values while driving** (`CarDataGlance`): the first of speed, fuel, battery, outside, tyres, revs,
   coolant and odometer that the car or the adapter sends. The full list comes back when parked.
 - Choices wrap onto a second line at the full touch size. They used to scroll sideways, which hid the last ones.
+
+## A setting shows its first sentence, the rest is behind *More*
+
+Many settings had three to six lines under their title, so a page was mostly grey text and the
+switch to look for was hard to find. `SettingText` shows the first sentence and unfolds the rest.
+The app finds the end of the sentence by itself (`BreakIterator`, in the app's language), instead of
+two strings per setting: the texts that are translated already keep working, and a translator still
+sees one text. So the first sentence has to say what the setting does, or when to try it.
+
+Short texts show whole. So do the ones that warn (`warns`), since a warning must not be behind a tap,
+and a translation may have it later in the text. What many texts ended with ("Takes effect at the
+next connection", "Needs root or Shizuku") is a small label now.

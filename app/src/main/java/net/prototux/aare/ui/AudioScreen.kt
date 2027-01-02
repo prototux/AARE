@@ -439,7 +439,7 @@ private fun CarVoiceSection(
 ) {
     val ctx = LocalContext.current
     Section(stringResource(R.string.voice_section_title)) {
-        Toggle(stringResource(R.string.voice_toggle_title), stringResource(R.string.voice_toggle_subtitle), enabled, onEnabled)
+        Toggle(stringResource(R.string.voice_toggle_title), stringResource(R.string.voice_toggle_subtitle), enabled, onChange = onEnabled)
         if (!enabled) return@Section
         Spacer(Modifier.height(4.dp))
         Check(
@@ -475,7 +475,7 @@ private fun Folded(title: String, content: @Composable () -> Unit) {
 private fun CarMicSection(settings: Settings) {
     var carMic by remember { mutableStateOf(settings.sound.carMicForPhoneApps) }
     Section(stringResource(R.string.audio_section_car_mic)) {
-        Toggle(stringResource(R.string.audio_toggle_car_mic_title), stringResource(R.string.audio_toggle_car_mic_subtitle), carMic) {
+        Toggle(stringResource(R.string.audio_toggle_car_mic_title), stringResource(R.string.audio_toggle_car_mic_subtitle), carMic, chip = R.string.chip_root_or_shizuku) {
             carMic = it; settings.sound.carMicForPhoneApps = it
         }
         if (carMic) {
@@ -506,19 +506,19 @@ private fun SoundSection(
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             var fullVolume by remember { mutableStateOf(settings.sound.carAudioFullVolume) }
-            Toggle(stringResource(R.string.audio_toggle_full_volume_title), stringResource(R.string.audio_toggle_full_volume_subtitle), fullVolume) {
+            Toggle(stringResource(R.string.audio_toggle_full_volume_title), stringResource(R.string.audio_toggle_full_volume_subtitle), fullVolume, warns = true, chip = R.string.chip_next_connection) {
                 fullVolume = it; settings.sound.carAudioFullVolume = it
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            Toggle(stringResource(R.string.audio_toggle_mute_phone_title), stringResource(R.string.audio_toggle_mute_phone_subtitle), mutePhone, onMutePhone)
+            Toggle(stringResource(R.string.audio_toggle_mute_phone_title), stringResource(R.string.audio_toggle_mute_phone_subtitle), mutePhone, onChange = onMutePhone)
         }
         if (Build.VERSION.SDK_INT >= 34) {
             Toggle(
                 stringResource(R.string.audio_toggle_keep_notifications_title),
                 stringResource(if (keepNotifications) R.string.audio_toggle_keep_notifications_on else R.string.audio_toggle_keep_notifications_off),
                 keepNotifications,
-                onKeepNotifications,
+                onChange = onKeepNotifications,
             )
             if (audioCapture) {
                 Text(stringResource(R.string.audio_keep_notifications_next_time),

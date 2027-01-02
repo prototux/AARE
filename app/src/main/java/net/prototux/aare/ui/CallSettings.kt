@@ -17,16 +17,16 @@ internal fun CallsSection(settings: Settings) {
     var resumeAfterCall by remember { mutableStateOf(settings.calls.resumeAfterCall) }
     var callsToCar by remember { mutableStateOf(settings.calls.callsToCar) }
     Section(stringResource(R.string.settings_section_calls)) {
-        Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker) {
+        Toggle(stringResource(R.string.setup_toggle_calls_speaker_title), stringResource(R.string.setup_toggle_calls_speaker_subtitle), callsOnSpeaker, chip = R.string.chip_next_connection) {
             callsOnSpeaker = it; settings.calls.callsOnPhoneSpeaker = it
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall) {
+            Toggle(stringResource(R.string.setup_toggle_resume_after_call_title), stringResource(R.string.setup_toggle_resume_after_call_subtitle), resumeAfterCall, chip = R.string.chip_next_connection) {
                 resumeAfterCall = it; settings.calls.resumeAfterCall = it
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !callsOnSpeaker) {
-            Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar) {
+            Toggle(stringResource(R.string.setup_toggle_calls_to_car_title), stringResource(R.string.setup_toggle_calls_to_car_subtitle), callsToCar, chip = R.string.chip_next_connection) {
                 callsToCar = it; settings.calls.callsToCar = it
             }
         }

@@ -244,8 +244,7 @@ private fun DashboardSection(settings: Settings, openFaces: () -> Unit) {
             "40" to stringResource(R.string.setup_map_inset_medium), "56" to stringResource(R.string.setup_map_inset_large)), mapInset.toString()) {
             mapInset = it.toInt(); settings.look.mapCardBottomInset = mapInset
         }
-        Text(stringResource(R.string.setup_hint_map_inset),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.setup_hint_map_inset))
         Spacer(Modifier.height(12.dp))
         Choices(stringResource(R.string.setup_choice_agenda_count), (1..5).map { it.toString() to it.toString() }, agendaCount.toString()) {
             agendaCount = it.toInt(); settings.dashboard.calendarAgendaCount = it.toInt()
@@ -262,7 +261,7 @@ private fun DashboardSection(settings: Settings, openFaces: () -> Unit) {
 private fun DrivingSection(settings: Settings) {
     var passenger by remember { mutableStateOf(settings.driving.ignoreDriving) }
     Section(stringResource(R.string.setup_section_driving)) {
-        Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger) {
+        Toggle(stringResource(R.string.setup_toggle_passenger_title), stringResource(R.string.setup_toggle_passenger_subtitle), passenger, warns = true) {
             passenger = it; settings.driving.ignoreDriving = it
         }
     }

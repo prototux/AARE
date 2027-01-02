@@ -100,11 +100,11 @@ internal fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
 // ---------------------------------------------------------------- settings
 
 @Composable
-internal fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, subtitle: String, checked: Boolean, chip: Int? = null, warns: Boolean = false, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().spotlight(title).clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingText(subtitle, chip = chip, warns = warns)
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange)

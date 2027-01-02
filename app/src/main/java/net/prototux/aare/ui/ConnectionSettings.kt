@@ -94,7 +94,7 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
                 HandshakeChoice.BUILT_IN to stringResource(R.string.setup_choice_wireless_compat_builtin),
                 HandshakeChoice.ADAPTER to stringResource(R.string.setup_choice_wireless_compat_adapter),
             ), wirelessCompat) { wirelessCompat = it; settings.link.wirelessCompatibility = it }
-            Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingText(stringResource(R.string.setup_hint_wireless_compat))
             Spacer(Modifier.height(8.dp))
             // Needs Android 11, and the standard order of the setup messages.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wirelessCompat != HandshakeChoice.ADAPTER) {
@@ -106,7 +106,7 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
             }
         }
         Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.sound.resumeMedia = it }
-        Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
+        Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording, chip = R.string.chip_next_connection) {
             pauseWhileRecording = it; settings.sound.pauseWhileRecording = it
         }
         Toggle(stringResource(R.string.setup_toggle_pause_for_car_mic_title), stringResource(R.string.setup_toggle_pause_for_car_mic_subtitle), pauseForCarMic) {
@@ -128,7 +128,7 @@ private fun ConnectingSection(settings: Settings, wireless: Boolean, onWireless:
                 bluetoothOff = it; settings.calls.bluetoothOffAfterCar = it
             }
         }
-        Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair) {
+        Toggle(stringResource(R.string.setup_toggle_auto_pair_title), stringResource(R.string.setup_toggle_auto_pair_subtitle), autoPair, chip = R.string.chip_shizuku) {
             autoPair = it; settings.link.autoPairCarBluetooth = it
         }
         Spacer(Modifier.height(8.dp))
@@ -230,11 +230,11 @@ private fun VideoSection(settings: Settings) {
         Text(stringResource(R.string.setup_hint_lower_resolution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.video.forceH264 = it }
         if (forceH264) {
-            Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264) {
+            Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264, chip = R.string.chip_next_connection) {
                 softwareH264 = it; settings.video.softwareH264Encoder = it
             }
         }
-        Toggle(stringResource(R.string.setup_toggle_constant_bitrate_title), stringResource(R.string.setup_toggle_constant_bitrate_subtitle), constantBitrate) {
+        Toggle(stringResource(R.string.setup_toggle_constant_bitrate_title), stringResource(R.string.setup_toggle_constant_bitrate_subtitle), constantBitrate, chip = R.string.chip_next_connection) {
             constantBitrate = it; settings.video.constantBitrateVideo = it
         }
     }
@@ -279,8 +279,7 @@ private fun KnownCarsSection(settings: Settings) {
 private fun TrustedHeadUnitsSection(pins: Map<String, Set<String>>, onForget: (String) -> Unit) {
     val ctx = LocalContext.current
     Section(stringResource(R.string.setup_section_trusted_head_units)) {
-        Text(stringResource(R.string.setup_trusted_head_units_hint),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.setup_trusted_head_units_hint), warns = true)
         if (pins.isEmpty()) Text(stringResource(R.string.setup_trusted_head_units_empty), style = MaterialTheme.typography.bodyMedium)
         // The trusted head unit "Forget" was pressed for (its key), asked about first.
         var forgettingPin by remember { mutableStateOf<String?>(null) }
@@ -326,7 +325,7 @@ private fun CompanionCars(settings: Settings, trustedKeys: Set<String>) {
     val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { cars = CarCompanion.cars(ctx) }
     val candidates = trustedKeys.map { it.uppercase() }.filter { android.bluetooth.BluetoothAdapter.checkBluetoothAddress(it) && cars.none { c -> c.address == it } }.sorted()
     Section(stringResource(R.string.setup_section_companion)) {
-        Text(stringResource(R.string.setup_companion_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.setup_companion_hint))
         cars.forEach { car ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
@@ -348,7 +347,7 @@ private fun CompanionCars(settings: Settings, trustedKeys: Set<String>) {
         }
         if (cars.isEmpty() && candidates.isEmpty()) Text(stringResource(R.string.setup_companion_empty), style = MaterialTheme.typography.bodyMedium)
         failure?.let { Text(stringResource(R.string.setup_companion_failed, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        if (cars.isNotEmpty()) Toggle(stringResource(R.string.setup_toggle_companion_shizuku_title), stringResource(R.string.setup_toggle_companion_shizuku_subtitle), shizukuWifi) {
+        if (cars.isNotEmpty()) Toggle(stringResource(R.string.setup_toggle_companion_shizuku_title), stringResource(R.string.setup_toggle_companion_shizuku_subtitle), shizukuWifi, chip = R.string.chip_shizuku) {
             shizukuWifi = it; settings.link.companionWifiShizuku = it
         }
     }

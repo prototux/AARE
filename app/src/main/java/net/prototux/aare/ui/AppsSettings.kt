@@ -252,7 +252,7 @@ private fun RailAppsSection(settings: Settings, l: LauncherLists, hidden: Set<St
     val chosenIndex = chosen.withIndex().associate { (i, k) -> k to i }
     val sorted = candidates.sortedWith(compareBy({ chosenIndex[it.first] ?: Int.MAX_VALUE }, { it.second.lowercase() }))
     Section(stringResource(R.string.setup_section_car_rail)) {
-        Text(stringResource(R.string.setup_car_rail_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.setup_car_rail_hint))
         Spacer(Modifier.height(8.dp))
         Toggle(stringResource(R.string.setup_toggle_compact_rail_title), stringResource(R.string.setup_toggle_compact_rail_subtitle), compact) {
             compact = it; settings.bar.compactRail = it

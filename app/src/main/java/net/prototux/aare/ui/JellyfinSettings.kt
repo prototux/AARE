@@ -55,7 +55,7 @@ internal fun JellyfinSettings(settings: Settings) {
                 Toggle(
                     stringResource(R.string.jellyfin_http_lan_title),
                     stringResource(R.string.jellyfin_http_lan_subtitle),
-                    allowLanHttp,
+                    allowLanHttp, warns = true,
                 ) {
                     allowLanHttp = it
                     settings.videos.jellyfinAllowLanHttp = it
@@ -66,10 +66,10 @@ internal fun JellyfinSettings(settings: Settings) {
             Choices(stringResource(R.string.jellyfin_quality_title), listOf(0, 8_000, 4_000, 2_000).map {
                 "$it" to if (it == 0) stringResource(R.string.jellyfin_quality_original) else "${it / 1000} Mbps"
             }, "$maxKbps") { maxKbps = it.toInt(); settings.videos.jellyfinMaxKbps = maxKbps }
-            Text(stringResource(R.string.jellyfin_quality_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingText(stringResource(R.string.jellyfin_quality_hint))
             return@Column
         }
-        Text(stringResource(R.string.jellyfin_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.jellyfin_hint))
         OutlinedTextField(value = server, onValueChange = { server = it }, label = { Text(stringResource(R.string.jellyfin_server_label)) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri))
@@ -80,7 +80,7 @@ internal fun JellyfinSettings(settings: Settings) {
         Toggle(
             stringResource(R.string.jellyfin_http_lan_title),
             stringResource(R.string.jellyfin_http_lan_subtitle),
-            allowLanHttp,
+            allowLanHttp, warns = true,
         ) { allowLanHttp = it; settings.videos.jellyfinAllowLanHttp = it }
         OutlinedTextField(value = user, onValueChange = { user = it }, label = { Text(stringResource(R.string.jellyfin_user_label)) },
             singleLine = true, modifier = Modifier.fillMaxWidth())

@@ -215,7 +215,7 @@ private fun HttpDialog(server: HttpServer, onDismiss: () -> Unit, onSave: (HttpS
         Field(token, { token = it }, stringResource(R.string.home_field_token), hint = stringResource(R.string.home_token_hint), secret = true)
         Field(headers, { headers = it }, stringResource(R.string.home_field_headers), hint = stringResource(R.string.home_headers_hint), lines = 3)
         // Off by default; the subtitle is the warning (nothing on that network is encrypted).
-        Toggle(stringResource(R.string.home_http_lan_title), stringResource(R.string.home_http_lan_subtitle), lanHttp) { lanHttp = it }
+        Toggle(stringResource(R.string.home_http_lan_title), stringResource(R.string.home_http_lan_subtitle), lanHttp, warns = true) { lanHttp = it }
     }
 }
 
@@ -502,5 +502,5 @@ private fun ListRow(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingText(text)
 }
