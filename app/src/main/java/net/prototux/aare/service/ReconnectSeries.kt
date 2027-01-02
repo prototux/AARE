@@ -45,7 +45,7 @@ internal class ReconnectSeries(
             onCarScreen = end.during == LinkStage.RUNNING, used = used)
         val dropped = WirelessReconnect.linkDropped(end.error, goodbye = end.carSaidGoodbye, refused = end.carRefused || phoneRefused)
         if (dropped && used == 0) droppedAt = SystemClock.elapsedRealtime()
-        if (wanted(address, dropped)) start(address) else if (!running) end(null)
+        if (wanted(address, dropped)) start(address) else if (!running) finish(null)
     }
 
     /**
@@ -76,7 +76,7 @@ internal class ReconnectSeries(
                 lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
                 // Checked before each announce and wait too: wireless turned off during an attempt
                 // ends the series now, so the idle stop can run, instead of after one more wait.
-                if (!current.running && !wanted(address, linkDropped = true)) { end("the car went away or wireless was turned off"); return@launch }
+                if (!current.running && !wanted(address, linkDropped = true)) { finish("the car went away or wireless was turned off"); return@launch }
                 val attempt = used + 1
                 val wait = WirelessReconnect.delayBefore(attempt) ?: break
                 used = attempt
@@ -85,10 +85,10 @@ internal class ReconnectSeries(
                 state.update { it.copy(status = status) }
                 notifications.showOngoing(status)
                 delay(wait)
-                if (!current.running && !wanted(address, linkDropped = true)) { end("the car went away or wireless was turned off"); return@launch }
+                if (!current.running && !wanted(address, linkDropped = true)) { finish("the car went away or wireless was turned off"); return@launch }
                 // The disconnect may have come before the watch started: look at the link itself.
                 if (!current.running && reconnectEndsWithoutBluetooth(changingWifi(context, address)) { wireless.bluetoothConnected(address) }) {
-                    end("the car's Bluetooth is not connected"); return@launch
+                    finish("the car's Bluetooth is not connected"); return@launch
                 }
                 if (!current.running) {
                     wireless.connect(address, retryWhenNotReady = false)
@@ -96,12 +96,12 @@ internal class ReconnectSeries(
                 }
                 if (current.running) return@launch
             }
-            end("no link after ${WirelessReconnect.ATTEMPTS} attempts")
+            finish("no link after ${WirelessReconnect.ATTEMPTS} attempts")
         }.releasing(lock)
     }
 
     /** Ends a reconnect series (or the watch of a session not reconnected); [why] is logged if there was one. */
-    private fun end(why: String?) {
+    private fun finish(why: String?) {
         val wasReconnecting = used > 0
         job?.cancel()
         job = null
@@ -119,25 +119,25 @@ internal class ReconnectSeries(
     private fun onBluetoothDown(address: String) {
         if (!running || current.running) return
         // Waiting for the next attempt: stop now. An attempt under way fails by itself, and the next is not made.
-        if (!wireless.connecting) { end("the car's Bluetooth disconnected"); return }
+        if (!wireless.connecting) { finish("the car's Bluetooth disconnected"); return }
         // A changingWifi screen switched off (ignition off): its attempt would only go through
         // a minute of Bluetooth timeouts, with "reconnecting" up all along. Stop it too.
         if (changingWifi(context, address)) {
             log("wireless: the car's Bluetooth disconnected, cancelling the reconnect attempt")
             wireless.cancel()
-            end("the car's Bluetooth disconnected")
+            finish("the car's Bluetooth disconnected")
         }
     }
 
     /** The user ended the connection: nothing reconnects until the next session. */
     fun endedByUser() {
         userEnded = true
-        end(null)
+        finish(null)
     }
 
     /** The user turned wireless off: a series waiting between attempts stops now, not after its wait. */
     fun wirelessTurnedOff() {
-        if (running && !current.running) end("wireless was turned off")
+        if (running && !current.running) finish("wireless was turned off")
     }
 
     fun close() {
