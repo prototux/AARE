@@ -1,7 +1,6 @@
 package net.prototux.aare.media
 
 import android.os.SystemClock
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,14 +30,10 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,14 +51,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
+import androidx.compose.material3.SliderColors
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -71,10 +66,27 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.CoverWash
+import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarSkin
+import net.prototux.aare.ui.theme.PlayShape
+import net.prototux.aare.ui.theme.ProgressLook
+import net.prototux.aare.ui.theme.running
 import net.prototux.aare.ui.car.CarFocusVisibility
+import net.prototux.aare.ui.car.CoverColors
+import net.prototux.aare.ui.car.CoverPicture
+import net.prototux.aare.ui.car.PlayKey
+import net.prototux.aare.ui.car.SkinButton
+import net.prototux.aare.ui.car.TrackProgress
+import net.prototux.aare.ui.car.TrackTime
 import net.prototux.aare.ui.car.carAdjustable
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.icon
+import net.prototux.aare.ui.car.plain
+import net.prototux.aare.ui.car.rememberOneColor
+import net.prototux.aare.ui.car.rememberTonedScheme
+import net.prototux.aare.ui.car.skinTitle
 
 /**
  * Now playing: big art, title/artist/album, progress (seekable when the app allows it), transport
@@ -120,16 +132,28 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
         }
         return
     }
+    val player: @Composable () -> Unit = { Player(hub, source, state, info, driving, floatingBar, playFocus, setView) }
+    if (LocalCarSkin.current.cover.wash == CoverWash.TONE) CoverColors(rememberTonedScheme(info.art), player) else player()
+}
+
+/** [NowPlayingView] with a track loaded. */
+@Composable
+private fun Player(
+    hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, info: PlaybackInfo, driving: Boolean, floatingBar: Boolean, playFocus: FocusRequester,
+    setView: (MediaView) -> Unit,
+) {
+    val look = LocalCarSkin.current.cover
+    val filter = if (look.oneColor) rememberOneColor() else null
     Box(Modifier.fillMaxSize()) {
         // a soft backdrop of the art, fading into the background
         // While driving there's no visual at all: the plain player, its controls always there.
         val visualOn = NowPlayingVisuals.onNowPlaying(hub.settings.visualizer.nowPlayingVisual, driving) != null
         if (info.art != null && (!visualOn || hub.settings.visualizer.visualizerArtBackground)) {
-            Image(info.art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))))
+            PlayerBackground(info.art, look, filter)
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
-            val portrait = maxHeight > maxWidth
+            val plan = rememberPlayerPlan(look, maxWidth, maxHeight)
+            val stacked = plan.cover != PlayerCover.SIDE
             val settings = hub.settings
             @Suppress("UNUSED_EXPRESSION") hub.visualSettings // recompose when they change
             val visual = NowPlayingVisuals.onNowPlaying(settings.visualizer.nowPlayingVisual, driving)
@@ -147,23 +171,30 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
             }
             // Without bars here to tell, the button shows while it plays.
             val showFullScreen = settings.visualizer.visualizerFullScreen && !driving && (if (visual != null) frames?.hasSound == true else info.playing)
+            val fullScreen: @Composable (Modifier) -> Unit = { mod ->
+                if (showFullScreen) {
+                    CircleButton(Icons.Rounded.Fullscreen, stringResource(R.string.visualizer_full_screen), onClick = { hub.visualFullScreen = true },
+                        modifier = mod.background(Color.Black.copy(alpha = 0.35f), CircleShape))
+                }
+            }
             val art: @Composable (Modifier) -> Unit = { mod ->
                 Box(mod) {
-                    ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.fillMaxSize(), MaterialTheme.shapes.large)
-                    if (showFullScreen) {
-                        CircleButton(Icons.Rounded.Fullscreen, stringResource(R.string.visualizer_full_screen), onClick = { hub.visualFullScreen = true },
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color.Black.copy(alpha = 0.35f), CircleShape))
-                    }
+                    CoverPicture(info.art, Modifier.fillMaxSize(), MaterialTheme.shapes.large, filter)
+                    fullScreen(Modifier.align(Alignment.BottomEnd).padding(8.dp))
                 }
             }
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (portrait) {
-                    art(Modifier.weight(1f, fill = false).sizeIn(maxWidth = 420.dp).aspectRatio(1f))
+                if (stacked) {
+                    when (plan.cover) {
+                        PlayerCover.ROW -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { PlayerCoverRow(hub, state, info, plan.size, filter) }
+                        PlayerCover.NONE -> Spacer(Modifier.weight(1f))
+                        else -> art(Modifier.weight(1f, fill = false).sizeIn(maxWidth = 420.dp).aspectRatio(1f))
+                    }
                     Spacer(Modifier.height(20.dp))
                     // matchParentSize: the bars take the details' height, without measuring them twice.
                     Box(Modifier.fillMaxWidth()) {
                         strip(Modifier.matchParentSize())
-                        Column(Modifier.fillMaxWidth()) { Details(state, info, source) }
+                        Column(Modifier.fillMaxWidth()) { Details(state, info, source, centred = plan.centred, short = plan.cover == PlayerCover.ROW) }
                     }
                 } else if (visual != null) {
                     // The art a quarter smaller and the text level with its top; the bars fill the
@@ -190,10 +221,14 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
                         Column(Modifier.weight(1f)) { Details(state, info, source) }
                     }
                 }
-                if (portrait || visual == null) {
+                if (stacked || visual == null) {
                     Spacer(Modifier.height(12.dp))
                     Controls(hub, source, state, setView, playFocus)
                 }
+            }
+            // Without a picture of its own to sit on, in the corner, under the library button where that floats there.
+            if (plan.cover == PlayerCover.ROW || plan.cover == PlayerCover.NONE) {
+                fullScreen(Modifier.align(Alignment.TopEnd).padding(top = if (floatingBar) LocalCarDimens.current.touchTarget + 8.dp else 0.dp))
             }
         }
     }
@@ -245,29 +280,25 @@ private fun IslandControls(
     }
     BoxWithConstraints(modifier) {
         val hasQueue = state.queue.isNotEmpty()
-        val slots = ((maxWidth - ISLAND_PLAY_SIZE - touch * 2) / touch).toInt() - (if (hasQueue) 1 else 0)
+        val look = LocalCarSkin.current.play
+        val play = playerKeys(look, maxWidth, touch, ISLAND_PLAY_SIZE).play
+        // A button that isn't round is as high as the pill it sits in.
+        val playHeight = if (look.shape == PlayShape.ROUND) ISLAND_PLAY_SIZE else touch + 8.dp
+        val slots = ((maxWidth - play - touch * 2) / touch).toInt() - (if (hasQueue) 1 else 0)
         val row = transportRow(state.actions, slots, state.canPrevious, state.canNext, state.reservePrevious, state.reserveNext)
         Island(
             unfold = { unfold.value }, rise = { rise.value }, fromTop = false,
-            modifier = Modifier.padding(bottom = 4.dp), pillHeight = touch + 8.dp, centerSize = ISLAND_PLAY_SIZE,
+            modifier = Modifier.padding(bottom = 4.dp), pillHeight = touch + 8.dp, centerSize = playHeight,
             pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
             start = {
-                row.left.forEach { ActionButton(hub, it) }
-                row.previous?.let { ActionButton(hub, it) }
-                    ?: CircleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), onClick = source::previous, enabled = state.canPrevious)
+                row.left.forEach { ActionButton(hub, it, touch) }
+                PreviousButton(hub, source, state, row.previous, touch)
             },
-            center = {
-                CircleButton(
-                    if (state.showPause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (state.showPause) R.string.media_action_pause else R.string.media_action_play),
-                    onClick = { hub.pressed(source) }, filled = true, size = ISLAND_PLAY_SIZE,
-                    modifier = Modifier.focusRequester(playFocus),
-                )
-            },
+            center = { PlayPauseButton(hub, source, state, play, playHeight, playFocus) },
             end = {
-                row.next?.let { ActionButton(hub, it) }
-                    ?: CircleButton(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), onClick = source::next, enabled = state.canNext)
-                row.right.forEach { ActionButton(hub, it) }
-                if (hasQueue) CircleButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.media_queue_title), onClick = { setView(MediaView.QUEUE) })
+                NextButton(hub, source, state, row.next, touch)
+                row.right.forEach { ActionButton(hub, it, touch) }
+                if (hasQueue) QueueButton(touch, setView)
             },
         )
     }
@@ -275,26 +306,30 @@ private fun IslandControls(
 
 private const val ISLAND_FADE_MS = 4_000L
 
-/** Title, artist, album and progress. [textEnd]: room kept at the end of the text only (the progress runs the full width). */
+/**
+ * Title, artist, album and progress. [textEnd]: room kept at the end of the text only (the progress runs the full width).
+ * [centred]: under a cover in the middle. [short]: one line for the title, no album, and the times beside the progress.
+ */
 @Composable
-private fun Details(state: SourceState, info: PlaybackInfo, source: PlaybackSource, textEnd: Dp = 0.dp) {
-    Column(Modifier.padding(end = textEnd)) {
+private fun Details(state: SourceState, info: PlaybackInfo, source: PlaybackSource, textEnd: Dp = 0.dp, centred: Boolean = false, short: Boolean = false) {
+    val align = if (centred) TextAlign.Center else null
+    Column(if (centred) Modifier.fillMaxWidth() else Modifier.padding(end = textEnd), horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
         state.error?.let {
             ErrorCard(it, Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
         }
-        Text(info.title, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(skinTitle(info.title), style = MaterialTheme.typography.headlineMedium, maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = align)
         if (info.artist.isNotEmpty()) {
-            Text(info.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(skinTitle(info.artist), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
         }
-        if (info.album.isNotEmpty()) {
-            Text(info.album, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (info.album.isNotEmpty() && !short) {
+            Text(skinTitle(info.album), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
         }
     }
     Spacer(Modifier.height(16.dp))
-    Progress(info, state.canSeek, source::seekTo)
+    Progress(info, state.canSeek, timesBeside = short, source::seekTo)
 }
 
 /**
@@ -307,23 +342,51 @@ private fun Controls(hub: DefaultMediaHub, source: PlaybackSource, state: Source
     val touch = LocalCarDimens.current.touchTarget
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val hasQueue = state.queue.isNotEmpty()
-        val slots = ((maxWidth - PLAY_SIZE - touch * 2) / touch).toInt() - (if (hasQueue) 1 else 0)
+        val look = LocalCarSkin.current.play
+        val keys = playerKeys(look, maxWidth, touch, PLAY_SIZE)
+        val playHeight = if (look.shape == PlayShape.ROUND) PLAY_SIZE else touch
+        val slots = ((maxWidth - keys.play - keys.other * 2) / keys.other).toInt() - (if (hasQueue) 1 else 0)
         val row = transportRow(state.actions, slots, state.canPrevious, state.canNext, state.reservePrevious, state.reserveNext)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-            row.left.forEach { ActionButton(hub, it) }
-            row.previous?.let { ActionButton(hub, it) }
-                ?: CircleButton(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), onClick = source::previous, enabled = state.canPrevious)
-            CircleButton(
-                if (state.showPause) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (state.showPause) R.string.media_action_pause else R.string.media_action_play),
-                onClick = { hub.pressed(source) }, filled = true, size = PLAY_SIZE,
-                modifier = Modifier.focusRequester(playFocus),
-            )
-            row.next?.let { ActionButton(hub, it) }
-                ?: CircleButton(Icons.Rounded.SkipNext, stringResource(R.string.media_action_next), onClick = source::next, enabled = state.canNext)
-            row.right.forEach { ActionButton(hub, it) }
-            if (hasQueue) CircleButton(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.media_queue_title), onClick = { setView(MediaView.QUEUE) })
+            val play: @Composable () -> Unit = { PlayPauseButton(hub, source, state, keys.play, playHeight, playFocus) }
+            val left: @Composable () -> Unit = { row.left.forEach { ActionButton(hub, it, keys.other) } }
+            if (look.first) play() else left()
+            PreviousButton(hub, source, state, row.previous, keys.other)
+            if (!look.first) play()
+            NextButton(hub, source, state, row.next, keys.other)
+            if (look.first) left()
+            row.right.forEach { ActionButton(hub, it, keys.other) }
+            if (hasQueue) QueueButton(keys.other, setView)
         }
     }
+}
+
+/** Previous, or the app's button that takes its place ([transportRow]). */
+@Composable
+private fun PreviousButton(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, instead: CustomAction?, width: Dp) {
+    if (instead != null) ActionButton(hub, instead, width)
+    else PlayerKey(PlayKey.PREVIOUS, LocalCarSkin.current.play.icon(PlayKey.PREVIOUS, state.showPause), stringResource(R.string.media_action_previous),
+        width, LocalCarDimens.current.touchTarget, enabled = state.canPrevious, onClick = source::previous)
+}
+
+/** Next, or the app's button that takes its place ([transportRow]). */
+@Composable
+private fun NextButton(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, instead: CustomAction?, width: Dp) {
+    if (instead != null) ActionButton(hub, instead, width)
+    else PlayerKey(PlayKey.NEXT, LocalCarSkin.current.play.icon(PlayKey.NEXT, state.showPause), stringResource(R.string.media_action_next),
+        width, LocalCarDimens.current.touchTarget, enabled = state.canNext, onClick = source::next)
+}
+
+@Composable
+private fun PlayPauseButton(hub: DefaultMediaHub, source: PlaybackSource, state: SourceState, width: Dp, height: Dp, playFocus: FocusRequester) {
+    PlayerKey(PlayKey.PLAY, LocalCarSkin.current.play.icon(PlayKey.PLAY, state.showPause),
+        stringResource(if (state.showPause) R.string.media_action_pause else R.string.media_action_play),
+        width, height, Modifier.focusRequester(playFocus), ring = rememberPlayRing(state.info), onClick = { hub.pressed(source) })
+}
+
+@Composable
+private fun QueueButton(width: Dp, setView: (MediaView) -> Unit) {
+    PlayerKey(null, Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.media_queue_title), width, LocalCarDimens.current.touchTarget) { setView(MediaView.QUEUE) }
 }
 
 private val PLAY_SIZE = 96.dp
@@ -333,7 +396,7 @@ private const val PLAY_FOCUS_RETRY_MS = 100L
 
 /** Position extrapolated from the last sample while playing; a slider when seeking is allowed. */
 @Composable
-private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Unit) {
+private fun Progress(info: PlaybackInfo, canSeek: Boolean, timesBeside: Boolean, seekTo: (Long) -> Unit) {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(info.playing, info.sampledAtMs) {
         now = SystemClock.elapsedRealtime()
@@ -357,7 +420,9 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Uni
         stepTarget = -1L
     }
     val shownPos = if (stepTarget >= 0) stepTarget else pos
-    if (info.durationMs > 0) {
+    val look = LocalCarSkin.current.progress
+    val color = LocalCarColors.current.running
+    val bar: @Composable () -> Unit = {
         val fraction = shownPos.toFloat() / info.durationMs
         if (canSeek) {
             val barShape = RoundedCornerShape(24.dp)
@@ -374,30 +439,55 @@ private fun Progress(info: PlaybackInfo, canSeek: Boolean, seekTo: (Long) -> Uni
             } else {
                 Modifier
             }
-            Slider(
-                value = if (dragging) dragValue else fraction,
-                // A touch drag takes over from a knob step still being shown.
-                onValueChange = { dragging = true; dragValue = it; stepTarget = -1L },
-                onValueChangeFinished = {
-                    seekTo((dragValue * info.durationMs).toLong())
-                    dragging = false
-                },
-                modifier = Modifier.fillMaxWidth().height(48.dp).then(keys),
-            )
-        } else {
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
-            Spacer(Modifier.height(8.dp))
+            val value = if (dragging) dragValue else fraction
+            // A touch drag takes over from a knob step still being shown.
+            val onDrag: (Float) -> Unit = { dragging = true; dragValue = it; stepTarget = -1L }
+            val onDragged = {
+                seekTo((dragValue * info.durationMs).toLong())
+                dragging = false
+            }
+            val place = Modifier.fillMaxWidth().height(48.dp).then(keys)
+            // The ring around the play button can't be dragged: with it there's the plain slider too.
+            if (look == ProgressLook.LINE || look == ProgressLook.RING) {
+                Slider(value = value, onValueChange = onDrag, onValueChangeFinished = onDragged, modifier = place,
+                    colors = SliderDefaults.colors(thumbColor = color, activeTrackColor = color))
+            } else {
+                // The theme's progress, with an unseen slider over it for the touches: a slider can't
+                // be given another track in the same way in every version of the library.
+                Box(contentAlignment = Alignment.Center) {
+                    TrackProgress(look, { value }, moving = info.playing && !dragging && stepTarget < 0)
+                    Slider(value = value, onValueChange = onDrag, onValueChangeFinished = onDragged, modifier = place, colors = UnseenSlider)
+                }
+            }
+        } else if (!ringed()) {
+            TrackProgress(look, { fraction }, moving = info.playing, line = 8.dp)
+            if (!timesBeside) Spacer(Modifier.height(8.dp))
         }
     }
-    Row(Modifier.fillMaxWidth()) {
-        val shown = if (dragging) (dragValue * info.durationMs).toLong() else shownPos
-        Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.weight(1f))
-        if (info.durationMs > 0) {
-            Text(formatTime(info.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val shown = if (dragging) (dragValue * info.durationMs).toLong() else shownPos
+    val timeStyle = MaterialTheme.typography.labelMedium
+    val timeColor = MaterialTheme.colorScheme.onSurfaceVariant
+    if (timesBeside) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            TrackTime(shown, timeStyle, timeColor)
+            Box(Modifier.weight(1f).padding(horizontal = 16.dp)) { if (info.durationMs > 0) bar() }
+            if (info.durationMs > 0) TrackTime(info.durationMs, timeStyle, timeColor)
         }
+        return
+    }
+    if (info.durationMs > 0) bar()
+    Row(Modifier.fillMaxWidth()) {
+        TrackTime(shown, timeStyle, timeColor)
+        Spacer(Modifier.weight(1f))
+        if (info.durationMs > 0) TrackTime(info.durationMs, timeStyle, timeColor)
     }
 }
+
+private val UnseenSlider: SliderColors
+    @Composable get() = SliderDefaults.colors(
+        thumbColor = Color.Transparent, activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent,
+        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+    )
 
 /** How far one knob step moves the music on (or back). */
 internal const val KNOB_SEEK_MS = 10_000L
@@ -408,21 +498,27 @@ private const val KNOB_SEEK_HOLD_MS = 1_500L
 internal fun knobSeekTarget(fromMs: Long, step: Int, durationMs: Long): Long =
     (fromMs + step * KNOB_SEEK_MS).coerceIn(0L, durationMs.coerceAtLeast(0L))
 
-/** An app-defined button: its icon (tinted like ours) or, failing that, a short label. */
+/** An app-defined button: its icon (tinted like ours) or, failing that, a short label. [width]: in a theme that shapes the buttons. */
 @Composable
-private fun ActionButton(hub: DefaultMediaHub, action: CustomAction) {
+private fun ActionButton(hub: DefaultMediaHub, action: CustomAction, width: Dp) {
     val d = LocalCarDimens.current
+    val look = LocalCarSkin.current.play
     val icon = rememberIcon(hub.art, action.icon, 96)
+    val symbol: @Composable (Color) -> Unit = { ink ->
+        if (icon != null) {
+            Icon(icon.asImageBitmap(), action.label, tint = ink, modifier = Modifier.size(d.iconSize))
+        } else {
+            Text(action.label.take(6), style = MaterialTheme.typography.labelMedium, color = if (look.plain) Color.Unspecified else ink, maxLines = 1)
+        }
+    }
+    if (!look.plain) {
+        SkinButton(look, key = null, width, d.touchTarget, onClick = { action.run() }, symbol = symbol)
+        return
+    }
     Box(
         Modifier.size(d.touchTarget).clip(CircleShape).carClickable(CircleShape) { action.run() },
         contentAlignment = Alignment.Center,
-    ) {
-        if (icon != null) {
-            Icon(icon.asImageBitmap(), action.label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(d.iconSize))
-        } else {
-            Text(action.label.take(6), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-        }
-    }
+    ) { symbol(MaterialTheme.colorScheme.onSurface) }
 }
 
 /** The play queue; tapping an entry jumps to it. */
@@ -447,9 +543,9 @@ internal fun QueueView(source: PlaybackSource, state: SourceState, done: () -> U
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(skinTitle(entry.title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (entry.subtitle.isNotEmpty()) {
-                        Text(entry.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(skinTitle(entry.subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
