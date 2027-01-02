@@ -38,8 +38,8 @@ Services, no account.
 
 **Looks the way you want**
 
-- **Eight styles:** AARE, Android Auto, Android Auto (2019), CarPlay, Material You, High contrast,
-  Night and Retro, with an accent colour of your choice ([see them below](https://github.com/prototux/AARE/wiki/Using-AARE#styles)).
+- **Ten themes:** AARE, AutoDroid Previous, AutoDroid Legacy, Playful, High contrast, Back to the Retro and four
+  older looks, with an accent colour of your choice ([see them below](https://github.com/prototux/AARE/wiki/Using-AARE#styles)).
 - **Your dashboard:** map, music, next calendar event, latest notification and weather, shown,
   hidden and ordered as you like, over a wallpaper or your own photo.
 - **Your own cards:** clocks and gauges drawn like smartwatch faces, from
@@ -337,7 +337,7 @@ Thank you for trying AARE in your car. The cars are listed on the wiki: [Tested 
 
 GPL-3.0-or-later (see [LICENSE](LICENSE)). The protobuf definitions come from aasdk
 (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
-The Retro theme's clock uses the DSEG7 Classic font by keshikan (SIL Open Font License 1.1, see
+The clock of the Back to the Retro theme uses the DSEG7 Classic font by keshikan (SIL Open Font License 1.1, see
 [app/src/main/assets/licenses/DSEG-LICENSE.txt](app/src/main/assets/licenses/DSEG-LICENSE.txt)).
 
 The music in the screenshots is *Tokyomatrix 3000*, from [Robot Wars](https://archive.org/details/Jamendo0006833ogg) by Binärpilot;
