@@ -268,7 +268,7 @@ internal fun LatestNotification(n: CarNotice, driving: Boolean) {
             }
             Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (fit.bodyLines > 0) {
-                Text(if (driving) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
+                Text(if (driving && n.message) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = fit.bodyLines, overflow = TextOverflow.Ellipsis)
             }
         }

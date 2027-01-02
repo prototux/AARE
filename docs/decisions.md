@@ -2874,6 +2874,20 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   work without it.
 - The phone's secret and its paired cars are in a preferences file of their own, which a settings backup doesn't know.
 
+## Notifications from picked apps
+
+Only conversations reached the car. Apps with something else to say (a smart home near the garage, a parking meter) can now be picked
+one by one; none is by default.
+
+- **Two buttons at most**, the app's own, or "Read aloud" where there is room. Left out: buttons that ask for text, that open
+  something on the phone, and those Android wants the phone unlocked for. A tap in the car must not be a way around the phone's lock.
+- **Their text shows while driving**, unlike a message's: it's short, it's the app the driver picked, and without it a button
+  ("Open") says nothing. Two lines on a banner.
+- What an app wrote for cars (`CarAppExtender`) replaces what it wrote for the phone.
+- Silent on the phone, silent in the car: it goes to the notification centre without a banner. Do Not Disturb counts as for messages.
+- Left out: players, downloads, running services and group headings. The same words posted again within a minute are no news.
+- They're never answered automatically, and a picked app's conversations stay messages.
+
 ## Settings: one class per topic
 
 `Settings` had grown to 163 properties in one class of 1,149 lines, from 199 in 1.0.0. It now only holds the topics

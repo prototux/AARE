@@ -16,6 +16,9 @@ class MessagesPrefs internal constructor(private val prefs: SharedPreferences, p
     /** Messaging apps (packages) whose messages don't show in the car. */
     var mutedMessageApps: Set<String> by prefs.texts("muted_message_apps")
 
+    /** Other apps (packages) whose notifications show in the car too: none until the user picks them. */
+    var noticeApps: Set<String> by prefs.texts("notice_apps")
+
     /** Read incoming messages aloud as they arrive. */
     var readMessagesAloud: Boolean by prefs.boolean("read_messages", false)
 
