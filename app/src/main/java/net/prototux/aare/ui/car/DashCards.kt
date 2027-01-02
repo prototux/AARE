@@ -1,25 +1,10 @@
 package net.prototux.aare.ui.car
 
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.em
-import androidx.compose.foundation.text.TextAutoSize
 import android.graphics.Bitmap
 import android.net.Uri
 import android.text.format.DateFormat
+import androidx.car.app.model.CarIcon
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,15 +15,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,31 +50,37 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.car.app.model.CarIcon
+import java.util.Locale
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
-import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Calls
+import net.prototux.aare.car.CarData
 import net.prototux.aare.host.templates.CarFormat
 import net.prototux.aare.host.templates.maneuverVector
-import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.LocalCarColors
-import java.util.Locale
+import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
  * What the dashboard's newer cards need from the car runtime, which the shell doesn't know:
@@ -168,8 +166,7 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             val m = Modifier.size(dp.dp).boldGlyph((dp * 0.035f).dp)
             when {
                 icon != null -> Image(icon, null, m)
-                step == null && phone?.arrow != null ->
-                    Image(phone.arrow.asImageBitmap(), null, m, colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn))
+                step == null && phone?.arrow != null -> PhoneArrow(phone, tint, Modifier.size(dp.dp), bare = m)
                 vector != null -> Icon(vector, null, m, tint = tint)
                 else -> Icon(Icons.Rounded.Navigation, null, m, tint = tint)
             }

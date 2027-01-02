@@ -1,6 +1,5 @@
 package net.prototux.aare.ui.car
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,19 +30,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import net.prototux.aare.host.templates.CarFormat
-import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.OverMap
+import net.prototux.aare.ui.theme.carBackdrop
 
 /**
  * The classic layout, like Android Auto's from 2019 to 2022: the clock and the phone's status along
@@ -142,9 +138,9 @@ private fun ActivityPill(state: CarUiState, actions: CarActions) {
 private fun TurnBadge(state: CarUiState) {
     val colors = LocalCarColors.current
     Box(Modifier.size(52.dp).clip(CircleShape).background(colors.accept), contentAlignment = Alignment.Center) {
-        val arrow = state.phoneGuidance?.arrow
-        if (state.trip == null && arrow != null) {
-            Image(arrow.asImageBitmap(), null, Modifier.size(32.dp), colorFilter = ColorFilter.tint(colors.onCall, BlendMode.SrcIn))
+        val phone = state.phoneGuidance
+        if (state.trip == null && phone?.arrow != null) {
+            PhoneArrow(phone, colors.onCall, Modifier.size(32.dp))
         } else {
             Icon(Icons.Rounded.Navigation, null, tint = colors.onCall, modifier = Modifier.size(32.dp))
         }

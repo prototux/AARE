@@ -63,6 +63,11 @@ class PhoneGuidance(
 ) {
     class Distance(val meters: Int, val display: String, val unit: DistanceUnit)
 
+    /** Whether [arrow] is only an arrow, to be drawn in the screen's own colour. One on a background of its own would be a blank square. */
+    val arrowIsBare: Boolean by lazy {
+        arrow?.let { a -> isBare(IntArray(a.width * a.height).also { a.getPixels(it, 0, a.width, 0, 0, a.width, a.height) }) } ?: true
+    }
+
     companion object {
         private val DISTANCE = Regex("""(?<![\w.,])(\d+(?:[.,]\d+)?)\s?(km|m|mi|ft|yd)\b""", RegexOption.IGNORE_CASE)
 
@@ -130,6 +135,9 @@ class PhoneGuidance(
                 instruction = instruction,
             )
         }
+
+        /** An arrow leaves most of its picture empty; a filled square or circle doesn't. */
+        internal fun isBare(pixels: IntArray): Boolean = pixels.count { it ushr 24 > 127 } < pixels.size * 0.6
 
         internal fun distanceIn(text: String): Distance? {
             val m = DISTANCE.find(text) ?: return null

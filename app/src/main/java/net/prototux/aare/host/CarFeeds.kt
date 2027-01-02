@@ -63,9 +63,9 @@ internal class CarFeeds(
         }
         startHome()
         scope.launch {
-            CarNotificationListener.guidance.collect { g ->
-                // A navigation app hosted on the car screen shows its own guidance.
-                val shown = g?.takeUnless { p -> ui.apps.any { it.kind == CarAppKind.NAVIGATION && it.packageName == p.packageName } }
+            // A navigation app hosted on the car screen shows its own guidance. The list of apps comes in after the connection.
+            val hosted = snapshotFlow { ui.apps.filter { it.kind == CarAppKind.NAVIGATION }.mapTo(HashSet()) { it.packageName } }
+            CarNotificationListener.guidance.combine(hosted) { g, packages -> g?.takeUnless { it.packageName in packages } }.collect { shown ->
                 ui.phoneGuidance = shown
                 onPhoneGuidance?.invoke(shown)
             }
