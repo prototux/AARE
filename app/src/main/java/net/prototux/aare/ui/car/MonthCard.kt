@@ -62,6 +62,7 @@ internal fun MonthCard(modifier: Modifier) = Card(modifier) {
     val date = remember(today) { Calendar.getInstance().apply { timeInMillis = today } }
     val page = remember(today, locale) { monthPage(date) }
     val month = remember(today, locale) { DateFormat.format("LLLL", date).toString().replaceFirstChar { it.titlecase(locale) } }
+    val heading = skinCase(month)
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
         // The name and the weekdays take about two rows more.
@@ -71,7 +72,7 @@ internal fun MonthCard(modifier: Modifier) = Card(modifier) {
             val size = minOf(maxHeight * 0.5f, maxWidth * 0.4f)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Label(number(date.get(Calendar.DAY_OF_MONTH), locale), size, scheme.primary, FontWeight.SemiBold)
-                Label(month, (size * 0.4f).coerceIn(11.dp, 24.dp), scheme.onSurface)
+                Label(heading, (size * 0.4f).coerceIn(11.dp, 24.dp), scheme.onSurface)
             }
             return@BoxWithConstraints
         }
@@ -83,7 +84,7 @@ internal fun MonthCard(modifier: Modifier) = Card(modifier) {
         }
         // In a wide, low place the days stay together.
         Column(Modifier.widthIn(max = row * 7 * 1.8f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
-            Box(Modifier.fillMaxWidth().height(row * 1.25f), contentAlignment = Alignment.Center) { Label(month, row * 0.72f, scheme.primary, FontWeight.SemiBold) }
+            Box(Modifier.fillMaxWidth().height(row * 1.25f), contentAlignment = Alignment.Center) { Label(heading, row * 0.72f, scheme.primary, FontWeight.SemiBold) }
             Row(Modifier.fillMaxWidth().height(row * 0.85f)) {
                 weekdays.forEach { Box(Modifier.weight(1f).height(row * 0.85f), contentAlignment = Alignment.Center) { Label(it, text * 0.88f, scheme.onSurfaceVariant) } }
             }

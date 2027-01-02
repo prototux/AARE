@@ -38,6 +38,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.GaugeDigits
+import net.prototux.aare.ui.car.boostScale
+import net.prototux.aare.ui.car.percentScale
+import net.prototux.aare.ui.car.revScale
+import net.prototux.aare.ui.theme.LocalCarColors
+import net.prototux.aare.ui.theme.LocalCarSkin
+import net.prototux.aare.ui.theme.Numbers
+import net.prototux.aare.ui.theme.digits
 import net.prototux.aare.obd.ObdReader
 import net.prototux.aare.obdapp.CardValue
 import net.prototux.aare.obdapp.ObdApp
@@ -142,13 +150,14 @@ private fun DashTab(snap: ObdApp.Snapshot, settings: ObdAppSettings, wide: Boole
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(sdp(10f))) {
         Row(Modifier.fillMaxWidth().weight(if (wide) 2.2f else 1.6f), horizontalArrangement = Arrangement.spacedBy(sdp(12f)), verticalAlignment = Alignment.CenterVertically) {
-            Gauge(r.rpm, 0f, rpmMax, redline, fmt(r.rpm, "%.0f"), stringResource(R.string.obd_rpm), Modifier.weight(1f).fillMaxHeight())
+            Gauge(r.rpm, 0f, rpmMax, redline, fmt(r.rpm, "%.0f"), stringResource(R.string.obd_rpm), Modifier.weight(1f).fillMaxHeight(), scale = revScale(rpmMax, redline))
             SpeedPanel(r.speed, u, snap.gear, r.pedal ?: r.throttle, shift, Modifier.weight(1f).fillMaxHeight())
             if (snap.showsBoost) {
                 Gauge(snap.gauge, -1f, 2f, 1.6f, fmt(snap.gauge?.let(u::pressure), u.pressurePattern), stringResource(R.string.obd_boost), Modifier.weight(1f).fillMaxHeight(),
-                    peak = snap.gaugePeak, subtext = snap.gaugePeak?.let { stringResource(R.string.obd_peak, u.pressurePattern.format(u.pressure(it))) } ?: u.pressureUnit)
+                    peak = snap.gaugePeak, subtext = snap.gaugePeak?.let { stringResource(R.string.obd_peak, u.pressurePattern.format(u.pressure(it))) } ?: u.pressureUnit,
+                    scale = boostScale(u.miles), shown = snap.gauge?.let(u::pressure), shownPeak = snap.gaugePeak?.let(u::pressure))
             } else {
-                Gauge(snap.gauge, 0f, 100f, null, fmt(snap.gauge, "%.0f%%"), stringResource(R.string.obd_load), Modifier.weight(1f).fillMaxHeight(), peak = snap.gaugePeak)
+                Gauge(snap.gauge, 0f, 100f, null, fmt(snap.gauge, "%.0f%%"), stringResource(R.string.obd_load), Modifier.weight(1f).fillMaxHeight(), peak = snap.gaugePeak, scale = percentScale())
             }
         }
         if (tileRows > 0) TileGrid(tiles, columns, Modifier.fillMaxWidth().weight(tileRows.toFloat()))
@@ -163,7 +172,9 @@ private fun SpeedPanel(speed: Float?, u: ObdUnits, gear: Int?, pedal: Float?, sh
         val h = minOf(maxHeight, maxWidth * 0.8f)
         val barWidth = maxWidth * 0.55f
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(fmt(speed?.let(u::speed), "%.0f"), fontSize = dpText(h * 0.36f), fontWeight = FontWeight.SemiBold, fontFamily = numberFont, color = fg, maxLines = 1)
+            val number = fmt(speed?.let(u::speed), "%.0f")
+            if (LocalCarSkin.current.numbers == Numbers.SEGMENTS) GaugeDigits(number, h * 0.36f, color = if (shift) fg else LocalCarColors.current.digits)
+            else Text(number, fontSize = dpText(h * 0.36f), fontWeight = FontWeight.SemiBold, fontFamily = numberFont, color = fg, maxLines = 1)
             Text(speedUnit(u) + (gear?.let { "  ·  ${stringResource(R.string.obd_gear)} $it" } ?: ""), fontSize = dpText(h * 0.08f), color = fg, maxLines = 1)
             if (pedal != null) {
                 Box(Modifier.padding(top = h * 0.05f).width(barWidth).height(h * 0.035f).clip(MaterialTheme.shapes.extraSmall).background(fg.copy(alpha = 0.2f))) {

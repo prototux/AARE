@@ -12,9 +12,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.Numbers
 import net.prototux.aare.ui.theme.SegmentFont
+import net.prototux.aare.ui.theme.digits
 
 @Composable
 internal fun Clock() {
@@ -40,7 +42,7 @@ internal fun Clock() {
 @Composable
 private fun SegmentClock(time: String) {
     val style = MaterialTheme.typography.titleMedium.copy(fontFamily = SegmentFont, fontSize = 22.sp, letterSpacing = 0.sp)
-    val lit = MaterialTheme.colorScheme.onSurface
+    val lit = LocalCarColors.current.digits
     Box(contentAlignment = Alignment.CenterEnd) {
         Text("88:88", style = style.copy(shadow = null), color = lit.copy(alpha = 0.12f), maxLines = 1)
         // "!" is the font's digit-wide blank: "9:41" becomes "!9:41", over "88:88".
