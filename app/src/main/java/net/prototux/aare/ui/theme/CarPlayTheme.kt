@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.R
 
 /**
  * The look of Apple's CarPlay. Not affiliated with Apple.
@@ -30,7 +31,8 @@ val CarPlayTheme: CarThemeSpec = run {
     }
     CarThemeSpec(
         id = "carplay",
-        name = "CarPlay",
+        name = "Playful",
+        aboutRes = R.string.theme_about_playful,
         night = darkColorScheme(
             primary = Color(0xFF0A84FF), // systemBlue
             onPrimary = Color.White,

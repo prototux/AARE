@@ -34,6 +34,7 @@ val HighContrastTheme: CarThemeSpec = run {
         id = "high_contrast",
         name = "High contrast",
         nameRes = R.string.theme_high_contrast,
+        aboutRes = R.string.theme_about_high_contrast,
         night = darkColorScheme(
             primary = Color(0xFFFFD600),
             onPrimary = Color.Black,

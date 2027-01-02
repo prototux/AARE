@@ -275,7 +275,6 @@
     <string name="setup_car_key_tel">Telefon</string>
     <string name="setup_car_key_button">Knapp %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Inte anknuten till Google. Android Auto är ett varumärke som tillhör Google LLC.</string>
-    <string name="setup_choice_style">Stil</string>
     <string name="setup_choice_theme">Tema</string>
     <string name="setup_choice_layout">Layout</string>
     <string name="setup_layout_taskbar">Aktivitetsfält</string>
@@ -284,7 +283,6 @@
     <string name="setup_style_custom">Anpassad</string>
     <string name="theme_high_contrast">Hög kontrast</string>
     <string name="theme_night">Natt</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Accentfärg</string>
     <string name="accent_theme">Temats</string>
     <string name="accent_phone">Telefonens</string>

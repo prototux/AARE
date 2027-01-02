@@ -92,6 +92,17 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun aThemeFromALaterVersionLeavesTheOneInUse() {
+        val later = JSONObject().put("style_theme", entry("s", "from_the_future")).put("style_layout", entry("s", "dock")).put("style_accent", entry("s", "red"))
+        val imported = SettingsBackup.import(file(later))
+        assertEquals(mapOf("style_accent" to "red"), imported.values)
+        assertEquals(setOf("style_theme", "style_layout"), imported.skipped.toSet())
+
+        val known = JSONObject().put("style_theme", entry("s", "carplay")).put("style_layout", entry("s", "taskbar"))
+        assertEquals(mapOf("style_theme" to "carplay", "style_layout" to "taskbar"), SettingsBackup.import(file(known)).values)
+    }
+
+    @Test
     fun importLeavesTheServerStandaloneAndCertificateSwitchesUnchanged() {
         // The phone's own values before the import.
         val prefs = mutableMapOf<String, Any>("hu_server_localhost" to false, "standalone_apps" to false, "cert_auto_update" to false)

@@ -275,7 +275,6 @@
     <string name="setup_car_key_tel">Điện thoại</string>
     <string name="setup_car_key_button">Nút %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Không liên kết với Google. Android Auto là thương hiệu của Google LLC.</string>
-    <string name="setup_choice_style">Kiểu</string>
     <string name="setup_choice_theme">Giao diện</string>
     <string name="setup_choice_layout">Bố cục</string>
     <string name="setup_layout_taskbar">Thanh tác vụ</string>
@@ -284,7 +283,6 @@
     <string name="setup_style_custom">Tùy chỉnh</string>
     <string name="theme_high_contrast">Tương phản cao</string>
     <string name="theme_night">Ban đêm</string>
-    <string name="theme_retro">Cổ điển</string>
     <string name="setup_choice_accent">Màu nhấn</string>
     <string name="accent_theme">Của giao diện</string>
     <string name="accent_phone">Của điện thoại</string>

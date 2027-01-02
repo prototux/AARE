@@ -494,7 +494,6 @@
     <string name="setup_backup_import_failed">Berkas ini tidak dapat diimpor: bukan berkas pengaturan AARE, atau terlalu besar.</string>
     <string name="setup_backup_export_failed">Tidak dapat menyimpan berkas pengaturan.</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Tidak berafiliasi dengan Google. Android Auto adalah merek dagang Google LLC.</string>
-    <string name="setup_choice_style">Gaya</string>
     <string name="setup_choice_theme">Tema</string>
     <string name="setup_choice_layout">Tata letak</string>
     <string name="setup_layout_taskbar">Bilah tugas</string>
@@ -505,7 +504,6 @@
     <string name="theme_night">Malam</string>
     <string name="theme_frosted_glass">Kaca buram</string>
     <string name="theme_dark_glass">Kaca gelap</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Warna aksen</string>
     <string name="accent_theme">Tema</string>
     <string name="accent_phone">Ponsel</string>

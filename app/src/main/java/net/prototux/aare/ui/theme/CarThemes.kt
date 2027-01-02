@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import net.prototux.aare.R
 
 /** The built-in themes. A new theme is a new entry here (and in the settings' choices). */
 object CarThemes {
@@ -12,6 +13,9 @@ object CarThemes {
     /** The themes this phone can show: Material You needs Android 12. */
     val available: List<CarThemeSpec>
         get() = all.filter { !it.phoneColors || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
+
+    /** Whether this version has the theme [id]: a settings file may come from a later one. */
+    fun knows(id: String): Boolean = all.any { it.id == id }
 
     /** The theme stored under [id], or AARE's for an unknown or removed one. */
     fun byId(id: String?): CarThemeSpec = all.firstOrNull { it.id == id } ?: AareTheme
@@ -24,6 +28,7 @@ val AareTheme: CarThemeSpec = run {
     CarThemeSpec(
         id = "aare",
         name = "AARE",
+        aboutRes = R.string.theme_about_aare,
         night = darkColorScheme(
             primary = teal,
             onPrimary = Color(0xFF00201C),

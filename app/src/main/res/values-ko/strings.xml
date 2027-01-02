@@ -507,7 +507,6 @@
     <string name="setup_backup_import_failed">이 파일을 가져올 수 없어요. AARE 설정 파일이 아니거나 너무 커요.</string>
     <string name="setup_backup_export_failed">설정 파일을 저장하지 못했어요.</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Google과 관련이 없어요. Android Auto는 Google LLC의 상표예요.</string>
-    <string name="setup_choice_style">스타일</string>
     <string name="setup_choice_theme">테마</string>
     <string name="setup_choice_layout">레이아웃</string>
     <string name="setup_layout_taskbar">작업 표시줄</string>
@@ -518,7 +517,6 @@
     <string name="theme_night">야간</string>
     <string name="theme_frosted_glass">반투명 유리</string>
     <string name="theme_dark_glass">어두운 유리</string>
-    <string name="theme_retro">레트로</string>
     <string name="setup_choice_accent">강조 색상</string>
     <string name="accent_theme">테마 색상</string>
     <string name="accent_phone">휴대전화 색상</string>

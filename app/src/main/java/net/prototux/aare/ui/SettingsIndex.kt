@@ -41,13 +41,14 @@ internal object SettingsIndex {
         Page.CONNECT_AS to listOf(R.string.connect_as_every_car, R.string.connect_as_carplay),
         Page.CAR_SCREEN to listOf(
             R.string.setup_section_look, R.string.setup_choice_colors, R.string.setup_choice_night_source,
-            R.string.look_customize, R.string.setup_choice_bar, R.string.app_list_style_title,
+            R.string.look_bar_title, R.string.setup_choice_bar, R.string.app_list_style_title,
             R.string.setup_choice_status_items, R.string.setup_toggle_dark_bar_title, R.string.setup_toggle_hide_bar_title,
             R.string.setup_toggle_split_screen_title, R.string.setup_choice_text_size, R.string.setup_choice_control_size,
             R.string.setup_section_driving, R.string.setup_toggle_passenger_title, R.string.phone_section_title,
             R.string.phone_toggle_enable_title, R.string.phone_check_touch_title,
-            R.string.setup_choice_theme, R.string.setup_choice_accent,
         ),
+        Page.THEME to listOf(R.string.theme_built_in, R.string.theme_older),
+        Page.THEME_DETAILS to listOf(R.string.setup_choice_accent, R.string.setup_choice_layout),
         Page.DASHBOARD to listOf(
             R.string.dash_page_layout, R.string.dash_mode_title, R.string.dash_layout_preview_title,
             R.string.dash_layout_hold_title, R.string.dash_map_big_title, R.string.dash_take_turns_title,

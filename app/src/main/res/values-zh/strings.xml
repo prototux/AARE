@@ -273,7 +273,6 @@
     <string name="setup_car_key_tel">电话</string>
     <string name="setup_car_key_button">按钮 %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · 与 Google 无关联。Android Auto 是 Google LLC 的商标。</string>
-    <string name="setup_choice_style">样式</string>
     <string name="setup_choice_theme">主题</string>
     <string name="setup_choice_layout">布局</string>
     <string name="setup_layout_taskbar">任务栏</string>
@@ -282,7 +281,6 @@
     <string name="setup_style_custom">自定义</string>
     <string name="theme_high_contrast">高对比度</string>
     <string name="theme_night">夜间</string>
-    <string name="theme_retro">复古</string>
     <string name="setup_choice_accent">强调色</string>
     <string name="accent_theme">主题自带</string>
     <string name="accent_phone">手机</string>

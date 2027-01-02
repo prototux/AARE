@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +66,8 @@ internal fun passengerSwitchable(on: Boolean, drivingRestricted: Boolean): Boole
 internal fun CarSettingsScreen(
     settings: Settings,
     modifier: Modifier,
+    picked: CarSettingsSection,
+    onPick: (CarSettingsSection) -> Unit,
     drivingRestricted: Boolean = false,
     /** The layout editor can open now: parked (or Passenger mode), and the car's screen is known. */
     layoutEditorAllowed: Boolean = false,
@@ -74,7 +75,6 @@ internal fun CarSettingsScreen(
     layoutEditorShown: Boolean = true,
     onPersonalizeLayout: () -> Unit = {},
 ) {
-    var picked by rememberSaveable { mutableStateOf(CarSettingsSection.DRIVING) }
     var visuals by remember { mutableStateOf(false) }
     if (visuals && !drivingRestricted) {
         // The car's Back comes here first (BackHandlers), then the settings app.
@@ -87,7 +87,7 @@ internal fun CarSettingsScreen(
         modifier.background(MaterialTheme.colorScheme.background).padding(start = 28.dp, end = 28.dp, top = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Header(section, drivingRestricted) { picked = it }
+        Header(section, drivingRestricted, onPick)
         // Each section starts at its top.
         key(section) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 20.dp),

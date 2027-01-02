@@ -275,7 +275,6 @@
     <string name="setup_car_key_tel">Téléphone</string>
     <string name="setup_car_key_button">Bouton %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Non affilié à Google. Android Auto est une marque de Google LLC.</string>
-    <string name="setup_choice_style">Style</string>
     <string name="setup_choice_theme">Thème</string>
     <string name="setup_choice_layout">Disposition</string>
     <string name="setup_layout_taskbar">Barre des tâches</string>
@@ -284,7 +283,6 @@
     <string name="setup_style_custom">Personnalisé</string>
     <string name="theme_high_contrast">Contraste élevé</string>
     <string name="theme_night">Nuit</string>
-    <string name="theme_retro">Rétro</string>
     <string name="setup_choice_accent">Couleur d\'accent</string>
     <string name="accent_theme">Du thème</string>
     <string name="accent_phone">Du téléphone</string>

@@ -11,12 +11,13 @@ import net.prototux.aare.settings.BarPrefs
 import net.prototux.aare.settings.LookPrefs
 import net.prototux.aare.ui.car.AppListLook
 import net.prototux.aare.ui.car.AppListStyle
-import net.prototux.aare.ui.car.CarLayout
+import net.prototux.aare.ui.car.CarStyle
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.RailEndButton
 import net.prototux.aare.ui.car.RailWidget
+import net.prototux.aare.ui.car.style
 import net.prototux.aare.ui.theme.CarControlSize
 import net.prototux.aare.ui.theme.CarTextSize
 import net.prototux.aare.ui.theme.CarThemes
@@ -27,9 +28,13 @@ import net.prototux.aare.ui.theme.withAccent
  * How the car screen looks, from the user's settings: shared by the car's own screen ([CarScreenSettings]) and its
  * small picture on the phone's home screen, so that the picture is what the car shows.
  */
-internal fun CarUiState.applyLook(settings: Settings, context: Context, rightHandDrive: Boolean, headUnitChrome: CarChrome) {
-    theme = CarThemes.byId(settings.look.carThemeId).forPhone(context).withAccent(settings.look.carAccent, context)
-    layout = CarLayout.byId(settings.look.carLayoutId)
+internal fun CarUiState.applyLook(
+    settings: Settings, context: Context, rightHandDrive: Boolean, headUnitChrome: CarChrome,
+    /** Another theme than the one in use, for a picture of it. */
+    style: CarStyle = settings.look.style,
+) {
+    theme = CarThemes.byId(style.themeId).forPhone(context).withAccent(settings.look.carAccent, context)
+    layout = style.layout
     textScale = CarTextSize.byId(settings.look.carTextSize).fontScale
     controlScale = CarControlSize.byId(settings.look.carControlSize).scale
     darkBar = settings.bar.darkBar

@@ -128,7 +128,7 @@ internal fun CarScreenRoot(runtime: CarRuntime, modifier: Modifier = Modifier) {
                         CarAppKind.HOME -> HomeScreen(ui.home, actions, mod)
                         CarAppKind.OBD -> net.prototux.aare.ui.car.obd.ObdAppScreen(mod, ui.drivingRestricted, location = { runtime.carLocation })
                         CarAppKind.PHONE -> PhoneScreen(runtime, mod)
-                        CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, ui.drivingRestricted, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
+                        CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, ui.settingsSection, { ui.settingsSection = it }, ui.drivingRestricted, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
                             layoutEditorShown = ui.layout != CarLayout.CLASSIC) {
                             // Personalizing means using the layouts: switch the shared dashboard to them, if that is the one edited.
                             if (ui.layoutKey == HeadUnitKey.SHARED) {

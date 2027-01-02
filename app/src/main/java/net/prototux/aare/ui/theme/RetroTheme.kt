@@ -36,8 +36,8 @@ val RetroTheme: CarThemeSpec = run {
     val square = RoundedCornerShape(2.dp)
     CarThemeSpec(
         id = "retro",
-        name = "Retro",
-        nameRes = R.string.theme_retro,
+        name = "Back to the Retro",
+        aboutRes = R.string.theme_about_retro,
         // Stand-ins: tinted() below replaces them with the accent's.
         day = lightColorScheme(),
         night = darkColorScheme(),

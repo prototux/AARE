@@ -507,7 +507,6 @@
     <string name="setup_backup_import_failed">Bu dosya içe aktarılamıyor: bir AARE ayar dosyası değil veya çok büyük.</string>
     <string name="setup_backup_export_failed">Ayar dosyası kaydedilemedi.</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Google ile bağlantılı değildir. Android Auto, Google LLC\'nin ticari markasıdır.</string>
-    <string name="setup_choice_style">Stil</string>
     <string name="setup_choice_theme">Tema</string>
     <string name="setup_choice_layout">Düzen</string>
     <string name="setup_layout_taskbar">Görev çubuğu</string>
@@ -518,7 +517,6 @@
     <string name="theme_night">Gece</string>
     <string name="theme_frosted_glass">Buzlu cam</string>
     <string name="theme_dark_glass">Koyu cam</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Vurgu rengi</string>
     <string name="accent_theme">Temanın</string>
     <string name="accent_phone">Telefonun</string>

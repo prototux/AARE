@@ -4,6 +4,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.R
 
 /**
  * Material You: the phone's own colours, from its wallpaper, for every surface and accent, light in
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.dp
 val MaterialYouTheme: CarThemeSpec = CarThemeSpec(
     id = "material_you",
     name = "Material You",
+    aboutRes = R.string.theme_about_material_you,
     day = lightColorScheme(),
     night = darkColorScheme(),
     // Material You has no call or status colours: Google's, as in the Android Auto theme by night.

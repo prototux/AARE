@@ -152,6 +152,8 @@ class CarUiState {
     var activeMediaAppId by mutableStateOf<String?>(null)
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
+    /** The open part of the car's settings. Here, because a theme on another layout draws the whole screen anew. */
+    internal var settingsSection by mutableStateOf(CarSettingsSection.DRIVING)
     var headUnitName by mutableStateOf("")
     /** The phone's car-screen preview, not a car: it doesn't record the car's dashboard size. */
     var preview by mutableStateOf(false)

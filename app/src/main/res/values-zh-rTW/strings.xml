@@ -507,7 +507,6 @@
     <string name="setup_backup_import_failed">無法匯入此檔案：它不是 AARE 設定檔，或檔案過大。</string>
     <string name="setup_backup_export_failed">無法儲存設定檔。</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · 與 Google 無關。Android Auto 是 Google LLC 的商標。</string>
-    <string name="setup_choice_style">樣式</string>
     <string name="setup_choice_theme">主題</string>
     <string name="setup_choice_layout">版面配置</string>
     <string name="setup_layout_taskbar">工作列</string>
@@ -518,7 +517,6 @@
     <string name="theme_night">夜間</string>
     <string name="theme_frosted_glass">霧面玻璃</string>
     <string name="theme_dark_glass">深色玻璃</string>
-    <string name="theme_retro">復古</string>
     <string name="setup_choice_accent">強調色</string>
     <string name="accent_theme">主題色</string>
     <string name="accent_phone">手機色</string>

@@ -506,7 +506,6 @@
     <string name="setup_backup_import_failed">このファイルはインポートできません。AAREの設定ファイルではないか、サイズが大きすぎます。</string>
     <string name="setup_backup_export_failed">設定ファイルを保存できませんでした。</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Googleとは提携していません。Android AutoはGoogle LLCの商標です。</string>
-    <string name="setup_choice_style">スタイル</string>
     <string name="setup_choice_theme">テーマ</string>
     <string name="setup_choice_layout">レイアウト</string>
     <string name="setup_layout_taskbar">タスクバー</string>
@@ -517,7 +516,6 @@
     <string name="theme_night">ナイト</string>
     <string name="theme_frosted_glass">すりガラス</string>
     <string name="theme_dark_glass">ダークガラス</string>
-    <string name="theme_retro">レトロ</string>
     <string name="setup_choice_accent">アクセントカラー</string>
     <string name="accent_theme">テーマの色</string>
     <string name="accent_phone">スマートフォンの色</string>
