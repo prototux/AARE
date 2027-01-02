@@ -4,46 +4,28 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.graphics.Rect
-import android.location.Location
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
-import android.os.IInterface
 import android.os.Looper
 import android.util.Log
 import android.view.Surface
 import androidx.car.app.AppInfo
 import androidx.car.app.FailureResponse
 import androidx.car.app.HandshakeInfo
-import androidx.car.app.IAppHost
-import androidx.car.app.IAppManager
 import androidx.car.app.ICarApp
-import androidx.car.app.ICarHost
-import androidx.car.app.ISurfaceCallback
 import androidx.car.app.SessionInfo
 import androidx.car.app.SessionInfoIntentEncoder
-import androidx.car.app.constraints.IConstraintHost
 import androidx.car.app.model.Action
 import androidx.car.app.model.Alert
-import androidx.car.app.model.Header
-import androidx.car.app.model.AlertCallback
 import androidx.car.app.model.Template
-import androidx.car.app.model.TemplateInfo
-import androidx.car.app.model.TemplateWrapper
-import androidx.car.app.navigation.INavigationHost
-import androidx.car.app.navigation.INavigationManager
-import androidx.car.app.navigation.model.MapTemplate
 import androidx.car.app.navigation.model.Trip
 import androidx.car.app.serialization.Bundleable
 import androidx.car.app.versioning.CarAppApiLevels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
-import androidx.core.content.pm.PackageInfoCompat
 import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.host.templates.AppThemeColors
@@ -55,8 +37,11 @@ import net.prototux.aare.host.templates.AppThemeColors
  * onHandshakeCompleted (the app checks it trusts us here) → onAppCreate(our ICarHost) →
  * getManager("app") → getTemplate → onAppStart/onAppResume while visible.
  *
+ * This is the connection's life: bound, started, shown, died, released. What goes on over it is in its parts
+ * (the calls into the app, its templates, its map's surface, the microphone...), which each start and end with a session.
+ *
  * All state is Compose state, mutated on the main thread; binder calls from the app arrive on
- * binder threads and are posted to the main thread.
+ * binder threads and are posted to the main thread ([CarAppHostBinders]).
  */
 class CarAppConnection(
     private val context: Context,
@@ -72,26 +57,13 @@ class CarAppConnection(
     /** Human-readable reason when [status] is FAILED. */
     var error by mutableStateOf<String?>(null)
         private set
-    /**
-     * Every reply is applied, even one equal to the current template: CarIcon.equals finds all bitmaps equal (a new
-     * maneuver arrow), and a refused toggle comes back unchanged but must still reset the optimistic UI state.
-     */
-    var template by mutableStateOf<Template?>(null, neverEqualPolicy())
-        private set
-    var templateId by mutableStateOf<String?>(null)
-        private set
-    private var alertState by mutableStateOf<Alert?>(null)
-    var alert: Alert?
-        get() = alertState
-        private set(value) {
-            if (value === alertState) return
-            alertState = value
-            env.alertChanged(this, value)
-        }
-    var navigating by mutableStateOf(false)
-        private set
-    var trip by mutableStateOf<Trip?>(null)
-        private set
+    val template: Template? get() = templates.template
+    val templateId: String? get() = templates.templateId
+    /** How many screens the app has stacked: 1 on its first, where its Back does nothing. */
+    val screens: Int get() = templates.screens
+    val alert: Alert? get() = alerts.alert
+    val navigating: Boolean get() = guidance.navigating
+    val trip: Trip? get() = guidance.trip
     /** The app wants a map surface (it called setSurfaceCallback). */
     val wantsSurface: Boolean get() = mapSurface.wantsSurface
     /** Whether the app has the car's microphone open right now. */
@@ -102,13 +74,9 @@ class CarAppConnection(
         private set
     /** The app's car theme colours, read once (main thread, on first draw). */
     val themeColors: AppThemeColors by lazy { CarAppTheme.load(context, info.service) }
-    /** A MapTemplate with a new header title is a new screen for this app ([TemplateQuirks.mapHeaderStartsScreen]). */
-    private val mapHeaderStartsScreen: Boolean by lazy { TemplateQuirks.mapHeaderStartsScreen(info.packageName, installedVersion()) }
 
     private val main = Handler(Looper.getMainLooper())
     private var carApp: ICarApp? = null
-    private var appManager: IAppManager? = null
-    private var navManager: INavigationManager? = null
     private var bound = false
     @Volatile private var visible = false
     /** On screen, the dashboard's map card or the assistant bar ([setVisible]). Any thread. */
@@ -118,20 +86,6 @@ class CarAppConnection(
     private var retries = 0
     /** When it last came up (onAppCreate done), on the elapsed-realtime clock. */
     private var readyAt = 0L
-    /** Screen stack of the last template applied, top first (as ScreenManager lists it). */
-    private var screenStack: List<TemplateInfo> = emptyList()
-    /** How many screens the app has stacked: 1 on its first, where its Back does nothing. */
-    val screens: Int get() = screenStack.size
-    /** getTemplate calls started / the newest one applied: replies can come back out of order. */
-    private var fetchSeq = 0
-    private var appliedSeq = 0
-
-    /** The slot the app is drawn in, in px; 0 until it has been laid out ([setSlot]). */
-    private var slotWidth = 0
-    private var slotHeight = 0
-    /** The configuration this session of the app was last given. */
-    private var toldConfig: AppConfig? = null
-
     /** Counts [connect] attempts, so a timeout only ends the attempt it was started for. */
     private var connectSeq = 0
     /** Set by [release]: this connection never binds again. */
@@ -143,9 +97,14 @@ class CarAppConnection(
 
     private val shared = CarAppShared(context, info, env, main, this)
     private val calls = CarAppCalls(shared, replies, ::callFailed)
+    private val templates = CarAppTemplates(shared, calls, ::fail)
     private val mapSurface = CarAppMapSurface(shared, calls, ::restartIfResized)
+    private val config = CarAppConfiguration(shared, calls)
+    private val alerts = CarAppAlerts(shared)
+    private val guidance = CarAppGuidance(shared, calls)
     private val microphone = CarAppMicrophone(shared)
     private val hardware = CarAppHardware(shared)
+    private val host = CarAppHostBinders(shared, templates, mapSurface, alerts, guidance, microphone, hardware)
 
     // ------------------------------------------------------------------ public API (main thread)
 
@@ -204,39 +163,21 @@ class CarAppConnection(
         if (status == Status.CONNECTING || status == Status.READY) pendingIntent = intent else connect(intent)
     }
 
-    fun back() {
-        val m = appManager ?: return
-        calls.call("onBackPressed") { m.onBackPressed(it) }
-    }
+    fun back() = templates.back()
 
     /** The driver stopped navigation from the car UI. */
-    fun stopNavigation() {
-        val n = navManager ?: return
-        calls.call("onStopNavigation") { n.onStopNavigation(it) }
-    }
+    fun stopNavigation() = guidance.stop()
 
     /** Ends the app's open microphone, if any, and tells the app so (the voice button pressed again). */
     fun stopMicrophone() = microphone.stopAndTell()
 
-    fun dismissAlert() {
-        val a = alert ?: return
-        alert = null
-        runCatching { a.callbackDelegate?.sendDismiss(templateDone) }
-    }
+    fun dismissAlert() = alerts.dismiss()
 
     /** The driver picked [action] of alert [a] outside the app's screen (its heads-up notice). */
-    fun alertAction(a: Alert, action: Action) {
-        if (alert !== a) return
-        runCatching { action.onClickDelegate?.sendClick(templateDone) }
-        dismissAlert()
-    }
+    fun alertAction(a: Alert, action: Action) = alerts.act(a, action)
 
     /** Alert [a] ran out of time outside the app's screen. */
-    fun alertTimedOut(a: Alert) {
-        if (alert !== a) return
-        runCatching { a.callbackDelegate?.sendCancel(AlertCallback.REASON_TIMEOUT, templateDone) }
-        dismissAlert()
-    }
+    fun alertTimedOut(a: Alert) = alerts.timedOut(a)
 
     /** Pushes the car's GPS ([location]) and/or compass ([compass]), which just changed, to an app subscribed to them. */
     fun carSensorsChanged(location: Boolean, compass: Boolean) = hardware.carSensorsChanged(location, compass)
@@ -260,18 +201,13 @@ class CarAppConnection(
      * card. Comes with the slot's layout, so the app knows its room before the slot's surface is there.
      */
     fun setSlot(width: Int, height: Int) {
-        slotWidth = width
-        slotHeight = height
+        config.setSlot(width, height)
         configurationChanged()
     }
 
     /** Gives a running app its new configuration, if it changed (night mode, its slot, the density). */
     fun configurationChanged() {
-        val app = carApp ?: return
-        val now = AppConfig(slotRoom(slotWidth, slotHeight, env.densityDpi, wholeRoom()), env.densityDpi, env.night)
-        if (!configurationDue(status, toldConfig, now)) return
-        toldConfig = now
-        calls.call("onConfigurationChanged") { app.onConfigurationChanged(configuration(now), it) }
+        carApp?.let { config.tell(it, status) }
     }
 
     // ------------------------------------------------------------------ surface (main thread)
@@ -299,7 +235,7 @@ class CarAppConnection(
         }
         Log.i(TAG, "${info.packageName}: map surface now ${now.width}x${now.height}, was ${first.width}x${first.height}: restarting its session")
         DiagLog.add("car apps: ${info.packageName} restarted for a quirk (${TemplateQuirks.MAP_SIZED_ONCE_NAME})")
-        if (navigating) { navigating = false; trip = null; env.navigationEnded(this) }
+        guidance.endIfNavigating()
         mapSurface.sayGone()
         cleanup()
         unbind()
@@ -358,71 +294,23 @@ class CarAppConnection(
     private fun create(app: ICarApp) {
         val intent = pendingIntent ?: Intent(CarAppInfo.SERVICE_ACTION).setComponent(info.service)
         pendingIntent = null
-        // Created with the whole content area, not its slot: the library sizes the app's display
-        // metrics from this one for the whole session, and the first slot is often the dashboard's
-        // card. The slot follows as a change, as soon as the app is up.
-        val whole = AppConfig(wholeRoom(), env.densityDpi, env.night)
-        toldConfig = whole
         calls.call("onAppCreate", onSuccess = {
             AppSessionCount.shared.started(info.packageName, app.asBinder())
             calls.call("getManager(app)", onSuccess = { m ->
-                appManager = (m as? IInterface)?.let { IAppManager.Stub.asInterface(it.asBinder()) }
+                templates.sessionStarted(m)
                 if (info.isNavigation) {
-                    calls.call("getManager(navigation)", onSuccess = { n ->
-                        navManager = (n as? IInterface)?.let { INavigationManager.Stub.asInterface(it.asBinder()) }
-                    }) { app.getManager("navigation", it) }
+                    calls.call("getManager(navigation)", onSuccess = { n -> guidance.managerAnswered(n) }) { app.getManager("navigation", it) }
                 }
                 status = Status.READY
                 readyAt = android.os.SystemClock.elapsedRealtime()
-                screenStack = emptyList() // a new session: its first template is never a refresh
                 configurationChanged()
-                fetchTemplate()
+                templates.fetch()
                 applyVisibility()
                 // An intent that came in after onAppCreate took the pending one (still CONNECTING then).
                 pendingIntent?.let { pendingIntent = null; newIntent(it) }
             }) { app.getManager("app", it) }
-        }) { app.onAppCreate(carHost, intent, configuration(whole), it) }
+        }) { app.onAppCreate(host.carHost, intent, config.forNewSession(), it) }
     }
-
-    private fun fetchTemplate() {
-        val m = appManager ?: return
-        val seq = ++fetchSeq
-        calls.call("getTemplate", onSuccess = { w ->
-            val wrapper = w as? TemplateWrapper ?: return@call
-            if (seq < appliedSeq) return@call
-            appliedSeq = seq
-            val (next, nextId) = contentOf(wrapper) ?: run {
-                Log.w(TAG, "${info.packageName}: a template without its content")
-                // The screen shown stays; with none yet it would wait for one for ever.
-                if (template == null) fail(context.getString(R.string.carapp_error_start, info.label), "getTemplate: a template without its content")
-                return@call
-            }
-            val stack = runCatching { wrapper.templateInfosForScreenStack }.getOrNull().orEmpty()
-            val refresh = templateId != null && isRefresh(screenStack, stack) &&
-                (!mapHeaderStartsScreen || keepsMapHeader(template, next))
-            screenStack = stack
-            template = next
-            // A refresh of the same screen (search results while typing, a navigation update, a
-            // toggled row) keeps the on-screen state: what's typed, pan mode, the scroll position.
-            // For a few apps a MapTemplate with a new header title starts afresh too.
-            if (!refresh) templateId = nextId
-        }) { m.getTemplate(it) }
-    }
-
-    /**
-     * The library never sets TemplateWrapper.isRefresh and wraps every template with a new id, so
-     * decide like Android Auto from the screen stack: same depth, same screens below the top
-     * (class and id: their ids are stable) and the same template class on top. The list is top first.
-     */
-    private fun isRefresh(old: List<TemplateInfo>, new: List<TemplateInfo>): Boolean =
-        new.isNotEmpty() && new.size == old.size && new.drop(1) == old.drop(1) &&
-            new[0].templateClass == old[0].templateClass
-
-    private fun installedVersion(): Long? = runCatching {
-        val pi = if (Build.VERSION.SDK_INT >= 33) context.packageManager.getPackageInfo(info.packageName, PackageManager.PackageInfoFlags.of(0))
-            else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(info.packageName, 0)
-        PackageInfoCompat.getLongVersionCode(pi)
-    }.getOrNull()
 
     private fun applyVisibility() {
         val app = carApp ?: return
@@ -446,19 +334,6 @@ class CarAppConnection(
         }
     }
 
-    /** The car screen's whole content area, whatever part of it the app has. */
-    private fun wholeRoom() = SlotRoom(env.screenWidthDp, env.screenHeightDp)
-
-    private fun configuration(c: AppConfig): Configuration = Configuration(context.resources.configuration).apply {
-        screenWidthDp = c.room.widthDp
-        screenHeightDp = c.room.heightDp
-        smallestScreenWidthDp = c.room.smallestDp
-        densityDpi = c.dpi
-        orientation = if (c.room.landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
-        uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-            (if (c.night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
-    }
-
     private fun onAppDied() {
         // FAILED: this death was handled already (the death recipient and the disconnect both report one crash).
         val diedIn = status
@@ -466,7 +341,7 @@ class CarAppConnection(
         Log.w(TAG, "${info.packageName} died or unbound")
         DiagLog.add("car apps: ${info.packageName} stopped (it died or was unbound)")
         // It won't send navigationEnded any more: don't leave its trip on the dashboard and cluster.
-        if (navigating) { navigating = false; trip = null; env.navigationEnded(this) }
+        guidance.endIfNavigating()
         cleanup()
         // Unbind the dead/failed binding before any reconnect: rebinding a live ServiceConnection
         // (onBindingDied especially) leaks bindings and keeps the service alive.
@@ -511,11 +386,10 @@ class CarAppConnection(
         unlinkDeath()
         mapSurface.sessionEnded()
         carApp = null
-        appManager = null
-        navManager = null
+        templates.sessionEnded()
+        guidance.sessionEnded()
         started = false
-        navigating = false
-        alert = null
+        alerts.sessionEnded()
         hardware.sessionEnded()
         microphone.sessionEnded()
     }
@@ -537,81 +411,6 @@ class CarAppConnection(
         }
     }
 
-    // ------------------------------------------------------------------ host binders (app → us)
-
-    private val carHost = object : ICarHost.Stub() {
-        override fun getInterfaceVersion(): Int = ICarHost.VERSION
-
-        override fun startCarApp(intent: Intent) {
-            main.post { env.startCarApp(this@CarAppConnection, intent) }
-        }
-
-        override fun getHost(type: String): IBinder = when (type) {
-            "app" -> appHost.asBinder()
-            "navigation" -> navigationHost.asBinder()
-            "constraints" -> constraintHost.asBinder()
-            "hardware" -> hardware.host.asBinder()
-            else -> throw IllegalArgumentException("Unknown host type: $type")
-        }
-
-        override fun finish() {
-            main.post { env.finish(this@CarAppConnection) }
-        }
-    }
-
-    private val appHost = object : IAppHost.Stub() {
-        override fun getInterfaceVersion(): Int = IAppHost.VERSION
-
-        override fun invalidate() {
-            main.post { fetchTemplate() }
-        }
-
-        override fun showToast(text: CharSequence, duration: Int) {
-            main.post { env.toast(this@CarAppConnection, text, duration == 1) }
-        }
-
-        override fun setSurfaceCallback(callback: ISurfaceCallback?) {
-            main.post { mapSurface.setCallback(callback) }
-        }
-
-        override fun sendLocation(location: Location) = Unit
-
-        override fun showAlert(alertBundle: Bundleable) {
-            val a = runCatching { alertBundle.get() as Alert }.getOrNull() ?: return
-            main.post { alert = a }
-        }
-
-        override fun dismissAlert(alertId: Int) {
-            main.post { if (alert?.id == alertId) alert = null }
-        }
-
-        override fun openMicrophone(request: Bundleable): Bundleable? = microphone.open(request)
-    }
-
-    private val navigationHost = object : INavigationHost.Stub() {
-        override fun getInterfaceVersion(): Int = INavigationHost.VERSION
-
-        override fun navigationStarted() {
-            main.post { navigating = true; env.navigationStarted(this@CarAppConnection) }
-        }
-
-        override fun navigationEnded() {
-            main.post { navigating = false; trip = null; env.navigationEnded(this@CarAppConnection) }
-        }
-
-        override fun updateTrip(tripBundle: Bundleable) {
-            val t = runCatching { tripBundle.get() as Trip }.getOrNull() ?: return
-            main.post { trip = t; env.tripUpdated(this@CarAppConnection, t) }
-        }
-    }
-
-    private val constraintHost = object : IConstraintHost.Stub() {
-        override fun getInterfaceVersion(): Int = IConstraintHost.VERSION
-
-        override fun getContentLimit(contentType: Int): Int = env.contentLimit(contentType)
-        override fun isAppDrivenRefreshEnabled(): Boolean = false
-    }
-
     companion object {
         private const val TAG = "AareCarApp"
         /** How long an app may take from bind to its first answers before it counts as not starting. */
@@ -626,15 +425,3 @@ class CarAppConnection(
         }
     }
 }
-
-/**
- * Whether [new] keeps [old]'s header title, for an app whose MapTemplate header title tells its
- * screens apart ([TemplateQuirks.mapHeaderStartsScreen]). Any other pair of templates does.
- */
-@Suppress("DEPRECATION") // MapTemplate: deprecated, still used
-internal fun keepsMapHeader(old: Template?, new: Template?): Boolean =
-    old !is MapTemplate || new !is MapTemplate || sameHeaderTitle(old.header, new.header)
-
-/** Same title, or both without a header (a header and none differ, whatever its title). */
-internal fun sameHeaderTitle(a: Header?, b: Header?): Boolean =
-    if (a == null || b == null) a == null && b == null else a.title == b.title
