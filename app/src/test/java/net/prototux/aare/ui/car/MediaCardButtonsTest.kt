@@ -13,6 +13,15 @@ class MediaCardButtonsTest {
         assertFalse(mediaSkipsFit(112.dp, 76.dp))
         assertFalse(mediaSkipsFit(227.dp, 76.dp))
     }
+
+    @Test fun aLowCardDropsItsCoverRow() {
+        // 800x480 with a map and three cards: 251 dp, where the buttons were left about 39 dp high.
+        assertTrue(mediaCardLow(251.dp, 76.dp))
+        assertTrue(mediaCardLow(192.dp, 76.dp))
+        assertFalse(mediaCardLow(288.dp, 76.dp))
+        // Smaller touch targets need less.
+        assertFalse(mediaCardLow(270.dp, 54.dp))
+    }
 }
 
 class QueueCardTest {

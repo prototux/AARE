@@ -3,12 +3,15 @@ package net.prototux.aare.ui.car
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
@@ -23,15 +26,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Weather
 import net.prototux.aare.car.usesFahrenheit
+import net.prototux.aare.ui.theme.LocalCarDimens
 import kotlin.math.roundToInt
 
 /** A status item the rail or taskbar can show, chosen and ordered on the phone. */
@@ -48,7 +56,7 @@ enum class RailWidget(
         /** The widgets of a saved list of ids, in order: unknown ids dropped, each widget once. */
         fun parse(ids: List<String>): List<RailWidget> = ids.mapNotNull { id -> entries.firstOrNull { it.id == id } }.distinct()
 
-        /** Before the rail was configurable: the clock, the phone's battery and the weather (Settings.railWidgets' own default). */
+        /** Before the rail was configurable: the clock, the phone's battery and the weather (Settings.bar.railWidgets' own default). */
         val DEFAULT = listOf(CLOCK, BATTERY, WEATHER)
     }
 }
@@ -82,8 +90,9 @@ internal fun outsideTemperatureLabel(celsius: Float, fahrenheit: Boolean): Strin
  */
 @Composable
 internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: PhoneStatusInfo?, horizontal: Boolean, spacing: Dp) {
-    val car by CarData.state.collectAsState()
-    val carTemperature = car.environment?.value?.temperatureC
+    // Only the temperature: the car's other sensors report many times a second.
+    val carTemperature by remember { CarData.state.map { it.environment?.value?.temperatureC }.distinctUntilChanged() }
+        .collectAsState(CarData.state.value.environment?.value?.temperatureC)
     val content: @Composable () -> Unit = {
         widgets.forDisplay(carHasTemperature = carTemperature != null).forEach { widget ->
             when (widget) {
@@ -96,6 +105,27 @@ internal fun RailWidgets(widgets: List<RailWidget>, weather: Weather?, phone: Ph
     }
     if (horizontal) Row(horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) { content() }
     else Column(verticalArrangement = Arrangement.spacedBy(spacing), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+}
+
+/** The widgets that share a button with the bell ([StatusButton]). */
+internal val StatusButtonWidgets = setOf(RailWidget.CLOCK, RailWidget.BATTERY)
+
+/**
+ * The clock, the phone's battery (those of them in [widgets], in their order) and the bell: one
+ * button that opens the notifications, as the bell alone was too small to hit while driving.
+ */
+@Composable
+internal fun StatusButton(ui: CarUiState, widgets: List<RailWidget>, phone: PhoneStatusInfo?, horizontal: Boolean, onClick: () -> Unit) {
+    val touch = LocalCarDimens.current.touchTarget
+    val shape = MaterialTheme.shapes.medium
+    val parts: @Composable () -> Unit = {
+        widgets.filter { it in StatusButtonWidgets }.forEach { if (it == RailWidget.CLOCK) Clock() else BatteryWidget(phone) }
+        Bell(ui, 24.dp)
+    }
+    Box(Modifier.sizeIn(minWidth = touch, minHeight = touch).clip(shape).carClickable(shape, onClick = onClick), contentAlignment = Alignment.Center) {
+        if (horizontal) Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { parts() }
+        else Column(Modifier.padding(vertical = 2.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) { parts() }
+    }
 }
 
 /**
@@ -122,7 +152,7 @@ internal fun BatteryWidget(status: PhoneStatusInfo?) {
     val dim = fg.copy(alpha = 0.25f)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         BatteryGauge(s.battery, s.charging, fg, dim)
-        if (s.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), tint = fg, modifier = Modifier.size(14.dp))
+        if (s.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), tint = fg, modifier = Modifier.size(18.dp))
         else Text("${s.battery}", style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
     }
 }

@@ -1,8 +1,8 @@
 package net.prototux.aare.car
 
-import aap_protobuf.service.inputsource.InputSourceServiceOuterClass.InputSourceService.TouchPad
 import android.view.KeyEvent
-import android.view.MotionEvent
+import net.prototux.aare.link.CarTouchpad
+import net.prototux.aare.link.TouchAction
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -20,7 +20,7 @@ internal data class TouchpadThresholds(val move: Int, val multiMove: Int) {
         private const val MIN_SIZE_MM = 4f
         private const val MULTIMOVE_PENALTY_MM = 4f
 
-        fun of(pad: TouchPad?): TouchpadThresholds {
+        fun of(pad: CarTouchpad?): TouchpadThresholds {
             if (pad == null || pad.width == 0 || pad.height == 0) return DEFAULT
             val w = pad.width
             val h = pad.height
@@ -39,15 +39,15 @@ internal data class TouchpadThresholds(val move: Int, val multiMove: Int) {
         }
 
         /** Sensitivity 5 (or none) is neutral; each step up shortens the swipe by a tenth, each step down lengthens it. */
-        fun sensitivityScale(pad: TouchPad): Float {
-            val s = if (pad.hasSensitivity()) pad.sensitivity else 0
+        fun sensitivityScale(pad: CarTouchpad): Float {
+            val s = pad.sensitivity ?: 0
             return if (s == 0) 1f else 1f + (s - 5f) * -0.5f / 5f
         }
     }
 }
 
 /**
- * A touchpad that drives the car screen's focus (its descriptor sets ui_navigation):
+ * A touchpad that drives the car screen's focus ([CarTouchpad.movesFocus]):
  * a swipe moves the focus one item each time the finger travels a step
  * ([TouchpadThresholds]) from where the last step was measured, in the direction it went furthest;
  * the next step is measured from one step further along, so a long swipe walks on item by item.
@@ -78,16 +78,16 @@ internal class TouchpadNavigator(
     private var moved = false
     private var multiMove = false
 
-    /** One touchpad event ([MotionEvent] action, first pointer's position). True when the focus moved. */
-    fun onEvent(action: Int, x: Float, y: Float): Boolean {
-        if (action == MotionEvent.ACTION_DOWN || !tracking) {
+    /** One touchpad event (what the finger did, the first one's position). True when the focus moved. */
+    fun onEvent(action: TouchAction, x: Float, y: Float): Boolean {
+        if (action == TouchAction.DOWN || !tracking) {
             setOrigin(x, y)
             moved = false
             multiMove = false
             tracking = true
         }
-        if (action != MotionEvent.ACTION_MOVE) {
-            if (action == MotionEvent.ACTION_UP) tracking = false
+        if (action != TouchAction.MOVE) {
+            if (action == TouchAction.UP) tracking = false
             return false
         }
         val dx = x - originX

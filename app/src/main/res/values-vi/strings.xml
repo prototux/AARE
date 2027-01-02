@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Màn hình điện thoại tạm dừng khi điện thoại đang khóa. Mở khóa điện thoại để hiển thị.</string>
     <string name="mirror_driving_no_accessibility">Màn hình điện thoại tạm dừng khi đang lái xe. Để hiển thị ứng dụng điều hướng khi lái xe, hãy bật AARE trong cài đặt trợ năng của điện thoại: điều này giúp AARE biết ứng dụng nào đang mở.</string>
     <string name="mirror_driving_nav_only">Màn hình điện thoại tạm dừng khi đang lái xe. Nó chỉ hiển thị ứng dụng điều hướng.</string>
-    <string name="mirror_need_screen_capture">Màn hình điện thoại cần quyền ghi màn hình của Android. Trên điện thoại, mở cài đặt Âm thanh xe hơi của AARE, nhấn Quyền ghi màn hình và chọn Toàn bộ màn hình.</string>
-    <string name="mirror_capture_failed">Android đã từ chối chia sẻ màn hình điện thoại. Trên điện thoại, nhấn lại Quyền ghi màn hình trong cài đặt Âm thanh xe hơi của AARE và chọn Toàn bộ màn hình.</string>
     <string name="mirror_need_accessibility">Để dùng điện thoại từ xe, hãy bật AARE trong cài đặt trợ năng của điện thoại.</string>
 
     <!-- common: shared across screens -->
@@ -24,32 +22,19 @@
     <string name="common_loading">Đang tải</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Màn hình xe</string>
-    <string name="setup_page_car_screen_subtitle">Màu sắc, vị trí thanh, màn hình điện thoại</string>
+    <string name="setup_page_car_screen_title">Hiển thị</string>
     <string name="setup_page_apps_title">Ứng dụng</string>
-    <string name="setup_page_apps_subtitle">Ứng dụng nào hiển thị trên xe</string>
-    <string name="setup_page_connection_title">Kết nối</string>
-    <string name="setup_page_connection_subtitle">Không dây, chất lượng video, xe của bạn</string>
     <string name="setup_page_advanced_title">Nâng cao</string>
-    <string name="setup_page_advanced_subtitle">Máy chủ đầu đĩa, chứng chỉ, nhật ký</string>
-    <string name="setup_tagline">Trình chiếu màn hình xe mã nguồn mở</string>
     <string name="setup_status_certificate">chứng chỉ: %1$s</string>
-    <string name="setup_status_disconnected_hint">Cắm điện thoại vào cổng USB Android Auto của xe, hoặc kết nối không dây với xe đã ghép đôi.</string>
     <string name="setup_status_last_error">Lỗi gần nhất: %1$s</string>
     <string name="setup_trust_new_cert">Tin tưởng chứng chỉ mới của đầu đĩa này</string>
     <string name="setup_trust_head_unit">Tin tưởng đầu đĩa này</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Xem trước màn hình xe</string>
     <string name="setup_disconnect">Ngắt kết nối</string>
-    <string name="setup_finish_title">Hoàn tất thiết lập</string>
-    <string name="setup_check_permissions_title">Quyền truy cập</string>
-    <string name="setup_check_permissions_subtitle">Micro, vị trí, Bluetooth, Wi-Fi lân cận, thông báo, cuộc gọi, danh bạ và lịch</string>
     <string name="setup_check_notification_access_title">Quyền truy cập thông báo</string>
-    <string name="setup_check_notification_access_subtitle">Tin nhắn, chỉ đường từ Google Maps và Waze, nhạc đang phát</string>
-    <string name="setup_check_audio_subtitle">Cho phép âm thanh của điện thoại truyền đến xe</string>
     <string name="setup_action_set_up">Thiết lập</string>
     <string name="setup_old_android_title">Đang chạy trên phiên bản Android cũ hơn</string>
-    <string name="setup_old_android_message">AARE cũng chạy trên Android 7, nhưng Android 8 là nền tảng được hỗ trợ tốt hơn. Trên Android 7, thông báo kết nối không thể đặt vào kênh riêng, nên không thể tắt tiếng riêng biệt với các thông báo khác của AARE trong cài đặt hệ thống. Mọi thứ khác hoạt động như bình thường, hoặc tự động chuyển về phương thức cũ hơn.</string>
+    <string name="setup_old_android_message">AARE cũng chạy trên Android 6 và 7, nhưng Android 8 là nền tảng được hỗ trợ tốt hơn. Trên Android 6 và 7, thông báo kết nối không thể đặt vào kênh riêng, nên không thể tắt tiếng riêng biệt với các thông báo khác của AARE trong cài đặt hệ thống. Mọi thứ khác hoạt động như bình thường, hoặc tự động chuyển về phương thức cũ hơn.</string>
     <string name="setup_old_android_dont_show_again">Không hiển thị lại</string>
     <string name="setup_section_connecting">Đang kết nối</string>
     <string name="setup_toggle_wireless_title">Không dây</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Tích hợp</string>
     <string name="setup_choice_wireless_compat_adapter">Bộ chuyển đổi</string>
     <string name="setup_hint_wireless_compat">Đầu đĩa tích hợp và bộ chuyển đổi không dây gắn thêm (cắm vào cổng USB của xe) cần điện thoại trả lời theo thứ tự khác nhau. Tự động dùng thứ tự chuẩn, hoặc thứ tự bộ chuyển đổi cho xe lần trước đã kết nối theo cách đó. Chọn Bộ chuyển đổi nếu bộ chuyển đổi không dây của bạn không kết nối được; Tích hợp đưa mọi xe về thứ tự chuẩn.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Kết nối lại không dây nhanh hơn</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Cho xe có hỗ trợ: sau lần kết nối không dây đầu tiên, kết nối lại qua Wi-Fi của xe mà không cần bước thiết lập qua Bluetooth. Lưu mật khẩu Wi-Fi của xe trên điện thoại này. Tin tưởng xe một lần từ thông báo. Xe mà việc này liên tục thất bại sẽ quay lại dùng Bluetooth. Android 11 trở lên.</string>
     <string name="setup_toggle_resume_music_title">Tiếp tục nhạc</string>
     <string name="setup_toggle_resume_music_subtitle">Bật lại ứng dụng nhạc vừa phát khi xe kết nối</string>
     <string name="setup_toggle_calls_speaker_title">Gọi điện qua loa ngoài của điện thoại</string>
@@ -83,7 +70,6 @@
     <string name="setup_action_forget">Quên</string>
     <string name="setup_section_trusted_head_units">Đầu đĩa được tin tưởng</string>
     <string name="setup_trusted_head_units_hint">Xe không dây đã ghép đôi được tin tưởng ngay từ lần kết nối đầu tiên; đầu đĩa USB hoặc đầu đĩa dành cho nhà phát triển mới chỉ được tin tưởng sau khi bạn nhấn Tin tưởng (trong thông báo hoặc trên màn hình chính). Chỉ nên tin tưởng đầu đĩa mà bạn đang kết nối ngay lúc này. Nếu sau đó đầu đĩa hiển thị chứng chỉ khác, bạn sẽ được hỏi lại: chỉ tin tưởng nếu phần mềm của nó đã được cập nhật.</string>
-    <string name="setup_trusted_head_units_empty">Chưa có.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Giao diện</string>
     <string name="setup_choice_colors">Màu sắc</string>
@@ -122,6 +108,7 @@
     <string name="dash_card_map">Bản đồ</string>
     <string name="dash_card_media">Nhạc</string>
     <string name="dash_card_calendar">Sự kiện lịch tiếp theo</string>
+    <string name="dash_card_month">Tháng này</string>
     <string name="dash_cards_hint_turns">Thẻ đầu tiên có nhiều chỗ nhất, thẻ thứ hai luôn hiển thị, các thẻ còn lại thay phiên nhau: vuốt để xem.</string>
     <string name="dash_stack_previous">Thẻ trước</string>
     <string name="dash_stack_next">Thẻ tiếp theo</string>
@@ -131,6 +118,10 @@
     <string name="dash_rotate_seconds">%1$d giây</string>
     <string name="dash_take_turns_title">Các thẻ không có chỗ sẽ thay phiên</string>
     <string name="dash_take_turns_subtitle">Ở vị trí cuối, lần lượt từng thẻ: vuốt để xem</string>
+    <string name="dash_layout_shared_title">Nhiều thẻ ở vị trí này</string>
+    <string name="dash_layout_shared_hint">Lần lượt từng thẻ: vuốt để xem các thẻ khác</string>
+    <string name="dash_layout_shared_empty">Thẻ không có gì để hiển thị sẽ nhường chỗ cho thẻ tiếp theo.</string>
+    <string name="dash_layout_shared_choose">Chọn thẻ</string>
     <string name="dash_no_events">Không có sự kiện</string>
     <string name="faces_page_title">Đồng hồ và thẻ tùy chỉnh</string>
     <string name="faces_section_own">Thẻ tùy chỉnh</string>
@@ -161,6 +152,9 @@
     <string name="rail_widget_temperature">Nhiệt độ bên ngoài</string>
     <string name="rail_widget_battery">Pin điện thoại</string>
     <string name="rail_widget_weather">Thời tiết</string>
+    <string name="rail_buttons_title">Nút ở góc</string>
+    <string name="rail_buttons_hint">Ở đầu thanh công cụ (hoặc thanh tác vụ) phía người lái, nút đầu tiên nằm ở góc. Ứng dụng/Trang chủ luôn được giữ lại. Nút bố cục hiện ra khi bạn đã lưu một bố cục bảng điều khiển.</string>
+    <string name="rail_button_layouts">Bố cục bảng điều khiển</string>
     <string name="setup_choice_wallpaper">Hình nền</string>
     <string name="setup_wallpaper_none">Không có</string>
     <string name="setup_wallpaper_photo">Ảnh</string>
@@ -177,6 +171,42 @@
     <string name="setup_section_driving">Lái xe</string>
     <string name="setup_toggle_passenger_title">Chế độ hành khách</string>
     <string name="setup_toggle_passenger_subtitle">Bỏ qua trạng thái lái xe của ô tô: nhập văn bản, danh sách dài và màn hình điện thoại vẫn khả dụng khi xe đang di chuyển, dành cho hành khách. Người lái không được dùng màn hình khi đang lái xe.</string>
+    <string name="app_list_style_title">Danh sách ứng dụng</string>
+    <string name="app_list_style_grid">Lưới</string>
+    <string name="app_list_style_list">Danh sách</string>
+    <string name="app_list_style_hint">Danh sách: một cột, ứng dụng đang chọn lớn hơn ở giữa. Dành cho xe có núm xoay.</string>
+    <string name="app_list_look_title">Kiểu danh sách</string>
+    <string name="app_list_look_plain">Đơn giản</string>
+    <string name="app_list_look_dial">Mặt số</string>
+    <string name="app_list_look_big_icon">Biểu tượng lớn</string>
+    <string name="app_list_look_carousel">Băng chuyền</string>
+    <string name="app_list_look_knob">Núm xoay và danh sách</string>
+    <string name="app_list_look_cards">Thẻ</string>
+    <string name="app_list_look_tray">Khay</string>
+    <string name="app_list_look_floor_dial">Mặt số dưới sàn</string>
+    <string name="app_list_look_ring">Vòng xoay</string>
+    <string name="app_list_accent_background">Màu nền</string>
+    <string name="app_list_accent_selected">Màu ứng dụng đang chọn</string>
+    <string name="app_list_accent_same">Giống màu nhấn</string>
+    <string name="app_list_look_hint">Hình nền là của bảng điều khiển.</string>
+    <string name="app_list_shape_title">Vị trí</string>
+    <string name="app_list_shape_centre">Ở giữa</string>
+    <string name="app_list_shape_left">Bên trái</string>
+    <string name="app_list_shape_arc">Quanh một mặt số</string>
+    <string name="app_list_shape_split">Bên trái, kèm biểu tượng lớn</string>
+    <string name="app_list_shape_carousel">Cạnh nhau</string>
+    <string name="app_list_shape_knob">Tên bên cạnh núm xoay</string>
+    <string name="app_list_shape_cards">Thẻ</string>
+    <string name="app_list_shape_lens">Trong vòng kính tròn</string>
+    <string name="app_list_background_title">Nền</string>
+    <string name="app_list_background_theme">Của giao diện</string>
+    <string name="app_list_background_glow">Ánh sáng</string>
+    <string name="app_list_background_wallpaper">Hình nền</string>
+    <string name="app_list_highlight_title">Ứng dụng đang chọn</string>
+    <string name="app_list_highlight_box">Khung</string>
+    <string name="app_list_highlight_bar">Thanh màu</string>
+    <string name="app_list_highlight_tray">Khay phát sáng</string>
+    <string name="app_list_highlight_none">Chỉ lớn hơn</string>
     <string name="setup_section_app_list">Trong danh sách ứng dụng của xe</string>
     <string name="setup_app_list_hint">Tắt các ứng dụng bạn không muốn hiển thị trên xe.</string>
     <string name="setup_app_list_loading">Đang tìm ứng dụng…</string>
@@ -204,9 +234,13 @@
     <string name="setup_section_connection_log">Nhật ký kết nối</string>
     <string name="setup_section_car_buttons">Nút trên xe</string>
     <string name="setup_car_buttons_hint">Các phím AARE đã nhận từ xe này. Chọn chức năng cho từng phím; phím để ở “Mặc định” giữ hoạt động bình thường.</string>
+    <string name="setup_car_buttons_hold_hint">Nhấn giữ một phím có thể làm việc khác. Khi đó, nhấn ngắn có tác dụng lúc bạn thả phím.</string>
     <string name="setup_car_buttons_empty">Chưa nhận được nút nào. Hãy kết nối với xe và nhấn một nút.</string>
     <string name="setup_car_button_default">Mặc định</string>
+    <string name="setup_car_button_press">Nhấn</string>
+    <string name="setup_car_button_hold">Nhấn giữ</string>
     <string name="setup_car_action_home">Trang chủ</string>
+    <string name="setup_car_action_home_apps">Trang chủ / Ứng dụng</string>
     <string name="setup_car_action_back">Quay lại</string>
     <string name="setup_car_action_assistant">Trợ lý giọng nói</string>
     <string name="setup_car_action_play_pause">Phát/tạm dừng</string>
@@ -215,6 +249,8 @@
     <string name="setup_car_action_open_navigation">Mở ứng dụng dẫn đường</string>
     <string name="setup_car_action_open_media">Mở ứng dụng đa phương tiện</string>
     <string name="setup_car_action_open_phone">Mở ứng dụng Điện thoại</string>
+    <string name="setup_car_action_next_layout">Bố cục bảng điều khiển tiếp theo</string>
+    <string name="setup_car_action_layout_picker">Chọn bố cục bảng điều khiển</string>
     <string name="setup_car_action_nothing">Không làm gì</string>
     <string name="setup_car_key_up">Lên</string>
     <string name="setup_car_key_down">Xuống</string>
@@ -259,7 +295,6 @@
     <string name="accent_blue">Xanh dương</string>
     <string name="accent_white">Trắng</string>
     <string name="setup_switch_dark_bar">Thanh tối, ngay cả khi dùng màu ban ngày</string>
-    <string name="setup_switch_passenger">Chế độ hành khách: không có hạn chế khi lái xe (người lái không được dùng màn hình)</string>
     <string name="setup_switch_message_notifications">Thông báo tin nhắn</string>
     <string name="setup_switch_audio_next_connection">Âm thanh điện thoại trên xe (lần kết nối tiếp theo)</string>
 
@@ -297,7 +332,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Tin nhắn</string>
-    <string name="msg_page_subtitle">Thông báo nổi và đọc to</string>
     <string name="msg_check_notification_access_subtitle">Cần để xem tin nhắn trên xe</string>
     <string name="msg_toggle_banners_title">Hiện thông báo tin nhắn</string>
     <string name="msg_toggle_banners_subtitle">Hiện thông báo nổi trên màn hình xe cho mỗi tin nhắn mới</string>
@@ -317,25 +351,13 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Âm thanh xe hơi</string>
-    <string name="audio_page_subtitle">Cách âm thanh điện thoại truyền đến xe</string>
     <string name="audio_toggle_enable_title">Âm thanh điện thoại trên xe</string>
     <string name="audio_toggle_enable_subtitle">Nhạc, podcast, trợ lý ảo và, tùy phương thức, giọng điều hướng</string>
-    <string name="audio_using_method">Đang dùng: %1$s</string>
-    <string name="audio_no_method">Chưa thiết lập phương thức nào: hãy chọn một phương thức dưới đây.</string>
-    <string name="audio_section_methods">Các phương thức, tốt nhất trước</string>
-    <string name="audio_policy_ready">Đã sẵn sàng. Nhạc và giọng điều hướng truyền riêng đến xe, điện thoại vẫn im lặng.</string>
     <string name="audio_method_policy">Định tuyến âm thanh hệ thống (giống Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, nhạc và điều hướng tách riêng (giống Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku hoặc root</string>
     <string name="audio_method_root_policy">Root, nhạc và điều hướng tách riêng</string>
     <string name="audio_method_playback_capture">Quyền ghi màn hình</string>
-    <string name="audio_policy_not_ready">Giống Android Auto: nhạc và giọng điều hướng tách riêng, loa điện thoại tắt. Cần điện thoại đã root: cài AARE như ứng dụng hệ thống bằng module Magisk (xem README).</string>
-    <string name="audio_shizuku_ready">Đã sẵn sàng. Mọi âm thanh điện thoại phát ra đều truyền đến xe, kể cả giọng điều hướng; điện thoại vẫn im lặng.</string>
-    <string name="audio_shizuku_needs_android12">Cần Android 12 hoặc mới hơn.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku đang chạy: nhấn để cho phép AARE.</string>
-    <string name="audio_shizuku_install_hint">Không cần root. Cài Shizuku, khởi động nó (gỡ lỗi không dây, một lần mỗi khi khởi động lại máy), rồi trở lại đây.</string>
-    <string name="audio_playback_ready">Đã sẵn sàng. Chỉ phương tiện: không có giọng điều hướng, một số ứng dụng không hỗ trợ, và điện thoại vẫn tiếp tục phát.</string>
-    <string name="audio_playback_not_ready">Hoạt động ở mọi nơi, nhưng có hạn chế: chỉ phương tiện, không có giọng điều hướng. Android sẽ hỏi quyền ghi màn hình: chọn Toàn bộ màn hình (cũng được dùng cho màn hình điện thoại).</string>
     <string name="audio_notice_setup_hint">Mở AARE trên điện thoại và thiết lập âm thanh xe hơi để nghe điện thoại trên xe</string>
     <string name="audio_section_car_mic">Micrô của xe</string>
     <string name="audio_toggle_car_mic_title">Micrô của xe cho ứng dụng điện thoại</string>
@@ -350,12 +372,10 @@
     <string name="phone_toggle_enable_subtitle">Màn hình riêng của điện thoại, dùng cho các ứng dụng mà AARE không thể hiển thị (Google Maps, Waze). Tạm dừng khi điện thoại đang khóa, và khi đang lái xe trừ khi có ứng dụng điều hướng đang dẫn đường. Không khả dụng trên máy chủ đầu đĩa trừ khi được bật ở đó</string>
     <string name="phone_check_touch_title">Chạm trên màn hình điện thoại</string>
     <string name="phone_check_touch_subtitle">Bật AARE trong Trợ năng. Ứng dụng cài từ bên ngoài có thể cần bật "Cho phép cài đặt bị hạn chế" trong thông tin ứng dụng AARE trước</string>
-    <string name="phone_hint_touch_capture">Hình ảnh sử dụng quyền ghi màn hình (trang Âm thanh xe hơi, chọn Toàn bộ màn hình).</string>
     <string name="phone_app_row_subtitle">Màn hình riêng của điện thoại, dùng cho các ứng dụng mà AARE không thể hiển thị</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Trợ lý giọng nói</string>
-    <string name="assistant_page_subtitle">Nút trợ lý giọng nói mở ứng dụng nào</string>
     <string name="assistant_same_as_phone">Giống như trên điện thoại</string>
     <string name="assistant_no_default">Chưa đặt trợ lý mặc định trên điện thoại</string>
     <string name="assistant_has_car_app_subtitle">Trên màn hình xe, dùng micro của xe</string>
@@ -557,8 +577,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Dữ liệu xe</string>
     <string name="setup_page_car_data_subtitle">Tốc độ, số và cảm biến trực tiếp từ xe</string>
-    <string name="setup_page_about_title">Giới thiệu</string>
-    <string name="setup_page_about_subtitle">AARE là gì, các liên kết của dự án và những ai đã giúp xây dựng nó</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Kết nối với xe để xem dữ liệu của xe.</string>
@@ -623,7 +641,6 @@
     <string name="about_link_issues">Vấn đề</string>
     <string name="about_link_discussions">Thảo luận</string>
     <string name="about_section_thanks_title">Lời cảm ơn</string>
-    <string name="about_thanks_security_review">Đánh giá an ninh</string>
     <string name="about_thanks_code_and_docs">Mã nguồn và tài liệu</string>
     <string name="about_thanks_head_unit_reports">Báo cáo về đầu đĩa</string>
     <string name="about_thanks_reports">Báo cáo và ý tưởng</string>
@@ -660,9 +677,7 @@
     <string name="vehicles_builtin_fixes_title">Bản sửa lỗi xe tích hợp</string>
     <string name="vehicles_builtin_fixes_subtitle">Các bản sửa lỗi AARE cung cấp cho một số đầu xe cụ thể: không kết nối không dây ở nơi nó lỗi, kích thước video, giọng dẫn đường, xe điện, hình dạng điểm ảnh màn hình, tên mục Thoát, Wi-Fi đổi tên mỗi lần. Tắt: mọi xe hoạt động như trước. Một quy tắc trong vehicles.json có thể bật chúng cho một xe (builtInFixes).</string>
     <string name="quirks_section_title">Điểm đặc thù của xe</string>
-    <string name="quirks_subtitle">Đây, là danh sách điểm đặc thù.</string>
     <string name="quirks_hint">Ghi đè điểm đặc thù trong vehicles.json cho một xe: đầu xe kết nối gần nhất. Tự động giữ nguyên những gì bản sửa lỗi xe tích hợp và vehicles.json của bạn quy định cho xe đó. Các xe khác không bị ảnh hưởng.</string>
-    <string name="quirks_for_car">Cho %1$s</string>
     <string name="quirks_no_car">Kết nối với một xe một lần: sau đó có thể thay đổi điểm đặc thù của xe đó tại đây.</string>
     <string name="quirks_automatic">Tự động</string>
     <string name="quirks_on">Bật</string>
@@ -682,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Tạm dừng nhạc khi chỉ cấp quyền dẫn đường</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Bật: việc xe tự cấp quyền chỉ cho dẫn đường mà không được yêu cầu sẽ tạm dừng nhạc trên điện thoại, nhạc phát lại khi xe cấp quyền lần kế tiếp. Tắt: nhạc vẫn tiếp tục phát.</string>
     <string name="quirks_wireless_title">Không dây với xe này</string>
-    <string name="quirks_wireless_subtitle">Tự động: kết nối không dây trừ khi bản sửa lỗi xe tích hợp hoặc vehicles.json của bạn cho biết đầu xe này không thể. Cho phép: vẫn kết nối không dây trong trường hợp đó. Chặn: không bao giờ kết nối không dây với xe này; các xe khác và công tắc Không dây không bị ảnh hưởng.</string>
-    <string name="quirks_wireless_allow">Cho phép</string>
-    <string name="quirks_wireless_block">Chặn</string>
     <string name="quirks_changing_wifi_title">Tên Wi-Fi mới mỗi lần</string>
     <string name="quirks_changing_wifi_subtitle">Dành cho màn hình gắn thêm có Wi-Fi mang tên mới ở mỗi lần kết nối (carplay_wifi_…). Bật: đợi đến khi điện thoại thấy mạng đó rồi mới yêu cầu Android kết nối, và tiếp tục thử lại khoảng ba phút khi màn hình vẫn kết nối qua Bluetooth. Tắt: như với mọi xe.</string>
     <string name="ble_knob_title">Núm xoay Bluetooth</string>
@@ -695,7 +707,6 @@
     <string name="ble_knob_connected">Đã kết nối</string>
     <string name="ble_knob_not_connected">Chưa kết nối: AARE kết nối với nó khi đang chiếu</string>
     <string name="ble_knob_forget">Quên núm xoay</string>
-    <string name="ble_knob_buttons_hint">Sau khi bạn nhấn một lần, các nút của nó sẽ xuất hiện trong Nâng cao → Nút trên xe, nơi có thể chọn hành động cho từng nút.</string>
     <string name="ble_knob_none_found">Không tìm thấy núm xoay. Nó đã bật và ở gần chưa?</string>
     <string name="ble_knob_scan_failed">Không thể tìm núm xoay: hãy kiểm tra quyền Bluetooth, và Bluetooth (cùng vị trí trên Android 11 trở xuống) đã bật.</string>
     <string name="ble_knob_pairing">Đang ghép nối…</string>
@@ -752,8 +763,6 @@
     <string name="setup_nothing_to_open">Điện thoại này không có ứng dụng nào để mở nội dung này</string>
     <string name="setup_wallpaper_failed">Không thể dùng ảnh này làm hình nền</string>
     <string name="msg_autoreply_default">Tôi đang lái xe, tôi sẽ trả lời sau.</string>
-    <string name="audio_root_ready">Đã sẵn sàng, qua quyền root. Mọi âm thanh điện thoại phát ra đều chuyển sang xe, kể cả giọng điều hướng; điện thoại vẫn im lặng.</string>
-    <string name="audio_shizuku_or_root_hint">Trên điện thoại đã root (KernelSU, Magisk, APatch…), nhấn để cho phép root. Nếu không, hãy cài Shizuku và khởi động nó (gỡ lỗi không dây, mỗi lần khởi động lại một lần).</string>
     <string name="dash_menu_exit_to_car">Quay lại màn hình xe</string>
     <string name="media_action_retry">Thử lại</string>
     <string name="media_error_fix">Sửa</string>
@@ -798,7 +807,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Nhà</string>
     <string name="home_page_title">Hành động Nhà</string>
-    <string name="home_page_subtitle">Nút và giá trị nhà thông minh trên xe, qua MQTT hoặc HTTP</string>
     <string name="home_toggle_title">Hiện hành động Nhà trên xe</string>
     <string name="home_toggle_subtitle">Một ứng dụng Nhà và một thẻ trên bảng điều khiển. AARE chỉ kết nối tới máy chủ của bạn khi màn hình xe đang mở.</string>
     <string name="home_intro">Hành động là các nút phát một tin nhắn MQTT hoặc gửi một yêu cầu HTTP (mở cửa garage, bật đèn). Ô hiển thị một giá trị từ một topic MQTT hoặc một phản hồi HTTP. Home Assistant hoạt động qua REST API, webhook hoặc MQTT của nó.</string>
@@ -900,7 +908,6 @@
     <string name="home_preset_http_webhook_subtitle">Gửi một yêu cầu POST đến một địa chỉ</string>
     <string name="home_preset_http_json">Giá trị JSON qua HTTP</string>
     <string name="home_preset_http_json_subtitle">Một ô với một giá trị từ phản hồi JSON, được kiểm tra định kỳ</string>
-    <string name="home_car_empty">Hãy thiết lập hành động nhà trên điện thoại: AARE &gt; Hành động Nhà.</string>
     <string name="home_confirm_question">%1$s ngay bây giờ?</string>
     <string name="home_confirm_run">Chạy</string>
     <string name="home_action_done">Xong</string>
@@ -915,8 +922,6 @@
     <string name="home_error_http_lan_off">http:// thường đang tắt: hãy bật \"Cho phép http thường trên mạng gia đình của tôi\" cho máy chủ HTTP</string>
     <string name="home_error_tls">chứng chỉ của máy chủ không được tin cậy</string>
     <string name="home_error_generic">đã xảy ra lỗi</string>
-    <string name="shizuku_setup_title">Cấp quyền cho AARE bằng Shizuku</string>
-    <string name="shizuku_setup_subtitle">Một lần nhấn cấp những gì còn thiếu, không cần hộp thoại riêng của từng quyền: micro, vị trí, danh bạ, lịch sử gọi, lịch, cuộc gọi điện thoại, thiết bị lân cận (Bluetooth, Wi-Fi), mạng cục bộ, thông báo và quyền truy cập thông báo</string>
     <string name="shizuku_setup_working">Đang cấp…</string>
     <string name="shizuku_setup_result_title">Đã cấp bằng Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Mọi thứ đã được cấp từ trước.</string>

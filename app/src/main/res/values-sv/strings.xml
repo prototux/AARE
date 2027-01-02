@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Telefonskärmen är pausad medan telefonen är låst. Lås upp telefonen för att visa den.</string>
     <string name="mirror_driving_no_accessibility">Telefonskärmen är pausad under körning. För att visa navigeringsappar under körning, aktivera AARE i telefonens tillgänglighetsinställningar: det talar om för AARE vilken app som är öppen.</string>
     <string name="mirror_driving_nav_only">Telefonskärmen är pausad under körning. Den visar endast navigeringsappar.</string>
-    <string name="mirror_need_screen_capture">Telefonskärmen behöver Androids skärminspelningsbehörighet. Öppna AAREs Billjud-inställningar på telefonen, tryck på Skärminspelningsbehörighet och välj Hela skärmen.</string>
-    <string name="mirror_capture_failed">Android vägrade dela telefonskärmen. Tryck igen på Skärminspelningsbehörighet i AAREs Billjud-inställningar på telefonen och välj Hela skärmen.</string>
     <string name="mirror_need_accessibility">För att använda telefonen från bilen, aktivera AARE i telefonens tillgänglighetsinställningar.</string>
 
     <!-- common: shared across screens -->
@@ -24,32 +22,19 @@
     <string name="common_loading">Laddar</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Bilskärm</string>
-    <string name="setup_page_car_screen_subtitle">Färger, fältets position, telefonskärm</string>
+    <string name="setup_page_car_screen_title">Skärm</string>
     <string name="setup_page_apps_title">Appar</string>
-    <string name="setup_page_apps_subtitle">Vilka appar som visas i bilen</string>
-    <string name="setup_page_connection_title">Anslutning</string>
-    <string name="setup_page_connection_subtitle">Trådlöst, videokvalitet, dina bilar</string>
     <string name="setup_page_advanced_title">Avancerat</string>
-    <string name="setup_page_advanced_subtitle">Head unit-server, certifikat, logg</string>
-    <string name="setup_tagline">Öppen källkods bilprojicering</string>
     <string name="setup_status_certificate">certifikat: %1$s</string>
-    <string name="setup_status_disconnected_hint">Anslut telefonen till bilens Android Auto USB-port, eller anslut trådlöst till en ihopkopplad bil.</string>
     <string name="setup_status_last_error">Senaste fel: %1$s</string>
     <string name="setup_trust_new_cert">Lita på denna head units nya certifikat</string>
     <string name="setup_trust_head_unit">Lita på denna head unit</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Förhandsgranska bilskärm</string>
     <string name="setup_disconnect">Koppla från</string>
-    <string name="setup_finish_title">Slutför installationen</string>
-    <string name="setup_check_permissions_title">Behörigheter</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, plats, Bluetooth, Wi-Fi i närheten, aviseringar, samtal, kontakter och kalender</string>
     <string name="setup_check_notification_access_title">Aviseringsåtkomst</string>
-    <string name="setup_check_notification_access_subtitle">Meddelanden, vägbeskrivningar från Google Maps och Waze, spelas nu</string>
-    <string name="setup_check_audio_subtitle">Låter telefonens ljud nå bilen</string>
     <string name="setup_action_set_up">Konfigurera</string>
     <string name="setup_old_android_title">Körs på en äldre Android</string>
-    <string name="setup_old_android_message">AARE körs även på Android 7, men Android 8 är den bättre stödda basen. På Android 7 kan anslutningsaviseringar inte placeras i sin egen kanal, så de kan inte tystas separat från AAREs andra aviseringar i systeminställningarna. Allt annat fungerar på samma sätt, eller faller automatiskt tillbaka till en äldre metod.</string>
+    <string name="setup_old_android_message">AARE körs även på Android 6 och 7, men Android 8 är den bättre stödda basen. På Android 6 och 7 kan anslutningsaviseringar inte placeras i sin egen kanal, så de kan inte tystas separat från AAREs andra aviseringar i systeminställningarna. Allt annat fungerar på samma sätt, eller faller automatiskt tillbaka till en äldre metod.</string>
     <string name="setup_old_android_dont_show_again">Visa inte igen</string>
     <string name="setup_section_connecting">Ansluter</string>
     <string name="setup_toggle_wireless_title">Trådlöst</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Inbyggd</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Inbyggda head units och eftermonterade trådlösa adaptrar (i bilens USB) förväntar sig att telefonen svarar i olika ordning. Automatiskt använder standardordningen, eller adapterordningen för en bil som senast anslöt med den. Välj Adapter om din trådlösa adapter inte ansluter; Inbyggd går tillbaka till standardordningen för alla bilar.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Snabbare trådlös återanslutning</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">För bilar som erbjuder det: efter en första trådlös anslutning återansluter telefonen via bilens Wi-Fi utan installationssteget via Bluetooth. Sparar bilens Wi-Fi-lösenord på den här telefonen. Lita på bilen en gång från aviseringen. En bil där det fortsätter att misslyckas går tillbaka till Bluetooth. Android 11 och senare.</string>
     <string name="setup_toggle_resume_music_title">Återuppta musik</string>
     <string name="setup_toggle_resume_music_subtitle">Startar den senast spelade musikappen när bilen ansluter</string>
     <string name="setup_toggle_calls_speaker_title">Samtal via telefonens högtalare</string>
@@ -83,7 +70,6 @@
     <string name="setup_action_forget">Glöm</string>
     <string name="setup_section_trusted_head_units">Betrodda head units</string>
     <string name="setup_trusted_head_units_hint">En ihopkopplad trådlös bil blir betrodd vid den första anslutningen; en ny USB- eller utvecklar-head unit först efter att du trycker på Lita på (i dess avisering eller på hemskärmen). Lita bara på en head unit som du är ansluten till just nu. Om en head unit senare visar ett annat certifikat blir du tillfrågad igen: lita bara på den om dess programvara har uppdaterats.</string>
-    <string name="setup_trusted_head_units_empty">Inga än.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Utseende</string>
     <string name="setup_choice_colors">Färger</string>
@@ -122,6 +108,7 @@
     <string name="dash_card_map">Karta</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Nästa kalenderhändelse</string>
+    <string name="dash_card_month">Den här månaden</string>
     <string name="dash_cards_hint_turns">Det första kortet får mest plats, det andra syns alltid och resten turas om: svep för att se dem.</string>
     <string name="dash_stack_previous">Föregående kort</string>
     <string name="dash_stack_next">Nästa kort</string>
@@ -131,6 +118,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Kort utan plats turas om</string>
     <string name="dash_take_turns_subtitle">På den sista platsen, ett i taget: svep för att se dem</string>
+    <string name="dash_layout_shared_title">Flera kort på den här platsen</string>
+    <string name="dash_layout_shared_hint">Ett i taget: svep för att se de andra</string>
+    <string name="dash_layout_shared_empty">Ett kort utan något att visa lämnar sin plats till nästa.</string>
+    <string name="dash_layout_shared_choose">Välj kort</string>
     <string name="dash_no_events">Inga händelser</string>
     <string name="faces_page_title">Klocka och egna kort</string>
     <string name="faces_section_own">Egna kort</string>
@@ -161,6 +152,9 @@
     <string name="rail_widget_temperature">Utetemperatur</string>
     <string name="rail_widget_battery">Telefonens batteri</string>
     <string name="rail_widget_weather">Väder</string>
+    <string name="rail_buttons_title">Hörnknappar</string>
+    <string name="rail_buttons_hint">I förarens ände av fältet (eller aktivitetsfältet), den första i hörnet. Appar/Hem finns alltid kvar. Layoutknappen visas när du har sparat en layout för instrumentpanelen.</string>
+    <string name="rail_button_layouts">Instrumentpanelens layout</string>
     <string name="setup_choice_wallpaper">Bakgrund</string>
     <string name="setup_wallpaper_none">Ingen</string>
     <string name="setup_wallpaper_photo">Foto</string>
@@ -177,6 +171,42 @@
     <string name="setup_section_driving">Körning</string>
     <string name="setup_toggle_passenger_title">Passagerarläge</string>
     <string name="setup_toggle_passenger_subtitle">Ignorerar bilens körstatus: skrivande, långa listor och telefonskärmen förblir tillgängliga under körning, för en passagerare. Föraren får inte använda skärmen under körning.</string>
+    <string name="app_list_style_title">Applista</string>
+    <string name="app_list_style_grid">Rutnät</string>
+    <string name="app_list_style_list">Lista</string>
+    <string name="app_list_style_hint">Lista: en kolumn med den valda appen större i mitten. För bilar med vridreglage.</string>
+    <string name="app_list_look_title">Listans utseende</string>
+    <string name="app_list_look_plain">Enkel</string>
+    <string name="app_list_look_dial">Skala</string>
+    <string name="app_list_look_big_icon">Stor ikon</string>
+    <string name="app_list_look_carousel">Karusell</string>
+    <string name="app_list_look_knob">Vridreglage och lista</string>
+    <string name="app_list_look_cards">Kort</string>
+    <string name="app_list_look_tray">Bricka</string>
+    <string name="app_list_look_floor_dial">Skala på golvet</string>
+    <string name="app_list_look_ring">Roterande ring</string>
+    <string name="app_list_accent_background">Bakgrundsfärg</string>
+    <string name="app_list_accent_selected">Den valda appens färg</string>
+    <string name="app_list_accent_same">Samma som accentfärgen</string>
+    <string name="app_list_look_hint">Bilden är instrumentpanelens bakgrund.</string>
+    <string name="app_list_shape_title">Placering</string>
+    <string name="app_list_shape_centre">Centrerad</string>
+    <string name="app_list_shape_left">Till vänster</string>
+    <string name="app_list_shape_arc">Runt en skala</string>
+    <string name="app_list_shape_split">Till vänster med en stor ikon</string>
+    <string name="app_list_shape_carousel">Sida vid sida</string>
+    <string name="app_list_shape_knob">Namn bredvid ett vridreglage</string>
+    <string name="app_list_shape_cards">Kort</string>
+    <string name="app_list_shape_lens">I en glascirkel</string>
+    <string name="app_list_background_title">Bakgrund</string>
+    <string name="app_list_background_theme">Temats</string>
+    <string name="app_list_background_glow">Sken</string>
+    <string name="app_list_background_wallpaper">Instrumentpanelens bakgrund</string>
+    <string name="app_list_highlight_title">Vald app</string>
+    <string name="app_list_highlight_box">Ram</string>
+    <string name="app_list_highlight_bar">Färgad stapel</string>
+    <string name="app_list_highlight_tray">Upplyst bricka</string>
+    <string name="app_list_highlight_none">Bara större</string>
     <string name="setup_section_app_list">I bilens applista</string>
     <string name="setup_app_list_hint">Stäng av de appar du inte vill ha i bilen.</string>
     <string name="setup_app_list_loading">Söker efter appar…</string>
@@ -204,9 +234,13 @@
     <string name="setup_section_connection_log">Anslutningslogg</string>
     <string name="setup_section_car_buttons">Bilens knappar</string>
     <string name="setup_car_buttons_hint">Knappar som AARE har sett från den här bilen. Välj vad var och en gör; en knapp som står på ”Standard” behåller sin vanliga funktion.</string>
+    <string name="setup_car_buttons_hold_hint">En knapp kan göra något annat när den hålls ned. Då verkar ett kort tryck först när du släpper.</string>
     <string name="setup_car_buttons_empty">Inga knappar sedda än. Anslut till en bil och tryck på en.</string>
     <string name="setup_car_button_default">Standard</string>
+    <string name="setup_car_button_press">Tryck</string>
+    <string name="setup_car_button_hold">Håll ned</string>
     <string name="setup_car_action_home">Hem</string>
+    <string name="setup_car_action_home_apps">Hem / Appar</string>
     <string name="setup_car_action_back">Tillbaka</string>
     <string name="setup_car_action_assistant">Röstassistent</string>
     <string name="setup_car_action_play_pause">Spela/pausa</string>
@@ -215,6 +249,8 @@
     <string name="setup_car_action_open_navigation">Öppna navigeringsappen</string>
     <string name="setup_car_action_open_media">Öppna mediaappen</string>
     <string name="setup_car_action_open_phone">Öppna telefonappen</string>
+    <string name="setup_car_action_next_layout">Instrumentpanelens nästa layout</string>
+    <string name="setup_car_action_layout_picker">Välj instrumentpanelens layout</string>
     <string name="setup_car_action_nothing">Ingenting</string>
     <string name="setup_car_key_up">Upp</string>
     <string name="setup_car_key_down">Ned</string>
@@ -259,7 +295,6 @@
     <string name="accent_blue">Blå</string>
     <string name="accent_white">Vit</string>
     <string name="setup_switch_dark_bar">Mörkt fält, även med dagfärger</string>
-    <string name="setup_switch_passenger">Passagerarläge: inga körbegränsningar (föraren får inte använda skärmen)</string>
     <string name="setup_switch_message_notifications">Meddelandeaviseringar</string>
     <string name="setup_switch_audio_next_connection">Telefonljud i bilen (nästa anslutning)</string>
 
@@ -297,7 +332,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Meddelanden</string>
-    <string name="msg_page_subtitle">Banners och uppläsning</string>
     <string name="msg_check_notification_access_subtitle">Behövs för att se meddelanden i bilen</string>
     <string name="msg_toggle_banners_title">Visa meddelandeaviseringar</string>
     <string name="msg_toggle_banners_subtitle">En banner på bilskärmen för varje nytt meddelande</string>
@@ -317,25 +351,13 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Billjud</string>
-    <string name="audio_page_subtitle">Hur telefonens ljud når bilen</string>
     <string name="audio_toggle_enable_title">Telefonljud i bilen</string>
     <string name="audio_toggle_enable_subtitle">Musik, poddar, assistenten och, beroende på metod, navigeringsrösten</string>
-    <string name="audio_using_method">Använder: %1$s</string>
-    <string name="audio_no_method">Ingen metod är konfigurerad än: välj en nedan.</string>
-    <string name="audio_section_methods">Metoder, bästa först</string>
-    <string name="audio_policy_ready">Klart. Musik och navigeringsröst går separat till bilen, telefonen förblir tyst.</string>
     <string name="audio_method_policy">Systemets ljudrouting (som Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, musik och navigering separat (som Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku eller root</string>
     <string name="audio_method_root_policy">Root, musik och navigering separat</string>
     <string name="audio_method_playback_capture">Skärminspelningsbehörighet</string>
-    <string name="audio_policy_not_ready">Som Android Auto: musik och navigeringsröst separat, telefonhögtalare av. Kräver en rootad telefon: installera AARE som systemapp med Magisk-modulen (se README).</string>
-    <string name="audio_shizuku_ready">Klart. Allt telefonen spelar går till bilen, inklusive navigeringsröst; telefonen förblir tyst.</string>
-    <string name="audio_shizuku_needs_android12">Kräver Android 12 eller nyare.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku körs: tryck för att tillåta AARE.</string>
-    <string name="audio_shizuku_install_hint">Ingen root behövs. Installera Shizuku, starta det (trådlös felsökning, en gång per omstart), och kom sedan tillbaka hit.</string>
-    <string name="audio_playback_ready">Klart. Endast media: ingen navigeringsröst, vissa appar avstår, och telefonen fortsätter också att spela.</string>
-    <string name="audio_playback_not_ready">Fungerar överallt, med begränsningar: endast media, ingen navigeringsröst. Android frågar om att spela in skärmen: välj Hela skärmen (används också av telefonskärmen).</string>
     <string name="audio_notice_setup_hint">Öppna AARE på telefonen och konfigurera Billjud för att höra telefonen i bilen</string>
     <string name="audio_section_car_mic">Bilens mikrofon</string>
     <string name="audio_toggle_car_mic_title">Bilens mikrofon för telefonens appar</string>
@@ -350,12 +372,10 @@
     <string name="phone_toggle_enable_subtitle">Telefonens egen skärm, för appar AARE inte kan hosta (Google Maps, Waze). Pausad medan telefonen är låst, och under körning om inte en navigeringsapp guidar. Erbjuds inte på head unit-servern om det inte är aktiverat där</string>
     <string name="phone_check_touch_title">Beröring på telefonskärmen</string>
     <string name="phone_check_touch_subtitle">Aktivera AARE i Tillgänglighet. Sidoladdade appar kan först behöva "Tillåt begränsade inställningar" i AAREs appinfo</string>
-    <string name="phone_hint_touch_capture">Bilden använder skärminspelningsbehörigheten (sidan Billjud, välj Hela skärmen).</string>
     <string name="phone_app_row_subtitle">Telefonens egen skärm, för appar AARE inte kan hosta</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Röstassistent</string>
-    <string name="assistant_page_subtitle">Vad röstknappen öppnar</string>
     <string name="assistant_same_as_phone">Samma som telefonen</string>
     <string name="assistant_no_default">Ingen standardassistent inställd på telefonen</string>
     <string name="assistant_has_car_app_subtitle">På bilskärmen, med bilens mikrofon</string>
@@ -557,8 +577,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Bildata</string>
     <string name="setup_page_car_data_subtitle">Hastighet, växel och sensorer direkt från bilen</string>
-    <string name="setup_page_about_title">Om</string>
-    <string name="setup_page_about_subtitle">Vad AARE är, projektlänkarna och vem som hjälpte till att bygga det</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Anslut till en bil för att se dess data.</string>
@@ -623,7 +641,6 @@
     <string name="about_link_issues">Problem</string>
     <string name="about_link_discussions">Diskussioner</string>
     <string name="about_section_thanks_title">Tack</string>
-    <string name="about_thanks_security_review">Säkerhetsgranskning</string>
     <string name="about_thanks_code_and_docs">Kod och dokumentation</string>
     <string name="about_thanks_head_unit_reports">Rapporter om head units</string>
     <string name="about_thanks_reports">Rapporter och idéer</string>
@@ -660,9 +677,7 @@
     <string name="vehicles_builtin_fixes_title">Inbyggda bilkorrigeringar</string>
     <string name="vehicles_builtin_fixes_subtitle">Korrigeringar som AARE levererar för vissa huvudenheter: ingen trådlös anslutning där den misslyckas, videostorlek, navigeringsröst, elbilar, skärmens pixelform, namnet på Avsluta, Wi-Fi som byter namn varje gång. Av: varje bil fungerar som förut. En regel i vehicles.json kan slå på dem för en bil (builtInFixes).</string>
     <string name="quirks_section_title">Bilens egenheter</string>
-    <string name="quirks_subtitle">Detta, är listan över egenheter.</string>
     <string name="quirks_hint">Åsidosätt vehicles.json:s egenheter för en bil: den huvudenhet som anslöts senast. Automatiskt behåller det som de inbyggda bilkorrigeringarna och din vehicles.json säger om den. Andra bilar påverkas inte.</string>
-    <string name="quirks_for_car">För %1$s</string>
     <string name="quirks_no_car">Anslut till en bil en gång: dess egenheter kan sedan ändras här.</string>
     <string name="quirks_automatic">Automatiskt</string>
     <string name="quirks_on">På</string>
@@ -682,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Pausa musik vid endast vägledning</string>
     <string name="quirks_pause_on_guidance_only_subtitle">På: en oombedd tilldelning med endast vägledning från bilen pausar telefonens musik, som spelas igen vid bilens nästa tilldelning. Av: musiken fortsätter spela.</string>
     <string name="quirks_wireless_title">Trådlöst med denna bil</string>
-    <string name="quirks_wireless_subtitle">Automatiskt: anslut trådlöst om inte de inbyggda bilkorrigeringarna eller din vehicles.json säger att denna huvudenhet inte kan. Tillåt: anslut trådlöst även då. Blockera: anslut aldrig trådlöst till denna bil; andra bilar och Trådlöst-reglaget påverkas inte.</string>
-    <string name="quirks_wireless_allow">Tillåt</string>
-    <string name="quirks_wireless_block">Blockera</string>
     <string name="quirks_changing_wifi_title">Nytt Wi-Fi-namn varje gång</string>
     <string name="quirks_changing_wifi_subtitle">För eftermarknadsskärmar vars Wi-Fi får ett nytt namn vid varje anslutning (carplay_wifi_…). På: vänta tills telefonen ser nätverket innan Android ombeds ansluta, och fortsätt försöka igen i ungefär tre minuter så länge skärmen är ansluten via Bluetooth. Av: som för vilken bil som helst.</string>
     <string name="ble_knob_title">Bluetooth-vred</string>
@@ -695,7 +707,6 @@
     <string name="ble_knob_connected">Anslutet</string>
     <string name="ble_knob_not_connected">Inte anslutet: AARE ansluter under projicering</string>
     <string name="ble_knob_forget">Glöm vredet</string>
-    <string name="ble_knob_buttons_hint">När du har tryckt på dem en gång visas knapparna under Avancerat → Bilens knappar, där varje knapp kan få en åtgärd.</string>
     <string name="ble_knob_none_found">Inget vred hittades. Är det på och i närheten?</string>
     <string name="ble_knob_scan_failed">Kunde inte söka efter vred: kontrollera Bluetooth-behörigheten och att Bluetooth (och på Android 11 och äldre plats) är på.</string>
     <string name="ble_knob_pairing">Parkopplar…</string>
@@ -753,8 +764,6 @@
     <string name="setup_nothing_to_open">Den här telefonen har ingen app som kan öppna detta</string>
     <string name="setup_wallpaper_failed">Kunde inte använda det här fotot som bakgrundsbild</string>
     <string name="msg_autoreply_default">Jag kör just nu, jag svarar senare.</string>
-    <string name="audio_root_ready">Klart, via root. Allt telefonen spelar går till bilen, inklusive navigeringsröst; telefonen förblir tyst.</string>
-    <string name="audio_shizuku_or_root_hint">På en rootad telefon (KernelSU, Magisk, APatch…), tryck för att tillåta root. Installera annars Shizuku och starta det (trådlös felsökning, en gång per omstart).</string>
     <string name="dash_menu_exit_to_car">Avsluta till bilen</string>
     <string name="media_action_retry">Försök igen</string>
     <string name="media_error_fix">Åtgärda</string>
@@ -799,7 +808,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Hem</string>
     <string name="home_page_title">Hem-åtgärder</string>
-    <string name="home_page_subtitle">Smarta hem-knappar och värden i bilen, via MQTT eller HTTP</string>
     <string name="home_toggle_title">Visa hem-åtgärder i bilen</string>
     <string name="home_toggle_subtitle">En Hem-app och ett instrumentpanelskort. AARE ansluter till dina servrar bara medan bilskärmen är på.</string>
     <string name="home_intro">Åtgärder är knappar som publicerar ett MQTT-meddelande eller skickar en HTTP-förfrågan (öppna garaget, slå på lamporna). Rutor visar ett värde från en MQTT-topic eller ett HTTP-svar. Home Assistant fungerar via sitt REST-API, en webhook eller MQTT.</string>
@@ -902,7 +910,6 @@
     <string name="home_preset_http_webhook_subtitle">Skickar en POST till en adress</string>
     <string name="home_preset_http_json">HTTP JSON-värde</string>
     <string name="home_preset_http_json_subtitle">En ruta med ett värde från ett JSON-svar, som avfrågas</string>
-    <string name="home_car_empty">Konfigurera hem-åtgärder på telefonen: AARE &gt; Hem-åtgärder.</string>
     <string name="home_confirm_question">%1$s nu?</string>
     <string name="home_confirm_run">Kör</string>
     <string name="home_action_done">Klart</string>
@@ -917,8 +924,6 @@
     <string name="home_error_http_lan_off">vanlig http:// är av: aktivera \"Tillåt vanlig http på mitt hemnätverk\" för HTTP-servern</string>
     <string name="home_error_tls">serverns certifikat är inte betrott</string>
     <string name="home_error_generic">något gick fel</string>
-    <string name="shizuku_setup_title">Ge AARE behörigheter med Shizuku</string>
-    <string name="shizuku_setup_subtitle">Ett tryck ger det som fortfarande saknas, utan varje behörighets egen dialog: mikrofon, plats, kontakter, samtalslogg, kalender, telefonsamtal, enheter i närheten (Bluetooth, Wi-Fi), lokalt nätverk, aviseringar och aviseringsåtkomst</string>
     <string name="shizuku_setup_working">Ger behörighet…</string>
     <string name="shizuku_setup_result_title">Gett med Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Allt var redan gett.</string>

@@ -85,13 +85,18 @@ class CarScreenReachabilityCheckTest {
             "Not a control: swallows taps behind the confirmation card so they don't reach the home screen.",
         ),
         Allowed(
+            "src/main/java/net/prototux/aare/ui/car/RailButtons.kt",
+            "Checkbox(checked = shown, onCheckedChange = null, enabled = !fixed)",
+            "Decorative: the row around it is carClickable (Apps/Home can't be left out, so its row isn't).",
+        ),
+        Allowed(
             "src/main/java/net/prototux/aare/ui/car/RailWidgets.kt",
             "Checkbox(checked = shown, onCheckedChange = null)",
             "Decorative: the row around it is carClickable.",
         ),
         Allowed(
-            "src/main/java/net/prototux/aare/ui/car/CarSettingsScreen.kt",
-            "Switch(checked = checked, onCheckedChange = onChange)",
+            "src/main/java/net/prototux/aare/ui/car/CarSettingRows.kt",
+            "Switch(checked = checked, onCheckedChange = null, enabled = enabled)",
             "the row around it is carClickable and already knob-focusable and highlighted; no " +
                 "knob-steppable switch exists yet (carAdjustable, issue #320 item 3).",
         ),
@@ -103,7 +108,7 @@ class CarScreenReachabilityCheckTest {
         Allowed(
             "src/main/java/net/prototux/aare/host/templates/ListUi.kt",
             "Switch(",
-            "the row around it is carClickable and already knob-focusable and highlighted, same as CarSettingsScreen's SwitchRow.",
+            "the row around it is carClickable and already knob-focusable and highlighted, same as CarSettingRows' SwitchRow.",
         ),
         Allowed(
             "src/main/java/net/prototux/aare/media/NowPlayingView.kt",
@@ -120,6 +125,11 @@ class CarScreenReachabilityCheckTest {
             "src/main/java/net/prototux/aare/player/VideoPlayerScreen.kt",
             ".clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { pokes++ }",
             "tapping the video surface wakes the hidden controls; a knob or D-pad wakes them through CarRuntime.screenInput.",
+        ),
+        Allowed(
+            "src/main/java/net/prototux/aare/player/VideoFloating.kt",
+            "detectDragGestures(",
+            "touch drag moves and docks the floating video; the knob moves, resizes and docks it through move mode (CarKnobCapture).",
         ),
     )
 

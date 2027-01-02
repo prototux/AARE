@@ -11,20 +11,25 @@ class SdpThrottle(
     /**
      * Whether to call `fetchUuidsWithSdp()` on a connecting/probed Bluetooth device.
      *
-     * Avoids hammering the car's native hands-free Bluetooth (e.g. Mazda Connect HFP/A2DP) with
-     * SDP discovery on every ignition cycle:
+     * Keeps SDP discovery of the car's native hands-free Bluetooth (e.g. Mazda Connect HFP/A2DP) out
+     * of the way of the wireless adapter next to it, on every ignition cycle:
      * - Never queries unbonded devices or devices that already advertise the AA wireless UUID.
-     * - Queries devices whose cached UUIDs are null/empty, or at most once per [ttlMs] (~24 h).
+     * - Queries devices whose cached UUIDs are null/empty, and [connected] ones each time unless
+     *   [anotherOffersIt], a bonded device that does advertise it: a car may list the service only a
+     *   minute after its Bluetooth came up (#676).
+     * - Any other at most once per [ttlMs] (~24 h).
      */
     fun shouldQuery(
         bonded: Boolean,
         hasAaUuid: Boolean,
         cachedUuidsEmpty: Boolean,
+        connected: Boolean,
+        anotherOffersIt: Boolean,
         lastQueriedAtMs: Long?,
         nowMs: Long,
     ): Boolean {
         if (!bonded || hasAaUuid) return false
-        if (cachedUuidsEmpty) return true
+        if (cachedUuidsEmpty || connected && !anotherOffersIt) return true
         return lastQueriedAtMs == null || nowMs - lastQueriedAtMs >= ttlMs
     }
 

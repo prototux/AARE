@@ -16,7 +16,7 @@ import net.prototux.aare.DiagLog
 
 /**
  * Puts phone calls on the phone's own loudspeaker and microphone while connected to the car
- * (Settings.callsOnPhoneSpeaker, off by default).
+ * (Settings.calls.callsOnPhoneSpeaker, off by default).
  *
  * Calls normally go wherever Android routes them, usually the car's Bluetooth hands-free link. Some
  * setups have no working hands-free microphone (wireless adapters that don't pass it through, head

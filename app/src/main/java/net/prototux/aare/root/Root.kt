@@ -29,7 +29,7 @@ object Root {
         (path.orEmpty().split(':') + KNOWN_DIRS).filter { it.isNotBlank() }.distinct().any { exists("$it/su") }
 
     /** The user allowed root, and su granted it: the stored setting ([Privileged] adds whether su refused since). */
-    fun allowed(context: Context): Boolean = Settings(context).rootAllowed
+    fun allowed(context: Context): Boolean = Settings(context).app.rootAllowed
 
     /**
      * Runs `su -c id` once, off the main thread (the root manager asks the user), and allows root if
@@ -42,7 +42,7 @@ object Root {
         Thread {
             val r = runFixed(listOf("su", "-c", "id"), ASK_TIMEOUT_MS)
             val granted = r.output.contains("uid=0")
-            if (granted) settings.rootAllowed = true
+            if (granted) settings.app.rootAllowed = true
             when {
                 granted -> Privileged.rootGranted(app)
                 // No answer in time (a prompt left open) is no answer: not a refusal.
@@ -55,7 +55,7 @@ object Root {
 
     /** No more root: nothing starts a root helper from now on. */
     fun forbid(context: Context) {
-        Settings(context).rootAllowed = false
+        Settings(context).app.rootAllowed = false
         Privileged.refresh(context)
     }
 }

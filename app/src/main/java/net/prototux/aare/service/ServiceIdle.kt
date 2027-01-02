@@ -21,9 +21,11 @@ internal object ServiceIdle {
         val consentHeld: Boolean,
         /** A certificate download is on its way: its result is stored and announced by the service. */
         val certDownloading: Boolean,
+        /** After a Disconnect, the car's Bluetooth link is kept for its own connect button ([CarConnectButton]). */
+        val waitingForButton: Boolean,
     )
 
     fun keepAlive(s: Snapshot): Boolean =
         s.hasSession || s.usbPermissionPending || s.usbWaiting || s.serverListening || s.wirelessConnecting ||
-            s.reconnecting || s.consentHeld || s.certDownloading
+            s.reconnecting || s.consentHeld || s.certDownloading || s.waitingForButton
 }

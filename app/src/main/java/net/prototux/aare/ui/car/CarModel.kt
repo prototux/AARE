@@ -2,21 +2,25 @@ package net.prototux.aare.ui.car
 
 import net.prototux.aare.Settings
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import net.prototux.aare.car.CarChrome
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
 import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FaceSpec
+import net.prototux.aare.link.CarChrome
 import net.prototux.aare.notify.PhoneGuidance
+import net.prototux.aare.settings.AssistantPrefs
 import net.prototux.aare.ui.theme.AareTheme
 
 /**
@@ -54,7 +58,35 @@ class NowPlaying(
 
 /** A track of the playing app's queue, for the dashboard's queue card. */
 @Immutable
-data class QueueTrack(val id: Long, val title: String, val subtitle: String, val current: Boolean)
+data class QueueTrack(
+    val id: Long,
+    val title: String,
+    val subtitle: String,
+    val current: Boolean,
+    val art: Bitmap? = null,
+    val artUri: Uri? = null,
+    val artData: ByteArray? = null,
+    val owner: String? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is QueueTrack) return false
+        return id == other.id && title == other.title && subtitle == other.subtitle && current == other.current &&
+            art == other.art && artUri == other.artUri && artData.contentEquals(other.artData) && owner == other.owner
+    }
+
+    override fun hashCode(): Int {
+        var r = id.hashCode()
+        r = 31 * r + title.hashCode()
+        r = 31 * r + subtitle.hashCode()
+        r = 31 * r + current.hashCode()
+        r = 31 * r + (art?.hashCode() ?: 0)
+        r = 31 * r + (artUri?.hashCode() ?: 0)
+        r = 31 * r + (artData?.contentHashCode() ?: 0)
+        r = 31 * r + (owner?.hashCode() ?: 0)
+        return r
+    }
+}
 
 /** The car UI's navigation: the dashboard, the app grid, or one app full screen. */
 sealed interface CarScreen {
@@ -121,6 +153,8 @@ class CarUiState {
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
     var headUnitName by mutableStateOf("")
+    /** The phone's car-screen preview, not a car: it doesn't record the car's dashboard size. */
+    var preview by mutableStateOf(false)
     var listening by mutableStateOf(false)
     /** Recent notifications (messages), newest first, for the notification centre. */
     val history = mutableStateListOf<CarNotice>()
@@ -167,10 +201,10 @@ class CarUiState {
     /** A phone assistant without a car app, opened on the phone, running as a session (its bar), or null. */
     var phoneAssistant by mutableStateOf<PhoneAssistantShown?>(null)
     /** How the assistant is stopped (Settings.ASSISTANT_STOP_*). */
-    var assistantStopStyle by mutableStateOf(Settings.ASSISTANT_STOP_VOICE_BUTTON)
+    var assistantStopStyle by mutableStateOf(AssistantPrefs.ASSISTANT_STOP_VOICE_BUTTON)
     /** The voice button is a stop button now: the assistant is on, and that's the chosen way to stop it. */
     val voiceButtonIsStop: Boolean
-        get() = assistantStopStyle == Settings.ASSISTANT_STOP_VOICE_BUTTON &&
+        get() = assistantStopStyle == AssistantPrefs.ASSISTANT_STOP_VOICE_BUTTON &&
             (listening || assistantAppId != null || assistantStandalonePkg != null || phoneAssistant != null)
     /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
     var phoneGuidance by mutableStateOf<PhoneGuidance?>(null)
@@ -188,20 +222,28 @@ class CarUiState {
     var barRevealed by mutableStateOf(false)
     /** The rail's status widgets, in order (a setting). */
     var railWidgets by mutableStateOf(RailWidget.DEFAULT)
+    /** The buttons at the driver's end of the rail, the one in the corner first (a setting). */
+    var railButtons by mutableStateOf(RailEndButton.DEFAULT)
     /** The rail's chosen apps, in order (a setting; empty = the rail's built-in set). */
     var railApps by mutableStateOf<List<String>>(emptyList())
     /** A narrower rail: smaller icons, tighter spacing (a setting). */
     var compactRail by mutableStateOf(false)
     /** The space between the rail's apps in dp (a setting; null = the standard one, [railGapDp]). */
     var railSpacing by mutableStateOf<Int?>(null)
+    /** How the app list shows the apps (a setting). */
+    var appListStyle by mutableStateOf(AppListStyle.GRID)
+    /** Its look as a list (a setting). */
+    var appListLook by mutableStateOf(AppListLook.PLAIN)
     /** The dashboard's cards, in order (a setting). */
     var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
-    /** The layouts made in the layout editor, per head unit (a setting). */
+    /** The layouts made in the layout editor: the shared ones, and each head unit's own (a setting). */
     internal var dashLayouts by mutableStateOf(DashLayoutStore())
-    /** The dashboard uses this car's chosen layout ([dashLayouts]); false: always the automatic one. */
+    /** The dashboard every car shares uses its chosen layout ([dashLayouts]); false: the automatic one. Nothing to a car with its own. */
     var dashboardCustom by mutableStateOf(false)
+    /** The layout switch shows a shelf and tries each layout (Settings.dashboard.dashboardLayoutPreview); false: straight to the next. */
+    var dashboardLayoutPreview by mutableStateOf(true)
 
     /**
      * Whether the dashboard can show [card]: in the automatic card list, or in this car's chosen layout.
@@ -211,7 +253,7 @@ class CarUiState {
 
     /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
     fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
-        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { add(it.cardId) } }
+        shownDashLayout?.root?.leaves()?.forEach { addAll(it.cards) }
     }
 
     /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
@@ -230,8 +272,16 @@ class CarUiState {
     var dashTakeTurns by mutableStateOf(false)
     /** Seconds before the cards taking turns change by themselves; 0: only with a swipe (a setting). */
     var dashRotateSeconds by mutableStateOf(0)
+    /** The media card's buttons hide after a few seconds while music plays (a setting, off by default). */
+    var mediaCardButtonsSink by mutableStateOf(false)
     /** The id of the card showing among those taking turns; null: the first of them. */
     var dashTurnCard by mutableStateOf<String?>(null)
+    /** The id of the card showing in each shared slot of a saved layout, by slot id; none: its first. */
+    val dashSlotCards = mutableStateMapOf<String, String>()
+    /** The car's own screen density (dpi; 0 before the video is set up), which [screenWidthDp] is at. */
+    var carDensityDpi by mutableIntStateOf(0)
+    /** The density the car screen is drawn at now: [carDensityDpi], or the shown layout's own (see resolveCarDensity). */
+    var densityDpi by mutableIntStateOf(0)
     /** The car screen's size in dp, once the video is set up (0 before): with [headUnitName], it picks the saved layouts. */
     var screenWidthDp by mutableStateOf(0)
     var screenHeightDp by mutableStateOf(0)
@@ -254,8 +304,12 @@ class CarUiState {
     /** The dashboard shows the layout editor. */
     var editingLayout by mutableStateOf(false)
 
-    /** The dashboard's layout picker is open (Home on the dashboard), see DashLayoutSwitch. */
+    /** The dashboard's layout shelf is open (preview on), see DashLayoutSwitch. */
     var layoutPickerOpen by mutableStateOf(false)
+    /** While the shelf is open: the layout tried on the dashboard (null: Automatic). */
+    var layoutPreviewId by mutableStateOf<String?>(null)
+    /** Preview off: the name of the layout just switched to shows (and the knob switches layouts) until this time (uptime ms). */
+    var layoutNameUntil by mutableLongStateOf(0L)
     /** Set by the layout editor while it's open: Back first closes what's open in it (true if it did). */
     var layoutEditorBack: (() -> Boolean)? = null
     /** The weather next to the clock (a setting; the weather card is one of [dashboardCards]). */
@@ -322,6 +376,8 @@ interface CarActions {
     fun endCall()
     /** Navigate to a place (an address or a name) in the car's navigation app. */
     fun navigateTo(place: String)
+    /** Hide this calendar occurrence from the dashboard; the next event takes its place. */
+    fun dismissEvent(event: NextEvent) {}
     /** Opens [app] beside the current one (a long-press in the rail): only for [canOpenBeside] kinds. */
     fun openBeside(app: CarAppEntry)
     /** Closes the second pane; the current app stays, full screen. */
@@ -335,7 +391,7 @@ interface CarActions {
     fun runHomeAction(id: String)
     /** Save the dashboard layouts (the layout editor, and the dashboard's size for the phone's editor). */
     fun saveDashLayouts(json: String) {}
-    /** The hidden bar's button was dragged here (fractions of the room it moves in, see Settings.barButtonPosition). */
+    /** The hidden bar's button was dragged here (fractions of the room it moves in, see Settings.bar.barButtonPosition). */
     fun moveBarButton(x: Float, y: Float) {}
     /** Shows saved layout [layoutId] on the dashboard, or the automatic one for null. */
     fun switchDashLayout(layoutId: String?) {}
@@ -354,8 +410,7 @@ fun railGapDp(compact: Boolean, bottom: Boolean): Int = (if (compact) 6 else 8) 
 
 /** The dashboard shows a layout that hides the app rail ([NamedDashLayout.hideRail]); only the Taskbar shell has a rail, and it also needs a knob or non-touch screen. */
 internal val CarUiState.layoutHidesRail: Boolean
-    get() = layout == CarLayout.TASKBAR && dashboardCustom && !editingLayout && screen == CarScreen.Dashboard &&
-        headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.hideRail } == true
+    get() = layout == CarLayout.TASKBAR && !editingLayout && screen == CarScreen.Dashboard && shownDashLayout?.hideRail == true
 
 /**
  * Whether the bar may hide behind its button now: the setting is on and no driving restrictions
@@ -386,6 +441,19 @@ internal fun barHidesAgain(revealed: Boolean, focusInBar: Boolean): Boolean = re
 internal fun railHiddenForLayout(layoutHidesRail: Boolean, touchscreen: Boolean, rotary: Boolean): Boolean =
     layoutHidesRail && (!touchscreen || rotary)
 
+/** The shown layout's own screen density, null for Auto (the Automatic layout, or one without). */
+internal val CarUiState.layoutDensityDpi: Int?
+    // In the editor, the layout edited shows whatever the Automatic/Custom setting.
+    get() = (if (editingLayout) layoutKey?.let { dashLayouts.forHeadUnit(it).activeLayout } else shownDashLayout)?.densityDpi
+
 /** The saved-layout key of the car connected now, or null before the car's name and screen size are known. */
 internal val CarUiState.headUnitKey: HeadUnitKey?
     get() = if (headUnitName.isNotBlank() && screenWidthDp > 0 && screenHeightDp > 0) HeadUnitKey(headUnitName, screenWidthDp, screenHeightDp) else null
+
+/** Whose layouts the connected car shows and its editor changes ([DashLayoutStore.layoutKey]), or null before the car is known. */
+internal val CarUiState.layoutKey: HeadUnitKey?
+    get() = headUnitKey?.let(dashLayouts::layoutKey)
+
+/** The saved layout the dashboard shows, its own or the shared one; null for the automatic one. */
+internal val CarUiState.shownDashLayout: NamedDashLayout?
+    get() = layoutKey?.takeIf { it != HeadUnitKey.SHARED || dashboardCustom }?.let { dashLayouts.forHeadUnit(it).activeLayout }

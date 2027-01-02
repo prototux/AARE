@@ -36,7 +36,7 @@ if [ "$MODE" = aare ]; then
     adb forward tcp:5277 localabstract:aare_hu >/dev/null
     command -v ffmpeg >/dev/null || { echo "ffmpeg not found: install it (it decodes the car screen)" >&2; exit 1; }
     if ! adb shell pm path net.prototux.aare >/dev/null 2>&1; then
-        echo "AARE isn't installed on $SERIAL: ./build.sh && adb install -r app/build/outputs/apk/debug/app-debug.apk" >&2
+        echo "AARE isn't installed on $SERIAL: ./build.sh && adb install -r app/build/outputs/apk/modern/debug/app-modern-debug.apk" >&2
         exit 1
     fi
     # Debug builds of AARE turn their head unit server on when asked (release builds: toggle it in the app).

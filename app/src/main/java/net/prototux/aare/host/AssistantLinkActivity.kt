@@ -33,8 +33,8 @@ class AssistantLinkActivity : Activity() {
         val settings = Settings(this)
         val caller = caller()
         when {
-            !settings.assistantLinks -> DiagLog.add("assistant link ignored, links are off in AARE's settings")
-            !AssistantLinks.callerAllowed(caller, Assistants.authorized(this, settings.assistantPackage), packageName) ->
+            !settings.assistant.assistantLinks -> DiagLog.add("assistant link ignored, links are off in AARE's settings")
+            !AssistantLinks.callerAllowed(caller, Assistants.authorized(this, settings.assistant.assistantPackage), packageName) ->
                 DiagLog.add("assistant link ignored, opened by ${caller ?: "an unknown app"}, not the chosen assistant")
             rt == null -> DiagLog.add("assistant link ignored, no car session")
             link == null -> Unit
@@ -61,7 +61,7 @@ class AssistantLinkActivity : Activity() {
     }
 
     private fun runTool(rt: CarRuntime, name: String, args: JSONObject) {
-        val result = CarTools.run(rt, name, args)
+        val result = CarTools.runNow(rt, name, args)
         if (!result.optBoolean("ok", true)) rt.notice(getString(R.string.notif_assistant_title), result.optString("error"))
     }
 

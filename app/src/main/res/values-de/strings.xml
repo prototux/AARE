@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Der Telefonbildschirm ist pausiert, solange das Telefon gesperrt ist. Entsperren Sie das Telefon, um ihn anzuzeigen.</string>
     <string name="mirror_driving_no_accessibility">Der Telefonbildschirm ist während der Fahrt pausiert. Um Navigations-Apps während der Fahrt anzuzeigen, aktivieren Sie AARE in den Bedienungshilfen des Telefons: So erfährt AARE, welche App geöffnet ist.</string>
     <string name="mirror_driving_nav_only">Der Telefonbildschirm ist während der Fahrt pausiert. Er zeigt nur Navigations-Apps an.</string>
-    <string name="mirror_need_screen_capture">Der Telefonbildschirm benötigt Androids Bildschirmaufnahme-Berechtigung. Öffnen Sie auf dem Telefon die Einstellungen für Autoaudio in AARE, tippen Sie auf Bildschirmaufnahme-Berechtigung und wählen Sie Gesamten Bildschirm.</string>
-    <string name="mirror_capture_failed">Android hat die Freigabe des Telefonbildschirms abgelehnt. Tippen Sie auf dem Telefon in den Einstellungen für Autoaudio in AARE erneut auf Bildschirmaufnahme-Berechtigung und wählen Sie Gesamten Bildschirm.</string>
     <string name="mirror_need_accessibility">Um das Telefon vom Auto aus zu nutzen, aktivieren Sie AARE in den Bedienungshilfen des Telefons.</string>
 
     <!-- common: shared across screens -->
@@ -24,32 +22,19 @@
     <string name="common_loading">Wird geladen</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Autobildschirm</string>
-    <string name="setup_page_car_screen_subtitle">Farben, Leistenposition, Telefonbildschirm</string>
+    <string name="setup_page_car_screen_title">Display</string>
     <string name="setup_page_apps_title">Apps</string>
-    <string name="setup_page_apps_subtitle">Welche Apps im Auto angezeigt werden</string>
-    <string name="setup_page_connection_title">Verbindung</string>
-    <string name="setup_page_connection_subtitle">Kabellos, Videoqualität, Ihre Autos</string>
     <string name="setup_page_advanced_title">Erweitert</string>
-    <string name="setup_page_advanced_subtitle">Head-Unit-Server, Zertifikate, Protokoll</string>
-    <string name="setup_tagline">Open-Source-Autoprojektion</string>
     <string name="setup_status_certificate">Zertifikat: %1$s</string>
-    <string name="setup_status_disconnected_hint">Stecken Sie das Telefon in den Android Auto-USB-Anschluss des Autos oder verbinden Sie sich kabellos mit einem gekoppelten Auto.</string>
     <string name="setup_status_last_error">Letzter Fehler: %1$s</string>
     <string name="setup_trust_new_cert">Diesem neuen Zertifikat der Head Unit vertrauen</string>
     <string name="setup_trust_head_unit">Dieser Head Unit vertrauen</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Autobildschirm-Vorschau</string>
     <string name="setup_disconnect">Trennen</string>
-    <string name="setup_finish_title">Einrichtung abschließen</string>
-    <string name="setup_check_permissions_title">Berechtigungen</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, Standort, Bluetooth, Wi-Fi in der Nähe, Benachrichtigungen, Anrufe, Kontakte und Kalender</string>
     <string name="setup_check_notification_access_title">Benachrichtigungszugriff</string>
-    <string name="setup_check_notification_access_subtitle">Nachrichten, Wegbeschreibungen von Google Maps und Waze, aktuelle Wiedergabe</string>
-    <string name="setup_check_audio_subtitle">Lässt den Ton des Telefons ins Auto gelangen</string>
     <string name="setup_action_set_up">Einrichten</string>
     <string name="setup_old_android_title">Läuft auf einem älteren Android</string>
-    <string name="setup_old_android_message">AARE läuft auch auf Android 7, aber Android 8 ist die besser unterstützte Basis. Auf Android 7 können Verbindungsbenachrichtigungen nicht in einem eigenen Kanal untergebracht werden, sodass sie in den Systemeinstellungen nicht getrennt von den anderen Benachrichtigungen von AARE stummgeschaltet werden können. Alles andere funktioniert genauso oder greift automatisch auf eine ältere Methode zurück.</string>
+    <string name="setup_old_android_message">AARE läuft auch auf Android 6 und 7, aber Android 8 ist die besser unterstützte Basis. Auf Android 6 und 7 können Verbindungsbenachrichtigungen nicht in einem eigenen Kanal untergebracht werden, sodass sie in den Systemeinstellungen nicht getrennt von den anderen Benachrichtigungen von AARE stummgeschaltet werden können. Alles andere funktioniert genauso oder greift automatisch auf eine ältere Methode zurück.</string>
     <string name="setup_old_android_dont_show_again">Nicht erneut anzeigen</string>
     <string name="setup_section_connecting">Verbinden</string>
     <string name="setup_toggle_wireless_title">Kabellos</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Eingebaut</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">Eingebaute Head Units und nachgerüstete kabellose Adapter (am USB-Anschluss des Autos) erwarten die Antworten des Telefons in unterschiedlicher Reihenfolge. Automatisch nutzt die Standardreihenfolge oder die Adapter-Reihenfolge für ein Auto, das sich zuletzt damit verbunden hat. Wählen Sie Adapter, wenn sich Ihr kabelloser Adapter nicht verbindet; Eingebaut kehrt für alle Autos zur Standardreihenfolge zurück.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Schnellere kabellose Wiederverbindung</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Für Autos, die es anbieten: Nach der ersten kabellosen Verbindung wird über das Wi-Fi des Autos ohne den Einrichtungsschritt per Bluetooth neu verbunden. Speichert das Wi-Fi-Passwort des Autos auf diesem Telefon. Dem Auto einmal über die Benachrichtigung vertrauen. Ein Auto, bei dem es immer wieder fehlschlägt, nutzt wieder Bluetooth. Ab Android 11.</string>
     <string name="setup_toggle_resume_music_title">Musik fortsetzen</string>
     <string name="setup_toggle_resume_music_subtitle">Startet die zuletzt verwendete Musik-App, wenn sich das Auto verbindet</string>
     <string name="setup_toggle_pause_while_recording_title">Pausieren, während eine App aufnimmt</string>
@@ -93,7 +80,6 @@
     <string name="setup_action_forget">Vergessen</string>
     <string name="setup_section_trusted_head_units">Vertraute Head Units</string>
     <string name="setup_trusted_head_units_hint">Ein gekoppeltes kabelloses Auto wird bei der ersten Verbindung vertraut; einer neuen USB- oder Entwickler-Head-Unit erst, nachdem Sie auf Vertrauen getippt haben (in ihrer Benachrichtigung oder auf dem Startbildschirm). Vertrauen Sie nur einer Head Unit, mit der Sie gerade jetzt verbunden sind. Zeigt eine Head Unit später ein anderes Zertifikat an, werden Sie erneut gefragt: Vertrauen Sie ihr nur, wenn ihre Software aktualisiert wurde.</string>
-    <string name="setup_trusted_head_units_empty">Noch keine.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Aussehen</string>
     <string name="setup_choice_colors">Farben</string>
@@ -132,6 +118,7 @@
     <string name="dash_card_map">Landkarte</string>
     <string name="dash_card_media">Musik</string>
     <string name="dash_card_calendar">Nächster Kalendertermin</string>
+    <string name="dash_card_month">Dieser Monat</string>
     <string name="dash_cards_hint_turns">Die erste Karte bekommt den meisten Platz, die zweite ist immer zu sehen und die übrigen wechseln sich ab: zum Ansehen wischen.</string>
     <string name="dash_stack_previous">Vorherige Karte</string>
     <string name="dash_stack_next">Nächste Karte</string>
@@ -141,6 +128,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Karten ohne Platz wechseln sich ab</string>
     <string name="dash_take_turns_subtitle">Am letzten Platz, eine nach der anderen: wischen, um sie zu sehen</string>
+    <string name="dash_layout_shared_title">Mehrere Karten an diesem Platz</string>
+    <string name="dash_layout_shared_hint">Eine nach der anderen: wischen, um die anderen zu sehen</string>
+    <string name="dash_layout_shared_empty">Eine Karte ohne Inhalt überlässt ihren Platz der nächsten.</string>
+    <string name="dash_layout_shared_choose">Karten auswählen</string>
     <string name="dash_no_events">Keine Termine</string>
     <string name="faces_page_title">Uhr und eigene Karten</string>
     <string name="faces_section_own">Eigene Karten</string>
@@ -171,6 +162,9 @@
     <string name="rail_widget_temperature">Außentemperatur</string>
     <string name="rail_widget_battery">Akku des Telefons</string>
     <string name="rail_widget_weather">Wetter</string>
+    <string name="rail_buttons_title">Tasten in der Ecke</string>
+    <string name="rail_buttons_hint">Am fahrerseitigen Ende der Leiste (oder der Taskleiste), die erste in der Ecke. Apps/Start bleibt immer. Die Layout-Taste erscheint, sobald du ein Dashboard-Layout gespeichert hast.</string>
+    <string name="rail_button_layouts">Dashboard-Layout</string>
     <string name="setup_choice_wallpaper">Hintergrundbild</string>
     <string name="setup_wallpaper_none">Kein</string>
     <string name="setup_wallpaper_photo">Foto</string>
@@ -187,6 +181,42 @@
     <string name="setup_section_driving">Fahren</string>
     <string name="setup_toggle_passenger_title">Beifahrermodus</string>
     <string name="setup_toggle_passenger_subtitle">Ignoriert den Fahrstatus des Autos: Tippen, lange Listen und der Telefonbildschirm bleiben während der Fahrt für einen Beifahrer verfügbar. Der Fahrer darf den Bildschirm während der Fahrt nicht benutzen.</string>
+    <string name="app_list_style_title">App-Liste</string>
+    <string name="app_list_style_grid">Raster</string>
+    <string name="app_list_style_list">Liste</string>
+    <string name="app_list_style_hint">Liste: eine Spalte, die gewählte App größer in der Mitte. Für Autos mit Drehregler.</string>
+    <string name="app_list_look_title">Aussehen der Liste</string>
+    <string name="app_list_look_plain">Schlicht</string>
+    <string name="app_list_look_dial">Skala</string>
+    <string name="app_list_look_big_icon">Großes Symbol</string>
+    <string name="app_list_look_carousel">Karussell</string>
+    <string name="app_list_look_knob">Drehregler und Liste</string>
+    <string name="app_list_look_cards">Karten</string>
+    <string name="app_list_look_tray">Tablett</string>
+    <string name="app_list_look_floor_dial">Skala am Boden</string>
+    <string name="app_list_look_ring">Drehender Ring</string>
+    <string name="app_list_accent_background">Hintergrundfarbe</string>
+    <string name="app_list_accent_selected">Farbe der gewählten App</string>
+    <string name="app_list_accent_same">Wie die Akzentfarbe</string>
+    <string name="app_list_look_hint">Das Hintergrundbild ist das des Dashboards.</string>
+    <string name="app_list_shape_title">Position</string>
+    <string name="app_list_shape_centre">Zentriert</string>
+    <string name="app_list_shape_left">Links</string>
+    <string name="app_list_shape_arc">Um eine Skala</string>
+    <string name="app_list_shape_split">Links, mit großem Symbol</string>
+    <string name="app_list_shape_carousel">Nebeneinander</string>
+    <string name="app_list_shape_knob">Namen neben einem Drehregler</string>
+    <string name="app_list_shape_cards">Karten</string>
+    <string name="app_list_shape_lens">In einem Glaskreis</string>
+    <string name="app_list_background_title">Hintergrund</string>
+    <string name="app_list_background_theme">Wie das Design</string>
+    <string name="app_list_background_glow">Leuchten</string>
+    <string name="app_list_background_wallpaper">Hintergrundbild</string>
+    <string name="app_list_highlight_title">Gewählte App</string>
+    <string name="app_list_highlight_box">Rahmen</string>
+    <string name="app_list_highlight_bar">Farbiger Balken</string>
+    <string name="app_list_highlight_tray">Leuchtendes Tablett</string>
+    <string name="app_list_highlight_none">Nur größer</string>
     <string name="setup_section_app_list">In der App-Liste des Autos</string>
     <string name="setup_app_list_hint">Schalten Sie die Apps aus, die Sie nicht im Auto haben möchten.</string>
     <string name="setup_app_list_loading">Apps werden gesucht…</string>
@@ -217,9 +247,13 @@
     <string name="setup_section_connection_log">Verbindungsprotokoll</string>
     <string name="setup_section_car_buttons">Tasten im Auto</string>
     <string name="setup_car_buttons_hint">Tasten, die AARE von diesem Auto empfangen hat. Wählen Sie, was jede tut; eine Taste auf „Standard“ behält ihr normales Verhalten.</string>
+    <string name="setup_car_buttons_hold_hint">Beim Halten kann eine Taste etwas anderes tun. Ein kurzer Druck wirkt dann erst beim Loslassen.</string>
     <string name="setup_car_buttons_empty">Noch keine Tasten erkannt. Mit einem Auto verbinden und eine drücken.</string>
     <string name="setup_car_button_default">Standard</string>
+    <string name="setup_car_button_press">Drücken</string>
+    <string name="setup_car_button_hold">Halten</string>
     <string name="setup_car_action_home">Start</string>
+    <string name="setup_car_action_home_apps">Start / Apps</string>
     <string name="setup_car_action_back">Zurück</string>
     <string name="setup_car_action_assistant">Sprachassistent</string>
     <string name="setup_car_action_play_pause">Wiedergabe/Pause</string>
@@ -228,6 +262,8 @@
     <string name="setup_car_action_open_navigation">Navigations-App öffnen</string>
     <string name="setup_car_action_open_media">Medien-App öffnen</string>
     <string name="setup_car_action_open_phone">Telefon-App öffnen</string>
+    <string name="setup_car_action_next_layout">Nächstes Dashboard-Layout</string>
+    <string name="setup_car_action_layout_picker">Dashboard-Layout auswählen</string>
     <string name="setup_car_action_nothing">Nichts</string>
     <string name="setup_car_key_up">Hoch</string>
     <string name="setup_car_key_down">Runter</string>
@@ -274,7 +310,6 @@
     <string name="accent_blue">Blau</string>
     <string name="accent_white">Weiß</string>
     <string name="setup_switch_dark_bar">Dunkle Leiste, auch bei Tagfarben</string>
-    <string name="setup_switch_passenger">Beifahrermodus: keine Fahreinschränkungen (der Fahrer darf den Bildschirm nicht benutzen)</string>
     <string name="setup_switch_message_notifications">Nachrichtenbenachrichtigungen</string>
     <string name="setup_switch_audio_next_connection">Telefonaudio im Auto (nächste Verbindung)</string>
 
@@ -312,7 +347,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Nachrichten</string>
-    <string name="msg_page_subtitle">Banner und Vorlesen</string>
     <string name="msg_check_notification_access_subtitle">Erforderlich, um Nachrichten im Auto zu sehen</string>
     <string name="msg_toggle_banners_title">Nachrichtenbenachrichtigungen anzeigen</string>
     <string name="msg_toggle_banners_subtitle">Ein Banner auf dem Autobildschirm für jede neue Nachricht</string>
@@ -334,27 +368,15 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Autoaudio</string>
-    <string name="audio_page_subtitle">Wie der Ton des Telefons ins Auto gelangt</string>
     <string name="audio_toggle_enable_title">Telefonaudio im Auto</string>
     <string name="audio_toggle_enable_subtitle">Musik, Podcasts, der Assistent und, je nach Methode, die Navigationsstimme</string>
     <string name="audio_toggle_full_volume_title">Volle Lautstärke ans Auto</string>
     <string name="audio_toggle_full_volume_subtitle">Sendet den Ton mit voller Lautstärke, wie Android Auto, und das Auto regelt die Lautstärke. Vor der ersten Fahrt damit die Lautstärke im Auto herunterdrehen: Es spielt deutlich lauter als vorher. Aus: Die Medienlautstärke des Handys gilt. Mit Audio-Policy-Aufnahme (AARE als System-App, Shizuku oder Root), ab Android 12. Gilt ab der nächsten Verbindung.</string>
-    <string name="audio_using_method">Verwendet: %1$s</string>
-    <string name="audio_no_method">Noch keine Methode eingerichtet: Wählen Sie unten eine aus.</string>
-    <string name="audio_section_methods">Methoden, beste zuerst</string>
-    <string name="audio_policy_ready">Bereit. Musik und Navigationsstimme gehen getrennt ins Auto, das Telefon bleibt stumm.</string>
     <string name="audio_method_policy">Systemweite Audioweiterleitung (wie Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, Musik und Navigation getrennt (wie Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku oder root</string>
     <string name="audio_method_root_policy">Root, Musik und Navigation getrennt</string>
     <string name="audio_method_playback_capture">Bildschirmaufnahme-Berechtigung</string>
-    <string name="audio_policy_not_ready">Wie Android Auto: Musik und Navigationsstimme getrennt, Telefonlautsprecher aus. Erfordert ein gerootetes Telefon: Installieren Sie AARE als Systemapp mit dem Magisk-Modul (siehe die README).</string>
-    <string name="audio_shizuku_ready">Bereit. Alles, was das Telefon abspielt, geht ins Auto, einschließlich Navigationsstimme; das Telefon bleibt stumm.</string>
-    <string name="audio_shizuku_needs_android12">Erfordert Android 12 oder neuer.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku läuft: Tippen, um AARE zu erlauben.</string>
-    <string name="audio_shizuku_install_hint">Kein Root erforderlich. Installieren Sie Shizuku, starten Sie es (drahtloses Debugging, einmal pro Neustart), und kommen Sie dann hierher zurück.</string>
-    <string name="audio_playback_ready">Bereit. Nur Medien: keine Navigationsstimme, manche Apps nehmen nicht teil, und das Telefon spielt weiterhin mit.</string>
-    <string name="audio_playback_not_ready">Funktioniert überall, mit Einschränkungen: nur Medien, keine Navigationsstimme. Android fragt nach der Bildschirmaufnahme: Wählen Sie Gesamten Bildschirm (wird auch vom Telefonbildschirm verwendet).</string>
     <string name="audio_notice_setup_hint">Öffnen Sie AARE auf dem Telefon und richten Sie Autoaudio ein, um das Telefon im Auto zu hören</string>
     <string name="audio_section_car_mic">Mikrofon des Autos</string>
     <string name="audio_toggle_car_mic_title">Mikrofon des Autos für Telefon-Apps</string>
@@ -369,12 +391,10 @@
     <string name="phone_toggle_enable_subtitle">Der eigene Bildschirm des Telefons, für Apps, die AARE nicht hosten kann (Google Maps, Waze). Pausiert, solange das Telefon gesperrt ist, und während der Fahrt, außer eine Navigations-App gibt Anweisungen. Wird auf dem Head-Unit-Server nicht angeboten, außer dort aktiviert</string>
     <string name="phone_check_touch_title">Berührung auf dem Telefonbildschirm</string>
     <string name="phone_check_touch_subtitle">Aktivieren Sie AARE in den Bedienungshilfen. Sideloaded Apps benötigen möglicherweise zuerst „Eingeschränkte Einstellungen zulassen" in den App-Infos von AARE</string>
-    <string name="phone_hint_touch_capture">Das Bild nutzt die Bildschirmaufnahme-Berechtigung (Seite Autoaudio, Gesamten Bildschirm wählen).</string>
     <string name="phone_app_row_subtitle">Der eigene Bildschirm des Telefons, für Apps, die AARE nicht hosten kann</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Sprachassistent</string>
-    <string name="assistant_page_subtitle">Was die Sprachtaste öffnet</string>
     <string name="assistant_same_as_phone">Wie auf dem Telefon</string>
     <string name="assistant_no_default">Kein Standardassistent auf dem Telefon festgelegt</string>
     <string name="assistant_has_car_app_subtitle">Auf dem Autobildschirm, mit dem Mikrofon des Autos</string>
@@ -576,8 +596,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Fahrzeugdaten</string>
     <string name="setup_page_car_data_subtitle">Geschwindigkeit, Gang und Sensoren live aus dem Auto</string>
-    <string name="setup_page_about_title">Über</string>
-    <string name="setup_page_about_subtitle">Was AARE ist, die Projektlinks und wer beim Bau geholfen hat</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Mit einem Auto verbinden, um seine Daten zu sehen.</string>
@@ -642,7 +660,6 @@
     <string name="about_link_issues">Probleme</string>
     <string name="about_link_discussions">Diskussionen</string>
     <string name="about_section_thanks_title">Danke</string>
-    <string name="about_thanks_security_review">Sicherheitsüberprüfung</string>
     <string name="about_thanks_code_and_docs">Code und Dokumentation</string>
     <string name="about_thanks_head_unit_reports">Berichte zu Head-Units</string>
     <string name="about_thanks_reports">Berichte und Ideen</string>
@@ -679,9 +696,7 @@
     <string name="vehicles_builtin_fixes_title">Mitgelieferte Fahrzeugkorrekturen</string>
     <string name="vehicles_builtin_fixes_subtitle">Korrekturen, die AARE für bestimmte Head Units mitbringt: kein Kabellos, wo es scheitert, Videogröße, Navigationsansagen, Elektroautos, Pixelform des Bildschirms, Name des Beenden-Eintrags, WLAN, das jedes Mal anders heißt. Aus: jedes Auto verhält sich wie bisher. Eine Regel in vehicles.json kann sie für ein Auto einschalten (builtInFixes).</string>
     <string name="quirks_section_title">Auto-Eigenheiten</string>
-    <string name="quirks_subtitle">Das, ist die Liste der Eigenheiten.</string>
     <string name="quirks_hint">Überschreibt die Eigenheiten aus vehicles.json für ein Auto: die zuletzt verbundene Head Unit. Automatisch behält, was die mitgelieferten Fahrzeugkorrekturen und deine vehicles.json dafür festlegen. Andere Autos sind nicht betroffen.</string>
-    <string name="quirks_for_car">Für %1$s</string>
     <string name="quirks_no_car">Verbinde dich einmal mit einem Auto: seine Eigenheiten lassen sich dann hier ändern.</string>
     <string name="quirks_automatic">Automatisch</string>
     <string name="quirks_on">Ein</string>
@@ -701,9 +716,6 @@
     <string name="quirks_pause_on_guidance_only_title">Musik bei reiner Navigation pausieren</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Ein: eine unaufgeforderte Freigabe nur für Navigation durch das Auto pausiert die Musik des Telefons, die bei der nächsten Freigabe des Autos wieder spielt. Aus: die Musik spielt weiter.</string>
     <string name="quirks_wireless_title">Kabellos mit diesem Auto</string>
-    <string name="quirks_wireless_subtitle">Automatisch: verbindet sich kabellos, außer die mitgelieferten Fahrzeugkorrekturen oder deine vehicles.json sagen, dass diese Head Unit es nicht kann. Erlauben: verbindet sich trotzdem kabellos. Blockieren: verbindet sich nie kabellos mit diesem Auto; andere Autos und der Schalter Kabellos sind nicht betroffen.</string>
-    <string name="quirks_wireless_allow">Erlauben</string>
-    <string name="quirks_wireless_block">Blockieren</string>
     <string name="quirks_changing_wifi_title">Jedes Mal ein neuer WLAN-Name</string>
     <string name="quirks_changing_wifi_subtitle">Für Nachrüst-Bildschirme, deren WLAN bei jeder Verbindung anders heißt (carplay_wifi_…). An: warten, bis das Handy dieses Netz sieht, bevor Android gebeten wird, sich zu verbinden, und etwa drei Minuten lang erneut versuchen, solange der Bildschirm per Bluetooth verbunden bleibt. Aus: wie bei jedem Auto.</string>
     <string name="ble_knob_title">Bluetooth-Drehregler</string>
@@ -714,7 +726,6 @@
     <string name="ble_knob_connected">Verbunden</string>
     <string name="ble_knob_not_connected">Nicht verbunden: AARE verbindet sich während der Projektion</string>
     <string name="ble_knob_forget">Drehregler entfernen</string>
-    <string name="ble_knob_buttons_hint">Sobald du sie einmal gedrückt hast, stehen seine Tasten unter Erweitert → Tasten im Auto, wo jeder eine Aktion zugewiesen werden kann.</string>
     <string name="ble_knob_none_found">Kein Drehregler gefunden. Ist er eingeschaltet und in der Nähe?</string>
     <string name="ble_knob_scan_failed">Suche nach Drehreglern nicht möglich: Bluetooth-Berechtigung prüfen und ob Bluetooth (unter Android 11 und älter auch der Standort) an ist.</string>
     <string name="ble_knob_pairing">Koppeln…</string>
@@ -775,8 +786,6 @@
     <string name="setup_nothing_to_open">Dieses Telefon hat keine App, die dies öffnen kann</string>
     <string name="setup_wallpaper_failed">Dieses Foto konnte nicht als Hintergrundbild verwendet werden</string>
     <string name="msg_autoreply_default">Ich fahre gerade und antworte später.</string>
-    <string name="audio_root_ready">Bereit, über Root. Alles, was das Telefon abspielt, geht ans Auto, einschließlich der Navigationsstimme; das Telefon bleibt stumm.</string>
-    <string name="audio_shizuku_or_root_hint">Auf einem gerooteten Telefon (KernelSU, Magisk, APatch …) tippen, um Root zu erlauben. Andernfalls Shizuku installieren und starten (drahtloses Debugging, einmal pro Neustart).</string>
     <string name="dash_menu_exit_to_car">Zurück zum Auto</string>
     <string name="media_action_retry">Wiederholen</string>
     <string name="media_error_fix">Beheben</string>
@@ -821,7 +830,6 @@
     <!-- home: Smart-Home-Aktionen und Kacheln (Telefonseite, Autokarte und App) -->
     <string name="home_app_label">Zuhause</string>
     <string name="home_page_title">Zuhause-Aktionen</string>
-    <string name="home_page_subtitle">Smart-Home-Schaltflächen und -Werte im Auto, über MQTT oder HTTP</string>
     <string name="home_toggle_title">Zuhause-Aktionen im Auto anzeigen</string>
     <string name="home_toggle_subtitle">Eine Zuhause-App und eine Dashboard-Karte. AARE verbindet sich nur mit Ihren Servern, während der Autobildschirm an ist.</string>
     <string name="home_intro">Aktionen sind Schaltflächen, die eine MQTT-Nachricht veröffentlichen oder eine HTTP-Anfrage senden (die Garage öffnen, das Licht einschalten). Kacheln zeigen einen Wert aus einem MQTT-Topic oder einer HTTP-Antwort. Home Assistant arbeitet über seine REST-API, einen Webhook oder MQTT.</string>
@@ -924,7 +932,6 @@
     <string name="home_preset_http_webhook_subtitle">Sendet ein POST an eine Adresse</string>
     <string name="home_preset_http_json">HTTP-JSON-Wert</string>
     <string name="home_preset_http_json_subtitle">Eine Kachel mit einem Wert aus einer JSON-Antwort, abgefragt</string>
-    <string name="home_car_empty">Richten Sie Zuhause-Aktionen auf dem Telefon ein: AARE &gt; Zuhause-Aktionen.</string>
     <string name="home_confirm_question">%1$s jetzt?</string>
     <string name="home_confirm_run">Ausführen</string>
     <string name="home_action_done">Fertig</string>
@@ -939,8 +946,6 @@
     <string name="home_error_http_lan_off">einfaches http:// ist aus: aktivieren Sie \"Einfaches http in meinem Heimnetz erlauben\" für den HTTP-Server</string>
     <string name="home_error_tls">dem Zertifikat des Servers wird nicht vertraut</string>
     <string name="home_error_generic">etwas ist schiefgelaufen</string>
-    <string name="shizuku_setup_title">AAREs Berechtigungen mit Shizuku gewähren</string>
-    <string name="shizuku_setup_subtitle">Ein Tippen gewährt, was noch fehlt, ohne den eigenen Dialog jeder Berechtigung: Mikrofon, Standort, Kontakte, Anrufliste, Kalender, Telefonanrufe, Geräte in der Nähe (Bluetooth, Wi-Fi), lokales Netzwerk, Benachrichtigungen und Benachrichtigungszugriff</string>
     <string name="shizuku_setup_working">Wird gewährt…</string>
     <string name="shizuku_setup_result_title">Mit Shizuku gewährt</string>
     <string name="shizuku_setup_nothing_to_grant">Alles war bereits gewährt.</string>

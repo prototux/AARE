@@ -22,6 +22,8 @@ class SessionEndMediaTest {
         override fun next() {}
         override fun previous() {}
         override fun pause() { pauses++ }
+        var forgotten = 0
+        override fun forgetPress() { forgotten++ }
         @Composable
         override fun Screen(app: MediaApp, driving: Boolean, modifier: Modifier, onShowVideo: (() -> Unit)?) {}
         override fun release() {}
@@ -35,7 +37,7 @@ class SessionEndMediaTest {
     @Test
     fun pausesWhenPlayingThroughTheCar() {
         val media = FakeMediaHub(info(playing = true))
-        pauseIfFeedingCar(media, feedingCar = true)
+        assertTrue(pauseIfFeedingCar(media, feedingCar = true))
         assertEquals(1, media.pauses)
     }
 
@@ -50,21 +52,39 @@ class SessionEndMediaTest {
     @Test
     fun doesNothingWhenNotPlaying() {
         val media = FakeMediaHub(info(playing = false))
-        pauseIfFeedingCar(media, feedingCar = true)
+        assertFalse(pauseIfFeedingCar(media, feedingCar = true))
         assertEquals(0, media.pauses)
+    }
+
+    /** Leaving the car during a call: the music would start on the phone's speaker when it ends. */
+    @Test
+    fun pausesWhatWaitsForACallToEnd() {
+        val media = FakeMediaHub(info(playing = false))
+        assertFalse("nothing to fade out", pauseIfFeedingCar(media, feedingCar = true, mayPlayOn = true))
+        assertEquals(1, media.pauses)
+        pauseIfFeedingCar(media, feedingCar = false, mayPlayOn = true)
+        assertEquals(1, media.pauses)
+    }
+
+    /** Pressed right before the car went: the music would start on the phone's speaker. */
+    @Test
+    fun aPressStillWaitingEndsWithTheDrive() {
+        val media = FakeMediaHub(info(playing = false))
+        pauseIfFeedingCar(media, feedingCar = false)
+        assertEquals(1, media.forgotten)
     }
 
     @Test
     fun doesNothingWithoutPlayback() {
         val media = FakeMediaHub(null)
-        pauseIfFeedingCar(media, feedingCar = true)
+        assertFalse(pauseIfFeedingCar(media, feedingCar = true))
         assertEquals(0, media.pauses)
     }
 
     @Test
     fun doesNothingWhenAudioWasNotOnTheCar() {
         val media = FakeMediaHub(info(playing = true))
-        pauseIfFeedingCar(media, feedingCar = false)
+        assertFalse(pauseIfFeedingCar(media, feedingCar = false))
         assertEquals(0, media.pauses)
     }
 

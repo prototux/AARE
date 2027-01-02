@@ -27,6 +27,7 @@ import net.prototux.aare.aap.channels.NavigationStatusChannel
 import net.prototux.aare.aap.channels.SensorChannel
 import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.aap.sim.HeadUnitSimulator
+import net.prototux.aare.link.CarMicListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,11 +50,14 @@ open class SessionLoopbackTest {
     /** The protocol minor version the simulated head unit announces (1.x). */
     protected open val headUnitMinor = 6
 
+    /** Whether the simulated head unit answers a request for its microphone, or only sends its sound. */
+    protected open val answerMic = true
+
     /** Whether the phone opens the sensor channel before the others (a vehicles.json quirk). */
     protected open val sensorChannelFirst = false
 
     /** Whether the video starts only once the head unit gives it focus (the vehicles.json quirk). */
-    protected open val startVideoOnFocus = false
+    protected open val startVideoOnFocus = true
     private val modernNav get() = headUnitMinor >= 6
 
     private lateinit var hu: HeadUnitSimulator
@@ -83,7 +87,7 @@ open class SessionLoopbackTest {
         val phoneSocket = server.accept()
         server.close()
 
-        hu = HeadUnitSimulator(SocketTransport(huSocket), maxUnacked = 2, omitZeroFields = omitZeroFields, protocolMinor = headUnitMinor)
+        hu = HeadUnitSimulator(SocketTransport(huSocket), maxUnacked = 2, omitZeroFields = omitZeroFields, protocolMinor = headUnitMinor, answerMic = answerMic)
         val id = SelfSignedCertificate.generate("phone")
         phone = AapSession(
             InterruptibleCloseTransport(SocketTransport(phoneSocket)),
@@ -107,7 +111,8 @@ open class SessionLoopbackTest {
                 when {
                     s.hasMediaSinkService() && s.mediaSinkService.videoConfigsCount > 0 -> VideoChannel(s, VideoListener(), startOnFocus = startVideoOnFocus).also { video = it }
                     s.hasMediaSinkService() -> AudioChannel(s).also { audio += it }
-                    s.hasMediaSourceService() -> MicrophoneChannel(s, object : MicrophoneChannel.Listener {
+                    s.hasMediaSourceService() -> MicrophoneChannel(s, object : CarMicListener {
+                        override fun onMicOpened(ok: Boolean) = Unit
                         override fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long) = micData.countDown()
                     }).also { mic = it }
                     s.hasInputSourceService() -> InputChannel(s, object : InputChannel.Listener {
@@ -174,7 +179,7 @@ open class SessionLoopbackTest {
         assertTrue("session should reach RUNNING", running.await(10, TimeUnit.SECONDS))
         assertTrue(focusGained.await(5, TimeUnit.SECONDS))
         val order = listOf(hu.videoEvents.poll(3, TimeUnit.SECONDS), hu.videoEvents.poll(3, TimeUnit.SECONDS))
-        // START on the Config, then the focus request; or (a Mazda Connect unit) START only once the car gave focus.
+        // START only once the car gave focus; or, turned off, START on the Config, then the focus request.
         assertEquals(if (startVideoOnFocus) listOf("focus", "start") else listOf("start", "focus"), order)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
         while (hu.codecConfigs.get() == 0 && System.nanoTime() < deadline) Thread.sleep(10)
@@ -468,6 +473,8 @@ open class SessionLoopbackTest {
         hu.sayByeBye()
         assertTrue(closed.await(3, TimeUnit.SECONDS))
         assertEquals(null, closeError)
+        assertTrue(phone.headUnitSaidGoodbye)
+        assertEquals(ByeByeReason.USER_SELECTION, phone.headUnitGoodbyeReason)
     }
 
     @Test
@@ -501,6 +508,7 @@ open class SessionLoopbackTest {
         // close() is interruptible: it must still reach onClosed.
         assertTrue("onClosed after the grace period", closed.await(3, TimeUnit.SECONDS))
         assertEquals(null, closeError)
+        assertFalse("the phone's goodbye is not the car's", phone.headUnitSaidGoodbye)
     }
 
     @Test
@@ -642,16 +650,18 @@ class ProtocolOneFiveSessionLoopbackTest : SessionLoopbackTest() {
     override val headUnitMinor = 5
 }
 
+/** The same sessions against a head unit that sends its microphone's sound without answering the request. */
+class UnansweredMicSessionLoopbackTest : SessionLoopbackTest() {
+    override val answerMic = false
+}
+
 /** The same sessions with the sensor channel opened before the others (the vehicles.json quirk). */
 class SensorFirstSessionLoopbackTest : SessionLoopbackTest() {
     override val sensorChannelFirst = true
 }
 
-/**
- * The same sessions with the video started only once the head unit gives it focus (the
- * vehicles.json quirk), as a Mazda Connect unit (Visteon) needs to show the picture, at the protocol it speaks.
- */
-class StartOnFocusSessionLoopbackTest : SessionLoopbackTest() {
+/** The same sessions with the video started on the head unit's Config, before it gives the focus (the vehicles.json quirk). */
+class StartOnConfigSessionLoopbackTest : SessionLoopbackTest() {
     override val headUnitMinor = 5
-    override val startVideoOnFocus = true
+    override val startVideoOnFocus = false
 }

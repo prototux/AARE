@@ -102,7 +102,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
     val ctx = LocalContext.current
     val settings = remember(ctx) { Settings(ctx) }
     val density = LocalDensity.current
-    var offset by remember { mutableStateOf(Offset(settings.callBarOffsetX, settings.callBarOffsetY)) }
+    var offset by remember { mutableStateOf(Offset(settings.calls.callBarOffsetX, settings.calls.callBarOffsetY)) }
     var barSize by remember { mutableStateOf(IntSize.Zero) }
     // Knob / D-pad: once the call is picked up, focus moves from Answer (gone) to Hang up.
     val hangUp = remember { FocusRequester() }
@@ -127,7 +127,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
                 .pointerInput(barSize, maxX, maxY) {
                     detectDragGestures(
                         onDrag = { _, drag -> offset = clamp(offset + drag) },
-                        onDragEnd = { settings.callBarOffsetX = offset.x; settings.callBarOffsetY = offset.y },
+                        onDragEnd = { settings.calls.callBarOffsetX = offset.x; settings.calls.callBarOffsetY = offset.y },
                     )
                 }
                 .padding(12.dp).clip(MaterialTheme.shapes.large).background(LocalCarColors.current.accept)
@@ -140,7 +140,7 @@ private fun InCall(call: CarCall, state: CarUiState, actions: CarActions, modifi
             Text(stringResource(R.string.phone_in_call_elapsed, call.name, timeStr), color = LocalCarColors.current.onCall,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 420.dp))
             Spacer(Modifier.width(12.dp))
-            if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_hang_up), LocalCarColors.current.decline, Modifier.focusRequester(hangUp), size = LocalCarDimens.current.touchTarget - 16.dp) { actions.endCall() }
+            if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_hang_up), LocalCarColors.current.decline, Modifier.focusRequester(hangUp)) { actions.endCall() }
         }
     }
 }

@@ -161,6 +161,63 @@ class CarAppSessionRulesTest {
         assertFalse(resizeRestart(Status.READY, card, null))
     }
 
+    @Test
+    fun noRestartForTheSizesOfLayoutsOnlyTried() {
+        // Each check, 400 ms apart: three with the shelf open, then closed.
+        var waited = false
+        val waits = listOf(true, true, true, false, false).map { trying -> resizeWaits(trying, waited).also { waited = trying } }
+        // One more wait after it closed: the map's old place may not be back yet at the first check.
+        assertEquals(listOf(true, true, true, true, false), waits)
+        assertFalse(resizeWaits(trying = false, waited = false)) // no shelf: at once, as before
+    }
+
+    // ---- its configuration
+
+    private val day = AppConfig(SlotRoom(800, 480), 160, night = false)
+
+    @Test
+    fun aRunningAppIsToldOnlyWhatChanged() {
+        assertTrue(configurationDue(Status.READY, day, day.copy(night = true)))
+        assertTrue(configurationDue(Status.READY, day, day.copy(dpi = 200)))
+        assertTrue(configurationDue(Status.READY, day, day.copy(room = SlotRoom(416, 456))))
+        assertFalse(configurationDue(Status.READY, day, day.copy()))
+    }
+
+    @Test
+    fun theRoomIsTheSlotsNotTheWholeScreens() {
+        val whole = SlotRoom(800, 480)
+        // The dashboard's map card on an 800x480 screen, and the full screen beside a 96 dp bar.
+        assertEquals(SlotRoom(416, 456), slotRoom(416, 456, 160, whole))
+        assertEquals(SlotRoom(704, 480), slotRoom(704, 480, 160, whole))
+        // In dp, as the configuration wants it, whatever the density.
+        assertEquals(SlotRoom(416, 456), slotRoom(624, 684, 240, whole))
+    }
+
+    @Test
+    fun anAppNotLaidOutYetHasTheWholeScreen() {
+        val whole = SlotRoom(800, 480)
+        assertEquals(whole, slotRoom(0, 0, 160, whole))
+        assertEquals(whole, slotRoom(416, 0, 160, whole))
+        assertEquals(whole, slotRoom(416, 456, 0, whole))
+    }
+
+    @Test
+    fun aTallSlotIsPortraitOnALandscapeScreen() {
+        assertFalse(SlotRoom(416, 456).landscape)
+        assertEquals(416, SlotRoom(416, 456).smallestDp)
+        assertTrue(SlotRoom(704, 480).landscape)
+        assertEquals(480, SlotRoom(704, 480).smallestDp)
+        assertTrue(SlotRoom(480, 480).landscape)
+    }
+
+    @Test
+    fun anAppThatIsStartingOrStoppedIsNotTold() {
+        for (status in listOf(Status.IDLE, Status.CONNECTING, Status.FAILED)) {
+            assertFalse(configurationDue(status, day, day.copy(night = true)))
+            assertFalse(configurationDue(status, null, day))
+        }
+    }
+
     // ---- the app died
 
     @Test

@@ -107,7 +107,7 @@ enum class Capability(
             // entire screen.
             return when {
                 Build.VERSION.SDK_INT < 34 -> mpm.createScreenCaptureIntent()
-                net.prototux.aare.Settings(context).keepNotificationsWhileCapturing ->
+                net.prototux.aare.Settings(context).sound.keepNotificationsWhileCapturing ->
                     mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForUserChoice())
                 else -> mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
             }

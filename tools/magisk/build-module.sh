@@ -9,7 +9,7 @@
 # they are signed with the same key as the APK in the module.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-APK=${1:-$ROOT/app/build/outputs/apk/debug/app-debug.apk}
+APK=${1:-$ROOT/app/build/outputs/apk/modern/debug/app-modern-debug.apk}
 [ -f "$APK" ] || { echo "No APK at $APK: build it first (./build.sh)" >&2; exit 1; }
 # The release workflow passes the tag's version; otherwise the build file's default.
 VERSION=${AARE_VERSION:-$(sed -n 's/.*versionName = .*"\(.*\)".*/\1/p' "$ROOT/app/build.gradle.kts" | head -1)}

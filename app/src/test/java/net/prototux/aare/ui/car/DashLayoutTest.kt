@@ -447,7 +447,7 @@ class DashLayoutTest {
 
     @Test
     fun aStoreKnowsWhetherAnyCarHasAChosenLayout() {
-        // Settings.dashboardCustom's default for users from before the Automatic / Custom switch.
+        // For settings from before the Automatic / Custom switch (see withOwnDashboards).
         val car = HeadUnitKey("Mazda", 1700, 640)
         val layout = NamedDashLayout("l", "L", DashNode.Leaf("map", "map"))
         assertFalse(DashLayoutStore().hasActiveLayout())
@@ -597,11 +597,76 @@ class DashLayoutTest {
             .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
         state.dashLayouts = store
         assertEquals(listOf("a", "b"), state.pickableDashLayouts().map { it.id })
+        assertEquals(listOf(null, "a", "b"), state.dashLayoutChoices())
         store = store.setFavorite(car, "b", true)
         state.dashLayouts = store
         assertEquals(listOf("b"), state.pickableDashLayouts().map { it.id })
+        // Automatic always; the one shown stays, starred or not.
+        assertEquals(listOf(null, "b"), state.dashLayoutChoices())
+        state.dashboardCustom = true
+        state.dashLayouts = store.selectLayout(car, "b")
+        assertEquals(listOf(null, "b"), state.dashLayoutChoices())
+        state.dashLayouts = store.selectLayout(car, "a")
+        assertEquals(listOf(null, "b", "a"), state.dashLayoutChoices())
         // The star is saved with the layouts.
         assertTrue(DashLayoutStore.fromJson(store.toJson()).forHeadUnit(car).layouts.single { it.id == "b" }.favorite)
+    }
+
+    @Test
+    fun movingALayoutReordersTheListAndTheCarsCycleAndStopsAtTheEnds() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        var store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", leaf), activate = false)
+            .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
+            .saveLayout(car, NamedDashLayout("c", "C", leaf), activate = false)
+        store = store.moveLayout(car, "c", -1)
+        assertEquals(listOf("a", "c", "b"), store.forHeadUnit(car).layouts.map { it.id })
+        // The car's "Next layout" follows the new order.
+        assertEquals("b", store.layoutAfter(car, "c"))
+        // Already first: unchanged. Unknown layout: unchanged.
+        assertSame(store, store.moveLayout(car, "a", -1))
+        assertSame(store, store.moveLayout(car, "zz", 1))
+        store = store.moveLayout(car, "a", 5)
+        assertEquals(listOf("c", "b", "a"), store.forHeadUnit(car).layouts.map { it.id })
+        // The order is saved.
+        assertEquals(listOf("c", "b", "a"), DashLayoutStore.fromJson(store.toJson()).forHeadUnit(car).layouts.map { it.id })
+    }
+
+    @Test
+    fun copyingALayoutToAnotherCarKeepsItsLookButNotItsStar() {
+        val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
+        val dhu = HeadUnitKey("DHU", 1280, 720)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val original = NamedDashLayout("a", "A", leaf, favorite = true, cornerDp = 12, hideRail = true)
+        val store = DashLayoutStore()
+            .saveLayout(mazda, original)
+            .saveLayout(dhu, NamedDashLayout(nextLayoutId(emptyList()), "Mine", leaf), activate = false)
+        val (next, id) = store.copyLayout(original, mazda, dhu, "A copy")!!
+        val copy = next.forHeadUnit(dhu).layouts.single { it.id == id }
+        assertEquals("A copy", copy.name)
+        assertFalse(copy.favorite)
+        assertEquals(12, copy.cornerDp)
+        assertTrue(copy.hideRail)
+        // A new id there, made active there; the original car is untouched.
+        assertEquals(2, next.forHeadUnit(dhu).layouts.map { it.id }.distinct().size)
+        assertEquals(id, next.forHeadUnit(dhu).activeLayoutId)
+        assertEquals(store.forHeadUnit(mazda), next.forHeadUnit(mazda))
+        // A car that can't hold layouts: nothing copied.
+        assertNull(store.copyLayout(original, mazda, HeadUnitKey("", 0, 0), "x"))
+    }
+
+    @Test
+    fun copyingALayoutKeepsItsDensityOnlyOnTheSameScreen() {
+        val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
+        val dhu = HeadUnitKey("Desktop Head Unit", 800, 480)
+        val original = NamedDashLayout("l1", "Dense", mapLeaf, densityDpi = 200)
+        val store = DashLayoutStore().saveLayout(mazda, original).rememberHeadUnit(dhu)
+        fun copiedTo(to: HeadUnitKey) = store.copyLayout(original, mazda, to, "Copy")!!.let { (next, id) ->
+            next.forHeadUnit(to).layouts.single { it.id == id }
+        }
+        assertEquals(200, copiedTo(mazda).densityDpi)
+        assertNull(copiedTo(dhu).densityDpi)
     }
 
     @Test
@@ -1071,6 +1136,19 @@ class DashLayoutTest {
         normal.homePressed(actions, touchscreen = true, rotary = true)
         assertEquals(2, launcherCalls)
         assertTrue(normal.layoutPickerOpen)
+
+        // "Home / Apps": the open picker closes first, then the app list, and from there the dashboard.
+        normal.homeOrApps(actions)
+        assertFalse(normal.layoutPickerOpen)
+        assertEquals(2, launcherCalls)
+        normal.homeOrApps(actions)
+        assertEquals(3, launcherCalls)
+        fromLauncher.homeOrApps(actions)
+        assertEquals(2, homeCalls)
+        // Not while the layout is being edited.
+        normal.editingLayout = true
+        normal.homeOrApps(actions)
+        assertEquals(3, launcherCalls)
     }
 
     @Test
@@ -1114,5 +1192,284 @@ class DashLayoutTest {
         // 520 dp: fits at the theme's spacing, not with a 32 dp Gap and Border (480 of 544).
         assertNotEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(null, null, 520f))
         assertEquals(DashLayoutSource.FALLBACK_TOO_SMALL, source(32, 32, 520f))
+    }
+
+    @Test
+    fun forgettingACarRemovesEveryScreenSizeOfIt() {
+        val wide = HeadUnitKey("Mazda Connect", 1700, 640)
+        val narrow = HeadUnitKey("Mazda Connect", 800, 480)
+        val other = HeadUnitKey("AAWireless", 1280, 720)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val store = DashLayoutStore()
+            .saveLayout(wide, NamedDashLayout("a", "A", leaf))
+            .rememberHeadUnit(narrow)
+            .saveLayout(other, NamedDashLayout("b", "B", leaf))
+        // Forgetting the car takes all its screen sizes and layouts, and nothing else.
+        val forgotten = store.forgetCar("Mazda Connect")
+        assertEquals(listOf(other), forgotten.knownHeadUnits())
+        assertEquals("b", forgotten.forHeadUnit(other).activeLayoutId)
+        // A car with nothing remembered: the same store, so nothing is saved.
+        assertTrue(forgotten.forgetCar("Unknown") === forgotten)
+    }
+
+    @Test
+    fun theCarEditorsCornerStepperGoesBothWays() {
+        // Up is the old button's step.
+        assertEquals(0, stepCorner(LAYOUT_CORNER_STEPS, null, up = true))
+        assertEquals(DASH_CORNER_ROUND, stepCorner(CARD_CORNER_STEPS, DASH_CORNER_MAX, up = true))
+        // Down: the next step below; from Square back to the theme's (or the layout's).
+        assertEquals(16, stepCorner(LAYOUT_CORNER_STEPS, 24, up = false))
+        assertNull(stepCorner(LAYOUT_CORNER_STEPS, 0, up = false))
+        // Down from the theme's or the layout's wraps to the roundest: Round for a card.
+        assertEquals(DASH_CORNER_MAX, stepCorner(LAYOUT_CORNER_STEPS, null, up = false))
+        assertEquals(DASH_CORNER_ROUND, stepCorner(CARD_CORNER_STEPS, null, up = false))
+        assertEquals(DASH_CORNER_MAX, stepCorner(CARD_CORNER_STEPS, DASH_CORNER_ROUND, up = false))
+        // A value set on the phone between steps goes to the nearest one below.
+        assertEquals(8, stepCorner(LAYOUT_CORNER_STEPS, 10, up = false))
+    }
+
+    @Test
+    fun aCardIsOneEditorStopAndItsDialogKeepsTheKnob() {
+        assertTrue(EditMode.Card("a").isDialog && EditMode.Layouts.isDialog && EditMode.Settings.isDialog && EditMode.Pick("a", add = false).isDialog)
+        assertFalse(EditMode.None.isDialog || EditMode.Swap("a").isDialog)
+    }
+
+    @Test
+    fun aLayoutsDensityIsSavedAndOldLayoutsReadAsAuto() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val store = DashLayoutStore()
+            .saveLayout(car, NamedDashLayout("a", "A", leaf, densityDpi = 180), activate = true)
+            .saveLayout(car, NamedDashLayout("b", "B", leaf), activate = false)
+            .rememberContentSize(car, 1500, 600, carDensityDpi = 160)
+        val back = DashLayoutStore.fromJson(store.toJson())
+        assertEquals(store, back)
+        assertEquals(180, back.forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+        assertNull(back.forHeadUnit(car).layouts.first { it.id == "b" }.densityDpi)
+        assertEquals(160, back.forHeadUnit(car).carDensityDpi)
+        // Saved before densities: Auto, and the car's density unknown.
+        val old = """{"v":1,"hus":[{"hu":"Mazda Connect","w":1700,"h":640,"layouts":[{"id":"a","name":"A","root":{"t":"l","id":"map","c":"map"}}]}]}"""
+        val oldEntry = DashLayoutStore.fromJson(old).forHeadUnit(car)
+        assertEquals(1, oldEntry.layouts.size)
+        assertTrue(oldEntry.layouts.all { it.densityDpi == null })
+        assertEquals(0, oldEntry.carDensityDpi)
+        // Out of range on disk, or set: clamped.
+        assertEquals(DASH_DENSITY_MAX, back.setLayoutDensity(car, "a", 900).forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+        assertEquals(DASH_DENSITY_MIN, back.setLayoutDensity(car, "a", 20).forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+        assertNull(back.setLayoutDensity(car, "a", null).forHeadUnit(car).layouts.first { it.id == "a" }.densityDpi)
+    }
+
+    @Test
+    fun theDensityIsVehiclesJsonThenTheLayoutThenTheCar() {
+        assertEquals(200, resolveCarDensity(vehicleDpi = 200, layoutDpi = 180, carDpi = 160))
+        assertEquals(180, resolveCarDensity(vehicleDpi = null, layoutDpi = 180, carDpi = 160))
+        assertEquals(160, resolveCarDensity(vehicleDpi = null, layoutDpi = null, carDpi = 160))
+    }
+
+    @Test
+    fun withoutALayoutsDensityTheDisplaysOwnIsLeftAlone() {
+        // Not worked out again from the dpi: the display's is a float of its own.
+        val base = 140 * (1f / 160)
+        assertEquals(base, drawnDensity(base, carDpi = 140, drawnDpi = 140), 0f)
+        // Before the video is set up, and on the phone.
+        assertEquals(2.75f, drawnDensity(2.75f, carDpi = 0, drawnDpi = 0), 0f)
+        assertEquals(1.25f, drawnDensity(base, carDpi = 140, drawnDpi = 200), 0f)
+    }
+
+    @Test
+    fun theLayoutsDensityAppliesOnlyWhileItShows() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp }
+        state.dashLayouts = DashLayoutStore().saveLayout(HeadUnitKey.SHARED, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), densityDpi = 200), activate = true)
+        assertNull(state.layoutDensityDpi) // the shared dashboard on Automatic: Auto
+        state.dashboardCustom = true
+        assertEquals(200, state.layoutDensityDpi)
+        state.dashLayouts = state.dashLayouts.selectLayout(HeadUnitKey.SHARED, null)
+        assertNull(state.layoutDensityDpi) // Automatic chosen
+    }
+
+    @Test
+    fun aLayoutWithItsOwnDensityGetsTheAreaScaled() {
+        // Measured 1500 x 600 dp at the car's 160 dpi: at 200 dpi the same pixels are 1200 x 480 dp.
+        val (w, h) = contentSizeAt(1500f, 600f, carDensityDpi = 160, layoutDensityDpi = 200)
+        assertEquals(1200f, w, 0.01f)
+        assertEquals(480f, h, 0.01f)
+        assertEquals(1500f to 600f, contentSizeAt(1500f, 600f, carDensityDpi = 160, layoutDensityDpi = null))
+        assertEquals(1500f to 600f, contentSizeAt(1500f, 600f, carDensityDpi = 0, layoutDensityDpi = 200))
+    }
+
+    /** Actions that switch layouts like the runtime does (Custom on for a saved one), and count opening the app list. */
+    private class SwitchActions(val state: CarUiState) {
+        var launcherOpened = 0
+        val actions: CarActions = java.lang.reflect.Proxy.newProxyInstance(CarActions::class.java.classLoader, arrayOf(CarActions::class.java)) { _, m, args ->
+            when (m.name) {
+                "switchDashLayout" -> {
+                    val id = args?.get(0) as String?
+                    val key = state.headUnitKey!!
+                    state.dashLayouts = state.dashLayouts.selectLayout(key, id)
+                    if (id != null) state.dashboardCustom = true
+                }
+                "openLauncher" -> launcherOpened++
+                "goHome" -> state.screen = CarScreen.Dashboard
+            }
+            if (m.returnType == java.lang.Boolean.TYPE) false else null
+        } as CarActions
+    }
+
+    private fun carWithLayouts(vararg layouts: NamedDashLayout): CarUiState {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        return CarUiState().apply {
+            headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp
+            dashLayouts = layouts.fold(DashLayoutStore().rememberHeadUnit(car)) { s, l -> s.saveLayout(car, l, activate = false) }
+        }
+    }
+
+    @Test
+    fun homeOnTheDashboardIsTheLayoutSwitchAndPutsTheLayoutBack() {
+        val state = carWithLayouts(NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id)))
+        val fake = SwitchActions(state)
+        // Home on the dashboard opens the shelf; it never opens the app list (the rail's Apps does).
+        state.homePressed(fake.actions, touchscreen = true, rotary = true)
+        assertTrue(state.layoutPickerOpen)
+        assertEquals(0, fake.launcherOpened)
+        // A long press of the knob tries the next one; Home closes the shelf and the layout stays as it was.
+        state.layoutSwitchPressed(fake.actions)
+        assertEquals("a", state.layoutPreviewId)
+        state.homePressed(fake.actions, touchscreen = true, rotary = true)
+        assertFalse(state.layoutPickerOpen)
+        assertNull(state.activeDashLayoutId())
+        // An app opened by a wheel key with the shelf open: nothing waits for it there.
+        state.layoutSwitchPressed(fake.actions)
+        assertTrue(state.layoutShelfOpen)
+        state.screen = CarScreen.App("maps")
+        assertFalse(state.layoutShelfOpen)
+        state.layoutPickerOpen = false
+        // From the app list, Home goes back to the dashboard and opens nothing.
+        state.screen = CarScreen.Launcher
+        state.homePressed(fake.actions, touchscreen = true, rotary = true)
+        assertEquals(CarScreen.Dashboard, state.screen)
+        assertFalse(state.layoutPickerOpen)
+    }
+
+    @Test
+    fun withPreviewTheShelfTriesLayoutsAndOnlyAPressKeepsOne() {
+        val a = NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), favorite = true)
+        val b = NamedDashLayout("b", "B", DashNode.Leaf("media", DashCard.MEDIA.id), favorite = true)
+        val state = carWithLayouts(a, b)
+        val fake = SwitchActions(state)
+        state.layoutSwitchPressed(fake.actions)
+        assertTrue(state.layoutPickerOpen)
+        assertNull(state.layoutPreviewId) // starts on Automatic, the one shown
+        state.stepDashLayoutPreview(1, wrap = false)
+        state.stepDashLayoutPreview(1, wrap = false)
+        state.stepDashLayoutPreview(1, wrap = false) // a turn stops at the last
+        assertEquals("b", state.layoutPreviewId)
+        assertNull(state.activeDashLayoutId()) // only tried, not kept
+        state.layoutSwitchPressed(fake.actions) // the switch goes round
+        assertNull(state.layoutPreviewId)
+        state.stepDashLayoutPreview(1, wrap = false)
+        state.keepDashLayoutPreview(fake.actions)
+        assertFalse(state.layoutPickerOpen)
+        assertEquals("a", state.activeDashLayoutId())
+    }
+
+    @Test
+    fun theShelfLeavesRoomForTheDashboardOnAnyScreen() {
+        for (w in listOf(50f, 300f, 700f, 1500f, 2300f)) for (h in listOf(40f, 120f, 240f, 440f, 900f)) {
+            val (side, size) = dashShelfSize(w, h)
+            val k = dashPreviewScale(side, size, w, h, padDp = 12f, gutterDp = 12f)
+            assertTrue("$w x $h: $k", k in 0.25f..1f)
+        }
+        val (side, size) = dashShelfSize(700f, 440f)
+        assertFalse(side)
+        assertEquals(440f, dashPreviewScale(side, size, 700f, 440f, 12f, 12f) * 440f + size, 0.01f)
+        assertEquals(1f, dashPreviewScale(side = false, shelfSize = 130f, widthDp = 0f, heightDp = 0f, padDp = 12f, gutterDp = 12f), 0f)
+        // The same pixels at a lower density are more dp: the shelf takes as many of the pixels.
+        val (_, low) = dashShelfSize(700f * 1.6f, 440f * 1.6f, touchScale = 1.6f)
+        assertEquals(size * 1.6f, low, 0.01f)
+    }
+
+    @Test
+    fun whileACallRingsTheSwitchStaysOutOfItsWay() {
+        for (preview in listOf(true, false)) {
+            val state = carWithLayouts(NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id))).apply { dashboardLayoutPreview = preview }
+            val fake = SwitchActions(state)
+            state.call = CarCall(ringing = true, name = "Jo", sinceMs = 1_000)
+            state.homePressed(fake.actions, touchscreen = true, rotary = true)
+            assertFalse(state.layoutPickerOpen)
+            assertNull(state.activeDashLayoutId())
+            // Answered: it's there again, for the time of the call too.
+            state.call = CarCall(ringing = false, name = "Jo", sinceMs = 2_000)
+            state.homePressed(fake.actions, touchscreen = true, rotary = true)
+            assertEquals(preview, state.layoutPickerOpen)
+        }
+    }
+
+    @Test
+    fun withoutPreviewTheSwitchGoesStraightToTheNextAndNamesIt() {
+        val a = NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id))
+        val b = NamedDashLayout("b", "B", DashNode.Leaf("media", DashCard.MEDIA.id))
+        val state = carWithLayouts(a, b).apply { dashboardLayoutPreview = false }
+        val fake = SwitchActions(state)
+        state.layoutSwitchPressed(fake.actions, now = 1_000)
+        assertFalse(state.layoutPickerOpen)
+        assertEquals("a", state.activeDashLayoutId())
+        assertTrue(state.layoutNameShowing(now = 1_000 + LAYOUT_NAME_MS - 1))
+        assertFalse(state.layoutNameShowing(now = 1_000 + LAYOUT_NAME_MS))
+        // While the name shows, a turn steps on and stops at the ends.
+        state.stepDashLayout(fake.actions, 1, wrap = false, now = 2_000)
+        state.stepDashLayout(fake.actions, 1, wrap = false, now = 2_100)
+        assertEquals("b", state.activeDashLayoutId())
+        state.layoutSwitchPressed(fake.actions, now = 3_000) // pressed again: round to Automatic
+        assertNull(state.activeDashLayoutId())
+    }
+
+    @Test
+    fun aDeletedLayoutComesBackWhereItWas() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val (a, b, c) = listOf("a", "b", "c").map { NamedDashLayout(it, it.uppercase(), DashNode.Leaf("l$it", "map")) }
+        val before = listOf(a, b, c).fold(DashLayoutStore().rememberHeadUnit(car)) { s, l -> s.saveLayout(car, l, activate = l == b) }
+        val deleted = before.deleteLayout(car, "b")
+        assertNull(deleted.forHeadUnit(car).activeLayoutId)
+        assertEquals(before, deleted.restoreLayout(car, b, 1, wasActive = true))
+        // Another layout was picked since: it stays the one the car shows.
+        assertEquals("c", deleted.selectLayout(car, "c").restoreLayout(car, b, 1, wasActive = true).forHeadUnit(car).activeLayoutId)
+        // One made since took its id: both stay.
+        val reused = deleted.saveLayout(car, c.copy(id = "b", name = "New"), activate = false).restoreLayout(car, b, 1, wasActive = false)
+        assertEquals(listOf("A", "B", "C", "New"), reused.forHeadUnit(car).layouts.map { it.name })
+        assertEquals(4, reused.forHeadUnit(car).layouts.map { it.id }.toSet().size)
+        // The car was forgotten since: nothing to put it back into.
+        assertEquals(DashLayoutStore(), deleted.forgetHeadUnit(car).restoreLayout(car, b, 1, wasActive = true))
+    }
+
+    @Test
+    fun theReadyMadeLayoutsAreOnlyOffered() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val starters = starterDashLayouts("Commute", "Music first")
+        fun offered(layouts: List<NamedDashLayout>, w: Float = 1500f, h: Float = 600f) = offeredStarters(starters, layouts, w, h).map { it.id }
+        // Nothing is added by connecting: a car without layouts has nothing to switch to, as before.
+        val store = DashLayoutStore().rememberHeadUnit(car).rememberContentSize(car, 1500, 600)
+        assertTrue(store.forHeadUnit(car).layouts.isEmpty())
+        assertEquals(listOf(STARTER_COMMUTE, STARTER_MUSIC_FIRST), offered(emptyList()))
+        // One added isn't offered again, until it's deleted; and not on a screen too small for it.
+        val added = store.saveLayout(car, starters[0], activate = true)
+        assertEquals(listOf(STARTER_MUSIC_FIRST), offered(added.forHeadUnit(car).layouts))
+        assertEquals(listOf(STARTER_COMMUTE, STARTER_MUSIC_FIRST), offered(added.deleteLayout(car, STARTER_COMMUTE).forHeadUnit(car).layouts))
+        assertTrue(offered(emptyList(), 300f, 200f).isEmpty())
+        // They use only cards this build knows.
+        starters.forEach { l -> assertTrue(l.root.leaves().all { leaf -> DashCard.entries.any { it.id == leaf.cardId } }) }
+    }
+
+    @Test
+    fun aReadyMadeLayoutDoesntPushTheUsersOwnOutOfTheSwitch() {
+        // None of the user's own is starred, so the switch offers all of them: a starred one would hide them.
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val leaf = DashNode.Leaf("map", DashCard.MAP.id)
+        val state = CarUiState().apply {
+            headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp
+            dashLayouts = DashLayoutStore().saveLayout(car, NamedDashLayout("a", "Roadtrip", leaf), activate = false)
+                .saveLayout(car, starterDashLayouts("Commute", "Music first")[0], activate = false)
+        }
+        assertEquals(listOf("a", STARTER_COMMUTE), state.pickableDashLayouts().map { it.id })
     }
 }

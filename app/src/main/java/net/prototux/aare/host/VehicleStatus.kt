@@ -1,5 +1,6 @@
 package net.prototux.aare.host
 
+import net.prototux.aare.link.TurnSignal
 import net.prototux.aare.car.CarData
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,7 +65,7 @@ object VehicleStatus {
         }
         s.lights.fresh(eventDriven = true)?.let { l ->
             l.headLights?.let { o.put("headlights", it.name.lowercase()) }
-            l.turn?.takeIf { it != CarData.Turn.NONE }?.let { o.put("turn_signal", it.name.lowercase()) }
+            l.turn?.takeIf { it != TurnSignal.NONE }?.let { o.put("turn_signal", it.name.lowercase()) }
             if (l.hazard == true) o.put("hazard_lights", true)
         }
         s.tirePressuresKpa.fresh(eventDriven = true)?.takeIf { it.isNotEmpty() }?.let { p ->

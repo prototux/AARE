@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">手機鎖定時，手機畫面會暫停。請解鎖手機以顯示畫面。</string>
     <string name="mirror_driving_no_accessibility">行駛時手機畫面會暫停。若要在行駛時顯示導航軟體，請在手機的無障礙設定中開啟 AARE：這樣 AARE 才能知道目前開啟的是哪個軟體。</string>
     <string name="mirror_driving_nav_only">行駛時手機畫面會暫停，僅顯示導航軟體。</string>
-    <string name="mirror_need_screen_capture">手機畫面需要 Android 的螢幕擷取權限。請在手機上開啟 AARE 的車用音訊設定，點選「螢幕擷取權限」，然後選擇「整個螢幕」。</string>
-    <string name="mirror_capture_failed">Android 拒絕分享手機畫面。請在手機上的 AARE 車用音訊設定中再次點選「螢幕擷取權限」，然後選擇「整個螢幕」。</string>
     <string name="mirror_need_accessibility">若要在車上使用手機，請在手機的無障礙設定中開啟 AARE。</string>
 
     <!-- common: shared across screens -->
@@ -27,18 +25,11 @@
     <string name="common_something_went_wrong">發生錯誤</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">車機畫面</string>
-    <string name="setup_page_car_screen_subtitle">顏色、列位置、手機畫面</string>
+    <string name="setup_page_car_screen_title">螢幕</string>
     <string name="setup_page_apps_title">軟體</string>
-    <string name="setup_page_apps_subtitle">要在車上顯示哪些軟體</string>
-    <string name="setup_page_connection_title">連線</string>
-    <string name="setup_page_connection_subtitle">無線、影像品質、你的車輛</string>
     <string name="setup_page_advanced_title">進階</string>
-    <string name="setup_page_advanced_subtitle">車機伺服器、憑證、記錄</string>
     <string name="setup_page_car_data_title">車輛資料</string>
     <string name="setup_page_car_data_subtitle">來自車輛的即時車速、檔位與感測器資料</string>
-    <string name="setup_page_about_title">關於</string>
-    <string name="setup_page_about_subtitle">AARE 簡介、專案連結，以及協助開發的人</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">連線到車輛即可查看其資料。</string>
@@ -125,7 +116,6 @@
     <string name="about_link_issues">問題</string>
     <string name="about_link_discussions">討論</string>
     <string name="about_section_thanks_title">感謝</string>
-    <string name="about_thanks_security_review">安全性審查</string>
     <string name="about_thanks_code_and_docs">程式碼與文件</string>
     <string name="about_thanks_head_unit_reports">車機回報</string>
     <string name="about_thanks_reports">回報與構想</string>
@@ -145,9 +135,7 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">車輛特殊處理</string>
-    <string name="quirks_subtitle">針對最後連線車輛的修正</string>
     <string name="quirks_hint">為單一車輛（最後連線的車機）覆寫 vehicles.json 的特殊處理。「自動」會沿用內建車輛修正與你的 vehicles.json 對該車的設定。不影響其他車輛。</string>
-    <string name="quirks_for_car">適用於 %1$s</string>
     <string name="quirks_no_car">請先連線到車輛一次，之後即可在此變更其特殊處理。</string>
     <string name="quirks_automatic">自動</string>
     <string name="quirks_on">開</string>
@@ -167,9 +155,6 @@
     <string name="quirks_pause_on_guidance_only_title">僅導引時暫停音樂</string>
     <string name="quirks_pause_on_guidance_only_subtitle">開：車機主動給予僅導引的授權時，暫停手機音樂，並在車機下次授權時繼續播放。關：音樂持續播放。</string>
     <string name="quirks_wireless_title">此車輛的無線連線</string>
-    <string name="quirks_wireless_subtitle">自動：除非內建車輛修正或你的 vehicles.json 指出此車機無法無線連線，否則以無線方式連線。允許：即使如此仍以無線方式連線。封鎖：絕不以無線方式連線此車輛；不影響其他車輛與「無線」開關。</string>
-    <string name="quirks_wireless_allow">允許</string>
-    <string name="quirks_wireless_block">封鎖</string>
     <string name="ble_knob_title">藍牙旋鈕</string>
     <string name="ble_knob_hint">自製旋鈕，給沒有旋鈕的車機畫面使用：執行 AARE 旋鈕協定（docs/ble-knob.md）的 ESP32 或類似裝置。它的旋轉和按鍵就像車上的旋鈕一樣運作。AARE 在投影時連線到它。在 Android 11 及更早版本中，尋找它需要開啟定位。</string>
     <string name="ble_knob_scan">尋找旋鈕</string>
@@ -178,7 +163,6 @@
     <string name="ble_knob_connected">已連線</string>
     <string name="ble_knob_not_connected">未連線：AARE 在投影時連線到它</string>
     <string name="ble_knob_forget">忘記旋鈕</string>
-    <string name="ble_knob_buttons_hint">按過一次後，它的按鍵會列在 進階 → 車用按鍵 中，可在那裡為每個按鍵指定動作。</string>
     <string name="ble_knob_none_found">找不到旋鈕。它已開啟且在附近嗎？</string>
     <string name="ble_knob_scan_failed">無法尋找旋鈕：請檢查藍牙權限，以及藍牙（Android 11 及更早版本還有定位）是否已開啟。</string>
     <string name="ble_knob_pairing">正在配對…</string>
@@ -195,27 +179,17 @@
     <string name="quirks_video_headers_once_subtitle">車機有聲音但沒有畫面時，請試試開啟。開：影像的 SPS/PPS 只在開頭送出。關：照常在每個關鍵影格前送出。部分車機無法解碼這種方式。</string>
     <string name="vehicles_malformed_at">vehicles.json 在第 %1$d 行第 %2$d 欄有錯誤（%3$s）：其規則已被忽略。</string>
     <string name="vehicles_malformed">vehicles.json 無法使用（%1$s）：其規則已被忽略。</string>
-    <string name="setup_tagline">開放原始碼車用投影</string>
     <string name="setup_status_certificate">憑證：%1$s</string>
-    <string name="setup_status_disconnected_hint">請將手機插入車上的 Android Auto USB 連接埠，或以無線方式連線到已配對的車輛。</string>
     <string name="setup_status_last_error">上次錯誤：%1$s</string>
     <string name="setup_trust_new_cert">信任此車機的新憑證</string>
     <string name="setup_trust_head_unit">信任此車機</string>
     <string name="setup_trust_fingerprint_suffix">%1$s（SHA-256 %2$s...）</string>
-    <string name="setup_preview_car_screen">預覽車機畫面</string>
     <string name="setup_disconnect">中斷連線</string>
-    <string name="setup_finish_title">完成設定</string>
-    <string name="setup_check_permissions_title">權限</string>
-    <string name="setup_check_permissions_subtitle">麥克風、位置、藍牙、附近的 Wi-Fi、通知、通話、聯絡人與日曆</string>
     <string name="setup_check_notification_access_title">通知存取權</string>
-    <string name="setup_check_notification_access_subtitle">訊息、Google 地圖與 Waze 的導航指示、正在播放</string>
-    <string name="setup_check_audio_subtitle">讓手機的聲音傳到車上</string>
     <string name="setup_action_set_up">設定</string>
     <string name="setup_old_android_title">正在較舊的 Android 上執行</string>
-    <string name="setup_old_android_message">AARE 也能在 Android 7 上執行，但 Android 8 是支援度較佳的基準。在 Android 7 上，連線通知無法放入專屬頻道，因此無法在系統設定中與 AARE 的其他通知分開靜音。其餘功能皆相同，或會自動改用較舊的方法。</string>
+    <string name="setup_old_android_message">AARE 也能在 Android 6 與 7 上執行，但 Android 8 是支援度較佳的基準。在 Android 6 與 7 上，連線通知無法放入專屬頻道，因此無法在系統設定中與 AARE 的其他通知分開靜音。其餘功能皆相同，或會自動改用較舊的方法。</string>
     <string name="setup_old_android_dont_show_again">不再顯示</string>
-    <string name="shizuku_setup_title">使用 Shizuku 授予 AARE 的權限</string>
-    <string name="shizuku_setup_subtitle">點一下即可授予尚未取得的權限，不需逐一跳出各權限的對話框：麥克風、位置、聯絡人、通話記錄、日曆、電話、鄰近裝置（藍牙、Wi-Fi）、區域網路、通知與通知存取權</string>
     <string name="shizuku_setup_working">授予中…</string>
     <string name="shizuku_setup_result_title">已透過 Shizuku 授予</string>
     <string name="shizuku_setup_nothing_to_grant">所有權限皆已授予。</string>
@@ -302,7 +276,6 @@
     <string name="setup_forget_car_body">AARE 記住的該車機相關資料也會一併刪除。下次連線時，這輛車會再次顯示在這裡。</string>
     <string name="setup_section_trusted_head_units">信任的車機</string>
     <string name="setup_trusted_head_units_hint">已配對的無線車輛會在首次連線時受到信任；新的 USB 或開發人員車機，則要在你點選「信任」之後才會受信任（在其通知中或主畫面上）。請只信任你目前正連線的車機。若車機之後出示不同的憑證，系統會再次詢問：只有在其軟體已更新時才應予以信任。</string>
-    <string name="setup_trusted_head_units_empty">目前沒有。</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">外觀</string>
     <string name="setup_choice_colors">顏色</string>
@@ -341,6 +314,7 @@
     <string name="dash_card_map">地圖</string>
     <string name="dash_card_media">音樂</string>
     <string name="dash_card_calendar">下一個日曆活動</string>
+    <string name="dash_card_month">本月</string>
     <string name="dash_cards_hint_turns">第一張卡片空間最大，第二張一直顯示，其餘輪流顯示：滑動即可查看。</string>
     <string name="dash_stack_previous">上一張卡片</string>
     <string name="dash_stack_next">下一張卡片</string>
@@ -350,6 +324,10 @@
     <string name="dash_rotate_seconds">%1$d 秒</string>
     <string name="dash_take_turns_title">放不下的卡片輪流顯示</string>
     <string name="dash_take_turns_subtitle">在最後一格，一次一張：滑動即可查看</string>
+    <string name="dash_layout_shared_title">這一格放多張卡片</string>
+    <string name="dash_layout_shared_hint">一次一張：滑動即可查看其他卡片</string>
+    <string name="dash_layout_shared_empty">沒有內容可顯示的卡片會把位置讓給下一張。</string>
+    <string name="dash_layout_shared_choose">選擇卡片</string>
     <string name="dash_no_events">沒有活動</string>
     <string name="faces_page_title">時鐘與自訂卡片</string>
     <string name="faces_section_own">自訂卡片</string>
@@ -381,6 +359,9 @@
     <string name="rail_widget_temperature">車外溫度</string>
     <string name="rail_widget_battery">手機電量</string>
     <string name="rail_widget_weather">天氣</string>
+    <string name="rail_buttons_title">角落按鈕</string>
+    <string name="rail_buttons_hint">位於側欄（或工作列）靠近駕駛的一端，第一個在角落。「軟體／首頁」一律保留。儲存儀表板版面後會顯示版面按鈕。</string>
+    <string name="rail_button_layouts">儀表板版面</string>
     <string name="setup_choice_wallpaper">桌布</string>
     <string name="setup_wallpaper_none">無</string>
     <string name="setup_wallpaper_photo">相片</string>
@@ -397,6 +378,42 @@
     <string name="setup_section_driving">行駛</string>
     <string name="setup_toggle_passenger_title">乘客模式</string>
     <string name="setup_toggle_passenger_subtitle">忽略車輛的行駛狀態：行駛中仍可為乘客提供輸入文字、長清單與手機畫面。駕駛在行駛時不得使用螢幕。</string>
+    <string name="app_list_style_title">軟體清單</string>
+    <string name="app_list_style_grid">格狀</string>
+    <string name="app_list_style_list">清單</string>
+    <string name="app_list_style_hint">清單：單欄顯示，選取的軟體在中間放大。適合有旋鈕的車輛。</string>
+    <string name="app_list_look_title">清單外觀</string>
+    <string name="app_list_look_plain">簡潔</string>
+    <string name="app_list_look_dial">刻度盤</string>
+    <string name="app_list_look_big_icon">大圖示</string>
+    <string name="app_list_look_carousel">輪播</string>
+    <string name="app_list_look_knob">旋鈕和清單</string>
+    <string name="app_list_look_cards">卡片</string>
+    <string name="app_list_look_tray">托盤</string>
+    <string name="app_list_look_floor_dial">地面刻度盤</string>
+    <string name="app_list_look_ring">旋轉圓環</string>
+    <string name="app_list_accent_background">背景顏色</string>
+    <string name="app_list_accent_selected">選取軟體的顏色</string>
+    <string name="app_list_accent_same">與強調色相同</string>
+    <string name="app_list_look_hint">桌布與儀表板相同。</string>
+    <string name="app_list_shape_title">位置</string>
+    <string name="app_list_shape_centre">置中</string>
+    <string name="app_list_shape_left">靠左</string>
+    <string name="app_list_shape_arc">環繞刻度盤</string>
+    <string name="app_list_shape_split">靠左，附大圖示</string>
+    <string name="app_list_shape_carousel">橫向排列</string>
+    <string name="app_list_shape_knob">旋鈕旁的名稱</string>
+    <string name="app_list_shape_cards">卡片</string>
+    <string name="app_list_shape_lens">圓形玻璃中</string>
+    <string name="app_list_background_title">背景</string>
+    <string name="app_list_background_theme">依主題</string>
+    <string name="app_list_background_glow">光暈</string>
+    <string name="app_list_background_wallpaper">桌布</string>
+    <string name="app_list_highlight_title">選取的軟體</string>
+    <string name="app_list_highlight_box">方框</string>
+    <string name="app_list_highlight_bar">彩色列</string>
+    <string name="app_list_highlight_tray">發光托盤</string>
+    <string name="app_list_highlight_none">僅放大</string>
     <string name="setup_section_app_list">車上的軟體清單</string>
     <string name="setup_app_list_hint">關閉你不想在車上出現的軟體。</string>
     <string name="setup_app_list_loading">正在尋找軟體…</string>
@@ -427,9 +444,13 @@
     <string name="setup_section_connection_log">連線記錄</string>
     <string name="setup_section_car_buttons">車用按鍵</string>
     <string name="setup_car_buttons_hint">AARE 在這輛車上偵測到的按鍵。選擇每個按鍵的功能；保持「預設」的按鍵會維持原本的行為。</string>
+    <string name="setup_car_buttons_hold_hint">長按按鍵可以執行其他動作。設定後，短按會在放開時生效。</string>
     <string name="setup_car_buttons_empty">尚未偵測到任何按鍵。請連線到車輛並按下一個按鍵。</string>
     <string name="setup_car_button_default">預設</string>
+    <string name="setup_car_button_press">按下</string>
+    <string name="setup_car_button_hold">長按</string>
     <string name="setup_car_action_home">首頁</string>
+    <string name="setup_car_action_home_apps">首頁 / 軟體</string>
     <string name="setup_car_action_back">返回</string>
     <string name="setup_car_action_assistant">語音助理</string>
     <string name="setup_car_action_play_pause">播放／暫停</string>
@@ -438,6 +459,8 @@
     <string name="setup_car_action_open_navigation">開啟導航軟體</string>
     <string name="setup_car_action_open_media">開啟媒體軟體</string>
     <string name="setup_car_action_open_phone">開啟電話軟體</string>
+    <string name="setup_car_action_next_layout">下一個儀表板版面</string>
+    <string name="setup_car_action_layout_picker">選擇儀表板版面</string>
     <string name="setup_car_action_nothing">無動作</string>
     <string name="setup_car_key_up">上</string>
     <string name="setup_car_key_down">下</string>
@@ -506,7 +529,6 @@
     <string name="accent_blue">藍色</string>
     <string name="accent_white">白色</string>
     <string name="setup_switch_dark_bar">深色列，即使使用日間顏色</string>
-    <string name="setup_switch_passenger">乘客模式：無行駛限制（駕駛不得使用螢幕）</string>
     <string name="setup_switch_message_notifications">訊息通知</string>
     <string name="setup_switch_audio_next_connection">車上播放手機音訊（下次連線）</string>
     <string name="setup_nothing_to_open">這支手機沒有可開啟此內容的軟體</string>
@@ -546,7 +568,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">訊息</string>
-    <string name="msg_page_subtitle">橫幅與朗讀</string>
     <string name="msg_check_notification_access_subtitle">在車上查看訊息所需</string>
     <string name="msg_toggle_banners_title">顯示訊息通知</string>
     <string name="msg_toggle_banners_subtitle">每則新訊息都在車機畫面上顯示橫幅</string>
@@ -600,7 +621,6 @@
     <string name="audio_about_recording">透過 root 或 Shizuku，將手機播放的所有聲音錄成單一串流。供封鎖音訊路由的手機作為備援。導航指示會疊在音樂上播放，通知音效也會傳過去。</string>
     <string name="audio_about_capture_title">螢幕擷取</string>
     <string name="audio_about_capture">允許後即可在任何手機上運作。僅有音樂：沒有導航指示，手機也會繼續播放。</string>
-    <string name="audio_sound_title">聲音</string>
     <string name="audio_state_in_use">使用中</string>
     <string name="audio_state_expected">預期使用</string>
     <string name="audio_state_backup">備援</string>
@@ -635,29 +655,15 @@
     <string name="audio_action_allow_capture">允許螢幕擷取</string>
     <string name="audio_notice_allow_capture">請在手機上開啟 AARE 以允許螢幕擷取：Android 只會在那裡詢問。</string>
     <string name="audio_settings_title">車用音訊</string>
-    <string name="audio_page_subtitle">手機的聲音如何傳到車上</string>
     <string name="audio_toggle_enable_title">車上播放手機音訊</string>
     <string name="audio_toggle_enable_subtitle">音樂、Podcast、語音助理，以及視方式而定的導航語音</string>
     <string name="audio_toggle_full_volume_title">以最大音量傳送到車上</string>
     <string name="audio_toggle_full_volume_subtitle">以最大音量傳送聲音，與 Android Auto 的做法相同，音量由車輛調整。首次使用前請先調低車輛音量：聲音會比以前大聲許多。關閉：套用手機的媒體音量。音訊政策擷取（AARE 作為系統軟體、Shizuku 或 root），需要 Android 12 以上。下次連線時生效。</string>
-    <string name="audio_using_method">使用：%1$s</string>
-    <string name="audio_no_method">尚未設定任何方式：請在下方選擇一種。</string>
-    <string name="audio_section_methods">方式，由佳至次</string>
-    <string name="audio_policy_ready">已就緒。音樂與導航語音分別傳到車上，手機保持安靜。</string>
     <string name="audio_method_policy">作為系統軟體</string>
     <string name="audio_method_shizuku_policy">音訊路由（Shizuku）</string>
     <string name="audio_method_shizuku">輸出錄製</string>
     <string name="audio_method_root_policy">音訊路由（root）</string>
     <string name="audio_method_playback_capture">螢幕擷取</string>
-    <string name="audio_policy_not_ready">與 Android Auto 相同：音樂與導航語音分開，手機喇叭關閉。需要已 root 的手機：用 Magisk 模組將 AARE 安裝為系統軟體（見 README）。</string>
-    <string name="audio_shizuku_ready">已就緒。手機播放的所有聲音都會傳到車上，包括導航語音；手機保持安靜。</string>
-    <string name="audio_shizuku_needs_android12">需要 Android 12 或更新版本。</string>
-    <string name="audio_shizuku_tap_allow">Shizuku 正在執行：點一下以允許 AARE。</string>
-    <string name="audio_shizuku_install_hint">不需要 root。請安裝 Shizuku 並啟動它（無線偵錯，每次重新開機一次），然後回到這裡。</string>
-    <string name="audio_root_ready">已就緒，透過 root。手機播放的所有聲音都會傳到車上，包括導航語音；手機保持安靜。</string>
-    <string name="audio_shizuku_or_root_hint">若手機已 root（KernelSU、Magisk、APatch…），點一下以允許 root。否則請安裝 Shizuku 並啟動它（無線偵錯，每次重新開機一次）。</string>
-    <string name="audio_playback_ready">已就緒。僅限媒體：沒有導航語音，部分軟體會選擇不參與，手機也會繼續播放。</string>
-    <string name="audio_playback_not_ready">到處都能用，但有限制：僅限媒體，沒有導航語音。Android 會詢問是否擷取螢幕：請選擇「整個螢幕」（手機畫面也會使用）。</string>
     <string name="audio_notice_setup_hint">請在手機上開啟 AARE 並設定車用音訊，才能在車上聽到手機的聲音</string>
     <string name="audio_section_car_mic">車用麥克風</string>
     <string name="audio_toggle_car_mic_title">手機軟體使用車用麥克風</string>
@@ -672,7 +678,6 @@
     <string name="phone_toggle_enable_subtitle">手機本身的畫面，用於 AARE 無法代管的軟體（Google 地圖、Waze）。手機鎖定時會暫停，行駛時也會暫停，除非有導航軟體正在導引。除非在車機伺服器上啟用，否則不會提供給它</string>
     <string name="phone_check_touch_title">手機畫面觸控</string>
     <string name="phone_check_touch_subtitle">在「無障礙」中開啟 AARE。側載的軟體可能需要先在 AARE 的應用程式資訊中選擇「允許受限制的設定」</string>
-    <string name="phone_hint_touch_capture">畫面使用螢幕擷取權限（車用音訊頁面，選擇「整個螢幕」）。</string>
     <string name="phone_app_row_subtitle">手機本身的畫面，用於 AARE 無法代管的軟體</string>
 
     <!-- standalone: launching ordinary phone apps on the car screen (root/Shizuku, parked only) -->
@@ -765,7 +770,6 @@
     <string name="assistant_stop_style_red_stop">紅色停止按鈕，語音按鈕也會停止</string>
     <string name="assistant_links_subtitle">讓所選助理回覆中的 aare:// 連結可控制音樂，或在車機畫面上提供導航、開啟軟體或撥號的選項。來自其他軟體與網頁的連結會被忽略。</string>
     <string name="assistant_settings_title">語音助理</string>
-    <string name="assistant_page_subtitle">語音按鈕會開啟的項目</string>
     <string name="assistant_same_as_phone">與手機相同</string>
     <string name="assistant_no_default">手機上未設定預設助理</string>
     <string name="assistant_has_car_app_subtitle">在車機畫面上，使用車輛的麥克風</string>
@@ -993,7 +997,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">智慧家庭</string>
     <string name="home_page_title">智慧家庭操作</string>
-    <string name="home_page_subtitle">透過 MQTT 或 HTTP 在車上使用智慧家庭按鈕與數值</string>
     <string name="home_toggle_title">在車上顯示智慧家庭操作</string>
     <string name="home_toggle_subtitle">智慧家庭軟體與儀表板卡片。AARE 只在車機畫面開啟時才連線到你的伺服器。</string>
     <string name="home_intro">「操作」是會發佈 MQTT 訊息或傳送 HTTP 要求的按鈕（開車庫門、開燈）。「磚」則顯示來自 MQTT 主題或 HTTP 回應的數值。Home Assistant 可透過其 REST API、webhook 或 MQTT 運作。</string>
@@ -1095,7 +1098,6 @@
     <string name="home_preset_http_webhook_subtitle">對某個位址傳送 POST</string>
     <string name="home_preset_http_json">HTTP JSON 數值</string>
     <string name="home_preset_http_json_subtitle">顯示 JSON 回應中單一數值並定期輪詢的磚</string>
-    <string name="home_car_empty">請在手機上設定智慧家庭操作：AARE &gt; 智慧家庭操作。</string>
     <string name="home_confirm_question">現在要%1$s嗎？</string>
     <string name="home_confirm_run">執行</string>
     <string name="home_action_done">完成</string>

@@ -3,6 +3,7 @@ package net.prototux.aare
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.calibration.TouchCalibration
 import org.junit.Assert.assertEquals
@@ -57,32 +58,62 @@ class KnownHeadUnitsCalibrationTest {
         assertNull(known.quirks(car).askProjectionSeconds)
     }
 
-    /** SharedPreferences in memory: unit tests only see the platform's stubs. */
-    private class MemoryPrefs : SharedPreferences {
-        val map = mutableMapOf<String, Any?>()
-        override fun getAll(): Map<String, *> = map.toMap()
-        override fun getString(key: String, def: String?) = map[key] as String? ?: def
-        override fun getStringSet(key: String, def: Set<String>?) = @Suppress("UNCHECKED_CAST") (map[key] as Set<String>? ?: def)
-        override fun getInt(key: String, def: Int) = map[key] as Int? ?: def
-        override fun getLong(key: String, def: Long) = map[key] as Long? ?: def
-        override fun getFloat(key: String, def: Float) = map[key] as Float? ?: def
-        override fun getBoolean(key: String, def: Boolean) = map[key] as Boolean? ?: def
-        override fun contains(key: String) = key in map
-        override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) = Unit
-        override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) = Unit
-        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
-            val puts = mutableMapOf<String, Any?>()
-            val removes = mutableSetOf<String>()
-            override fun putString(k: String, v: String?): SharedPreferences.Editor { puts[k] = v; return this }
-            override fun putStringSet(k: String, v: Set<String>?): SharedPreferences.Editor { puts[k] = v; return this }
-            override fun putInt(k: String, v: Int): SharedPreferences.Editor { puts[k] = v; return this }
-            override fun putLong(k: String, v: Long): SharedPreferences.Editor { puts[k] = v; return this }
-            override fun putFloat(k: String, v: Float): SharedPreferences.Editor { puts[k] = v; return this }
-            override fun putBoolean(k: String, v: Boolean): SharedPreferences.Editor { puts[k] = v; return this }
-            override fun remove(k: String): SharedPreferences.Editor { removes += k; return this }
-            override fun clear(): SharedPreferences.Editor { removes += map.keys; return this }
-            override fun commit(): Boolean { this.apply(); return true }
-            override fun apply() { removes.forEach { map.remove(it) }; map.putAll(puts) }
-        }
+    /** "Use touches as sent" was asked the other way round: an answer is kept as what it meant. */
+    @Test fun theOldTouchChoiceIsTurnedRound() {
+        val car = "00:14:09:A6:C1:A7"
+        val old = "$car#quirk_touch_on_visible_area"
+        prefs.edit().putString(old, "off").apply()
+        assertEquals(QuirkChoice.ON, known.quirks(car).scaleTouches)
+        prefs.edit().putString(old, "on").apply()
+        assertEquals(QuirkChoice.OFF, known.quirks(car).scaleTouches)
+        known.setQuirks(car, known.quirks(car).copy(scaleTouches = QuirkChoice.AUTOMATIC))
+        assertEquals(QuirkChoice.AUTOMATIC, known.quirks(car).scaleTouches)
+        known.setQuirks(car, known.quirks(car).copy(scaleTouches = QuirkChoice.ON))
+        assertEquals(QuirkChoice.ON, known.quirks(car).scaleTouches)
+    }
+
+    @Test fun whereNightModeComesFromIsKeptForOneCar() {
+        val car = "00:14:09:A6:C1:A7"
+        known.name(car, "Mazda")
+        assertNull(known.nightSource(car))
+        known.setNightSource(car, "sunset")
+        assertEquals("sunset", known.nightSource(car))
+        assertNull(known.nightSource("AA:BB:CC:DD:EE:FF"))
+        known.setNightSource(car, null)
+        assertNull(known.nightSource(car))
+        known.setNightSource(car, "sunset")
+        known.forgetCar("Mazda")
+        assertNull(known.nightSource(car))
+    }
+
+    @Test fun thatAKnobTiltsIsKeptPerHeadUnitAndForgottenWithTheCar() {
+        val car = "00:14:09:A6:C1:A7"
+        assertEquals(false, known.tilts(car))
+        known.markTilts(car, "Mazda")
+        assertEquals(true, known.tilts(car.lowercase()))
+        assertEquals(false, known.tilts("AA:BB:CC:DD:EE:FF"))
+        known.forgetCar("Mazda")
+        assertEquals(false, known.tilts(car))
+    }
+
+    @Test fun anotherBluetoothKnobIsntKnownToTilt() {
+        val settings = Settings(context)
+        settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:01"
+        settings.controls.bleKnobTilts = true
+        settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:01" // paired again
+        assertEquals(true, settings.controls.bleKnobTilts)
+        settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:02"
+        assertEquals(false, settings.controls.bleKnobTilts)
+    }
+
+    @Test fun aCarIsAllItsHeadUnitsTheLastOneSeenFirst() {
+        known.name("usb:Peugeot|3008", "Peugeot")
+        known.setCalibration("AA:BB:CC:DD:EE:FF", cal, "Citroen")
+        Thread.sleep(5) // the time each was seen, in ms, is the order
+        known.name("00:14:09:A6:C1:A7", "Peugeot")
+        assertEquals(listOf("00:14:09:A6:C1:A7", "USB:PEUGEOT|3008"), known.addressesOf("Peugeot"))
+        known.forgetCar("Peugeot")
+        assertEquals(emptyList<String>(), known.addressesOf("Peugeot"))
+        assertEquals(listOf("AA:BB:CC:DD:EE:FF"), known.addressesOf("Citroen"))
     }
 }

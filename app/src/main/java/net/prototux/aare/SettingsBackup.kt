@@ -3,13 +3,14 @@ package net.prototux.aare
 import java.io.InputStream
 import org.json.JSONArray
 import org.json.JSONObject
+import net.prototux.aare.settings.LookPrefs
 
 /**
- * AARE's settings (Settings.kt's SharedPreferences) as JSON, for exporting to a file and
+ * AARE's settings ([Settings]' SharedPreferences) as JSON, for exporting to a file and
  * importing it back. Pure mapping, with no SharedPreferences or Context of its own, so it's
  * tested directly; MainActivity does the actual file picking (SAF) and overwrite confirmation.
  *
- * Only the keys in [ALLOWED] move, each with the SharedPreferences type Settings.kt reads it
+ * Only the keys in [ALLOWED] move, each with the SharedPreferences type Settings reads it
  * with. A file is not trusted: an entry with another key or another type is skipped, because
  * writing an Int where Settings calls getBoolean would throw ClassCastException on every launch.
  *
@@ -26,8 +27,8 @@ object SettingsBackup {
     enum class Type(val tag: String) { STRING("s"), BOOLEAN("b"), INT("i"), LONG("l"), FLOAT("f"), STRING_SET("set") }
 
     /**
-     * The settings that may be exported and imported, with the type Settings.kt reads each one
-     * with. A setting added to Settings.kt stays out until it's added here: before adding one,
+     * The settings that may be exported and imported, with the type Settings reads each one
+     * with. A new setting stays out until it's added here: before adding one,
      * check it isn't in [BLOCKED], device-specific, or a secret (home-automation servers, MQTT
      * hosts and users, tokens and passwords never go in a file the user may share).
      */
@@ -38,11 +39,14 @@ object SettingsBackup {
         "max_video_height" to Type.INT,
         "prefer_60fps" to Type.BOOLEAN,
         "force_h264" to Type.BOOLEAN,
+        "expert_settings" to Type.BOOLEAN,
         "software_h264_encoder" to Type.BOOLEAN,
         "constant_bitrate_video" to Type.BOOLEAN,
         "calls_on_phone_speaker" to Type.BOOLEAN,
         "resume_after_call" to Type.BOOLEAN,
         "calls_to_car" to Type.BOOLEAN,
+        "bluetooth_on_in_car" to Type.BOOLEAN,
+        "bluetooth_off_after_car" to Type.BOOLEAN,
         "rail_position" to Type.STRING,
         "rail_right" to Type.BOOLEAN, // before rail_position; Settings still reads it when that's unset
         "style_theme" to Type.STRING,
@@ -58,9 +62,12 @@ object SettingsBackup {
         "bar_button_y" to Type.FLOAT,
         "dashboard_cards" to Type.STRING,
         "dashboard_custom" to Type.BOOLEAN, // automatic or the layouts above
+        "dashboard_layout_preview" to Type.BOOLEAN, // the layout switch previews each layout
+        "dashboard_layout_hold" to Type.BOOLEAN, // holding the knob on the dashboard switches layouts
         "dashboard_layouts" to Type.STRING, // the personalized layouts, per head unit (its name and screen size, nothing secret)
         "dashboard_take_turns" to Type.BOOLEAN,
         "dashboard_rotate_seconds" to Type.INT,
+        "media_card_buttons_sink" to Type.BOOLEAN,
         "clock_face" to Type.STRING,
         "dashboard_media_first" to Type.BOOLEAN, // before dashboard_cards, same
         "show_calendar" to Type.BOOLEAN, // before dashboard_cards, same
@@ -68,6 +75,8 @@ object SettingsBackup {
         "car_voice" to Type.BOOLEAN,
         "voice_engine" to Type.STRING,
         "car_audio" to Type.BOOLEAN,
+        "sound_output" to Type.STRING,
+        "protocol" to Type.STRING,
         "car_audio_full_volume" to Type.BOOLEAN,
         "mute_phone_capturing" to Type.BOOLEAN,
         "keep_notifications_capturing" to Type.BOOLEAN,
@@ -79,6 +88,7 @@ object SettingsBackup {
         "browser" to Type.BOOLEAN,
         "browser_url" to Type.STRING,
         "videos" to Type.BOOLEAN,
+        "video_small_window" to Type.BOOLEAN,
         "video_sync_ms" to Type.INT,
         "video_fit" to Type.STRING,
         "video_zoom_pct" to Type.INT,
@@ -91,9 +101,13 @@ object SettingsBackup {
         "location_for_car_apps" to Type.BOOLEAN,
         "resume_media" to Type.BOOLEAN,
         "pause_while_recording" to Type.BOOLEAN,
+        "pause_for_car_mic" to Type.BOOLEAN,
+        "listen_chime" to Type.BOOLEAN,
+        "pause_while_app_talks" to Type.BOOLEAN,
         "message_banners" to Type.BOOLEAN,
         "group_messages" to Type.BOOLEAN,
         "muted_message_apps" to Type.STRING_SET,
+        "notice_apps" to Type.STRING_SET,
         "dnd_driving" to Type.BOOLEAN,
         "auto_reply" to Type.BOOLEAN,
         "auto_reply_text" to Type.STRING,
@@ -102,10 +116,13 @@ object SettingsBackup {
         "last_nav" to Type.STRING,
         "last_media" to Type.STRING,
         "app_order" to Type.STRING,
+        "app_list_style" to Type.STRING,
+        "app_list_look" to Type.STRING,
         "hidden_apps" to Type.STRING_SET,
         "rail_apps" to Type.STRING,
         "compact_rail" to Type.BOOLEAN,
         "rail_widgets" to Type.STRING,
+        "rail_buttons" to Type.STRING,
         "split_screen" to Type.BOOLEAN,
         "car_text_size" to Type.STRING,
         "car_control_size" to Type.STRING,
@@ -114,11 +131,15 @@ object SettingsBackup {
         "dashboard_map_big" to Type.BOOLEAN,
         "calendar_agenda_count" to Type.INT,
         "car_key_map" to Type.STRING_SET,
+        "car_key_hold_map" to Type.STRING_SET,
         "rail_spacing" to Type.INT,
         "map_card_bottom_inset" to Type.INT,
         "builtin_car_fixes" to Type.BOOLEAN,
         "wireless_compatibility" to Type.STRING,
         "obd_adapter" to Type.BOOLEAN,
+        // Cars by the name they have in the car list, as in dashboard_layouts: no address.
+        "reconnect_after_goodbye" to Type.STRING_SET,
+        "reconnect_known_cars" to Type.STRING_SET,
         // The visualizer: where it shows and how it looks.
         "now_playing_visual" to Type.STRING,
         "visualizer_full_screen" to Type.BOOLEAN,
@@ -159,30 +180,35 @@ object SettingsBackup {
         "location_off_after_car", // same
         "location_off_always",
         "companion_wifi_shizuku",
+        "wpp_over_tcp", // keeps the cars' Wi-Fi passwords on this phone
         "standalone_driving_rules", // which phone apps show while driving
         "cert_auto_update", // a daily request to a third-party repository, replacing the certificate
         "jellyfin_allow_lan_http", // permits plain unencrypted http:// on the home network: opt-in on this phone only
     )
 
     /**
-     * Keys Settings.kt keeps that aren't settings to carry to another phone: this phone's or this
+     * Keys Settings keeps that aren't settings to carry to another phone: this phone's or this
      * car's own state, bookkeeping, and anything personal or secret. Neither exported nor
-     * reported on import (a file carrying one is just skipped). Every key Settings.kt uses is in
+     * reported on import (a file carrying one is just skipped). Every key Settings uses is in
      * exactly one of [ALLOWED], [BLOCKED] or this set: a test fails on a new key that isn't, so
      * each new setting gets a decision about the backup.
      */
     val NOT_BACKED_UP: Set<String> = setOf(
         "defaults_settled", // whether this install's defaults were set up
+        "record_car_screen", // a developer switch for one session's demo, not a setting to carry over
+        "capture_folder", // access to a folder on this phone, granted to this install only
         "instance_id", // this install's identity
         "requested_permissions", // what this phone was already asked for
         "phone_bt_address", // this phone's own Bluetooth address
+        "phone_bt_address_read", // the same, as AARE read it
         "known_cars", // cars this phone connected to, with times
         "last_head_unit", // the last car connected
         "car_keys_seen", // the keys this phone's cars sent
         "wireless_handshakes", // what worked with each car's adapter, by Bluetooth address
         "car_audio_full_volume_left", // recovery state for an interrupted capture
+        "bluetooth_turned_on", // whose Bluetooth it is, for the end of the drive
         "obd_adapter_address", // a Bluetooth device paired with this phone
-        "ble_knob_address", "ble_knob_name", // the same
+        "ble_knob_address", "ble_knob_name", "ble_knob_tilts", // the same
         "obd_simulated", // debug builds only
         "developer_mode", // writes log files on this phone
         "developer_log_privacy", // the developer log's privacy filter: switched off by hand only, like developer_mode on
@@ -191,7 +217,8 @@ object SettingsBackup {
         "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too
         "update_latest_version", "update_latest_url", "update_last_check_ms", "update_dismissed_version",
         "cert_index", "cert_update_last_check_ms", "cert_expiry_notified", "cert_expiry_dismissed",
-        "old_android_notice_dismissed",
+        "cert_step_skipped", // what this install's setup was told
+        "old_android_notice_dismissed", "legacy_notice_dismissed",
     )
 
     /** [all]: a `SharedPreferences.getAll()` map. The file to export: [ALLOWED] keys only. */
@@ -228,7 +255,7 @@ object SettingsBackup {
             val type = ALLOWED[key]
             val value = type?.let { decode(it, settings.get(key)) }
             // The photo behind "custom" isn't in the file, so it would leave the dashboard blank.
-            if (value == null || (key == "wallpaper" && value == Settings.WALLPAPER_CUSTOM)) skipped += key
+            if (value == null || (key == "wallpaper" && value == LookPrefs.WALLPAPER_CUSTOM)) skipped += key
             else values[key] = value
         }
         return Imported(values, skipped, blocked)

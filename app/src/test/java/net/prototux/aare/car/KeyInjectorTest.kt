@@ -1,6 +1,7 @@
 package net.prototux.aare.car
 
 import android.view.KeyEvent
+import net.prototux.aare.link.CarKeyCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,7 +106,7 @@ class KeyInjectorTest {
     fun focusKeysGetNoSyntheticLongPress() {
         for (code in listOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyInjector.KEYCODE_ROTARY_CONTROLLER, KeyEvent.KEYCODE_NAVIGATE_NEXT,
+            KeyEvent.KEYCODE_DPAD_RIGHT, CarKeyCodes.KEYCODE_ROTARY_CONTROLLER, KeyEvent.KEYCODE_NAVIGATE_NEXT,
         )) {
             keys.clear()
             injector.onKey(code, down = true, metaState = 0, carLongPress = false)
@@ -160,7 +161,7 @@ class KeyInjectorTest {
         assertEquals(shiftOn, keys.last().metaState)
         for (code in listOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyInjector.KEYCODE_ROTARY_CONTROLLER,
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, CarKeyCodes.KEYCODE_ROTARY_CONTROLLER,
         )) {
             injector.onKey(code, down = true, metaState = shiftOn, carLongPress = false)
             assertEquals("keycode $code", 0, keys.last().metaState)
@@ -244,5 +245,20 @@ class KeyInjectorTest {
         clock.advance(3000)
         injector.onKey(search, down = false, metaState = 0, carLongPress = false)
         assertEquals("a single up", 1, keys.count { !it.down })
+    }
+
+    @Test
+    fun aKeyWithAHoldActionIsTimedHereWhateverItIs() {
+        val seen = ArrayList<CarKey>()
+        val timed = setOf(KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_DPAD_LEFT)
+        val injector = KeyInjector(500, clock, carLongPressOnly = setOf(KeyEvent.KEYCODE_HOME), timed = { it in timed }) { seen += it }
+        for (code in timed) {
+            injector.onKey(code, down = true, metaState = 0, carLongPress = false)
+            clock.advance(500)
+            assertEquals(code, seen.last().code)
+            assertTrue(seen.last().longPress)
+            injector.onKey(code, down = false, metaState = 0, carLongPress = false)
+        }
+        assertEquals(0, clock.tasks.size)
     }
 }

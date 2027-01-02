@@ -88,7 +88,7 @@ internal class MediaDiscovery(private val context: Context, private val scope: C
             for (ri in pm.services(Intent(action))) {
                 val si = ri.serviceInfo ?: continue
                 if (si.packageName == context.packageName || !si.exported) continue
-                services.putIfAbsent(si.packageName, ri)
+                if (si.packageName !in services) services[si.packageName] = ri
             }
         }
         val car = HashSet<String>()

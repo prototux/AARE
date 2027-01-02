@@ -29,6 +29,15 @@ import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import net.prototux.aare.aap.link.toSoundFormat
+import net.prototux.aare.aap.link.toSoundStream
+import net.prototux.aare.link.CarMic
+import net.prototux.aare.link.CarMicListener
+import net.prototux.aare.link.CarScreen
+import net.prototux.aare.link.CarSpeaker
+import net.prototux.aare.link.CarSpeakerListener
+import net.prototux.aare.link.SoundFormat
+import net.prototux.aare.link.SoundStream
 
 /**
  * Common part of the phone→head unit media streams (video and audio sinks on the head unit):
@@ -63,6 +72,15 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
     @Volatile private var previousEchoed = false
     protected val unacked = AtomicInteger(0)
     /**
+     * DATA messages handed to the session and not on the wire yet. The ack window alone doesn't
+     * bound them: a head unit that isn't waited for, or with a window of thousands (a Ford SYNC 4),
+     * would have a link that stands still for a moment pile up everything made meanwhile, and get
+     * it all late afterwards.
+     */
+    private val unwritten = AtomicInteger(0)
+    /** The most [unwritten] messages before new ones are held back. */
+    protected abstract val maxUnwritten: Int
+    /**
      * Some head units don't ack (newer protocol versions), and some ack for a while then go quiet
      * mid-stream. Either way we eventually stop counting acks rather than stall the stream; an ack
      * arriving later turns counting back on. A [dropsOverflow] stream is ackless from its START.
@@ -81,7 +99,13 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         private set
     @Volatile var streamAcks = 0
         private set
+    /** Messages of this stream those acks were for: some head units ack several at once. */
+    @Volatile var streamTaken = 0
+        private set
     @Volatile var maxAckGapMs = 0L
+        private set
+    /** When the last stream was closed (System.nanoTime); null before the first one was. */
+    @Volatile var stoppedAtNs: Long? = null
         private set
     /** The head unit's latest playback statistics (MEDIA_STATS), for diagnostics; null until one comes. */
     @Volatile var mediaStats: MediaStats? = null
@@ -89,6 +113,11 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
 
     override fun onOpened() {
         send(MediaMsg.SETUP, Setup.newBuilder().setType(codec).build())
+    }
+
+    /** [n] frames were acked; never below zero. AtomicInteger.updateAndGet does this, but only from Android 7. */
+    private fun takeUnacked(n: Int) {
+        do { val before = unacked.get() } while (!unacked.compareAndSet(before, maxOf(0, before - n)))
     }
 
     override fun onMessage(msg: AapMessage) {
@@ -121,8 +150,9 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
                 // Acks are back: let the car pace us again (its window is its flow control).
                 if (ackless) { ackless = false; unacked.set(0) }
                 val n = ackedCount(ack)
+                streamTaken += n
                 // Never go negative: some head units ack frames sent before a restart.
-                unacked.updateAndGet { maxOf(0, it - n) }
+                takeUnacked(n)
                 onAcked()
             }
             MediaMsg.MEDIA_STATS -> onMediaStats(msg)
@@ -218,7 +248,7 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         unacked.set(0)
         sinceAck.set(0)
         lastAckNs = System.nanoTime()
-        streamSent = 0; streamAcks = 0; maxAckGapMs = 0
+        streamSent = 0; streamAcks = 0; streamTaken = 0; maxAckGapMs = 0
         val start = Start.newBuilder().setSessionId(mediaSession).setConfigurationIndex(configIndex)
         if (dropsOverflow) {
             start.setAckMode(ACK_MODE_DROP_OVERFLOW).setMediaOptions(startMediaOptions())
@@ -235,6 +265,7 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         previousEchoed = sessionEchoed
         sessionCounter.incrementAndGet()
         send(MediaMsg.STOP, Stop.getDefaultInstance(), dataPriority)
+        stoppedAtNs = System.nanoTime()
     }
 
     /**
@@ -277,7 +308,13 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
     }
 
     /** Whether the in-flight window has room for one more message. */
-    protected fun canSend() = ackless || unacked.get() < maxUnacked
+    protected fun windowOpen() = ackless || unacked.get() < maxUnacked
+
+    /** Whether the link takes what it is given: not too much of this stream still waits to be written. */
+    protected fun linkKeepsUp() = unwritten.get() < maxUnwritten
+
+    /** A message is on the wire, so there may be room for the next (writer thread). */
+    protected open fun onWritten() {}
 
     /**
      * Sends a DATA message. [buf] must have 10 bytes of headroom before [offset] (id + timestamp),
@@ -294,7 +331,12 @@ abstract class MediaSinkChannel(service: Service, name: String, private val code
         noteAttempt()
         if (ackless) unacked.set(0)
         val plain = if (start == 0) buf else buf.copyOfRange(start, offset + length)
-        session.sendRaw(id, plain, length + 10, priority = priority, onSent = onSent)
+        unwritten.incrementAndGet()
+        session.sendRaw(id, plain, length + 10, priority = priority) {
+            unwritten.decrementAndGet()
+            onSent?.invoke()
+            onWritten()
+        }
     }
 
     protected fun sendCodecConfigData(data: ByteArray, offset: Int, length: Int, priority: Int) {
@@ -338,10 +380,10 @@ class VideoChannel(
     private val uiReplyWaitMs: Long = UI_REPLY_WAIT_MS,
     /**
      * START the stream only once the head unit gives the projection focus, not as soon as it sends
-     * its Config (vehicles.json `startVideoOnFocus`). Off by default.
+     * its Config (`AapRules.startVideoOnFocus`, on unless vehicles.json says otherwise).
      */
     private val startOnFocus: Boolean = false,
-) : MediaSinkChannel(service, "video", codec) {
+) : MediaSinkChannel(service, "video", codec), CarScreen {
 
     interface Listener {
         /** Choose among the head unit's configurations; return the index into [configs]. */
@@ -364,7 +406,10 @@ class VideoChannel(
         fun onUiConfig(config: UiConfig, applied: () -> Unit) = applied()
 
         /** Every focus message from the head unit, before it's acted on: [asked] when it was a request, not an answer. For the log. */
-        fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {}
+        fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean, byItself: Boolean = false) {}
+
+        /** How a stream started or was cut short ([VideoNotes]), for the connection log. */
+        fun onNote(line: String) {}
     }
 
     val configs: List<VideoConfiguration> = service.mediaSinkService.videoConfigsList
@@ -372,10 +417,10 @@ class VideoChannel(
         private set
     /** The configuration index of the running stream, to START a new session on the same one. */
     @Volatile private var startIndex = 0
-    @Volatile var focused = false
+    @Volatile override var focused = false
         private set
     /** The head unit has sent a focus notification or request since the stream started. */
-    @Volatile var focusHeard = false
+    @Volatile override var focusHeard = false
         private set
 
     private class Pending(val buf: ByteArray, val offset: Int, val length: Int, val ptsUs: Long, val key: Boolean, val recycle: (ByteArray) -> Unit)
@@ -389,26 +434,27 @@ class VideoChannel(
     /** Applied UI configs, confirmed to the head unit after the next frame sent. */
     private val uiReplies = ConcurrentLinkedQueue<UiConfig>()
     private var needKeyFrame = true
-    @Volatile var droppedFrames = 0L
+    @Volatile override var droppedFrames = 0L
         private set
 
     // How well the head unit keeps up, for the phone's adaptive bitrate.
     /** Frames waiting for room in the ack window. */
-    @Volatile var pendingFrames = 0
+    @Volatile override var pendingFrames = 0
         private set
     /** Times the backlog overflowed and was dropped (not the drops while waiting for a key frame). */
-    @Volatile var congestionDrops = 0L
+    @Volatile override var congestionDrops = 0L
         private set
     /** Send to ack of the latest acked frame: transport, head-unit queue and decode. */
-    @Volatile var ackLatencyMs = 0L
+    @Volatile override var ackLatencyMs = 0L
         private set
     /** Session queue to socket write of the latest frame: grows when the link (TCP) backs up. */
-    @Volatile var sendLatencyMs = 0L
+    @Volatile override var sendLatencyMs = 0L
         private set
     private val sentAt = ArrayDeque<Long>()
 
     override val openPriority = 0
     override val dataPriority = Priority.VIDEO
+    override val maxUnwritten get() = MAX_UNWRITTEN
     override val dropsOverflow: Boolean get() = allowDropOverflow && session.headUnitAtLeast(6, 0)
     override fun startMediaOptions() = StartMediaOptions.video()
 
@@ -427,11 +473,20 @@ class VideoChannel(
     private val startLock = Any()
     /** The configuration is chosen and [startIndex] holds it: a focus may start the stream. */
     private var indexChosen = false
+    /** When that was, for the connection log. */
+    private var configuredAtNs = 0L
     /**
      * With [startOnFocus], [assumeProjectedIfUnanswered] started the stream before the car said
      * anything: its first projected focus replaces that stream with a fresh one.
      */
     private var startedUnanswered = false
+    /** When the car gave its screen (System.nanoTime), null while it hasn't; for the connection log, as the next three. */
+    private var givenAtNs: Long? = null
+    /** What the running stream had sent, and the car acknowledged, by then. */
+    private var sentBefore = 0
+    private var takenBefore = 0
+    /** The phone asked for the car's own screen since. */
+    @Volatile private var askedNative = false
 
     override fun ignoresConfig() = configured
 
@@ -456,15 +511,18 @@ class VideoChannel(
         val index = listener.chooseConfiguration(configs, configIndices).coerceIn(0, configs.size - 1)
         chosen = configs[index]
         synchronized(lock) { sentAt.clear() }
-        synchronized(startLock) {
+        val note = synchronized(startLock) {
             startIndex = index
             indexChosen = true
-            focusHeard = false
-            // A Mazda Connect unit (Visteon) that got START before focus took every frame, acked it,
-            // and kept its own screen. With [startOnFocus], [setFocus] starts the stream once the car
-            // hands over its screen, the codec config and a key frame following.
-            if (!startOnFocus || (focused && !started)) startStream(index)
+            configuredAtNs = System.nanoTime()
+            // A screen handed over before the Config counts as the answer; its own screen doesn't, so it's asked again.
+            focusHeard = focused
+            // Several cars that got START before they gave focus took every frame, acked it, and kept
+            // their own screen. With [startOnFocus], [setFocus] starts the stream once the car hands
+            // over its screen, the codec config and a key frame following.
+            if (!startOnFocus || (focused && !started)) { startStream(index); startNote() } else null
         }
+        note?.let(listener::onNote)
         listener.onVideoStart(index, configs[index])
         earlyUiRequest?.let { earlyUiRequest = null; onUiConfigRequest(it) }
         // Ask to be shown; head units answer with a focus notification. At the data priority so
@@ -478,7 +536,7 @@ class VideoChannel(
         when (msg.id) {
             MediaMsg.VIDEO_FOCUS_NOTIFICATION -> {
                 val n = VideoFocusNotification.parseFrom(msg.bodyBytes())
-                listener.onVideoFocusMessage(n.focus, asked = false)
+                listener.onVideoFocusMessage(n.focus, asked = false, byItself = n.unsolicited)
                 setFocus(n.focus)
             }
             MediaMsg.VIDEO_FOCUS_REQUEST -> {
@@ -533,15 +591,19 @@ class VideoChannel(
      * first. Any answer from the car, even a refusal, wins over this; and if the car's own focus
      * comes later, the stream is started afresh then. Returns whether it applied.
      */
-    fun assumeProjectedIfUnanswered(): Boolean =
+    override fun assumeProjectedIfUnanswered(): Boolean =
         startOnFocus && setFocus(VideoFocusMode.VIDEO_FOCUS_PROJECTED, assumed = true)
 
     /** The car's focus, or with [assumed] the fallback's (see [assumeProjectedIfUnanswered]). Returns whether it applied. */
     private fun setFocus(mode: VideoFocusMode, assumed: Boolean = false): Boolean {
         val projected = isProjected(mode)
         val changed: Boolean
+        var note: String? = null
         synchronized(startLock) {
             if (assumed && (focusHeard || !indexChosen || started)) return false
+            val given = projected && !assumed && givenAtNs == null
+            if (given) { givenAtNs = System.nanoTime(); askedNative = false }
+            if (!projected) note = takenBackNote()
             focusHeard = true
             changed = projected != focused
             focused = projected
@@ -556,11 +618,13 @@ class VideoChannel(
                 // Some head units throw their decoder away while they show their own screen (the
                 // reverse camera on LG GEN5, #109) and only build a new one on a START: if we stopped
                 // the stream for a full native focus, start a fresh session now so the picture returns.
-                // With [startOnFocus], a focus before the Config waits for it: [startFromConfig] starts then.
-                if (!started && (!startOnFocus || indexChosen)) {
+                // A focus before the Config waits for it: [startFromConfig] starts then.
+                if (!started && indexChosen) {
                     startStream(startIndex)
                     startedUnanswered = assumed
+                    note = startNote()
                 }
+                if (given) { sentBefore = streamSent; takenBefore = streamTaken }
                 synchronized(lock) { needKeyFrame = true; while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) } }
                 // Resend the codec config after the (re)start, the same as at connection.
                 codecConfig?.let { sendCodecConfigData(it, 0, it.size, Priority.VIDEO) }
@@ -573,34 +637,49 @@ class VideoChannel(
             }
         }
         if (changed || projected) listener.onVideoFocus(projected)
+        note?.let(listener::onNote)
         return true
+    }
+
+    /** With [startLock] held, right after the START. */
+    private fun startNote(): String {
+        val now = System.nanoTime()
+        return VideoNotes.started(mediaSession, startIndex, configs[startIndex], (now - configuredAtNs) / 1_000_000,
+            givenAtNs?.let { (now - it) / 1_000_000 }, codecConfig?.size)
+    }
+
+    /** With [startLock] held, as the car takes its screen back. */
+    private fun takenBackNote(): String? = givenAtNs?.let { at ->
+        givenAtNs = null
+        VideoNotes.takenBack((System.nanoTime() - at) / 1_000_000, streamSent - sentBefore, streamTaken - takenBefore, askedNative)
     }
 
     /**
      * How the head unit takes the running stream, for the connection log: whether it acks frames tells
      * a car that takes them and shows something else from one that ignores them (#39).
      */
-    fun report(): String = "sent $streamSent, $streamAcks acks, window $maxUnacked, in flight ${unacked.get()}, " +
+    override fun report(): String = "sent $streamSent, $streamAcks acks, window $maxUnacked, in flight ${unacked.get()}, " +
         "waiting $pendingFrames, dropped $droppedFrames, longest ack wait $maxAckGapMs ms, last latency $ackLatencyMs ms" +
         (if (ackless) ", no acks from the car, sending unpaced" else "") +
         (if (!started) ", stopped" else "") + if (!focused) ", no focus" else ""
 
     /** [report] as the session ended; the state it describes is reset then. */
-    @Volatile var closingReport: String? = null
+    @Volatile override var closingReport: String? = null
         private set
 
     /** Asks the head unit to show its own UI (e.g. the driver chose "exit" on the phone). */
-    fun requestNativeFocus() {
+    override fun requestNativeFocus() {
+        askedNative = true
         send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
             .setMode(VideoFocusMode.VIDEO_FOCUS_NATIVE).setReason(VideoFocusReason.LAUNCH_NATIVE).build())
     }
 
-    fun requestProjectedFocus() {
+    override fun requestProjectedFocus() {
         send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
             .setMode(VideoFocusMode.VIDEO_FOCUS_PROJECTED).setReason(VideoFocusReason.UNKNOWN).build())
     }
 
-    fun sendCodecConfig(data: ByteArray, offset: Int, length: Int) {
+    override fun sendCodecConfig(data: ByteArray, offset: Int, length: Int) {
         codecConfig = data.copyOfRange(offset, offset + length)
         if (started) sendCodecConfigData(data, offset, length, Priority.VIDEO)
     }
@@ -609,14 +688,21 @@ class VideoChannel(
      * Queues an encoded frame (with 10 bytes of headroom before [offset]). [recycle] gets the
      * buffer back once it has been written or dropped.
      */
-    fun sendFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit) {
+    override fun sendFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit) {
         if (!started || !focused) { recycle(buf); return }
+        // Outside the lock: asking the encoder for a key frame is a call to Android, and the reader
+        // thread takes the lock for every ack.
+        if (queueFrame(buf, offset, length, ptsUs, keyFrame, recycle)) listener.onKeyFrameNeeded()
+    }
+
+    /** Queues a frame or drops it; true when the backlog was dropped with it, so a key frame has to follow. */
+    private fun queueFrame(buf: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean, recycle: (ByteArray) -> Unit): Boolean {
         synchronized(lock) {
             checkAckStall()
             if (needKeyFrame && !keyFrame) {
                 droppedFrames++
                 recycle(buf)
-                return
+                return false
             }
             if (keyFrame) {
                 // A key frame supersedes everything still waiting.
@@ -628,11 +714,11 @@ class VideoChannel(
                 recycle(buf); droppedFrames++
                 congestionDrops++; pendingFrames = 0
                 needKeyFrame = true
-                listener.onKeyFrameNeeded()
-                return
+                return true
             }
             pending.addLast(Pending(buf, offset, length, ptsUs, keyFrame, recycle))
             pump()
+            return false
         }
     }
 
@@ -642,7 +728,7 @@ class VideoChannel(
      */
     private fun checkAckStall() {
         when {
-            canSend() -> windowFullSinceNs = 0
+            windowOpen() -> windowFullSinceNs = 0
             windowFullSinceNs == 0L -> windowFullSinceNs = System.nanoTime()
             giveUpOnAcks(windowFullSinceNs) -> session.log.i("$name: no ack for $ackStallMs ms with $maxUnacked in flight, no longer waiting for them")
         }
@@ -660,18 +746,28 @@ class VideoChannel(
         }
     }
 
+    /**
+     * Frames held back while the link stood still go as soon as it moves again, not with the next
+     * frame: a picture that no longer changes has none. Asked under the lock, so that a frame
+     * added at this very moment isn't missed.
+     */
+    override fun onWritten() {
+        synchronized(lock) { if (pending.isNotEmpty()) pump() }
+    }
+
     private fun pump() {
-        while (pending.isNotEmpty() && canSend()) {
+        while (pending.isNotEmpty() && windowOpen() && linkKeepsUp()) {
             val p = pending.removeFirst()
+            // Layout changes applied since the last frame are confirmed behind this one. Taken before it
+            // goes: one applied while it's on its way isn't in it, and waits for the next.
+            val confirmed = generateSequence { uiReplies.poll() }.toList()
             val t = System.nanoTime()
             if (ackless) sentAt.clear() else sentAt.addLast(t)
             sendData(p.buf, p.offset, p.length, p.ptsUs, Priority.VIDEO) {
                 sendLatencyMs = (System.nanoTime() - t) / 1_000_000
                 p.recycle(p.buf)
             }
-            // Layout changes applied since the last frame are confirmed behind this one.
-            var reply = uiReplies.poll()
-            while (reply != null) { sendUiConfigReply(reply); reply = uiReplies.poll() }
+            confirmed.forEach(::sendUiConfigReply)
         }
         pendingFrames = pending.size
     }
@@ -679,7 +775,7 @@ class VideoChannel(
     override fun onClosed() {
         closingReport = report()
         super.onClosed()
-        synchronized(startLock) { focused = false; indexChosen = false; startedUnanswered = false }
+        synchronized(startLock) { focused = false; indexChosen = false; startedUnanswered = false; givenAtNs = null }
         configured = false; waitTimer = false; generation++
         uiReplies.clear(); earlyUiRequest = null
         synchronized(lock) { while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) }; sentAt.clear(); pendingFrames = 0 }
@@ -688,6 +784,8 @@ class VideoChannel(
     companion object {
         /** About a quarter second at 30 fps: more than that and we're just adding latency. */
         const val MAX_PENDING = 8
+        /** Frames handed to the link and not written yet: more only wait there, out of reach of [MAX_PENDING]'s drop. */
+        const val MAX_UNWRITTEN = 4
         /** How long a WAIT Config waits for a READY one before the stream starts anyway. */
         const val WAIT_CONFIG_START_MS = 500L
         /** The longest a UI config reply waits for a frame with the new layout. */
@@ -702,24 +800,20 @@ class VideoChannel(
 /** One of the head unit's audio outputs: media, guidance (navigation voice), system sounds, telephony. */
 class AudioChannel(
     service: Service,
-    private val listener: Listener? = null,
+    private val listener: CarSpeakerListener? = null,
     /** Allow drop overflow mode on this head unit (see [dropsOverflow]); off by default. */
     private val allowDropOverflow: Boolean = false,
 ) :
-    MediaSinkChannel(service, "audio:${service.mediaSinkService.audioType}", MediaCodecType.MEDIA_CODEC_AUDIO_PCM) {
-
-    interface Listener {
-        fun onAudioReady(channel: AudioChannel, config: AudioConfiguration)
-        /** The car ran out of sound to play on this stream (reader thread). */
-        fun onUnderflow(channel: AudioChannel) {}
-    }
+    MediaSinkChannel(service, "audio:${service.mediaSinkService.audioType}", MediaCodecType.MEDIA_CODEC_AUDIO_PCM), CarSpeaker {
 
     val streamType: AudioStreamType = service.mediaSinkService.audioType
+    override val stream: SoundStream = streamType.toSoundStream()
     override val dataPriority = Priority.AUDIO
+    override val maxUnwritten get() = MAX_UNWRITTEN
     override val dropsOverflow: Boolean get() = allowDropOverflow && session.headUnitAtLeast(5, 0)
     override fun startMediaOptions() = StartMediaOptions.audio(streamType, session.headUnitVersion?.first ?: 0)
     /** Underflows the car reported on this stream (0x800B). */
-    @Volatile var underflows = 0
+    @Volatile override var underflows = 0
         private set
 
     override fun onOtherMessage(msg: AapMessage) {
@@ -731,33 +825,29 @@ class AudioChannel(
     /** The configuration this stream plays, the one its START announces (see [chooseConfig]). */
     val config: AudioConfiguration?
         get() = service.mediaSinkService.audioConfigsList.getOrNull(configIndex)
+    override val format: SoundFormat? get() = config?.toSoundFormat()
+    override val idleMs: Long? get() = stoppedAtNs?.let { (System.nanoTime() - it) / 1_000_000 }
 
     private val configIndex: Int
         get() = chooseConfig(streamType, service.mediaSinkService.audioConfigsList, configIndices, session.headUnitAtLeast(1, 6))
-    @Volatile var droppedChunks = 0L
+    @Volatile override var droppedChunks = 0L
         private set
 
     override fun onConfig(cfg: Config) {
-        if (ready) config?.let { listener?.onAudioReady(this, it) }
+        if (ready && config != null) listener?.onReady(this)
     }
 
-    /** Opens a playback session on the head unit (call when sound starts). */
-    fun startPlayback() {
+    override fun startPlayback() {
         if (ready && !started) startStream(configIndex)
     }
 
-    /** Closes the session (call after a short silence, so the head unit can restore its own audio). */
-    fun stopPlayback() = stopStream()
+    override fun stopPlayback() = stopStream()
 
-    /**
-     * Sends a PCM chunk (10 bytes of headroom before [offset]). Returns false, dropping the chunk,
-     * when the head unit is too far behind: audio must stay in real time.
-     */
-    /** Whether [sendPcm] would send a chunk now rather than drop it. */
-    val hasRoom: Boolean get() = started && (ackless || unacked.get() < maxUnacked + SLACK)
+    override val hasRoom: Boolean get() = started && linkKeepsUp() && (ackless || unacked.get() < maxUnacked + SLACK)
 
-    fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
+    override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
         if (!started) return false
+        if (!linkKeepsUp()) { droppedChunks++; return false }
         if (!ackless && unacked.get() >= maxUnacked + SLACK) { droppedChunks++; noteAttempt(); return false }
         sendData(buf, offset, length, timestampUs, Priority.AUDIO)
         return true
@@ -766,6 +856,11 @@ class AudioChannel(
     companion object {
         /** Head units ack audio in bursts; allow a little beyond the window before dropping. */
         const val SLACK = 4
+        /**
+         * Chunks handed to the link and not written yet, over a second of sound: a stream's start
+         * (silence, then all that waited for the car's focus) goes out in one burst below it.
+         */
+        const val MAX_UNWRITTEN = 40
 
         /**
          * The audio configuration played on a stream: the head unit's preferred one when its
@@ -790,36 +885,32 @@ class AudioChannel(
 /** The car's microphone (a media source on the head unit). */
 class MicrophoneChannel(
     service: Service,
-    private val listener: Listener,
+    private val listener: CarMicListener,
     /** Send SETUP when the channel opens; a head unit can be told not to get it (vehicles.json micSetup). */
     private val sendSetup: Boolean = true,
-) : ServiceChannel(service, "mic") {
+) : ServiceChannel(service, "mic"), CarMic {
 
-    interface Listener {
-        fun onMicReady(config: AudioConfiguration?) {}
-        fun onMicOpened(ok: Boolean) {}
-        /** PCM from the car (usually 16 kHz mono 16-bit). Called on the reader thread. */
-        fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long)
-    }
-
-    val config: AudioConfiguration? = service.mediaSourceService.audioConfig
-    @Volatile var open = false
+    override val format: SoundFormat? = service.mediaSourceService.audioConfig.toSoundFormat()
+    @Volatile override var open = false
         private set
     /** We asked for the mic and haven't closed it since: a late answer must not reopen it. */
     @Volatile private var requested = false
+    /** The car hasn't said yes or no to [requested] yet. */
+    @Volatile private var awaitingAnswer = false
     private var sessionId = 0
 
     override fun onOpened() {
         if (sendSetup) send(MediaMsg.SETUP, Setup.newBuilder().setType(MediaCodecType.MEDIA_CODEC_AUDIO_PCM).build())
     }
 
-    fun openMic() {
+    override fun openMic() {
+        awaitingAnswer = true
         requested = true
         send(MediaMsg.MICROPHONE_REQUEST, MicrophoneRequest.newBuilder().setOpen(true)
             .setAncEnabled(false).setEcEnabled(false).setMaxUnacked(2).build())
     }
 
-    fun closeMic() {
+    override fun closeMic() {
         requested = false
         open = false
         send(MediaMsg.MICROPHONE_REQUEST, MicrophoneRequest.newBuilder().setOpen(false).build())
@@ -827,10 +918,10 @@ class MicrophoneChannel(
 
     override fun onMessage(msg: AapMessage) {
         when (msg.id) {
-            MediaMsg.CONFIG -> listener.onMicReady(config)
             MediaMsg.MICROPHONE_RESPONSE -> {
                 // An answer to a request since closed (or to the close itself) changes nothing.
                 if (!requested) return
+                awaitingAnswer = false
                 val r = MicrophoneResponse.parseFrom(msg.bodyBytes())
                 open = r.status == 0
                 sessionId = r.sessionId
@@ -841,9 +932,15 @@ class MicrophoneChannel(
                 var ts = 0L
                 for (i in 0 until 8) ts = (ts shl 8) or (msg.body[msg.bodyOffset + i].toLong() and 0xff)
                 session.send(id, MediaMsg.ACK, Ack.newBuilder().setSessionId(sessionId).setAck(1).build(), priority = Priority.AUDIO)
+                // A head unit that starts sending without an answer: the sound is its yes.
+                if (requested && awaitingAnswer) {
+                    awaitingAnswer = false
+                    open = true
+                    listener.onMicOpened(true)
+                }
                 if (open) listener.onMicData(msg.body, msg.bodyOffset + 8, msg.bodyLength - 8, ts)
             }
-            MediaMsg.CODEC_CONFIG -> Unit
+            MediaMsg.CONFIG, MediaMsg.CODEC_CONFIG -> Unit
         }
     }
 

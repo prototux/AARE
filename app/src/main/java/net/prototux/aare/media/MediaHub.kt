@@ -2,6 +2,7 @@ package net.prototux.aare.media
 
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.StateFlow
@@ -33,8 +34,46 @@ data class PlaybackInfo(
     val playWanted: Boolean = playing,
 )
 
+/** What came of [MediaHub.playSearch]. */
+sealed interface SearchPlay {
+    data class Plays(val info: PlaybackInfo) : SearchPlay
+    data object NothingFound : SearchPlay
+    /** The app has no search for others to use. */
+    data object CantSearch : SearchPlay
+    data object NotConnected : SearchPlay
+    data object InCall : SearchPlay
+}
+
 /** One track of the playing app's queue. */
-data class MediaQueueItem(val id: Long, val title: String, val subtitle: String, val current: Boolean)
+data class MediaQueueItem(
+    val id: Long,
+    val title: String,
+    val subtitle: String,
+    val current: Boolean,
+    val art: Bitmap? = null,
+    val artUri: Uri? = null,
+    val artData: ByteArray? = null,
+    val owner: String? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MediaQueueItem) return false
+        return id == other.id && title == other.title && subtitle == other.subtitle && current == other.current &&
+            art == other.art && artUri == other.artUri && artData.contentEquals(other.artData) && owner == other.owner
+    }
+
+    override fun hashCode(): Int {
+        var r = id.hashCode()
+        r = 31 * r + title.hashCode()
+        r = 31 * r + subtitle.hashCode()
+        r = 31 * r + current.hashCode()
+        r = 31 * r + (art?.hashCode() ?: 0)
+        r = 31 * r + (artUri?.hashCode() ?: 0)
+        r = 31 * r + (artData?.contentHashCode() ?: 0)
+        r = 31 * r + (owner?.hashCode() ?: 0)
+        return r
+    }
+}
 
 /**
  * Media side of the car: discovery, one connection to the active media app, transport controls,
@@ -55,6 +94,12 @@ interface MediaHub {
     /** Plays the queue item [id] of [queue]. */
     fun skipTo(id: Long) {}
 
+    /** Cached artwork for a queue item (or null if not in memory yet). */
+    fun cachedArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? = null
+
+    /** Loads artwork for a queue item off the main thread and caches it; null when unavailable. */
+    suspend fun loadArt(uri: Uri?, data: ByteArray?, owner: String?, maxPx: Int): Bitmap? = null
+
     /** Connects to [app] (if not already) and makes it the active one. */
     fun select(app: MediaApp)
 
@@ -66,6 +111,30 @@ interface MediaHub {
     suspend fun awaitConnection(timeoutMs: Long): Boolean = false
 
     fun playPause()
+
+    /**
+     * [playPause], by the driver's own press rather than AARE's, followed up until the music plays: a player that takes
+     * it and stays paused is asked once more ([PlayPress]), and with nothing loaded an app is started ([PlayerStart]).
+     */
+    fun playPausePressed() = playPause()
+
+    /**
+     * The sound is wanted for something else, or the drive is over: a [playPausePressed] the player has not
+     * answered yet is no longer followed up. [pause] does this too; for where nothing plays that could be paused.
+     */
+    fun forgetPress() {}
+
+    /** The app that [playPausePressed] starts when nothing is loaded: the one the host's media card names. */
+    var startWith: () -> MediaApp?
+        get() = { null }
+        set(_) {}
+
+    /**
+     * Has [app] look for [query] and play what it finds, as the driver said it; back once it plays, or with the
+     * reason why not. Takes as long as the app needs to start and search.
+     */
+    suspend fun playSearch(app: MediaApp, query: String): SearchPlay = SearchPlay.NotConnected
+
     fun next()
     fun previous()
     fun pause()
@@ -83,6 +152,9 @@ interface MediaHub {
      */
     @Composable
     fun CardVisual(modifier: Modifier, ownCard: Boolean = false, channel: net.prototux.aare.audio.Mix = net.prototux.aare.audio.Mix.MONO, bars: String? = null) {}
+
+    /** Whether the visualizer behind the dashboard's media card is enabled in settings. */
+    val cardVisualOn: Boolean get() = false
 
     /** A media view wants the whole car screen, rail included (the full-screen visualizer): show [FullScreen] over everything. */
     val fullScreen: Boolean get() = false

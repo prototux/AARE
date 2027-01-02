@@ -1,6 +1,5 @@
 package net.prototux.aare.transport
 
-import net.prototux.aare.aap.AapSession.State
 import net.prototux.aare.transport.wireless.WirelessReconnect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,18 +12,24 @@ class WirelessReconnectTest {
     private val drop = IOException("read failed")
 
     @Test
-    fun onlyAFailureOnTheCarScreenIsADrop() {
-        assertTrue(WirelessReconnect.linkDropped(State.RUNNING, drop, reconnecting = false, refused = false))
-        assertFalse("a bye-bye from either side", WirelessReconnect.linkDropped(State.RUNNING, null, reconnecting = false, refused = false))
-        assertFalse("never reached the car screen", WirelessReconnect.linkDropped(State.HANDSHAKE, drop, reconnecting = false, refused = false))
-        assertFalse(WirelessReconnect.linkDropped(State.DISCOVERY, drop, reconnecting = false, refused = false))
+    fun aFailureIsADropUnlessSomeoneEndedOrRefusedIt() {
+        assertTrue(WirelessReconnect.linkDropped(drop, goodbye = false, refused = false))
+        assertFalse("a bye-bye from either side", WirelessReconnect.linkDropped(null, goodbye = false, refused = false))
+        assertFalse("the car's goodbye before the car screen", WirelessReconnect.linkDropped(drop, goodbye = true, refused = false))
+        assertFalse("a refused certificate", WirelessReconnect.linkDropped(drop, goodbye = false, refused = true))
     }
 
+    /** A car that closes every session before the car screen gets the five attempts once, not for ever. */
     @Test
-    fun whileReconnectingAnEarlyFailureCountsButARefusalDoesNot() {
-        assertTrue(WirelessReconnect.linkDropped(State.HANDSHAKE, drop, reconnecting = true, refused = false))
-        assertFalse(WirelessReconnect.linkDropped(State.HANDSHAKE, drop, reconnecting = true, refused = true))
-        assertFalse(WirelessReconnect.linkDropped(State.RUNNING, null, reconnecting = true, refused = false))
+    fun aCarThatNeverGetsToTheCarScreenIsGivenUpOn() {
+        var used = 0
+        val waits = mutableListOf<Long>()
+        while (waits.size < 20) {
+            used = WirelessReconnect.usedAfter(sessionMs = 15_000, onCarScreen = false, used = used)
+            waits += WirelessReconnect.delayBefore(used + 1) ?: break
+            used++
+        }
+        assertEquals(listOf(3_000L, 6_000L, 9_000L, 12_000L, 15_000L), waits)
     }
 
     @Test
@@ -54,10 +59,50 @@ class WirelessReconnectTest {
         assertNull(WirelessReconnect.delayBefore(0))
     }
 
+    /** The waits of a whole series in which each attempt takes 10 s and fails, to a car whose Bluetooth [connected] tells at each time. */
+    private fun waits(mayPass: Boolean = true, connected: (Long) -> Boolean?): List<Long> {
+        var now = 0L
+        val waits = mutableListOf<Long>()
+        while (waits.size < 100) {
+            val wait = WirelessReconnect.delayBefore(waits.size + 1) ?: WirelessReconnect.delayWhileThere(connected(now), mayPass, now) ?: break
+            waits += wait
+            now += wait + 10_000
+        }
+        return waits
+    }
+
+    @Test
+    fun aCarThatIsStillThereIsDialledForTenMinutes() {
+        val waits = waits { true }
+        assertEquals(setOf(WirelessReconnect.THERE_EVERY_MS), waits.drop(5).toSet())
+        assertTrue("${waits.size} attempts", waits.size in 15..30)
+    }
+
+    @Test
+    fun withItsBluetoothDownTheBudgetIsAll() {
+        assertEquals(5, waits { false }.size)
+        assertEquals("nor when Android won't say", 5, waits { null }.size)
+        assertEquals("gone after two minutes", 6, waits { it < 120_000 }.size)
+    }
+
+    /** The driver said no to the car's Wi-Fi, or the session was refused: asking on and on helps nobody. */
+    @Test
+    fun aFailureThatStaysEndsWithTheBudget() = assertEquals(5, waits(mayPass = false) { true }.size)
+
+    @Test
+    fun aCarNobodyAnswersInIsGoneOnceItsBluetoothIsDownToo() {
+        assertTrue(WirelessReconnect.gone(unreachable = true, connected = false, overWifiToo = false))
+        assertFalse("switched on, only busy", WirelessReconnect.gone(unreachable = true, connected = true, overWifiToo = false))
+        assertFalse("Android won't say", WirelessReconnect.gone(unreachable = true, connected = null, overWifiToo = false))
+        assertFalse("an adapter that hangs up after the setup took the dial", WirelessReconnect.gone(unreachable = false, connected = false, overWifiToo = false))
+        assertFalse("its Wi-Fi may be next", WirelessReconnect.gone(unreachable = true, connected = false, overWifiToo = true))
+    }
+
     @Test
     fun aSessionThatRanAWhileStartsAFreshBudget() {
-        assertEquals(0, WirelessReconnect.usedAfter(sessionMs = 5 * 60_000, used = 3))
-        assertEquals("a link that drops again at once keeps counting", 3, WirelessReconnect.usedAfter(sessionMs = 10_000, used = 3))
-        assertEquals(0, WirelessReconnect.usedAfter(sessionMs = 10_000, used = 0))
+        assertEquals(0, WirelessReconnect.usedAfter(sessionMs = 5 * 60_000, onCarScreen = true, used = 3))
+        assertEquals("a link that drops again at once keeps counting", 3, WirelessReconnect.usedAfter(sessionMs = 10_000, onCarScreen = true, used = 3))
+        assertEquals("one that only took long to fail too", 3, WirelessReconnect.usedAfter(sessionMs = 60_000, onCarScreen = false, used = 3))
+        assertEquals(0, WirelessReconnect.usedAfter(sessionMs = 10_000, onCarScreen = true, used = 0))
     }
 }

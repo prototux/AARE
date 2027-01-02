@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Shizuku's own manifest asks for Android 7. AARE only calls it from there on, and its provider
+         below is off on Android 6, so it never runs there. -->
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.api" />
+
+    <application>
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="@bool/shizuku_provider_enabled"
+            tools:targetApi="24" />
+    </application>
+</manifest>

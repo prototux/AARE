@@ -146,7 +146,7 @@ internal object ShellWifi {
         companion object {
             fun bind(context: Context, log: AapLog): Helper? {
                 val args = ShizukuHelper.args(context, ShellWifiService::class.java, "wifi")
-                val binding = HelperBinding(ShizukuHelper(args, IShellWifi.Stub::asInterface, remove = true))
+                val binding = HelperBinding(ShizukuHelper(args, IShellWifi.Stub::asInterface))
                 val service = binding.connect(5_000)
                 if (service == null) {
                     binding.bindError?.let {

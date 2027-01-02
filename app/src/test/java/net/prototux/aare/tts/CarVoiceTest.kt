@@ -1,6 +1,6 @@
 package net.prototux.aare.tts
 
-import net.prototux.aare.aap.pcm.PcmFormat
+import net.prototux.aare.link.pcm.PcmFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame

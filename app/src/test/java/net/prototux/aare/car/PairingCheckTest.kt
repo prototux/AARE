@@ -1,6 +1,5 @@
 package net.prototux.aare.car
 
-import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -15,13 +14,13 @@ class PairingCheckTest {
 
     @Test
     fun pinIsEnteredForTheCar() {
-        assertEquals(PairingCheck.Decision("0000", MessageStatus.STATUS_SUCCESS),
+        assertEquals(PairingCheck.Decision("0000", match = true),
             PairingCheck.decide(PairingCheck.VARIANT_PIN, Int.MIN_VALUE, "0000"))
     }
 
     @Test
     fun passkeysAreComparedAsNumbers() {
-        val match = PairingCheck.Decision(null, MessageStatus.STATUS_SUCCESS)
+        val match = PairingCheck.Decision(null, match = true)
         assertEquals(match, PairingCheck.decide(PairingCheck.VARIANT_PASSKEY_CONFIRMATION, 1234, "001234"))
         assertEquals(match, PairingCheck.decide(PairingCheck.VARIANT_PASSKEY_CONFIRMATION, 1234, "1234"))
         assertEquals(match, PairingCheck.decide(PairingCheck.VARIANT_PASSKEY_CONFIRMATION, 123456, "123 456"))
@@ -29,7 +28,7 @@ class PairingCheckTest {
 
     @Test
     fun differentPasskeyIsAMismatch() {
-        assertEquals(PairingCheck.Decision(null, MessageStatus.STATUS_BLUETOOTH_AUTH_DATA_MISMATCH),
+        assertEquals(PairingCheck.Decision(null, match = false),
             PairingCheck.decide(PairingCheck.VARIANT_PASSKEY_CONFIRMATION, 1234, "1235"))
     }
 

@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Экран телефона приостановлен, пока телефон заблокирован. Разблокируйте телефон, чтобы показать его.</string>
     <string name="mirror_driving_no_accessibility">Экран телефона приостановлен во время движения. Чтобы показывать навигационные приложения во время движения, включите AARE в настройках специальных возможностей телефона: это сообщает AARE, какое приложение открыто.</string>
     <string name="mirror_driving_nav_only">Экран телефона приостановлен во время движения. Он показывает только навигационные приложения.</string>
-    <string name="mirror_need_screen_capture">Экрану телефона нужно разрешение Android на захват экрана. На телефоне откройте настройки Звук в автомобиле приложения AARE, нажмите Разрешение на захват экрана и выберите Весь экран.</string>
-    <string name="mirror_capture_failed">Android отказался транслировать экран телефона. На телефоне снова нажмите Разрешение на захват экрана в настройках Звук в автомобиле приложения AARE и выберите Весь экран.</string>
     <string name="mirror_need_accessibility">Чтобы использовать телефон из автомобиля, включите AARE в настройках специальных возможностей телефона.</string>
 
     <!-- common: shared across screens -->
@@ -24,32 +22,19 @@
     <string name="common_loading">Загрузка</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Экран автомобиля</string>
-    <string name="setup_page_car_screen_subtitle">Цвета, положение панели, экран телефона</string>
+    <string name="setup_page_car_screen_title">Экран</string>
     <string name="setup_page_apps_title">Приложения</string>
-    <string name="setup_page_apps_subtitle">Какие приложения отображаются в автомобиле</string>
-    <string name="setup_page_connection_title">Соединение</string>
-    <string name="setup_page_connection_subtitle">Беспроводное соединение, качество видео, ваши автомобили</string>
     <string name="setup_page_advanced_title">Дополнительно</string>
-    <string name="setup_page_advanced_subtitle">Сервер головного устройства, сертификаты, журнал</string>
-    <string name="setup_tagline">Проекция для автомобиля с открытым кодом</string>
     <string name="setup_status_certificate">сертификат: %1$s</string>
-    <string name="setup_status_disconnected_hint">Подключите телефон к USB-порту Android Auto в автомобиле или соединитесь по беспроводной сети с парным автомобилем.</string>
     <string name="setup_status_last_error">Последняя ошибка: %1$s</string>
     <string name="setup_trust_new_cert">Доверять новому сертификату этого головного устройства</string>
     <string name="setup_trust_head_unit">Доверять этому головному устройству</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Предпросмотр экрана автомобиля</string>
     <string name="setup_disconnect">Отключить</string>
-    <string name="setup_finish_title">Завершить настройку</string>
-    <string name="setup_check_permissions_title">Разрешения</string>
-    <string name="setup_check_permissions_subtitle">Микрофон, местоположение, Bluetooth, сети Wi-Fi рядом, уведомления, звонки, контакты и календарь</string>
     <string name="setup_check_notification_access_title">Доступ к уведомлениям</string>
-    <string name="setup_check_notification_access_subtitle">Сообщения, маршруты из Google Maps и Waze, то, что сейчас играет</string>
-    <string name="setup_check_audio_subtitle">Разрешить звуку телефона достигать автомобиля</string>
     <string name="setup_action_set_up">Настроить</string>
     <string name="setup_old_android_title">Работает на более старой версии Android</string>
-    <string name="setup_old_android_message">AARE также работает на Android 7, но Android 8 — это лучше поддерживаемая база. На Android 7 уведомления о соединении не могут быть помещены в собственный канал, поэтому их нельзя отключить отдельно от других уведомлений AARE в настройках системы. Всё остальное работает так же или автоматически переключается на более старый метод.</string>
+    <string name="setup_old_android_message">AARE также работает на Android 6 и 7, но Android 8 — это лучше поддерживаемая база. На Android 6 и 7 уведомления о соединении не могут быть помещены в собственный канал, поэтому их нельзя отключить отдельно от других уведомлений AARE в настройках системы. Всё остальное работает так же или автоматически переключается на более старый метод.</string>
     <string name="setup_old_android_dont_show_again">Не показывать снова</string>
     <string name="setup_section_connecting">Подключение</string>
     <string name="setup_toggle_wireless_title">По беспроводной сети</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Встроенное</string>
     <string name="setup_choice_wireless_compat_adapter">Адаптер</string>
     <string name="setup_hint_wireless_compat">Встроенные головные устройства и дополнительные беспроводные адаптеры (подключённые к USB автомобиля) ожидают ответов телефона в разном порядке. «Автоматически» использует стандартный порядок или порядок адаптера для автомобиля, который в прошлый раз подключился с ним. Выберите «Адаптер», если беспроводной адаптер не подключается; «Встроенное» возвращает стандартный порядок для всех автомобилей.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Быстрое беспроводное переподключение</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Для машин, которые это поддерживают: после первого беспроводного подключения переподключение идёт по Wi-Fi машины без шага настройки через Bluetooth. Пароль Wi-Fi машины хранится на этом телефоне. Один раз доверьтесь машине из уведомления. Машина, с которой это постоянно не удаётся, возвращается к Bluetooth. Android 11 и новее.</string>
     <string name="setup_toggle_resume_music_title">Возобновлять музыку</string>
     <string name="setup_toggle_resume_music_subtitle">Запускать последнее воспроизводимое музыкальное приложение при соединении с автомобилем</string>
     <string name="setup_toggle_calls_speaker_title">Звонки через динамик телефона</string>
@@ -83,7 +70,6 @@
     <string name="setup_action_forget">Забыть</string>
     <string name="setup_section_trusted_head_units">Доверенные головные устройства</string>
     <string name="setup_trusted_head_units_hint">Парный беспроводной автомобиль становится доверенным после первого соединения; новое USB-устройство или устройство разработчика — только после нажатия Доверять (в его уведомлении или на главном экране). Доверяйте только тому головному устройству, к которому вы подключены прямо сейчас. Если головное устройство позже показывает другой сертификат, вас спросят снова: доверяйте ему только если его программное обеспечение было обновлено.</string>
-    <string name="setup_trusted_head_units_empty">Пока нет.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Внешний вид</string>
     <string name="setup_choice_colors">Цвета</string>
@@ -122,6 +108,7 @@
     <string name="dash_card_map">Карта</string>
     <string name="dash_card_media">Музыка</string>
     <string name="dash_card_calendar">Следующее событие календаря</string>
+    <string name="dash_card_month">Этот месяц</string>
     <string name="dash_cards_hint_turns">Первая карточка получает больше всего места, вторая видна всегда, остальные сменяют друг друга: проведите пальцем, чтобы их увидеть.</string>
     <string name="dash_stack_previous">Предыдущая карточка</string>
     <string name="dash_stack_next">Следующая карточка</string>
@@ -131,6 +118,10 @@
     <string name="dash_rotate_seconds">%1$d с</string>
     <string name="dash_take_turns_title">Карточки без места сменяют друг друга</string>
     <string name="dash_take_turns_subtitle">На последнем месте, по одной: проведите, чтобы увидеть их</string>
+    <string name="dash_layout_shared_title">Несколько карточек на этом месте</string>
+    <string name="dash_layout_shared_hint">По одной: проведите, чтобы увидеть остальные</string>
+    <string name="dash_layout_shared_empty">Карточка, которой нечего показать, уступает место следующей.</string>
+    <string name="dash_layout_shared_choose">Выбрать карточки</string>
     <string name="dash_no_events">Нет событий</string>
     <string name="faces_page_title">Часы и свои карточки</string>
     <string name="faces_section_own">Свои карточки</string>
@@ -161,6 +152,9 @@
     <string name="rail_widget_temperature">Температура снаружи</string>
     <string name="rail_widget_battery">Батарея телефона</string>
     <string name="rail_widget_weather">Погода</string>
+    <string name="rail_buttons_title">Кнопки в углу</string>
+    <string name="rail_buttons_hint">На конце панели (или панели задач) со стороны водителя, первая — в углу. «Приложения/Главный экран» остаётся всегда. Кнопка макета появляется, когда сохранён макет панели приборов.</string>
+    <string name="rail_button_layouts">Макет панели приборов</string>
     <string name="setup_choice_wallpaper">Обои</string>
     <string name="setup_wallpaper_none">Нет</string>
     <string name="setup_wallpaper_photo">Фото</string>
@@ -177,6 +171,42 @@
     <string name="setup_section_driving">Вождение</string>
     <string name="setup_toggle_passenger_title">Режим пассажира</string>
     <string name="setup_toggle_passenger_subtitle">Игнорировать статус вождения автомобиля: ввод текста, длинные списки и экран телефона остаются доступными в движении, для пассажира. Водитель не должен использовать экран во время движения.</string>
+    <string name="app_list_style_title">Список приложений</string>
+    <string name="app_list_style_grid">Сетка</string>
+    <string name="app_list_style_list">Список</string>
+    <string name="app_list_style_hint">Список: один столбец, выбранное приложение крупнее в центре. Для машин с поворотной ручкой.</string>
+    <string name="app_list_look_title">Вид списка</string>
+    <string name="app_list_look_plain">Простой</string>
+    <string name="app_list_look_dial">Шкала</string>
+    <string name="app_list_look_big_icon">Крупный значок</string>
+    <string name="app_list_look_carousel">Карусель</string>
+    <string name="app_list_look_knob">Ручка и список</string>
+    <string name="app_list_look_cards">Карточки</string>
+    <string name="app_list_look_tray">Поднос</string>
+    <string name="app_list_look_floor_dial">Шкала на полу</string>
+    <string name="app_list_look_ring">Вращающееся кольцо</string>
+    <string name="app_list_accent_background">Цвет фона</string>
+    <string name="app_list_accent_selected">Цвет выбранного приложения</string>
+    <string name="app_list_accent_same">Как акцентный цвет</string>
+    <string name="app_list_look_hint">Обои те же, что на панели приборов.</string>
+    <string name="app_list_shape_title">Расположение</string>
+    <string name="app_list_shape_centre">По центру</string>
+    <string name="app_list_shape_left">Слева</string>
+    <string name="app_list_shape_arc">Вокруг шкалы</string>
+    <string name="app_list_shape_split">Слева, с крупным значком</string>
+    <string name="app_list_shape_carousel">В ряд</string>
+    <string name="app_list_shape_knob">Названия рядом с ручкой</string>
+    <string name="app_list_shape_cards">Карточки</string>
+    <string name="app_list_shape_lens">В стеклянном круге</string>
+    <string name="app_list_background_title">Фон</string>
+    <string name="app_list_background_theme">Из темы</string>
+    <string name="app_list_background_glow">Свечение</string>
+    <string name="app_list_background_wallpaper">Обои</string>
+    <string name="app_list_highlight_title">Выбранное приложение</string>
+    <string name="app_list_highlight_box">Рамка</string>
+    <string name="app_list_highlight_bar">Цветная полоса</string>
+    <string name="app_list_highlight_tray">Подсвеченный поднос</string>
+    <string name="app_list_highlight_none">Только крупнее</string>
     <string name="setup_section_app_list">В списке приложений автомобиля</string>
     <string name="setup_app_list_hint">Отключите приложения, которые не нужны в автомобиле.</string>
     <string name="setup_app_list_loading">Поиск приложений…</string>
@@ -204,9 +234,13 @@
     <string name="setup_section_connection_log">Журнал соединений</string>
     <string name="setup_section_car_buttons">Кнопки автомобиля</string>
     <string name="setup_car_buttons_hint">Кнопки, которые AARE получал от этого автомобиля. Выберите, что делает каждая; кнопка, оставленная на «По умолчанию», работает как обычно.</string>
+    <string name="setup_car_buttons_hold_hint">Удержание кнопки может делать что-то другое. Тогда короткое нажатие срабатывает при отпускании.</string>
     <string name="setup_car_buttons_empty">Кнопки пока не обнаружены. Подключитесь к автомобилю и нажмите любую.</string>
     <string name="setup_car_button_default">По умолчанию</string>
+    <string name="setup_car_button_press">Нажатие</string>
+    <string name="setup_car_button_hold">Удержание</string>
     <string name="setup_car_action_home">Главный экран</string>
+    <string name="setup_car_action_home_apps">Главный экран / Приложения</string>
     <string name="setup_car_action_back">Назад</string>
     <string name="setup_car_action_assistant">Голосовой ассистент</string>
     <string name="setup_car_action_play_pause">Воспроизведение/пауза</string>
@@ -215,6 +249,8 @@
     <string name="setup_car_action_open_navigation">Открыть навигатор</string>
     <string name="setup_car_action_open_media">Открыть медиаприложение</string>
     <string name="setup_car_action_open_phone">Открыть приложение «Телефон»</string>
+    <string name="setup_car_action_next_layout">Следующий макет панели приборов</string>
+    <string name="setup_car_action_layout_picker">Выбрать макет панели приборов</string>
     <string name="setup_car_action_nothing">Ничего</string>
     <string name="setup_car_key_up">Вверх</string>
     <string name="setup_car_key_down">Вниз</string>
@@ -259,7 +295,6 @@
     <string name="accent_blue">Синий</string>
     <string name="accent_white">Белый</string>
     <string name="setup_switch_dark_bar">Тёмная панель, даже со светлыми цветами</string>
-    <string name="setup_switch_passenger">Режим пассажира: без ограничений вождения (водитель не должен использовать экран)</string>
     <string name="setup_switch_message_notifications">Уведомления о сообщениях</string>
     <string name="setup_switch_audio_next_connection">Звук телефона в автомобиле (следующее соединение)</string>
 
@@ -297,7 +332,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Сообщения</string>
-    <string name="msg_page_subtitle">Баннеры и чтение вслух</string>
     <string name="msg_check_notification_access_subtitle">Нужно, чтобы видеть сообщения в автомобиле</string>
     <string name="msg_toggle_banners_title">Показывать уведомления о сообщениях</string>
     <string name="msg_toggle_banners_subtitle">Баннер на экране автомобиля для каждого нового сообщения</string>
@@ -317,25 +351,13 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Звук в автомобиле</string>
-    <string name="audio_page_subtitle">Как звук телефона достигает автомобиля</string>
     <string name="audio_toggle_enable_title">Звук телефона в автомобиле</string>
     <string name="audio_toggle_enable_subtitle">Музыка, подкасты, ассистент и, в зависимости от метода, голос навигации</string>
-    <string name="audio_using_method">Используется: %1$s</string>
-    <string name="audio_no_method">Пока не настроен ни один метод: выберите один ниже.</string>
-    <string name="audio_section_methods">Методы, лучшие сначала</string>
-    <string name="audio_policy_ready">Готово. Музыка и голос навигации идут в автомобиль отдельно, телефон остаётся тихим.</string>
     <string name="audio_method_policy">Системная маршрутизация звука (как Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, музыка и навигация отдельно (как Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku или root</string>
     <string name="audio_method_root_policy">Root, музыка и навигация отдельно</string>
     <string name="audio_method_playback_capture">Разрешение на захват экрана</string>
-    <string name="audio_policy_not_ready">Как Android Auto: музыка и голос навигации отдельно, динамик телефона выключен. Требуется телефон с root-правами: установите AARE как системное приложение с помощью модуля Magisk (см. README).</string>
-    <string name="audio_shizuku_ready">Готово. Всё, что воспроизводит телефон, идёт в автомобиль, включая голос навигации; телефон остаётся тихим.</string>
-    <string name="audio_shizuku_needs_android12">Требуется Android 12 или новее.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku работает: нажмите, чтобы разрешить AARE.</string>
-    <string name="audio_shizuku_install_hint">Root-права не нужны. Установите Shizuku, запустите его (беспроводная отладка, один раз после перезагрузки), а затем вернитесь сюда.</string>
-    <string name="audio_playback_ready">Готово. Только медиа: без голоса навигации, некоторые приложения отключаются, а телефон тоже продолжает воспроизведение.</string>
-    <string name="audio_playback_not_ready">Работает везде, с ограничениями: только медиа, без голоса навигации. Android спросит о захвате экрана: выберите Весь экран (также используется экраном телефона).</string>
     <string name="audio_notice_setup_hint">Откройте AARE на телефоне и настройте звук в автомобиле, чтобы слышать телефон в автомобиле</string>
     <string name="audio_section_car_mic">Микрофон машины</string>
     <string name="audio_toggle_car_mic_title">Микрофон машины для приложений телефона</string>
@@ -350,12 +372,10 @@
     <string name="phone_toggle_enable_subtitle">Собственный экран телефона, для приложений, которые AARE не может разместить (Google Maps, Waze). Приостановлен, когда телефон заблокирован, и во время движения, если навигационное приложение не ведёт маршрут. Не предлагается на сервере головного устройства, если там не включён</string>
     <string name="phone_check_touch_title">Касание на экране телефона</string>
     <string name="phone_check_touch_subtitle">Включите AARE в Специальных возможностях. Приложениям, установленным не из магазина, может сначала потребоваться «Разрешить ограниченные настройки» в информации о приложении AARE</string>
-    <string name="phone_hint_touch_capture">Изображение использует разрешение на захват экрана (страница Звук в автомобиле, выберите Весь экран).</string>
     <string name="phone_app_row_subtitle">Собственный экран телефона, для приложений, которые AARE не может разместить</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Голосовой ассистент</string>
-    <string name="assistant_page_subtitle">Что открывает голосовая кнопка</string>
     <string name="assistant_same_as_phone">Так же, как на телефоне</string>
     <string name="assistant_no_default">На телефоне не задан ассистент по умолчанию</string>
     <string name="assistant_has_car_app_subtitle">На экране автомобиля, с микрофоном автомобиля</string>
@@ -557,8 +577,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Данные автомобиля</string>
     <string name="setup_page_car_data_subtitle">Скорость, передача и датчики автомобиля в реальном времени</string>
-    <string name="setup_page_about_title">О приложении</string>
-    <string name="setup_page_about_subtitle">Что такое AARE, ссылки проекта и кто помог его создать</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Подключитесь к автомобилю, чтобы увидеть его данные.</string>
@@ -623,7 +641,6 @@
     <string name="about_link_issues">Проблемы</string>
     <string name="about_link_discussions">Обсуждения</string>
     <string name="about_section_thanks_title">Благодарности</string>
-    <string name="about_thanks_security_review">Проверка безопасности</string>
     <string name="about_thanks_code_and_docs">Код и документация</string>
     <string name="about_thanks_head_unit_reports">Отчёты о головных устройствах</string>
     <string name="about_thanks_reports">Отчёты и идеи</string>
@@ -660,9 +677,7 @@
     <string name="vehicles_builtin_fixes_title">Встроенные исправления для автомобилей</string>
     <string name="vehicles_builtin_fixes_subtitle">Исправления, которые AARE поставляет для отдельных головных устройств: без беспроводной связи там, где она не работает, размер видео, голос навигации, электромобили, форма пикселей экрана, название пункта выхода, Wi-Fi, который каждый раз называется по-новому. Выключено: каждый автомобиль работает как раньше. Правило в vehicles.json может включить их для одного автомобиля (builtInFixes).</string>
     <string name="quirks_section_title">Особенности автомобиля</string>
-    <string name="quirks_subtitle">Это, список особенностей.</string>
     <string name="quirks_hint">Переопределяет особенности из vehicles.json для одного автомобиля: головного устройства, подключённого последним. Автоматически сохраняет то, что для него говорят встроенные исправления для автомобилей и ваш vehicles.json. Другие автомобили не затрагиваются.</string>
-    <string name="quirks_for_car">Для %1$s</string>
     <string name="quirks_no_car">Подключитесь к автомобилю хотя бы раз: тогда его особенности можно будет изменить здесь.</string>
     <string name="quirks_automatic">Автоматически</string>
     <string name="quirks_on">Вкл</string>
@@ -682,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Пауза музыки при доступе только для навигации</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Вкл: незапрошенное предоставление доступа только для навигации от автомобиля ставит музыку телефона на паузу, и она снова начинает играть при следующем предоставлении доступа автомобилем. Выкл: музыка продолжает играть.</string>
     <string name="quirks_wireless_title">По беспроводной сети с этим автомобилем</string>
-    <string name="quirks_wireless_subtitle">Автоматически: подключаться по беспроводной сети, если встроенные исправления для автомобилей или ваш vehicles.json не говорят, что это головное устройство не может. Разрешить: подключаться по беспроводной сети даже в этом случае. Блокировать: никогда не подключаться по беспроводной сети к этому автомобилю; другие автомобили и переключатель По беспроводной сети не затрагиваются.</string>
-    <string name="quirks_wireless_allow">Разрешить</string>
-    <string name="quirks_wireless_block">Блокировать</string>
     <string name="quirks_changing_wifi_title">Новое имя Wi-Fi каждый раз</string>
     <string name="quirks_changing_wifi_subtitle">Для неоригинальных экранов, у которых Wi-Fi при каждом подключении называется по-новому (carplay_wifi_…). Включено: ждать, пока телефон увидит эту сеть, прежде чем просить Android подключиться, и повторять попытки около трёх минут, пока экран остаётся подключённым по Bluetooth. Выключено: как для любого автомобиля.</string>
     <string name="ble_knob_title">Bluetooth-контроллер</string>
@@ -695,7 +707,6 @@
     <string name="ble_knob_connected">Подключён</string>
     <string name="ble_knob_not_connected">Не подключён: AARE подключается во время проецирования</string>
     <string name="ble_knob_forget">Забыть контроллер</string>
-    <string name="ble_knob_buttons_hint">После первого нажатия его кнопки появятся в разделе Дополнительно → Кнопки автомобиля, где каждой можно назначить действие.</string>
     <string name="ble_knob_none_found">Контроллер не найден. Он включён и рядом?</string>
     <string name="ble_knob_scan_failed">Не удалось искать контроллеры: проверьте разрешение Bluetooth и что Bluetooth (а на Android 11 и старше — геолокация) включён.</string>
     <string name="ble_knob_pairing">Сопряжение…</string>
@@ -752,8 +763,6 @@
     <string name="setup_nothing_to_open">На этом телефоне нет приложения, которое может это открыть</string>
     <string name="setup_wallpaper_failed">Не удалось использовать это фото в качестве обоев</string>
     <string name="msg_autoreply_default">Я сейчас за рулём, отвечу позже.</string>
-    <string name="audio_root_ready">Готово, через root. Всё, что воспроизводит телефон, идёт в автомобиль, включая голос навигации; сам телефон остаётся без звука.</string>
-    <string name="audio_shizuku_or_root_hint">На телефоне с root (KernelSU, Magisk, APatch…) нажмите, чтобы разрешить root. Иначе установите Shizuku и запустите его (беспроводная отладка, один раз после каждой перезагрузки).</string>
     <string name="dash_menu_exit_to_car">Выйти в автомобиль</string>
     <string name="media_action_retry">Повторить</string>
     <string name="media_error_fix">Исправить</string>
@@ -798,7 +807,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Дом</string>
     <string name="home_page_title">Действия Дома</string>
-    <string name="home_page_subtitle">Кнопки и значения умного дома в автомобиле, по MQTT или HTTP</string>
     <string name="home_toggle_title">Показывать действия Дома в автомобиле</string>
     <string name="home_toggle_subtitle">Приложение «Дом» и карточка на панели приборов. AARE подключается к вашим серверам только пока включён экран автомобиля.</string>
     <string name="home_intro">Действия — это кнопки, которые публикуют сообщение MQTT или отправляют HTTP-запрос (открыть гараж, включить свет). Плитки показывают значение из топика MQTT или HTTP-ответа. Home Assistant работает через свой REST API, вебхук или MQTT.</string>
@@ -903,7 +911,6 @@
     <string name="home_preset_http_webhook_subtitle">Отправляет POST-запрос на адрес</string>
     <string name="home_preset_http_json">JSON-значение по HTTP</string>
     <string name="home_preset_http_json_subtitle">Плитка с одним значением из JSON-ответа, опрашиваемая периодически</string>
-    <string name="home_car_empty">Настройте действия Дома на телефоне: AARE &gt; Действия Дома.</string>
     <string name="home_confirm_question">%1$s сейчас?</string>
     <string name="home_confirm_run">Запустить</string>
     <string name="home_action_done">Готово</string>
@@ -918,8 +925,6 @@
     <string name="home_error_http_lan_off">обычный http:// отключён: включите \"Разрешить обычный http в моей домашней сети\" для HTTP-сервера</string>
     <string name="home_error_tls">сертификат сервера не является доверенным</string>
     <string name="home_error_generic">что-то пошло не так</string>
-    <string name="shizuku_setup_title">Предоставить разрешения AARE через Shizuku</string>
-    <string name="shizuku_setup_subtitle">Одно нажатие предоставляет всё, что ещё не выдано, без отдельного диалога для каждого разрешения: микрофон, местоположение, контакты, журнал вызовов, календарь, телефонные звонки, устройства рядом (Bluetooth, Wi-Fi), локальная сеть, уведомления и доступ к уведомлениям</string>
     <string name="shizuku_setup_working">Предоставление…</string>
     <string name="shizuku_setup_result_title">Предоставлено через Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Всё уже было предоставлено.</string>

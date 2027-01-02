@@ -1,5 +1,6 @@
 package net.prototux.aare.ui.car
 
+import net.prototux.aare.ui.theme.LocalCarDimens
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import androidx.compose.ui.res.stringResource
@@ -38,15 +39,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.LocalCarTouchScale
 import net.prototux.aare.ui.theme.appIconFilter
 
 /**
@@ -78,27 +82,27 @@ internal fun DockShell(
                 }
             }
             val portrait = maxHeight > maxWidth
+            val screen = DpSize(maxWidth, maxHeight)
             if (state.barHideable) {
                 // The dock hidden behind its button (a setting): the content takes the whole screen.
                 content(Modifier.fillMaxSize())
                 val side = when { portrait -> Alignment.BottomCenter; state.driverOnRight -> Alignment.CenterEnd; else -> Alignment.CenterStart }
-                HiddenBar(state, actions, DpSize(maxWidth, maxHeight), barButtonDefaultX(portrait, state.driverOnRight), side) {
-                    Dock(state, actions, horizontal = portrait)
+                HiddenBar(state, actions, screen, barButtonDefaultX(portrait, state.driverOnRight), side) {
+                    Dock(state, actions, if (portrait) screen.width else screen.height, horizontal = portrait)
                 }
             } else if (portrait) {
                 // Portrait screens: the dock along the bottom, as in CarPlay on tall screens.
                 Column(Modifier.fillMaxSize()) {
                     content(Modifier.weight(1f).fillMaxWidth())
-                    Dock(state, actions, horizontal = true)
+                    Dock(state, actions, screen.width, horizontal = true)
                 }
             } else {
                 Row(Modifier.fillMaxSize()) {
-                    if (!state.driverOnRight) Dock(state, actions)
+                    if (!state.driverOnRight) Dock(state, actions, screen.height)
                     content(Modifier.weight(1f).fillMaxHeight())
-                    if (state.driverOnRight) Dock(state, actions)
+                    if (state.driverOnRight) Dock(state, actions, screen.height)
                 }
             }
-            OverMap { DashLayoutPicker(state, actions) }
             overlay(Modifier.align(Alignment.BottomCenter))
             OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
             CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
@@ -107,77 +111,89 @@ internal fun DockShell(
 }
 
 @Composable
-private fun Dock(state: CarUiState, actions: CarActions, horizontal: Boolean = false) = CarTheme(night = true) {
+private fun Dock(state: CarUiState, actions: CarActions, length: Dp, horizontal: Boolean = false) = CarTheme(night = true) {
     val nav = state.app(state.activeNavAppId) ?: state.apps.firstOrNull { it.isNavigation }
     val media = state.app(state.activeMediaAppId) ?: state.apps.firstOrNull { it.kind == CarAppKind.MEDIA }
     val phone = state.apps.firstOrNull { it.kind == CarAppKind.PHONE }
     val voice: @Composable () -> Unit = {
         val scheme = MaterialTheme.colorScheme
         val stop = state.voiceButtonIsStop
-        Box(Modifier.size(52.dp).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> scheme.secondaryContainer })
+        Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).background(when { stop -> scheme.error; state.listening -> scheme.primary; else -> scheme.secondaryContainer })
             .carClickable(CircleShape) { actions.assistant() }, contentAlignment = Alignment.Center) {
-            if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError)
-            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer)
+            if (stop) Icon(Icons.Rounded.Stop, stringResource(R.string.assistant_stop), tint = scheme.onError, modifier = Modifier.size(LocalCarDimens.current.iconSize))
+            else Icon(Icons.Rounded.Mic, stringResource(R.string.dash_menu_voice), tint = if (state.listening) scheme.onPrimary else scheme.onSecondaryContainer,
+                modifier = Modifier.size(LocalCarDimens.current.iconSize))
         }
     }
-    // The home button: the app grid, or the dashboard when already on it.
-    val homeButton: @Composable () -> Unit = {
-        val home = state.screen == CarScreen.Launcher
-        Box(Modifier.size(52.dp).clip(LocalCarTheme.current.appIcon).background(MaterialTheme.colorScheme.secondaryContainer)
-            // A long press: the dashboard's layout picker (see DashLayoutPicker), once there's a saved layout.
-            .carClickable(LocalCarTheme.current.appIcon, onLongClick = if (state.canPickDashLayout()) ({ state.openLayoutPicker(actions) }) else null) {
-                if (home) actions.goHome() else actions.openLauncher()
-            }, contentAlignment = Alignment.Center) {
-            Icon(if (home) Icons.Rounded.SpaceDashboard else Icons.Rounded.Apps, if (home) stringResource(R.string.dash_menu_dashboard) else stringResource(R.string.dash_menu_home),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer)
-        }
+    // Long presses: the layout switch (see DashLayoutSwitch), once there's a saved layout.
+    val pick = if (state.canPickDashLayout()) ({ state.layoutSwitchPressed(actions) }) else null
+    val apps: @Composable () -> Unit = { DockControl(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), pick) { actions.openLauncher() } }
+    val home: @Composable () -> Unit = { DockControl(Icons.Rounded.SpaceDashboard, stringResource(R.string.dash_menu_dashboard), pick) { actions.goHome() } }
+    // Two buttons where the dock is long enough, else one: the dashboard on the app grid, the app grid elsewhere.
+    val apart = dockHasHome(length / LocalCarTouchScale.current, horizontal)
+    val menu: @Composable () -> Unit = { if (state.screen == CarScreen.Launcher) home() else apps() }
+    val phoneStatus = rememberPhoneStatus()
+    val status: @Composable () -> Unit = {
+        val shown = listOfNotNull(RailWidget.CLOCK.takeIf { state.chrome.clock }, RailWidget.BATTERY.takeIf { state.chrome.battery })
+        StatusButton(state, shown, phoneStatus, horizontal = false) { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
     }
     if (horizontal) {
         Row(
             // carBackdrop: a glass theme's dock is transparent, over its night backdrop (the dock is always night).
-            Modifier.fillMaxWidth().height(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
+            Modifier.fillMaxWidth().height(dockSize()).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 14.dp).rotaryArea(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { if (state.chrome.clock) Clock(); PhoneStatusIcons(state.chrome) }
+            status()
+            if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus)
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOfNotNull(nav, media, phone).forEach { app -> DockButton(app) { actions.openApp(app) } }
             }
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { voice(); homeButton() }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { voice(); if (apart) { home(); apps() } else menu() }
         }
         return@CarTheme
     }
+    // A short screen (480 dp): less room around the buttons and no network icons, so the three apps stay in view.
+    val short = length / LocalCarTouchScale.current < 520.dp
     Column(
-        Modifier.fillMaxHeight().width(96.dp).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 14.dp).rotaryArea(),
+        Modifier.fillMaxHeight().width(dockSize()).carBackdrop().background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .padding(vertical = if (short) 8.dp else 14.dp).rotaryArea(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (state.chrome.clock) Clock()
-        PhoneStatusIcons(state.chrome)
-        WeatherChip(state.weather.takeIf { state.weatherInBar })
+        status()
+        if (!short) {
+            if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus)
+            WeatherChip(state.weather.takeIf { state.weatherInBar })
+        }
         // Only the apps are weighted: on a short screen they scroll, and voice and home keep their size.
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                listOfNotNull(nav, media, phone).forEach { app -> DockIcon(app, 60) { actions.openApp(app) } }
+                listOfNotNull(nav, media, phone).forEach { app -> DockButton(app) { actions.openApp(app) } }
             }
         }
+        val gap = if (short) 8.dp else 12.dp
         voice()
-        Spacer(Modifier.height(12.dp))
-        homeButton()
+        Spacer(Modifier.height(gap))
+        if (apart) { apps(); Spacer(Modifier.height(gap)); home() } else menu()
     }
 }
 
-/** The home screen: app icons in pages of two rows (more on portrait screens), with page dots. */
+/** The home screen: app icons in pages of two rows (more on portrait screens), with page dots; or the list ([AppListStyle]). */
 @Composable
 private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = true) {
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(
         Modifier.fillMaxSize().carBackdrop().background(Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerLowest, scheme.background))),
     ) {
+        if (state.appListStyle == AppListStyle.LIST) {
+            AppListBackdrop(state, Modifier.fillMaxSize()) { AppList(state.launcherApps, state.appListLook, actions::openApp, it, onBack = actions::goHome) }
+            return@BoxWithConstraints
+        }
         val columns = maxOf(3, (maxWidth / 150.dp).toInt())
         // Two rows in landscape; a portrait screen has room for more.
         val rows = if (maxHeight > maxWidth) (maxHeight / 170.dp).toInt().coerceIn(2, 5) else 2
@@ -192,7 +208,7 @@ private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = true
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { app ->
                                 Column(Modifier.width(130.dp).carClickable(MaterialTheme.shapes.medium) { actions.openApp(app) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                    DockIcon(app, 88, null)
+                                    DockIcon(app, 88)
                                     Spacer(Modifier.height(8.dp))
                                     Text(app.label, color = scheme.onSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                 }
@@ -214,11 +230,35 @@ private fun Home(state: CarUiState, actions: CarActions) = CarTheme(night = true
     }
 }
 
+/** Whether a dock this long ([length] in full-size buttons' dp) has Home and Apps as two buttons: with its three apps still in view. */
+internal fun dockHasHome(length: Dp, horizontal: Boolean) = length >= if (horizontal) 640.dp else 660.dp
+
+/** One of the dock's own buttons, in the shape of its app icons. */
 @Composable
-private fun DockIcon(app: CarAppEntry, sizeDp: Int, onClick: (() -> Unit)?) {
+private fun DockControl(icon: ImageVector, label: String, onLongClick: (() -> Unit)?, onClick: () -> Unit) {
+    val d = LocalCarDimens.current
     val shape = LocalCarTheme.current.appIcon
-    val m = Modifier.size(sizeDp.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer)
-    Box(m.carClickable(shape, onClick = onClick), contentAlignment = Alignment.Center) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(d.touchTarget).clip(shape).background(colors.secondaryContainer).carClickable(shape, onLongClick = onLongClick, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = colors.onSecondaryContainer, modifier = Modifier.size(d.iconSize))
+    }
+}
+
+/** How wide the dock is, or how high along the bottom: a full-size button and some room around it. */
+@Composable
+private fun dockSize(): Dp = maxOf(96.dp, LocalCarDimens.current.touchTarget + 12.dp)
+
+/** An app in the dock: the icon as it was, with the space around it to press too. */
+@Composable
+private fun DockButton(app: CarAppEntry, onClick: () -> Unit) {
+    val shape = LocalCarTheme.current.appIcon
+    Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(shape).carClickable(shape, onClick = onClick), contentAlignment = Alignment.Center) { DockIcon(app, 60) }
+}
+
+@Composable
+private fun DockIcon(app: CarAppEntry, sizeDp: Int) {
+    val shape = LocalCarTheme.current.appIcon
+    Box(Modifier.size(sizeDp.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         val icon = app.icon
         if (icon != null) Image(icon.asImageBitmap(), app.label, Modifier.size((sizeDp * 0.82f).dp).clip(shape), colorFilter = appIconFilter())
         else Text(app.label.take(1), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = (sizeDp / 2.5f).sp, fontWeight = FontWeight.SemiBold)

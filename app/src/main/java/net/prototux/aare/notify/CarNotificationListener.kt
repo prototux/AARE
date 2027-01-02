@@ -1,6 +1,7 @@
 package net.prototux.aare.notify
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import net.prototux.aare.R
+import net.prototux.aare.Settings
 import net.prototux.aare.host.AppQuirks
 import net.prototux.aare.media.ArtLoader
 import net.prototux.aare.permissions.Capability
@@ -54,7 +56,7 @@ class Conversation(
     val canReply: Boolean get() = reply?.remoteInputs?.isNotEmpty() == true
 
     /** What is read aloud: the latest messages, each with its sender. */
-    fun spoken(): String = messages.takeLast(5).joinToString(". ") { if (it.sender.isNotEmpty() && it.sender != title) "${it.sender}: ${it.text}" else it.text }
+    fun spoken(): String = messages.takeLast(MAX_TOGETHER).joinToString(". ") { if (it.sender.isNotEmpty() && it.sender != title) "${it.sender}: ${it.text}" else it.text }
         .let { "$title. $it" }
 }
 
@@ -81,6 +83,8 @@ class CarNotificationListener : NotificationListenerService() {
     private var tts: TextToSpeech? = null
     /** So that re-posts aren't shown again. */
     private val seen = SeenMessages()
+    private val seenNotices = SeenNotices()
+    private val settings by lazy { Settings(this) }
     /** The dialer notification that named [caller]: only its removal clears the name. */
     private var callerKey: String? = null
 
@@ -116,6 +120,7 @@ class CarNotificationListener : NotificationListenerService() {
         _changes.update { it + 1 }
         // Read on the phone, or marked read: the car's notification centre lets it go too.
         removed?.invoke(sbn.key)
+        seenNotices.forget(sbn.key)
         if (sbn.key == callerKey) { callerKey = null; _caller.value = null }
         if (sbn.key == _guidance.value?.key) refreshGuidance()
     }
@@ -136,19 +141,58 @@ class CarNotificationListener : NotificationListenerService() {
             return
         }
         val sink = sink ?: return
-        val c = parse(sbn) ?: return
-        val last = c.messages.last()
+        val c = parse(sbn) ?: return onNotice(sbn)
+        val news = seen.news(sbn.key, c.messages, carSinceMs)
+        val last = news.lastOrNull() ?: return
         // Never one the user wrote either: an auto-reply would otherwise show as from the contact.
-        if (!seen.isNews(sbn.key, last) || last.fromUser) return
+        if (last.fromUser) return
+        // Several messages can come in one update: one banner and one reading for all of them.
+        val readAloud = { speak(spokenTogether(news)) }
         val actions = buildList<Pair<String, () -> Unit>> {
-            add(getString(R.string.msg_action_read_aloud) to { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
+            add(getString(R.string.msg_action_read_aloud) to readAloud)
             if (c.markRead != null) add(getString(R.string.msg_action_mark_read) to { markRead(sbn.key, c.markRead) })
         }
-        val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
-        val title = if (last.sender.isNotEmpty() && last.sender != c.title) "${c.title} · ${last.sender}" else c.title.ifEmpty { app }
+        val app = appName(sbn.packageName)
+        val several = news.any { it.sender != last.sender }
+        val title = if (!several && last.sender.isNotEmpty() && last.sender != c.title) "${c.title} · ${last.sender}" else c.title.ifEmpty { app }
         val group = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(sbn.notification)?.isGroupConversation == true
-        sink(Message(sbn.key, title, last.text, c.icon, actions, group, sbn.packageName) { speak(if (last.sender.isNotEmpty()) "${last.sender}. ${last.text}" else last.text) })
+        sink(Message(sbn.key, title, shownTogether(news, several), c.icon, actions, group, sbn.packageName, readAloud))
     }
+
+    /** A notification that is no conversation: for the car if its app was picked (MessagesPrefs.noticeApps). */
+    private fun onNotice(sbn: StatusBarNotification) {
+        val sink = noticeSink ?: return
+        val news = noticeNews(sbn) ?: return
+        if (news == SeenNotices.News.NONE) return
+        val quiet = news == SeenNotices.News.QUIET || AppNotice.importance(sbn, currentRanking) < NotificationManager.IMPORTANCE_DEFAULT
+        AppNotice.from(this, sbn, appName(sbn.packageName), quiet) { loadIcon(it, sbn.packageName) }?.let(sink)
+    }
+
+    /** What [sbn] is as an [AppNotice], seen from here on; null if it isn't one for the car. */
+    private fun noticeNews(sbn: StatusBarNotification): SeenNotices.News? {
+        if (!forCar(sbn)) return null
+        val n = sbn.notification
+        val words = AppNotice.words(n, appName(sbn.packageName)) ?: return null
+        return seenNotices.news(sbn.key, words, n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0, System.currentTimeMillis())
+    }
+
+    /** Whether its app was picked for the car and it is a notice, not a player's or a download's notification. */
+    private fun forCar(sbn: StatusBarNotification): Boolean {
+        val n = sbn.notification
+        if (sbn.packageName == packageName || sbn.packageName !in settings.messages.noticeApps) return false
+        val progress = n.extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 || n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
+        return isNotice(n.flags, n.category, progress)
+    }
+
+    /** The picked apps' notifications now in the shade, newest first, without their icons. */
+    fun notices(): List<AppNotice> =
+        runCatching { activeNotifications }.getOrNull().orEmpty()
+            .filter { forCar(it) && parse(it, withIcon = false) == null }
+            .sortedByDescending { it.postTime }
+            .mapNotNull { sbn -> AppNotice.from(this, sbn, appName(sbn.packageName), quiet = true) { null } }
+
+    private fun appName(pkg: String): String =
+        runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
     /**
      * The default dialer, the system one (some phones post the call notification from it), or any app
@@ -169,7 +213,8 @@ class CarNotificationListener : NotificationListenerService() {
      */
     private fun markShadeSeen() {
         runCatching { activeNotifications }.getOrNull().orEmpty().forEach { sbn ->
-            parse(sbn, withIcon = false)?.let { seen.isNews(sbn.key, it.messages.last()) }
+            val c = parse(sbn, withIcon = false)
+            if (c != null) seen.news(sbn.key, c.messages, carSinceMs) else noticeNews(sbn)
         }
     }
 
@@ -472,9 +517,16 @@ class CarNotificationListener : NotificationListenerService() {
         @Volatile var sink: ((Message) -> Unit)? = null
             set(value) {
                 field = value
+                if (value != null) carSinceMs = System.currentTimeMillis()
                 // Posted, so it runs before any notification that comes in from now on.
                 if (value != null) instance?.run { mainHandler.post { markShadeSeen() } }
             }
+
+        /** The same for the apps picked to show their notifications in the car. */
+        @Volatile var noticeSink: ((AppNotice) -> Unit)? = null
+
+        /** When the car connected: a message from before is no news, even in a notification that is. */
+        @Volatile private var carSinceMs = 0L
 
         /** Set by the car session: a conversation (by notification key) was read or went away; main thread. */
         @Volatile var removed: ((String) -> Unit)? = null
@@ -485,10 +537,11 @@ class CarNotificationListener : NotificationListenerService() {
 
         /**
          * Access is granted but Android hasn't bound the listener (it can stay unbound after an
-         * update): ask for it again. Harmless when it's already connected.
+         * update): ask for it again. Harmless when it's already connected. Android 6 can't be asked:
+         * there, switching the access off and on does it.
          */
         fun rebind(context: Context) {
-            if (instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
                 runCatching { requestRebind(ComponentName(context, CarNotificationListener::class.java)) }
             }
         }

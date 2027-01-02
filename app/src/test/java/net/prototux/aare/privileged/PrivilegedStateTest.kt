@@ -108,4 +108,10 @@ class PrivilegedStateTest {
         assertTrue(root.audioRoot)
         assertFalse(root.rootRefused)
     }
+
+    @Test fun thePhonesAddressNeedsOneOfTheTwo() {
+        assertTrue(state(24, root = true).phoneAddress)
+        assertTrue(PrivilegedState.read(24, running = { true }, allows = { true }, rootAllowed = false, rootFound = false, rootRefused = false).phoneAddress)
+        assertFalse(PrivilegedState.read(36, running = { true }, allows = { false }, rootAllowed = false, rootFound = true, rootRefused = false).phoneAddress)
+    }
 }

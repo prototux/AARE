@@ -20,13 +20,11 @@ object PixelAspect {
 
     /**
      * The factor to lay the UI out with. A vehicles.json [override] wins (the built-in car fixes
-     * have one for some older head units, protocol 1.1 and before, that can't report it). What the head
-     * unit reports, from protocol 1.2 on (or without a make), only with [useReported]: off unless
-     * asked for, so no head unit that looks right today changes.
+     * have one for some older head units that can't report it). What the head unit reports only with
+     * [useReported]: off unless asked for, so no head unit that looks right today changes.
      */
-    fun factor(override: Float?, reportedE4: Int?, protocol: Pair<Int, Int>?, make: String, useReported: Boolean): Float {
-        val reportsIt = protocol == null || VehicleMatch.compareVersions(protocol, 1 to 2) >= 0 || make.isEmpty()
-        val f = override ?: reportedE4?.takeIf { useReported && reportsIt && it > 0 }?.let { it / 10_000f } ?: return 1f
+    fun factor(override: Float?, reportedE4: Int?, useReported: Boolean): Float {
+        val f = override ?: reportedE4?.takeIf { useReported && it > 0 }?.let { it / 10_000f } ?: return 1f
         return if (f in MIN..MAX) f else 1f
     }
 

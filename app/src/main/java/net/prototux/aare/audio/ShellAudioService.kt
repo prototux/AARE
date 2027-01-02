@@ -262,7 +262,27 @@ class ShellAudioService : IShellAudio.Stub {
         r.release()
     }
 
+    private val outputLock = Any()
+    private var output: ShellOutput? = null
+
+    override fun holdOutput(types: IntArray, leftOver: Boolean): String? = asShell {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@asShell "it needs Android 11"
+        synchronized(outputLock) { runCatching { shellOutput().hold(types, leftOver) }.getOrElse { Log.w(TAG, "holdOutput", it); describeFailure(it) } }
+    }
+
+    override fun releaseOutput(leftOver: Boolean): Unit = asShell {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@asShell
+        synchronized(outputLock) { (if (leftOver) shellOutput() else output)?.release(leftOver) }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun shellOutput(): ShellOutput = output ?: run {
+        HiddenApi.exempt("Landroid/media/")
+        ShellOutput(shellAudioManager(ShellContext(systemContext()))).also { output = it }
+    }
+
     override fun destroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) synchronized(outputLock) { runCatching { output?.release(leftOver = false) } }
         stop()
         synchronized(policies) { policies.keys.toList().forEach(::stopPolicyLocked) }
         synchronized(micLock) { stopMicLocked() }

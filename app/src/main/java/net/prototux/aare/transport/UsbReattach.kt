@@ -39,5 +39,6 @@ internal object UsbReattach {
     const val LOOK_EVERY_MS = 500L
     /** Long enough for Android to grant a re-attached accessory (Samsung phones never do). */
     const val ASK_AFTER_MS = 5_000L
-    const val GIVE_UP_MS = 10_000L
+    /** A slow head unit that restarts its USB can take well over 10 s to come back. */
+    const val GIVE_UP_MS = 30_000L
 }

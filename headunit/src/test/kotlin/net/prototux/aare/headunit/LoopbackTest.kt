@@ -39,6 +39,7 @@ import net.prototux.aare.aap.channels.NavigationStatusChannel
 import net.prototux.aare.aap.channels.PhoneStatusChannel
 import net.prototux.aare.aap.channels.SensorChannel
 import net.prototux.aare.aap.channels.VideoChannel
+import net.prototux.aare.link.CarMicListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +92,18 @@ class LoopbackTest {
         assertEquals("00:11:22:33:44:55", l.bluetooth.carAddress)
         l.bluetooth.requestPairing(PHONE_BT_ADDRESS)
         assertEquals(true to true, l.pairing.poll(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun askFirst() {
+        val l = connect(Sim(askFirst = true))
+        l.awaitClosed()
+        assertNull("a check is no failure", l.closeError)
+        assertNull("nothing to open", l.discovery)
+        l.awaitTrue("goodbye") { l.huClosed != null }
+        assertEquals("the phone ended the session (PROBE_SUPPORTED)", l.huClosed)
+        assertTrue(l.hu.checkedOnly)
+        connect().awaitRunning()
     }
 
     @Test
@@ -289,7 +302,8 @@ class LoopbackTest {
                 })
                 s.hasMediaSinkService() && s.mediaSinkService.availableType != MediaCodecType.MEDIA_CODEC_AUDIO_PCM -> null
                 s.hasMediaSinkService() -> AudioChannel(s)
-                s.hasMediaSourceService() -> MicrophoneChannel(s, object : MicrophoneChannel.Listener {
+                s.hasMediaSourceService() -> MicrophoneChannel(s, object : CarMicListener {
+                    override fun onMicOpened(ok: Boolean) = Unit
                     override fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long) {}
                 })
                 s.hasInputSourceService() -> InputChannel(s, object : InputChannel.Listener {
