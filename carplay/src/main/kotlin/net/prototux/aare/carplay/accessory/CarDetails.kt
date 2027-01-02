@@ -95,6 +95,11 @@ class PhoneTime(val seconds: Long, val zoneMinutes: Int, val summerMinutes: Int)
 
 /** What one kind of car turned out to want, kept under [AccessoryIdentity.key]. */
 data class AccessoryHabits(
-    /** How long a challenge its chip takes, when its certificate doesn't tell. */
+    /** How long a challenge its chip takes, when its certificate tells none or another. */
     val challengeLength: Int? = null,
-)
+    /** The same for the link inside the session, where one unit takes another than over Bluetooth. */
+    val challengeLengthInside: Int? = null,
+) {
+    internal fun challengeLength(place: AccessoryPlace) = if (place == AccessoryPlace.BLUETOOTH) challengeLength else challengeLengthInside
+    internal fun with(place: AccessoryPlace, length: Int) = if (place == AccessoryPlace.BLUETOOTH) copy(challengeLength = length) else copy(challengeLengthInside = length)
+}

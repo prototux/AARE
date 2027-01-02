@@ -61,7 +61,6 @@ class CarPlayConnectionTest {
         override fun onShowPhone(address: String?) {}
         override fun onNight(on: Boolean) {}
         override fun onLimited(on: Boolean) {}
-        override fun onAccessory(bytes: ByteArray) {}
         override fun onEnded(end: SessionEnd) { this@CarPlayConnectionTest.end = end; heard += "ended" }
         override fun onNote(line: String) {}
     }

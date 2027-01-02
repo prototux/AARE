@@ -16,6 +16,7 @@ import kotlin.concurrent.withLock
 import net.prototux.aare.carplay.input.InputDevice
 import net.prototux.aare.carplay.pairing.PairedCar
 import net.prototux.aare.carplay.pairing.PhoneIdentity
+import net.prototux.aare.carplay.session.AccessoryMemory
 import net.prototux.aare.carplay.session.CarDisplay
 import net.prototux.aare.carplay.session.CarInfo
 import net.prototux.aare.carplay.session.CarPlaySession
@@ -38,6 +39,8 @@ class SessionSettings(
     val expectedKey: ByteArray?,
     val features: List<String>,
     val habits: SessionHabits,
+    /** For the accessory link inside the session. */
+    val accessory: AccessoryMemory? = null,
 )
 
 /** A session's events, and what was opened for it. One at a time, and it mustn't be held up. */
@@ -78,7 +81,7 @@ internal class CarPlayConnection(
             thread(name = "car-clock", isDaemon = true) { answerClock(clock) }
             lock.withLock {
                 if (ended) return@thread
-                session = CarPlaySession(settings.phone, settings.identity, settings.known, settings.expectedKey, settings.features, clock.localPort, settings.habits,
+                session = CarPlaySession(settings.phone, settings.identity, settings.known, settings.expectedKey, settings.features, clock.localPort, settings.habits, settings.accessory,
                     Opener(), Listener(), writeControl = { write(control, it) }, writeEvents = { b -> events?.let { write(it, b) } })
                 session.open(now())
             }

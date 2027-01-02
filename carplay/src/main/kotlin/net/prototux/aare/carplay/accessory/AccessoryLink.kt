@@ -2,6 +2,16 @@ package net.prototux.aare.carplay.accessory
 
 import kotlin.random.Random
 
+/** Where an accessory link runs. */
+internal enum class AccessoryPlace {
+    /** Over Bluetooth, before the session: here both sides can begin. */
+    BLUETOOTH,
+    /** Inside the session: the phone only says that it's there, and the car begins. */
+    SESSION,
+    /** As [SESSION], with a car that takes nothing but answers. */
+    SESSION_QUIET,
+}
+
 /**
  * The accessory link, which carries the [ControlMessage]s between phone and car over Bluetooth: who
  * starts, the terms, numbered packets, and sending again what wasn't confirmed.
@@ -14,6 +24,7 @@ internal class AccessoryLink(
     private val listener: Listener,
     /** For first sequence numbers: some cars never answer one that is always the same. */
     private val random: Random = Random.Default,
+    private val place: AccessoryPlace = AccessoryPlace.BLUETOOTH,
 ) {
     interface Listener {
         /** The link works: for the first time, or again after the car asked to start over, when everything has to be said again. */
@@ -50,16 +61,24 @@ internal class AccessoryLink(
     private var answerSeq = 0
     private var firstMarkerAt = NEVER
     private var lastMarkerAt = NEVER
+    private var marked = false
 
     val isUp get() = state == State.UP
 
-    /** The connection is there. The car gets [patienceMs] to speak first: cars that want to don't take it well when the phone does. */
-    fun open(now: Long, patienceMs: Long) {
+    /** The connection is there. The car gets [patienceMs] to speak first, null for ever: cars that want to don't take it well when the phone does. */
+    fun open(now: Long, patienceMs: Long?) {
         check(state == State.CLOSED) { "already open" }
         state = State.LISTENING
         seq = random.nextInt(256)
-        speakAt = now + patienceMs
+        speakAt = patienceMs?.let { now + it } ?: NEVER
         tick(now)
+    }
+
+    /** Says once that the phone is there, unless the car already spoke. Its SYN is the answer. */
+    fun mark(now: Long) {
+        if (state != State.LISTENING || firstMarkerAt != NEVER) return
+        firstMarkerAt = now; marked = true
+        write(Marker.BYTES)
     }
 
     /** [mayStayUnconfirmed]: some cars never confirm certain messages, and mean nothing by it. */
@@ -133,11 +152,15 @@ internal class AccessoryLink(
             State.LISTENING -> {
                 if (firstMarkerAt == NEVER) firstMarkerAt = now
                 // It speaks first after all: wait for its SYN, but not for ever. Some send markers until they get one.
-                speakAt = firstMarkerAt + SYN_WAIT_MS
-                if (now < speakAt) write(Marker.BYTES) else call(now)
+                if (place != AccessoryPlace.SESSION_QUIET) speakAt = firstMarkerAt + SYN_WAIT_MS
+                // To one that is itself an answer there's nothing to say.
+                if (now >= speakAt) call(now) else if (!marked) write(Marker.BYTES)
             }
             // One is only a question; two are a wish to start over, identification and all.
-            State.UP -> if (sinceLast <= START_OVER_MS) { lastMarkerAt = NEVER; call(now) }
+            State.UP -> if (sinceLast <= START_OVER_MS) {
+                lastMarkerAt = NEVER
+                if (place == AccessoryPlace.SESSION_QUIET) { state = State.LISTENING; sent.clear(); messages.clear(); carSyn = null; write(Marker.BYTES) } else call(now)
+            }
             State.CALLING, State.ANSWERED, State.CLOSED -> Unit
         }
     }
@@ -159,8 +182,8 @@ internal class AccessoryLink(
             return
         }
         val theirs = LinkTerms.decode(p.payload) ?: return
-        // The window only grows for a car that answers our call; one that called keeps its own.
-        val answer = if (state == State.CALLING) theirs.copy(window = LinkTerms().window) else theirs
+        // The window only grows for a car that answers our call, and inside a session; over Bluetooth one that called keeps its own.
+        val answer = if (state == State.CALLING || place != AccessoryPlace.BLUETOOTH) theirs.copy(window = LinkTerms().window) else theirs
         terms = theirs
         sent.clear(); messages.clear()
         taken = p.seq

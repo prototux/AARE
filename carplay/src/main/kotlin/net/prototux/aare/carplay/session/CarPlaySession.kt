@@ -34,7 +34,9 @@ internal class CarPlaySession(
     private val expectedKey: ByteArray?,
     private val features: List<String>,
     private val clockPort: Int,
-    private val habits: SessionHabits,
+    private var habits: SessionHabits,
+    /** Null for a phone that can't go on with the accessory link in here. */
+    private val accessoryMemory: AccessoryMemory?,
     private val opener: SessionOpener,
     private val listener: SessionListener,
     writeControl: (ByteArray) -> Unit,
@@ -59,6 +61,9 @@ internal class CarPlaySession(
     private var keyFrameAgainAt = NEVER
     private var screenTakenAt = 0L
     private var endsAt = NEVER
+    private var accessory: AccessoryInside? = null
+    /** When to tell once more whose screen and sound it is. */
+    private val tellAgainAt = ArrayDeque<Long>()
 
     var stage = LinkStage.ANSWERING
         private set
@@ -92,7 +97,9 @@ internal class CarPlaySession(
         if (now >= keyFrameAgainAt) { keyFrameAgainAt = NEVER; listener.onKeyFrameNeeded(cluster = false) }
         // Cars take a silent phone for one that left. The next one only after the answer to this.
         if (now >= statusAt) { statusAt = NEVER; control.ask("POST /feedback", now) { statusAt = this.now + STATUS_EVERY_MS } }
-        return minOf(minOf(askInfoAt, keyFrameAgainAt, statusAt), minOf(endsAt, control.nextDue, events.nextDue))
+        if (tellAgainAt.firstOrNull()?.let { now >= it } == true) { tellAgainAt.removeFirst(); tellOwners("again") }
+        val accessoryAt = accessory?.tick(now) ?: NEVER
+        return minOf(minOf(askInfoAt, keyFrameAgainAt, statusAt), minOf(endsAt, control.nextDue, events.nextDue), minOf(accessoryAt, tellAgainAt.firstOrNull() ?: NEVER))
     }
 
     // ------------------------------------------------------------------ pairing
@@ -157,7 +164,9 @@ internal class CarPlaySession(
 
     private fun introduced(info: CarInfo, screen: CarDisplay) {
         car = info
+        habits = habits.of(info)
         stage = LinkStage.OPENING
+        openAccessory()
         controls = info.inputs.mapNotNull { input ->
             val descriptor = ReportDescriptor.parse(input.descriptor)
             if (descriptor == null) listener.onNote("the car's control \"${input.name}\" can't be understood")
@@ -171,6 +180,7 @@ internal class CarPlaySession(
         val stream = SessionSetup.newStream(random)
         control.ask("SETUP /", now, SessionSetup.screen(screen, stream)) { answer ->
             val port = answer.content("its screen")?.let { SessionSetup.screenPort(screen, it) } ?: return@ask end("the car refused its screen: ${answer.line}")
+            accessory?.screenIsSetUp(now)
             opener.openScreen(screen, port, VideoMessages.encrypted(secret, stream))
         }
     }
@@ -315,6 +325,21 @@ internal class CarPlaySession(
         keyFrameAgainAt = now + KEY_FRAME_AGAIN_MS
     }
 
+    // ------------------------------------------------------------------ the accessory link, once more
+
+    private fun openAccessory() {
+        val memory = accessoryMemory ?: return
+        accessory = AccessoryInside(memory, habits.accessory, onReady = ::accessoryIsReady, listener::onNote,
+            write = { control.ask("POST /command", now, PhoneCommand.accessory(it)) }).also { it.open(now) }
+    }
+
+    /** The cars that leave without the link count the phone as there only when it also says again what it has. */
+    private fun accessoryIsReady() {
+        if (habits.accessory != AccessoryStart.PHONE) return
+        tellAgainAt.clear()
+        TELL_AGAIN_MS.forEach { tellAgainAt += now + it }
+    }
+
     // ------------------------------------------------------------------ what the car asks
 
     private fun asked(on: Conversation, request: TextMessage) {
@@ -335,7 +360,7 @@ internal class CarPlaySession(
             is CarCommand.Voice -> if (command.action == PRESSED) listener.onVoiceButton()
             is CarCommand.Night -> listener.onNight(command.on)
             is CarCommand.Limited -> listener.onLimited(command.on)
-            is CarCommand.Accessory -> listener.onAccessory(command.bytes)
+            is CarCommand.Accessory -> accessory?.receive(command.bytes, now)
             is CarCommand.Other -> listener.onNote("the car asked for \"${command.name}\", which does nothing here")
             is CarCommand.ChangeModes -> {}
         }
@@ -386,5 +411,6 @@ internal class CarPlaySession(
         /** One car always refuses its first connection, and hurrying doesn't help. */
         const val WAIT_AFTER_REFUSAL = 5
         const val PRESSED = 2
+        val TELL_AGAIN_MS = longArrayOf(1_500, 4_000, 12_000, 30_000)
     }
 }

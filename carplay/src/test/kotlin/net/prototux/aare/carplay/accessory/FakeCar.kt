@@ -25,6 +25,8 @@ internal class FakeCar(
     /** How a car says that it lost track: the phone has to call. */
     fun mark() { up = false; messages.clear(); toPhone(Marker.BYTES) }
 
+    fun reset() { up = false; messages.clear(); toPhone(LinkPacket(LinkPacket.RESET, seq, taken).encode()) }
+
     fun fromPhone(b: ByteArray) {
         for (p in packets.read(b)) {
             if (p !is LinkPacket) continue
