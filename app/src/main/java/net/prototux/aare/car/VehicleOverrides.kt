@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import net.prototux.aare.Settings
 import net.prototux.aare.link.HeadUnitIdentity
+import net.prototux.aare.settings.LookPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -87,6 +88,8 @@ data class VehicleOverride(
      * knew before this was a choice, [net.prototux.aare.settings.CarsPrefs.reconnectedBefore]).
      */
     val reconnectAfterGoodbye: Boolean? = null,
+    /** Where the car screen's night mode comes from, one of [LookPrefs.NIGHT_SOURCES] (AARE's default: the setting for every car). */
+    val nightSource: String? = null,
     /** Touches are counted in the touch panel the car declares and scaled to the picture (AARE's default: used as sent, see [scalesTouches]). */
     val scaleTouches: Boolean? = null,
     /** Send no more video frames a second than the configuration in use says (AARE's default: yes). */
@@ -148,6 +151,7 @@ data class VehicleOverride(
         sensorChannelFirst = sensorChannelFirst ?: base.sensorChannelFirst,
         videoHeadersOnce = videoHeadersOnce ?: base.videoHeadersOnce,
         limitFrameRate = limitFrameRate ?: base.limitFrameRate,
+        nightSource = nightSource ?: base.nightSource,
         scaleTouches = scaleTouches ?: base.scaleTouches,
         reconnectAfterGoodbye = reconnectAfterGoodbye ?: base.reconnectAfterGoodbye,
         askProjectionSeconds = askProjectionSeconds ?: base.askProjectionSeconds,
@@ -174,6 +178,7 @@ data class VehicleOverride(
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
         "askAfterCallDelayMs" to askAfterCallDelayMs,
         "keepAwakeSound" to keepAwakeSound,
+        "nightSource" to nightSource,
         "scaleTouches" to scaleTouches,
         "reconnectAfterGoodbye" to reconnectAfterGoodbye,
     ).filter { it.second != null }.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=$v" }
@@ -292,9 +297,9 @@ enum class QuirkChoice(val pref: String) {
  * The "Car quirks" settings page, for one head unit (kept with it in KnownHeadUnits): one
  * [QuirkChoice] per vehicles.json quirk that has a clear on/off meaning, applied on top of that
  * car's vehicles.json resolution. See [VehicleOverrides.effective]. Fields [VehicleOverride] has
- * no setting for (dpi, margins, maxHeight, prefer60fps, skip/openServices, exitLabel) are never
+ * no setting for (dpi, margins, maxHeight, prefer60fps, skip/openServices, exitLabel, nightSource) are never
  * touched: those stay vehicles.json only, or have their own setting elsewhere (prefer60fps,
- * maxHeight: Settings.video.prefer60fps / maxVideoHeight).
+ * maxHeight: Settings.video.prefer60fps / maxVideoHeight; nightSource: the car's page).
  */
 data class QuirkSettings(
     val pixelAspect: QuirkChoice = QuirkChoice.AUTOMATIC,
@@ -555,6 +560,7 @@ object VehicleOverrides {
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
                 askAfterCallDelayMs = int(a, "askAfterCallDelayMs"),
                 keepAwakeSound = bool(a, "keepAwakeSound"),
+                nightSource = str(a, "nightSource")?.also { if (it !in LookPrefs.NIGHT_SOURCES) throw RuleProblem("nightSource isn't one of ${LookPrefs.NIGHT_SOURCES.joinToString()}") },
                 // touchOnVisibleArea: the same question asked the other way round, in files written before 2.0.
                 scaleTouches = bool(a, "scaleTouches") ?: bool(a, "touchOnVisibleArea")?.not(),
                 reconnectAfterGoodbye = bool(a, "reconnectAfterGoodbye"),

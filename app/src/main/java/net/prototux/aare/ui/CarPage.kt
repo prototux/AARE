@@ -53,6 +53,7 @@ internal fun carCards(
     else listOf(
         { CarConnectionCard(settings, name, refresh, recheck) },
         { CarSoundCard(name, refresh) },
+        { CarNightCard(name, refresh) },
         { CarScreenRows(settings, name, refresh, open) },
         { CarFixesPart(name, refresh) },
         { ForgetCar(settings, name, onForgotten) },
@@ -128,6 +129,21 @@ private fun CarSoundCard(name: String, refresh: Int) {
         else ForThisCar(R.string.sound_output_title, SoundOutput.entries.map { it.id to stringResource(outputName(it)) }, output?.id) { id ->
             output = SoundOutput.byId(id)
             headUnits.forEach { known.setSoundOutput(it, output) }
+        }
+    }
+}
+
+/** Some cars always say it is day, or night. Only matters with colours that follow day and night, as by default. */
+@Composable
+private fun CarNightCard(name: String, refresh: Int) {
+    val headUnits = headUnitsOf(name, refresh)
+    val known = KnownHeadUnits(LocalContext.current)
+    if (headUnits.isEmpty()) return
+    var source by remember(headUnits) { mutableStateOf(headUnits.firstNotNullOfOrNull(known::nightSource)) }
+    Section(stringResource(R.string.setup_page_car_screen_title)) {
+        ForThisCar(R.string.setup_choice_night_source, nightSources(), source) { id ->
+            source = id
+            headUnits.forEach { known.setNightSource(it, id) }
         }
     }
 }

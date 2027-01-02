@@ -72,6 +72,20 @@ class KnownHeadUnitsCalibrationTest {
         assertEquals(QuirkChoice.ON, known.quirks(car).scaleTouches)
     }
 
+    @Test fun whereNightModeComesFromIsKeptForOneCar() {
+        val car = "00:14:09:A6:C1:A7"
+        known.name(car, "Mazda")
+        assertNull(known.nightSource(car))
+        known.setNightSource(car, "sunset")
+        assertEquals("sunset", known.nightSource(car))
+        assertNull(known.nightSource("AA:BB:CC:DD:EE:FF"))
+        known.setNightSource(car, null)
+        assertNull(known.nightSource(car))
+        known.setNightSource(car, "sunset")
+        known.forgetCar("Mazda")
+        assertNull(known.nightSource(car))
+    }
+
     @Test fun thatAKnobTiltsIsKeptPerHeadUnitAndForgottenWithTheCar() {
         val car = "00:14:09:A6:C1:A7"
         assertEquals(false, known.tilts(car))

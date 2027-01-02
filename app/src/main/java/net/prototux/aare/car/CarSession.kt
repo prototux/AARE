@@ -186,7 +186,9 @@ class CarSession(
         if (tilts) main.post { if (!shared.closed) { input.carTilts = true; net.prototux.aare.ui.car.CarFocusVisibility.tilt = true } }
         CarData.discovered(car.about, owner = this, forceElectric = shared.vehicleOverride?.forceElectric == true)
         val quirks = shared.vehicleOverride
+        val nightSource = runCatching { KnownHeadUnits(context).nightSource(shared.carKey) }.getOrNull() ?: quirks?.nightSource
         main.post {
+            runtime.carNightSource = nightSource
             runtime.ui.headUnitName = car.displayName.ifBlank { headUnitName }
             listener.onStatus(this, context.getString(R.string.notif_status_connected_to, headUnitName))
             settings.cars.rememberCar(runtime.ui.headUnitName)

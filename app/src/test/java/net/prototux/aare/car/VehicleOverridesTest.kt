@@ -398,6 +398,15 @@ class VehicleOverridesTest {
         assertEquals(false, VehicleOverrides.effective(null, QuirkSettings(reconnectAfterGoodbye = QuirkChoice.OFF))!!.reconnectAfterGoodbye)
     }
 
+    @Test fun nightModeCanComeFromElsewhereInOneCar() {
+        val rule = applied(""""nightSource":"sunset"""")
+        assertEquals("sunset", rule.nightSource)
+        assertEquals("sunset", VehicleOverride().over(rule).nightSource)
+        assertEquals("sunset", VehicleOverrides.effective(rule, QuirkSettings(wireless = QuirkChoice.OFF))!!.nightSource)
+        assertEquals("one AARE doesn't have: the rule is skipped", 0,
+            VehicleOverrides.parse("""{"rules":[{"match":{"make":"Zlink"},"apply":{"nightSource":"moon"}}]}""").size)
+    }
+
     @Test fun theOppositeOfScalingIsStillRead() {
         assertEquals(false, applied(""""touchOnVisibleArea":true""").scaleTouches)
         assertEquals(true, applied(""""touchOnVisibleArea":false""").scaleTouches)

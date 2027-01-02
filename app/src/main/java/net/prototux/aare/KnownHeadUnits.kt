@@ -10,13 +10,14 @@ import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.VehicleMatch
 import net.prototux.aare.car.calibration.TouchCalibration
+import net.prototux.aare.settings.LookPrefs
 import org.json.JSONObject
 
 /**
  * Who each head unit said it was in its last session, by Bluetooth address, on this phone only.
  * Some quirks are needed before a session tells us who the car is: projection doesn't start
  * wireless projection with head units known not to support it, looked up the same way (vehicles.json
- * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration, sound output, whether its knob tilts, and
+ * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration, sound output, night mode, whether its knob tilts, and
  * whether the phone's Bluetooth address was asked for because of it. Forgetting a car or its
  * certificate forgets it here too, and only the [MAX] most recently seen head units are kept.
  */
@@ -93,6 +94,14 @@ class KnownHeadUnits(context: Context) {
     fun setSoundOutput(address: String, output: SoundOutput?) {
         if (address.isBlank()) return
         prefs.edit { if (output == null) remove(key(address) + SOUND_OUTPUT) else putString(key(address) + SOUND_OUTPUT, output.id) }
+    }
+
+    /** Where the car screen's night mode comes from in [address] (LookPrefs.NIGHT_SOURCES), or null for the choice made for every car. */
+    fun nightSource(address: String): String? = prefs.getString(key(address) + NIGHT_SOURCE, null)?.takeIf { it in LookPrefs.NIGHT_SOURCES }
+
+    fun setNightSource(address: String, source: String?) {
+        if (address.isBlank()) return
+        prefs.edit { if (source == null) remove(key(address) + NIGHT_SOURCE) else putString(key(address) + NIGHT_SOURCE, source) }
     }
 
     /** Whether some car gets the sound through AARE by its own choice. */
@@ -186,6 +195,7 @@ class KnownHeadUnits(context: Context) {
         private const val TILTS = "#tilts"
         private const val ASKED_PHONE_ADDRESS = "#asked_phone_address"
         private const val SOUND_OUTPUT = "#sound_output"
+        private const val NIGHT_SOURCE = "#night_source"
         private const val PROTOCOL = "#protocol"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */
         const val MAX = 32

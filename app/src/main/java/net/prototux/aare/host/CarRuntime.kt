@@ -163,6 +163,8 @@ class CarRuntime(
     fun carMoving(moving: Boolean) = screen.carMoving(moving)
     /** Whether a speed would change anything: the limits aren't on already, nor lifted by passenger mode. */
     val speedDecidesLimits: Boolean get() = screen.speedDecidesLimits
+    /** Where night mode comes from in this car, null for what every car has. */
+    var carNightSource by screen::carNightSource
     /** The car's day/night signal changed. */
     fun carNightMode(night: Boolean) = screen.carNightMode(night)
     /** Pushes the car's GPS ([location]) and/or compass ([compass]) to subscribed apps. Any thread. */
