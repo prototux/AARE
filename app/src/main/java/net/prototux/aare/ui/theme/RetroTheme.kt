@@ -12,11 +12,10 @@ import androidx.compose.ui.unit.sp
 import net.prototux.aare.R
 
 /**
- * Retro sci-fi: a green phosphor screen or the first digital dashboards. One colour on black
- * (green by default; amber, or a vacuum fluorescent display's cyan, from the settings), a fixed-width
- * font, a soft glow around text, square corners, cards drawn as outlines, and app icons in the
- * phosphor colour. Text is in the phone's own monospace font; the clock is on a seven-segment
- * display ([SegmentFont]), which has no letters for the rest.
+ * A digital dashboard of the 80s: lit segments behind black glass at night, a grey-green liquid crystal display by day.
+ * Green for what there is, amber for what is on; frames instead of cards, square corners, capitals, a fixed-width font
+ * (the phone's own) with a soft glow at night. Numbers are on a seven-segment display ([SegmentFont]), which has no
+ * letters for the rest. In one colour alone it is the older look: see [tinted].
  */
 val RetroTheme: CarThemeSpec = run {
     fun TextStyle.terminal() = copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, letterSpacing = 0.5.sp)
@@ -34,25 +33,22 @@ val RetroTheme: CarThemeSpec = run {
         )
     }
     val square = RoundedCornerShape(2.dp)
+    val night = Painted(AareTheme.night, AareTheme.nightColors, emptyList()).with(Retro80Night)
+    val day = Painted(AareTheme.day, AareTheme.dayColors, emptyList()).with(Retro80Day)
     CarThemeSpec(
         id = "retro",
         name = "Back to the Retro",
         aboutRes = R.string.theme_about_retro,
-        // Stand-ins: tinted() below replaces them with the accent's.
-        day = lightColorScheme(),
-        night = darkColorScheme(),
-        dayColors = AareTheme.nightColors,
-        nightColors = AareTheme.nightColors,
-        typography = typography,
+        day = day.scheme,
+        night = night.scheme,
+        dayColors = day.colors,
+        nightColors = night.colors,
+        typography = typography.glowing(night.colors.digits),
         shapes = Shapes(extraSmall = RoundedCornerShape(0.dp), small = square, medium = square, large = square, extraLarge = square),
         appIcon = RoundedCornerShape(4.dp),
         dimens = CarDimens(cardRadius = 2.dp),
-        singleColor = CarAccents.GREEN.id,
         glow = true,
-        skin = CarSkin(
-            numbers = Numbers.SEGMENTS,
-            card = CardLook(line = 2.dp),
-            icons = IconLook(IconDrawing.TINTED),
-        ),
-    ).tinted(CarAccents.GREEN)
+        skin = Retro80Skin,
+        layouts = Retro80Layouts,
+    )
 }

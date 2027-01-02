@@ -66,7 +66,7 @@ val AutoDroidCurrentTheme: CarThemeSpec = look(
         turn = TurnLook(large = true),
         apps = AppsLook(AppsForm.DRAWER, columns = 4, arrows = true),
         messages = MessageLook.CARD,
-        motion = MotionLook(Motion.SLIDE, 220),
+        motion = MotionLook(Motion.SLIDE, 300),
     ),
 )
 
@@ -107,7 +107,7 @@ val AutoDroidRetroTheme: CarThemeSpec = look(
     day = ThemeColors(background = c(0xDCE7E6), card = c(0xFAFAFA), text = c(0x212121), accent = c(0xB24D00), line = c(0xBDBDBD), icon = c(0x455A64)),
     font = CarFont(FontFace.CONDENSED), corners = 4, icons = IconShape.ROUND,
     layouts = listOf(
-        ThemeLayout("cards", mapOf(DashCard.TRIP.id to at(0, 0, 100, 34), DashCard.MEDIA.id to at(0, 34, 100, 33), DashCard.NOTIFICATION.id to at(0, 67, 100, 33)), nameRes = R.string.theme_layout_cards),
+        ThemeLayout("cards", mapOf(DashCard.TRIP.id to at(0, 0, 100, 34), DashCard.MEDIA.id to at(0, 34, 100, 33), DashCard.NOTIFICATION.id to at(0, 67, 100, 33)), nameRes = R.string.dash_cards_title),
     ),
     skin = CarSkin(
         cover = CoverLook(CoverPlace.BESIDE, CoverWash.NONE),
@@ -132,7 +132,7 @@ internal val PlayfulSkin = CarSkin(
     turn = TurnLook(large = true, arrival = ArrivalLook.COLUMNS),
     apps = AppsLook(AppsForm.PAGES, columns = 4),
     messages = MessageLook.STRIP,
-    motion = MotionLook(Motion.SLIDE, 260),
+    motion = MotionLook(Motion.SLIDE, 300),
 )
 
 /** The 80s: a digital dashboard in green with amber for what is on. */
@@ -165,7 +165,7 @@ internal val Retro80Skin = CarSkin(
     gauge = GaugeLook.BLOCKS,
     apps = AppsLook(columns = 4, tiles = true, arrows = true),
     messages = MessageLook.STRIP,
-    motion = MotionLook(Motion.NONE, 0),
+    motion = MotionLook(Motion.NONE),
 )
 
 /** The dials of the 90s and the 2000s around a large one for the speed. */
@@ -201,7 +201,7 @@ val InitialRetroTheme: CarThemeSpec = look(
         turn = TurnLook(TurnColor.THEME, large = true),
         gauge = GaugeLook.NEEDLE,
         apps = AppsLook(columns = 4, tiles = true, arrows = true),
-        motion = MotionLook(Motion.SLIDE, 120),
+        motion = MotionLook(Motion.SLIDE, 90),
     ),
 )
 
@@ -232,7 +232,7 @@ val FastAndRetroTheme: CarThemeSpec = look(
         turn = TurnLook(TurnColor.THEME, large = true),
         gauge = GaugeLook.NEEDLE,
         apps = AppsLook(AppsForm.PAGES, columns = 4),
-        motion = MotionLook(Motion.SLIDE, 260),
+        motion = MotionLook(Motion.SLIDE, 300),
     ),
 )
 
@@ -270,6 +270,6 @@ val GlassTheme: CarThemeSpec = FrostedGlassTheme.copy(
         bar = BarLook(BarForm.PILL, voice = ButtonFill.NONE),
         map = MapLook.EDGES,
         apps = AppsLook(AppsForm.DRAWER, columns = 4),
-        motion = MotionLook(Motion.SLIDE, 220),
+        motion = MotionLook(Motion.SLIDE, 300),
     ),
 )

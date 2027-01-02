@@ -71,5 +71,7 @@ val AndroidAutoTheme: CarThemeSpec = run {
             extraLarge = RoundedCornerShape(28.dp),
         ),
         dimens = CarDimens(cardRadius = 24.dp),
+        skin = PreviousSkin,
+        layouts = PreviousLayouts,
     )
 }

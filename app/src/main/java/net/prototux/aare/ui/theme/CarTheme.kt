@@ -237,7 +237,8 @@ val LocalCarTheme = staticCompositionLocalOf { AareTheme }
 fun CarTheme(night: Boolean, theme: CarThemeSpec = LocalCarTheme.current, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (night) theme.night else theme.day,
-        typography = theme.typography,
+        // A glow is light: there is none around dark text.
+        typography = if (theme.glow && !night && !isLightText(theme.day.onSurface)) remember(theme.typography) { theme.typography.unlit() } else theme.typography,
         shapes = theme.shapes,
     ) {
         CompositionLocalProvider(

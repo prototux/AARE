@@ -68,6 +68,9 @@ internal fun Typography.inFont(font: CarFont): Typography {
 internal fun Typography.haloIn(color: Color): Typography =
     each { style -> style.shadow?.let { style.copy(shadow = it.copy(color = color.copy(alpha = it.color.alpha))) } ?: style }
 
+/** Without the halo. */
+internal fun Typography.unlit(): Typography = each { it.copy(shadow = null) }
+
 private fun Typography.each(change: (TextStyle) -> TextStyle) = copy(
     displayLarge = change(displayLarge), displayMedium = change(displayMedium), displaySmall = change(displaySmall),
     headlineLarge = change(headlineLarge), headlineMedium = change(headlineMedium), headlineSmall = change(headlineSmall),

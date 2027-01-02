@@ -10,7 +10,11 @@ import net.prototux.aare.settings.LookPrefs
 
 /** The built-in themes, and by their ids also people's own ([ThemeStore]). A new theme is a new entry here (and in the settings' choices). */
 object CarThemes {
-    val all: List<CarThemeSpec> get() = listOf(AareTheme, AndroidAutoTheme, AndroidAuto2019Theme, CarPlayTheme, MaterialYouTheme, HighContrastTheme, NightTheme, RetroTheme, FrostedGlassTheme, DarkGlassTheme)
+    val all: List<CarThemeSpec> get() = listOf(
+        AareTheme, AutoDroidCurrentTheme, AndroidAutoTheme, AndroidAuto2019Theme, AutoDroidRetroTheme, CarPlayTheme,
+        RetroTheme, InitialRetroTheme, FastAndRetroTheme, GlassTheme, HighContrastTheme,
+        MaterialYouTheme, NightTheme, FrostedGlassTheme, DarkGlassTheme,
+    )
 
     /** The themes this phone can show: Material You needs Android 12. */
     val available: List<CarThemeSpec>

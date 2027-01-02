@@ -13,6 +13,12 @@ internal const val TEXT_CONTRAST = 4.5
 /** For icons, large labels and the colours apps use for status. */
 internal const val ICON_CONTRAST = 3.0
 
+/**
+ * Whether [text] is a light one, for a dark ground, however dim it is: what reads on black is above this, what reads on
+ * white below it.
+ */
+internal fun isLightText(text: Color): Boolean = text.luminance() > 0.18f
+
 /** How much lighter the lighter of two solid colours is, 1 to 21 (WCAG). */
 internal fun contrast(a: Color, b: Color): Double {
     val (hi, lo) = listOf(a.luminance().toDouble(), b.luminance().toDouble()).sortedDescending()

@@ -1,7 +1,9 @@
 package net.prototux.aare.ui.theme
 
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.car.cutIntoCards
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,15 +23,25 @@ class CarSkinTest {
         }
     }
 
-    /** What had its own switch before the skins. */
+    /** What had its own switch before the skins, in the themes that stayed as they were. */
     @Test
     fun theOlderThemesLookAsBefore() {
         fun lines(t: CarThemeSpec) = t.skin.card.line
         assertEquals(CarSkin(), AareTheme.skin)
-        assertEquals(2.dp, lines(HighContrastTheme)); assertEquals(2.dp, lines(RetroTheme))
-        assertEquals(1.dp, lines(FrostedGlassTheme)); assertEquals(1.dp, lines(DarkGlassTheme))
-        assertEquals(listOf("night", "retro"), CarThemes.all.filter { it.skin.icons.drawing == IconDrawing.TINTED }.map { it.id })
-        assertEquals(listOf("retro"), CarThemes.all.filter { it.skin.numbers == Numbers.SEGMENTS }.map { it.id })
+        assertEquals(CarSkin(), MaterialYouTheme.skin)
+        assertEquals(CarSkin(card = CardLook(line = 2.dp)), HighContrastTheme.skin)
+        for (t in listOf(FrostedGlassTheme, DarkGlassTheme)) assertEquals(t.id, CarSkin(card = CardLook(line = 1.dp)), t.skin)
+        assertEquals(CarSkin(icons = IconLook(IconDrawing.TINTED)), NightTheme.skin)
         for (t in CarThemes.all) assertEquals(t.id, t.skin, t.daySkin)
+    }
+
+    /** Every layout can be cut into cards, and is there for a tall screen too. */
+    @Test
+    fun theirLayoutsCanBeDrawn() {
+        for (t in CarThemes.all) {
+            for (l in t.layouts) assertNotNull("${t.id} ${l.name} ${l.screen}", cutIntoCards(l.cards).root)
+            val tall = themeLayoutsFor(t.layouts, LayoutScreen.TALL)
+            assertEquals(t.id, themeLayoutsFor(t.layouts, LayoutScreen.ANY).map { it.name }, tall.map { it.name })
+        }
     }
 }

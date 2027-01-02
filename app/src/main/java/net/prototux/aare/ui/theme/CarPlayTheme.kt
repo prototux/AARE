@@ -33,6 +33,8 @@ val CarPlayTheme: CarThemeSpec = run {
         id = "carplay",
         name = "Playful",
         aboutRes = R.string.theme_about_playful,
+        nightBackdrop = listOf(Color(0xFF07142B), Color(0xFF0F3F5C), Color(0xFF2A2570), Color(0xFF0A1230)),
+        dayBackdrop = listOf(Color(0xFFDCEBF5), Color(0xFFBFE6E4), Color(0xFFC9CDF2), Color(0xFFE9E4F3)),
         night = darkColorScheme(
             primary = Color(0xFF0A84FF), // systemBlue
             onPrimary = Color.White,
@@ -58,6 +60,9 @@ val CarPlayTheme: CarThemeSpec = run {
             outline = Color(0xFF545458),
             outlineVariant = Color(0xFF38383A), // opaqueSeparator
             error = Color(0xFFFF453A), // systemRed
+        ).ofGlass(
+            card = Color(0x8C0A142E), solid = Color(0xFF16203A), text = Color.White, quiet = Color(0xFFC3CADA),
+            accent = Color(0xFF0A84FF), onAccent = Color.White, line = Color.White.copy(alpha = 0.16f),
         ),
         day = lightColorScheme(
             primary = Color(0xFF007AFF),
@@ -84,6 +89,9 @@ val CarPlayTheme: CarThemeSpec = run {
             outline = Color(0xFFC6C6C8), // opaqueSeparator
             outlineVariant = Color(0xFFE5E5EA),
             error = Color(0xFFD70015),
+        ).ofGlass(
+            card = Color.White.copy(alpha = 0.5f), solid = Color(0xFFF2F4FA), text = Color(0xFF0B0B0F), quiet = Color(0xFF41454F),
+            accent = Color(0xFF007AFF), onAccent = Color.White, line = Color.White.copy(alpha = 0.8f),
         ),
         nightColors = CarColors(
             accept = Color(0xFF1F7A35), // darker systemGreen, for white text
@@ -116,5 +124,7 @@ val CarPlayTheme: CarThemeSpec = run {
         ),
         appIcon = RoundedCornerShape(22), // the rounded square of iOS icons
         dimens = CarDimens(cardRadius = 22.dp),
+        font = CarFont(FontFace.NEUTRAL),
+        skin = PlayfulSkin,
     )
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import kotlin.math.abs
+import net.prototux.aare.ui.theme.isLightText
 
 /** One tone taken from a cover: its [hue] (0 until 360) and how colourful the cover is ([strength], 0: grey, 1: strongly). */
 @Immutable
@@ -134,12 +135,6 @@ internal fun coverContrast(a: Color, b: Color): Float {
     val y = b.luminance()
     return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
 }
-
-/**
- * Whether [text] is a light one, for a dark ground, however dim it is: what reads on black is above this, what reads on
- * white below it.
- */
-internal fun isLightText(text: Color): Boolean = text.luminance() > 0.18f
 
 /** [color], lightened or darkened (whichever way leads away from [on]) until it reads on it. */
 internal fun coverReadable(color: Color, on: Color, min: Float = READABLE): Color {

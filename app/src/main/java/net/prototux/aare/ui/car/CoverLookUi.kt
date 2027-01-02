@@ -44,6 +44,7 @@ import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.prototux.aare.ui.theme.LocalCarColors
+import net.prototux.aare.ui.theme.isLightText
 
 // How a cover is drawn and what it does to the colours around it (CoverLook). The rules are in CoverTone.kt.
 

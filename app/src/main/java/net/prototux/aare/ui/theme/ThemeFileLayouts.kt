@@ -7,7 +7,9 @@ import org.json.JSONObject
 
 /** A dashboard layout a theme brings, as its file has it: the cards by their ids, in percent of the dashboard. */
 @Immutable
-internal data class FileLayout(val name: String, val screen: FileScreen = FileScreen.ANY, val cards: List<FileCard>)
+internal data class FileLayout(val name: String, val screen: FileScreen = FileScreen.ANY, val cards: List<FileCard>) {
+    fun forCar() = ThemeLayout(name, cards.associate { it.id to CardPlace(it.left, it.top, it.width, it.height) }, LayoutScreen.entries.first { it.id == screen.id })
+}
 
 /** [left], [top], [width] and [height] in percent. */
 @Immutable

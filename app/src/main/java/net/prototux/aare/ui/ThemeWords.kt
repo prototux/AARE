@@ -49,7 +49,7 @@ internal object ThemeWords {
         Word(ButtonFill.NONE, R.string.theme_fill_none), Word(ButtonFill.FILLED, R.string.theme_fill_filled), Word(ButtonFill.OUTLINED, R.string.theme_fill_outlined),
         Word(ButtonFill.GLOSS, R.string.theme_glossy), Word(ButtonFill.LIGHT, R.string.theme_fill_light),
     )
-    private val lines = listOf(Word(0.dp, R.string.theme_none), Word(1.dp, R.string.theme_line_thin), Word(3.dp, R.string.theme_line_thick))
+    private val lines = listOf(Word(0.dp, R.string.theme_none), Word(1.dp, R.string.theme_line_thin), Word(2.dp, R.string.theme_line_medium), Word(3.dp, R.string.theme_line_thick))
     private val patterns = listOf(
         Word(Pattern.NONE, R.string.theme_none), Word(Pattern.CONTOURS, R.string.theme_pattern_contours), Word(Pattern.WEAVE, R.string.theme_pattern_weave),
         Word(Pattern.BRUSHED, R.string.theme_pattern_brushed), Word(Pattern.CURVES, R.string.theme_pattern_curves),

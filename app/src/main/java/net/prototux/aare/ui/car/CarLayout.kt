@@ -96,13 +96,18 @@ internal fun CarStyle.label(): String {
 object CarStyles {
     val all: List<CarStyle> = listOf(
         CarStyle("aare", CarLayout.TASKBAR),
+        CarStyle("autodroid_2026", CarLayout.TASKBAR),
         CarStyle("android_auto", CarLayout.TASKBAR),
         CarStyle("android_auto_2019", CarLayout.CLASSIC),
+        CarStyle("autodroid_2015", CarLayout.TASKBAR),
         CarStyle("carplay", CarLayout.DOCK),
-        CarStyle("material_you", CarLayout.TASKBAR),
-        CarStyle("high_contrast", CarLayout.TASKBAR),
-        CarStyle("night", CarLayout.TASKBAR),
         CarStyle("retro", CarLayout.TASKBAR),
+        CarStyle("retro_90s", CarLayout.TASKBAR),
+        CarStyle("retro_2000s", CarLayout.TASKBAR),
+        CarStyle("glass", CarLayout.TASKBAR),
+        CarStyle("high_contrast", CarLayout.TASKBAR),
+        CarStyle("material_you", CarLayout.TASKBAR),
+        CarStyle("night", CarLayout.TASKBAR),
         CarStyle("frosted_glass", CarLayout.TASKBAR),
         CarStyle("dark_glass", CarLayout.TASKBAR),
     )

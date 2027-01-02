@@ -102,6 +102,7 @@ internal data class ThemeFile(
                 appIcon = iconShape?.shape ?: appIcon,
                 skin = choices.on(skin),
                 daySkin = dayChoices.on(choices.on(daySkin)),
+                layouts = this@ThemeFile.layouts.map(FileLayout::forCar).ifEmpty { layouts },
             )
         }
     }
