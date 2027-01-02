@@ -110,7 +110,8 @@ class WirelessBootstrapException(
  * sent our own WifiStartRequest (see [Options.phoneStartDelayMs]).
  *
  * The same exchange runs over TCP (WPP over TCP, [Options.tcp]) once a head unit told us where:
- * see [Listener.onWppEndpoint], [Listener.onSetupInfo] and docs/decisions.md.
+ * see [Listener.onWppEndpoint] and [Listener.onSetupInfo]. A setting, off by default: it keeps the
+ * car's Wi-Fi password on the phone.
  *
  * Threads: a reader thread answers pings at once and queues everything else for [run]; while
  * the phone joins the network a keepalive thread pings the head unit, because some cars give up

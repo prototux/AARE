@@ -47,9 +47,9 @@ class CaptureStatusOwnerTest {
     }
 
     /**
-     * Known gap (docs/decisions.md): a replaced session that publishes again before its teardown
-     * takes the state back, and its end then clears what the new session had shown. Pinned here so
-     * the step that closes the gap shows as a test change.
+     * Known gap: a session only learns in its teardown that it was replaced. One that publishes
+     * again before takes the state back, and its end then clears what the new session had shown.
+     * Pinned here so the step that closes the gap shows as a test change.
      */
     @Test fun knownGapAnOldSessionThatPublishesAgainClearsTheNewSessionsState() {
         CaptureStatus.publish(a) { it.copy(active = ROOT_POLICY) }
