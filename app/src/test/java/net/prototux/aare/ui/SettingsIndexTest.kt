@@ -37,8 +37,11 @@ class SettingsIndexTest {
 
     @Test fun `every problem leads to a setting that is on that page`() {
         for (p in PROBLEMS) for (step in p.steps) {
-            val page = if (step is OnPage) step.page else Page.CAR
-            assertTrue("${names[p.title]}: ${names[step.title]} isn't on $page", step.title in SettingsIndex.titles.getValue(page))
+            val (page, setting) = when (step) {
+                is OnPage -> step.page to step.title
+                is CarFix -> Page.CAR to step.setting
+            }
+            assertTrue("${names[p.title]}: ${names[setting]} isn't on $page", setting in SettingsIndex.titles.getValue(page))
         }
     }
 

@@ -56,7 +56,7 @@ internal val PROBLEMS = listOf(
     Problem(R.string.fix_no_picture, R.string.fix_one_at_a_time,
         OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.VIDEO_HEADERS_ONCE, OnPage(Page.CARS, R.string.setup_toggle_force_h264_title)),
     Problem(R.string.fix_black_screen, R.string.fix_one_at_a_time,
-        OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.ASK_PROJECTION, CarFix.START_VIDEO_ON_FOCUS),
+        OnPage(Page.CARS, R.string.setup_bt_address_label), CarFix.ASK_PROJECTION, CarFix.VIDEO_AT_ONCE),
     Problem(R.string.fix_slideshow, R.string.fix_one_at_a_time,
         OnPage(Page.CARS, R.string.setup_toggle_force_h264_title), OnPage(Page.CARS, R.string.setup_toggle_software_h264_title)),
     Problem(R.string.fix_no_sound, R.string.fix_no_sound_text,
