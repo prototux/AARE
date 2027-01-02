@@ -104,7 +104,7 @@ class CarAppConnection(
     private val guidance = CarAppGuidance(shared, calls)
     private val microphone = CarAppMicrophone(shared)
     private val hardware = CarAppHardware(shared)
-    private val host = CarAppHostBinders(shared, templates, mapSurface, alerts, guidance, microphone, hardware)
+    private val host = CarAppHostBinders(shared, replies, templates, mapSurface, alerts, guidance, microphone, hardware)
 
     // ------------------------------------------------------------------ public API (main thread)
 
@@ -300,6 +300,8 @@ class CarAppConnection(
                 templates.sessionStarted(m)
                 if (info.isNavigation) {
                     calls.call("getManager(navigation)", onSuccess = { n -> guidance.managerAnswered(n) }) { app.getManager("navigation", it) }
+                    // It died right there: the call failed at once and ended the session ([callFailed]).
+                    if (status != Status.CONNECTING) return@call
                 }
                 status = Status.READY
                 readyAt = android.os.SystemClock.elapsedRealtime()
@@ -307,9 +309,9 @@ class CarAppConnection(
                 templates.fetch()
                 applyVisibility()
                 // An intent that came in after onAppCreate took the pending one (still CONNECTING then).
-                pendingIntent?.let { pendingIntent = null; newIntent(it) }
+                if (status == Status.READY) pendingIntent?.let { pendingIntent = null; newIntent(it) }
             }) { app.getManager("app", it) }
-        }) { app.onAppCreate(host.carHost, intent, config.forNewSession(), it) }
+        }) { app.onAppCreate(host.forSession(), intent, config.forNewSession(), it) }
     }
 
     private fun applyVisibility() {
