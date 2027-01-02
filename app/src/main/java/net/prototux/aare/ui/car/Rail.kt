@@ -54,12 +54,12 @@ internal fun Rail(state: CarUiState, actions: CarActions, horizontal: Boolean, a
     }
 }
 
-/** What a side rail has room for besides the clock, bell, menu and mic, from [sideRailFit]. */
+/** What a side rail has room for besides the status button, menu and mic, from [sideRailFit]. */
 internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val settings: Boolean, val phone: Boolean = true)
 
 /**
- * Fits the side rail to its [height] inside the padding. Everything takes about 614 dp (clock and
- * bell 72, phone status and weather 54, the four apps 328, menu and mic 160), so on shorter screens
+ * Fits the side rail to its [height] inside the padding. Everything takes about 594 dp (the clock,
+ * battery and bell 76, network and weather 30, the four apps 328, menu and mic 160), so on shorter screens
  * the phone status and weather go first, then Settings (the launcher has it), then Phone on 480 dp
  * screens (#269: it was cut off; calls still show their card, and the launcher and the steering
  * wheel's call button open it). Dropping items rather than shrinking them keeps every button a full
@@ -67,13 +67,17 @@ internal data class SideRailFit(val recentSlots: Int, val status: Boolean, val s
  * (`carTouchScale`), so the taller screen it gives doesn't hold more of them.
  */
 internal fun sideRailFit(height: Dp, touchScale: Float = 1f) = (height / touchScale).let { room -> SideRailFit(
-    // A recent app only on tall screens: what an 800 dp screen leaves inside the padding.
-    recentSlots = if (room >= 768.dp) 1 else 0,
-    status = room >= 614.dp,
-    settings = room >= 560.dp,
-    // Clock and bell 72, navigation, media and Phone 244, menu and mic 160.
-    phone = room >= 476.dp,
+    // A recent app only on tall screens: what an 800 dp screen leaves inside the padding, with Home a button of its own.
+    recentSlots = if (room >= 684.dp) 1 else 0,
+    status = room >= 594.dp,
+    settings = room >= 564.dp,
+    // The status button 76, navigation, media and Phone 244, menu and mic 160.
+    phone = room >= 480.dp,
 ) }
+
+/** Whether Home and Apps are two buttons on a side rail of this [height] with so many [apps]: only when nothing has to leave for it. */
+internal fun homeFitsSideRail(height: Dp, touchScale: Float = 1f, apps: Int = 4): Boolean =
+    sideRailFit(height - 84.dp * (1 + maxOf(0, apps - 4)) * touchScale, touchScale).status
 
 @Composable
 private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Boolean, area: DpSize) {
@@ -86,20 +90,24 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val tightBar = horizontal && area.height > area.width && area.width / touchScale < 800.dp
     val tighterBar = tightBar && area.width / touchScale < 640.dp
     val apps = railApps(state, actions, look)
+    // A long press: the layout switch (see DashLayoutSwitch), once there's a saved layout.
+    val pick = if (state.canPickDashLayout()) ({ state.layoutSwitchPressed(actions) }) else null
+    val home: @Composable () -> Unit = { RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), false, touch, iconSize, onLongClick = pick) { actions.goHome() } }
+    val appList: @Composable () -> Unit = { RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), false, touch, iconSize, onLongClick = pick) { actions.openLauncher() } }
+    // One button for both, where the bar is too short for two: Apps on the dashboard, Home elsewhere.
     val menu: @Composable () -> Unit = {
-        // A long press: the layout switch (see DashLayoutSwitch), once there's a saved layout.
-        val pick = if (state.canPickDashLayout()) ({ state.layoutSwitchPressed(actions) }) else null
-        if (state.screen == CarScreen.Dashboard) RailButton(Icons.Rounded.Apps, stringResource(R.string.dash_menu_apps), false, touch, iconSize, onLongClick = pick) { actions.openLauncher() }
-        else RailButton(Icons.Rounded.Home, stringResource(R.string.dash_menu_home), false, touch, iconSize, onLongClick = pick) { actions.goHome() }
+        if (state.screen == CarScreen.Dashboard) appList() else home()
     }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
     val layouts: @Composable () -> Unit = {
         RailButton(Icons.Rounded.Dashboard, stringResource(R.string.rail_button_layouts), false, touch, iconSize) { state.layoutSwitchPressed(actions) }
     }
-    // The driver's end, the corner first.
+    // The driver's end, the corner first. Each button past the two the bar is made for takes its room from the rest, one fewer leaves it.
     val ends = state.railButtons.forDisplay(canPickLayout = state.canPickDashLayout(), stopNeeded = state.voiceButtonIsStop)
+    val room = area.height - 32.dp - (touch + 8.dp) * (ends.size - 2)
+    val homeApart = if (horizontal) !tightBar && area.width / touchScale >= 1000.dp else homeFitsSideRail(room, touchScale, state.railApps.size)
     val endButton: @Composable (RailEndButton) -> Unit = {
-        when (it) { RailEndButton.MIC -> mic(); RailEndButton.APPS -> menu(); RailEndButton.LAYOUTS -> layouts() }
+        when (it) { RailEndButton.MIC -> mic(); RailEndButton.APPS -> if (homeApart) HomeAndApps(state, look, horizontal, home, appList) else menu(); RailEndButton.LAYOUTS -> layouts() }
     }
     val bell = { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
     // One poll of the phone's status for the whole rail: its battery widget and network icons share it.
@@ -115,12 +123,18 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
             apps(if (tightBar) 0 else 2, !tighterBar, true)
         }
     } else {
-        // Made for two buttons at the end: each one more takes its room from the rest, one fewer leaves it.
-        val fit = sideRailFit(area.height - 32.dp - (touch + 8.dp) * (ends.size - 2), touchScale)
+        val fit = sideRailFit(if (homeApart) room - touch - 8.dp else room, touchScale)
         SideRail(state, look, fit, railWidgets, phoneStatus, { bell() }, ends, endButton) {
             apps(fit.recentSlots, fit.settings, fit.phone)
         }
     }
+}
+
+/** Home next to Apps, Home nearer to the corner. */
+@Composable
+private fun HomeAndApps(state: CarUiState, look: RailLook, horizontal: Boolean, home: @Composable () -> Unit, apps: @Composable () -> Unit) {
+    if (!horizontal) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { apps(); home() }
+    else Row(horizontalArrangement = Arrangement.spacedBy(look.appSpacing)) { if (state.driverOnRight) { apps(); home() } else { home(); apps() } }
 }
 
 /** The side bar's sizes: the theme's, or tighter with the compact rail setting. */
@@ -214,9 +228,9 @@ private fun BottomRail(
             (if (state.driverOnRight) ends.asReversed() else ends).forEach { endButton(it) }
         } }
         val status: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = true, spacing = 10.dp)
+            RailWidgets(widgets - StatusButtonWidgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = true, spacing = 10.dp)
             if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus)
-            NotificationBell(state) { onBell() }
+            StatusButton(state, widgets, phoneStatus, horizontal = true, onBell)
         } }
         if (state.driverOnRight) status() else driverEnd()
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -246,14 +260,13 @@ private fun SideRail(
         Modifier.fillMaxHeight().width(look.railSize).background(container).padding(vertical = look.outerPadding).rotaryArea(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Short on room: only the clock stays, the rest (and the network icons) give up their place.
-        val widgets = if (fit.status) railWidgets else railWidgets.filter { it == RailWidget.CLOCK }
-        RailWidgets(widgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = false, spacing = 6.dp)
+        StatusButton(state, railWidgets, phoneStatus, horizontal = false, onBell)
+        // Short on room: the other widgets and the network icons give up their place.
         if (fit.status) {
+            RailWidgets(railWidgets - StatusButtonWidgets, state.weather.takeIf { state.weatherInBar }, phoneStatus, horizontal = false, spacing = 6.dp)
             Spacer(Modifier.height(4.dp))
             if (state.chrome.phoneSignal) NetworkStatusIcons(phoneStatus)
         }
-        NotificationBell(state) { onBell() }
         // The apps are the only weighted child, so they are measured last and are the part that
         // gives up space: the end's buttons (Apps, the only way home on touch-only units) keep their size.
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

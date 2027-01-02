@@ -89,11 +89,7 @@ private fun BottomBar(state: CarUiState, actions: CarActions) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Home: the app grid; on the app grid, back to the app used last.
-        val last = state.recentAppIds.firstNotNullOfOrNull(state::app)
-        RoundIcon(Icons.Rounded.RadioButtonChecked, stringResource(R.string.dash_menu_home), filled = false) {
-            if (state.screen is CarScreen.App || last == null) actions.goHome() else actions.openApp(last)
-        }
+        RoundIcon(Icons.Rounded.RadioButtonChecked, stringResource(R.string.dash_menu_home), filled = false) { actions.goHome() }
         Box(Modifier.weight(1f)) { ActivityPill(state, actions) }
         NotificationBell(state) { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
         MicButton(state.listening, stop = state.voiceButtonIsStop) { actions.assistant() }
