@@ -147,7 +147,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 WirelessAutoStarter.recordSdpQuery(context, device.address, pending = true)
                 device.fetchUuidsWithSdp()
             } else {
-                WirelessAutoStarter.querySdpIfNeeded(context, device, log, "scan")
+                WirelessAutoStarter.querySdpIfNeeded(context, device, log, "scan", connected = false)
             }
             CarProtocols(context).isCar(device)
         }
@@ -172,7 +172,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 log.i("wireless: probe found connected head unit ${WirelessAutoStarter.deviceLabel(device)} uuids=${WirelessAutoStarter.formatUuids(uuids)}")
                 true
             } else {
-                val sdp = WirelessAutoStarter.querySdpIfNeeded(context, device, log, "probe")
+                val sdp = WirelessAutoStarter.querySdpIfNeeded(context, device, log, "probe", connected = true)
                 if (!sdp) {
                     log.i("wireless: probe skipping ${WirelessAutoStarter.deviceLabel(device)} uuids=${WirelessAutoStarter.formatUuids(uuids)} sdp=skipped")
                 }
