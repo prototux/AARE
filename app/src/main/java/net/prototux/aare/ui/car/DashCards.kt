@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -516,9 +518,10 @@ internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier
     }
 }
 
+/** The car's values, as many as fit on the card. */
 @Composable
 private fun VehicleRows(rows: List<Pair<String, String>>, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+    Layout(modifier = modifier, content = {
         rows.forEach { (label, value) ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(skinCase(label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
@@ -526,7 +529,21 @@ private fun VehicleRows(rows: List<Pair<String, String>>, modifier: Modifier) {
                 else Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
         }
+    }) { measurables, constraints ->
+        val gap = 6.dp.roundToPx()
+        val lines = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+        val shown = lines.take(linesThatFit(lines.map { it.height }, gap, constraints.maxHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            var y = (constraints.maxHeight - shown.sumOf { it.height } - gap * (shown.size - 1).coerceAtLeast(0)) / 2
+            for (line in shown) { line.place(0, y); y += line.height + gap }
+        }
     }
+}
+
+/** How many lines of [heights], [gap] apart, fit in [room] from the first on: half a line says nothing. */
+internal fun linesThatFit(heights: List<Int>, gap: Int, room: Int): Int {
+    var used = -gap
+    return heights.takeWhile { used += it + gap; used <= room }.size
 }
 
 /** Gauges for the tank (or battery) and the range above the other rows, where the card is high enough for both. */
