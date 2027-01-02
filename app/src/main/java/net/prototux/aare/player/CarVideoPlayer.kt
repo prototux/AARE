@@ -18,8 +18,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.pcm.PcmFormat
 import java.nio.ByteBuffer
+import net.prototux.aare.link.pcm.PcmFormat
 
 /**
  * AARE's video player for the car screen (media3 ExoPlayer).

@@ -19,7 +19,7 @@ import net.prototux.aare.DiagLog
 
 /**
  * Puts a phone call on the car's Bluetooth hands-free link as soon as Android lists it
- * (Settings.callsToCar), and logs how long that takes (always, while connected).
+ * (Settings.calls.callsToCar), and logs how long that takes (always, while connected).
  *
  * Call audio doesn't go through the projection link but over the car's own hands-free link (HFP/SCO).
  * Getting in the car on a call, the call can stay on the phone for a long time after the car's

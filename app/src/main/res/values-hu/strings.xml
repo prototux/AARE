@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">A telefon képernyője szünetel, amíg a telefon zárolva van. Oldd fel a telefont a megjelenítéséhez.</string>
     <string name="mirror_driving_no_accessibility">A telefon képernyője szünetel vezetés közben. Ahhoz, hogy navigációs alkalmazásokat vezetés közben is megjeleníthess, kapcsold be az AARE-t a telefon kezelési segítség beállításaiban: ez jelzi az AARE-nak, melyik alkalmazás van megnyitva.</string>
     <string name="mirror_driving_nav_only">A telefon képernyője szünetel vezetés közben. Csak navigációs alkalmazásokat jelenít meg.</string>
-    <string name="mirror_need_screen_capture">A telefon képernyőjéhez szükség van az Android képernyőrögzítési jogosultságára. A telefonon nyisd meg az AARE Autó hangja beállításait, koppints a Képernyőrögzítési jogosultság elemre, és válaszd a Teljes képernyőt.</string>
-    <string name="mirror_capture_failed">Az Android megtagadta a telefon képernyőjének megosztását. A telefonon koppints újra a Képernyőrögzítési jogosultság elemre az AARE Autó hangja beállításaiban, és válaszd a Teljes képernyőt.</string>
     <string name="mirror_need_accessibility">A telefon autóból történő használatához kapcsold be az AARE-t a telefon kezelési segítség beállításaiban.</string>
 
     <!-- common: shared across screens -->
@@ -24,32 +22,19 @@
     <string name="common_loading">Betöltés</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Autó képernyő</string>
-    <string name="setup_page_car_screen_subtitle">Színek, sáv elhelyezése, telefon képernyője</string>
+    <string name="setup_page_car_screen_title">Kijelző</string>
     <string name="setup_page_apps_title">Alkalmazások</string>
-    <string name="setup_page_apps_subtitle">Mely alkalmazások jelenjenek meg az autóban</string>
-    <string name="setup_page_connection_title">Kapcsolat</string>
-    <string name="setup_page_connection_subtitle">Vezeték nélküli kapcsolat, videóminőség, autóid</string>
     <string name="setup_page_advanced_title">Speciális</string>
-    <string name="setup_page_advanced_subtitle">Fejegység-szerver, tanúsítványok, napló</string>
-    <string name="setup_tagline">Nyílt forráskódú autós kijelzés</string>
     <string name="setup_status_certificate">tanúsítvány: %1$s</string>
-    <string name="setup_status_disconnected_hint">Csatlakoztasd a telefont az autó Android Auto USB-portjára, vagy kapcsolódj vezeték nélkül egy párosított autóhoz.</string>
     <string name="setup_status_last_error">Legutóbbi hiba: %1$s</string>
     <string name="setup_trust_new_cert">Megbízom e fejegység új tanúsítványában</string>
     <string name="setup_trust_head_unit">Megbízom ebben a fejegységben</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Autó képernyőjének előnézete</string>
     <string name="setup_disconnect">Kapcsolat bontása</string>
-    <string name="setup_finish_title">Beállítás befejezése</string>
-    <string name="setup_check_permissions_title">Engedélyek</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, helyadatok, Bluetooth, közeli Wi-Fi, értesítések, hívások, névjegyek és naptár</string>
     <string name="setup_check_notification_access_title">Értesítés-hozzáférés</string>
-    <string name="setup_check_notification_access_subtitle">Üzenetek, útirányok a Google Maps és a Waze alkalmazásból, épp lejátszott szám</string>
-    <string name="setup_check_audio_subtitle">Engedd, hogy a telefon hangja elérje az autót</string>
     <string name="setup_action_set_up">Beállítás</string>
     <string name="setup_old_android_title">Régebbi Androidon fut</string>
-    <string name="setup_old_android_message">Az AARE az Android 7-en is fut, de az Android 8 a jobban támogatott alap. Android 7-en a kapcsolódási értesítések nem helyezhetők el saját csatornájukban, így nem némíthatók el külön az AARE többi értesítésétől a rendszerbeállításokban. Minden más ugyanúgy működik, vagy automatikusan egy régebbi módszerre esik vissza.</string>
+    <string name="setup_old_android_message">Az AARE az Android 6-on és 7-en is fut, de az Android 8 a jobban támogatott alap. Android 6-on és 7-en a kapcsolódási értesítések nem helyezhetők el saját csatornájukban, így nem némíthatók el külön az AARE többi értesítésétől a rendszerbeállításokban. Minden más ugyanúgy működik, vagy automatikusan egy régebbi módszerre esik vissza.</string>
     <string name="setup_old_android_dont_show_again">Ne jelenjen meg újra</string>
     <string name="setup_section_connecting">Kapcsolódás</string>
     <string name="setup_toggle_wireless_title">Vezeték nélküli</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Beépített</string>
     <string name="setup_choice_wireless_compat_adapter">Adapter</string>
     <string name="setup_hint_wireless_compat">A beépített fejegységek és az utólagos vezeték nélküli adapterek (az autó USB-csatlakozójába dugva) eltérő sorrendben várják a telefon válaszait. Az Automatikus a szabványos sorrendet használja, vagy az adapteres sorrendet annál az autónál, amely legutóbb azzal csatlakozott. Válaszd az Adapter lehetőséget, ha a vezeték nélküli adaptered nem csatlakozik; a Beépített minden autónál visszaáll a szabványos sorrendre.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Gyorsabb vezeték nélküli újracsatlakozás</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Az ezt kínáló autókhoz: az első vezeték nélküli kapcsolat után az autó Wi-Fi-jén csatlakozik újra, a Bluetooth-os beállítási lépés nélkül. Az autó Wi-Fi-jelszavát ezen a telefonon tárolja. Egyszer bízzon meg az autóban az értesítésből. Az az autó, amelynél ismételten sikertelen, visszatér a Bluetoothhoz. Android 11 vagy újabb.</string>
     <string name="setup_toggle_resume_music_title">Zene folytatása</string>
     <string name="setup_toggle_resume_music_subtitle">Az utoljára játszott zenealkalmazás elindítása, amikor az autó csatlakozik</string>
     <string name="setup_toggle_calls_speaker_title">Hívások a telefon hangszóróján</string>
@@ -122,6 +109,7 @@
     <string name="dash_card_map">Térkép</string>
     <string name="dash_card_media">Zene</string>
     <string name="dash_card_calendar">Következő naptáresemény</string>
+    <string name="dash_card_month">Ez a hónap</string>
     <string name="dash_cards_hint_turns">Az első kártya kapja a legtöbb helyet, a második mindig látszik, a többi váltakozik: húzással láthatók.</string>
     <string name="dash_stack_previous">Előző kártya</string>
     <string name="dash_stack_next">Következő kártya</string>
@@ -131,6 +119,10 @@
     <string name="dash_rotate_seconds">%1$d mp</string>
     <string name="dash_take_turns_title">A hely nélküli kártyák váltakoznak</string>
     <string name="dash_take_turns_subtitle">Az utolsó helyen, egyenként: húzd el a megtekintésükhöz</string>
+    <string name="dash_layout_shared_title">Több kártya ezen a helyen</string>
+    <string name="dash_layout_shared_hint">Egyenként: húzd el a többi megtekintéséhez</string>
+    <string name="dash_layout_shared_empty">Az a kártya, amelynek nincs mit mutatnia, átadja a helyét a következőnek.</string>
+    <string name="dash_layout_shared_choose">Kártyák kiválasztása</string>
     <string name="dash_no_events">Nincs esemény</string>
     <string name="faces_page_title">Óra és egyéni kártyák</string>
     <string name="faces_section_own">Egyéni kártyák</string>
@@ -161,6 +153,9 @@
     <string name="rail_widget_temperature">Külső hőmérséklet</string>
     <string name="rail_widget_battery">Telefon akkumulátora</string>
     <string name="rail_widget_weather">Időjárás</string>
+    <string name="rail_buttons_title">Sarokgombok</string>
+    <string name="rail_buttons_hint">A sáv (vagy a tálca) vezető felőli végén, az első a sarokban. Az Alkalmazások/Kezdőlap mindig megmarad. Az elrendezés gombja akkor jelenik meg, ha már mentettél műszerfal-elrendezést.</string>
+    <string name="rail_button_layouts">Műszerfal-elrendezés</string>
     <string name="setup_choice_wallpaper">Háttérkép</string>
     <string name="setup_wallpaper_none">Nincs</string>
     <string name="setup_wallpaper_photo">Fénykép</string>
@@ -177,6 +172,42 @@
     <string name="setup_section_driving">Vezetés</string>
     <string name="setup_toggle_passenger_title">Utas mód</string>
     <string name="setup_toggle_passenger_subtitle">Az autó vezetési állapotának figyelmen kívül hagyása: a gépelés, a hosszú listák és a telefon képernyője mozgás közben is elérhető marad, az utas számára. A vezető vezetés közben nem használhatja a képernyőt.</string>
+    <string name="app_list_style_title">Alkalmazáslista</string>
+    <string name="app_list_style_grid">Rács</string>
+    <string name="app_list_style_list">Lista</string>
+    <string name="app_list_style_hint">Lista: egy oszlop, középen nagyobban a kiválasztott alkalmazás. Forgatógombos autókhoz.</string>
+    <string name="app_list_look_title">A lista megjelenése</string>
+    <string name="app_list_look_plain">Egyszerű</string>
+    <string name="app_list_look_dial">Számlap</string>
+    <string name="app_list_look_big_icon">Nagy ikon</string>
+    <string name="app_list_look_carousel">Körhinta</string>
+    <string name="app_list_look_knob">Forgatógomb és lista</string>
+    <string name="app_list_look_cards">Kártyák</string>
+    <string name="app_list_look_tray">Tálca</string>
+    <string name="app_list_look_floor_dial">Számlap a padlón</string>
+    <string name="app_list_look_ring">Forgó gyűrű</string>
+    <string name="app_list_accent_background">Háttérszín</string>
+    <string name="app_list_accent_selected">A kiválasztott alkalmazás színe</string>
+    <string name="app_list_accent_same">Megegyezik a kiemelőszínnel</string>
+    <string name="app_list_look_hint">A háttérkép a műszerfalé.</string>
+    <string name="app_list_shape_title">Elhelyezés</string>
+    <string name="app_list_shape_centre">Középen</string>
+    <string name="app_list_shape_left">Balra</string>
+    <string name="app_list_shape_arc">Számlap körül</string>
+    <string name="app_list_shape_split">Balra, nagy ikonnal</string>
+    <string name="app_list_shape_carousel">Egymás mellett</string>
+    <string name="app_list_shape_knob">Nevek egy forgatógomb mellett</string>
+    <string name="app_list_shape_cards">Kártyák</string>
+    <string name="app_list_shape_lens">Üvegkörben</string>
+    <string name="app_list_background_title">Háttér</string>
+    <string name="app_list_background_theme">A témáé</string>
+    <string name="app_list_background_glow">Ragyogás</string>
+    <string name="app_list_background_wallpaper">Háttérkép</string>
+    <string name="app_list_highlight_title">Kiválasztott alkalmazás</string>
+    <string name="app_list_highlight_box">Keret</string>
+    <string name="app_list_highlight_bar">Színes sáv</string>
+    <string name="app_list_highlight_tray">Megvilágított tálca</string>
+    <string name="app_list_highlight_none">Csak nagyobb</string>
     <string name="setup_section_app_list">Az autó alkalmazáslistájában</string>
     <string name="setup_app_list_hint">Kapcsold ki azokat az alkalmazásokat, amelyeket nem akarsz az autóban.</string>
     <string name="setup_app_list_loading">Alkalmazások keresése…</string>
@@ -204,9 +235,13 @@
     <string name="setup_section_connection_log">Kapcsolati napló</string>
     <string name="setup_section_car_buttons">Autó gombjai</string>
     <string name="setup_car_buttons_hint">Az AARE által ebből az autóból észlelt gombok. Válassza ki, mit csináljon mindegyik; az „Alapértelmezett” beállításon hagyott gomb a szokásos módon működik.</string>
+    <string name="setup_car_buttons_hold_hint">Nyomva tartva egy gomb mást is csinálhat. Ekkor a rövid megnyomás az elengedéskor lép életbe.</string>
     <string name="setup_car_buttons_empty">Még nincs észlelt gomb. Csatlakozzon egy autóhoz, és nyomjon meg egyet.</string>
     <string name="setup_car_button_default">Alapértelmezett</string>
+    <string name="setup_car_button_press">Megnyomás</string>
+    <string name="setup_car_button_hold">Nyomva tartás</string>
     <string name="setup_car_action_home">Kezdőlap</string>
+    <string name="setup_car_action_home_apps">Kezdőlap / Alkalmazások</string>
     <string name="setup_car_action_back">Vissza</string>
     <string name="setup_car_action_assistant">Hangalapú asszisztens</string>
     <string name="setup_car_action_play_pause">Lejátszás/szünet</string>
@@ -215,6 +250,8 @@
     <string name="setup_car_action_open_navigation">Navigációs alkalmazás megnyitása</string>
     <string name="setup_car_action_open_media">Médiaalkalmazás megnyitása</string>
     <string name="setup_car_action_open_phone">Telefonalkalmazás megnyitása</string>
+    <string name="setup_car_action_next_layout">Következő műszerfal-elrendezés</string>
+    <string name="setup_car_action_layout_picker">Műszerfal-elrendezés kiválasztása</string>
     <string name="setup_car_action_nothing">Semmi</string>
     <string name="setup_car_key_up">Fel</string>
     <string name="setup_car_key_down">Le</string>
@@ -259,7 +296,6 @@
     <string name="accent_blue">Kék</string>
     <string name="accent_white">Fehér</string>
     <string name="setup_switch_dark_bar">Sötét sáv, nappali színeknél is</string>
-    <string name="setup_switch_passenger">Utas mód: nincs vezetési korlátozás (a vezető nem használhatja a képernyőt)</string>
     <string name="setup_switch_message_notifications">Üzenetértesítések</string>
     <string name="setup_switch_audio_next_connection">Telefon hangja az autóban (következő csatlakozásnál)</string>
 
@@ -297,7 +333,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Üzenetek</string>
-    <string name="msg_page_subtitle">Felugró értesítések és felolvasás</string>
     <string name="msg_check_notification_access_subtitle">Szükséges az üzenetek megjelenítéséhez az autóban</string>
     <string name="msg_toggle_banners_title">Üzenetértesítések megjelenítése</string>
     <string name="msg_toggle_banners_subtitle">Felugró értesítés az autó képernyőjén minden új üzenetnél</string>
@@ -317,25 +352,13 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Autó hangja</string>
-    <string name="audio_page_subtitle">Hogyan jut el a telefon hangja az autóba</string>
     <string name="audio_toggle_enable_title">Telefon hangja az autóban</string>
     <string name="audio_toggle_enable_subtitle">Zene, podcastok, az asszisztens, és a módtól függően a navigációs hang</string>
-    <string name="audio_using_method">Használatban: %1$s</string>
-    <string name="audio_no_method">Még nincs beállított mód: válassz egyet alább.</string>
-    <string name="audio_section_methods">Módok, a legjobbal kezdve</string>
-    <string name="audio_policy_ready">Kész. A zene és a navigációs hang külön jut el az autóba, a telefon néma marad.</string>
     <string name="audio_method_policy">Rendszerszintű hang-útválasztás (mint az Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, a zene és a navigáció különválasztva (mint az Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku vagy root</string>
     <string name="audio_method_root_policy">Root, a zene és a navigáció különválasztva</string>
     <string name="audio_method_playback_capture">Képernyőrögzítési jogosultság</string>
-    <string name="audio_policy_not_ready">Mint az Android Auto: a zene és a navigációs hang külön, a telefon hangszórója kikapcsolva. Rootolt telefon szükséges: telepítsd az AARE-t rendszeralkalmazásként a Magisk modullal (lásd a README-t).</string>
-    <string name="audio_shizuku_ready">Kész. Minden, amit a telefon lejátszik, eljut az autóba, a navigációs hangot is beleértve; a telefon néma marad.</string>
-    <string name="audio_shizuku_needs_android12">Android 12 vagy újabb szükséges.</string>
-    <string name="audio_shizuku_tap_allow">A Shizuku fut: koppints az AARE engedélyezéséhez.</string>
-    <string name="audio_shizuku_install_hint">Root nem szükséges. Telepítsd a Shizukut, indítsd el (vezeték nélküli hibakeresés, újraindításonként egyszer), majd gyere vissza ide.</string>
-    <string name="audio_playback_ready">Kész. Csak média: navigációs hang nélkül, néhány alkalmazás kimaradhat, és a telefon is tovább játssza a hangot.</string>
-    <string name="audio_playback_not_ready">Mindenhol működik, korlátokkal: csak média, navigációs hang nélkül. Az Android a képernyő rögzítését kéri: válaszd a Teljes képernyőt (ezt használja a telefon képernyője is).</string>
     <string name="audio_notice_setup_hint">Nyisd meg az AARE-t a telefonon, és állítsd be az autó hangját, hogy halld a telefont az autóban</string>
     <string name="audio_section_car_mic">Az autó mikrofonja</string>
     <string name="audio_toggle_car_mic_title">Az autó mikrofonja a telefon alkalmazásaihoz</string>
@@ -350,12 +373,10 @@
     <string name="phone_toggle_enable_subtitle">A telefon saját képernyője, azoknak az alkalmazásoknak, amelyeket az AARE nem tud megjeleníteni (Google Maps, Waze). Szünetel, amíg a telefon zárolva van, és vezetés közben, kivéve ha egy navigációs alkalmazás útvonalat ad. A fejegység-szerveren nem elérhető, kivéve ha ott engedélyezve van</string>
     <string name="phone_check_touch_title">Érintés a telefon képernyőjén</string>
     <string name="phone_check_touch_subtitle">Kapcsold be az AARE-t a Kezelési segítségben. A nem a Play Store-ból telepített alkalmazásoknak előbb szükségük lehet a „Korlátozott beállítások engedélyezése” opcióra az AARE alkalmazásinfójában</string>
-    <string name="phone_hint_touch_capture">A kép a képernyőrögzítési jogosultságot használja (Autó hangja lap, válaszd a Teljes képernyőt).</string>
     <string name="phone_app_row_subtitle">A telefon saját képernyője, azoknak az alkalmazásoknak, amelyeket az AARE nem tud megjeleníteni</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Hangalapú asszisztens</string>
-    <string name="assistant_page_subtitle">Mit nyit meg a hanggomb</string>
     <string name="assistant_same_as_phone">Ugyanaz, mint a telefonon</string>
     <string name="assistant_no_default">Nincs alapértelmezett asszisztens beállítva a telefonon</string>
     <string name="assistant_has_car_app_subtitle">Az autó képernyőjén, az autó mikrofonjával</string>
@@ -557,8 +578,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Autó adatai</string>
     <string name="setup_page_car_data_subtitle">Élő sebesség, sebességfokozat és érzékelők az autóból</string>
-    <string name="setup_page_about_title">Névjegy</string>
-    <string name="setup_page_about_subtitle">Mi az AARE, a projekt linkjei, és kik segítettek megépíteni</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Csatlakozzon egy autóhoz az adatainak megtekintéséhez.</string>
@@ -623,7 +642,6 @@
     <string name="about_link_issues">Problémák</string>
     <string name="about_link_discussions">Megbeszélések</string>
     <string name="about_section_thanks_title">Köszönet</string>
-    <string name="about_thanks_security_review">Biztonsági felülvizsgálat</string>
     <string name="about_thanks_code_and_docs">Kód és dokumentáció</string>
     <string name="about_thanks_head_unit_reports">Fejegység-jelentések</string>
     <string name="about_thanks_reports">Jelentések és ötletek</string>
@@ -660,9 +678,7 @@
     <string name="vehicles_builtin_fixes_title">Beépített autójavítások</string>
     <string name="vehicles_builtin_fixes_subtitle">Az AARE által adott javítások bizonyos fejegységekhez: nincs vezeték nélküli kapcsolat, ahol nem működik, videóméret, navigációs hang, elektromos autók, a képernyő pixeleinek alakja, a Kilépés elem neve, minden alkalommal más nevű Wi-Fi. Ki: minden autó úgy működik, mint eddig. Egy vehicles.json-szabály egy autóhoz bekapcsolhatja őket (builtInFixes).</string>
     <string name="quirks_section_title">Autós furcsaságok</string>
-    <string name="quirks_subtitle">Ez, a furcsaságok listája.</string>
     <string name="quirks_hint">A vehicles.json furcsaságait felülírja egy autóra: a legutóbb csatlakoztatott fejegységre. Az Automatikus megtartja, amit róla a beépített autójavítások és a vehicles.json mond. Más autókra nincs hatással.</string>
-    <string name="quirks_for_car">Ehhez: %1$s</string>
     <string name="quirks_no_car">Csatlakozz egyszer egy autóhoz: ekkor itt módosíthatók a furcsaságai.</string>
     <string name="quirks_automatic">Automatikus</string>
     <string name="quirks_on">Be</string>
@@ -695,7 +711,6 @@
     <string name="ble_knob_connected">Csatlakoztatva</string>
     <string name="ble_knob_not_connected">Nincs csatlakoztatva: az AARE kivetítés közben csatlakozik</string>
     <string name="ble_knob_forget">Forgatógomb elfelejtése</string>
-    <string name="ble_knob_buttons_hint">Miután egyszer megnyomtad őket, a gombjai megjelennek itt: Speciális → Autó gombjai, ahol mindegyikhez művelet választható.</string>
     <string name="ble_knob_none_found">Nem található forgatógomb. Be van kapcsolva és a közelben van?</string>
     <string name="ble_knob_scan_failed">Nem sikerült forgatógombokat keresni: ellenőrizd a Bluetooth-engedélyt, és hogy a Bluetooth (Android 11-en és korábbin a helymeghatározás is) be van-e kapcsolva.</string>
     <string name="ble_knob_pairing">Párosítás…</string>
@@ -753,8 +768,6 @@
     <string name="setup_nothing_to_open">Ezen a telefonon nincs olyan alkalmazás, amely meg tudná nyitni ezt</string>
     <string name="setup_wallpaper_failed">Nem sikerült ezt a fényképet háttérképként beállítani</string>
     <string name="msg_autoreply_default">Most vezetek, majd később válaszolok.</string>
-    <string name="audio_root_ready">Kész, root jogosultsággal. Minden, amit a telefon lejátszik, az autóba megy, a navigációs hangot is beleértve; a telefon néma marad.</string>
-    <string name="audio_shizuku_or_root_hint">Root jogosultságú telefonon (KernelSU, Magisk, APatch…) koppints a root engedélyezéséhez. Egyébként telepítsd a Shizukut, és indítsd el (vezeték nélküli hibakeresés, újraindításonként egyszer).</string>
     <string name="dash_menu_exit_to_car">Kilépés az autóhoz</string>
     <string name="media_action_retry">Újrapróbálás</string>
     <string name="media_error_fix">Javítás</string>
@@ -799,7 +812,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Otthon</string>
     <string name="home_page_title">Otthoni műveletek</string>
-    <string name="home_page_subtitle">Okosotthon-gombok és értékek az autóban, MQTT-n vagy HTTP-n keresztül</string>
     <string name="home_toggle_title">Otthoni műveletek megjelenítése az autóban</string>
     <string name="home_toggle_subtitle">Egy Otthon alkalmazás és műszerfal-kártya. Az AARE csak akkor csatlakozik a szervereidhez, amíg az autó képernyője be van kapcsolva.</string>
     <string name="home_intro">A műveletek gombok, amelyek egy MQTT-üzenetet küldenek ki, vagy egy HTTP-kérést indítanak (garázs nyitása, lámpa felkapcsolása). A csempék egy MQTT-topic vagy egy HTTP-válasz értékét mutatják. A Home Assistant a REST API-ján, egy webhookon vagy MQTT-n keresztül működik.</string>
@@ -902,7 +914,6 @@
     <string name="home_preset_http_webhook_subtitle">POST-ot küld egy címre</string>
     <string name="home_preset_http_json">HTTP JSON érték</string>
     <string name="home_preset_http_json_subtitle">Egy csempe egy értékkel egy JSON-válaszból, időzítve lekérdezve</string>
-    <string name="home_car_empty">Állítsd be az otthoni műveleteket a telefonon: AARE > Otthoni műveletek.</string>
     <string name="home_confirm_question">%1$s most?</string>
     <string name="home_confirm_run">Futtatás</string>
     <string name="home_action_done">Kész</string>
@@ -917,8 +928,6 @@
     <string name="home_error_http_lan_off">a sima http:// ki van kapcsolva: kapcsold be a HTTP-szerver \"Sima http engedélyezése az otthoni hálózaton\" beállítását</string>
     <string name="home_error_tls">a szerver tanúsítványa nem megbízható</string>
     <string name="home_error_generic">valami hiba történt</string>
-    <string name="shizuku_setup_title">Az AARE engedélyeinek megadása Shizukuval</string>
-    <string name="shizuku_setup_subtitle">Egy koppintás megadja, amit még nem adtál meg, az egyes engedélyek saját párbeszédpanelje nélkül: mikrofon, helyadatok, névjegyek, híváselőzmények, naptár, telefonhívások, közeli eszközök (Bluetooth, Wi-Fi), helyi hálózat, értesítések és értesítés-hozzáférés</string>
     <string name="shizuku_setup_working">Megadás…</string>
     <string name="shizuku_setup_result_title">Megadva Shizukuval</string>
     <string name="shizuku_setup_nothing_to_grant">Minden már megadva volt.</string>

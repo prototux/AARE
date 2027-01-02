@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
  *
  * It shows [ProjectionService]'s own notification, same id and channel: Android keeps a notification
  * that another foreground service of the app still uses, so there is one AARE notification
- * whichever of the two stops first (see docs/decisions.md).
+ * whichever of the two stops first. A silent channel of its own would make it two: Android always
+ * lists a foreground service's notification.
  */
 class LocationBridgeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -63,15 +64,15 @@ class LocationBridgeService : Service() {
      * promise. Whether it runs with the location type.
      */
     private fun foreground(location: Boolean): Boolean {
-        val notification = ProjectionService.currentNotification(this)
+        val notification = ServiceNotifications.current(this)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             // No types before Android 10, nor this rule before 11: just keep the start's promise.
-            runCatching { startForeground(ProjectionService.NOTIFICATION_ID, notification) }.onFailure { Log.w(TAG, "startForeground", it) }
+            runCatching { startForeground(ServiceNotifications.ONGOING_ID, notification) }.onFailure { Log.w(TAG, "startForeground", it) }
             return false
         }
         val types = listOfNotNull(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION.takeIf { location }, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         for (type in types) {
-            val ok = runCatching { startForeground(ProjectionService.NOTIFICATION_ID, notification, type) }
+            val ok = runCatching { startForeground(ServiceNotifications.ONGOING_ID, notification, type) }
                 .onFailure { Log.w(TAG, "startForeground($type)", it) }.isSuccess
             if (ok) return type == ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         }

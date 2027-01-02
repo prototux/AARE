@@ -42,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -53,8 +54,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
@@ -80,12 +83,24 @@ import net.prototux.aare.ui.car.carClickable
  */
 @Composable
 fun CarAppScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier = Modifier, compact: Boolean = false, onOpen: (() -> Unit)? = null) {
+    // Another app in the same place (picked in the dock, put in the second pane, a new navigation app
+    // on the dashboard's map card) is a new screen. The map surface reports to the app it was made
+    // for: kept for the next one, that app never got a surface and its cards sat on the old map.
+    key(conn) { CarAppContent(conn, runtime, modifier, compact, onOpen) }
+}
+
+/** [CarAppScreen] for one app: everything in it belongs to [conn]. */
+@Composable
+private fun CarAppContent(conn: CarAppConnection, runtime: CarRuntime, modifier: Modifier, compact: Boolean, onOpen: (() -> Unit)?) {
     DisposableEffect(conn) {
         runtime.acquireVisible(conn)
         onDispose { runtime.releaseVisible(conn) }
     }
     val host = remember(conn) { ConnectionTemplateHost(conn, runtime) }
-    Box(modifier) {
+    // Remembered: a new lambda reports again, and a screen fading out would then put its size back
+    // over the one of the slot the app has moved to.
+    val slotSized = remember(conn) { { size: IntSize -> conn.setSlot(size.width, size.height) } }
+    Box(modifier.onSizeChanged(slotSized)) {
         val template = conn.template
         // The map surface outlives template changes: recreating it with each new template (as a
         // navigation app sends them every second or so) blanks the map until the app redraws.
@@ -225,7 +240,8 @@ fun CarAppClusterScreen(conn: CarAppConnection, runtime: CarRuntime, modifier: M
         onDispose { runtime.releaseVisible(conn) }
     }
     val host = remember(conn) { ConnectionTemplateHost(conn, runtime) }
-    Box(modifier) { host.MapSurface(Modifier.fillMaxSize()) }
+    // Another navigation app on the cluster gets its own surface, as in CarAppScreen.
+    Box(modifier) { key(conn) { host.MapSurface(Modifier.fillMaxSize()) } }
 }
 
 /** Bridges the renderer to one app connection. */
@@ -265,6 +281,13 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
     private fun SizedMapSurface(modifier: Modifier) {
         val owner = remember { Any() }
         val dpi = runtime.densityDpi
+        val currentDpi = rememberUpdatedState(dpi)
+        // The surface as last offered, so a density change (a layout with its own) offers it again at the new one.
+        val offered = remember { OfferedSurface() }
+        LaunchedEffect(dpi) {
+            val s = offered.surface ?: return@LaunchedEffect
+            if (s.isValid) conn.surfaceAvailable(owner, s, offered.width, offered.height, dpi)
+        }
         AndroidView(
             // Clipped: up to Android 10 a SurfaceView punches its hole by clearing the whole canvas
             // clip, which without this erases everything drawn before it (a bar on the left, the
@@ -275,9 +298,10 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
                     holder.addCallback(object : SurfaceHolder.Callback {
                         override fun surfaceCreated(holder: SurfaceHolder) = Unit
                         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                            conn.surfaceAvailable(owner, holder.surface, width, height, dpi)
+                            offered.surface = holder.surface; offered.width = width; offered.height = height
+                            conn.surfaceAvailable(owner, holder.surface, width, height, currentDpi.value)
                         }
-                        override fun surfaceDestroyed(holder: SurfaceHolder) = conn.surfaceDestroyed(owner)
+                        override fun surfaceDestroyed(holder: SurfaceHolder) { offered.surface = null; conn.surfaceDestroyed(owner) }
                     })
                 }
             },
@@ -285,7 +309,7 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
         DisposableEffect(owner) { onDispose { conn.surfaceDestroyed(owner) } }
     }
 
-    override val mapCardBottomInsetDp: Int get() = runtime.settings.mapCardBottomInset
+    override val mapCardBottomInsetDp: Int get() = runtime.settings.look.mapCardBottomInset
     override fun setVisibleArea(left: Int, top: Int, right: Int, bottom: Int) = conn.setVisibleArea(Rect(left, top, right, bottom))
     override fun setStableArea(left: Int, top: Int, right: Int, bottom: Int) = conn.setStableArea(Rect(left, top, right, bottom))
     override fun mapScroll(dx: Float, dy: Float) { conn.scroll(dx, dy) }
@@ -311,3 +335,6 @@ fun CarAppLauncherCard(info: CarAppInfo, modifier: Modifier = Modifier, onOpen: 
         Text(info.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
 }
+
+/** A map surface as last offered to the app, with its size. */
+private class OfferedSurface(var surface: android.view.Surface? = null, var width: Int = 0, var height: Int = 0)

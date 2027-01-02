@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Ecranul telefonului este întrerupt cât timp telefonul este blocat. Deblochează telefonul pentru a-l afișa.</string>
     <string name="mirror_driving_no_accessibility">Ecranul telefonului este întrerupt în timpul condusului. Pentru a afișa aplicațiile de navigație în timpul condusului, activează AARE în setările de accesibilitate ale telefonului: astfel AARE știe ce aplicație este deschisă.</string>
     <string name="mirror_driving_nav_only">Ecranul telefonului este întrerupt în timpul condusului. Afișează doar aplicațiile de navigație.</string>
-    <string name="mirror_need_screen_capture">Ecranul telefonului are nevoie de permisiunea de captură a ecranului din Android. Pe telefon, deschide setările Audio mașină ale AARE, apasă pe Permisiunea de captură a ecranului și alege Ecran întreg.</string>
-    <string name="mirror_capture_failed">Android a refuzat să partajeze ecranul telefonului. Pe telefon, apasă din nou pe Permisiunea de captură a ecranului în setările Audio mașină ale AARE și alege Ecran întreg.</string>
     <string name="mirror_need_accessibility">Pentru a folosi telefonul din mașină, activează AARE în setările de accesibilitate ale telefonului.</string>
 
     <!-- common: shared across screens -->
@@ -24,32 +22,19 @@
     <string name="common_loading">Se încarcă</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Ecran mașină</string>
-    <string name="setup_page_car_screen_subtitle">Culori, poziția barei, ecranul telefonului</string>
+    <string name="setup_page_car_screen_title">Afișaj</string>
     <string name="setup_page_apps_title">Aplicații</string>
-    <string name="setup_page_apps_subtitle">Ce aplicații apar în mașină</string>
-    <string name="setup_page_connection_title">Conexiune</string>
-    <string name="setup_page_connection_subtitle">Wireless, calitatea video, mașinile tale</string>
     <string name="setup_page_advanced_title">Avansat</string>
-    <string name="setup_page_advanced_subtitle">Server pentru unitatea centrală, certificate, jurnal</string>
-    <string name="setup_tagline">Proiecție auto open-source</string>
     <string name="setup_status_certificate">certificat: %1$s</string>
-    <string name="setup_status_disconnected_hint">Conectează telefonul la portul USB Android Auto al mașinii, sau conectează-te wireless la o mașină asociată.</string>
     <string name="setup_status_last_error">Ultima eroare: %1$s</string>
     <string name="setup_trust_new_cert">Acceptă noul certificat al acestei unități centrale</string>
     <string name="setup_trust_head_unit">Acceptă această unitate centrală</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Previzualizează ecranul mașinii</string>
     <string name="setup_disconnect">Deconectează</string>
-    <string name="setup_finish_title">Finalizează configurarea</string>
-    <string name="setup_check_permissions_title">Permisiuni</string>
-    <string name="setup_check_permissions_subtitle">Microfon, locație, Bluetooth, Wi-Fi din apropiere, notificări, apeluri, contacte și calendar</string>
     <string name="setup_check_notification_access_title">Acces la notificări</string>
-    <string name="setup_check_notification_access_subtitle">Mesaje, indicații de la Google Maps și Waze, melodia curentă</string>
-    <string name="setup_check_audio_subtitle">Permite ca sunetul telefonului să ajungă în mașină</string>
     <string name="setup_action_set_up">Configurează</string>
     <string name="setup_old_android_title">Rulează pe un Android mai vechi</string>
-    <string name="setup_old_android_message">AARE funcționează și pe Android 7, dar Android 8 este baza cu suport mai bun. Pe Android 7, notificările de conectare nu pot fi puse în propriul canal, așa că nu pot fi dezactivate separat de celelalte notificări ale AARE din setările sistemului. Restul funcționează la fel sau trece automat la o metodă mai veche.</string>
+    <string name="setup_old_android_message">AARE funcționează și pe Android 6 și 7, dar Android 8 este baza cu suport mai bun. Pe Android 6 și 7, notificările de conectare nu pot fi puse în propriul canal, așa că nu pot fi dezactivate separat de celelalte notificări ale AARE din setările sistemului. Restul funcționează la fel sau trece automat la o metodă mai veche.</string>
     <string name="setup_old_android_dont_show_again">Nu mai arăta</string>
     <string name="setup_section_connecting">Conectare</string>
     <string name="setup_toggle_wireless_title">Wireless</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Integrată</string>
     <string name="setup_choice_wireless_compat_adapter">Adaptor</string>
     <string name="setup_hint_wireless_compat">Unitățile centrale integrate și adaptoarele wireless aftermarket (conectate la USB-ul mașinii) așteaptă ca telefonul să răspundă în ordini diferite. Automat folosește ordinea standard sau ordinea adaptorului pentru o mașină care s-a conectat ultima dată așa. Alege Adaptor dacă adaptorul wireless nu se conectează; Integrată revine la ordinea standard pentru toate mașinile.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Reconectare wireless mai rapidă</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Pentru mașinile care o oferă: după o primă conexiune wireless, reconectare prin Wi-Fi-ul mașinii fără pasul de configurare prin Bluetooth. Păstrează parola Wi-Fi a mașinii pe acest telefon. Acceptați mașina o dată din notificare. O mașină la care eșuează în continuare revine la Bluetooth. Android 11 și versiuni ulterioare.</string>
     <string name="setup_toggle_resume_music_title">Reiau muzica</string>
     <string name="setup_toggle_resume_music_subtitle">Pornește ultima aplicație muzicală redată când se conectează mașina</string>
     <string name="setup_toggle_calls_speaker_title">Apeluri prin difuzorul telefonului</string>
@@ -122,6 +109,7 @@
     <string name="dash_card_map">Hartă</string>
     <string name="dash_card_media">Muzică</string>
     <string name="dash_card_calendar">Următorul eveniment din calendar</string>
+    <string name="dash_card_month">Luna aceasta</string>
     <string name="dash_cards_hint_turns">Primul card primește cel mai mult spațiu, al doilea se vede mereu, iar celelalte alternează: glisează ca să le vezi.</string>
     <string name="dash_stack_previous">Cardul anterior</string>
     <string name="dash_stack_next">Cardul următor</string>
@@ -131,6 +119,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Cardurile fără loc se schimbă pe rând</string>
     <string name="dash_take_turns_subtitle">Pe ultimul loc, câte unul: glisează pentru a le vedea</string>
+    <string name="dash_layout_shared_title">Mai multe carduri în acest loc</string>
+    <string name="dash_layout_shared_hint">Câte unul: glisează pentru a le vedea pe celelalte</string>
+    <string name="dash_layout_shared_empty">Un card fără nimic de arătat își cedează locul următorului.</string>
+    <string name="dash_layout_shared_choose">Alege cardurile</string>
     <string name="dash_no_events">Niciun eveniment</string>
     <string name="faces_page_title">Ceas și carduri personalizate</string>
     <string name="faces_section_own">Carduri personalizate</string>
@@ -161,6 +153,9 @@
     <string name="rail_widget_temperature">Temperatura exterioară</string>
     <string name="rail_widget_battery">Bateria telefonului</string>
     <string name="rail_widget_weather">Vremea</string>
+    <string name="rail_buttons_title">Butoanele din colț</string>
+    <string name="rail_buttons_hint">La capătul barei (sau al barei de activități) dinspre șofer, primul în colț. Aplicații/Acasă rămâne mereu. Butonul de aspect apare după ce salvezi un aspect al tabloului de bord.</string>
+    <string name="rail_button_layouts">Aspectul tabloului de bord</string>
     <string name="setup_choice_wallpaper">Fundal</string>
     <string name="setup_wallpaper_none">Niciunul</string>
     <string name="setup_wallpaper_photo">Fotografie</string>
@@ -177,6 +172,42 @@
     <string name="setup_section_driving">Condus</string>
     <string name="setup_toggle_passenger_title">Mod pasager</string>
     <string name="setup_toggle_passenger_subtitle">Ignoră starea de condus a mașinii: tastarea, listele lungi și ecranul telefonului rămân disponibile în mișcare, pentru un pasager. Șoferul nu trebuie să folosească ecranul în timpul condusului.</string>
+    <string name="app_list_style_title">Lista de aplicații</string>
+    <string name="app_list_style_grid">Grilă</string>
+    <string name="app_list_style_list">Listă</string>
+    <string name="app_list_style_hint">Listă: o singură coloană, cu aplicația selectată mai mare în mijloc. Pentru mașini cu buton rotativ.</string>
+    <string name="app_list_look_title">Aspectul listei</string>
+    <string name="app_list_look_plain">Simplu</string>
+    <string name="app_list_look_dial">Cadran</string>
+    <string name="app_list_look_big_icon">Pictogramă mare</string>
+    <string name="app_list_look_carousel">Carusel</string>
+    <string name="app_list_look_knob">Buton rotativ și listă</string>
+    <string name="app_list_look_cards">Carduri</string>
+    <string name="app_list_look_tray">Tavă</string>
+    <string name="app_list_look_floor_dial">Cadran pe podea</string>
+    <string name="app_list_look_ring">Inel rotativ</string>
+    <string name="app_list_accent_background">Culoarea fundalului</string>
+    <string name="app_list_accent_selected">Culoarea aplicației selectate</string>
+    <string name="app_list_accent_same">La fel ca și culoarea de accent</string>
+    <string name="app_list_look_hint">Imaginea este fundalul tabloului de bord.</string>
+    <string name="app_list_shape_title">Poziție</string>
+    <string name="app_list_shape_centre">În centru</string>
+    <string name="app_list_shape_left">La stânga</string>
+    <string name="app_list_shape_arc">În jurul unui cadran</string>
+    <string name="app_list_shape_split">La stânga, cu o pictogramă mare</string>
+    <string name="app_list_shape_carousel">Una lângă alta</string>
+    <string name="app_list_shape_knob">Nume lângă un buton rotativ</string>
+    <string name="app_list_shape_cards">Carduri</string>
+    <string name="app_list_shape_lens">Într-un cerc de sticlă</string>
+    <string name="app_list_background_title">Fundal</string>
+    <string name="app_list_background_theme">Cel al temei</string>
+    <string name="app_list_background_glow">Strălucire</string>
+    <string name="app_list_background_wallpaper">Cel al tabloului de bord</string>
+    <string name="app_list_highlight_title">Aplicația selectată</string>
+    <string name="app_list_highlight_box">Chenar</string>
+    <string name="app_list_highlight_bar">Bară colorată</string>
+    <string name="app_list_highlight_tray">Tavă luminată</string>
+    <string name="app_list_highlight_none">Doar mai mare</string>
     <string name="setup_section_app_list">În lista de aplicații a mașinii</string>
     <string name="setup_app_list_hint">Dezactivează aplicațiile pe care nu le vrei în mașină.</string>
     <string name="setup_app_list_loading">Se caută aplicații…</string>
@@ -204,9 +235,13 @@
     <string name="setup_section_connection_log">Jurnal de conectare</string>
     <string name="setup_section_car_buttons">Butoanele mașinii</string>
     <string name="setup_car_buttons_hint">Butoanele pe care AARE le-a primit de la această mașină. Alegeți ce face fiecare; un buton lăsat pe „Implicit” își păstrează comportamentul obișnuit.</string>
+    <string name="setup_car_buttons_hold_hint">Ținerea apăsată a unui buton poate face altceva. Atunci apăsarea scurtă acționează la eliberare.</string>
     <string name="setup_car_buttons_empty">Niciun buton detectat încă. Conectați-vă la o mașină și apăsați unul.</string>
     <string name="setup_car_button_default">Implicit</string>
+    <string name="setup_car_button_press">Apăsare</string>
+    <string name="setup_car_button_hold">Apăsare lungă</string>
     <string name="setup_car_action_home">Acasă</string>
+    <string name="setup_car_action_home_apps">Acasă / Aplicații</string>
     <string name="setup_car_action_back">Înapoi</string>
     <string name="setup_car_action_assistant">Asistent vocal</string>
     <string name="setup_car_action_play_pause">Redă/pauză</string>
@@ -215,6 +250,8 @@
     <string name="setup_car_action_open_navigation">Deschide aplicația de navigare</string>
     <string name="setup_car_action_open_media">Deschide aplicația media</string>
     <string name="setup_car_action_open_phone">Deschide aplicația Telefon</string>
+    <string name="setup_car_action_next_layout">Următorul aspect al tabloului de bord</string>
+    <string name="setup_car_action_layout_picker">Alege aspectul tabloului de bord</string>
     <string name="setup_car_action_nothing">Nimic</string>
     <string name="setup_car_key_up">Sus</string>
     <string name="setup_car_key_down">Jos</string>
@@ -259,7 +296,6 @@
     <string name="accent_blue">Albastru</string>
     <string name="accent_white">Alb</string>
     <string name="setup_switch_dark_bar">Bară întunecată, chiar și cu culori de zi</string>
-    <string name="setup_switch_passenger">Mod pasager: fără restricții de condus (șoferul nu trebuie să folosească ecranul)</string>
     <string name="setup_switch_message_notifications">Notificări de mesaje</string>
     <string name="setup_switch_audio_next_connection">Audio telefon în mașină (la următoarea conectare)</string>
 
@@ -297,7 +333,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Mesaje</string>
-    <string name="msg_page_subtitle">Bannere și citire cu voce tare</string>
     <string name="msg_check_notification_access_subtitle">Necesar pentru a vedea mesajele în mașină</string>
     <string name="msg_toggle_banners_title">Arată notificările de mesaje</string>
     <string name="msg_toggle_banners_subtitle">Un banner pe ecranul mașinii pentru fiecare mesaj nou</string>
@@ -317,25 +352,13 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Audio mașină</string>
-    <string name="audio_page_subtitle">Cum ajunge sunetul telefonului în mașină</string>
     <string name="audio_toggle_enable_title">Audio telefon în mașină</string>
     <string name="audio_toggle_enable_subtitle">Muzică, podcasturi, asistentul și, în funcție de metodă, vocea de navigație</string>
-    <string name="audio_using_method">Se folosește: %1$s</string>
-    <string name="audio_no_method">Nicio metodă nu este încă configurată: alege una mai jos.</string>
-    <string name="audio_section_methods">Metode, în ordinea recomandării</string>
-    <string name="audio_policy_ready">Pregătit. Muzica și vocea de navigație ajung separat în mașină, telefonul rămâne silențios.</string>
     <string name="audio_method_policy">Direcționarea audio a sistemului (ca Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, muzică și navigație separat (ca Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku sau root</string>
     <string name="audio_method_root_policy">Root, muzică și navigație separat</string>
     <string name="audio_method_playback_capture">Permisiunea de captură a ecranului</string>
-    <string name="audio_policy_not_ready">Ca Android Auto: muzica și vocea de navigație separat, difuzorul telefonului dezactivat. Necesită un telefon cu root: instalează AARE ca aplicație de sistem cu modulul Magisk (vezi README).</string>
-    <string name="audio_shizuku_ready">Pregătit. Tot ce redă telefonul ajunge în mașină, inclusiv vocea de navigație; telefonul rămâne silențios.</string>
-    <string name="audio_shizuku_needs_android12">Necesită Android 12 sau o versiune mai nouă.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku este activ: apasă pentru a permite AARE.</string>
-    <string name="audio_shizuku_install_hint">Nu necesită root. Instalează Shizuku, pornește-l (depanare wireless, o dată per repornire), apoi revino aici.</string>
-    <string name="audio_playback_ready">Pregătit. Doar media: fără vocea de navigație, unele aplicații pot renunța, iar telefonul continuă să redea și el.</string>
-    <string name="audio_playback_not_ready">Funcționează oriunde, cu limitări: doar media, fără vocea de navigație. Android cere să capturezi ecranul: alege Ecran întreg (folosit și de ecranul telefonului).</string>
     <string name="audio_notice_setup_hint">Deschide AARE pe telefon și configurează audio mașină pentru a auzi telefonul în mașină</string>
     <string name="audio_section_car_mic">Microfonul mașinii</string>
     <string name="audio_toggle_car_mic_title">Microfonul mașinii pentru aplicațiile telefonului</string>
@@ -350,12 +373,10 @@
     <string name="phone_toggle_enable_subtitle">Ecranul propriu al telefonului, pentru aplicațiile pe care AARE nu le poate găzdui (Google Maps, Waze). Întrerupt cât timp telefonul este blocat și în timpul condusului, cu excepția cazului în care o aplicație de navigație ghidează. Nu este oferit pe serverul unității centrale decât dacă este activat acolo</string>
     <string name="phone_check_touch_title">Apăsare pe ecranul telefonului</string>
     <string name="phone_check_touch_subtitle">Activează AARE în Accesibilitate. Aplicațiile instalate manual pot avea nevoie întâi de "Permite setările restricționate" în informațiile aplicației AARE</string>
-    <string name="phone_hint_touch_capture">Imaginea folosește permisiunea de captură a ecranului (pagina Audio mașină, alege Ecran întreg).</string>
     <string name="phone_app_row_subtitle">Ecranul propriu al telefonului, pentru aplicațiile pe care AARE nu le poate găzdui</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Asistent vocal</string>
-    <string name="assistant_page_subtitle">Ce deschide butonul vocal</string>
     <string name="assistant_same_as_phone">La fel ca pe telefon</string>
     <string name="assistant_no_default">Niciun asistent implicit setat pe telefon</string>
     <string name="assistant_has_car_app_subtitle">Pe ecranul mașinii, cu microfonul mașinii</string>
@@ -557,8 +578,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Date despre mașină</string>
     <string name="setup_page_car_data_subtitle">Viteză, treaptă de viteză și senzori în timp real din mașină</string>
-    <string name="setup_page_about_title">Despre</string>
-    <string name="setup_page_about_subtitle">Ce este AARE, legăturile proiectului și cine a ajutat la construirea lui</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Conectează-te la o mașină pentru a-i vedea datele.</string>
@@ -623,7 +642,6 @@
     <string name="about_link_issues">Probleme</string>
     <string name="about_link_discussions">Discuții</string>
     <string name="about_section_thanks_title">Mulțumiri</string>
-    <string name="about_thanks_security_review">Revizuire de securitate</string>
     <string name="about_thanks_code_and_docs">Cod și documentație</string>
     <string name="about_thanks_head_unit_reports">Rapoarte despre unitățile centrale</string>
     <string name="about_thanks_reports">Rapoarte și idei</string>
@@ -660,9 +678,7 @@
     <string name="vehicles_builtin_fixes_title">Corecții auto integrate</string>
     <string name="vehicles_builtin_fixes_subtitle">Corecții livrate de AARE pentru anumite unități principale: fără wireless unde eșuează, dimensiunea video, vocea navigației, mașini electrice, forma pixelilor ecranului, numele intrării Ieșire, Wi-Fi care își schimbă numele de fiecare dată. Dezactivat: fiecare mașină funcționează ca înainte. O regulă din vehicles.json le poate activa pentru o mașină (builtInFixes).</string>
     <string name="quirks_section_title">Particularitățile mașinii</string>
-    <string name="quirks_subtitle">Asta, e lista particularităților.</string>
     <string name="quirks_hint">Suprascrie particularitățile din vehicles.json pentru o singură mașină: unitatea principală conectată ultima. Automat păstrează ce spun corecțiile auto integrate și vehicles.json pentru ea. Celelalte mașini nu sunt afectate.</string>
-    <string name="quirks_for_car">Pentru %1$s</string>
     <string name="quirks_no_car">Conectează-te o dată la o mașină: particularitățile ei pot fi apoi schimbate aici.</string>
     <string name="quirks_automatic">Automat</string>
     <string name="quirks_on">Pornit</string>
@@ -695,7 +711,6 @@
     <string name="ble_knob_connected">Conectat</string>
     <string name="ble_knob_not_connected">Neconectat: AARE se conectează la el în timpul proiecției</string>
     <string name="ble_knob_forget">Uită butonul</string>
-    <string name="ble_knob_buttons_hint">După ce le apeși o dată, butoanele lui apar în Avansat → Butoanele mașinii, unde fiecăruia i se poate alege o acțiune.</string>
     <string name="ble_knob_none_found">Niciun buton găsit. Este pornit și aproape?</string>
     <string name="ble_knob_scan_failed">Nu s-au putut căuta butoane: verifică permisiunea Bluetooth și că Bluetooth (și pe Android 11 și mai vechi locația) este activat.</string>
     <string name="ble_knob_pairing">Se asociază…</string>
@@ -752,8 +767,6 @@
     <string name="setup_nothing_to_open">Acest telefon nu are nicio aplicație care poate deschide asta</string>
     <string name="setup_wallpaper_failed">Nu s-a putut folosi această fotografie ca fundal</string>
     <string name="msg_autoreply_default">Conduc acum, voi răspunde mai târziu.</string>
-    <string name="audio_root_ready">Pregătit, prin root. Tot ce redă telefonul ajunge în mașină, inclusiv vocea de navigație; telefonul rămâne tăcut.</string>
-    <string name="audio_shizuku_or_root_hint">Pe un telefon cu root (KernelSU, Magisk, APatch…), apasă pentru a permite accesul root. Altfel, instalează Shizuku și pornește-l (depanare wireless, o dată la fiecare repornire).</string>
     <string name="dash_menu_exit_to_car">Ieșire către mașină</string>
     <string name="media_action_retry">Reîncearcă</string>
     <string name="media_error_fix">Remediază</string>
@@ -798,7 +811,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Acasă</string>
     <string name="home_page_title">Acțiuni Acasă</string>
-    <string name="home_page_subtitle">Butoane și valori pentru casa inteligentă în mașină, prin MQTT sau HTTP</string>
     <string name="home_toggle_title">Arată acțiunile Acasă în mașină</string>
     <string name="home_toggle_subtitle">O aplicație Acasă și un card pe tabloul de bord. AARE se conectează la serverele tale doar cât timp ecranul mașinii este aprins.</string>
     <string name="home_intro">Acțiunile sunt butoane care publică un mesaj MQTT sau trimit o cerere HTTP (deschide garajul, aprinde luminile). Casetele arată o valoare dintr-un topic MQTT sau un răspuns HTTP. Home Assistant funcționează prin API-ul REST, un webhook sau MQTT.</string>
@@ -902,7 +914,6 @@
     <string name="home_preset_http_webhook_subtitle">Trimite un POST către o adresă</string>
     <string name="home_preset_http_json">Valoare JSON prin HTTP</string>
     <string name="home_preset_http_json_subtitle">O casetă cu o valoare dintr-un răspuns JSON, interogată periodic</string>
-    <string name="home_car_empty">Configurează acțiunile Acasă pe telefon: AARE &gt; Acțiuni Acasă.</string>
     <string name="home_confirm_question">%1$s acum?</string>
     <string name="home_confirm_run">Rulează</string>
     <string name="home_action_done">Finalizat</string>
@@ -917,8 +928,6 @@
     <string name="home_error_http_lan_off">http:// simplu este dezactivat: activează \"Permite http simplu pe rețeaua mea de acasă\" pentru serverul HTTP</string>
     <string name="home_error_tls">certificatul serverului nu este de încredere</string>
     <string name="home_error_generic">a apărut o eroare</string>
-    <string name="shizuku_setup_title">Acordă permisiunile AARE cu Shizuku</string>
-    <string name="shizuku_setup_subtitle">O singură apăsare acordă ceea ce încă lipsește, fără fereastra proprie a fiecărei permisiuni: microfon, locație, contacte, istoric apeluri, calendar, apeluri telefonice, dispozitive din apropiere (Bluetooth, Wi-Fi), rețea locală, notificări și acces la notificări</string>
     <string name="shizuku_setup_working">Se acordă…</string>
     <string name="shizuku_setup_result_title">Acordat cu Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Totul era deja acordat.</string>

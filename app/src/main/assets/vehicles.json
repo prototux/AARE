@@ -2,15 +2,15 @@
   "_comment": "Rules AARE ships for head units known to need them, same format as the user's vehicles.json (docs/vehicles.md). Every matching rule here applies (the earlier one wins a key both set); a user rule for the same head unit wins, field by field. Some rules copy a known car list. An optIn rule is a fix for specific cars: it applies only with the \"Built-in car fixes\" setting on, or for a car whose user rule says \"builtInFixes\": true.",
   "rules": [
     {
-      "_comment": "VW Play (Visteon MIB Regio), e.g. the 2023 VW Polo GTS (#166): answers a SETUP on the microphone channel with 'unexpected message', then shows no video (#162). It also drops the phone's hands-free link when projection starts, and connects it again only on a pairing request sent once the session runs (#268).",
-      "match": { "make": "Volkswagen", "name": "MIB Regio" },
-      "apply": { "micSetup": false, "pairAgainWhenRunning": true }
+      "_comment": "Marelli IVI2020, e.g. a Citroën (#172): declares an 800x480 touch panel but sends touches in pixels of the picture it shows (1920x640 of a 1920x1080 frame). Four taps and a check tap on known places in the car were all within 30 pixels that way, and hundreds off counted in the panel.",
+      "match": { "name": "Marelli IVI2020" },
+      "apply": { "touchOnVisibleArea": true }
     },
 
     {
-      "_comment": "Mazda Connect (Visteon Connectivity Master Unit), e.g. the 2020 CX-5 (#457) and the 2021 Mazda 6 (#476, #477). With a START sent as soon as its video Config came, it took the stream, acked every frame, said it showed the projection, and kept its own menu; picking the phone there did nothing. Started only once it hands over its screen, the picture shows. If it never answers the focus request, the stream starts anyway after the last retry.",
-      "match": { "exact": true, "make": "Mazda", "headUnitMake": "Visteon", "headUnitModel": "Connectivity Master Unit" },
-      "apply": { "startVideoOnFocus": true }
+      "_comment": "VW Play (Visteon MIB Regio), e.g. the 2023 VW Polo GTS (#166): answers a SETUP on the microphone channel with 'unexpected message', then shows no video (#162). It also drops the phone's hands-free link when projection starts, and connects it again only on a pairing request sent once the session runs (#268).",
+      "match": { "make": "Volkswagen", "name": "MIB Regio" },
+      "apply": { "micSetup": false, "pairAgainWhenRunning": true }
     },
 
     {
@@ -125,9 +125,19 @@
       "apply": { "mediaOnGainTransient": true }
     },
     {
+      "_comment": "Plays a sixth of a music stream that starts within about 3 s of the last one's end (F-150 Lightning, SYNC 4).",
+      "match": { "make": "Ford", "headUnitMake": "Ford" },
+      "apply": { "musicRestSeconds": 6 }
+    },
+    {
       "_comment": "Refuses the music's request once right after the phone's mic closed (voice typing): ask again.",
       "match": { "make": "Mazda", "headUnitMake": "Panasonic", "headUnitModel": "CMU3A" },
       "apply": { "askAgainWhenRefused": true }
+    },
+    {
+      "_comment": "Hands the music's sound back by itself about 3 s after a call; asked at once, it answers LOSS and never does.",
+      "match": { "make": "Mazda", "headUnitMake": "Panasonic", "headUnitModel": "CMU3A" },
+      "apply": { "askAfterCallDelayMs": 4000 }
     },
     {
       "_comment": "An unsolicited GAIN_TRANSIENT_GUIDANCE_ONLY doesn't stop the phone's music.",

@@ -52,7 +52,8 @@ internal object UnknownFields {
             val tag = input.readTag()
             if (tag == 0) return
             val number = WireFormat.getTagFieldNumber(tag)
-            val index = seen.merge(number, 1, Int::plus)!! - 1
+            val index = seen[number] ?: 0
+            seen[number] = index + 1
             if (number in knownHere) {
                 val inner = if (WireFormat.getTagWireType(tag) == WireFormat.WIRETYPE_LENGTH_DELIMITED) nested(number, index) else null
                 if (inner == null) input.skipField(tag)

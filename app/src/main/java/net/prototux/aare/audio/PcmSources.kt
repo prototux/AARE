@@ -16,7 +16,10 @@ import android.util.Log
 import androidx.annotation.StringRes
 import java.io.IOException
 import java.io.InputStream
+import java.util.WeakHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import net.prototux.aare.DiagLog
+import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.permissions.Capability
@@ -105,8 +108,8 @@ object CaptureMethods {
         val settings = Settings(context)
         return silentConsentWanted(
             sdk = Build.VERSION.SDK_INT,
-            carAudio = settings.carAudio,
-            method = { CaptureOrder.best(env(context, playbackConsent = true), forced = settings.forcedCaptureMethod) },
+            carAudio = settings.sound.carAudio && (settings.sound.soundOutput.throughCar || KnownHeadUnits(context).anyThroughCar()),
+            method = { CaptureOrder.best(env(context, playbackConsent = true), forced = settings.sound.forcedCaptureMethod) },
             withoutAsking = { consentWithoutAsking(context) },
         )
     }
@@ -117,7 +120,7 @@ object CaptureMethods {
 
     /** The method to use now (see [CaptureOrder.best]), skipping [exclude] (methods that already failed). */
     fun best(context: Context, projection: MediaProjection?, exclude: Set<CaptureMethod> = emptySet()): CaptureMethod? =
-        CaptureOrder.best(env(context, projection != null), exclude, Settings(context).forcedCaptureMethod)
+        CaptureOrder.best(env(context, projection != null), exclude, Settings(context).sound.forcedCaptureMethod)
 }
 
 internal fun pcmFormat(rate: Int, channels: Int, out: Boolean): AudioFormat = AudioFormat.Builder()
@@ -235,7 +238,7 @@ internal object AudioPolicyCapture {
         return Handle(audioManager, p, record, fullVolume = volume == VOLUME_FULL)
     }
 
-    /** [open]'s volume: the loop back's volume as it is, at full volume while recording (Settings.carAudioFullVolume), or full volume left by a killed session put back first. */
+    /** [open]'s volume: the loop back's volume as it is, at full volume while recording (Settings.sound.carAudioFullVolume), or full volume left by a killed session put back first. */
     const val VOLUME_AS_IS = 0
     const val VOLUME_FULL = 1
     const val VOLUME_REPAIR = 2
@@ -243,7 +246,7 @@ internal object AudioPolicyCapture {
     /**
      * The phone puts its own media volume on the loop back, as on any output: at its default index
      * (8 of 25 on a Pixel) some 30 dB below full, so the car played it faintly at a normal volume.
-     * Android Auto sends at full volume and the car sets the level, so with Settings.carAudioFullVolume
+     * Android Auto sends at full volume and the car sets the level, so with Settings.sound.carAudioFullVolume
      * the loop back's output gets full volume while AARE records it, then the behavior it had
      * (Android keeps the setting, and other recorders of that output would get full volume too).
      *
@@ -338,13 +341,16 @@ internal interface AudioHelper {
  */
 internal object ShellAudio : AudioHelper {
     override val name = "Shizuku"
+    private const val PROCESS = "audio"
+    private val leftOverEnded = AtomicBoolean(false)
     private val lease = HelperLease<Context, IShellAudio>(
         newBinding = { context ->
-            val args = ShizukuHelper.args(context, ShellAudioService::class.java, "audio")
-            // Leave the helper running when the last user goes (it ends with AARE's process):
-            // removing it and binding again straight away, as a failover does, can leave the
-            // new bind never connecting.
-            HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface, remove = false)) {
+            // Before the first of its own: an older AARE only let go of it, and it ran on for days, through updates.
+            if (leftOverEnded.compareAndSet(false, true)) {
+                runCatching { ShizukuHelper.endLeftOver(context, ShellAudioService::class.java, PROCESS) }.onFailure { Log.w(TAG, "left-over helper", it) }
+            }
+            val args = ShizukuHelper.args(context, ShellAudioService::class.java, PROCESS)
+            HelperBinding(ShizukuHelper(args, IShellAudio.Stub::asInterface)) {
                 // Its pipes close with it, so each stream reads -1 and its output fails over.
                 DiagLog.add("car audio: the Shizuku helper stopped")
             }
@@ -352,6 +358,7 @@ internal object ShellAudio : AudioHelper {
         timeoutMs = 5_000,
         available = { Privileged.now(it).shellAudioHelper },
         onFailed = { b -> b.bindError?.let { Log.w(TAG, "Shizuku bind", it) } },
+        lingerMs = 5_000,
     )
 
     /** The helper, bound if needed; null if Shizuku can't start it. Pair with [release]. */
@@ -387,8 +394,36 @@ internal object RootAudio : AudioHelper {
     override fun release(service: IShellAudio) = lease.release(service)
 }
 
-/** A PCM pipe from [ShellAudioService] in [helper]; [open] asks it for the stream. */
-abstract class ShellPipeSource internal constructor(private val context: Context, private val helper: AudioHelper) : PcmSource {
+/**
+ * Whose a helper's streams are. The helper knows a stream by its key alone, and starting one ends the
+ * one before it: a source released late, after the next has taken its key, must not end that one's.
+ */
+internal class StreamOwners {
+    /** One stream's owner, and the lock for what is asked of the helper about it: another stream doesn't wait for this one. */
+    private class Slot { var owner: Any? = null }
+    private val slots = WeakHashMap<Any, HashMap<Int, Slot>>()
+    private fun slot(helper: Any, key: Int) = synchronized(slots) { slots.getOrPut(helper) { HashMap() }.getOrPut(key) { Slot() } }
+
+    fun <T> start(helper: Any, key: Int, owner: Any, start: () -> T): T {
+        val slot = slot(helper, key)
+        return synchronized(slot) { slot.owner = owner; start() }
+    }
+
+    /** Runs [stop] if the stream is still [owner]'s. */
+    fun stop(helper: Any, key: Int, owner: Any, stop: () -> Unit) {
+        val slot = slot(helper, key)
+        synchronized(slot) {
+            if (slot.owner !== owner) return
+            slot.owner = null
+            stop()
+        }
+    }
+}
+
+private val streams = StreamOwners()
+
+/** A PCM pipe from [ShellAudioService] in [helper]; [open] asks it for the stream, which it knows by [key]. */
+abstract class ShellPipeSource internal constructor(private val context: Context, private val helper: AudioHelper, private val key: Int) : PcmSource {
     private var service: IShellAudio? = null
     private var stream: InputStream? = null
 
@@ -400,7 +435,7 @@ abstract class ShellPipeSource internal constructor(private val context: Context
     override fun start(): Boolean {
         val s = helper.acquire(context) ?: run { failure = "the ${helper.name} helper could not be started"; return false }
         service = s
-        val pfd = runCatching { open(s) }.onFailure { Log.w(TAG, "${helper.name} capture", it) }.getOrNull()
+        val pfd = runCatching { streams.start(s, key, this) { open(s) } }.onFailure { Log.w(TAG, "${helper.name} capture", it) }.getOrNull()
         if (pfd == null) {
             val why = runCatching { s.lastFailure() }.getOrNull()
             DiagLog.add("car audio: ${helper.name} capture refused${why?.let { " ($it)" }.orEmpty()}")
@@ -421,7 +456,7 @@ abstract class ShellPipeSource internal constructor(private val context: Context
     override fun release() {
         val s = service ?: return
         service = null
-        runCatching { close(s) }
+        runCatching { streams.stop(s, key, this) { close(s) } }
         runCatching { stream?.close() }
         stream = null
         helper.release(s)
@@ -430,7 +465,7 @@ abstract class ShellPipeSource internal constructor(private val context: Context
 
 /** The phone's whole output, recorded by [ShellAudioService] in [helper]: navigation voice mixed into the music. */
 class OutputSource internal constructor(context: Context, helper: AudioHelper, private val rate: Int, private val channels: Int) :
-    ShellPipeSource(context, helper) {
+    ShellPipeSource(context, helper, key = 0) {
     override fun open(service: IShellAudio): ParcelFileDescriptor? = service.start(rate, channels)
     override fun close(service: IShellAudio) = service.stop()
 }
@@ -443,11 +478,15 @@ class PolicySource internal constructor(
     private val rate: Int,
     private val channels: Int,
     private val volume: Int = AudioPolicyCapture.VOLUME_AS_IS,
-) : ShellPipeSource(context, helper) {
-    // One stream per car channel in the helper, told apart by their usages.
-    private val key = usages.sorted().hashCode()
+) : ShellPipeSource(context, helper, streamKey(usages)) {
+    private val key = streamKey(usages)
     override fun open(service: IShellAudio): ParcelFileDescriptor? = service.startPolicy(key, rate, channels, usages, volume)
     override fun close(service: IShellAudio) = service.stopPolicy(key)
+
+    private companion object {
+        /** One stream per car channel in the helper, told apart by their usages. */
+        fun streamKey(usages: IntArray) = usages.sorted().hashCode()
+    }
 }
 
 private const val TAG = "AareCapture"

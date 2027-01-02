@@ -1,5 +1,6 @@
 package net.prototux.aare.aap
 
+import net.prototux.aare.link.UntrustedCar
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -53,7 +54,7 @@ class Cryptor(
     }
 
     /** Set when the handshake failed because the head unit's certificate is not trusted. */
-    val pinRefusal: PinRefusal? get() = pinning?.refusal
+    val pinRefusal: UntrustedCar? get() = pinning?.refusal
 
     /** True when this side refused the head unit's certificate, for any reason. */
     val peerRefused get() = pinning?.refused == true
@@ -88,6 +89,8 @@ class Cryptor(
     private var netOut: ByteBuffer = ByteBuffer.allocate(session.packetBufferSize)
     private var appIn: ByteBuffer = ByteBuffer.allocate(session.applicationBufferSize)
     private val empty = ByteBuffer.allocate(0)
+    /** The start of a handshake record whose rest is still to come (at most one record long). */
+    private var partialRecord = ByteArray(0)
 
     @Volatile var handshakeDone = false
         private set(value) {
@@ -106,10 +109,12 @@ class Cryptor(
 
     /**
      * Feeds handshake bytes received from the head unit (may be empty to just pump the engine)
-     * and returns the bytes to send back (possibly empty).
+     * and returns the bytes to send back (possibly empty). [incoming] may end inside a TLS record:
+     * its start is kept for the next call, as the engine only takes whole ones.
      */
     fun handshake(incoming: ByteArray): ByteArray {
-        val input = ByteBuffer.wrap(incoming)
+        val input = ByteBuffer.wrap(partialRecord + incoming)
+        partialRecord = ByteArray(0)
         val out = java.io.ByteArrayOutputStream()
         loop@ while (true) {
             when (engine.handshakeStatus) {
@@ -118,7 +123,13 @@ class Cryptor(
                     appIn.clear()
                     val r = engine.unwrap(input, appIn)
                     when (r.status) {
-                        SSLEngineResult.Status.BUFFER_UNDERFLOW -> break@loop // wait for more bytes
+                        SSLEngineResult.Status.BUFFER_UNDERFLOW -> { // wait for more bytes
+                            // Only what starts like a record: stray bytes behind a flight are dropped, as they always were.
+                            if (input.hasRemaining() && input.get(input.position()) in TLS_RECORD_TYPES) {
+                                partialRecord = ByteArray(input.remaining()).also { input.get(it) }
+                            }
+                            break@loop
+                        }
                         SSLEngineResult.Status.BUFFER_OVERFLOW -> appIn = ByteBuffer.allocate(appIn.capacity() * 2)
                         SSLEngineResult.Status.CLOSED -> throw AapException("TLS closed during handshake")
                         SSLEngineResult.Status.OK -> Unit
@@ -195,6 +206,11 @@ class Cryptor(
             if (r.bytesConsumed() == 0 && r.bytesProduced() == 0) break
         }
         return out.toByteArray()
+    }
+
+    private companion object {
+        /** The first byte of a TLS record: change cipher spec, alert, handshake, application data. */
+        val TLS_RECORD_TYPES = 20..23
     }
 
     private object AcceptAll : X509TrustManager {

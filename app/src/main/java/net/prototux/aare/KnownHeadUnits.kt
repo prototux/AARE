@@ -3,7 +3,9 @@ package net.prototux.aare
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import net.prototux.aare.car.HeadUnitIdentity
+import net.prototux.aare.audio.SoundOutput
+import net.prototux.aare.car.CarProtocol
+import net.prototux.aare.link.HeadUnitIdentity
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.VehicleMatch
@@ -14,7 +16,8 @@ import org.json.JSONObject
  * Who each head unit said it was in its last session, by Bluetooth address, on this phone only.
  * Some quirks are needed before a session tells us who the car is: projection doesn't start
  * wireless projection with head units known not to support it, looked up the same way (vehicles.json
- * `wireless: false`). Also each head unit's "Car quirks" page choices and touch calibration. Forgetting a car or its
+ * `wireless: false`). Also each head unit's "Car quirks" page choices, touch calibration, sound output, whether its knob tilts, and
+ * whether the phone's Bluetooth address was asked for because of it. Forgetting a car or its
  * certificate forgets it here too, and only the [MAX] most recently seen head units are kept.
  */
 class KnownHeadUnits(context: Context) {
@@ -22,7 +25,7 @@ class KnownHeadUnits(context: Context) {
 
     fun get(address: String): HeadUnitIdentity? = prefs.getString(key(address), null)?.let { decode(it) }
 
-    /** [carName]: the name the car list shows for it (Settings.knownCars), so that forgetting the car forgets this too. */
+    /** [carName]: the name the car list shows for it (Settings.cars.knownCars), so that forgetting the car forgets this too. */
     fun put(address: String, id: HeadUnitIdentity, carName: String) {
         if (address.isBlank()) return
         prefs.edit { putString(key(address), encode(id)); putString(key(address) + CAR, carName); seen(address) }
@@ -55,6 +58,28 @@ class KnownHeadUnits(context: Context) {
         }
     }
 
+    /** What AARE speaks with [address], or null for the choice made for every car (Settings.link.protocol). */
+    fun protocol(address: String): CarProtocol? = CarProtocol.byId(prefs.getString(key(address) + PROTOCOL, null))
+
+    fun setProtocol(address: String, protocol: CarProtocol?) {
+        if (address.isBlank()) return
+        prefs.edit { if (protocol == null) remove(key(address) + PROTOCOL) else { putString(key(address) + PROTOCOL, protocol.id); seen(address) } }
+        trim()
+    }
+
+    fun anySpeaks(protocol: CarProtocol): Boolean = prefs.all.any { (k, v) -> k.endsWith(PROTOCOL) && v == protocol.id }
+
+    /** Where the sound plays in [address], or null for the choice made for every car (Settings.sound.soundOutput). */
+    fun soundOutput(address: String): SoundOutput? = SoundOutput.byId(prefs.getString(key(address) + SOUND_OUTPUT, null))
+
+    fun setSoundOutput(address: String, output: SoundOutput?) {
+        if (address.isBlank()) return
+        prefs.edit { if (output == null) remove(key(address) + SOUND_OUTPUT) else putString(key(address) + SOUND_OUTPUT, output.id) }
+    }
+
+    /** Whether some car gets the sound through AARE by its own choice. */
+    fun anyThroughCar(): Boolean = prefs.all.any { (k, v) -> k.endsWith(SOUND_OUTPUT) && v == SoundOutput.CAR.id }
+
     /** The touch calibration the user measured on [address], or null for the automatic mapping. */
     fun calibration(address: String): TouchCalibration? = TouchCalibration.decode(prefs.getString(key(address) + CALIBRATION, null))
 
@@ -65,6 +90,36 @@ class KnownHeadUnits(context: Context) {
             if (c == null) remove(key(address) + CALIBRATION) else putString(key(address) + CALIBRATION, c.encode())
             putString(key(address) + CAR, carName); seen(address)
         }
+        trim()
+    }
+
+    /** Whether [address]'s own knob or buttons have ever tilted (sent a D-pad direction), see CarFocusVisibility.tilt. */
+    fun tilts(address: String): Boolean = prefs.getBoolean(key(address) + TILTS, false)
+
+    /** [address] has sent a tilt: known from the start of its next sessions. [carName]: see [put]. */
+    fun markTilts(address: String, carName: String) {
+        if (address.isBlank()) return
+        prefs.edit { putBoolean(key(address) + TILTS, true); putString(key(address) + CAR, carName); seen(address) }
+        trim()
+    }
+
+    /** Whether the user was asked for the phone's Bluetooth address because of [address], which didn't show the picture. */
+    fun askedPhoneAddress(address: String): Boolean = prefs.getBoolean(key(address) + ASKED_PHONE_ADDRESS, false)
+
+    /** [carName]: see [put]. */
+    fun markAskedPhoneAddress(address: String, carName: String) {
+        if (address.isBlank()) return
+        prefs.edit { putBoolean(key(address) + ASKED_PHONE_ADDRESS, true); putString(key(address) + CAR, carName); seen(address) }
+        trim()
+    }
+
+    /** Whether [address] is told the phone's Bluetooth address where AARE had to read it itself: it didn't show the picture without. */
+    fun tellsPhoneAddress(address: String): Boolean = prefs.getBoolean(key(address) + TELL_PHONE_ADDRESS, false)
+
+    /** [carName]: see [put]. */
+    fun markTellsPhoneAddress(address: String, carName: String) {
+        if (address.isBlank()) return
+        prefs.edit { putBoolean(key(address) + TELL_PHONE_ADDRESS, true); putString(key(address) + CAR, carName); seen(address) }
         trim()
     }
 
@@ -85,10 +140,11 @@ class KnownHeadUnits(context: Context) {
         prefs.edit { prefs.all.keys.filter { it.substringBefore('#') == k }.forEach { remove(it) } }
     }
 
-    /** Every head unit shown in the car list as [carName]. */
-    fun forgetCar(carName: String) {
-        prefs.all.filter { (k, v) -> k.endsWith(CAR) && v == carName }.keys.forEach { forget(it.substringBefore('#')) }
-    }
+    /** Every head unit shown in the car list as [carName], the last one seen first. A car can be two: one over USB, one wireless. */
+    fun addressesOf(carName: String): List<String> = prefs.all.filter { (k, v) -> k.endsWith(CAR) && v == carName }.keys
+        .map { it.substringBefore('#') }.sortedByDescending { prefs.getLong(it + SEEN, 0L) }
+
+    fun forgetCar(carName: String) = addressesOf(carName).forEach(::forget)
 
     private fun SharedPreferences.Editor.seen(address: String) {
         putLong(key(address) + SEEN, System.currentTimeMillis())
@@ -118,6 +174,11 @@ class KnownHeadUnits(context: Context) {
         private const val SEEN = "#seen"
         private const val QUIRK = "#quirk_"
         private const val CALIBRATION = "#touch_calibration"
+        private const val TILTS = "#tilts"
+        private const val ASKED_PHONE_ADDRESS = "#asked_phone_address"
+        private const val TELL_PHONE_ADDRESS = "#tell_phone_address"
+        private const val SOUND_OUTPUT = "#sound_output"
+        private const val PROTOCOL = "#protocol"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */
         const val MAX = 32
 

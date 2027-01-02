@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 6: Shizuku needs Android 7 (see the manifest next to this). -->
+    <bool name="shizuku_provider_enabled">false</bool>
+</resources>

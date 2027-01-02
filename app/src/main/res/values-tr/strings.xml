@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Telefon kilitliyken telefon ekranı duraklatılır. Göstermek için telefonun kilidini açın.</string>
     <string name="mirror_driving_no_accessibility">Telefon ekranı sürüş sırasında duraklatılır. Sürüş sırasında navigasyon uygulamalarını göstermek için telefonun erişilebilirlik ayarlarında AARE\'yi açın: Bu, AARE\'ye hangi uygulamanın açık olduğunu bildirir.</string>
     <string name="mirror_driving_nav_only">Telefon ekranı sürüş sırasında duraklatılır. Yalnızca navigasyon uygulamaları gösterilir.</string>
-    <string name="mirror_need_screen_capture">Telefon ekranı için Android\'in ekran kaydı izni gerekir. Telefonda AARE\'nin Araç sesi ayarlarını açın, Ekran kaydı izni\'ne dokunun ve Tüm ekran\'ı seçin.</string>
-    <string name="mirror_capture_failed">Android, telefon ekranının paylaşılmasını reddetti. Telefonda AARE\'nin Araç sesi ayarlarında Ekran kaydı izni\'ne yeniden dokunun ve Tüm ekran\'ı seçin.</string>
     <string name="mirror_need_accessibility">Telefonu arabadan kullanmak için telefonun erişilebilirlik ayarlarında AARE\'yi açın.</string>
 
     <!-- common: shared across screens -->
@@ -27,18 +25,11 @@
     <string name="common_something_went_wrong">Bir şeyler ters gitti</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Araç ekranı</string>
-    <string name="setup_page_car_screen_subtitle">Renkler, çubuk konumu, telefon ekranı</string>
+    <string name="setup_page_car_screen_title">Ekran</string>
     <string name="setup_page_apps_title">Uygulamalar</string>
-    <string name="setup_page_apps_subtitle">Arabada hangi uygulamalar görünsün</string>
-    <string name="setup_page_connection_title">Bağlantı</string>
-    <string name="setup_page_connection_subtitle">Kablosuz, video kalitesi, araçlarınız</string>
     <string name="setup_page_advanced_title">Gelişmiş</string>
-    <string name="setup_page_advanced_subtitle">Multimedya ünitesi sunucusu, sertifikalar, günlük</string>
     <string name="setup_page_car_data_title">Araç verileri</string>
     <string name="setup_page_car_data_subtitle">Araçtan canlı hız, vites ve sensör verileri</string>
-    <string name="setup_page_about_title">Hakkında</string>
-    <string name="setup_page_about_subtitle">AARE nedir, proje bağlantıları ve geliştirmeye yardım edenler</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Verilerini görmek için bir araca bağlanın.</string>
@@ -125,7 +116,6 @@
     <string name="about_link_issues">Sorunlar</string>
     <string name="about_link_discussions">Tartışmalar</string>
     <string name="about_section_thanks_title">Teşekkürler</string>
-    <string name="about_thanks_security_review">Güvenlik incelemesi</string>
     <string name="about_thanks_code_and_docs">Kod ve belgeler</string>
     <string name="about_thanks_head_unit_reports">Multimedya ünitesi raporları</string>
     <string name="about_thanks_reports">Raporlar ve fikirler</string>
@@ -145,9 +135,7 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Araç özellikleri</string>
-    <string name="quirks_subtitle">Son bağlanan araç için düzeltmeler</string>
     <string name="quirks_hint">vehicles.json\'daki özellikleri tek bir araç için geçersiz kılın: en son bağlanan multimedya ünitesi. Otomatik, yerleşik araç düzeltmelerinin ve vehicles.json dosyanızın söylediğini korur. Diğer araçlar etkilenmez.</string>
-    <string name="quirks_for_car">%1$s için</string>
     <string name="quirks_no_car">Bir araca bir kez bağlanın: özellikleri daha sonra buradan değiştirilebilir.</string>
     <string name="quirks_automatic">Otomatik</string>
     <string name="quirks_on">Açık</string>
@@ -178,7 +166,6 @@
     <string name="ble_knob_connected">Bağlı</string>
     <string name="ble_knob_not_connected">Bağlı değil: AARE yansıtma sırasında ona bağlanır</string>
     <string name="ble_knob_forget">Düğmeyi unut</string>
-    <string name="ble_knob_buttons_hint">Bir kez bastıktan sonra düğmeleri Gelişmiş → Araç düğmeleri altında listelenir; her birine bir işlem atayabilirsiniz.</string>
     <string name="ble_knob_none_found">Düğme bulunamadı. Açık ve yakında mı?</string>
     <string name="ble_knob_scan_failed">Düğmeler aranamadı: Bluetooth iznini ve Bluetooth\'un (Android 11 ve öncesinde konumun da) açık olduğunu kontrol edin.</string>
     <string name="ble_knob_pairing">Eşleniyor…</string>
@@ -195,27 +182,17 @@
     <string name="quirks_video_headers_once_subtitle">Araç sesi çalıp görüntü göstermiyorsa Açık\'ı deneyin. Açık: videonun SPS/PPS verisi yalnızca başlangıçta gönderilir. Kapalı: her zamanki gibi her anahtar karenin önünde gönderilir. Bazı multimedya üniteleri bunu çözemez.</string>
     <string name="vehicles_malformed_at">vehicles.json dosyasında %1$d. satır, %2$d. sütunda bir hata var (%3$s): kuralları yok sayılır.</string>
     <string name="vehicles_malformed">vehicles.json kullanılamıyor (%1$s): kuralları yok sayılır.</string>
-    <string name="setup_tagline">Açık kaynaklı araç yansıtma</string>
     <string name="setup_status_certificate">sertifika: %1$s</string>
-    <string name="setup_status_disconnected_hint">Telefonu aracın Android Auto USB girişine takın veya eşleşmiş bir araca kablosuz bağlanın.</string>
     <string name="setup_status_last_error">Son hata: %1$s</string>
     <string name="setup_trust_new_cert">Bu multimedya ünitesinin yeni sertifikasına güven</string>
     <string name="setup_trust_head_unit">Bu multimedya ünitesine güven</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Araç ekranını önizle</string>
     <string name="setup_disconnect">Bağlantıyı kes</string>
-    <string name="setup_finish_title">Kurulumu tamamlayın</string>
-    <string name="setup_check_permissions_title">İzinler</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, konum, Bluetooth, yakındaki Wi-Fi, bildirimler, aramalar, kişiler ve takvim</string>
     <string name="setup_check_notification_access_title">Bildirim erişimi</string>
-    <string name="setup_check_notification_access_subtitle">Mesajlar, Google Haritalar ve Waze yol tarifleri, şu an çalan</string>
-    <string name="setup_check_audio_subtitle">Telefonun sesinin araca ulaşmasını sağlayın</string>
     <string name="setup_action_set_up">Kur</string>
     <string name="setup_old_android_title">Eski bir Android sürümünde çalışıyor</string>
-    <string name="setup_old_android_message">AARE, Android 7\'de de çalışır, ancak daha iyi desteklenen temel sürüm Android 8\'dir. Android 7\'de bağlantı bildirimleri kendi kanallarına konamaz; bu nedenle sistem ayarlarında AARE\'nin diğer bildirimlerinden ayrı olarak sessize alınamaz. Diğer her şey aynı şekilde çalışır veya otomatik olarak daha eski bir yönteme geçer.</string>
+    <string name="setup_old_android_message">AARE, Android 6 ve 7\'de de çalışır, ancak daha iyi desteklenen temel sürüm Android 8\'dir. Android 6 ve 7\'de bağlantı bildirimleri kendi kanallarına konamaz; bu nedenle sistem ayarlarında AARE\'nin diğer bildirimlerinden ayrı olarak sessize alınamaz. Diğer her şey aynı şekilde çalışır veya otomatik olarak daha eski bir yönteme geçer.</string>
     <string name="setup_old_android_dont_show_again">Tekrar gösterme</string>
-    <string name="shizuku_setup_title">AARE\'nin izinlerini Shizuku ile verin</string>
-    <string name="shizuku_setup_subtitle">Tek dokunuşla, her iznin kendi iletişim kutusu olmadan eksik olanlar verilir: mikrofon, konum, kişiler, arama kaydı, takvim, telefon aramaları, yakındaki cihazlar (Bluetooth, Wi-Fi), yerel ağ, bildirimler ve bildirim erişimi</string>
     <string name="shizuku_setup_working">Veriliyor…</string>
     <string name="shizuku_setup_result_title">Shizuku ile verildi</string>
     <string name="shizuku_setup_nothing_to_grant">Her şey zaten verilmişti.</string>
@@ -341,6 +318,7 @@
     <string name="dash_card_map">Harita</string>
     <string name="dash_card_media">Müzik</string>
     <string name="dash_card_calendar">Sonraki takvim etkinliği</string>
+    <string name="dash_card_month">Bu ay</string>
     <string name="dash_cards_hint_turns">İlk kart en çok yeri alır, ikincisi her zaman görünür, diğerleri sırayla gösterilir: görmek için kaydırın.</string>
     <string name="dash_stack_previous">Önceki kart</string>
     <string name="dash_stack_next">Sonraki kart</string>
@@ -350,6 +328,10 @@
     <string name="dash_rotate_seconds">%1$d sn</string>
     <string name="dash_take_turns_title">Yeri olmayan kartlar sırayla gösterilir</string>
     <string name="dash_take_turns_subtitle">Son yerde, birer birer: görmek için kaydırın</string>
+    <string name="dash_layout_shared_title">Bu yerde birden fazla kart</string>
+    <string name="dash_layout_shared_hint">Birer birer: diğerlerini görmek için kaydırın</string>
+    <string name="dash_layout_shared_empty">Gösterecek bir şeyi olmayan kart yerini bir sonrakine bırakır.</string>
+    <string name="dash_layout_shared_choose">Kartları seç</string>
     <string name="dash_no_events">Etkinlik yok</string>
     <string name="faces_page_title">Saat ve özel kartlar</string>
     <string name="faces_section_own">Özel kartlar</string>
@@ -381,6 +363,9 @@
     <string name="rail_widget_temperature">Dış sıcaklık</string>
     <string name="rail_widget_battery">Telefon pili</string>
     <string name="rail_widget_weather">Hava durumu</string>
+    <string name="rail_buttons_title">Köşe düğmeleri</string>
+    <string name="rail_buttons_hint">Kenar çubuğunun (veya görev çubuğunun) sürücü tarafındaki ucunda, ilki köşede. Uygulamalar/Ana ekran her zaman kalır. Düzen düğmesi, bir pano düzeni kaydettiğinizde görünür.</string>
+    <string name="rail_button_layouts">Pano düzeni</string>
     <string name="setup_choice_wallpaper">Duvar kağıdı</string>
     <string name="setup_wallpaper_none">Yok</string>
     <string name="setup_wallpaper_photo">Fotoğraf</string>
@@ -397,6 +382,42 @@
     <string name="setup_section_driving">Sürüş</string>
     <string name="setup_toggle_passenger_title">Yolcu modu</string>
     <string name="setup_toggle_passenger_subtitle">Aracın sürüş durumunu yok sayar: yazma, uzun listeler ve telefon ekranı bir yolcu için hareket halindeyken de kullanılabilir. Sürücü, araç sürerken ekranı kullanmamalıdır.</string>
+    <string name="app_list_style_title">Uygulama listesi</string>
+    <string name="app_list_style_grid">Izgara</string>
+    <string name="app_list_style_list">Liste</string>
+    <string name="app_list_style_hint">Liste: tek sütun, seçili uygulama ortada daha büyük. Döner düğmeli araçlar için.</string>
+    <string name="app_list_look_title">Listenin görünümü</string>
+    <string name="app_list_look_plain">Sade</string>
+    <string name="app_list_look_dial">Kadran</string>
+    <string name="app_list_look_big_icon">Büyük simge</string>
+    <string name="app_list_look_carousel">Döner şerit</string>
+    <string name="app_list_look_knob">Düğme ve liste</string>
+    <string name="app_list_look_cards">Kartlar</string>
+    <string name="app_list_look_tray">Tepsi</string>
+    <string name="app_list_look_floor_dial">Zeminde kadran</string>
+    <string name="app_list_look_ring">Dönen halka</string>
+    <string name="app_list_accent_background">Arka plan rengi</string>
+    <string name="app_list_accent_selected">Seçili uygulamanın rengi</string>
+    <string name="app_list_accent_same">Vurgu rengiyle aynı</string>
+    <string name="app_list_look_hint">Duvar kağıdı panodakiyle aynıdır.</string>
+    <string name="app_list_shape_title">Konum</string>
+    <string name="app_list_shape_centre">Ortada</string>
+    <string name="app_list_shape_left">Solda</string>
+    <string name="app_list_shape_arc">Bir kadranın çevresinde</string>
+    <string name="app_list_shape_split">Solda, büyük simgeyle</string>
+    <string name="app_list_shape_carousel">Yan yana</string>
+    <string name="app_list_shape_knob">Düğmenin yanında adlar</string>
+    <string name="app_list_shape_cards">Kartlar</string>
+    <string name="app_list_shape_lens">Cam bir dairede</string>
+    <string name="app_list_background_title">Arka plan</string>
+    <string name="app_list_background_theme">Temanınki</string>
+    <string name="app_list_background_glow">Parıltı</string>
+    <string name="app_list_background_wallpaper">Duvar kağıdı</string>
+    <string name="app_list_highlight_title">Seçili uygulama</string>
+    <string name="app_list_highlight_box">Çerçeve</string>
+    <string name="app_list_highlight_bar">Renkli çubuk</string>
+    <string name="app_list_highlight_tray">Işıklı tepsi</string>
+    <string name="app_list_highlight_none">Yalnızca daha büyük</string>
     <string name="setup_section_app_list">Aracın uygulama listesinde</string>
     <string name="setup_app_list_hint">Arabada istemediğiniz uygulamaları kapatın.</string>
     <string name="setup_app_list_loading">Uygulamalar aranıyor…</string>
@@ -427,9 +448,13 @@
     <string name="setup_section_connection_log">Bağlantı günlüğü</string>
     <string name="setup_section_car_buttons">Araç düğmeleri</string>
     <string name="setup_car_buttons_hint">AARE\'nin bu araçtan gördüğü tuşlar. Her birinin ne yapacağını seçin; \"Varsayılan\" olarak bırakılan tuş normal davranışını korur.</string>
+    <string name="setup_car_buttons_hold_hint">Bir tuşu basılı tutmak başka bir şey yapabilir. Bu durumda kısa basış, tuşu bıraktığınızda çalışır.</string>
     <string name="setup_car_buttons_empty">Henüz düğme görülmedi. Bir araca bağlanıp birine basın.</string>
     <string name="setup_car_button_default">Varsayılan</string>
+    <string name="setup_car_button_press">Basma</string>
+    <string name="setup_car_button_hold">Basılı tutma</string>
     <string name="setup_car_action_home">Ana ekran</string>
+    <string name="setup_car_action_home_apps">Ana ekran / Uygulamalar</string>
     <string name="setup_car_action_back">Geri</string>
     <string name="setup_car_action_assistant">Sesli asistan</string>
     <string name="setup_car_action_play_pause">Oynat/duraklat</string>
@@ -438,6 +463,8 @@
     <string name="setup_car_action_open_navigation">Navigasyon uygulamasını aç</string>
     <string name="setup_car_action_open_media">Medya uygulamasını aç</string>
     <string name="setup_car_action_open_phone">Telefon uygulamasını aç</string>
+    <string name="setup_car_action_next_layout">Sonraki pano düzeni</string>
+    <string name="setup_car_action_layout_picker">Pano düzenini seç</string>
     <string name="setup_car_action_nothing">Hiçbir şey</string>
     <string name="setup_car_key_up">Yukarı</string>
     <string name="setup_car_key_down">Aşağı</string>
@@ -506,7 +533,6 @@
     <string name="accent_blue">Mavi</string>
     <string name="accent_white">Beyaz</string>
     <string name="setup_switch_dark_bar">Gündüz renklerinde bile koyu çubuk</string>
-    <string name="setup_switch_passenger">Yolcu modu: sürüş kısıtlaması yok (sürücü ekranı kullanmamalıdır)</string>
     <string name="setup_switch_message_notifications">Mesaj bildirimleri</string>
     <string name="setup_switch_audio_next_connection">Telefon sesi arabada (bir sonraki bağlantıda)</string>
     <string name="setup_nothing_to_open">Bu telefonda bunu açabilecek bir uygulama yok</string>
@@ -546,7 +572,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Mesajlar</string>
-    <string name="msg_page_subtitle">Bannerlar ve sesli okuma</string>
     <string name="msg_check_notification_access_subtitle">Mesajları arabada görmek için gerekli</string>
     <string name="msg_toggle_banners_title">Mesaj bildirimlerini göster</string>
     <string name="msg_toggle_banners_subtitle">Her yeni mesaj için araç ekranında bir banner</string>
@@ -600,7 +625,6 @@
     <string name="audio_about_recording">Telefonun çaldığı her şeyi, root veya Shizuku üzerinden tek akış olarak kaydeder. Ses yönlendirmeyi engelleyen telefonlar için bir yedek. Yol tarifi müziğin üzerinde çalar ve bildirim sesleri de gelir.</string>
     <string name="audio_about_capture_title">Ekran kaydı</string>
     <string name="audio_about_capture">İzin verdikten sonra her telefonda çalışır. Yalnızca müzik: yol tarifi yok ve telefon da çalmaya devam eder.</string>
-    <string name="audio_sound_title">Ses</string>
     <string name="audio_state_in_use">Kullanımda</string>
     <string name="audio_state_expected">Beklenen</string>
     <string name="audio_state_backup">Yedek</string>
@@ -635,29 +659,15 @@
     <string name="audio_action_allow_capture">Ekran kaydına izin ver</string>
     <string name="audio_notice_allow_capture">Ekran kaydına izin vermek için telefonda AARE\'yi açın: Android yalnızca orada sorar.</string>
     <string name="audio_settings_title">Araç sesi</string>
-    <string name="audio_page_subtitle">Telefonun sesi araca nasıl ulaşır</string>
     <string name="audio_toggle_enable_title">Arabada telefon sesi</string>
     <string name="audio_toggle_enable_subtitle">Müzik, podcast\'ler, asistan ve yönteme bağlı olarak navigasyon sesi</string>
     <string name="audio_toggle_full_volume_title">Araca tam ses</string>
     <string name="audio_toggle_full_volume_subtitle">Sesi Android Auto gibi tam seviyede gönderir ve düzeyi araç ayarlar. Bununla ilk sürüşten önce aracın sesini kısın: eskisinden çok daha yüksek çalar. Kapalı: telefonun medya sesi geçerlidir. Ses politikası yakalama (AARE sistem uygulaması olarak, Shizuku veya root), Android 12 ve üzeri. Bir sonraki bağlantıda etkinleşir.</string>
-    <string name="audio_using_method">Kullanılan: %1$s</string>
-    <string name="audio_no_method">Henüz bir yöntem kurulmadı: aşağıdan birini seçin.</string>
-    <string name="audio_section_methods">Yöntemler, en iyisi önce</string>
-    <string name="audio_policy_ready">Hazır. Müzik ve navigasyon sesi araca ayrı ayrı gider, telefon sessiz kalır.</string>
     <string name="audio_method_policy">Sistem uygulaması olarak</string>
     <string name="audio_method_shizuku_policy">Ses yönlendirme (Shizuku)</string>
     <string name="audio_method_shizuku">Çıkış kaydı</string>
     <string name="audio_method_root_policy">Ses yönlendirme (root)</string>
     <string name="audio_method_playback_capture">Ekran kaydı</string>
-    <string name="audio_policy_not_ready">Android Auto gibi: müzik ve navigasyon sesi ayrı, telefon hoparlörü kapalı. Rootlu bir telefon gerekir: AARE\'yi Magisk modülüyle sistem uygulaması olarak yükleyin (README\'ye bakın).</string>
-    <string name="audio_shizuku_ready">Hazır. Telefonun çaldığı her şey araca gider, navigasyon sesi dahil; telefon sessiz kalır.</string>
-    <string name="audio_shizuku_needs_android12">Android 12 veya daha yenisi gerekir.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku çalışıyor: AARE\'ye izin vermek için dokunun.</string>
-    <string name="audio_shizuku_install_hint">Root gerekmez. Shizuku\'yu yükleyin, başlatın (kablosuz hata ayıklama, her yeniden başlatmada bir kez), ardından buraya dönün.</string>
-    <string name="audio_root_ready">Hazır, root ile. Telefonun çaldığı her şey araca gider, navigasyon sesi dahil; telefon sessiz kalır.</string>
-    <string name="audio_shizuku_or_root_hint">Rootlu bir telefonda (KernelSU, Magisk, APatch…) root\'a izin vermek için dokunun. Aksi halde Shizuku\'yu yükleyip başlatın (kablosuz hata ayıklama, her yeniden başlatmada bir kez).</string>
-    <string name="audio_playback_ready">Hazır. Yalnızca medya: navigasyon sesi yok, bazı uygulamalar dışarıda kalır ve telefon da çalmaya devam eder.</string>
-    <string name="audio_playback_not_ready">Her yerde çalışır, sınırlarla: yalnızca medya, navigasyon sesi yok. Android ekranı kaydetmek için sorar: Tüm ekran\'ı seçin (telefon ekranı da bunu kullanır).</string>
     <string name="audio_notice_setup_hint">Telefonu arabada duymak için telefonda AARE\'yi açıp araç sesini kurun</string>
     <string name="audio_section_car_mic">Araç mikrofonu</string>
     <string name="audio_toggle_car_mic_title">Telefon uygulamaları için araç mikrofonu</string>
@@ -672,7 +682,6 @@
     <string name="phone_toggle_enable_subtitle">AARE\'nin barındıramadığı uygulamalar (Google Haritalar, Waze) için telefonun kendi ekranı. Telefon kilitliyken ve bir navigasyon uygulaması yönlendirme yapmıyorsa sürüş sırasında duraklatılır. Orada etkinleştirilmedikçe multimedya ünitesi sunucusunda sunulmaz</string>
     <string name="phone_check_touch_title">Telefon ekranında dokunma</string>
     <string name="phone_check_touch_subtitle">Erişilebilirlik\'te AARE\'yi açın. Yandan yüklenen uygulamalar için önce AARE\'nin uygulama bilgilerinde \"Kısıtlı ayarlara izin ver\" gerekebilir</string>
-    <string name="phone_hint_touch_capture">Görüntü, ekran kaydı iznini kullanır (Araç sesi sayfası, Tüm ekran\'ı seçin).</string>
     <string name="phone_app_row_subtitle">AARE\'nin barındıramadığı uygulamalar için telefonun kendi ekranı</string>
 
     <!-- standalone: launching ordinary phone apps on the car screen (root/Shizuku, parked only) -->
@@ -766,7 +775,6 @@
     <string name="assistant_stop_style_red_stop">Kırmızı durdur düğmesi, ses düğmesi de durdurur</string>
     <string name="assistant_links_subtitle">Seçilen asistanın yanıtlarındaki aare:// bağlantılarının müziği denetlemesine veya araç ekranında gezinme, uygulama açma ya da arama önermesine izin verin. Diğer uygulamalardan ve web sayfalarından gelen bağlantılar yok sayılır.</string>
     <string name="assistant_settings_title">Sesli asistan</string>
-    <string name="assistant_page_subtitle">Ses düğmesinin açtığı</string>
     <string name="assistant_same_as_phone">Telefondakiyle aynı</string>
     <string name="assistant_no_default">Telefonda varsayılan asistan ayarlanmamış</string>
     <string name="assistant_has_car_app_subtitle">Araç ekranında, aracın mikrofonuyla</string>
@@ -994,7 +1002,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Ana ekran</string>
     <string name="home_page_title">Ev eylemleri</string>
-    <string name="home_page_subtitle">Arabada MQTT veya HTTP ile akıllı ev düğmeleri ve değerleri</string>
     <string name="home_toggle_title">Ev eylemlerini arabada göster</string>
     <string name="home_toggle_subtitle">Bir Ev uygulaması ve pano kartı. AARE sunucularınıza yalnızca araç ekranı açıkken bağlanır.</string>
     <string name="home_intro">Eylemler, bir MQTT iletisi yayınlayan veya HTTP isteği gönderen düğmelerdir (garajı aç, ışıkları yak). Karolar, bir MQTT konusundan veya HTTP yanıtından bir değer gösterir. Home Assistant, REST API\'si, bir webhook veya MQTT üzerinden çalışır.</string>
@@ -1097,7 +1104,6 @@
     <string name="home_preset_http_webhook_subtitle">Bir adrese POST gönderir</string>
     <string name="home_preset_http_json">HTTP JSON değeri</string>
     <string name="home_preset_http_json_subtitle">Bir JSON yanıtından tek bir değeri gösteren, yoklanan karo</string>
-    <string name="home_car_empty">Ev eylemlerini telefonda kurun: AARE > Ev eylemleri.</string>
     <string name="home_confirm_question">%1$s şimdi yapılsın mı?</string>
     <string name="home_confirm_run">Çalıştır</string>
     <string name="home_action_done">Bitti</string>

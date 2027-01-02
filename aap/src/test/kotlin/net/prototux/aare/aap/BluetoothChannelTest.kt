@@ -21,9 +21,11 @@ import java.util.concurrent.TimeUnit
 /** The Bluetooth service channel: the pairing method the phone asks for, and the authentication answer. */
 class BluetoothChannelTest {
     private lateinit var hu: HeadUnitSimulator
+    private var knownAddress: String? = PHONE_ADDRESS
     private var bluetooth: BluetoothChannel? = null
     private val running = CountDownLatch(1)
     private val authData = LinkedBlockingQueue<String>()
+    private val pairingAnswers = LinkedBlockingQueue<String>()
 
     private fun connect(minor: Int, methods: List<BluetoothPairingMethod>) {
         val server = ServerSocket(0)
@@ -39,8 +41,10 @@ class BluetoothChannelTest {
             callbacks = object : AapSession.Callbacks {
                 override fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse): List<ServiceChannel> =
                     response.channelsList.filter { it.hasBluetoothService() }.map { s ->
-                        BluetoothChannel(s, PHONE_ADDRESS, object : BluetoothChannel.Listener {
+                        BluetoothChannel(s, knownAddress, object : BluetoothChannel.Listener {
                             override fun onAuthenticationData(authData: String) { this@BluetoothChannelTest.authData.add(authData) }
+                            override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) { pairingAnswers.add("paired=$alreadyPaired ok=$ok") }
+                            override fun onPairingDelayed() { pairingAnswers.add("delayed") }
                         }).also { bluetooth = it }
                     }
                 override fun onRunning(session: AapSession) = running.countDown()
@@ -80,6 +84,40 @@ class BluetoothChannelTest {
         val req = hu.pairingRequests.poll(3, TimeUnit.SECONDS)!!
         assertEquals(PHONE_ADDRESS, req.phoneAddress)
         assertEquals(BluetoothPairingMethod.BLUETOOTH_PAIRING_NUMERIC_COMPARISON, req.pairingMethod)
+    }
+
+    /** The car isn't ready to pair: the same request again later, not a refusal. */
+    @Test
+    fun aDelayedPairingIsAskedForAgain() {
+        connect(6, listOf(BluetoothPairingMethod.BLUETOOTH_PAIRING_PIN))
+        val first = hu.pairingRequests.poll(3, TimeUnit.SECONDS)!!
+        hu.answerPairing(MessageStatus.STATUS_BLUETOOTH_PAIRING_DELAYED)
+        assertEquals("delayed", pairingAnswers.poll(3, TimeUnit.SECONDS))
+        assertTrue(bluetooth!!.announceAgain())
+        assertEquals(first, hu.pairingRequests.poll(3, TimeUnit.SECONDS))
+        hu.answerPairing(MessageStatus.STATUS_SUCCESS, alreadyPaired = true)
+        assertEquals("paired=true ok=true", pairingAnswers.poll(3, TimeUnit.SECONDS))
+    }
+
+    /** The phone's address may be found out only during the session, when the car doesn't show the picture. */
+    @Test
+    fun theCarIsToldLateOnceTheAddressIsKnown() {
+        knownAddress = null
+        connect(6, listOf(BluetoothPairingMethod.BLUETOOTH_PAIRING_PIN))
+        assertFalse(bluetooth!!.announceAgain())
+        assertNull(hu.pairingRequests.poll(300, TimeUnit.MILLISECONDS))
+        assertTrue(bluetooth!!.announce(PHONE_ADDRESS))
+        assertEquals(PHONE_ADDRESS, hu.pairingRequests.poll(3, TimeUnit.SECONDS)!!.phoneAddress)
+        assertTrue("and again by itself", bluetooth!!.announceAgain())
+        assertEquals(PHONE_ADDRESS, hu.pairingRequests.poll(3, TimeUnit.SECONDS)!!.phoneAddress)
+    }
+
+    @Test
+    fun anyOtherStatusIsARefusal() {
+        connect(6, listOf(BluetoothPairingMethod.BLUETOOTH_PAIRING_PIN))
+        assertEquals(PHONE_ADDRESS, hu.pairingRequests.poll(3, TimeUnit.SECONDS)!!.phoneAddress)
+        hu.answerPairing(MessageStatus.STATUS_BLUETOOTH_AUTH_DATA_MISMATCH)
+        assertEquals("paired=false ok=false", pairingAnswers.poll(3, TimeUnit.SECONDS))
     }
 
     @Test

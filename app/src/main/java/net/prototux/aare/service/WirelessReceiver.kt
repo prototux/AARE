@@ -19,8 +19,8 @@ import net.prototux.aare.transport.wireless.WirelessConnector
  *
  * Both `ACL_CONNECTED` and `ACTION_UUID` are delivered to this manifest receiver, so SDP
  * refreshes triggered on `ACL_CONNECTED` are answered by a later `ACTION_UUID` broadcast
- * without registering a duplicate dynamic receiver. Non-AA devices (like a car's native
- * HFP/A2DP Bluetooth) are throttled via [WirelessAutoStarter.querySdpIfNeeded] so their
+ * without registering a duplicate dynamic receiver. Non-AA devices next to one that offers it (like
+ * a car's native HFP/A2DP Bluetooth) are throttled via [WirelessAutoStarter.querySdpIfNeeded] so their
  * connection doesn't collide with a wireless dongle's bootstrap.
  */
 class WirelessReceiver : BroadcastReceiver() {
@@ -29,7 +29,7 @@ class WirelessReceiver : BroadcastReceiver() {
         // The two actions are the system's alone, but this receiver is exported: another app can
         // still send it an intent with some other action, or none, and extras AARE can't read.
         if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED && intent.action != BluetoothDevice.ACTION_UUID) return
-        if (!Settings(context).wireless) return
+        if (!Settings(context).link.wireless) return
         val device = runCatching {
             IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
         }.getOrNull() ?: return
@@ -42,11 +42,11 @@ class WirelessReceiver : BroadcastReceiver() {
                     DiagLog.add("wireless: ACL_CONNECTED $label bonded=false uuids=$uuidsText sdp=no -> ignored")
                     return
                 }
-                val headUnit = WirelessAutoStarter.headUnitIn(intent)
+                val headUnit = WirelessAutoStarter.headUnitIn(context, intent)
                 if (headUnit != null) {
                     DiagLog.add("wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=no -> offers Android Auto wireless, connecting")
                     ProjectionService.startWireless(context, headUnit.address)
-                } else if (!WirelessAutoStarter.querySdpIfNeeded(context, device, DiagAapLog, "ACL_CONNECTED")) {
+                } else if (!WirelessAutoStarter.querySdpIfNeeded(context, device, DiagAapLog, "ACL_CONNECTED", connected = true)) {
                     DiagLog.add("wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=skipped (non-AA cached <24h)")
                 }
             }
@@ -57,7 +57,7 @@ class WirelessReceiver : BroadcastReceiver() {
                 val pending = WirelessAutoStarter.isSdpPending(context, device.address)
                 WirelessAutoStarter.clearSdpPending(context, device.address)
                 val connected = WirelessConnector.isConnected(device)
-                val headUnit = WirelessAutoStarter.headUnitIn(intent)
+                val headUnit = WirelessAutoStarter.headUnitIn(context, intent)
                 if (headUnit != null && (connected || pending)) {
                     DiagLog.add("wireless: ACTION_UUID $label acl=$connected pendingSdp=$pending uuids=$uuidsText -> offers Android Auto wireless, connecting")
                     ProjectionService.startWireless(context, headUnit.address)

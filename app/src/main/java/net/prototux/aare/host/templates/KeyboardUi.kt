@@ -1,10 +1,5 @@
 package net.prototux.aare.host.templates
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import net.prototux.aare.ui.car.rotaryArea
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -177,6 +174,9 @@ private fun KeyCap(modifier: Modifier, bg: Color, onClick: () -> Unit, content: 
     ) { content() }
 }
 
+/** As long as Android's own caret is there, and gone. */
+private const val CARET_MS = 500L
+
 /**
  * A read-only text field look: the text (or hint), a blinking caret while the keyboard is open,
  * and a clear button. Tapping it asks for the keyboard via [onFocus].
@@ -195,17 +195,11 @@ internal fun CarTextField(
 ) {
     val scheme = MaterialTheme.colorScheme
     val d = LocalCarDimens.current
-    // animate only while editing: the car display is a video stream, idle frames are free
-    val caretAlpha = if (editing) {
-        val alpha by rememberInfiniteTransition(label = "caret").animateFloat(
-            initialValue = 1f,
-            targetValue = 0f,
-            animationSpec = infiniteRepeatable(tween(530), RepeatMode.Reverse),
-            label = "caret",
-        )
-        alpha
-    } else {
-        1f
+    // It is there or not, and doesn't fade: the car's screen is a video, and a fade had all of it drawn and sent 60 times a second.
+    var caret by remember { mutableStateOf(true) }
+    LaunchedEffect(editing, value) {
+        caret = true
+        while (editing) { delay(CARET_MS); caret = !caret }
     }
     val border = when {
         error -> scheme.error
@@ -215,7 +209,7 @@ internal fun CarTextField(
     Row(
         modifier.height(d.touchTarget - 4.dp).clip(RoundedCornerShape(percent = 50)).background(border)
             .padding(2.dp).clip(RoundedCornerShape(percent = 50)).background(scheme.surfaceContainerHigh)
-            .carClickable(RoundedCornerShape(percent = 50), onClick = onFocus).padding(start = 22.dp, end = 8.dp),
+            .carClickable(RoundedCornerShape(percent = 50), onClick = onFocus).padding(start = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
@@ -236,7 +230,7 @@ internal fun CarTextField(
                     overflow = TextOverflow.Clip,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (editing) Box(Modifier.padding(start = 2.dp).width(3.dp).height(30.dp).alpha(caretAlpha).background(scheme.primary))
+                if (editing) Box(Modifier.padding(start = 2.dp).width(3.dp).height(30.dp).alpha(if (caret) 1f else 0f).background(scheme.primary))
                 if (shown.isEmpty()) {
                     Text(hint, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
                 }
@@ -244,7 +238,7 @@ internal fun CarTextField(
         }
         if (value.isNotEmpty()) {
             Box(
-                Modifier.size(56.dp).clip(RoundedCornerShape(percent = 50))
+                Modifier.size(d.touchTarget - 8.dp).clip(CircleShape)
                     .carClickable(CircleShape, onClick = onClear),
                 contentAlignment = Alignment.Center,
             ) {

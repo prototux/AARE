@@ -7,13 +7,14 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
-import net.prototux.aare.aap.pcm.Wav
+import net.prototux.aare.aap.concurrentSet
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import net.prototux.aare.link.pcm.Wav
 
 /**
  * Another engine on the phone (Google's, Samsung's...) doing the actual speaking for AARE's voice
@@ -29,7 +30,7 @@ class DelegateEngine(private val context: Context, val packageName: String?) {
     private val bound = CountDownLatch(1)
     @Volatile private var ok = false
     private val done = ConcurrentHashMap<String, CountDownLatch>()
-    private val failed = ConcurrentHashMap.newKeySet<String>()
+    private val failed = concurrentSet<String>()
     private val ids = AtomicInteger()
     /**
      * The engine turned a prompt away without trying: its process went (an app update, the system

@@ -1,5 +1,6 @@
 package net.prototux.aare.car
 
+import android.app.NotificationManager
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,5 +18,16 @@ class ShowsMessageTest {
     fun aMutedAppGetsNoAutoReply() {
         assertFalse(autoReplies("com.whatsapp", setOf("com.whatsapp")))
         assertTrue(autoReplies("com.whatsapp", setOf("org.telegram.messenger")))
+    }
+
+    @Test
+    fun aSilencedPhoneAnnouncesNothingInTheCar() {
+        assertFalse(announcesMessages(NotificationManager.INTERRUPTION_FILTER_NONE))
+        assertFalse(announcesMessages(NotificationManager.INTERRUPTION_FILTER_ALARMS))
+        // "Priority only": also what AARE's own Do Not Disturb sets while driving.
+        assertTrue(announcesMessages(NotificationManager.INTERRUPTION_FILTER_PRIORITY))
+        assertTrue(announcesMessages(NotificationManager.INTERRUPTION_FILTER_ALL))
+        assertTrue(announcesMessages(NotificationManager.INTERRUPTION_FILTER_UNKNOWN))
+        assertTrue(announcesMessages(null))
     }
 }

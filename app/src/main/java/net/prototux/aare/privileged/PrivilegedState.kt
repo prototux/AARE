@@ -90,6 +90,9 @@ data class PrivilegedState(
     /** Answering the car's Bluetooth pairing through Shizuku: [audioShizuku]'s Android 12+, stricter than it looks needed. */
     val bluetoothPairing: Boolean get() = audioShizuku
 
+    /** Reading the phone's own Bluetooth address, by either path: a plain command, any version. */
+    val phoneAddress: Boolean get() = shizukuReady || rootUsable
+
     /** The setup grants through Shizuku (AARE's permissions, notification access, the other projection app): any version. */
     val setupGrants: Boolean get() = shizukuReady
 

@@ -28,7 +28,7 @@ class CarPresenceService : CompanionDeviceService() {
     }
 
     private fun appeared(address: String?) {
-        if (address == null || !Settings(this).wireless) return
+        if (address == null || !Settings(this).link.wireless) return
         DiagLog.add("wireless: associated car ${address.uppercase()} is in Bluetooth range, connecting")
         ProjectionService.startWireless(this, address.uppercase())
     }

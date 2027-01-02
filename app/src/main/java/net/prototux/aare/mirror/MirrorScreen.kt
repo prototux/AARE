@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +57,10 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
     // accessibility service) could be anything, a video included, even while a route is guiding.
     val locked = rememberKeyguardLocked()
     val allowed = !locked && (!driving || (foreground != null && foreground in navApps))
+    // Driving, with the phone's keyboard up (a passenger types a place): the map stays, but nothing
+    // can be typed from the car.
+    val keyboard by MirrorTouchService.keyboardShown.collectAsState()
+    val touches by rememberUpdatedState(!driving || !keyboard)
     var mirroring by remember { mutableStateOf(true) }
     // The screen-capture consent. Car audio through Shizuku, root or an audio policy never asks
     // for it, so the phone screen can be the only thing that needs it (#159).
@@ -109,7 +114,7 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
                             points += c.position
                             c.consume()
                             if (!c.pressed) {
-                                replay(context, size.width, size.height, points.map { it.x to it.y }, c.uptimeMillis - start, viewConfiguration.touchSlop)
+                                if (touches) replay(context, size.width, size.height, points.map { it.x to it.y }, c.uptimeMillis - start, viewConfiguration.touchSlop)
                                 break
                             }
                         }

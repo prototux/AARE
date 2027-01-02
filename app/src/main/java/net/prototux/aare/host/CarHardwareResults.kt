@@ -1,6 +1,5 @@
 package net.prototux.aare.host
 
-import aap_protobuf.service.sensorsource.message.SensorTypeOuterClass.SensorType
 import android.location.Location
 import androidx.car.app.hardware.common.CarValue
 import androidx.car.app.hardware.info.Accelerometer
@@ -13,6 +12,8 @@ import androidx.car.app.hardware.info.Mileage
 import androidx.car.app.hardware.info.Model
 import androidx.car.app.hardware.info.Speed
 import androidx.car.app.hardware.info.TollCard
+import net.prototux.aare.link.CarSensor
+import net.prototux.aare.link.CarVector
 import net.prototux.aare.car.CarData
 
 /**
@@ -38,16 +39,16 @@ object CarHardwareResults {
     const val CAR_LOCATION = 23
 
     /** Result types that depend on each kind of sensor data, to push only what changed. */
-    fun typesFor(changed: Set<CarData.Kind>): Set<Int> = buildSet {
+    fun typesFor(changed: Set<CarSensor>): Set<Int> = buildSet {
         for (k in changed) when (k) {
-            CarData.Kind.SPEED -> add(SPEED)
-            CarData.Kind.ODOMETER -> add(MILEAGE)
-            CarData.Kind.FUEL, CarData.Kind.ENERGY_MODEL -> add(ENERGY_LEVEL)
-            CarData.Kind.TOLL_CARD -> add(TOLL)
-            CarData.Kind.ACCELEROMETER -> add(ACCELEROMETER)
-            CarData.Kind.GYROSCOPE -> add(GYROSCOPE)
-            CarData.Kind.COMPASS -> add(COMPASS)
-            CarData.Kind.LOCATION -> add(CAR_LOCATION)
+            CarSensor.SPEED -> add(SPEED)
+            CarSensor.ODOMETER -> add(MILEAGE)
+            CarSensor.FUEL, CarSensor.ENERGY_MODEL -> add(ENERGY_LEVEL)
+            CarSensor.TOLL_CARD -> add(TOLL)
+            CarSensor.ACCELEROMETER -> add(ACCELEROMETER)
+            CarSensor.GYROSCOPE -> add(GYROSCOPE)
+            CarSensor.COMPASS -> add(COMPASS)
+            CarSensor.LOCATION -> add(CAR_LOCATION)
             else -> Unit
         }
     }
@@ -68,22 +69,22 @@ object CarHardwareResults {
                     .setYear(id.year?.let { CarValue(it, now(), CarValue.STATUS_SUCCESS) } ?: unavailable())
                     .build()
             }
-            ENERGY_PROFILE -> if (!s.has(SensorType.SENSOR_FUEL) && s.fuelTypes.isEmpty()) null else EnergyProfile.Builder()
+            ENERGY_PROFILE -> if (!s.has(CarSensor.FUEL) && s.fuelTypes.isEmpty()) null else EnergyProfile.Builder()
                 .setFuelTypes(intList(s.fuelTypes))
                 .setEvConnectorTypes(intList(s.evConnectorTypes))
                 .build()
-            ENERGY_LEVEL -> if (!s.has(SensorType.SENSOR_FUEL) && !s.has(SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA)) null else energyLevel(s)
-            SPEED -> if (!s.has(SensorType.SENSOR_SPEED)) null else Speed.Builder()
+            ENERGY_LEVEL -> if (!s.has(CarSensor.FUEL) && !s.has(CarSensor.ENERGY_MODEL)) null else energyLevel(s)
+            SPEED -> if (!s.has(CarSensor.SPEED)) null else Speed.Builder()
                 .setRawSpeedMetersPerSecond(s.speed?.let { CarValue(it.value.metersPerSecond, it.atMillis, CarValue.STATUS_SUCCESS) } ?: unavailable())
                 // The speed the dashboard shows (usually a little above the real one) and its unit aren't in AAP.
                 .setDisplaySpeedMetersPerSecond(unimplemented())
                 .setSpeedDisplayUnit(unimplemented())
                 .build()
-            MILEAGE -> if (!s.has(SensorType.SENSOR_ODOMETER)) null else Mileage.Builder()
+            MILEAGE -> if (!s.has(CarSensor.ODOMETER)) null else Mileage.Builder()
                 .setOdometerMeters(s.odometer?.let { CarValue(it.value.km * 1000f, it.atMillis, CarValue.STATUS_SUCCESS) } ?: unavailable())
                 .setDistanceDisplayUnit(unimplemented())
                 .build()
-            TOLL -> if (!s.has(SensorType.SENSOR_TOLL_CARD)) null else TollCard.Builder()
+            TOLL -> if (!s.has(CarSensor.TOLL_CARD)) null else TollCard.Builder()
                 // AAP only says whether a card is inserted, not whether it is valid: present counts as valid.
                 .setCardState(s.tollCardPresent?.let {
                     CarValue(if (it.value) TollCard.TOLLCARD_STATE_VALID else TollCard.TOLLCARD_STATE_NOT_INSERTED, it.atMillis, CarValue.STATUS_SUCCESS)
@@ -91,8 +92,8 @@ object CarHardwareResults {
                 .build()
             // AAP has no charge-port data.
             EV_STATUS -> null
-            ACCELEROMETER -> if (!s.has(SensorType.SENSOR_ACCELEROMETER_DATA)) null else Accelerometer(vector(s.accelerometer))
-            GYROSCOPE -> if (!s.has(SensorType.SENSOR_GYROSCOPE_DATA)) null else Gyroscope(vector(s.gyroscope))
+            ACCELEROMETER -> if (!s.has(CarSensor.ACCELEROMETER)) null else Accelerometer(vector(s.accelerometer))
+            GYROSCOPE -> if (!s.has(CarSensor.GYROSCOPE)) null else Gyroscope(vector(s.gyroscope))
             COMPASS -> heading?.let { h ->
                 // [azimuth, pitch, roll] in degrees; pitch and roll only when the car gives both.
                 val c = s.compass?.value
@@ -104,7 +105,7 @@ object CarHardwareResults {
                 location != null -> CarHardwareLocation(CarValue(location, now(), CarValue.STATUS_SUCCESS))
                 // The car has GPS but no fix yet: "not yet", not "not supported", which CoMaps
                 // takes as final and stops listening for the rest of the drive.
-                s.has(SensorType.SENSOR_LOCATION) -> CarHardwareLocation(unavailable())
+                s.has(CarSensor.LOCATION) -> CarHardwareLocation(unavailable())
                 else -> null
             }
             else -> null
@@ -122,7 +123,7 @@ object CarHardwareResults {
         val battery: CarValue<Float> = when {
             electric && level.status == CarValue.STATUS_SUCCESS -> level
             model != null -> model
-            electric || s.has(SensorType.SENSOR_VEHICLE_ENERGY_MODEL_DATA) -> unavailable()
+            electric || s.has(CarSensor.ENERGY_MODEL) -> unavailable()
             else -> unimplemented()
         }
         return EnergyLevel.Builder()
@@ -136,7 +137,7 @@ object CarHardwareResults {
     }
 
     /** [x, y, z]; an axis the car leaves out counts as 0. */
-    private fun vector(v: CarData.Timed<CarData.Vector3>?): CarValue<List<Float>> =
+    private fun vector(v: CarData.Timed<CarVector>?): CarValue<List<Float>> =
         v?.let { CarValue(listOf(it.value.x ?: 0f, it.value.y ?: 0f, it.value.z ?: 0f), it.atMillis, CarValue.STATUS_SUCCESS) } ?: unavailable()
 
     private fun text(value: String): CarValue<String> =

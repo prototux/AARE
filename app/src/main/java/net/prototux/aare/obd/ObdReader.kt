@@ -11,7 +11,7 @@ import net.prototux.aare.Settings
 import java.io.IOException
 
 /**
- * Reads an OBD2 adapter continuously while a car is connected (opt-in, Settings.obdAdapter), for
+ * Reads an OBD2 adapter continuously while a car is connected (opt-in, Settings.extras.obdAdapter), for
  * the Car data viewers: engine data many head units don't send over AAP (revs, coolant, battery…).
  *
  * An adapter takes one connection at a time: it's held only between [start] and [stop] (the car
@@ -150,7 +150,7 @@ object ObdReader {
 
     private fun connect(context: Context): ObdLink? {
         if (!BluetoothObdLink.bluetoothOn(context)) return null
-        for (device in BluetoothObdLink.pairedAdapters(context, Settings(context).obdAdapterAddress)) {
+        for (device in BluetoothObdLink.pairedAdapters(context, Settings(context).extras.obdAdapterAddress)) {
             try {
                 return BluetoothObdLink(device)
             } catch (e: IOException) {

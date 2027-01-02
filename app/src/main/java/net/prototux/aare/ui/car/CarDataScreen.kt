@@ -28,6 +28,8 @@ import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.DtcCodes
+import net.prototux.aare.link.CarVector
+import net.prototux.aare.link.TurnSignal
 import net.prototux.aare.obd.ObdReader
 import net.prototux.aare.obd.ObdReadings
 import net.prototux.aare.service.ProjectionService
@@ -36,15 +38,20 @@ import net.prototux.aare.service.ProjectionService
  * A read-only diagnostics screen on the car: the same live data as the phone's "Car data" page
  * (speed, gear, fuel, sensors…), rendered in the car UI so it can be checked from the head unit.
  * All values come from the self-updating [CarData.state] and [ProjectionService.state].
+ * While driving ([drivingRestricted]) a few large values stand in for the list ([CarDataGlance]).
  */
 @Composable
-internal fun CarDataScreen(modifier: Modifier) {
+internal fun CarDataScreen(modifier: Modifier, drivingRestricted: Boolean = false) {
     val car by CarData.state.collectAsState()
     val proj by ProjectionService.state.collectAsState()
     val obdStatus by ObdReader.status.collectAsState()
     val obd by ObdReader.readings.collectAsState()
     val ctx = LocalContext.current
-    val obdOn = remember { Settings(ctx).obdAdapter }
+    val obdOn = remember { Settings(ctx).extras.obdAdapter }
+    if (drivingRestricted && car.connected) {
+        CarDataGlance(glanceValues(car, obd.takeIf { obdOn }), modifier)
+        return
+    }
     val rows = carDataLines(car, proj) + if (obdOn && car.connected) obdDataLines(obdStatus, obd) else emptyList()
     if (rows.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -106,7 +113,7 @@ private fun carDataLines(car: CarData.State, proj: ProjectionService.State): Lis
         }
         if (open.isEmpty()) stringResource(R.string.car_data_closed) else open.joinToString(", ") })
     add(stringResource(R.string.car_data_lights), car.lights?.let { l ->
-        listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != CarData.Turn.NONE }?.name?.lowercase(),
+        listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != TurnSignal.NONE }?.name?.lowercase(),
             if (l.value.hazard == true) stringResource(R.string.car_data_hazard) else null).joinToString(" · ").ifBlank { null } })
     add(stringResource(R.string.car_data_passenger), yesNo(car.passengerPresent?.value))
     add(stringResource(R.string.car_data_toll), yesNo(car.tollCardPresent?.value))
@@ -132,11 +139,11 @@ internal fun dtcText(bytes: ByteArray?): String? {
     return DtcCodes.describeAll(context, bytes, catalogue).joinToString("\n")
 }
 
-private fun xyz(v: CarData.Vector3): String? =
+private fun xyz(v: CarVector): String? =
     listOf(v.x, v.y, v.z).let { if (it.all { c -> c == null }) null else it.joinToString(", ") { c -> c?.let { "%.2f".format(it) } ?: "–" } }
 
 /**
- * (label, value) for the OBD2 adapter's readings (Settings.obdAdapter), shared by the car screen and
+ * (label, value) for the OBD2 adapter's readings (Settings.extras.obdAdapter), shared by the car screen and
  * the phone's Car data page: its state first, then what the car answered.
  */
 @Composable

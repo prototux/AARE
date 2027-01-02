@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Navigation
@@ -42,10 +43,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import net.prototux.aare.R
 import net.prototux.aare.car.AgendaDay
 import net.prototux.aare.car.AgendaItem
@@ -106,12 +110,12 @@ private fun FittedWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fi
 
 /**
  * The calendar card: one event looks as it always has ([CalendarCard], with its day when it isn't
- * today); more than one (Settings.calendarAgendaCount > 1) becomes an agenda, each row labelled
+ * today); more than one (Settings.dashboard.calendarAgendaCount > 1) becomes an agenda, each row labelled
  * with its day ("today", "tomorrow", or the weekday) and time, still with a shortcut to navigate
  * where it has a place. Only the rows the card's height holds are shown.
  */
 @Composable
-internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) -> Unit, modifier: Modifier) {
+internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) -> Unit, onDismiss: (NextEvent) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val items = remember(events) { labelAgenda(events, System.currentTimeMillis(), TimeZone.getDefault()) }
     val rowHeight = LocalCarDimens.current.touchTarget
@@ -122,9 +126,9 @@ internal fun CalendarAgendaCard(events: List<NextEvent>, onNavigate: (String) ->
         val first = items.first()
         if (items.size == 1 || rows <= 1) {
             // A later day's event says which day; today's keeps the card's usual time (or "Today").
-            CalendarCard(first.event, onNavigate, Modifier.fillMaxSize(), whenLabel = agendaWhen(first, context).takeIf { first.day != AgendaDay.Today })
+            CalendarCard(first.event, onNavigate, { onDismiss(first.event) }, Modifier.fillMaxSize(), whenLabel = agendaWhen(first, context).takeIf { first.day != AgendaDay.Today })
         } else {
-            AgendaRows(items.take(rows), rowHeight, context, onNavigate)
+            AgendaRows(items.take(rows), rowHeight, maxWidth, context, onNavigate, onDismiss)
         }
     }
 }
@@ -137,21 +141,27 @@ internal fun agendaRowsThatFit(height: Dp, rowHeight: Dp, padding: Dp, spacing: 
     ((height - padding * 2 + spacing) / (rowHeight + spacing)).toInt().coerceAtLeast(0)
 
 @Composable
-private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, context: Context, onNavigate: (String) -> Unit) {
-    Column(Modifier.padding(cardPadding(20.dp, AGENDA_PADDING)), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
+private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, width: Dp, context: Context, onNavigate: (String) -> Unit, onDismiss: (NextEvent) -> Unit) {
+    Column(Modifier.padding(cardPadding(start = 20.dp, top = AGENDA_PADDING, end = 8.dp, bottom = AGENDA_PADDING)), verticalArrangement = Arrangement.spacedBy(AGENDA_SPACING)) {
         items.forEach { item ->
             Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(agendaWhen(item, context), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(item.event.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (item.event.location.isNotBlank()) {
+                val hasPlace = item.event.location.isNotBlank()
+                if (hasPlace) {
                     RoundIcon(Icons.Rounded.Navigation, stringResource(R.string.dash_event_navigate), filled = false) { onNavigate(item.event.location) }
                 }
+                if (dismissFits(width - 28.dp - if (hasPlace) rowHeight else 0.dp, rowHeight))
+                    RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { onDismiss(item.event) }
             }
         }
     }
 }
+
+/** Whether a dismiss button [touch] wide leaves an event's text enough of [width] to read. Without room, the event has none. */
+internal fun dismissFits(width: Dp, touch: Dp): Boolean = width - touch >= 110.dp
 
 /** "Today", "Tomorrow", or the weekday: the day of an event. */
 internal fun agendaDay(item: AgendaItem, context: Context): String =
@@ -168,38 +178,54 @@ private fun agendaWhen(item: AgendaItem, context: Context): String {
     return if (item.event.allDay) day else "$day · " + DateFormat.getTimeFormat(context).format(item.event.startMs)
 }
 
-/** The next calendar event, with a shortcut to navigate to its place. */
+/** The next calendar event, with a shortcut to navigate to its place and a button to dismiss it. */
 @Composable
-internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, modifier: Modifier, whenLabel: String? = null) {
+internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, onDismiss: () -> Unit, modifier: Modifier, whenLabel: String? = null) {
     val context = LocalContext.current
     val time = whenLabel ?: if (event.allDay) stringResource(R.string.dash_event_today) else DateFormat.getTimeFormat(context).format(event.startMs)
     // A narrow card (a saved layout) gets less padding and a time that shrinks to fit; at the
     // automatic layout's sizes it's as it always was.
     BoxWithConstraints(modifier) {
-    val narrow = LocalDashFit.current && maxWidth < 220.dp
-    Column(Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
-        verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
-            Spacer(Modifier.width(if (narrow) 6.dp else 10.dp))
-            if (narrow) FitText(time, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), minSize = 10.sp)
-            else Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        }
-        Spacer(Modifier.height(6.dp))
-        CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
-        if (event.location.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer)
-                    .carClickable(MaterialTheme.shapes.medium) { onNavigate(event.location) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                CardText(event.location, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, minSize = 10.sp)
+        val narrow = LocalDashFit.current && maxWidth < 220.dp
+        val touch = LocalCarDimens.current.touchTarget
+        // On a round card the button moves in with the text, clear of the corner.
+        val inset = LocalCardInset.current
+        val endPad = maxOf(if (narrow) 4.dp else 24.dp, inset.horizontal)
+        val dismissable = dismissFits(maxWidth - maxOf(if (narrow) 14.dp else 24.dp, inset.horizontal) - inset.horizontal, touch)
+        // Overlay the 76 dp dismiss button in the top-end corner so the header row keeps its
+        // original height (a short card with a 2-line title and location stays unclipped), while
+        // reserving horizontal space beside the time and title so text never draws under the X.
+        val clearDismiss = if (dismissable) (touch + inset.horizontal - endPad).coerceAtLeast(0.dp) else 0.dp
+        Column(
+            Modifier.fillMaxSize().padding(if (narrow) cardPadding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 14.dp) else cardPadding(24.dp)),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(Modifier.padding(end = clearDismiss), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Event, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(if (narrow) 20.dp else 24.dp))
+                Spacer(Modifier.width(if (narrow) 6.dp else 10.dp))
+                if (narrow) FitText(time, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), minSize = 10.sp)
+                else Text(time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.padding(end = clearDismiss)) {
+                CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
+            }
+            if (event.location.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer)
+                        .carClickable(MaterialTheme.shapes.medium) { onNavigate(event.location) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    CardText(event.location, MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, minSize = 10.sp)
+                }
             }
         }
-    }
+        if (dismissable) Box(Modifier.align(Alignment.TopEnd).padding(cardPadding(0.dp))) {
+            RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false, onClick = onDismiss)
+        }
     }
 }
 
@@ -211,12 +237,18 @@ private val WALLPAPERS = mapOf(
 )
 val WALLPAPER_NAMES = WALLPAPERS.keys.toList()
 
+internal fun wallpaperLabel(name: String): Int = when (name) {
+    "dusk" -> R.string.setup_wallpaper_dusk
+    "forest" -> R.string.setup_wallpaper_forest
+    else -> R.string.setup_wallpaper_ocean
+}
+
 /** The dashboard's wallpaper, filling [modifier]; nothing for "none". */
 @Composable
 internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {
     val image = ui.wallpaperImage
     when {
-        ui.wallpaper == net.prototux.aare.Settings.WALLPAPER_CUSTOM && image != null ->
+        ui.wallpaper == net.prototux.aare.settings.LookPrefs.WALLPAPER_CUSTOM && image != null ->
             Image(image.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop)
         else -> WALLPAPERS[ui.wallpaper]?.let { colors -> Box(modifier.background(Brush.linearGradient(colors))) }
     }
@@ -225,15 +257,47 @@ internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {
 /** The latest message, for the third card of very wide dashboards. */
 @Composable
 internal fun LatestNotification(n: CarNotice, driving: Boolean) {
-    Column(Modifier.padding(cardPadding(24.dp)), verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.dash_latest_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    BoxWithConstraints(Modifier.padding(cardPadding(24.dp))) {
+        // Fit whole lines to the card: a short card clipped the text through the middle of a line. The
+        // message gets the lines that fit (up to 3); with no room for one, the header makes way for it.
+        val type = MaterialTheme.typography
+        val fit = notificationFit(maxHeight, type.labelLarge.lineHeight, type.titleMedium.lineHeight, type.bodyMedium.lineHeight)
+        Column {
+            if (fit.header) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.dash_latest_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(NOTIFICATION_HEADER_GAP))
+            }
+            Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (fit.bodyLines > 0) {
+                Text(if (driving && n.message) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = fit.bodyLines, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (driving) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
+}
+
+private val NOTIFICATION_ICON = 24.dp // the header row is the taller of the bell and its label
+private val NOTIFICATION_HEADER_GAP = 6.dp
+
+internal data class NotificationFit(val header: Boolean, val bodyLines: Int)
+
+/** What of the latest-notification card fits in [height]: the header, and how many message lines (0..3). */
+@Composable
+internal fun notificationFit(height: Dp, headerLine: TextUnit, titleLine: TextUnit, bodyLine: TextUnit): NotificationFit {
+    val d = LocalDensity.current
+    // A style without a line height: assume a generous one rather than throw.
+    fun TextUnit.lineDp() = with(d) { if (isSpecified) toDp() else 28.sp.toDp() }
+    return notificationFit(height, headerLine.lineDp(), titleLine.lineDp(), bodyLine.lineDp())
+}
+
+internal fun notificationFit(height: Dp, headerLine: Dp, titleLine: Dp, bodyLine: Dp): NotificationFit {
+    fun lines(room: Dp) = if (bodyLine <= 0.dp) 3 else ((room - titleLine) / bodyLine).toInt().coerceIn(0, 3)
+    val withHeader = lines(height - maxOf(NOTIFICATION_ICON, headerLine) - NOTIFICATION_HEADER_GAP)
+    if (withHeader >= 1) return NotificationFit(true, withHeader)
+    return NotificationFit(false, lines(height))
 }

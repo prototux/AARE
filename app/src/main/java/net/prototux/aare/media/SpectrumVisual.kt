@@ -13,8 +13,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
-import net.prototux.aare.Settings
 import net.prototux.aare.audio.Spectrum
+import net.prototux.aare.settings.VisualizerPrefs
 
 /**
  * Spectrum bars rising from the bottom, rounded or square, colored by height (one gradient over
@@ -22,7 +22,7 @@ import net.prototux.aare.audio.Spectrum
  * in dB from [Spectrum.FLOOR_DB] (empty) to 0 dBFS (full).
  */
 object SpectrumVisual : NowPlayingVisual {
-    override val id = Settings.VISUAL_SPECTRUM
+    override val id = VisualizerPrefs.VISUAL_SPECTRUM
 
     @Composable
     override fun Content(frames: SpectrumFrames, stereo: Boolean, style: VisualStyle, modifier: Modifier) {

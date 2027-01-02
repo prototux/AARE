@@ -24,6 +24,7 @@ import java.io.File
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
+import net.prototux.aare.link.CarMicListener
 
 /**
  * A desktop "phone": listens like the developer head-unit server (TCP 5277) and streams an H.264
@@ -74,7 +75,8 @@ fun main(args: Array<String>) {
                                     override fun onKeyFrameNeeded() = println("head unit fell behind; waiting for next key frame")
                                 }).also { video = it }
                                 s.hasMediaSinkService() && s.mediaSinkService.audioType != AudioStreamType.AUDIO_STREAM_TELEPHONY -> AudioChannel(s)
-                                s.hasMediaSourceService() -> MicrophoneChannel(s, object : MicrophoneChannel.Listener {
+                                s.hasMediaSourceService() -> MicrophoneChannel(s, object : CarMicListener {
+                                    override fun onMicOpened(ok: Boolean) = Unit
                                     override fun onMicData(data: ByteArray, offset: Int, length: Int, timestampUs: Long) = Unit
                                 })
                                 s.hasInputSourceService() -> InputChannel(s, object : InputChannel.Listener {

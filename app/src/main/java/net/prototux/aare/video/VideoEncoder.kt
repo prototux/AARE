@@ -11,22 +11,20 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import net.prototux.aare.link.VideoCodecKind
+
+/** The profile asked of the encoder; null: its own choice. */
+private val VideoCodecKind.profile: Int? get() = when (this) {
+    VideoCodecKind.H264 -> MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline
+    VideoCodecKind.H265 -> MediaCodecInfo.CodecProfileLevel.HEVCProfileMain
+    VideoCodecKind.VP9, VideoCodecKind.AV1 -> null
+}
 
 /**
- * A video codec the phone can feed a head unit, mapped to its MediaCodec MIME type and the
- * profile/level we ask for. We only ever use codecs the phone can encode in *hardware* (see
- * [VideoEncoder.hardwareEncodes]); the level table is tuned for H.264, where it is well tested,
- * and left to the encoder for the others (the config fallback drops it if it is rejected anyway).
+ * H.264 pins the level to the macroblock rate, where it is well tested; the others let the encoder
+ * choose (the config fallback drops it if it is rejected anyway).
  */
-enum class VideoCodecKind(val label: String, val mime: String, val profile: Int?) {
-    H264("H.264", MediaFormat.MIMETYPE_VIDEO_AVC, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline),
-    H265("H.265", MediaFormat.MIMETYPE_VIDEO_HEVC, MediaCodecInfo.CodecProfileLevel.HEVCProfileMain),
-    VP9("VP9", MediaFormat.MIMETYPE_VIDEO_VP9, null),
-    AV1("AV1", MediaFormat.MIMETYPE_VIDEO_AV1, null);
-
-    /** H.264 pins the level to the macroblock rate; the others let the encoder choose. */
-    fun levelFor(w: Int, h: Int, fps: Int): Int? = if (this == H264) h264LevelFor(w, h, fps) else null
-}
+private fun VideoCodecKind.levelFor(w: Int, h: Int, fps: Int): Int? = if (this == VideoCodecKind.H264) h264LevelFor(w, h, fps) else null
 
 /**
  * Hardware video encoder fed by a Surface (a virtual display renders into it); H.264 by default,
@@ -55,11 +53,13 @@ class VideoEncoder(
     /** SPS/PPS only in the codec config, not repeated before key frames (vehicles.json `videoHeadersOnce`). */
     private val headersOnce: Boolean = false,
     /**
-     * Opt-in (Settings.softwareH264Encoder): H.264 from the phone's software encoder instead of the
+     * Opt-in (Settings.video.softwareH264Encoder): H.264 from the phone's software encoder instead of the
      * default one, for head units that play the default encoder's stream as a slideshow. If the
      * phone has no software encoder or it fails to start, the default encoder is used.
      */
     private val softwareH264: Boolean = false,
+    /** Never more frames a second than [fps], the rate the head unit offered (vehicles.json `limitFrameRate`). */
+    private val limitFrameRate: Boolean = true,
     private val sink: Sink,
 ) {
     interface Sink {
@@ -71,6 +71,9 @@ class VideoEncoder(
          * [ptsUs] is on the elapsedRealtime clock, the one media is stamped with.
          */
         fun onFrame(data: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean)
+
+        /** The encoder's output format once known (carries csd-0/csd-1 for a muxer). */
+        fun onOutputFormat(format: MediaFormat) {}
 
         fun onError(e: Exception)
     }
@@ -111,7 +114,12 @@ class VideoEncoder(
             fun int(key: String, value: Int) { if (key !in dropped) setInteger(key, value) }
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            // Only what the encoder plans its bitrate for: by itself it takes every frame drawn, and a
+            // virtual display draws as often as the phone's own screen, 120 times a second on many.
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            if (limitFrameRate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && MediaFormat.KEY_MAX_FPS_TO_ENCODER !in dropped) {
+                setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, encoderFrameLimit(fps))
+            }
             // Long GOP: the transport is reliable, and we ask for key frames when they're needed.
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             kind.profile?.let { int(MediaFormat.KEY_PROFILE, it) }
@@ -146,6 +154,7 @@ class VideoEncoder(
                 listOf(MediaFormat.KEY_LATENCY, MediaFormat.KEY_PRIORITY, MediaFormat.KEY_MAX_B_FRAMES),
                 listOf(MediaFormat.KEY_PROFILE, MediaFormat.KEY_LEVEL, MediaFormat.KEY_BITRATE_MODE),
                 listOf(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER),
+                listOf("max-fps-to-encoder"), // KEY_MAX_FPS_TO_ENCODER, Android 10+
             )
             var configured = false
             var lastError: Exception? = null
@@ -260,6 +269,7 @@ class VideoEncoder(
 
         override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
             net.prototux.aare.SessionAapLog.i("video encoder output: $format")
+            sink.onOutputFormat(format)
             configGate.onOutputFormat(csd(format, "csd-0"), csd(format, "csd-1"))
         }
 
@@ -335,6 +345,14 @@ class VideoEncoder(
         }
     }
 }
+
+/**
+ * From how many frames a second on the encoder's input drops some, for a stream of [fps]. A hair above
+ * it: the system lets a frame come 2 ms early at most, and a phone's 60 Hz are really 60.05 or so. At
+ * exactly [fps] the frames creep up on that limit, until one is dropped that should have gone out. Not
+ * more than a hair: a car that can't keep up falls behind by all of the excess.
+ */
+internal fun encoderFrameLimit(fps: Int): Float = fps * 1.005f
 
 /** The lowest H.264 level whose macroblock rate (and frame size) covers the stream. */
 private fun h264LevelFor(w: Int, h: Int, fps: Int): Int {

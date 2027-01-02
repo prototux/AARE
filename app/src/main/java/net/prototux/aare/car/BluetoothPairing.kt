@@ -11,9 +11,8 @@ import android.os.Handler
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import net.prototux.aare.DiagLog
-import net.prototux.aare.aap.channels.BluetoothChannel
+import net.prototux.aare.link.CarBluetooth
 
 /**
  * Answers the car's Bluetooth authentication data: Android's pairing
@@ -27,7 +26,7 @@ import net.prototux.aare.aap.channels.BluetoothChannel
  * setPin couldn't). Everything runs on [handler]'s thread.
  */
 @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT: without it no pairing request arrives, and setPin is wrapped
-class BluetoothPairing(private val context: Context, private val channel: BluetoothChannel, private val handler: Handler) {
+class BluetoothPairing(private val context: Context, private val car: CarBluetooth, private val handler: Handler) {
     /** What only a privileged caller can do, for a pairing [PairingCheck] accepted. */
     interface Privileged {
         /** Still able to answer: it hasn't ended (paired, failed, timed out) and its helper is up. */
@@ -53,7 +52,7 @@ class BluetoothPairing(private val context: Context, private val channel: Blueto
 
     fun start() {
         // An empty or placeholder car address: no pairing request can be the car's.
-        if (!BluetoothAdapter.checkBluetoothAddress(channel.carAddress)) return
+        if (!BluetoothAdapter.checkBluetoothAddress(car.carAddress)) return
         // A protected system broadcast: only the Bluetooth stack can send it.
         runCatching {
             ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST), null, handler, ContextCompat.RECEIVER_EXPORTED)
@@ -79,7 +78,7 @@ class BluetoothPairing(private val context: Context, private val channel: Blueto
     private fun onPairingRequest(i: Intent) {
         if (stopped) return
         val d = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
-        if (!d.address.equals(channel.carAddress, ignoreCase = true)) return
+        if (!d.address.equals(car.carAddress, ignoreCase = true)) return
         val v = i.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, Int.MIN_VALUE)
         if (v == Int.MIN_VALUE) return
         if (v != PairingCheck.VARIANT_PIN && v != PairingCheck.VARIANT_PASSKEY_CONFIRMATION) {
@@ -111,14 +110,14 @@ class BluetoothPairing(private val context: Context, private val channel: Blueto
                 shell != null -> { shell.setPin(pin); "couldn't enter the car's PIN; entering it through Shizuku" }
                 else -> "couldn't enter the car's PIN; type it in Android's dialog"
             }
-        } else when (decision.result) {
-            MessageStatus.STATUS_SUCCESS -> if (shell != null) { shell.confirmPairing(); "the car's passkey matches; confirming it through Shizuku" }
+        } else when {
+            decision.match -> if (shell != null) { shell.confirmPairing(); "the car's passkey matches; confirming it through Shizuku" }
                 else "the car's passkey matches; confirm it on the phone"
             // Never confirmed, Shizuku or not: the dialog stays for the user to refuse.
             else -> "the car's passkey doesn't match the phone's; don't confirm"
         }
         DiagLog.add("car bluetooth: $line")
-        if (!channel.sendAuthenticationResult(decision.result)) Log.i(TAG, "auth result not sent: head unit before protocol 1.5")
+        if (!car.answerDigits(decision.match)) Log.i(TAG, "pairing result not sent: this car doesn't take one")
     }
 
     companion object {

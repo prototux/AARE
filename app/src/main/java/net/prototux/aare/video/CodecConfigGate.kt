@@ -1,5 +1,7 @@
 package net.prototux.aare.video
 
+import net.prototux.aare.link.VideoCodecKind
+
 /**
  * Makes sure the car gets a codec config before the first frame, one gate per encoder instance.
  *

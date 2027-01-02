@@ -72,11 +72,11 @@ internal object LiveTvMemory {
     var tab = LiveTab.FAVORITES
     var query = ""
 
-    fun recent(settings: Settings): List<String> = settings.liveTvRecent.split(',').filter { it.isNotBlank() }
+    fun recent(settings: Settings): List<String> = settings.videos.liveTvRecent.split(',').filter { it.isNotBlank() }
 
     /** [channelId] was just played: first in Recent. */
     fun played(settings: Settings, channelId: String) {
-        settings.liveTvRecent = recentWith(recent(settings), channelId).joinToString(",")
+        settings.videos.liveTvRecent = recentWith(recent(settings), channelId).joinToString(",")
     }
 }
 

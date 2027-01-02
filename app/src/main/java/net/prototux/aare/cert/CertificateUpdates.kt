@@ -13,6 +13,7 @@ import net.prototux.aare.DiagLog
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.service.ServiceNotifications
 import java.text.DateFormat
 import java.util.Date
 import kotlin.concurrent.thread
@@ -35,7 +36,7 @@ object CertificateUpdates {
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     /** How long before the expiry the warning starts. */
     internal const val WARN_DAYS = 14
-    // ProjectionService uses 1-4 (see its companion).
+    // The service uses 1-4 (ServiceNotifications).
     private const val NOTIFICATION_ID = 5
 
     /** The Google-issued certificate [name] expires at [notAfter], or has ([expired]). */
@@ -59,8 +60,8 @@ object CertificateUpdates {
         val app = context.applicationContext
         val settings = Settings(app)
         warn(app, settings)
-        if (!settings.certAutoUpdate || ProjectionService.state.value.connected) return
-        if (checking || System.currentTimeMillis() - settings.certUpdateLastCheckMs < DAY_MS) return
+        if (!settings.app.certAutoUpdate || ProjectionService.state.value.connected) return
+        if (checking || System.currentTimeMillis() - settings.app.certUpdateLastCheckMs < DAY_MS) return
         checking = true
         thread(isDaemon = true, name = "aare-cert-update") {
             try {
@@ -74,7 +75,7 @@ object CertificateUpdates {
 
     /** Hides the home screen's warning for the current certificate and state. */
     fun dismiss(context: Context) {
-        _expiring.value?.let { Settings(context.applicationContext).certExpiryDismissed = it.key }
+        _expiring.value?.let { Settings(context.applicationContext).app.certExpiryDismissed = it.key }
         _expiring.value = null
     }
 
@@ -82,7 +83,7 @@ object CertificateUpdates {
         val certs = CertificateStore(context)
         runCatching {
             val latest = CertificateDownload.latestVersion()
-            settings.certUpdateLastCheckMs = System.currentTimeMillis()
+            settings.app.certUpdateLastCheckMs = System.currentTimeMillis()
             if (latest == certs.downloadedVersion()) return
             val download = CertificateDownload.fetch()
             val longest = certs.entries().filter { it.isGoogleIssued }.maxOfOrNull { it.notAfter }
@@ -91,7 +92,7 @@ object CertificateUpdates {
                 return
             }
             val entry = certs.importDownloaded(download)
-            settings.certificateIndex = certs.indexOf(entry.name)
+            settings.link.certificateIndex = certs.indexOf(entry.name)
             DiagLog.add("certificate update: imported \"${entry.name}\", valid until ${entry.notAfter}")
             notify(context, context.getString(R.string.notif_cert_updated_title),
                 context.getString(R.string.notif_cert_updated_message, DateFormat.getDateInstance().format(entry.notAfter)), download = false)
@@ -105,9 +106,9 @@ object CertificateUpdates {
     private fun warn(context: Context, settings: Settings) {
         val google = CertificateStore(context).entries().filter { it.isGoogleIssued }.associate { it.name to it.notAfter }
         val warning = expiryWarning(google, Date())
-        _expiring.value = warning?.takeIf { it.key != settings.certExpiryDismissed }
-        if (warning == null || warning.key == settings.certExpiryNotified) return
-        settings.certExpiryNotified = warning.key
+        _expiring.value = warning?.takeIf { it.key != settings.app.certExpiryDismissed }
+        if (warning == null || warning.key == settings.app.certExpiryNotified) return
+        settings.app.certExpiryNotified = warning.key
         val date = DateFormat.getDateInstance().format(warning.notAfter)
         val text = if (warning.expired) context.getString(R.string.notif_cert_expired_text, warning.name, date)
             else context.getString(R.string.notif_cert_expiring_text, warning.name, date)
@@ -118,8 +119,8 @@ object CertificateUpdates {
 
     private fun notify(context: Context, title: String, text: String, download: Boolean) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        ProjectionService.ensureChannel(context)
-        val builder = ProjectionService.notificationBuilder(context)
+        ServiceNotifications.ensureChannel(context)
+        val builder = ServiceNotifications.builder(context)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)

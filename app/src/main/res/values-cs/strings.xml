@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Obrazovka telefonu je pozastavena, když je telefon uzamčen. Odemkněte telefon, aby se zobrazila.</string>
     <string name="mirror_driving_no_accessibility">Obrazovka telefonu je při jízdě pozastavena. Chcete-li zobrazovat navigační aplikace při jízdě, zapněte AARE v nastavení přístupnosti telefonu: řekne AARE, která aplikace je otevřená.</string>
     <string name="mirror_driving_nav_only">Obrazovka telefonu je při jízdě pozastavena. Zobrazuje pouze navigační aplikace.</string>
-    <string name="mirror_need_screen_capture">Obrazovka telefonu potřebuje oprávnění Androidu ke snímání obrazovky. V telefonu otevřete nastavení Zvuk v autě v AARE, klepněte na Oprávnění ke snímání obrazovky a zvolte Celou obrazovku.</string>
-    <string name="mirror_capture_failed">Android odmítl sdílet obrazovku telefonu. V telefonu znovu klepněte na Oprávnění ke snímání obrazovky v nastavení Zvuk v autě v AARE a zvolte Celou obrazovku.</string>
     <string name="mirror_need_accessibility">Chcete-li používat telefon z auta, zapněte AARE v nastavení přístupnosti telefonu.</string>
 
     <!-- common: shared across screens -->
@@ -24,29 +22,16 @@
     <string name="common_loading">Načítání</string>
 
     <!-- setup: MainActivity home/settings screens -->
-    <string name="setup_page_car_screen_title">Obrazovka auta</string>
-    <string name="setup_page_car_screen_subtitle">Barvy, pozice lišty, obrazovka telefonu</string>
+    <string name="setup_page_car_screen_title">Displej</string>
     <string name="setup_page_apps_title">Aplikace</string>
-    <string name="setup_page_apps_subtitle">Které aplikace se zobrazují v autě</string>
-    <string name="setup_page_connection_title">Připojení</string>
-    <string name="setup_page_connection_subtitle">Bezdrátové připojení, kvalita videa, vaše auta</string>
     <string name="setup_page_advanced_title">Pokročilé</string>
-    <string name="setup_page_advanced_subtitle">Server hlavní jednotky, certifikáty, protokol</string>
-    <string name="setup_tagline">Open-source projekce do auta</string>
     <string name="setup_status_certificate">certifikát: %1$s</string>
-    <string name="setup_status_disconnected_hint">Připojte telefon k portu USB Android Auto v autě, nebo se bezdrátově připojte k párovanému autu.</string>
     <string name="setup_status_last_error">Poslední chyba: %1$s</string>
     <string name="setup_trust_new_cert">Důvěřovat novému certifikátu této hlavní jednotky</string>
     <string name="setup_trust_head_unit">Důvěřovat této hlavní jednotce</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Náhled obrazovky auta</string>
     <string name="setup_disconnect">Odpojit</string>
-    <string name="setup_finish_title">Dokončit nastavení</string>
-    <string name="setup_check_permissions_title">Oprávnění</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, poloha, Bluetooth, Wi-Fi v okolí, oznámení, hovory, kontakty a kalendář</string>
     <string name="setup_check_notification_access_title">Přístup k oznámením</string>
-    <string name="setup_check_notification_access_subtitle">Zprávy, navigace z Google Maps a Waze, právě přehrávané</string>
-    <string name="setup_check_audio_subtitle">Umožnit, aby zvuk telefonu doputoval do auta</string>
     <string name="setup_action_set_up">Nastavit</string>
     <string name="setup_old_android_title">Běží na starším Androidu</string>
     <string name="setup_old_android_message">AARE běží také na Androidu 6 a 7, ale Android 8 je lépe podporovaným základem. Na Androidu 6 a 7 nelze oznámení o připojení umístit do vlastního kanálu, takže je nelze ztlumit samostatně od ostatních oznámení AARE v nastavení systému. Všechno ostatní funguje stejně, nebo se automaticky vrátí ke starší metodě.</string>
@@ -59,6 +44,8 @@
     <string name="setup_choice_wireless_compat_builtin">Vestavěná</string>
     <string name="setup_choice_wireless_compat_adapter">Adaptér</string>
     <string name="setup_hint_wireless_compat">Vestavěné hlavní jednotky a dodatečné bezdrátové adaptéry (zapojené do USB auta) očekávají odpovědi telefonu v různém pořadí. Automaticky používá standardní pořadí, nebo pořadí adaptéru pro auto, které se s ním naposledy připojilo. Zvolte Adaptér, pokud se váš bezdrátový adaptér nepřipojí; Vestavěná vrátí standardní pořadí pro všechna auta.</string>
+    <string name="setup_toggle_wpp_over_tcp_title">Rychlejší bezdrátové opětovné připojení</string>
+    <string name="setup_toggle_wpp_over_tcp_subtitle">Pro auta, která to nabízejí: po prvním bezdrátovém připojení se znovu připojí přes Wi-Fi auta bez kroku nastavení přes Bluetooth. Ukládá heslo k Wi-Fi auta v tomto telefonu. Autu jednou důvěřujte z oznámení. Auto, u kterého to opakovaně selhává, se vrátí k Bluetooth. Android 11 a novější.</string>
     <string name="setup_toggle_resume_music_title">Obnovit hudbu</string>
     <string name="setup_toggle_resume_music_subtitle">Spustit poslední přehrávanou hudební aplikaci při připojení auta</string>
     <string name="setup_toggle_calls_speaker_title">Hovory přes reproduktor telefonu</string>
@@ -122,6 +109,7 @@
     <string name="dash_card_map">Mapa</string>
     <string name="dash_card_media">Hudba</string>
     <string name="dash_card_calendar">Další událost v kalendáři</string>
+    <string name="dash_card_month">Tento měsíc</string>
     <string name="dash_cards_hint_turns">První karta dostane nejvíc místa, druhá je vidět vždy a ostatní se střídají: zobrazíte je přejetím prstem.</string>
     <string name="dash_stack_previous">Předchozí karta</string>
     <string name="dash_stack_next">Další karta</string>
@@ -131,6 +119,10 @@
     <string name="dash_rotate_seconds">%1$d s</string>
     <string name="dash_take_turns_title">Karty, které se nevejdou, se střídají</string>
     <string name="dash_take_turns_subtitle">Na posledním místě, jedna po druhé: přejetím je uvidíte</string>
+    <string name="dash_layout_shared_title">Více karet na tomto místě</string>
+    <string name="dash_layout_shared_hint">Jedna po druhé: přejetím uvidíte ostatní</string>
+    <string name="dash_layout_shared_empty">Karta, která nemá co ukázat, uvolní místo další.</string>
+    <string name="dash_layout_shared_choose">Vybrat karty</string>
     <string name="dash_no_events">Žádné události</string>
     <string name="faces_page_title">Hodiny a vlastní karty</string>
     <string name="faces_section_own">Vlastní karty</string>
@@ -161,6 +153,9 @@
     <string name="rail_widget_temperature">Venkovní teplota</string>
     <string name="rail_widget_battery">Baterie telefonu</string>
     <string name="rail_widget_weather">Počasí</string>
+    <string name="rail_buttons_title">Tlačítka v rohu</string>
+    <string name="rail_buttons_hint">Na konci lišty (nebo hlavního panelu) blíž k řidiči, první je v rohu. Aplikace/Domů zůstává vždy. Tlačítko rozložení se objeví, jakmile uložíte rozložení nástěnky.</string>
+    <string name="rail_button_layouts">Rozložení nástěnky</string>
     <string name="setup_choice_wallpaper">Tapeta</string>
     <string name="setup_wallpaper_none">Žádná</string>
     <string name="setup_wallpaper_photo">Fotka</string>
@@ -177,6 +172,42 @@
     <string name="setup_section_driving">Jízda</string>
     <string name="setup_toggle_passenger_title">Režim spolujezdce</string>
     <string name="setup_toggle_passenger_subtitle">Ignorovat stav jízdy auta: psaní, dlouhé seznamy a obrazovka telefonu zůstávají dostupné za jízdy, pro spolujezdce. Řidič nesmí obrazovku používat za jízdy.</string>
+    <string name="app_list_style_title">Seznam aplikací</string>
+    <string name="app_list_style_grid">Mřížka</string>
+    <string name="app_list_style_list">Seznam</string>
+    <string name="app_list_style_hint">Seznam: jeden sloupec, vybraná aplikace je větší uprostřed. Pro auta s otočným ovladačem.</string>
+    <string name="app_list_look_title">Vzhled seznamu</string>
+    <string name="app_list_look_plain">Jednoduchý</string>
+    <string name="app_list_look_dial">Číselník</string>
+    <string name="app_list_look_big_icon">Velká ikona</string>
+    <string name="app_list_look_carousel">Karusel</string>
+    <string name="app_list_look_knob">Ovladač a seznam</string>
+    <string name="app_list_look_cards">Karty</string>
+    <string name="app_list_look_tray">Podnos</string>
+    <string name="app_list_look_floor_dial">Číselník na podlaze</string>
+    <string name="app_list_look_ring">Otočný prstenec</string>
+    <string name="app_list_accent_background">Barva pozadí</string>
+    <string name="app_list_accent_selected">Barva vybrané aplikace</string>
+    <string name="app_list_accent_same">Stejná jako barva zvýraznění</string>
+    <string name="app_list_look_hint">Tapeta je stejná jako na nástěnce.</string>
+    <string name="app_list_shape_title">Umístění</string>
+    <string name="app_list_shape_centre">Uprostřed</string>
+    <string name="app_list_shape_left">Vlevo</string>
+    <string name="app_list_shape_arc">Kolem číselníku</string>
+    <string name="app_list_shape_split">Vlevo s velkou ikonou</string>
+    <string name="app_list_shape_carousel">Vedle sebe</string>
+    <string name="app_list_shape_knob">Názvy vedle ovladače</string>
+    <string name="app_list_shape_cards">Karty</string>
+    <string name="app_list_shape_lens">Ve skleněném kruhu</string>
+    <string name="app_list_background_title">Pozadí</string>
+    <string name="app_list_background_theme">Podle motivu</string>
+    <string name="app_list_background_glow">Záře</string>
+    <string name="app_list_background_wallpaper">Tapeta</string>
+    <string name="app_list_highlight_title">Vybraná aplikace</string>
+    <string name="app_list_highlight_box">Rámeček</string>
+    <string name="app_list_highlight_bar">Barevný pruh</string>
+    <string name="app_list_highlight_tray">Osvětlený podnos</string>
+    <string name="app_list_highlight_none">Jen větší</string>
     <string name="setup_section_app_list">V seznamu aplikací auta</string>
     <string name="setup_app_list_hint">Vypněte aplikace, které v autě nechcete.</string>
     <string name="setup_app_list_loading">Vyhledávání aplikací…</string>
@@ -204,9 +235,13 @@
     <string name="setup_section_connection_log">Protokol připojení</string>
     <string name="setup_section_car_buttons">Tlačítka v autě</string>
     <string name="setup_car_buttons_hint">Tlačítka, která AARE z tohoto auta zaznamenal. Vyberte, co má každé dělat; tlačítko ponechané na „Výchozí“ se chová jako obvykle.</string>
+    <string name="setup_car_buttons_hold_hint">Podržení tlačítka může dělat něco jiného. Krátké stisknutí se pak provede až po uvolnění.</string>
     <string name="setup_car_buttons_empty">Zatím nebylo zaznamenáno žádné tlačítko. Připojte se k autu a nějaké stiskněte.</string>
     <string name="setup_car_button_default">Výchozí</string>
+    <string name="setup_car_button_press">Stisknutí</string>
+    <string name="setup_car_button_hold">Podržení</string>
     <string name="setup_car_action_home">Domů</string>
+    <string name="setup_car_action_home_apps">Domů / Aplikace</string>
     <string name="setup_car_action_back">Zpět</string>
     <string name="setup_car_action_assistant">Hlasový asistent</string>
     <string name="setup_car_action_play_pause">Přehrát/pauza</string>
@@ -215,6 +250,8 @@
     <string name="setup_car_action_open_navigation">Otevřít navigační aplikaci</string>
     <string name="setup_car_action_open_media">Otevřít mediální aplikaci</string>
     <string name="setup_car_action_open_phone">Otevřít aplikaci Telefon</string>
+    <string name="setup_car_action_next_layout">Další rozložení nástěnky</string>
+    <string name="setup_car_action_layout_picker">Vybrat rozložení nástěnky</string>
     <string name="setup_car_action_nothing">Nic</string>
     <string name="setup_car_key_up">Nahoru</string>
     <string name="setup_car_key_down">Dolů</string>
@@ -259,7 +296,6 @@
     <string name="accent_blue">Modrá</string>
     <string name="accent_white">Bílá</string>
     <string name="setup_switch_dark_bar">Tmavá lišta, i se světlými barvami</string>
-    <string name="setup_switch_passenger">Režim spolujezdce: žádná omezení za jízdy (řidič nesmí obrazovku používat)</string>
     <string name="setup_switch_message_notifications">Oznámení o zprávách</string>
     <string name="setup_switch_audio_next_connection">Zvuk telefonu v autě (příští připojení)</string>
 
@@ -297,7 +333,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Zprávy</string>
-    <string name="msg_page_subtitle">Bannery a předčítání</string>
     <string name="msg_check_notification_access_subtitle">Nutné pro zobrazení zpráv v autě</string>
     <string name="msg_toggle_banners_title">Zobrazovat oznámení o zprávách</string>
     <string name="msg_toggle_banners_subtitle">Banner na obrazovce auta pro každou novou zprávu</string>
@@ -317,25 +352,13 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Zvuk v autě</string>
-    <string name="audio_page_subtitle">Jak zvuk telefonu doputuje do auta</string>
     <string name="audio_toggle_enable_title">Zvuk telefonu v autě</string>
     <string name="audio_toggle_enable_subtitle">Hudba, podcasty, asistent a, podle metody, hlas navigace</string>
-    <string name="audio_using_method">Používá se: %1$s</string>
-    <string name="audio_no_method">Ještě není nastavena žádná metoda: vyberte jednu níže.</string>
-    <string name="audio_section_methods">Metody, nejlepší první</string>
-    <string name="audio_policy_ready">Připraveno. Hudba a hlas navigace jdou do auta samostatně, telefon zůstává tichý.</string>
     <string name="audio_method_policy">Systémové směrování zvuku (jako Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, hudba a navigace oddělené (jako Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku nebo root</string>
     <string name="audio_method_root_policy">Root, hudba a navigace oddělené</string>
     <string name="audio_method_playback_capture">Oprávnění ke snímání obrazovky</string>
-    <string name="audio_policy_not_ready">Jako Android Auto: hudba a hlas navigace samostatně, reproduktor telefonu vypnutý. Vyžaduje telefon s rootem: nainstalujte AARE jako systémovou aplikaci pomocí modulu Magisk (viz README).</string>
-    <string name="audio_shizuku_ready">Připraveno. Vše, co telefon přehrává, jde do auta, včetně hlasu navigace; telefon zůstává tichý.</string>
-    <string name="audio_shizuku_needs_android12">Vyžaduje Android 12 nebo novější.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku běží: klepnutím povolte AARE.</string>
-    <string name="audio_shizuku_install_hint">Root není potřeba. Nainstalujte Shizuku, spusťte ho (bezdrátové ladění, jednou po restartu), a pak se vraťte sem.</string>
-    <string name="audio_playback_ready">Připraveno. Pouze média: bez hlasu navigace, některé aplikace se odhlásí, a telefon přehrává i nadále.</string>
-    <string name="audio_playback_not_ready">Funguje všude, s omezeními: pouze média, bez hlasu navigace. Android požádá o snímání obrazovky: zvolte Celou obrazovku (používá i obrazovka telefonu).</string>
     <string name="audio_notice_setup_hint">Otevřete AARE na telefonu a nastavte zvuk v autě, abyste slyšeli telefon v autě</string>
     <string name="audio_section_car_mic">Mikrofon auta</string>
     <string name="audio_toggle_car_mic_title">Mikrofon auta pro aplikace v telefonu</string>
@@ -350,12 +373,10 @@
     <string name="phone_toggle_enable_subtitle">Vlastní obrazovka telefonu, pro aplikace, které AARE nemůže hostovat (Google Maps, Waze). Pozastavena, když je telefon uzamčen, a za jízdy, pokud nenavádí navigační aplikace. Nenabízena na serveru hlavní jednotky, pokud tam není povolena</string>
     <string name="phone_check_touch_title">Dotyk na obrazovce telefonu</string>
     <string name="phone_check_touch_subtitle">Zapněte AARE v Přístupnosti. Nahrané aplikace mohou nejprve potřebovat "Povolit omezená nastavení" v informacích o aplikaci AARE</string>
-    <string name="phone_hint_touch_capture">Obraz používá oprávnění ke snímání obrazovky (stránka Zvuk v autě, zvolte Celou obrazovku).</string>
     <string name="phone_app_row_subtitle">Vlastní obrazovka telefonu, pro aplikace, které AARE nemůže hostovat</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Hlasový asistent</string>
-    <string name="assistant_page_subtitle">Co otevírá tlačítko hlasu</string>
     <string name="assistant_same_as_phone">Stejně jako telefon</string>
     <string name="assistant_no_default">V telefonu není nastaven výchozí asistent</string>
     <string name="assistant_has_car_app_subtitle">Na obrazovce auta, s mikrofonem auta</string>
@@ -557,8 +578,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Data vozu</string>
     <string name="setup_page_car_data_subtitle">Rychlost, rychlostní stupeň a senzory z vozu naživo</string>
-    <string name="setup_page_about_title">O aplikaci</string>
-    <string name="setup_page_about_subtitle">Co je AARE, odkazy na projekt a kdo pomohl s jeho vývojem</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Připojte se k autu pro zobrazení jeho dat.</string>
@@ -623,7 +642,6 @@
     <string name="about_link_issues">Problémy</string>
     <string name="about_link_discussions">Diskuze</string>
     <string name="about_section_thanks_title">Poděkování</string>
-    <string name="about_thanks_security_review">Bezpečnostní revize</string>
     <string name="about_thanks_code_and_docs">Kód a dokumentace</string>
     <string name="about_thanks_head_unit_reports">Hlášení o hlavních jednotkách</string>
     <string name="about_thanks_reports">Hlášení a nápady</string>
@@ -660,9 +678,7 @@
     <string name="vehicles_builtin_fixes_title">Vestavěné opravy pro auta</string>
     <string name="vehicles_builtin_fixes_subtitle">Opravy, které AARE dodává pro konkrétní jednotky: bez bezdrátového připojení tam, kde selhává, velikost videa, hlas navigace, elektromobily, tvar pixelů obrazovky, název položky Ukončit, Wi-Fi, která pokaždé mění název. Vypnuto: každé auto funguje jako dřív. Pravidlo ve vehicles.json je může zapnout pro jedno auto (builtInFixes).</string>
     <string name="quirks_section_title">Zvláštnosti auta</string>
-    <string name="quirks_subtitle">Toto, je seznam zvláštností.</string>
     <string name="quirks_hint">Přepíše zvláštnosti ze souboru vehicles.json pro jedno auto: jednotku připojenou jako poslední. Automaticky zachová to, co o něm říkají vestavěné opravy pro auta a váš vehicles.json. Ostatní auta nejsou ovlivněna.</string>
-    <string name="quirks_for_car">Pro %1$s</string>
     <string name="quirks_no_car">Jednou se připojte k autu: jeho zvláštnosti pak můžete změnit zde.</string>
     <string name="quirks_automatic">Automaticky</string>
     <string name="quirks_on">Zapnuto</string>
@@ -695,7 +711,6 @@
     <string name="ble_knob_connected">Připojeno</string>
     <string name="ble_knob_not_connected">Nepřipojeno: AARE se k němu připojí během promítání</string>
     <string name="ble_knob_forget">Zapomenout ovladač</string>
-    <string name="ble_knob_buttons_hint">Jakmile je jednou stisknete, jeho tlačítka se objeví v Pokročilé → Tlačítka v autě, kde lze každému vybrat akci.</string>
     <string name="ble_knob_none_found">Žádný ovladač nenalezen. Je zapnutý a poblíž?</string>
     <string name="ble_knob_scan_failed">Nelze hledat ovladače: zkontrolujte oprávnění Bluetooth a že je zapnutý Bluetooth (a v Androidu 11 a starším poloha).</string>
     <string name="ble_knob_pairing">Párování…</string>
@@ -752,8 +767,6 @@
     <string name="setup_nothing_to_open">Tento telefon nemá aplikaci, která by to mohla otevřít</string>
     <string name="setup_wallpaper_failed">Tuto fotku se nepodařilo použít jako tapetu</string>
     <string name="msg_autoreply_default">Právě řídím, odpovím později.</string>
-    <string name="audio_root_ready">Připraveno, přes root. Vše, co telefon přehrává, jde do auta, včetně hlasu navigace; telefon zůstává tichý.</string>
-    <string name="audio_shizuku_or_root_hint">Na rootovaném telefonu (KernelSU, Magisk, APatch…) klepnutím povolíte root. Jinak nainstalujte Shizuku a spusťte ho (bezdrátové ladění, jednou po každém restartu).</string>
     <string name="dash_menu_exit_to_car">Zpět na obrazovku auta</string>
     <string name="media_action_retry">Zkusit znovu</string>
     <string name="media_error_fix">Opravit</string>
@@ -797,7 +810,6 @@
     <!-- home: akce a dlaždice chytré domácnosti (stránka v telefonu, karta v autě a aplikace) -->
     <string name="home_app_label">Domov</string>
     <string name="home_page_title">Akce domova</string>
-    <string name="home_page_subtitle">Tlačítka a hodnoty chytré domácnosti v autě, přes MQTT nebo HTTP</string>
     <string name="home_toggle_title">Zobrazit akce domova v autě</string>
     <string name="home_toggle_subtitle">Aplikace Domov a karta na nástěnce. AARE se připojuje k vašim serverům jen když je obrazovka auta zapnutá.</string>
     <string name="home_intro">Akce jsou tlačítka, která publikují zprávu MQTT nebo odešlou požadavek HTTP (otevřít garáž, zapnout světla). Dlaždice zobrazují hodnotu z tématu MQTT nebo odpovědi HTTP. Home Assistant funguje přes své REST API, webhook nebo MQTT.</string>
@@ -902,7 +914,6 @@
     <string name="home_preset_http_webhook_subtitle">Odešle POST na adresu</string>
     <string name="home_preset_http_json">Hodnota JSON z HTTP</string>
     <string name="home_preset_http_json_subtitle">Dlaždice s jednou hodnotou z odpovědi JSON, pravidelně dotazovaná</string>
-    <string name="home_car_empty">Nastavte akce domova v telefonu: AARE &gt; Akce domova.</string>
     <string name="home_confirm_question">%1$s teď?</string>
     <string name="home_confirm_run">Spustit</string>
     <string name="home_action_done">Hotovo</string>
@@ -917,8 +928,6 @@
     <string name="home_error_http_lan_off">prosté http:// je vypnuté: zapněte \"Povolit prosté http v mé domácí síti\" pro HTTP server</string>
     <string name="home_error_tls">certifikátu serveru se nedůvěřuje</string>
     <string name="home_error_generic">něco se nezdařilo</string>
-    <string name="shizuku_setup_title">Udělit oprávnění AARE přes Shizuku</string>
-    <string name="shizuku_setup_subtitle">Jedno klepnutí udělí vše, co ještě chybí, bez vlastního dialogu pro každé oprávnění: mikrofon, poloha, kontakty, seznam hovorů, kalendář, telefonní hovory, zařízení v okolí (Bluetooth, Wi-Fi), místní síť, oznámení a přístup k oznámením</string>
     <string name="shizuku_setup_working">Uděluje se…</string>
     <string name="shizuku_setup_result_title">Uděleno přes Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Vše už bylo uděleno.</string>

@@ -20,7 +20,7 @@ import android.telecom.TelecomManager
 import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import net.prototux.aare.R
-import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.service.ServiceNotifications
 
 /** An app calls can go through, with its name and icon for the car's contact list. */
 data class VoipApp(val packageName: String, val label: String, val icon: Bitmap?)
@@ -123,11 +123,11 @@ object VoipCalls {
     /** A phone notification asking to let [target]'s app use the microphone; a tap opens its settings. */
     fun askForMicrophone(context: Context, target: VoipTarget) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        ProjectionService.ensureChannel(context)
+        ServiceNotifications.ensureChannel(context)
         val settings = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", target.app.packageName, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val text = context.getString(R.string.voip_mic_notification_text, target.app.label)
-        val notification = ProjectionService.notificationBuilder(context)
+        val notification = ServiceNotifications.builder(context)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.voip_mic_title, target.app.label))
             .setContentText(text)

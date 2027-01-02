@@ -148,6 +148,14 @@ class DashboardCardsTest {
     }
 
     @Test
+    fun aVideoNeitherLeavesByItselfNorIsTurnedTo() {
+        val cards = listOf(MEDIA, DashCard.VIDEO, WEATHER).map { it.id }
+        assertEquals(null, nextInTurn(turnsByItself(cards), DashCard.VIDEO.id))
+        assertEquals(WEATHER.id, nextInTurn(turnsByItself(cards), MEDIA.id))
+        assertEquals(MEDIA.id, nextInTurn(turnsByItself(cards), WEATHER.id))
+    }
+
+    @Test
     fun swipesGoRoundBothWays() {
         val cards = listOf(WEATHER, MEDIA, DashCard.CLOCK)
         assertEquals(WEATHER, stackNeighbour(cards, DashCard.CLOCK, 1))

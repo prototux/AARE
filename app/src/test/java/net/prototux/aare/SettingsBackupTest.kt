@@ -10,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import net.prototux.aare.settings.LookPrefs
 
 /** Export/import of AARE's settings as JSON: the pure mapping, without SharedPreferences. */
 class SettingsBackupTest {
@@ -125,11 +126,18 @@ class SettingsBackupTest {
     @Test
     fun theRailAndScreenSettingsMove() {
         val all = mapOf<String, Any?>("rail_apps" to "phone\nmaps", "compact_rail" to true, "split_screen" to true, "calendar_agenda_count" to 3,
-            "car_key_map" to setOf("5=home"), "car_voice" to true, "voice_engine" to "com.google.android.tts",
-            "mute_phone_capturing" to false, "keep_notifications_capturing" to true)
+            "car_key_map" to setOf("5=home"), "car_key_hold_map" to setOf("23=layout_picker"), "car_voice" to true, "voice_engine" to "com.google.android.tts",
+            "mute_phone_capturing" to false, "keep_notifications_capturing" to true,
+            "dashboard_layout_preview" to false, "dashboard_layout_hold" to true)
         val restored = SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString()))
         assertEquals(all, restored.values)
         assertTrue(restored.skipped.isEmpty())
+    }
+
+    @Test
+    fun theRailButtonsMove() {
+        val all = mapOf<String, Any?>("rail_buttons" to "apps,layouts")
+        assertEquals(all, SettingsBackup.import(JSONObject(SettingsBackup.export(all).toString())).values)
     }
 
     @Test
@@ -186,7 +194,7 @@ class SettingsBackupTest {
 
     @Test
     fun aCustomWallpaperIsLeftOutSinceThePhotoIsNotInTheFile() {
-        val restored = SettingsBackup.import(SettingsBackup.export(mapOf("wallpaper" to Settings.WALLPAPER_CUSTOM)))
+        val restored = SettingsBackup.import(SettingsBackup.export(mapOf("wallpaper" to LookPrefs.WALLPAPER_CUSTOM)))
         assertFalse(restored.values.containsKey("wallpaper"))
         assertEquals(listOf("wallpaper"), restored.skipped)
     }
@@ -205,17 +213,18 @@ class SettingsBackupTest {
     }
 
     /**
-     * Every key Settings.kt reads or writes has a backup decision: [SettingsBackup.ALLOWED],
+     * Every key Settings and its classes read or write has a backup decision: [SettingsBackup.ALLOWED],
      * [SettingsBackup.BLOCKED] or [SettingsBackup.NOT_BACKED_UP]. A new setting fails here until
      * it's put in one, so it can't be left out of the backup by accident. Reads the source text
      * (relative to the app module), so a key built at runtime isn't seen.
      */
     @Test
     fun everySettingsKeyHasABackupDecision() {
-        val source = File("src/main/java/net/prototux/aare/Settings.kt").readText()
-        val literal = Regex("""\b(?:get|put)(?:Boolean|String|Int|Long|Float|StringSet)\(\s*"([a-z0-9_]+)"|\b(?:remove|contains)\(\s*"([a-z0-9_]+)"|const val \w+_KEY = "([a-z0-9_]+)"""")
+        val source = (File("src/main/java/net/prototux/aare/settings").listFiles().orEmpty().toList() + File("src/main/java/net/prototux/aare/Settings.kt"))
+            .joinToString("\n") { it.readText() }
+        val literal = Regex("""\b(?:get|put)(?:Boolean|String|Int|Long|Float|StringSet)\(\s*"([a-z0-9_]+)"|\bprefs\.\w+\("([a-z0-9_]+)"|\b(?:remove|contains)\(\s*"([a-z0-9_]+)"|const val \w+_KEY = "([a-z0-9_]+)"""")
         val keys = literal.findAll(source).map { m -> m.groupValues.drop(1).first { it.isNotEmpty() } }.toSet()
-        assertTrue("found no keys: has Settings.kt moved?", keys.size > 50)
+        assertTrue("found too few keys: have the settings moved?", keys.size > 150)
         val decided = SettingsBackup.ALLOWED.keys + SettingsBackup.BLOCKED + SettingsBackup.NOT_BACKED_UP
         assertEquals("keys with no backup decision: add each to ALLOWED, BLOCKED or NOT_BACKED_UP in SettingsBackup.kt",
             emptySet<String>(), keys - decided)

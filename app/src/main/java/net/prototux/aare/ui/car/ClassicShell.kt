@@ -1,6 +1,5 @@
 package net.prototux.aare.ui.car
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,19 +30,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.R
 import net.prototux.aare.host.templates.CarFormat
-import net.prototux.aare.ui.theme.carBackdrop
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.OverMap
+import net.prototux.aare.ui.theme.carBackdrop
 
 /**
  * The classic layout, like Android Auto's from 2019 to 2022: the clock and the phone's status along
@@ -93,11 +89,7 @@ private fun BottomBar(state: CarUiState, actions: CarActions) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Home: the app grid; on the app grid, back to the app used last.
-        val last = state.recentAppIds.firstNotNullOfOrNull(state::app)
-        RoundIcon(Icons.Rounded.RadioButtonChecked, stringResource(R.string.dash_menu_home), filled = false) {
-            if (state.screen is CarScreen.App || last == null) actions.goHome() else actions.openApp(last)
-        }
+        RoundIcon(Icons.Rounded.RadioButtonChecked, stringResource(R.string.dash_menu_home), filled = false) { actions.goHome() }
         Box(Modifier.weight(1f)) { ActivityPill(state, actions) }
         NotificationBell(state) { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
         MicButton(state.listening, stop = state.voiceButtonIsStop) { actions.assistant() }
@@ -127,8 +119,9 @@ private fun ActivityPill(state: CarUiState, actions: CarActions) {
             Spacer(Modifier.width(12.dp))
             Text(turnText(state), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        media != null && screen != media.id -> Row(pill.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clip(CircleShape).carClickable(CircleShape) { actions.openApp(media) }) { AppIcon(media, 52) }
+        media != null && screen != media.id -> Row(pill.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).carClickable(CircleShape) { actions.openApp(media) },
+                contentAlignment = Alignment.Center) { AppIcon(media, 52) }
             RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
             RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(R.string.media_action_play_pause), filled = false) { actions.mediaPlayPause() }
@@ -142,9 +135,9 @@ private fun ActivityPill(state: CarUiState, actions: CarActions) {
 private fun TurnBadge(state: CarUiState) {
     val colors = LocalCarColors.current
     Box(Modifier.size(52.dp).clip(CircleShape).background(colors.accept), contentAlignment = Alignment.Center) {
-        val arrow = state.phoneGuidance?.arrow
-        if (state.trip == null && arrow != null) {
-            Image(arrow.asImageBitmap(), null, Modifier.size(32.dp), colorFilter = ColorFilter.tint(colors.onCall, BlendMode.SrcIn))
+        val phone = state.phoneGuidance
+        if (state.trip == null && phone?.arrow != null) {
+            PhoneArrow(phone, colors.onCall, Modifier.size(32.dp))
         } else {
             Icon(Icons.Rounded.Navigation, null, tint = colors.onCall, modifier = Modifier.size(32.dp))
         }
