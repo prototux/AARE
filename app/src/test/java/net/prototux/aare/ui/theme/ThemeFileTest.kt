@@ -195,4 +195,12 @@ class ThemeFileTest {
         assertEquals("My Playful 3", freeName(" My Playful ", listOf("My Playful", "My Playful 2")))
         assertEquals("x".repeat(36) + " 2", freeName("x".repeat(99), listOf("x".repeat(ThemeFile.MAX_NAME))))
     }
+
+    @Test
+    fun cardsThatDontFillTheScreenAreRefused() {
+        fun layout(cards: String) = theme(""""layout": {"layouts": [{"name": "L", "cards": {$cards}}]}""")
+        assertTrue("room beside", refused(layout(""""map": [0, 0, 60, 100], "music": [60, 0, 40, 50]""")).contains("no card fills"))
+        val around = """"map": [0, 0, 70, 30], "music": [70, 0, 30, 70], "clock": [30, 70, 70, 30], "trip": [0, 30, 30, 70], "speed": [30, 30, 40, 40]"""
+        assertTrue("around a middle one", refused(layout(around)).contains("no cut from edge to edge"))
+    }
 }
