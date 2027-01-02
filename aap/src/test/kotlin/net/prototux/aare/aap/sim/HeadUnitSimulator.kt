@@ -122,6 +122,8 @@ class HeadUnitSimulator(
     private val answerVideoFocus: Boolean = true,
     /** False: sends the microphone's sound when asked for it, without an answer first (#620). */
     private val answerMic: Boolean = true,
+    /** Hands over its screen by itself before the video sink's Config, as some cars do (#274). */
+    private val focusBeforeConfig: Boolean = false,
 ) {
     /** False when encoding like a proto3 head unit: fields set to 0 are not written. */
     private val writeZeros = !omitZeroFields
@@ -317,6 +319,7 @@ class HeadUnitSimulator(
     private fun mediaSink(m: AapMessage) {
         when (m.id) {
             MediaMsg.SETUP -> {
+                if (m.channel == video && focusBeforeConfig) requestFocusProjected()
                 fun config(status: Config.Status) = Config.newBuilder().setStatus(status).setMaxUnacked(maxUnacked).addConfigurationIndices(0).build()
                 send(m.channel, MediaMsg.CONFIG, config(if (m.channel == video) videoConfigStatus else Config.Status.STATUS_READY))
                 if (m.channel == video) moreVideoConfigs.forEach { send(video, MediaMsg.CONFIG, config(it)) }
