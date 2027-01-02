@@ -91,7 +91,7 @@ internal fun DropSideDialog(
     )
 }
 
-/** Which remembered car a layout's copy goes to; [initial] (the layout's own) is picked first. */
+/** Which remembered car a layout's copy goes to, or to the layouts every car shares; [initial] (the layout's own) is picked first. */
 @Composable
 internal fun CopyLayoutDialog(
     headUnits: List<HeadUnitKey>,
@@ -112,9 +112,10 @@ internal fun CopyLayoutDialog(
                     ) {
                         RadioButton(selected = picked == hu, onClick = { picked = hu })
                         Column(Modifier.weight(1f)) {
-                            Text(hu.headUnitName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val shared = hu == HeadUnitKey.SHARED
+                            Text(if (shared) stringResource(R.string.dash_layout_every_car) else hu.headUnitName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                stringResource(R.string.dash_layout_hu_size, hu.widthDp, hu.heightDp),
+                                if (shared) stringResource(R.string.dash_layout_every_car_hint) else stringResource(R.string.dash_layout_hu_size, hu.widthDp, hu.heightDp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

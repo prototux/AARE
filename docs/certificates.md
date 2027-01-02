@@ -129,8 +129,8 @@ check, so not every factory head unit does. Reports from real cars are welcome (
   - **A head unit that sends no certificate** is refused ("head unit sent no certificate"): there
     is nothing to trust, and it is not counted as the head unit refusing AARE's certificate.
 
-  The trusted head units are listed under *My cars > Trusted head units*; *Forget*
-  one whose software was replaced. What this protects: a USB host (a charging kiosk, a rigged
+  A car's trusted head unit is on its page under *My cars*, and one that belongs to no car there at
+  the end of that list; *Forget* one whose software was replaced. What this protects: a USB host (a charging kiosk, a rigged
   cable) or a developer-server client can't become a trusted head unit without your *Trust* tap,
   and a known head unit can't silently change its certificate. It doesn't protect against a
   device you tapped *Trust* for, and wireless trust is only as good as the Bluetooth pairing: a

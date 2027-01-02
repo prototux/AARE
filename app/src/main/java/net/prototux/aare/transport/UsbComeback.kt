@@ -30,6 +30,13 @@ internal class UsbComeback(val since: Long, leftover: Boolean) {
         private const val TOO_EARLY_MS = 2_000L
 
         /**
+         * Whether AARE waits for the head unit of a session that ended, to connect again by itself. Not when its certificate
+         * was refused ([untrusted]): it would be refused again until the user trusts it. Nor when the car said [goodbye],
+         * which can be the driver's doing, unless it is a car to come back to even so ([afterGoodbye]).
+         */
+        fun wanted(untrusted: Boolean, goodbye: Boolean, afterGoodbye: Boolean): Boolean = !untrusted && (!goodbye || afterGoodbye)
+
+        /**
          * Whether the accessory listed after a session may be a leftover: after a link that failed, not after one that
          * AARE closed. Nor after one that failed as soon as it was announced, before the head unit said anything: that
          * head unit is still starting its USB, and answers on the next try (#330, #476).

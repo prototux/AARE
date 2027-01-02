@@ -137,6 +137,7 @@ class CarAudioOutTest {
         fadeIn: Boolean = false,
         restMs: Long = 0,
         lowered: () -> Boolean = { false },
+        playerState: () -> String? = { null },
         before: (FakeFocus, Int) -> Unit = { _, _ -> },
     ): Pair<Run, ScriptedSource> {
         val clock = AtomicLong(100_000)
@@ -148,7 +149,7 @@ class CarAudioOutTest {
         val source = ScriptedSource(steps, clock, starts) { before(focus, it) }
         val out = CarAudioOut(source, sink, focus, onFailed = { endings += it; failures.incrementAndGet(); failed.countDown() },
             clock = { clock.get() }, nanoClock = { clock.get() * 1_000_000 }, silenceMs = silenceMs, holdThroughStalls = holdThroughStalls, fadeIn = fadeIn,
-            holdBeforeFirstAck = holdBeforeFirstAck, restMs = restMs, lowered = lowered)
+            holdBeforeFirstAck = holdBeforeFirstAck, restMs = restMs, lowered = lowered, playerState = playerState)
         out.start()
         assertTrue("the capture was read to its end", source.played.await(5, TimeUnit.SECONDS) || failed.await(5, TimeUnit.SECONDS))
         if (steps.lastOrNull() == End || !starts) failed.await(5, TimeUnit.SECONDS)
@@ -409,5 +410,23 @@ class CarAudioOutTest {
         DiagLog.clear()
         run(music(60_000))
         assertEquals(0, DiagLog.lines.value.count { "far too slowly" in it })
+    }
+
+    /** Music that goes silent while its player plays didn't reach AARE; a paused one is as it should be. */
+    @Test fun theLogTellsWhatThePlayerDidWhenTheMusicWentSilent() {
+        fun endings(stream: SoundStream, playerState: () -> String?): List<String> {
+            DiagLog.clear()
+            run(music(2_000) + quiet(CarAudioOut.SILENCE_MS + 1_000), stream = stream, playerState = playerState)
+            return DiagLog.lines.value.filter { "ended by silence" in it }.map { it.substringAfterLast(", ") }
+        }
+        assertEquals(listOf("its player says it plays"), endings(SoundStream.MEDIA) { "its player says it plays" })
+        assertEquals(listOf("no player known"), endings(SoundStream.MEDIA) { null })
+        assertEquals("prompts have no player", emptyList<String>(), endings(SoundStream.GUIDANCE) { "its player says it plays" })
+    }
+
+    @Test fun aStreamThatEndsWithTheSessionDidNotGoSilent() {
+        DiagLog.clear()
+        run(music(2_000))
+        assertEquals(0, DiagLog.lines.value.count { "ended by silence" in it })
     }
 }

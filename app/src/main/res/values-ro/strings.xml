@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Elimină</string>
     <string name="setup_section_trusted_head_units">Unități centrale de încredere</string>
     <string name="setup_trusted_head_units_hint">O mașină wireless asociată este acceptată la prima conectare; o unitate centrală nouă prin USB sau pentru dezvoltatori doar după ce apeși Acceptă (în notificarea ei sau pe ecranul principal). Acceptă doar o unitate centrală la care ești conectat chiar acum. Dacă o unitate centrală afișează mai târziu un certificat diferit, vei fi întrebat din nou: acceptă-l doar dacă software-ul ei a fost actualizat.</string>
-    <string name="setup_trusted_head_units_empty">Niciuna încă.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Aspect</string>
     <string name="setup_choice_colors">Culori</string>
@@ -698,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Pauză muzică doar la ghidare</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Pornit: o acordare nesolicitată doar pentru ghidare din partea mașinii pune pauză muzicii telefonului, care se redă din nou la următoarea acordare a mașinii. Oprit: muzica continuă să se redea.</string>
     <string name="quirks_wireless_title">Wireless cu această mașină</string>
-    <string name="quirks_wireless_subtitle">Automat: conectare wireless, cu excepția cazului în care corecțiile auto integrate sau vehicles.json spun că această unitate principală nu poate. Permite: conectare wireless chiar și atunci. Blochează: nu te conecta niciodată wireless la această mașină; celelalte mașini și comutatorul Wireless nu sunt afectate.</string>
-    <string name="quirks_wireless_allow">Permite</string>
-    <string name="quirks_wireless_block">Blochează</string>
     <string name="quirks_changing_wifi_title">Nume Wi-Fi nou de fiecare dată</string>
     <string name="quirks_changing_wifi_subtitle">Pentru ecranele aftermarket a căror rețea Wi-Fi are un nume nou la fiecare conectare (carplay_wifi_…). Activat: așteaptă până când telefonul vede rețeaua înainte de a cere Android să se conecteze și reîncearcă aproximativ trei minute cât timp ecranul rămâne conectat prin Bluetooth. Dezactivat: ca pentru orice mașină.</string>
     <string name="ble_knob_title">Buton rotativ Bluetooth</string>

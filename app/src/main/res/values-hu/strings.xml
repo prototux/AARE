@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Elfelejtés</string>
     <string name="setup_section_trusted_head_units">Megbízható fejegységek</string>
     <string name="setup_trusted_head_units_hint">Egy párosított vezeték nélküli autó már az első csatlakozáskor megbízhatóvá válik; egy új USB-s vagy fejlesztői fejegység csak azután, hogy megérinted a Megbízom gombot (az értesítésében vagy a kezdőképernyőn). Csak olyan fejegységben bízz meg, amelyhez éppen most csatlakozol. Ha egy fejegység később más tanúsítványt mutat, újra rákérdezünk: csak akkor bízz meg benne, ha a szoftvere frissült.</string>
-    <string name="setup_trusted_head_units_empty">Még nincs.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Megjelenés</string>
     <string name="setup_choice_colors">Színek</string>
@@ -698,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Zene szüneteltetése csak navigációnál</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Be: az autó kéretlen, csak navigációra szóló engedélye szünetelteti a telefon zenéjét, amely az autó következő engedélyekor újraindul. Ki: a zene tovább szól.</string>
     <string name="quirks_wireless_title">Vezeték nélküli ezzel az autóval</string>
-    <string name="quirks_wireless_subtitle">Automatikus: vezeték nélkül csatlakozik, kivéve ha a beépített autójavítások vagy a vehicles.json szerint ez a fejegység nem képes rá. Engedélyezés: ekkor is csatlakozik vezeték nélkül. Letiltás: soha nem csatlakozik vezeték nélkül ehhez az autóhoz; más autókra és a Vezeték nélküli kapcsolóra nincs hatással.</string>
-    <string name="quirks_wireless_allow">Engedélyezés</string>
-    <string name="quirks_wireless_block">Letiltás</string>
     <string name="quirks_changing_wifi_title">Minden alkalommal új Wi-Fi-név</string>
     <string name="quirks_changing_wifi_subtitle">Utólag beszerelt kijelzőkhöz, amelyek Wi-Fi-je minden kapcsolódáskor új nevet kap (carplay_wifi_…). Be: megvárja, amíg a telefon látja a hálózatot, mielőtt kéri az Androidot, hogy csatlakozzon, és körülbelül három percig újrapróbálkozik, amíg a kijelző Bluetooth-on csatlakozva marad. Ki: mint bármely autónál.</string>
     <string name="ble_knob_title">Bluetooth forgatógomb</string>

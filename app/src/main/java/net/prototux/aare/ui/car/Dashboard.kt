@@ -38,7 +38,7 @@ internal fun Dashboard(
         val h = maxHeight.value - 2 * pad
         val key = state.headUnitKey
         RememberContentSize(state, actions, key, w, h)
-        val plan = rememberDashPlan(state, actions, key, w, h, pad, gutter, hasContent, known)
+        val plan = rememberDashPlan(state, actions, state.layoutKey, w, h, pad, gutter, hasContent, known)
         val knobFocus = rememberDashKnobFocus(state, plan.previewing)
         val switching = rememberLayoutSwitching(state, plan.previewing, plan.editor)
         DashGrid(plan, knobFocus, switching, state, actions, navMap, hasContent, ownCards)

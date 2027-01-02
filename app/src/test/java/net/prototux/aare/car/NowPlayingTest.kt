@@ -20,6 +20,15 @@ class NowPlayingTest {
     }
 
     @Test
+    fun loadingTheNextSongIsPausedUnlessTheCarWantsOtherwise() {
+        val plays = info()
+        val loads = plays.copy(playing = false, playWanted = true)
+        val paused = plays.copy(playing = false, playWanted = false)
+        assertEquals(listOf(true, false, false), listOf(plays, loads, paused).map { it.playsForCar(betweenSongs = false) })
+        assertEquals(listOf(true, true, false), listOf(plays, loads, paused).map { it.playsForCar(betweenSongs = true) })
+    }
+
+    @Test
     fun blankIsNotKnown() {
         val track = info(title = "", artist = " ", album = "  ", durationMs = 0).toTrack(null)
         assertEquals(List(5) { null }, listOf(track.title, track.artist, track.album, track.durationMillis, track.cover))

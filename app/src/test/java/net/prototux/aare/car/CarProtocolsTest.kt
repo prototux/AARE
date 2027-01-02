@@ -55,6 +55,8 @@ class CarProtocolsTest {
     fun whatToOfferAChoiceFor() {
         assertTrue(CarProtocols.mayBeCar(null, BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO))
         assertFalse(CarProtocols.mayBeCar(null, BluetoothClass.Device.AUDIO_VIDEO_HEADPHONES))
+        assertFalse(CarProtocols.mayBeCar(null, BluetoothClass.Device.AUDIO_VIDEO_WEARABLE_HEADSET))
+        assertFalse(CarProtocols.mayBeCar(null, BluetoothClass.Device.AUDIO_VIDEO_LOUDSPEAKER))
         assertFalse(CarProtocols.mayBeCar(null, null))
     }
 

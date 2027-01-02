@@ -13,10 +13,11 @@ import net.prototux.aare.ui.car.CarNotice
 import net.prototux.aare.ui.car.CarPane
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.DashLayoutStore
+import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.QueueTrack
 import net.prototux.aare.ui.car.backClosesPane
 import net.prototux.aare.ui.car.canOpenBeside
-import net.prototux.aare.ui.car.headUnitKey
+import net.prototux.aare.ui.car.layoutKey
 import net.prototux.aare.ui.car.messageApp
 import net.prototux.aare.ui.car.snapSplitRatio
 
@@ -69,11 +70,11 @@ internal class CarControls(
         ui.barButtonPosition = settings.bar.barButtonPosition
     }
     override fun switchDashLayout(layoutId: String?) {
-        val key = ui.headUnitKey ?: return
+        val key = ui.layoutKey ?: return
         val store = ui.dashLayouts.selectLayout(key, layoutId)
         if (store !== ui.dashLayouts) saveDashLayouts(store.toJson())
-        // A saved layout shows only with the dashboard set to Custom.
-        if (layoutId != null && !ui.dashboardCustom) {
+        // A shared layout shows only with the shared dashboard set to Custom.
+        if (layoutId != null && key == HeadUnitKey.SHARED && !ui.dashboardCustom) {
             settings.dashboard.dashboardCustom = true
             ui.dashboardCustom = true
         }

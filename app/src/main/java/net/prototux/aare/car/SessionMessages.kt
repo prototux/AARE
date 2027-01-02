@@ -10,7 +10,7 @@ internal class SessionMessages(shared: SessionShared, private val drivingMode: D
     /** This session's CarNotificationListener.sink: a field, so teardown can tell it from a newer session's. */
     private val notificationSink: (CarNotificationListener.Message) -> Unit = { m ->
         // An app muted for the car doesn't answer in the driver's name either.
-        if (autoReplies(m.packageName, settings.messages.mutedMessageApps)) drivingMode.onMessage(m.key, m.group)
+        if (autoReplies(m.packageName, settings.messages.mutedMessageApps, doNotDisturb())) drivingMode.onMessage(m.key, m.group)
         if (showsMessage(m.packageName, m.group, settings.messages.groupMessages, settings.messages.mutedMessageApps)) {
             val open = runtime.opener(m.packageName)
             runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
@@ -34,7 +34,9 @@ internal class SessionMessages(shared: SessionShared, private val drivingMode: D
         if (!n.quiet && announces()) runtime.notice(n.title, n.text, n.icon, 10_000, actions, source = n.key, open = open)
     }
 
-    private fun announces() = announcesMessages(context.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter)
+    private fun announces() = announcesMessages(doNotDisturb())
+
+    private fun doNotDisturb(): Int? = context.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter
 
     fun start() {
         // Before the other one: setting that has the listener look through the shade, for both.
@@ -53,8 +55,11 @@ internal class SessionMessages(shared: SessionShared, private val drivingMode: D
     }
 }
 
-/** Whether a message from [packageName] gets the driving auto-reply: not from an app [muted] for the car. */
-internal fun autoReplies(packageName: String, muted: Set<String>) = packageName !in muted
+/**
+ * Whether a message from [packageName] gets the driving auto-reply: not from an app [muted] for the car, and not while
+ * the phone's Do Not Disturb ([filter]) keeps the message from the driver too ([announcesMessages]).
+ */
+internal fun autoReplies(packageName: String, muted: Set<String>, filter: Int?) = packageName !in muted && announcesMessages(filter)
 
 /** Whether a message from [packageName] reaches the car screen: its app isn't [muted], and [groups] lets a [group]'s through. */
 internal fun showsMessage(packageName: String, group: Boolean, groups: Boolean, muted: Set<String>) = packageName !in muted && (!group || groups)

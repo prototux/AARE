@@ -29,6 +29,7 @@ import net.prototux.aare.aap.wireless.JoinResult
 import net.prototux.aare.aap.wireless.WifiCredentials
 import net.prototux.aare.aap.wireless.WppCertificateRefusedException
 import net.prototux.aare.aap.wireless.WirelessBootstrap
+import net.prototux.aare.aap.wireless.WirelessHandshake
 import net.prototux.aare.aap.wireless.WppEndpoint
 import net.prototux.aare.aap.wireless.WppSetup
 import net.prototux.aare.aap.wireless.WppStatus
@@ -216,13 +217,23 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
     @Volatile var setupLink: SetupLink? = null
         private set
 
+    /**
+     * Whether the head unit took this connector's very first Bluetooth dial and said where to go on.
+     * Null while that isn't known, and for one that was cancelled.
+     */
+    @Volatile var firstDialWorked: Boolean? = null
+        private set
+
+    /** Whether a connection to [device] begins with a Bluetooth dial, rather than on its stored network. */
+    fun dialsBluetooth(device: BluetoothDevice): Boolean = !wppOverTcp || tcpConfigs.get(device.address) == null
+
     /** A wireless adapter got its one quick first try (see [WirelessBootstrap.isDongle]); for this connector's attempts. */
     private val dongleQuickTryUsed = AtomicBoolean(false)
 
     /**
      * Head units (Bluetooth addresses) that answered our version response, then sent no
-     * WifiStartRequest before the message timeout: they wait for the phone to ask, so this
-     * connector's redials to them send one (see [WirelessBootstrap.Options.phoneStartDelayMs]).
+     * WifiStartRequest before the message timeout: this connector's redials to them ask for one for
+     * as long as it takes (see [asking]).
      */
     private val waitingForPhone: MutableSet<String> = concurrentSet()
 
@@ -258,6 +269,10 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         /** This attempt is an adapter's quick first try (see [bootstrapOptions]). */
         private var quickTry = false
         private var headUnitModel: String? = null
+
+        private fun dialWent(well: Boolean) {
+            if (firstDialWorked == null && !aborted.get()) firstDialWorked = well
+        }
 
         fun run(): Transport {
             requirePermissions(requiredPermissions())
@@ -463,6 +478,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                     return socket
                 } catch (e: IOException) {
                     last = e
+                    dialWent(well = false)
                     runCatching { socket.close() }
                     log.w("wireless: RFCOMM attempt $attempt/${options.rfcommAttempts} to ${device.address} failed: ${e.message}")
                     if (attempt < options.rfcommAttempts) Thread.sleep(1_000L * attempt)
@@ -546,10 +562,12 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
             return try {
                 // The bootstrap bounds itself (message timeouts, our own start requests, join timeout); this is a backstop.
                 ready.get(options.joinTimeoutMs + 3 * options.bootstrap.messageTimeoutMs + options.bootstrap.phoneStartRetryLimitMs, TimeUnit.MILLISECONDS)
+                    .also { if (link == null) dialWent(well = true) }
             } catch (e: ExecutionException) {
                 val cause = e.cause ?: e
+                if (link == null && cause is WirelessBootstrapException) dialWent(well = !cause.whileNegotiating)
                 if (link == null && cause is WirelessBootstrapException && cause.noStartRequest && waitingForPhone.add(device.address)) {
-                    log.i("wireless: the head unit waited for the phone to ask it to start; the next attempt will ask")
+                    log.i("wireless: the head unit didn't start; the next attempt asks it to for longer")
                 }
                 throw if (cause is IOException) cause else WirelessException(cause.message ?: "wireless bootstrap failed", cause)
             } catch (e: TimeoutException) {
@@ -634,8 +652,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         /**
          * The bootstrap options for this attempt. A wireless adapter gets only a short wait for its
          * first message on the first attempt: a quick redial helps one that missed the connection;
-         * later attempts get the normal timeout. A head unit that waited for the phone last time
-         * ([waitingForPhone]) is asked to start.
+         * later attempts get the normal timeout. One that sends no start request is asked for it ([asking]).
          */
         private fun bootstrapOptions(link: WirelessBootstrap.TcpLink?): WirelessBootstrap.Options {
             val name = runCatching { device.name }.getOrNull()
@@ -647,10 +664,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
                 result = result.copy(firstMessageTimeoutMs = WirelessBootstrap.DONGLE_FIRST_MESSAGE_TIMEOUT_MS)
                 quickTry = true
             }
-            if (device.address in waitingForPhone && result.phoneStartDelayMs <= 0) {
-                result = result.copy(phoneStartDelayMs = WirelessBootstrap.PHONE_START_DELAY_MS)
-            }
-            return result
+            return asking(result, waitedBefore = device.address in waitingForPhone)
         }
     }
 
@@ -698,6 +712,19 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
         private const val ACCESS_POINT_DYNAMIC = 1
         /** Some Android versions report 128-bit SDP UUIDs byte-reversed; Gearhead accepts both. */
         private val AA_UUID_REVERSED: UUID = UUID.fromString("669a0c20-0008-f4bd-e611-cb52007ae14d")
+
+        /**
+         * [options] with when a head unit that sends no start request is asked to start: over Bluetooth on every dial,
+         * for a wireless adapter and over TCP only after a dial that ran out without one ([waitedBefore]). Only then is
+         * a "not yet" waited out too: the first dial ends when it always did, so that a head unit which needs a new
+         * link gets it no later.
+         */
+        internal fun asking(options: WirelessBootstrap.Options, waitedBefore: Boolean): WirelessBootstrap.Options {
+            if (options.phoneStartDelayMs > 0) return options
+            val adapter = options.adapter || options.handshake == WirelessHandshake.ADAPTER
+            if (!waitedBefore && (adapter || options.tcp != null)) return options
+            return options.copy(phoneStartDelayMs = WirelessBootstrap.PHONE_START_DELAY_MS, waitsOutNotYet = waitedBefore)
+        }
 
         /** Whether [device] currently has an active Bluetooth ACL link (hidden API, false on failure). */
         fun isConnected(device: BluetoothDevice): Boolean = runCatching {

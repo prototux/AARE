@@ -80,6 +80,7 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
 
     private fun startPlaybackStatus() {
         val display = mediaDisplay ?: return
+        val betweenSongs = vehicleOverride?.playingBetweenSongs == true
         scope.launch {
             var lastTrack: List<Any?>? = null
             var lastArt: Bitmap? = null
@@ -96,7 +97,7 @@ internal class SessionStatus(shared: SessionShared) : SessionPart(shared) {
                     lastArt = p.art
                     display.track(p.toTrack(cover = p.art?.let { CarImage.toCarPng(it) }))
                 }
-                display.playback(p.playing, p.positionMs, runtime.ui.app(runtime.ui.activeMediaAppId)?.label ?: p.packageName)
+                display.playback(p.playsForCar(betweenSongs), p.positionMs, runtime.ui.app(runtime.ui.activeMediaAppId)?.label ?: p.packageName)
             }
         }
     }

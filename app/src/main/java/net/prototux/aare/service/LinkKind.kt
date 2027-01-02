@@ -57,8 +57,11 @@ internal data class SessionInfo(
     /** What follows the LAN session is decided: the same session, without the flag. */
     fun settled(): SessionInfo = copy(lanOneShot = false)
 
-    /** Whether a wireless link may take its place: only while nothing shows that there is a head unit on the cable. */
-    fun givesWay(reachedHeadUnit: Boolean): Boolean = maybeGone && !reachedHeadUnit
+    /**
+     * Whether a wireless link may take its place: only while nothing shows that there is a head unit on the cable, or one
+     * that [onlyChecked] the phone so far. That one may never start over the cable, and start wirelessly instead.
+     */
+    fun givesWay(reachedHeadUnit: Boolean, onlyChecked: Boolean = false): Boolean = onlyChecked || maybeGone && !reachedHeadUnit
 }
 
 /** [replacesSession] for two links: only USB replaces, and only USB is replaced. */

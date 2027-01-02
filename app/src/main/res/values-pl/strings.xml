@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Zapomnij</string>
     <string name="setup_section_trusted_head_units">Zaufane jednostki centralne</string>
     <string name="setup_trusted_head_units_hint">Sparowany samochód bezprzewodowy jest zaufany po pierwszym połączeniu; nowa jednostka centralna USB lub programistyczna tylko po dotknięciu Zaufaj (w jej powiadomieniu lub na ekranie głównym). Ufaj tylko jednostce centralnej, z którą jesteś teraz połączony. Jeśli jednostka centralna później pokaże inny certyfikat, zostaniesz zapytany ponownie: zaufaj jej tylko wtedy, gdy jej oprogramowanie zostało zaktualizowane.</string>
-    <string name="setup_trusted_head_units_empty">Jeszcze brak.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Wygląd</string>
     <string name="setup_choice_colors">Kolory</string>
@@ -698,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Pauza muzyki tylko przy prowadzeniu</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Włączone: niewywołane przyznanie trybu tylko-prowadzenie przez samochód wstrzymuje muzykę telefonu, która wraca przy następnym przyznaniu samochodu. Wyłączone: muzyka gra dalej.</string>
     <string name="quirks_wireless_title">Bezprzewodowo z tym samochodem</string>
-    <string name="quirks_wireless_subtitle">Automatycznie: łączy się bezprzewodowo, o ile wbudowane poprawki dla aut lub Twój vehicles.json nie mówią, że ta jednostka główna nie może. Zezwól: łączy się bezprzewodowo nawet wtedy. Blokuj: nigdy nie łączy się bezprzewodowo z tym samochodem; inne samochody i przełącznik Bezprzewodowo nie są objęte.</string>
-    <string name="quirks_wireless_allow">Zezwól</string>
-    <string name="quirks_wireless_block">Blokuj</string>
     <string name="quirks_changing_wifi_title">Nowa nazwa Wi-Fi za każdym razem</string>
     <string name="quirks_changing_wifi_subtitle">Dla ekranów z rynku wtórnego, których Wi-Fi przy każdym połączeniu nazywa się inaczej (carplay_wifi_…). Włączone: czeka, aż telefon zobaczy tę sieć, zanim poprosi Androida o połączenie, i ponawia próby przez około trzy minuty, dopóki ekran jest połączony przez Bluetooth. Wyłączone: jak w każdym aucie.</string>
     <string name="ble_knob_title">Pokrętło Bluetooth</string>

@@ -57,7 +57,7 @@ internal fun RememberContentSize(state: CarUiState, actions: CarActions, key: He
     }
 }
 
-/** Resolves the layout for an area of [w] x [h] dp inside a margin of [pad]. */
+/** Resolves the layout for an area of [w] x [h] dp inside a margin of [pad]. [key]: whose layouts ([layoutKey]). */
 @Composable
 internal fun rememberDashPlan(
     state: CarUiState,
@@ -76,13 +76,13 @@ internal fun rememberDashPlan(
         .let { dashSpacing(it?.gapDp, it?.marginDp, gutter.value) } else null
     val editor = if (editSpacing != null && key != null)
         rememberDashEditor(state, actions, key, editSpacing.width(w), editSpacing.height(h), editSpacing.gapDp, hasContent) else null
-    // The layout made for this car in the layout editor, if any and it still fits, every card in
+    // The layout made in the layout editor, for this car or for every car, if any and it still fits, every card in
     // its place (one with nothing to show says so: the user put it there); otherwise
     // the automatic one: the screen's shape decides, the user's cards in order (Settings >
     // Dashboard), as many as there is room for, the first getting the big space.
     // With the layout shelf open, the layout tried there (see DashLayoutShelf).
     val previewing = editor == null && key != null && state.layoutPickerOpen
-    val custom = if (previewing) state.layoutPreviewId != null else state.dashboardCustom
+    val custom = if (previewing) state.layoutPreviewId != null else state.shownDashLayout != null
     val store = if (previewing) state.dashLayouts.selectLayout(key!!, state.layoutPreviewId) else state.dashLayouts
     val automatic = defaultDashLayout(w, h, gutter.value, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
     // A layout only tried isn't drawn at its own density yet: whether its cards have room is asked at that one.

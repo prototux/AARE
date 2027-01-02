@@ -77,6 +77,7 @@ class AapLink(
     override val stage: LinkStage get() = session.state.toLinkStage()
     override val answered: Boolean get() = session.headUnitVersion != null
     override val introduced: Boolean get() = session.discovery != null
+    override val onlyChecked: Boolean get() = session.onlyChecked
     override val roundTripMs: Long get() = session.lastRttMs
     override val soundFocus = AapSoundFocus(session)
     override val notices = AapNotices(session)
@@ -96,6 +97,8 @@ class AapLink(
     private inner class Callbacks : AapSession.Callbacks {
         override fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse) = discover(response)
 
+        override fun onSupportCheck(session: AapSession) = listener.onSupportCheck()
+        override fun onNote(session: AapSession, line: String) = listener.onNote(line)
         override fun onRunning(session: AapSession) = listener.onRunning()
         override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) = listener.onSoundFocus(notification.toCarFocus())
 
@@ -174,7 +177,7 @@ class AapLink(
                 0 -> if (screen == null) {
                     mainDisplayId = s.mediaSinkService.displayId
                     val codec = parts.pickVideoCodec(s.mediaSinkService.videoConfigsList.toVideoOffers(session))
-                    screen = VideoChannel(s, AapScreenEvents(session, parts.screen), codec.toMediaCodecType(),
+                    screen = VideoChannel(s, AapScreenEvents(session, parts.screen, listener::onNote), codec.toMediaCodecType(),
                         allowDropOverflow = rules.dropOverflow, startOnFocus = rules.startVideoOnFocus).added()
                 }
                 1 -> if (cluster == null)
