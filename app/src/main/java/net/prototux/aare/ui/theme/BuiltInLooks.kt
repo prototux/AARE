@@ -272,6 +272,7 @@ val GlassTheme: CarThemeSpec = FrostedGlassTheme.copy(
     ),
     nightBackdrop = listOf(c(0x0A1A24), c(0x12465A), c(0x35265E), c(0x1A1230)),
     dayBackdrop = listOf(c(0xCFE8EE), c(0xA9DCE6), c(0xD3BDEE), c(0xF2DCE4)),
+    appIcon = IconShape.ROUNDED.shape,
     layouts = arranged("cards", R.string.theme_layout_cards, DashCard.MAP to at(0, 0, 66, 100), DashCard.MEDIA to at(66, 0, 34, 56), DashCard.CALENDAR to at(66, 56, 34, 44)),
     skin = GlassSkin,
     daySkin = GlassSkin,

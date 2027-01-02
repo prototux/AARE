@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -305,7 +304,7 @@ private fun DockButton(app: CarAppEntry, open: Boolean, edge: BarEdge, onClick: 
     ) { DockIcon(app, 60, marked) }
 }
 
-/** An app's icon on a plate of its own, so a round one fills the same square as the others; a symbol needs none. */
+/** An app's icon, on a plate of its own where it doesn't fill the theme's shape by itself; a symbol needs none. */
 @Composable
 private fun DockIcon(app: CarAppEntry, sizeDp: Int, open: Boolean = false) {
     val shape = LocalCarTheme.current.appIcon
@@ -317,9 +316,9 @@ private fun DockIcon(app: CarAppEntry, sizeDp: Int, open: Boolean = false) {
     }
     val framed = open && skin.openApp == OpenMark.FRAME
     val look = (if (skin.icons.gloss) Modifier.glossy() else Modifier).then(if (skin.icons.frame || framed) Modifier.iconFrame(framed) else Modifier)
+    val icon = appPicture(app)
     Box(Modifier.size(sizeDp.dp).clip(shape).background(scheme.secondaryContainer).then(look), contentAlignment = Alignment.Center) {
-        val icon = app.icon
-        if (icon != null) Image(icon.asImageBitmap(), app.label, Modifier.size((sizeDp * 0.82f).dp).clip(shape), colorFilter = appIconFilter())
+        if (icon != null) Image(icon.image, app.label, Modifier.size((if (icon.whole) sizeDp.toFloat() else sizeDp * 0.82f).dp).clip(shape), colorFilter = appIconFilter())
         else Text(app.label.take(1), color = scheme.onSecondaryContainer, fontSize = (sizeDp / 2.5f).sp, fontWeight = FontWeight.SemiBold)
     }
 }

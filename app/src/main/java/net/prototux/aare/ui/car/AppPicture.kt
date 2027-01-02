@@ -16,7 +16,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.theme.IconDrawing
@@ -44,7 +43,7 @@ internal fun AppPicture(app: CarAppEntry, size: Dp, tint: Color? = null, open: B
     val framed = skin.icons.frame && size >= SMALLEST_FRAMED
     val marked = open && skin.openApp == OpenMark.FRAME
     if (!symbol && !framed && !marked && !skin.icons.gloss) {
-        app.icon?.let { Image(it.asImageBitmap(), app.label, Modifier.size(size).clip(shape), colorFilter = appIconFilter()) }
+        appPicture(app)?.let { Image(it.image, app.label, Modifier.size(size).clip(shape), colorFilter = appIconFilter()) }
         return
     }
     val shine = skin.icons.gloss && !symbol
@@ -53,7 +52,7 @@ internal fun AppPicture(app: CarAppEntry, size: Dp, tint: Color? = null, open: B
         contentAlignment = Alignment.Center,
     ) {
         if (symbol) SymbolIcon(app, size, framed, tint ?: symbolColor(framed, marked))
-        else app.icon?.let { Image(it.asImageBitmap(), app.label, Modifier.size(size), colorFilter = appIconFilter()) }
+        else appPicture(app)?.let { Image(it.image, app.label, Modifier.size(size), colorFilter = appIconFilter()) }
     }
 }
 
