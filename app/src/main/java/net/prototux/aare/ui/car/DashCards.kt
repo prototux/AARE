@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.car.Calls
@@ -534,7 +535,7 @@ private fun VehicleRows(rows: List<Pair<String, String>>, modifier: Modifier) {
         val lines = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
         val shown = lines.take(linesThatFit(lines.map { it.height }, gap, constraints.maxHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {
-            var y = (constraints.maxHeight - shown.sumOf { it.height } - gap * (shown.size - 1).coerceAtLeast(0)) / 2
+            var y = ((constraints.maxHeight - shown.sumOf { it.height } - gap * (shown.size - 1).coerceAtLeast(0)) / 2f).roundToInt()
             for (line in shown) { line.place(0, y); y += line.height + gap }
         }
     }
