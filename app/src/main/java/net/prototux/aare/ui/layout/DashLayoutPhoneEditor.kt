@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -58,13 +56,6 @@ private data class RenameTarget(
     val key: HeadUnitKey,
     val layoutId: String,
     val currentName: String,
-)
-
-/** What a delete confirmation is for: layout [layoutId] named [name], or (layoutId null) all of [key], named [name] after its car. */
-private data class RemoveTarget(
-    val key: HeadUnitKey,
-    val layoutId: String?,
-    val name: String,
 )
 
 /**
@@ -212,26 +203,15 @@ private fun PhoneEditor(settings: Settings) {
     }
 
     removeTarget?.let { rt ->
-        AlertDialog(
-            onDismissRequest = { removeTarget = null },
-            title = {
-                Text(
-                    if (rt.layoutId != null) stringResource(R.string.dash_layout_delete_title, rt.name)
-                    else stringResource(R.string.dash_layout_remove_hu_title, rt.name, rt.key.widthDp, rt.key.heightDp),
-                )
+        RemoveLayoutDialog(
+            target = rt,
+            onConfirm = {
+                val next = if (rt.layoutId != null) store.deleteLayout(rt.key, rt.layoutId) else store.forgetHeadUnit(rt.key)
+                persist(next)
+                removeTarget = null
+                pruneUnusedImages(next)
             },
-            text = {
-                Text(stringResource(if (rt.layoutId != null) R.string.dash_layout_delete_body else R.string.dash_layout_remove_hu_body))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val next = if (rt.layoutId != null) store.deleteLayout(rt.key, rt.layoutId) else store.forgetHeadUnit(rt.key)
-                    persist(next)
-                    removeTarget = null
-                    pruneUnusedImages(next)
-                }) { Text(stringResource(R.string.dash_layout_delete)) }
-            },
-            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text(stringResource(R.string.common_cancel)) } },
+            onDismiss = { removeTarget = null },
         )
     }
 

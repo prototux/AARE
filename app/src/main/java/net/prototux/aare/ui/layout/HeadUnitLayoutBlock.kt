@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.DASH_CORNER_ROUND
+import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.HeadUnitLayouts
 import net.prototux.aare.ui.car.NamedDashLayout
 import net.prototux.aare.ui.car.cornerLabel
@@ -71,125 +73,170 @@ internal fun HeadUnitLayoutBlock(
     onMove: (NamedDashLayout, Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(entry.key.headUnitName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (connected) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(CONNECTED_GREEN))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.dash_layout_hu_connected), style = MaterialTheme.typography.labelMedium, color = CONNECTED_GREEN, maxLines = 1)
-                    }
-                }
-                Text(
-                    stringResource(R.string.dash_layout_hu_size, entry.key.widthDp, entry.key.heightDp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // This screen size and its layouts (a car keeps one per size it connected at).
-            IconButton(onClick = onRemoveHeadUnit) {
-                Icon(Icons.Rounded.Delete, stringResource(R.string.dash_layout_remove_hu))
-            }
-        }
-
-        // Automatic row: radio selects it; tapping the row opens the editor.
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onEdit(null) }.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RadioButton(selected = entry.activeLayoutId == null, onClick = { onSelect(null) })
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.dash_layout_automatic),
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    stringResource(R.string.dash_layout_summary_automatic),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
+        HeadUnitRow(entry.key, connected, onRemoveHeadUnit)
+        AutomaticRow(entry.activeLayoutId == null, onSelect, onEdit)
         // Saved named layouts: radio selects; tapping the row opens the editor; ☆ stars; ⋮ holds Move up / Move down / Rename / Delete.
         entry.layouts.forEachIndexed { index, layout ->
-            var menuOpen by remember(layout.id) { mutableStateOf(false) }
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onEdit(layout.id) }.padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = entry.activeLayoutId == layout.id, onClick = { onSelect(layout.id) })
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        layout.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        layoutSummary(layout),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                // Starred: offered by the car's layout switch (all of them while none is).
-                IconButton(onClick = { onStar(layout) }) {
-                    Icon(
-                        if (layout.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        stringResource(if (layout.favorite) R.string.dash_layout_unfavorite else R.string.dash_layout_favorite),
-                        tint = if (layout.favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = { onCopy(layout) }) {
-                    Icon(Icons.Rounded.ContentCopy, stringResource(R.string.dash_layout_copy), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.dash_layout_more_actions))
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        if (index > 0) DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dash_layout_move_up)) },
-                            leadingIcon = { Icon(Icons.Rounded.ArrowUpward, null) },
-                            onClick = { menuOpen = false; onMove(layout, -1) },
-                        )
-                        if (index < entry.layouts.lastIndex) DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dash_layout_move_down)) },
-                            leadingIcon = { Icon(Icons.Rounded.ArrowDownward, null) },
-                            onClick = { menuOpen = false; onMove(layout, 1) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dash_layout_rename)) },
-                            leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
-                            onClick = { menuOpen = false; onRename(layout) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dash_layout_delete)) },
-                            leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                            onClick = { menuOpen = false; onDelete(layout) },
-                        )
-                    }
+            SavedLayoutRow(
+                layout = layout,
+                selected = entry.activeLayoutId == layout.id,
+                first = index == 0,
+                last = index == entry.layouts.lastIndex,
+                onSelect = { onSelect(layout.id) },
+                onEdit = { onEdit(layout.id) },
+                onStar = { onStar(layout) },
+                onCopy = { onCopy(layout) },
+                onRename = { onRename(layout) },
+                onDelete = { onDelete(layout) },
+                onMove = { by -> onMove(layout, by) },
+            )
+        }
+        AddLayoutRow(entry, onNew, onAddStarter)
+    }
+}
+
+/** A car's screen: its name and size, whether it is connected, and its remove button. */
+@Composable
+private fun HeadUnitRow(key: HeadUnitKey, connected: Boolean, onRemove: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(key.headUnitName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (connected) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(CONNECTED_GREEN))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.dash_layout_hu_connected), style = MaterialTheme.typography.labelMedium, color = CONNECTED_GREEN, maxLines = 1)
                 }
             }
+            Text(
+                stringResource(R.string.dash_layout_hu_size, key.widthDp, key.heightDp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        // A new one, and the ready-made ones this car doesn't have yet.
-        val (cw, ch) = phoneEditorContentSize(entry)
-        val starters = offeredStarters(starterDashLayouts(stringResource(R.string.dash_layout_starter_commute), stringResource(R.string.dash_layout_starter_music)),
-            entry.layouts, cw, ch)
-        FlowRow {
-            AddLayoutButton(stringResource(R.string.dash_layout_new), onNew)
-            starters.forEach { AddLayoutButton(it.name) { onAddStarter(it) } }
+        // This screen size and its layouts (a car keeps one per size it connected at).
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Rounded.Delete, stringResource(R.string.dash_layout_remove_hu))
         }
+    }
+}
+
+/** Automatic: the radio selects it; tapping the row opens the editor. */
+@Composable
+private fun AutomaticRow(selected: Boolean, onSelect: (String?) -> Unit, onEdit: (String?) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onEdit(null) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = { onSelect(null) })
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.dash_layout_automatic),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                stringResource(R.string.dash_layout_summary_automatic),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** One saved layout: selected, opened, starred, copied, and the rest in its menu. */
+@Composable
+private fun SavedLayoutRow(
+    layout: NamedDashLayout,
+    selected: Boolean,
+    first: Boolean,
+    last: Boolean,
+    onSelect: () -> Unit,
+    onEdit: () -> Unit,
+    onStar: () -> Unit,
+    onCopy: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onMove: (by: Int) -> Unit,
+) {
+    var menuOpen by remember(layout.id) { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onEdit).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Column(Modifier.weight(1f)) {
+            Text(
+                layout.name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                layoutSummary(layout),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // Starred: offered by the car's layout switch (all of them while none is).
+        IconButton(onClick = onStar) {
+            Icon(
+                if (layout.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                stringResource(if (layout.favorite) R.string.dash_layout_unfavorite else R.string.dash_layout_favorite),
+                tint = if (layout.favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onCopy) {
+            Icon(Icons.Rounded.ContentCopy, stringResource(R.string.dash_layout_copy), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Rounded.MoreVert, stringResource(R.string.dash_layout_more_actions))
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                if (!first) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.dash_layout_move_up)) },
+                    leadingIcon = { Icon(Icons.Rounded.ArrowUpward, null) },
+                    onClick = { menuOpen = false; onMove(-1) },
+                )
+                if (!last) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.dash_layout_move_down)) },
+                    leadingIcon = { Icon(Icons.Rounded.ArrowDownward, null) },
+                    onClick = { menuOpen = false; onMove(1) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.dash_layout_rename)) },
+                    leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
+                    onClick = { menuOpen = false; onRename() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.dash_layout_delete)) },
+                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                    onClick = { menuOpen = false; onDelete() },
+                )
+            }
+        }
+    }
+}
+
+/** A new layout, and the ready-made ones this car doesn't have yet. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddLayoutRow(entry: HeadUnitLayouts, onNew: () -> Unit, onAddStarter: (NamedDashLayout) -> Unit) {
+    val (cw, ch) = phoneEditorContentSize(entry)
+    val starters = offeredStarters(starterDashLayouts(stringResource(R.string.dash_layout_starter_commute), stringResource(R.string.dash_layout_starter_music)),
+        entry.layouts, cw, ch)
+    FlowRow {
+        AddLayoutButton(stringResource(R.string.dash_layout_new), onNew)
+        starters.forEach { AddLayoutButton(it.name) { onAddStarter(it) } }
     }
 }
 
