@@ -30,14 +30,14 @@ class CarPlaySessionTest {
     /** A phone and a car with two cables between them, and a clock that only moves when told. */
     private inner class Drive(
         val car: SessionCar = SessionCar(), known: PairedCar? = null, expectedKey: ByteArray? = null, habits: SessionHabits = SessionHabits(),
-        accessory: AccessoryMemory? = null,
+        accessory: AccessoryMemory? = null, isOld: Boolean = false,
     ) : SessionOpener, SessionListener {
         val heard = ArrayList<String>()
         var paired: PairedCar? = null
         var end: SessionEnd? = null
         var now = 0L
         val session = CarPlaySession(PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), identity, known, expectedKey, listOf("viewAreas"), 4000, habits, accessory,
-            this, this, car::hearsControl, car::hearsEvents)
+            this, this, car::hearsControl, car::hearsEvents, isOld = isOld)
 
         init { session.open(now); talk() }
 
@@ -121,6 +121,26 @@ class CarPlaySessionTest {
         // Known, but by another key than Bluetooth says: paired anew, not recognized.
         val pairing = Drive().run { car.pairing }
         assertEquals("POST /pair-setup", Drive(SessionCar(pairing), PairedCar("old", ByteArray(32)), pairing.publicKey).car.asked.first())
+    }
+
+    @Test
+    fun anOldCar() {
+        val drive = Drive(isOld = true)
+        assertEquals("no pairing", opening + "events: hidSetInputMode", drive.car.asked)
+        assertEquals(1, drive.car.bodies["SETUP /setup"]!!.int("et")); assertNull(drive.paired)
+        assertEquals(listOf("sound MUSIC 48000 7100"), drive.heardSince { drive.session.openSound(SoundUse.MUSIC, drive.now); drive.talk() })
+        // One that wants to be paired after all.
+        val other = Drive(SessionCar().apply { refusesOnce["SETUP /setup"] = 403 }, isOld = true)
+        assertEquals(LinkStage.RUNNING, other.session.stage); assertEquals("SETUP /setup", other.car.asked[0]); assertEquals("POST /pair-setup", other.car.asked[1]); assertTrue(other.paired != null)
+        assertNull(other.car.bodies["SETUP /setup"]!!.int("et"))
+    }
+
+    @Test
+    fun aCarTheKeyOfIsKnown() {
+        // Or anyone could take its place by saying that it's old.
+        val pairing = Drive().run { car.pairing }
+        assertEquals("POST /pair-verify", Drive(SessionCar(pairing), known = PairedCar(pairing.id, pairing.publicKey), isOld = true).car.asked.first())
+        assertEquals("POST /pair-setup", Drive(SessionCar(pairing), expectedKey = pairing.publicKey, isOld = true).car.asked.first())
     }
 
     @Test

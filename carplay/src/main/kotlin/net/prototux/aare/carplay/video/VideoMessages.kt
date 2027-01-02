@@ -2,6 +2,9 @@ package net.prototux.aare.carplay.video
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.crypto.derive
 import net.prototux.aare.carplay.session.PhoneClock
@@ -13,8 +16,9 @@ import net.prototux.aare.carplay.session.PropertyList
  * Pictures are encrypted in a row: one that was made here has to be sent, or the car can't read any
  * after it. So frames are dropped before they get here, not after. One thread.
  */
-internal class VideoMessages private constructor(private val box: SealedBox?) {
-    private var frames = 0L
+internal class VideoMessages private constructor(private val cipher: Cipher) {
+    /** Encrypts a picture's [units] behind their [head], which already counts the [more] bytes this adds. */
+    private abstract class Cipher(val more: Int) { abstract fun encrypt(units: ByteArray, head: ByteArray): ByteArray }
 
     /** What the decoder needs, ahead of every whole picture: some cars forget it when they show something else. */
     fun configuration(record: ByteArray, width: Int, height: Int): ByteArray =
@@ -23,9 +27,8 @@ internal class VideoMessages private constructor(private val box: SealedBox?) {
 
     /** A picture made at [nanos] of the phone's clock. */
     fun frame(units: ByteArray, nanos: Long): ByteArray {
-        val size = units.size + if (box != null) SealedBox.TAG else 0
-        val head = head(FRAME, size) { putLong(8, PhoneClock.time(nanos)) }
-        return head + (box?.seal(SealedBox.nonce(frames++), units, head) ?: units)
+        val head = head(FRAME, units.size + cipher.more) { putLong(8, PhoneClock.time(nanos)) }
+        return head + cipher.encrypt(units, head)
     }
 
     /** A sign of life, once a second. With [stats] for a car that wants them, see [net.prototux.aare.carplay.session.CarInfo.wantsVideoStats]. */
@@ -39,7 +42,7 @@ internal class VideoMessages private constructor(private val box: SealedBox?) {
             putInt(0, size)
             put(4, kind.toByte())
             // Said of the configuration too, although only the frames are.
-            if (box != null && (kind == FRAME || kind == CONFIGURATION)) put(6, ENCRYPTED)
+            if (kind == FRAME || kind == CONFIGURATION) put(6, ENCRYPTED)
             more()
         }.array()
 
@@ -52,9 +55,23 @@ internal class VideoMessages private constructor(private val box: SealedBox?) {
         private const val ENCRYPTED: Byte = 0x04
 
         /** For a car the phone is paired with. [secret] is what the pairing gave, [stream] the number the stream was set up with. */
-        fun encrypted(secret: ByteArray, stream: Long) =
-            VideoMessages(SealedBox.of(derive(secret, "DataStream-Salt$stream", "DataStream-Output-Encryption-Key")))
+        fun encrypted(secret: ByteArray, stream: Long): VideoMessages {
+            val box = SealedBox.of(derive(secret, "DataStream-Salt$stream", "DataStream-Output-Encryption-Key"))
+            return VideoMessages(object : Cipher(SealedBox.TAG) {
+                private var frames = 0L
+                override fun encrypt(units: ByteArray, head: ByteArray) = box.seal(SealedBox.nonce(frames++), units, head)
+            })
+        }
 
-        fun plain() = VideoMessages(null)
+        /**
+         * For an old car, which can't be paired with. It wants its pictures encrypted all the same, in one row, but
+         * with a key that anyone can work out: this hides nothing.
+         */
+        fun old(stream: Long): VideoMessages {
+            fun part(name: String) = MessageDigest.getInstance("SHA-512").digest("$name$stream".toByteArray() + ByteArray(16)).copyOf(16)
+            val aes = javax.crypto.Cipher.getInstance("AES/CTR/NoPadding")
+            aes.init(javax.crypto.Cipher.ENCRYPT_MODE, SecretKeySpec(part("AirPlayStreamKey"), "AES"), IvParameterSpec(part("AirPlayStreamIV")))
+            return VideoMessages(object : Cipher(0) { override fun encrypt(units: ByteArray, head: ByteArray): ByteArray = aes.update(units) ?: units })
+        }
     }
 }

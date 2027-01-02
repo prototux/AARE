@@ -13,6 +13,14 @@ enum class AccessoryStart {
 }
 
 /**
+ * What the phone says it can do, to a receiver of this [version]. The car turns on what it can do too, and one that finds
+ * nothing of its own in the list turns the phone's screen down. Another leaves when there is any list.
+ */
+internal fun featuresFor(version: String?): List<String> = if (version?.startsWith(NO_FEATURES) == true) emptyList() else listOf("viewAreas", "uiContext")
+
+private const val NO_FEATURES = "475."
+
+/**
  * What the kinds of cars need that differ from most, by what they say about themselves. Only what
  * was seen in a real car belongs here. What AARE found out about one car itself is kept in the app.
  */
@@ -20,7 +28,7 @@ internal fun SessionHabits.of(car: CarInfo): SessionHabits {
     val who = "${car.manufacturer} ${car.model} ${car.name}".lowercase()
     fun isFrom(vararg makers: String) = makers.any { Regex("\\b$it").containsMatchIn(who) }
     return when {
-        car.receiver.startsWith("475.") -> copy(accessory = AccessoryStart.CAR_ONLY, controlsAreOn = true)
+        car.receiver.startsWith(NO_FEATURES) -> copy(accessory = AccessoryStart.CAR_ONLY, controlsAreOn = true)
         isFrom("audi") -> copy(accessory = AccessoryStart.PHONE)
         isFrom("volkswagen", "vw") -> copy(accessory = AccessoryStart.PHONE_LATER)
         isFrom("bmw", "mini\\b") && car.receiver.startsWith("280.") -> copy(beginsOnce = true)

@@ -42,11 +42,15 @@ internal class CarPlaySession(
     writeControl: (ByteArray) -> Unit,
     writeEvents: (ByteArray) -> Unit,
     private val random: SecureRandom = SecureRandom(),
+    /** The car is from before cars paired, as far as it said. One that is known, or named its key, is never spoken to without. */
+    isOld: Boolean = false,
 ) {
     private val control = Conversation(phone.senderVersion, writeControl)
     private val events = Conversation(phone.senderVersion, writeEvents)
     private var paired = known?.takeIf { expectedKey == null || it.publicKey.contentEquals(expectedKey) }
-    private lateinit var secret: ByteArray
+    /** What the pairing gave; null for an old car. */
+    private var secret: ByteArray? = null
+    private var pairs = !isOld || paired != null || expectedKey != null
     private lateinit var car: CarInfo
     private var controls: Map<String, InputDevice> = emptyMap()
     private val ownership = Ownership()
@@ -70,7 +74,11 @@ internal class CarPlaySession(
 
     // ------------------------------------------------------------------ what happens outside
 
-    fun open(now: Long) { this.now = now; paired?.let(::verify) ?: pair() }
+    fun open(now: Long) {
+        this.now = now
+        if (!pairs) { listener.onNote("an old car: nothing is encrypted"); return setUp() }
+        paired?.let(::verify) ?: pair()
+    }
 
     fun control(bytes: ByteArray, offset: Int, length: Int, now: Long) = receive(control, bytes, offset, length, now)
     fun events(bytes: ByteArray, offset: Int, length: Int, now: Long) = receive(events, bytes, offset, length, now)
@@ -138,8 +146,10 @@ internal class CarPlaySession(
     // ------------------------------------------------------------------ the way to the first picture
 
     private fun setUp() {
-        stage = LinkStage.INTRODUCING
-        control.ask("SETUP /setup", now, SessionSetup.session(phone, clockPort, features)) { answer ->
+        if (pairs) stage = LinkStage.INTRODUCING
+        control.ask("SETUP /setup", now, SessionSetup.session(phone, clockPort, features, pairs)) { answer ->
+            if (!pairs && answer.status == MUST_PAIR) { listener.onNote("it wants to be paired after all"); pairs = true; return@ask pair() }
+            stage = LinkStage.INTRODUCING
             val session = answer.content("the session")?.let(SessionSetup::session) ?: return@ask end("the car opened no session: ${answer.line}")
             listener.onNote("session open, both can: ${session.features.ifEmpty { listOf("nothing special") }.joinToString()}")
             opener.openEvents(session.eventPort, session.keepAlivePort)
@@ -181,7 +191,7 @@ internal class CarPlaySession(
         control.ask("SETUP /", now, SessionSetup.screen(screen, stream)) { answer ->
             val port = answer.content("its screen")?.let { SessionSetup.screenPort(screen, it) } ?: return@ask end("the car refused its screen: ${answer.line}")
             accessory?.screenIsSetUp(now)
-            opener.openScreen(screen, port, VideoMessages.encrypted(secret, stream))
+            opener.openScreen(screen, port, secret?.let { VideoMessages.encrypted(it, stream) } ?: VideoMessages.old(stream))
         }
     }
 
@@ -235,7 +245,7 @@ internal class CarPlaySession(
         control.ask("SETUP /", now, SessionSetup.sound(car.sound, use, format, number, microphonePort)) { answer ->
             val ports = answer.content("its sound")?.let { SessionSetup.soundPorts(use, it) }
             if (ports == null && sounds[use] == number) sounds -= use
-            then(ports?.let { SoundStream(use, number, format, it, SoundPackets(use, format, SoundPackets.key(secret, number))) }, answer)
+            then(ports?.let { SoundStream(use, number, format, it, SoundPackets(use, format, secret?.let { s -> SoundPackets.key(s, number) })) }, answer)
         }
     }
 
@@ -263,7 +273,7 @@ internal class CarPlaySession(
         setUpSound(SoundUse.ASSISTANT, format, port) { stream, answer ->
             if (stream == null) { listener.onNoMicrophone("the car refused: ${answer.line}"); return@setUpSound closeMicrophone(this.now) }
             beginSound(stream) {
-                opener.openMicrophone(MicPackets(MicPackets.key(secret, stream.number)))
+                opener.openMicrophone(MicPackets(secret?.let { MicPackets.key(it, stream.number) }))
                 opener.openSound(stream)
             }
         }
@@ -414,6 +424,7 @@ internal class CarPlaySession(
         /** One car always refuses its first connection, and hurrying doesn't help. */
         const val WAIT_AFTER_REFUSAL = 5
         const val PRESSED = 2
+        const val MUST_PAIR = 403
         val TELL_AGAIN_MS = longArrayOf(1_500, 4_000, 12_000, 30_000)
     }
 }

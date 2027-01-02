@@ -56,7 +56,7 @@ class CarPlayLink(
     /** The car ended the session over its microphone. Keep that for [net.prototux.aare.carplay.session.SessionHabits.microphone]. */
     private val onMicrophoneBreaks: () -> Unit = {},
 ) : CarLink {
-    private val connection = CarPlayConnection(network, receiver.addresses, receiver.port, settings, Events())
+    private val connection = CarPlayConnection(network, receiver, settings, Events())
 
     @Volatile override var stage = LinkStage.ANSWERING
         private set

@@ -2,6 +2,10 @@ package net.prototux.aare.carplay.video
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import net.prototux.aare.carplay.crypto.SealedBox
 import net.prototux.aare.carplay.crypto.derive
 import net.prototux.aare.carplay.session.PropertyList
@@ -53,6 +57,21 @@ class VideoTest {
     }
 
     @Test
+    fun anOldCarsStream() {
+        fun part(name: String) = MessageDigest.getInstance("SHA-512").digest(name.toByteArray() + ByteArray(16)).copyOf(16)
+        val car = Cipher.getInstance("AES/CTR/NoPadding").apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(part("AirPlayStreamKey42"), "AES"), IvParameterSpec(part("AirPlayStreamIV42"))) }
+        val phone = VideoMessages.old(42)
+        assertEquals("the flag is there, although anyone could read it", 4, phone.configuration(byteArrayOf(1), 800, 480)[6].toInt())
+        // Of odd lengths, as the row goes on from one picture to the next.
+        for (size in listOf(5, 1, 100, 33)) {
+            val picture = ByteArray(size) { (it + size).toByte() }
+            val message = phone.frame(picture, 0)
+            assertEquals(size, ByteBuffer.wrap(message).order(ByteOrder.LITTLE_ENDIAN).getInt(0))
+            assertArrayEquals(picture, car.update(message.copyOfRange(128, message.size)))
+        }
+    }
+
+    @Test
     fun anEncryptedStream() {
         val secret = ByteArray(32) { it.toByte() }
         val phone = VideoMessages.encrypted(secret, 42)
@@ -71,14 +90,8 @@ class VideoTest {
     }
 
     @Test
-    fun anOldCarsStream() {
-        val (_, head, picture) = Car(null, 1).read(VideoMessages.plain().frame(byteArrayOf(7), 0))
-        assertEquals(0, head.get(6).toInt()); assertArrayEquals(byteArrayOf(7), picture)
-    }
-
-    @Test
     fun howThePictureIsDoing() {
-        val (kind, head, body) = Car(null, 1).read(VideoMessages.plain().keepAlive(mapOf("encoderCurrentFPS" to 30)))
+        val (kind, head, body) = Car(null, 1).read(VideoMessages.old(1).keepAlive(mapOf("encoderCurrentFPS" to 30)))
         assertEquals(5, kind); assertEquals(body!!.size.toFloat(), head.getFloat(124)); assertEquals(30, PropertyList.decode(body)!!.int("encoderCurrentFPS"))
     }
 }

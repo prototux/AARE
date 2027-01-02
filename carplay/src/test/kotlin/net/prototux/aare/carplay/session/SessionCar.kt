@@ -21,6 +21,7 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     var info: Map<String, Any> = INFO
     /** Answers with this status instead, by what is asked. */
     val refuses = HashMap<String, Int>()
+    val refusesOnce = HashMap<String, Int>()
     /** Says nothing at all to these. */
     val ignores = HashSet<String>()
     var eventPort = 5001
@@ -44,8 +45,8 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     private val eventText = TextReader()
     private var controlIn: CarFrames? = null
     private lateinit var controlOut: CarFrames
-    private lateinit var eventIn: CarFrames
-    private lateinit var eventOut: CarFrames
+    private var eventIn: CarFrames? = null
+    private var eventOut: CarFrames? = null
     private var number = 100
 
     fun hearsControl(bytes: ByteArray) {
@@ -58,7 +59,7 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
             if (name in ignores) continue
             if (name == "TEARDOWN /" && body?.dicts("streams")?.any { it.string("audioType") == "speechRecognition" } == true) microphonePort = null
             if (name == "iAPSendMessage") body!!.dict("params")!!.bytes("data")!!.let(onAccessory)
-            val status = refuses[name]
+            val status = refusesOnce.remove(name) ?: refuses[name]
             if (status != null) { say("RTSP/1.0 $status No", m, ByteArray(0)); continue }
             val content = answer(name, m, body)
             say("RTSP/1.0 200 OK", m, content)
@@ -68,17 +69,19 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     }
 
     fun hearsEvents(bytes: ByteArray) {
-        for (m in eventText.read(eventIn.read(bytes))) {
+        for (m in eventText.read(eventIn?.read(bytes) ?: bytes)) {
             if (m.isAnswer) { answers += m; continue }
             asked += "events: " + PropertyList.decode(m.body)!!.string("type")
-            if ("events" !in ignores) events += eventOut.write(TextMessage("RTSP/1.0 200 OK", listOf("CSeq" to m.header("CSeq")!!)).encode())
+            if ("events" !in ignores) event(TextMessage("RTSP/1.0 200 OK", listOf("CSeq" to m.header("CSeq")!!)))
         }
     }
 
     fun asks(type: String, params: Map<String, Any> = emptyMap(), beside: Map<String, Any> = emptyMap()) =
         request("POST /command", PropertyList.encode(mapOf("type" to type, "params" to params) + beside))
 
-    fun request(what: String, body: ByteArray = ByteArray(0)) { events += eventOut.write(TextMessage("$what RTSP/1.0", listOf("CSeq" to (number++).toString()), body).encode()) }
+    fun request(what: String, body: ByteArray = ByteArray(0)) = event(TextMessage("$what RTSP/1.0", listOf("CSeq" to (number++).toString()), body))
+
+    private fun event(message: TextMessage) { events += message.encode().let { eventOut?.write(it) ?: it } }
 
     /** A packet of what the microphone hears: [pcm] is low byte first. */
     fun microphone(pcm: ByteArray): ByteArray {
