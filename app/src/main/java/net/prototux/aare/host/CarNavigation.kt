@@ -80,6 +80,26 @@ internal class CarNavigation(
         }, duration)
     }
 
+    /**
+     * Calls [number] once the driver taps it: [by] wants it. [name] is the contact it belongs to; [said] is whose
+     * it is according to [by], who may be wrong or misled, so the number stays in the question then.
+     */
+    fun askToCall(number: String, name: String?, by: String, durationMs: Long = 10_000, said: String? = null) {
+        val about = listOfNotNull(number.takeIf { name != null }, said.takeIf { name == null }, context.getString(R.string.notif_asked_by, by))
+        notices.notice(context.getString(R.string.notif_call_confirm_title, name ?: number), about.joinToString(" · "),
+            durationMs = durationMs, actions = listOf(context.getString(R.string.common_call) to {
+                Calls.place(context, number)
+                panes.showApp(CarRuntime.PHONE_ID)
+            }))
+    }
+
+    /** Ends the route of the car app that has one; false if none does. */
+    fun stopNavigation(): Boolean {
+        val active = hosted.connections.values.filter { it.navigating && !it.cluster }
+        active.forEach { it.stopNavigation() }
+        return active.isNotEmpty()
+    }
+
     fun startCarApp(from: CarAppConnection, intent: Intent) {
         val action = intent.action
         // CarContext.startCarApp's documented phone call. Like Android Auto, the host places it for any car app
@@ -109,10 +129,7 @@ internal class CarNavigation(
                     notices.notice(context.getString(R.string.notif_calling_title, number), context.getString(R.string.notif_asked_by, from.info.label))
                     panes.showApp(CarRuntime.PHONE_ID)
                 }
-                else -> notices.notice(context.getString(R.string.notif_call_confirm_title, number), context.getString(R.string.notif_asked_by, from.info.label), durationMs = 10_000, actions = listOf(context.getString(R.string.common_call) to {
-                    Calls.place(context, number)
-                    panes.showApp(CarRuntime.PHONE_ID)
-                }))
+                else -> askToCall(number, name = null, by = from.info.label)
             }
             return
         }

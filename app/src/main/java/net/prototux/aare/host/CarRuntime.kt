@@ -225,6 +225,9 @@ class CarRuntime(
 
     /** Navigates to [place] in the car's navigation app (geo: query), or false without one. */
     fun navigateTo(place: String): Boolean = navigation.navigateTo(place)
+    fun stopNavigation(): Boolean = navigation.stopNavigation()
+    /** See [CarNavigation.askToCall]. */
+    fun askToCall(number: String, name: String?, by: String, durationMs: Long, said: String?) = navigation.askToCall(number, name, by, durationMs, said)
     /** A launched navigation app on screen didn't take the place it was sent. */
     fun noticeDestinationNotOpened() = navigation.noticeDestinationNotOpened()
     /** Places waiting for a launched phone app, by package (see [CarNavigation.standaloneViews]). Main thread. */

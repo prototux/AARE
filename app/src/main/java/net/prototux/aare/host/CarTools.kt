@@ -14,7 +14,8 @@ import org.json.JSONObject
 /**
  * What a voice assistant may do with the car: the tools its LLM can call while it runs on AARE
  * (see CarControlProvider). Specs use the function-calling JSON schema: name, description,
- * parameters, plus "confirm" and "silent" flags in the style of Lapin's device tools.
+ * parameters, plus "confirm" and "silent" flags in the style of Lapin's device tools. For those who
+ * write an assistant: docs/assistant-tools.md.
  */
 object CarTools {
 
@@ -25,6 +26,16 @@ object CarTools {
             "only what this car provides). Use it before answering questions about the trip or the car."))
         put(tool("car_navigate", "Start navigation to a place in the car's navigation app, shown on the car screen.",
             param("destination", "string", "address, place name or category as the user said it") to true))
+        put(tool("car_stop_navigation", "End the navigation that is running in the car.", silent = true))
+        put(tool("car_play", "Search for music or a podcast (a song, an artist, an album, a show) and play it in the car. " +
+            "To resume what was playing, use car_media.",
+            param("query", "string", "what to play, as the user said it, without the app's name") to true,
+            param("app", "string", "the music app, only if the user named one") to false))
+        put(tool("car_call", "Call a contact or a phone number. The car screen then asks the user, who has to tap Call there: " +
+            "say so, and don't ask them yourself first.",
+            param("name", "string", "the contact's name, as the user said it; AARE looks the number up") to false,
+            param("number", "string", "the phone number, only if the user said one or you looked up a business") to false,
+            param("type", "string", "which of the contact's numbers (mobile, home, work…), only if the user said so or AARE asked") to false))
         put(tool("car_media", "Control the music or podcast playing in the car.",
             param("action", "string", "play, pause, next or previous", listOf("play", "pause", "next", "previous")) to true, silent = true))
         put(tool("car_open", "Show something on the car screen: an app by its name (\"CoMaps\", \"Spotify\", \"WhatsApp\"…), " +
@@ -42,12 +53,30 @@ object CarTools {
             param("conversation", "string", "the conversation's name, as car_messages gives it") to true,
             param("app", "string", "the conversation's app, as car_messages gives it, when several conversations have that name") to false,
             silent = true))
+        put(tool("car_agenda", "The user's next appointments (at most five, within a week) with their places. " +
+            "An appointment's place can be given to car_navigate."))
+        put(tool("car_notifications", "Read the notifications of the other apps the user picked for the car (smart home, parking, deliveries…), " +
+            "with their buttons. Messages are in car_messages instead.",
+            param("app", "string", "only this app, if the user named one") to false))
+        put(tool("car_notification_button", "Press a button of a notification from car_notifications, such as \"Open\" for the garage door.",
+            param("notification", "string", "the notification's title, as car_notifications gives it") to true,
+            param("button", "string", "the button, as car_notifications gives it") to true,
+            param("app", "string", "the notification's app, when several notifications have that title") to false,
+            confirm = true, summary = "press “{button}” on “{notification}”"))
         put(tool("car_display", "Switch the car screen to dark or light colors, or back to the car's own day/night setting.",
             param("mode", "string", "dark, light or auto", listOf("dark", "light", "auto")) to true, silent = true))
     }
 
-    /** Runs [name] on [runtime] (main thread). */
-    fun run(runtime: CarRuntime, name: String, args: JSONObject): JSONObject = when (name) {
+    /** Runs [name] on [runtime], waiting for a player or the contacts if it has to (main thread, which stays free meanwhile). */
+    suspend fun run(runtime: CarRuntime, name: String, args: JSONObject): JSONObject = when (name) {
+        "car_play" -> MoreCarTools.play(runtime, args.optString("query"), args.optString("app"))
+        "car_call" -> MoreCarTools.call(runtime, args.optString("name"), args.optString("number"), args.optString("type"))
+        "car_agenda" -> MoreCarTools.agenda(runtime)
+        else -> runNow(runtime, name, args)
+    }
+
+    /** The tools that have their answer at once (main thread). */
+    fun runNow(runtime: CarRuntime, name: String, args: JSONObject): JSONObject = when (name) {
         "car_status" -> status(runtime)
         "car_navigate" -> navigate(runtime, args.optString("destination"))
         "car_media" -> media(runtime, args.optString("action"))
@@ -56,6 +85,9 @@ object CarTools {
         "car_reply" -> reply(runtime, args.optString("conversation"), args.optString("app"), args.optString("message"))
         "car_mark_read" -> markRead(args.optString("conversation"), args.optString("app"))
         "car_display" -> display(runtime, args.optString("mode"))
+        "car_stop_navigation" -> stopNavigation(runtime)
+        "car_notifications" -> MoreCarTools.notifications(runtime, args.optString("app"))
+        "car_notification_button" -> MoreCarTools.press(runtime, args.optString("notification"), args.optString("button"), args.optString("app"))
         else -> error("unknown car tool $name")
     }
 
@@ -93,6 +125,13 @@ object CarTools {
         return ok("searching for \"$destination\" in $nav on the car screen; the driver picks the result if there are several")
     }
 
+    private fun stopNavigation(rt: CarRuntime): JSONObject = when {
+        rt.stopNavigation() -> ok("the navigation has ended")
+        // Directions read from a phone app's notification: there is nothing to end it with.
+        rt.ui.phoneGuidance != null -> error("${rt.ui.phoneGuidance?.appLabel} navigates on the phone, it can only be ended there")
+        else -> error("no navigation is running")
+    }
+
     private fun media(rt: CarRuntime, action: String): JSONObject {
         val playing = rt.media.playback.value?.playWanted == true
         when (action) {
@@ -124,7 +163,7 @@ object CarTools {
     }
 
     private fun messages(rt: CarRuntime, app: String): JSONObject {
-        val listener = CarNotificationListener.instance ?: return noListener(rt.context)
+        val listener = CarNotificationListener.instance ?: return noListener(rt.context, "conversations").apply { if (has("conversations")) put("count", 0) }
         val list = listener.conversations()
         val filtered = inApp(list, app) { label(it.packageName) }
         val out = JSONArray()
@@ -193,7 +232,7 @@ object CarTools {
     private fun resolved(result: JSONObject, c: Conversation) = result.put("conversation", c.title).put("app", label(c.packageName))
 
     /** An app's name for the assistant, or its package if unknown. */
-    private fun label(pkg: String): String {
+    internal fun label(pkg: String): String {
         val pm = CarNotificationListener.instance?.packageManager ?: return pkg
         return runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
     }
@@ -210,14 +249,16 @@ object CarTools {
     }
 
     /** No listener bound: either no access at all, or Android hasn't (re)bound it yet. */
-    private fun noListener(context: android.content.Context): JSONObject =
+    internal fun noListener(context: android.content.Context, list: String): JSONObject =
         if (Capability.NOTIFICATION_LISTENER.granted(context)) {
             CarNotificationListener.rebind(context)
-            JSONObject().put("conversations", JSONArray()).put("count", 0)
+            JSONObject().put(list, JSONArray())
         } else error("AARE has no notification access on the phone")
 
-    private fun ok(what: String) = JSONObject().put("ok", true).put("result", what)
-    private fun error(what: String) = JSONObject().put("ok", false).put("error", what)
+    internal fun ok(what: String): JSONObject = JSONObject().put("ok", true).put("result", what)
+    /** [what] went wrong, in words for the model; [reason] for the assistant itself, where it may react. */
+    internal fun error(what: String, reason: String? = null): JSONObject =
+        JSONObject().put("ok", false).put("error", what).apply { if (reason != null) put("reason", reason) }
 
     private class Param(val name: String, val json: JSONObject)
 

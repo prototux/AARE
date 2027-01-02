@@ -2916,3 +2916,21 @@ say that it wants H.265 either.
 - What the screen covers itself (its instruments, the top 224 of 1,280 rows) comes from the car's own description and counts as
   covered, like a bar of the car's: AARE draws nothing there. Only when the picture is as large as the whole
   panel: a smaller one that starts further down simply stands there.
+
+## Voice tools: music, calls, calendar and notifications
+
+An assistant running on the car screen could already navigate, reply to messages and press play. It now also gets
+`car_play`, `car_call`, `car_stop_navigation`, `car_agenda`, `car_notifications` and `car_notification_button`. The
+interface is in [assistant-tools.md](assistant-tools.md), since assistants are written against it.
+
+- **A call is asked on the car screen, always.** Speech is misheard, and a wrong call is the one mistake here that can't
+  be taken back. The question leads with the number when the assistant gave one: the name next to it is only its claim.
+  Codes with `*` or `#` are refused, since some change the phone's settings without a word.
+- **Contacts stay with AARE.** It looks the number up and answers with names and kinds of number, never the number. The
+  assistant needs no permission for it.
+- **A notification's button needs a spoken yes**, like a reply, and not a tap: the banner already has the button, so
+  asking for a tap would leave speaking without a use.
+- **A search is done the way the player offers**: its own voice search if it has one, as it knows best what "something
+  by" means, else the first playable result of its library. AARE waits for the player to really start, so the assistant
+  doesn't say it plays when it doesn't.
+- Only the chosen assistant may call any of this, and only while a car is connected, as before.

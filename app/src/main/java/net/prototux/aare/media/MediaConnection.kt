@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.media.browse.MediaBrowser as FwBrowser
 import android.media.session.MediaController as FwController
+import android.media.session.PlaybackState as FwPlaybackState
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
@@ -383,6 +384,50 @@ internal class MediaConnection(
         b.prepare()
     }
 
+    /**
+     * Has the app play what it finds for [query]. An app with a voice search picks the best match itself
+     * ("something by…"); else the first playable result of its library search is played.
+     */
+    suspend fun playSearch(query: String): SearchPlay {
+        val before = state.value.info
+        val old = if (declaresLibrary()) null else legacyBrowser?.takeIf { it.isConnected } ?: connectLegacy()
+        try {
+            val session = old?.let { runCatching { FwController(context, it.sessionToken) }.getOrNull() }
+            val voice = session?.takeIf { (it.playbackState?.actions ?: 0L) and FwPlaybackState.ACTION_PLAY_FROM_SEARCH != 0L }
+            // What an old-style app says itself: media3 answers for it that it can always be searched.
+            val searchable = old?.extras?.getBoolean(MediaKeys.SEARCH_SUPPORTED, false)
+                ?: ((status.value as? Status.Ready)?.searchSupported == true)
+            DiagLog.add("music: a search in $packageName, " + when {
+                voice != null -> "by its voice search"
+                searchable -> "in its library"
+                else -> "which has none"
+            })
+            when {
+                voice != null -> voice.transportControls.playFromSearch(query, null)
+                searchable -> play(firstPlayable(query) ?: return SearchPlay.NothingFound)
+                else -> return SearchPlay.CantSearch
+            }
+            val started = withTimeoutOrNull(SEARCH_PLAY_TIMEOUT_MS) { state.first { startedBySearch(before, it.info) } }?.info
+                // The very song that was on already: the app says nothing new then.
+                ?: state.value.info?.takeIf { voice == null && it.playing }
+            return started?.let { SearchPlay.Plays(it) } ?: SearchPlay.NothingFound
+        } finally {
+            // Only connected for this search: nothing else would use or end it.
+            if (library) dropLegacy()
+        }
+    }
+
+    private suspend fun firstPlayable(query: String): MediaItem? = try {
+        search(query, SEARCH_PLAY_RESULTS).firstOrNull { it.mediaMetadata.isPlayable == true }
+    } catch (e: BrowseException) {
+        null
+    }
+
+    /** The app's service is a media3 library by its manifest. [SessionToken.getType] says so of an old-style browser service too. */
+    private fun declaresLibrary(): Boolean = context.packageManager
+        .queryIntentServices(Intent(MediaDiscovery.ACTION_MEDIA3_LIBRARY).setPackage(packageName), 0)
+        .any { it.serviceInfo?.name == app.service.className }
+
     /** A framework controller of the legacy app's session, from [legacyBrowser]'s token. */
     private fun legacyController(): FwController? {
         if (library) return null
@@ -664,6 +709,9 @@ internal class MediaConnection(
         private const val TAG = "AareMedia"
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val SEARCH_NOTIFY_TIMEOUT_MS = 3_000L
+        /** From asking for a search to its first song, over a mobile network. */
+        private const val SEARCH_PLAY_TIMEOUT_MS = 8_000L
+        private const val SEARCH_PLAY_RESULTS = 20
         private const val NOTICE_MS = 10_000L
 
         /** How long the app is held for its player to start (see [startPlayer]). */
@@ -706,3 +754,7 @@ internal class MediaConnection(
         }
     }
 }
+
+/** Whether [now] is what a search started, [before] having been on when it was asked for. */
+internal fun startedBySearch(before: PlaybackInfo?, now: PlaybackInfo?): Boolean =
+    now != null && now.playing && (before?.playing != true || before.title != now.title || before.artist != now.artist)
