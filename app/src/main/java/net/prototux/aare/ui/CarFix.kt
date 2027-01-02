@@ -45,9 +45,10 @@ internal fun rememberCarFixes(headUnits: List<String>): CarFixes? {
     return remember(headUnits) { if (headUnits.isEmpty()) null else CarFixes(known, headUnits) }
 }
 
-/** A fix that *Fix a problem* can turn on for a car. [hint] begins with when to try it. */
+/** A fix that *Fix a problem* can turn on for a car. [hint] begins with when to try it; [setting] is the one it changes on the car's page. */
 internal enum class CarFix(
     override val title: Int, val hint: Int, private val value: (QuirkSettings) -> QuirkChoice, private val with: (QuirkSettings, QuirkChoice) -> QuirkSettings,
+    val setting: Int = title,
 ) : Step {
     CHANGING_WIFI(R.string.quirks_changing_wifi_title, R.string.quirks_changing_wifi_subtitle, { it.changingWifi }, { q, c -> q.copy(changingWifi = c) }),
     VIDEO_HEADERS_ONCE(R.string.quirks_video_headers_once_title, R.string.quirks_video_headers_once_subtitle,
@@ -59,7 +60,8 @@ internal enum class CarFix(
     /** The other way round: *Start video on focus* is how every car starts, so the fix is to turn it off. */
     VIDEO_AT_ONCE(R.string.fix_video_at_once, R.string.fix_video_at_once_hint,
         { if (it.startVideoOnFocus == QuirkChoice.OFF) QuirkChoice.ON else QuirkChoice.AUTOMATIC },
-        { q, c -> q.copy(startVideoOnFocus = if (c == QuirkChoice.ON) QuirkChoice.OFF else c) }),
+        { q, c -> q.copy(startVideoOnFocus = if (c == QuirkChoice.ON) QuirkChoice.OFF else c) },
+        setting = R.string.quirks_start_video_on_focus_title),
     MUSIC_DURING_DIRECTIONS(R.string.quirks_media_on_gain_transient_title, R.string.quirks_media_on_gain_transient_subtitle,
         { it.mediaOnGainTransient }, { q, c -> q.copy(mediaOnGainTransient = c) }),
     ASK_FOR_SOUND_AGAIN(R.string.quirks_ask_again_when_refused_title, R.string.quirks_ask_again_when_refused_subtitle,
