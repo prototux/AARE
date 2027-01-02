@@ -8,7 +8,10 @@ Android Auto. Plug your phone into the car, or connect wirelessly, and get your 
 messages and voice assistant on the car's screen, with the apps *you* choose. No Google Play
 Services, no account.
 
-![The car screen: a navigation app guiding, the music, and the bar along the bottom](docs/screenshots/main.png)
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/main-light.png"><img src="docs/screenshots/main.png" alt="The car screen: Vela Maps guiding on the Champs-Élysées, the music in Tempus, and the bar at the side"></picture>
+
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/map-light.png"><img src="docs/screenshots/map.png" alt="A navigation app on the whole car screen" height="300"></picture>
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-light.png"><img src="docs/screenshots/phone.png" alt="AARE on the phone: ready for the car, with its display, apps, sound and cars" height="300"></picture>
 
 ## Highlights
 
@@ -35,8 +38,9 @@ Services, no account.
 
 **Looks the way you want**
 
-- **Eight styles:** AARE, Android Auto, Android Auto (2019), CarPlay, Material You, High contrast,
-  Night and Retro, with an accent colour of your choice ([see them below](https://github.com/prototux/AARE/wiki/Using-AARE#styles)).
+- **Fifteen themes:** from AARE's own to glass, high contrast and looks of the 80s, 90s and 2000s, each by day and by
+  night ([see them](https://github.com/prototux/AARE/wiki/Using-AARE#styles)). Change one and you get your own copy, which
+  you can [share as a file](docs/themes.md).
 - **Your dashboard:** map, music, next calendar event, latest notification and weather, shown,
   hidden and ordered as you like, over a wallpaper or your own photo.
 - **Your own cards:** clocks and gauges drawn like smartwatch faces, from
@@ -339,6 +343,10 @@ The fonts are under the SIL Open Font License 1.1: DSEG7 Classic by keshikan for
 ([licence](app/src/main/assets/licenses/DSEG-LICENSE.txt)), and for themes Figtree
 ([licence](app/src/main/assets/licenses/Figtree-LICENSE.txt)) and Inter
 ([licence](app/src/main/assets/licenses/Inter-LICENSE.txt)), both cut down to Latin, Greek and Cyrillic.
+
+The music in the screenshots is *Tokyomatrix 3000*, from [Robot Wars](https://archive.org/details/Jamendo0006833ogg) by Binärpilot;
+its cover is under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/), not the GPL. The map data is from
+[OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 Not affiliated with or endorsed by Google or Apple. Android Auto is a trademark of Google LLC;
 CarPlay is a trademark of Apple Inc.
