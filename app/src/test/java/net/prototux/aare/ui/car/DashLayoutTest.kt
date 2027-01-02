@@ -447,7 +447,7 @@ class DashLayoutTest {
 
     @Test
     fun aStoreKnowsWhetherAnyCarHasAChosenLayout() {
-        // Settings.dashboardCustom's default for users from before the Automatic / Custom switch.
+        // Settings.dashboard.dashboardCustom's default for users from before the Automatic / Custom switch.
         val car = HeadUnitKey("Mazda", 1700, 640)
         val layout = NamedDashLayout("l", "L", DashNode.Leaf("map", "map"))
         assertFalse(DashLayoutStore().hasActiveLayout())

@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 private const val BAR_REVEAL_MS = 4_000L
 
 /**
- * A shell's bar while Settings.hideBar tucks it away ([CarUiState.barHideable]): a small button
+ * A shell's bar while Settings.bar.hideBar tucks it away ([CarUiState.barHideable]): a small button
  * over the content until it's pressed, then [bar] over the content at [barAlignment], for
  * [BAR_REVEAL_MS]. Every touch in the bar starts that wait again, and while the knob's focus is in
  * it the bar stays ([barHidesAgain]): it only hides once the driver has left it alone.

@@ -50,7 +50,7 @@ internal fun CertificatesCard(certs: CertificateStore, state: ProjectionService.
     var p12 by rememberSaveable { mutableStateOf<Uri?>(null) }
     var downloading by remember { mutableStateOf(false) }
     val settings = remember { Settings(ctx) }
-    var autoUpdate by remember { mutableStateOf(settings.certAutoUpdate) }
+    var autoUpdate by remember { mutableStateOf(settings.app.certAutoUpdate) }
     val scope = rememberCoroutineScope()
     val keyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { keyUri ->
         val certUri = pickCert ?: return@rememberLauncherForActivityResult
@@ -102,7 +102,7 @@ internal fun CertificatesCard(certs: CertificateStore, state: ProjectionService.
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         Toggle(stringResource(R.string.cert_auto_update_title), stringResource(R.string.cert_auto_update_subtitle), autoUpdate) {
-            autoUpdate = it; settings.certAutoUpdate = it; CertificateUpdates.refresh(ctx)
+            autoUpdate = it; settings.app.certAutoUpdate = it; CertificateUpdates.refresh(ctx)
         }
     }
     p12?.let { uri ->

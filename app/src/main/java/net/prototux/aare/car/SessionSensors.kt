@@ -33,7 +33,7 @@ internal class SessionSensors(shared: SessionShared) : SessionPart(shared) {
         override fun onReadings(readings: CarReadings) {
             CarData.update(readings) // every sensor, for car apps and the assistant
             // "Use the car's GPS" off: car apps keep the phone's GPS too. A change mid-drive is pushed below.
-            val shared = settings.carGpsForPhone
+            val shared = settings.driving.carGpsForPhone
             val sharingChanged = shared != runtime.carLocationShared
             runtime.carLocationShared = shared
             var location = sharingChanged
@@ -79,12 +79,12 @@ internal class SessionSensors(shared: SessionShared) : SessionPart(shared) {
     fun start() {
         drivingMode.start()
         moving.start()
-        locationSwitch.start(settings.locationOnInCar)
+        locationSwitch.start(settings.driving.locationOnInCar)
     }
 
     fun stop() {
         locationFeed.close()
-        if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
+        if (settings.driving.locationOffAfterCar) locationSwitch.stop(always = settings.driving.locationOffAlways)
         drivingMode.stop()
         moving.stop()
     }

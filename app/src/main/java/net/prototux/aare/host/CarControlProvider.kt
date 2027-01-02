@@ -31,7 +31,7 @@ class CarControlProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val context = context ?: return null
         val caller = callingPackage
-        val allowed = Assistants.authorized(context, Settings(context).assistantPackage)
+        val allowed = Assistants.authorized(context, Settings(context).assistant.assistantPackage)
         if (caller == null || caller != allowed) throw SecurityException("Only the car's voice assistant (${allowed ?: "none chosen"}) may control the car")
         return when (method) {
             "tools" -> Bundle().apply { putString("json", onMain { if (CarRuntime.active != null) CarTools.specs() else JSONArray() }.toString()) }

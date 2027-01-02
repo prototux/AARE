@@ -98,7 +98,7 @@ internal class CarFeeds(
      * its sound is allowed while driving, through the car's media screen.
      */
     private fun parkedOnlyPackages(): Set<String> {
-        val rules = settings.standaloneDrivingRules
+        val rules = settings.apps.standaloneDrivingRules
         val hostedMedia = ui.apps.filter { it.kind == CarAppKind.MEDIA }.mapTo(HashSet()) { it.packageName }
         return ui.apps.filter {
             it.kind == CarAppKind.STANDALONE && it.packageName !in hostedMedia &&
@@ -131,11 +131,11 @@ internal class CarFeeds(
         suspend fun load(limit: Int, weekAhead: Boolean = false) =
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DashboardInfo.nextEvents(context, limit, weekAhead) }
                 .filterNot { it.key.isNotEmpty() && it.key in dismissedEventKeys }
-        if (calendarWanted()) ui.nextEvents = load(settings.calendarAgendaCount)
+        if (calendarWanted()) ui.nextEvents = load(settings.dashboard.calendarAgendaCount)
         // Nothing in the next 12 hours: a week ahead, for a card kept on screen when empty. An
         // agenda (more than one event) already looks a week ahead.
         if (ui.dashboardUses(DashCard.CALENDAR))
-            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.calendarAgendaCount > 1) emptyList() else load(1, weekAhead = true)
+            ui.laterEvents = if (ui.nextEvents.isNotEmpty() || settings.dashboard.calendarAgendaCount > 1) emptyList() else load(1, weekAhead = true)
     }
 
     /** The weather (every 30 minutes) and the next calendar event (every 5), for the rail and the dashboard. */
@@ -218,7 +218,7 @@ internal class CarFeeds(
         scope.launch {
             // The app list and the media apps come in asynchronously: give them a moment.
             kotlinx.coroutines.delay(1_500)
-            val app = media.apps.value.firstOrNull { it.packageName == settings.lastMediaApp } ?: return@launch
+            val app = media.apps.value.firstOrNull { it.packageName == settings.apps.lastMediaApp } ?: return@launch
             media.select(app)
             // Played during a call, the music talks over it, or Android refuses it and nothing tries again.
             if (Calls.hasSound(context)) {

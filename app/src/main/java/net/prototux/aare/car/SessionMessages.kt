@@ -6,13 +6,13 @@ internal class SessionMessages(shared: SessionShared, private val drivingMode: D
     /** This session's CarNotificationListener.sink: a field, so teardown can tell it from a newer session's. */
     private val notificationSink: (net.prototux.aare.notify.CarNotificationListener.Message) -> Unit = { m ->
         // An app muted for the car doesn't answer in the driver's name either.
-        if (autoReplies(m.packageName, settings.mutedMessageApps)) drivingMode.onMessage(m.key, m.group)
-        if (showsMessage(m.packageName, m.group, settings.groupMessages, settings.mutedMessageApps)) {
+        if (autoReplies(m.packageName, settings.messages.mutedMessageApps)) drivingMode.onMessage(m.key, m.group)
+        if (showsMessage(m.packageName, m.group, settings.messages.groupMessages, settings.messages.mutedMessageApps)) {
             val open = runtime.opener(m.packageName)
             runtime.remember(m.title, m.text, m.icon, m.actions, source = m.key, open = open)
             if (announcesMessages(context.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter)) {
-                if (settings.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
-                if (settings.readMessagesAloud) m.readAloud()
+                if (settings.messages.messageBanners) runtime.notice(m.title, m.text, m.icon, 10_000, m.actions, message = true, source = m.key, open = open)
+                if (settings.messages.readMessagesAloud) m.readAloud()
             }
         }
     }

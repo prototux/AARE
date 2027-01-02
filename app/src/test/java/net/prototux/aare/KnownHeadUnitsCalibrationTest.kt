@@ -69,11 +69,11 @@ class KnownHeadUnitsCalibrationTest {
 
     @Test fun anotherBluetoothKnobIsntKnownToTilt() {
         val settings = Settings(context)
-        settings.bleKnobAddress = "AA:BB:CC:DD:EE:01"
-        settings.bleKnobTilts = true
-        settings.bleKnobAddress = "AA:BB:CC:DD:EE:01" // paired again
-        assertEquals(true, settings.bleKnobTilts)
-        settings.bleKnobAddress = "AA:BB:CC:DD:EE:02"
-        assertEquals(false, settings.bleKnobTilts)
+        settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:01"
+        settings.controls.bleKnobTilts = true
+        settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:01" // paired again
+        assertEquals(true, settings.controls.bleKnobTilts)
+        settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:02"
+        assertEquals(false, settings.controls.bleKnobTilts)
     }
 }

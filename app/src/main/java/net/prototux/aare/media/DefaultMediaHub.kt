@@ -102,8 +102,8 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
                 DiagLog.add("media: ${target.packageName} was still playing under the new app, pausing it")
                 target.pause()
             }
-            // Opt-in (Settings.pauseWhileAppTalks): turned off, nothing is held and nothing plays again.
-            val talk = if (settings.pauseWhileAppTalks) talkOver(playing, wasPlaying, mediaApps, talkHeld) else TalkStep(emptyList(), emptySet())
+            // Opt-in (Settings.sound.pauseWhileAppTalks): turned off, nothing is held and nothing plays again.
+            val talk = if (settings.sound.pauseWhileAppTalks) talkOver(playing, wasPlaying, mediaApps, talkHeld) else TalkStep(emptyList(), emptySet())
             for (pauseKey in talk.pause) {
                 val target = playingNow.first { it.key == pauseKey }
                 DiagLog.add("media: an app started talking, pausing ${target.packageName} until it stops")
@@ -122,7 +122,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
                     val held = talkHeld
                     talkHeld = emptySet()
                     // Turned off meanwhile, or a long "talk" (a video or the like, not a voice): the music stays paused.
-                    if (!settings.pauseWhileAppTalks || android.os.SystemClock.elapsedRealtime() - talkSince > TALK_LONGEST_MS) return@launch
+                    if (!settings.sound.pauseWhileAppTalks || android.os.SystemClock.elapsedRealtime() - talkSince > TALK_LONGEST_MS) return@launch
                     for (pkg in held) {
                         val mine = latest.map { it.first }.filter { it.packageName == pkg }
                         if (mine.any { it.state.value.info?.playing == true }) continue
@@ -254,7 +254,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
     override val fullScreen: Boolean get() = visualFullScreen
     override fun exitFullScreen() { visualFullScreen = false }
     override fun enterFullScreen(driving: Boolean): Boolean {
-        if (!settings.visualizerFullScreen || driving) return false
+        if (!settings.visualizer.visualizerFullScreen || driving) return false
         visualFullScreen = true
         return true
     }
@@ -265,7 +265,7 @@ class DefaultMediaHub(context: Context, scope: CoroutineScope) : MediaHub {
 
     // Reads visualSettings so Compose subscribes to visualizer preference changes.
     override val cardVisualOn: Boolean
-        get() = visualSettings.let { settings.visualizerOnCard }
+        get() = visualSettings.let { settings.visualizer.visualizerOnCard }
 
     @Composable
     override fun FullScreen(driving: Boolean, modifier: Modifier) = VisualizerFullScreen(this, driving, modifier)

@@ -34,9 +34,9 @@ internal fun JellyfinSettings(settings: Settings) {
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf(net.prototux.aare.player.JellyfinAccount.load(settings)) }
     var server by remember {
-        mutableStateOf(settings.jellyfinServer?.ifBlank { null } ?: net.prototux.aare.player.JellyfinClient.DEFAULT_SERVER)
+        mutableStateOf(settings.videos.jellyfinServer?.ifBlank { null } ?: net.prototux.aare.player.JellyfinClient.DEFAULT_SERVER)
     }
-    var allowLanHttp by remember { mutableStateOf(settings.jellyfinAllowLanHttp) }
+    var allowLanHttp by remember { mutableStateOf(settings.videos.jellyfinAllowLanHttp) }
     var user by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -58,14 +58,14 @@ internal fun JellyfinSettings(settings: Settings) {
                     allowLanHttp,
                 ) {
                     allowLanHttp = it
-                    settings.jellyfinAllowLanHttp = it
+                    settings.videos.jellyfinAllowLanHttp = it
                     account = net.prototux.aare.player.JellyfinAccount.load(settings)
                 }
             }
-            var maxKbps by remember { mutableIntStateOf(settings.jellyfinMaxKbps) }
+            var maxKbps by remember { mutableIntStateOf(settings.videos.jellyfinMaxKbps) }
             Choices(stringResource(R.string.jellyfin_quality_title), listOf(0, 8_000, 4_000, 2_000).map {
                 "$it" to if (it == 0) stringResource(R.string.jellyfin_quality_original) else "${it / 1000} Mbps"
-            }, "$maxKbps") { maxKbps = it.toInt(); settings.jellyfinMaxKbps = maxKbps }
+            }, "$maxKbps") { maxKbps = it.toInt(); settings.videos.jellyfinMaxKbps = maxKbps }
             Text(stringResource(R.string.jellyfin_quality_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
@@ -81,7 +81,7 @@ internal fun JellyfinSettings(settings: Settings) {
             stringResource(R.string.jellyfin_http_lan_title),
             stringResource(R.string.jellyfin_http_lan_subtitle),
             allowLanHttp,
-        ) { allowLanHttp = it; settings.jellyfinAllowLanHttp = it }
+        ) { allowLanHttp = it; settings.videos.jellyfinAllowLanHttp = it }
         OutlinedTextField(value = user, onValueChange = { user = it }, label = { Text(stringResource(R.string.jellyfin_user_label)) },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text(stringResource(R.string.jellyfin_password_label)) },
@@ -95,7 +95,7 @@ internal fun JellyfinSettings(settings: Settings) {
             val s = server; val u = user; val p = password; val lan = allowLanHttp
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    runCatching { net.prototux.aare.player.JellyfinClient.signIn(s, u, p, settings.instanceId, lan) }
+                    runCatching { net.prototux.aare.player.JellyfinClient.signIn(s, u, p, settings.link.instanceId, lan) }
                 }
                 busy = false
                 result.onSuccess {

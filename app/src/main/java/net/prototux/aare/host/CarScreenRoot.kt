@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import net.prototux.aare.R
-import net.prototux.aare.Settings
 import net.prototux.aare.car.shown
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.standaloneDisplay
@@ -33,6 +32,7 @@ import net.prototux.aare.player.VideoDock
 import net.prototux.aare.player.VideoFloating
 import net.prototux.aare.player.VideoSession
 import net.prototux.aare.player.VideosScreen
+import net.prototux.aare.settings.AssistantPrefs
 import net.prototux.aare.ui.car.BrowserScreen
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarDataScreen
@@ -114,13 +114,13 @@ internal fun CarScreenRoot(runtime: CarRuntime, modifier: Modifier = Modifier) {
                         CarAppKind.PHONE_SCREEN -> MirrorScreen(runtime, ui.drivingRestricted, mod)
                         CarAppKind.STANDALONE -> {
                             // isNavigation: a navigation app with the navigation rule, shown while driving.
-                            val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
+                            val shown = standaloneDisplay(settings.apps.standaloneDrivingRules[app.packageName],
                                 ui.drivingRestricted, navigation = app.isNavigation)
                             // Parked only also means its sound stops: see playbackGuard.
                             StandaloneAppScreen(runtime, shown != StandaloneDisplay.SHOWN, app.packageName, mod,
                                 audioOnly = shown == StandaloneDisplay.AUDIO_ONLY)
                         }
-                        CarAppKind.BROWSER -> BrowserScreen(runtime, ui.drivingRestricted, settings.browserUrl, mod)
+                        CarAppKind.BROWSER -> BrowserScreen(runtime, ui.drivingRestricted, settings.apps.browserUrl, mod)
                         CarAppKind.CAR_DATA -> CarDataScreen(mod)
                         CarAppKind.VIDEOS -> VideosScreen(runtime, ui.drivingRestricted, settings, mod)
                         CarAppKind.HOME -> HomeScreen(ui.home, actions, mod)
@@ -129,7 +129,7 @@ internal fun CarScreenRoot(runtime: CarRuntime, modifier: Modifier = Modifier) {
                         CarAppKind.SETTINGS -> CarSettingsScreen(settings, mod, layoutEditorAllowed = !ui.drivingRestricted && ui.headUnitKey != null && ui.layout != CarLayout.CLASSIC,
                             layoutEditorShown = ui.layout != CarLayout.CLASSIC) {
                             // Personalizing means using the layouts: switch the dashboard to them.
-                            if (!settings.dashboardCustom) settings.dashboardCustom = true
+                            if (!settings.dashboard.dashboardCustom) settings.dashboard.dashboardCustom = true
                             ui.dashboardCustom = true
                             ui.editingLayout = true
                             ui.screen = CarScreen.Dashboard
@@ -186,13 +186,13 @@ internal fun CarScreenRoot(runtime: CarRuntime, modifier: Modifier = Modifier) {
                         AssistantBar(entry, conn, runtime, mod,
                             onClose = { ui.assistantAppId = null },
                             onStop = assistant::stop,
-                            bigStop = ui.assistantStopStyle != Settings.ASSISTANT_STOP_VOICE_BUTTON,
+                            bigStop = ui.assistantStopStyle != AssistantPrefs.ASSISTANT_STOP_VOICE_BUTTON,
                             onExpand = { ui.assistantAppId = null; runtime.panes.showApp(entry.id) })
                     } else if (standalonePkg != null) {
                         StandaloneAssistantBar(standalonePkg, runtime, mod, onClose = { ui.assistantStandalonePkg = null })
                     } else if (onPhone != null) {
                         PhoneAssistantBar(onPhone, runtime, mod, onStop = assistant.phoneAssistant::stop,
-                            bigStop = ui.assistantStopStyle != Settings.ASSISTANT_STOP_VOICE_BUTTON)
+                            bigStop = ui.assistantStopStyle != AssistantPrefs.ASSISTANT_STOP_VOICE_BUTTON)
                     }
                 } },
                 modifier = modifier,

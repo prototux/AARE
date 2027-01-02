@@ -58,7 +58,7 @@ import net.prototux.aare.video.CarScreenshot
 internal fun RootCard(settings: Settings) {
     val ctx = LocalContext.current
     val privileged = rememberPrivileged()
-    var allowed by remember { mutableStateOf(settings.rootAllowed) }
+    var allowed by remember { mutableStateOf(settings.app.rootAllowed) }
     var asking by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
     // No answer in time (a prompt left open) isn't a refusal: say so, and root stays unmarked.
@@ -97,33 +97,33 @@ internal fun RootCard(settings: Settings) {
 @Composable
 internal fun HeadUnitServerSettings(settings: Settings) {
     val ctx = LocalContext.current
-    var huServer by remember { mutableStateOf(settings.headUnitServer) }
-    var lan by remember { mutableStateOf(settings.headUnitServerLan) }
+    var huServer by remember { mutableStateOf(settings.server.headUnitServer) }
+    var lan by remember { mutableStateOf(settings.server.headUnitServerLan) }
     // The service switches the LAN option off when a session ends: pick that up.
     val connected = ProjectionService.state.collectAsState().value.connected
-    LaunchedEffect(connected) { lan = settings.headUnitServerLan }
-    var lanOnce by remember { mutableStateOf(settings.headUnitServerLanOnce) }
-    var mirror by remember { mutableStateOf(settings.headUnitServerMirror) }
-    var localhost by remember { mutableStateOf(settings.headUnitServerLocalhost) }
+    LaunchedEffect(connected) { lan = settings.server.headUnitServerLan }
+    var lanOnce by remember { mutableStateOf(settings.server.headUnitServerLanOnce) }
+    var mirror by remember { mutableStateOf(settings.server.headUnitServerMirror) }
+    var localhost by remember { mutableStateOf(settings.server.headUnitServerLocalhost) }
     Section(stringResource(R.string.huserver_label)) {
         Toggle(stringResource(R.string.huserver_label), stringResource(R.string.huserver_toggle_subtitle), huServer) {
-            huServer = it; settings.headUnitServer = it
+            huServer = it; settings.server.headUnitServer = it
             // Off only closes the listener: the service stays for a session, a wireless attempt or the
             // audio consent, and goes away by itself when it has nothing left.
             ProjectionService.startIdleIfEnabled(ctx)
         }
         if (huServer) Toggle(stringResource(R.string.huserver_toggle_network_title), stringResource(R.string.huserver_toggle_network_subtitle), lan) {
-            lan = it; settings.headUnitServerLan = it
+            lan = it; settings.server.headUnitServerLan = it
             ProjectionService.startIdleIfEnabled(ctx)
         }
         if (huServer) Toggle(stringResource(R.string.huserver_toggle_lanonce_title), stringResource(R.string.huserver_toggle_lanonce_subtitle), lanOnce) {
-            lanOnce = it; settings.headUnitServerLanOnce = it
+            lanOnce = it; settings.server.headUnitServerLanOnce = it
         }
         if (huServer) Toggle(stringResource(R.string.huserver_toggle_mirror_title), stringResource(R.string.huserver_toggle_mirror_subtitle), mirror) {
-            mirror = it; settings.headUnitServerMirror = it
+            mirror = it; settings.server.headUnitServerMirror = it
         }
         if (huServer) Toggle(stringResource(R.string.huserver_toggle_localhost_title), stringResource(R.string.huserver_toggle_localhost_subtitle), localhost) {
-            localhost = it; settings.headUnitServerLocalhost = it
+            localhost = it; settings.server.headUnitServerLocalhost = it
             ProjectionService.startIdleIfEnabled(ctx)
         }
     }
@@ -133,10 +133,10 @@ internal fun HeadUnitServerSettings(settings: Settings) {
 @Composable
 internal fun CarCaptureCard(settings: Settings) {
     val live by CarScreenshot.live.collectAsState()
-    var record by remember { mutableStateOf(settings.recordCarScreen) }
+    var record by remember { mutableStateOf(settings.video.recordCarScreen) }
     // The car switches it off when it disconnects: shown here even with this page open.
     DisposableEffect(Unit) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "record_car_screen") record = settings.recordCarScreen }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "record_car_screen") record = settings.video.recordCarScreen }
         settings.registerListener(listener)
         onDispose { settings.unregisterListener(listener) }
     }
@@ -147,7 +147,7 @@ internal fun CarCaptureCard(settings: Settings) {
     }
     Section(stringResource(R.string.capture_section_title)) {
         Toggle(stringResource(R.string.setup_toggle_record_screen_title), stringResource(R.string.setup_toggle_record_screen_subtitle), record) {
-            record = it; settings.recordCarScreen = it
+            record = it; settings.video.recordCarScreen = it
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(if (live) R.string.capture_screenshot_hint else R.string.capture_screenshot_hint_offline),

@@ -70,7 +70,7 @@ internal fun mediaVideoOffered(enabled: Boolean, launcherAvailable: Boolean, dri
 @Composable
 internal fun MediaVideoScreen(runtime: CarRuntime, app: MediaApp, driving: Boolean, modifier: Modifier) {
     val settings = runtime.settings
-    val enabled = settings.standaloneApps && settings.mediaVideo
+    val enabled = settings.apps.standaloneApps && settings.videos.mediaVideo
     val launcherAvailable = rememberPrivileged(runtime.context).appLauncher
     var open by remember(app.packageName) { mutableStateOf(false) }
     var fullScreen by remember(app.packageName) { mutableStateOf(false) }

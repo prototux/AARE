@@ -281,7 +281,7 @@ enum class QuirkChoice(val pref: String) {
  * car's vehicles.json resolution. See [VehicleOverrides.effective]. Fields [VehicleOverride] has
  * no setting for (dpi, margins, maxHeight, prefer60fps, skip/openServices, exitLabel) are never
  * touched: those stay vehicles.json only, or have their own setting elsewhere (prefer60fps,
- * maxHeight: Settings.prefer60fps / maxVideoHeight).
+ * maxHeight: Settings.video.prefer60fps / maxVideoHeight).
  */
 data class QuirkSettings(
     val pixelAspect: QuirkChoice = QuirkChoice.AUTOMATIC,
@@ -355,7 +355,7 @@ object VehicleOverrides {
     fun forHeadUnit(context: Context, id: HeadUnitIdentity): VehicleOverride? {
         val user = runCatching { file(context).takeIf { it.exists() }?.readText() }.getOrNull()
         val builtIn = runCatching { context.assets.open(FILE).bufferedReader().use { it.readText() } }.getOrNull()
-        return resolve(rules(user, "vehicles.json"), rules(builtIn, "built-in vehicles.json"), id, Settings(context).builtInCarFixes)
+        return resolve(rules(user, "vehicles.json"), rules(builtIn, "built-in vehicles.json"), id, Settings(context).link.builtInCarFixes)
     }
 
     /**

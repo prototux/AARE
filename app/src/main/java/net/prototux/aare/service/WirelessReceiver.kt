@@ -29,7 +29,7 @@ class WirelessReceiver : BroadcastReceiver() {
         // The two actions are the system's alone, but this receiver is exported: another app can
         // still send it an intent with some other action, or none, and extras AARE can't read.
         if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED && intent.action != BluetoothDevice.ACTION_UUID) return
-        if (!Settings(context).wireless) return
+        if (!Settings(context).link.wireless) return
         val device = runCatching {
             IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
         }.getOrNull() ?: return

@@ -44,11 +44,11 @@ object UpdateChecker {
      */
     fun refresh(context: Context, force: Boolean = false) {
         val settings = Settings(context.applicationContext)
-        if (!BuildConfig.UPDATE_CHECK || !settings.checkUpdates || BuildConfig.DEBUG) { _available.value = null; return }
+        if (!BuildConfig.UPDATE_CHECK || !settings.app.checkUpdates || BuildConfig.DEBUG) { _available.value = null; return }
         _available.value = cached(settings)
         // Don't add traffic while a car session is up; the cached warning is enough.
         if (ProjectionService.state.value.connected) return
-        if (checking || (!force && !due(System.currentTimeMillis(), settings.updateLastCheckMs))) return
+        if (checking || (!force && !due(System.currentTimeMillis(), settings.app.updateLastCheckMs))) return
         checking = true
         thread(isDaemon = true, name = "aare-update-check") {
             try {
@@ -65,11 +65,11 @@ object UpdateChecker {
      */
     fun checkNow(context: Context, done: (CheckResult) -> Unit) {
         val settings = Settings(context.applicationContext)
-        if (!BuildConfig.UPDATE_CHECK || !settings.checkUpdates) return
+        if (!BuildConfig.UPDATE_CHECK || !settings.app.checkUpdates) return
         thread(isDaemon = true, name = "aare-update-check-now") {
             val latest = fetchLatest()
             if (latest != null) {
-                settings.updateDismissedVersion = null
+                settings.app.updateDismissedVersion = null
                 remember(settings, latest)
             }
             done(CheckResult(latest?.version, latest != null && isNewer(latest.version, BuildConfig.VERSION_NAME)))
@@ -80,25 +80,25 @@ object UpdateChecker {
     internal fun due(nowMs: Long, lastCheckMs: Long): Boolean = nowMs - lastCheckMs !in 0 until CHECK_EVERY_MS
 
     private fun remember(settings: Settings, latest: Update) {
-        settings.updateLastCheckMs = System.currentTimeMillis()
-        settings.updateLatestVersion = latest.version
-        settings.updateLatestUrl = latest.url
+        settings.app.updateLastCheckMs = System.currentTimeMillis()
+        settings.app.updateLatestVersion = latest.version
+        settings.app.updateLatestUrl = latest.url
         _available.value = cached(settings)
     }
 
     /** Stops showing the current update; it comes back only for a version newer than this one. */
     fun dismiss(context: Context) {
         val settings = Settings(context.applicationContext)
-        settings.updateLatestVersion?.let { settings.updateDismissedVersion = it }
+        settings.app.updateLatestVersion?.let { settings.app.updateDismissedVersion = it }
         _available.value = null
     }
 
     /** The warning to show now, from the cache, the installed version and what the user dismissed. */
     private fun cached(settings: Settings): Update? {
-        val latest = settings.updateLatestVersion ?: return null
+        val latest = settings.app.updateLatestVersion ?: return null
         if (!isNewer(latest, BuildConfig.VERSION_NAME)) return null
-        if (latest == settings.updateDismissedVersion) return null
-        return Update(latest, settings.updateLatestUrl ?: RELEASES)
+        if (latest == settings.app.updateDismissedVersion) return null
+        return Update(latest, settings.app.updateLatestUrl ?: RELEASES)
     }
 
     private fun fetchLatest(): Update? = runCatching {

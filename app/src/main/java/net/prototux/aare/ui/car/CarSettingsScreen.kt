@@ -46,6 +46,9 @@ import net.prototux.aare.media.CircleButton
 import net.prototux.aare.media.NowPlayingVisuals
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.media.Pill
+import net.prototux.aare.settings.BarPrefs
+import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.settings.VisualizerPrefs
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 /**
@@ -62,29 +65,29 @@ internal fun CarSettingsScreen(
     layoutEditorShown: Boolean = true,
     onPersonalizeLayout: () -> Unit = {},
 ) {
-    var theme by remember { mutableStateOf(settings.carTheme) }
-    var rail by remember { mutableStateOf(settings.railPosition) }
-    var themeId by remember { mutableStateOf(settings.carThemeId) }
-    var layoutId by remember { mutableStateOf(settings.carLayoutId) }
-    var accent by remember { mutableStateOf(settings.carAccent) }
-    var banners by remember { mutableStateOf(settings.messageBanners) }
-    var aloud by remember { mutableStateOf(settings.readMessagesAloud) }
-    var audio by remember { mutableStateOf(settings.carAudio) }
-    var darkBar by remember { mutableStateOf(settings.darkBar) }
-    var hideBar by remember { mutableStateOf(settings.hideBar) }
-    var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.railWidgets)) }
-    var railButtons by remember { mutableStateOf(RailEndButton.parse(settings.railButtons)) }
-    var cards by remember { mutableStateOf(DashCard.parse(settings.dashboardCards)) }
-    var mapBig by remember { mutableStateOf(settings.dashboardMapBig) }
-    var takeTurns by remember { mutableStateOf(settings.dashboardTakeTurns) }
-    var appList by remember { mutableStateOf(settings.appListStyle) }
-    var appLook by remember { mutableStateOf(AppListLook.parse(settings.appListLook)) }
-    var rotate by remember { mutableStateOf(settings.dashboardRotateSeconds) }
+    var theme by remember { mutableStateOf(settings.look.carTheme) }
+    var rail by remember { mutableStateOf(settings.bar.railPosition) }
+    var themeId by remember { mutableStateOf(settings.look.carThemeId) }
+    var layoutId by remember { mutableStateOf(settings.look.carLayoutId) }
+    var accent by remember { mutableStateOf(settings.look.carAccent) }
+    var banners by remember { mutableStateOf(settings.messages.messageBanners) }
+    var aloud by remember { mutableStateOf(settings.messages.readMessagesAloud) }
+    var audio by remember { mutableStateOf(settings.sound.carAudio) }
+    var darkBar by remember { mutableStateOf(settings.bar.darkBar) }
+    var hideBar by remember { mutableStateOf(settings.bar.hideBar) }
+    var railWidgets by remember { mutableStateOf(RailWidget.parse(settings.bar.railWidgets)) }
+    var railButtons by remember { mutableStateOf(RailEndButton.parse(settings.bar.railButtons)) }
+    var cards by remember { mutableStateOf(DashCard.parse(settings.dashboard.dashboardCards)) }
+    var mapBig by remember { mutableStateOf(settings.dashboard.dashboardMapBig) }
+    var takeTurns by remember { mutableStateOf(settings.dashboard.dashboardTakeTurns) }
+    var appList by remember { mutableStateOf(settings.apps.appListStyle) }
+    var appLook by remember { mutableStateOf(AppListLook.parse(settings.apps.appListLook)) }
+    var rotate by remember { mutableStateOf(settings.dashboard.dashboardRotateSeconds) }
     // The user's cards, listed by their names (read by the car's runtime already).
     val own by FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { FaceCard(f.id).id to it.name } }.toMap() }
-    var agendaCount by remember { mutableStateOf(settings.calendarAgendaCount) }
-    var passenger by remember { mutableStateOf(settings.ignoreDriving) }
+    var agendaCount by remember { mutableStateOf(settings.dashboard.calendarAgendaCount) }
+    var passenger by remember { mutableStateOf(settings.driving.ignoreDriving) }
     var visuals by remember { mutableStateOf(false) }
     if (visuals) {
         // The car's Back comes here first (BackHandlers), then the settings app.
@@ -99,13 +102,13 @@ internal fun CarSettingsScreen(
     ) {
         item { Text(stringResource(R.string.setup_app_entry_settings), style = MaterialTheme.typography.headlineSmall) }
         item {
-            Choice(stringResource(R.string.setup_choice_colors), listOf(Settings.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), Settings.THEME_DARK to stringResource(R.string.setup_choice_dark), Settings.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
-                theme = it; settings.carTheme = it
+            Choice(stringResource(R.string.setup_choice_colors), listOf(LookPrefs.THEME_AUTO to stringResource(R.string.setup_choice_colors_auto), LookPrefs.THEME_DARK to stringResource(R.string.setup_choice_dark), LookPrefs.THEME_LIGHT to stringResource(R.string.setup_choice_light)), theme) {
+                theme = it; settings.look.carTheme = it
             }
         }
         item {
-            CarSelect(stringResource(R.string.setup_choice_bar), listOf(Settings.RAIL_AUTO to stringResource(R.string.setup_choice_bar_auto), Settings.RAIL_LEFT to stringResource(R.string.setup_choice_left), Settings.RAIL_RIGHT to stringResource(R.string.setup_choice_right), Settings.RAIL_BOTTOM to stringResource(R.string.setup_choice_bottom)), rail) {
-                rail = it; settings.railPosition = it
+            CarSelect(stringResource(R.string.setup_choice_bar), listOf(BarPrefs.RAIL_AUTO to stringResource(R.string.setup_choice_bar_auto), BarPrefs.RAIL_LEFT to stringResource(R.string.setup_choice_left), BarPrefs.RAIL_RIGHT to stringResource(R.string.setup_choice_right), BarPrefs.RAIL_BOTTOM to stringResource(R.string.setup_choice_bottom)), rail) {
+                rail = it; settings.bar.railPosition = it
             }
         }
         item {
@@ -113,42 +116,42 @@ internal fun CarSettingsScreen(
                 themeId, layoutId, accent,
                 choice = { title, options, selected, onSelect -> Choice(title, options, selected, onSelect) },
                 select = { title, options, selected, onSelect -> CarSelect(title, options, selected, ::styleSwatch, onSelect) },
-                onChange = { t, l -> themeId = t; layoutId = l; settings.carThemeId = t; settings.carLayoutId = l },
-                onAccent = { accent = it; settings.carAccent = it },
+                onChange = { t, l -> themeId = t; layoutId = l; settings.look.carThemeId = t; settings.look.carLayoutId = l },
+                onAccent = { accent = it; settings.look.carAccent = it },
             )
         }
         item {
             Choice(stringResource(R.string.app_list_style_title), listOf(AppListStyle.GRID.id to stringResource(R.string.app_list_style_grid), AppListStyle.LIST.id to stringResource(R.string.app_list_style_list)), appList) {
-                appList = it; settings.appListStyle = it
+                appList = it; settings.apps.appListStyle = it
             }
         }
         if (appList == AppListStyle.LIST.id) item {
             AppListLookChoices(appLook, parts = false, { title, options, selected, onSelect -> CarSelect(title, options, selected, ::styleSwatch, onSelect) }) {
-                appLook = it; settings.appListLook = it.id
+                appLook = it; settings.apps.appListLook = it.id
             }
         }
-        item { SwitchRow(stringResource(R.string.setup_switch_dark_bar), darkBar) { darkBar = it; settings.darkBar = it } }
-        item { SwitchRow(stringResource(R.string.setup_switch_hide_bar), hideBar) { hideBar = it; settings.hideBar = it } }
+        item { SwitchRow(stringResource(R.string.setup_switch_dark_bar), darkBar) { darkBar = it; settings.bar.darkBar = it } }
+        item { SwitchRow(stringResource(R.string.setup_switch_hide_bar), hideBar) { hideBar = it; settings.bar.hideBar = it } }
         item {
-            RailWidgetsEditor(railWidgets, LocalCarDimens.current.touchTarget) { railWidgets = it; settings.railWidgets = it.map(RailWidget::id) }
+            RailWidgetsEditor(railWidgets, LocalCarDimens.current.touchTarget) { railWidgets = it; settings.bar.railWidgets = it.map(RailWidget::id) }
         }
         item {
-            RailButtonsEditor(railButtons, LocalCarDimens.current.touchTarget) { railButtons = it; settings.railButtons = it.map(RailEndButton::id) }
+            RailButtonsEditor(railButtons, LocalCarDimens.current.touchTarget) { railButtons = it; settings.bar.railButtons = it.map(RailEndButton::id) }
         }
         item {
-            DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget, available = DashCard.entries.filter { it != DashCard.CAR || settings.obdAdapter }, own = ownCards,
+            DashboardCardsEditor(cards, LocalCarDimens.current.touchTarget, available = DashCard.entries.filter { it != DashCard.CAR || settings.extras.obdAdapter }, own = ownCards,
                 mapBig = mapBig, takeTurns = takeTurns) {
-                cards = it; settings.dashboardCards = it.map(DashItem::id)
+                cards = it; settings.dashboard.dashboardCards = it.map(DashItem::id)
             }
         }
-        item { SwitchRow(stringResource(R.string.dash_map_big_title), mapBig) { mapBig = it; settings.dashboardMapBig = it } }
-        item { SwitchRow(stringResource(R.string.dash_take_turns_title), takeTurns) { takeTurns = it; settings.dashboardTakeTurns = it } }
+        item { SwitchRow(stringResource(R.string.dash_map_big_title), mapBig) { mapBig = it; settings.dashboard.dashboardMapBig = it } }
+        item { SwitchRow(stringResource(R.string.dash_take_turns_title), takeTurns) { takeTurns = it; settings.dashboard.dashboardTakeTurns = it } }
         if (takeTurns) item {
-            CarSelect(stringResource(R.string.dash_rotate_title), rotateOptions(rotate), rotate.toString()) { rotate = it.toInt(); settings.dashboardRotateSeconds = rotate }
+            CarSelect(stringResource(R.string.dash_rotate_title), rotateOptions(rotate), rotate.toString()) { rotate = it.toInt(); settings.dashboard.dashboardRotateSeconds = rotate }
         }
         item {
             Choice(stringResource(R.string.setup_choice_agenda_count), (1..5).map { it.toString() to it.toString() }, agendaCount.toString()) {
-                agendaCount = it.toInt(); settings.calendarAgendaCount = it.toInt()
+                agendaCount = it.toInt(); settings.dashboard.calendarAgendaCount = it.toInt()
             }
         }
         if (layoutEditorShown) item {
@@ -165,13 +168,13 @@ internal fun CarSettingsScreen(
                 }
             }
         }
-        item { SwitchRow(stringResource(R.string.setup_switch_passenger), passenger) { passenger = it; settings.ignoreDriving = it } }
-        item { SwitchRow(stringResource(R.string.setup_switch_message_notifications), banners) { banners = it; settings.messageBanners = it } }
-        item { SwitchRow(stringResource(R.string.msg_toggle_read_aloud_title), aloud) { aloud = it; settings.readMessagesAloud = it } }
-        item { SwitchRow(stringResource(R.string.setup_switch_audio_next_connection), audio) { audio = it; settings.carAudio = it } }
+        item { SwitchRow(stringResource(R.string.setup_switch_passenger), passenger) { passenger = it; settings.driving.ignoreDriving = it } }
+        item { SwitchRow(stringResource(R.string.setup_switch_message_notifications), banners) { banners = it; settings.messages.messageBanners = it } }
+        item { SwitchRow(stringResource(R.string.msg_toggle_read_aloud_title), aloud) { aloud = it; settings.messages.readMessagesAloud = it } }
+        item { SwitchRow(stringResource(R.string.setup_switch_audio_next_connection), audio) { audio = it; settings.sound.carAudio = it } }
         item {
             EntryRow(stringResource(R.string.visuals_title),
-                if (!settings.visualizerAnywhere) stringResource(R.string.visuals_entry_off) else stringResource(R.string.visuals_entry_on, stringResource(R.string.visualizer_toggle_title))) { visuals = true }
+                if (!settings.visualizer.visualizerAnywhere) stringResource(R.string.visuals_entry_off) else stringResource(R.string.visuals_entry_on, stringResource(R.string.visualizer_toggle_title))) { visuals = true }
         }
     }
 }
@@ -179,16 +182,16 @@ internal fun CarSettingsScreen(
 /** The now-playing visuals: which one, how it looks, its delay against the car's sound. */
 @Composable
 private fun CarVisualsSettings(settings: Settings, modifier: Modifier) {
-    var visualizer by remember { mutableStateOf(settings.nowPlayingVisual != Settings.VISUAL_OFF) }
-    var full by remember { mutableStateOf(settings.visualizerFullScreen) }
-    var colors by remember { mutableStateOf(settings.visualizerColors) }
-    var bars by remember { mutableStateOf(settings.visualizerBars) }
-    var opacity by remember { mutableIntStateOf(settings.visualizerOpacityPct) }
-    var peaks by remember { mutableStateOf(settings.visualizerPeaks) }
-    var onCard by remember { mutableStateOf(settings.visualizerOnCard) }
-    var fall by remember { mutableStateOf(settings.visualizerFall) }
-    var art by remember { mutableStateOf(settings.visualizerArtBackground) }
-    var delay by remember { mutableIntStateOf(settings.visualizerDelayMs) }
+    var visualizer by remember { mutableStateOf(settings.visualizer.nowPlayingVisual != VisualizerPrefs.VISUAL_OFF) }
+    var full by remember { mutableStateOf(settings.visualizer.visualizerFullScreen) }
+    var colors by remember { mutableStateOf(settings.visualizer.visualizerColors) }
+    var bars by remember { mutableStateOf(settings.visualizer.visualizerBars) }
+    var opacity by remember { mutableIntStateOf(settings.visualizer.visualizerOpacityPct) }
+    var peaks by remember { mutableStateOf(settings.visualizer.visualizerPeaks) }
+    var onCard by remember { mutableStateOf(settings.visualizer.visualizerOnCard) }
+    var fall by remember { mutableStateOf(settings.visualizer.visualizerFall) }
+    var art by remember { mutableStateOf(settings.visualizer.visualizerArtBackground) }
+    var delay by remember { mutableIntStateOf(settings.visualizer.visualizerDelayMs) }
     LazyColumn(
         modifier.background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 32.dp, vertical = 24.dp),
@@ -197,47 +200,47 @@ private fun CarVisualsSettings(settings: Settings, modifier: Modifier) {
         item { Text(stringResource(R.string.visuals_title), style = MaterialTheme.typography.headlineSmall) }
         item {
             SwitchRow(stringResource(R.string.setup_switch_visualizer), visualizer) {
-                visualizer = it; settings.nowPlayingVisual = if (it) Settings.VISUAL_SPECTRUM else Settings.VISUAL_OFF
+                visualizer = it; settings.visualizer.nowPlayingVisual = if (it) VisualizerPrefs.VISUAL_SPECTRUM else VisualizerPrefs.VISUAL_OFF
             }
         }
         // Each on its own: off on now playing can still be on full screen or the dashboard.
-        item { SwitchRow(stringResource(R.string.setup_switch_visualizer_full_screen), full) { full = it; settings.visualizerFullScreen = it } }
-        item { SwitchRow(stringResource(R.string.visualizer_on_card), onCard) { onCard = it; settings.visualizerOnCard = it } }
+        item { SwitchRow(stringResource(R.string.setup_switch_visualizer_full_screen), full) { full = it; settings.visualizer.visualizerFullScreen = it } }
+        item { SwitchRow(stringResource(R.string.visualizer_on_card), onCard) { onCard = it; settings.visualizer.visualizerOnCard = it } }
         if (!visualizer && !full && !onCard) return@LazyColumn
-        item { SwitchRow(stringResource(R.string.visualizer_art_background), art) { art = it; settings.visualizerArtBackground = it } }
+        item { SwitchRow(stringResource(R.string.visualizer_art_background), art) { art = it; settings.visualizer.visualizerArtBackground = it } }
         item {
             Choice(stringResource(R.string.visualizer_bars_title), listOf(
-                Settings.VISUAL_BARS_ROUNDED to stringResource(R.string.visualizer_bars_rounded),
-                Settings.VISUAL_BARS_SQUARE to stringResource(R.string.visualizer_bars_square),
-            ), bars) { bars = it; settings.visualizerBars = it }
+                VisualizerPrefs.VISUAL_BARS_ROUNDED to stringResource(R.string.visualizer_bars_rounded),
+                VisualizerPrefs.VISUAL_BARS_SQUARE to stringResource(R.string.visualizer_bars_square),
+            ), bars) { bars = it; settings.visualizer.visualizerBars = it }
         }
         item {
             Choice(stringResource(R.string.visualizer_colors_title), listOf(
-                Settings.VISUAL_COLORS_SPECTRAL to stringResource(R.string.visualizer_colors_spectral),
-                Settings.VISUAL_COLORS_SYSTEM to stringResource(R.string.visualizer_colors_system),
-            ), colors) { colors = it; settings.visualizerColors = it }
+                VisualizerPrefs.VISUAL_COLORS_SPECTRAL to stringResource(R.string.visualizer_colors_spectral),
+                VisualizerPrefs.VISUAL_COLORS_SYSTEM to stringResource(R.string.visualizer_colors_system),
+            ), colors) { colors = it; settings.visualizer.visualizerColors = it }
         }
-        item { SwitchRow(stringResource(R.string.visualizer_peaks), peaks) { peaks = it; settings.visualizerPeaks = it } }
+        item { SwitchRow(stringResource(R.string.visualizer_peaks), peaks) { peaks = it; settings.visualizer.visualizerPeaks = it } }
         item {
             Choice(stringResource(R.string.visualizer_fall_title), listOf(
-                Settings.VISUAL_FALL_SLOW to stringResource(R.string.visualizer_fall_slow),
-                Settings.VISUAL_FALL_NORMAL to stringResource(R.string.visualizer_fall_normal),
-                Settings.VISUAL_FALL_FAST to stringResource(R.string.visualizer_fall_fast),
-            ), fall) { fall = it; settings.visualizerFall = it }
+                VisualizerPrefs.VISUAL_FALL_SLOW to stringResource(R.string.visualizer_fall_slow),
+                VisualizerPrefs.VISUAL_FALL_NORMAL to stringResource(R.string.visualizer_fall_normal),
+                VisualizerPrefs.VISUAL_FALL_FAST to stringResource(R.string.visualizer_fall_fast),
+            ), fall) { fall = it; settings.visualizer.visualizerFall = it }
         }
         item {
             StepRow(stringResource(R.string.visualizer_opacity_title), stringResource(R.string.visualizer_opacity_value, opacity),
                 stringResource(R.string.visualizer_opacity_less), stringResource(R.string.visualizer_opacity_more),
-                canLess = opacity > Settings.VISUAL_OPACITY_MIN, canMore = opacity < 100,
-                less = { settings.visualizerOpacityPct = opacity - 10; opacity = settings.visualizerOpacityPct },
-                more = { settings.visualizerOpacityPct = opacity + 10; opacity = settings.visualizerOpacityPct })
+                canLess = opacity > VisualizerPrefs.VISUAL_OPACITY_MIN, canMore = opacity < 100,
+                less = { settings.visualizer.visualizerOpacityPct = opacity - 10; opacity = settings.visualizer.visualizerOpacityPct },
+                more = { settings.visualizer.visualizerOpacityPct = opacity + 10; opacity = settings.visualizer.visualizerOpacityPct })
         }
         item {
             StepRow(stringResource(R.string.visualizer_delay_title), stringResource(R.string.visualizer_delay_value, delay),
                 stringResource(R.string.visualizer_delay_less), stringResource(R.string.visualizer_delay_more),
-                canLess = delay > Settings.VISUAL_DELAY_MIN_MS, canMore = delay < Settings.VISUAL_DELAY_MAX_MS,
-                less = { settings.visualizerDelayMs = delay - Settings.VISUAL_DELAY_STEP_MS; delay = settings.visualizerDelayMs },
-                more = { settings.visualizerDelayMs = delay + Settings.VISUAL_DELAY_STEP_MS; delay = settings.visualizerDelayMs })
+                canLess = delay > VisualizerPrefs.VISUAL_DELAY_MIN_MS, canMore = delay < VisualizerPrefs.VISUAL_DELAY_MAX_MS,
+                less = { settings.visualizer.visualizerDelayMs = delay - VisualizerPrefs.VISUAL_DELAY_STEP_MS; delay = settings.visualizer.visualizerDelayMs },
+                more = { settings.visualizer.visualizerDelayMs = delay + VisualizerPrefs.VISUAL_DELAY_STEP_MS; delay = settings.visualizer.visualizerDelayMs })
         }
     }
 }

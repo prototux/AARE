@@ -27,7 +27,7 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
         return pauseIfFeedingCar(media, feedingCar = sound.feedsMusic, mayPlayOn = leftToPlayer)
     }
 
-    /** A car app has the car's mic (an assistant listening) and Settings.pauseForCarMic is on, main thread. */
+    /** A car app has the car's mic (an assistant listening) and Settings.sound.pauseForCarMic is on, main thread. */
     private var carMicOpen = false
     /** A phone app records speech, as [recordings] last saw it (main thread). */
     private var phoneRecording = false
@@ -96,8 +96,8 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
     }
 
     /**
-     * A mic opened or closed: a car app on the car's mic (an assistant, when [Settings.pauseForCarMic]
-     * is on), or a phone app recording (when [Settings.pauseWhileRecording] is on). Not every car takes the audio for a voice
+     * A mic opened or closed: a car app on the car's mic (an assistant, when [Settings.sound.pauseForCarMic]
+     * is on), or a phone app recording (when [Settings.sound.pauseWhileRecording] is on). Not every car takes the audio for a voice
      * session, so the music pauses either way. The app's own pause takes a moment to reach the car
      * (its fade, then the capture's buffer), so the car's media sound fades out at once for
      * [HUSH_MS]: long enough for the pause to arrive, short enough not to cut an assistant's
@@ -133,7 +133,7 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
 
     /**
      * A phone app records (a voice message, an assistant listening): what plays would talk over it,
-     * so it pauses, and plays on once the app is done (Settings.pauseWhileRecording). Android tells
+     * so it pauses, and plays on once the app is done (Settings.sound.pauseWhileRecording). Android tells
      * every app about recordings, without their apps' names, so this needs no Shizuku. AARE's own
      * phone microphone (the car app's voice input) counts too: the music pauses for it as well.
      * Android 6 tells nobody, and doesn't know the class: lazy, so it is never made there.
@@ -192,7 +192,7 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
                 // A call on the phone, or an assistant listening over Bluetooth, which the car takes
                 // for one: it plays on once that ends (see modeChanged), if chosen.
                 pausedForCall = (transient && pausedForCall) ||
-                    (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall())
+                    (settings.calls.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playing && phoneInCall())
                 pausedForGuidance = false
                 leftToPlayer = !pausesOnCarLoss(transient, playing)
                 if (!leftToPlayer) media.pause()
@@ -234,7 +234,7 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
     private var pausedByCar = false
     /** [pausedByCar] by the car keeping only navigation voice (main thread). */
     private var pausedForGuidance = false
-    /** Media paused by a focus loss during a call on the phone, to resume once it ends (main thread, Settings.resumeAfterCall). */
+    /** Media paused by a focus loss during a call on the phone, to resume once it ends (main thread, Settings.calls.resumeAfterCall). */
     private var pausedForCall = false
     /**
      * The car took the sound while the player was paused already, maybe by Android for a call: not
@@ -247,7 +247,7 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
     /**
      * The phone's call ended (an assistant listening over Bluetooth counts as one): the car took
      * the media focus for it and doesn't hand it back by itself, so it is asked again. Releasing
-     * first makes it switch back from the call, as a retry does. Only with Settings.resumeAfterCall.
+     * first makes it switch back from the call, as a retry does. Only with Settings.calls.resumeAfterCall.
      */
     // Lazy: the listener type is Android 12+, and it is only used there.
     private val modeChanged by lazy { AudioManager.OnModeChangedListener { mode ->
@@ -264,14 +264,14 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
         if (!closed && !audioFocus.mediaFocus && pausedForCall) audioFocus.askAgainAfterCall()
     }
 
-    /** A car app opened or closed the car's mic (main thread). Only with Settings.pauseForCarMic; read each time, so closing always clears it. */
+    /** A car app opened or closed the car's mic (main thread). Only with Settings.sound.pauseForCarMic; read each time, so closing always clears it. */
     fun onCarMic(active: Boolean) {
-        carMicOpen = active && settings.pauseForCarMic
+        carMicOpen = active && settings.sound.pauseForCarMic
         onMicStateChanged()
     }
 
     fun start() {
-        if (settings.pauseWhileRecording) {
+        if (settings.sound.pauseWhileRecording) {
             val am = context.getSystemService(AudioManager::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) am?.registerAudioRecordingCallback(recordings, main)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am != null) {
@@ -282,7 +282,7 @@ internal class MusicPauses(shared: SessionShared, private val sound: SessionSoun
                 main.post { wakeWordModeListener.onModeChanged(mode) }
             }
         }
-        if (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (settings.calls.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(AudioManager::class.java)?.addOnModeChangedListener(context.mainExecutor, modeChanged)
         }
     }

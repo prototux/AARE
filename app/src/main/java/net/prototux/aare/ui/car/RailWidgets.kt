@@ -51,7 +51,7 @@ enum class RailWidget(
         /** The widgets of a saved list of ids, in order: unknown ids dropped, each widget once. */
         fun parse(ids: List<String>): List<RailWidget> = ids.mapNotNull { id -> entries.firstOrNull { it.id == id } }.distinct()
 
-        /** Before the rail was configurable: the clock, the phone's battery and the weather (Settings.railWidgets' own default). */
+        /** Before the rail was configurable: the clock, the phone's battery and the weather (Settings.bar.railWidgets' own default). */
         val DEFAULT = listOf(CLOCK, BATTERY, WEATHER)
     }
 }

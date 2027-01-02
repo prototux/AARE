@@ -432,7 +432,7 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     val outerPadding = if (compact) 10.dp else 16.dp
     val appSpacing = if (compact) 6.dp else 8.dp
     val appGap = (state.railSpacing ?: railGapDp(compact, horizontal)).dp
-    // The apps chosen on the phone (Settings.railApps), resolved against what's installed now; empty
+    // The apps chosen on the phone (Settings.bar.railApps), resolved against what's installed now; empty
     // (nothing chosen, or everything chosen is gone) falls back to the rail's built-in set below.
     val selfPackage = LocalContext.current.packageName
     val chosen = resolveRailApps(state.railApps, state.apps, selfPackage)
@@ -598,7 +598,7 @@ private fun RailApp(
 internal fun MicButton(
     listening: Boolean,
     size: Dp = LocalCarDimens.current.touchTarget, iconSize: Dp = LocalCarDimens.current.iconSize,
-    /** The assistant is on and this button stops it (Settings.assistantStopStyle): red, with a stop icon. */
+    /** The assistant is on and this button stops it (Settings.assistant.assistantStopStyle): red, with a stop icon. */
     stop: Boolean = false,
     onClick: () -> Unit,
 ) {

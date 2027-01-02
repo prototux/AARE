@@ -31,6 +31,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.host.AssistantApp
 import net.prototux.aare.host.Assistants
 import net.prototux.aare.host.CarAppCatalog
+import net.prototux.aare.settings.AssistantPrefs
 
 /** Which assistant the steering-wheel voice button opens: the phone's default, or one picked here. */
 @Composable
@@ -38,10 +39,10 @@ internal fun AssistantCard(settings: Settings) {
     val ctx = LocalContext.current
     val choices = remember { Assistants.query(ctx, CarAppCatalog.query(ctx)) }
     val phoneDefault = remember { Assistants.phoneDefault(ctx) }
-    var chosen by remember { mutableStateOf(settings.assistantPackage) }
-    var onCarScreen by remember { mutableStateOf(settings.assistantOnCarScreen) }
+    var chosen by remember { mutableStateOf(settings.assistant.assistantPackage) }
+    var onCarScreen by remember { mutableStateOf(settings.assistant.assistantOnCarScreen) }
     val launcherAvailable = rememberPrivileged().appLauncher
-    fun choose(pkg: String?) { chosen = pkg; settings.assistantPackage = pkg }
+    fun choose(pkg: String?) { chosen = pkg; settings.assistant.assistantPackage = pkg }
     Section(stringResource(R.string.assistant_settings_title)) {
         val defaultLabel = phoneDefault?.let { pkg -> choices.firstOrNull { it.packageName == pkg }?.label ?: Assistants.label(ctx, pkg) ?: pkg }
         AssistantRow(
@@ -72,19 +73,19 @@ internal fun AssistantCard(settings: Settings) {
                 stringResource(R.string.assistant_car_screen_toggle_title),
                 stringResource(R.string.assistant_car_screen_toggle_subtitle),
                 onCarScreen,
-            ) { onCarScreen = it; settings.assistantOnCarScreen = it }
+            ) { onCarScreen = it; settings.assistant.assistantOnCarScreen = it }
         }
-        var stopStyle by remember { mutableStateOf(settings.assistantStopStyle) }
+        var stopStyle by remember { mutableStateOf(settings.assistant.assistantStopStyle) }
         Spacer(Modifier.height(8.dp))
         Select(stringResource(R.string.assistant_stop_style_title), listOf(
-            Settings.ASSISTANT_STOP_VOICE_BUTTON to stringResource(R.string.assistant_stop_style_voice_button),
-            Settings.ASSISTANT_STOP_RED_RESTART to stringResource(R.string.assistant_stop_style_red_restart),
-            Settings.ASSISTANT_STOP_RED_STOP to stringResource(R.string.assistant_stop_style_red_stop),
-        ), stopStyle) { stopStyle = it; settings.assistantStopStyle = it }
-        var links by remember { mutableStateOf(settings.assistantLinks) }
+            AssistantPrefs.ASSISTANT_STOP_VOICE_BUTTON to stringResource(R.string.assistant_stop_style_voice_button),
+            AssistantPrefs.ASSISTANT_STOP_RED_RESTART to stringResource(R.string.assistant_stop_style_red_restart),
+            AssistantPrefs.ASSISTANT_STOP_RED_STOP to stringResource(R.string.assistant_stop_style_red_stop),
+        ), stopStyle) { stopStyle = it; settings.assistant.assistantStopStyle = it }
+        var links by remember { mutableStateOf(settings.assistant.assistantLinks) }
         Spacer(Modifier.height(8.dp))
         Toggle(stringResource(R.string.assistant_links_title), stringResource(R.string.assistant_links_subtitle), links) {
-            links = it; settings.assistantLinks = it
+            links = it; settings.assistant.assistantLinks = it
         }
     }
 }

@@ -123,8 +123,8 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
     Box(Modifier.fillMaxSize()) {
         // a soft backdrop of the art, fading into the background
         // While driving there's no visual at all: the plain player, its controls always there.
-        val visualOn = NowPlayingVisuals.onNowPlaying(hub.settings.nowPlayingVisual, driving) != null
-        if (info.art != null && (!visualOn || hub.settings.visualizerArtBackground)) {
+        val visualOn = NowPlayingVisuals.onNowPlaying(hub.settings.visualizer.nowPlayingVisual, driving) != null
+        if (info.art != null && (!visualOn || hub.settings.visualizer.visualizerArtBackground)) {
             Image(info.art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.22f)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))))
         }
@@ -132,21 +132,21 @@ internal fun NowPlayingView(hub: DefaultMediaHub, source: PlaybackSource, state:
             val portrait = maxHeight > maxWidth
             val settings = hub.settings
             @Suppress("UNUSED_EXPRESSION") hub.visualSettings // recompose when they change
-            val visual = NowPlayingVisuals.onNowPlaying(settings.nowPlayingVisual, driving)
+            val visual = NowPlayingVisuals.onNowPlaying(settings.visualizer.nowPlayingVisual, driving)
             // The bars behind the details, and the full-screen button once there's sound to show.
             var frames by remember { mutableStateOf<SpectrumFrames?>(null) }
             val strip: @Composable (Modifier) -> Unit = { mod ->
                 if (visual != null) BoxWithConstraints(mod) {
                     val f = rememberSpectrumFrames(
                         bandsFor(maxWidth), stereo = false, running = info.playing && !hub.visualFullScreen,
-                        delayMs = { settings.visualizerDelayMs }, verboseLog = settings.verboseProtocolLog, fallDbPerSec = fallDbPerSec(settings),
+                        delayMs = { settings.visualizer.visualizerDelayMs }, verboseLog = settings.app.verboseProtocolLog, fallDbPerSec = fallDbPerSec(settings),
                     )
                     LaunchedEffect(f) { frames = f }
                     if (f.hasSound) visual.Content(f, stereo = false, style = visualStyle(settings), modifier = Modifier.fillMaxSize())
                 }
             }
             // Without bars here to tell, the button shows while it plays.
-            val showFullScreen = settings.visualizerFullScreen && !driving && (if (visual != null) frames?.hasSound == true else info.playing)
+            val showFullScreen = settings.visualizer.visualizerFullScreen && !driving && (if (visual != null) frames?.hasSound == true else info.playing)
             val art: @Composable (Modifier) -> Unit = { mod ->
                 Box(mod) {
                     ArtBox(info.art, Icons.Rounded.MusicNote, Modifier.fillMaxSize(), MaterialTheme.shapes.large)

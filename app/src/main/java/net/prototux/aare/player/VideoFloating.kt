@@ -157,7 +157,7 @@ internal fun floatingTargetWidthDp(maxWidthDp: Float, maxHeightDp: Float, ratio:
 
 /**
  * The video in a small window floating over the car screen, after leaving the full player while it
- * plays ([VideoSession.Mode.FLOATING]), if that is on (Settings.videoSmallWindow, off by default). It sits in a corner; dragged, it follows the finger and
+ * plays ([VideoSession.Mode.FLOATING]), if that is on (Settings.videos.videoSmallWindow, off by default). It sits in a corner; dragged, it follows the finger and
  * settles in the nearest corner, or, let go against the left or right edge, docks ([onDock]: into
  * a split pane beside the app, or the dashboard's video card) when it can.
  *

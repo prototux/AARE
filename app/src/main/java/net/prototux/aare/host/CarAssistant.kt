@@ -16,6 +16,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.car.shown
 import net.prototux.aare.launch.AppLauncher
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.settings.AssistantPrefs
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarScreen
 import net.prototux.aare.ui.car.CarUiState
@@ -51,7 +52,7 @@ internal class CarAssistant(
     /**
      * Steering-wheel voice button or the rail's mic. An assistant with a car app (Lapin, for example)
      * opens on the car screen and is asked to listen with ACTION_VOICE_COMMAND. Any other assistant
-     * opens on the phone, unless [Settings.assistantOnCarScreen] and the launcher are available: then,
+     * opens on the phone, unless [Settings.assistant.assistantOnCarScreen] and the launcher are available: then,
      * while parked (or in passenger mode), its voice UI is shown on the car screen instead (see
      * [CarUiState.assistantStandalonePkg]), parked only like other launched phone apps.
      */
@@ -62,7 +63,7 @@ internal class CarAssistant(
         // A press while the assistant is on stops it, like Back (unless the chosen style is the red
         // stop with the voice button asking again): the assistant opened on the car screen closes, the
         // assistant bar closes and its app loses the car's microphone.
-        val stops = settings.assistantStopStyle != Settings.ASSISTANT_STOP_RED_RESTART
+        val stops = settings.assistant.assistantStopStyle != AssistantPrefs.ASSISTANT_STOP_RED_RESTART
         if (stops && ui.assistantStandalonePkg != null) { ui.assistantStandalonePkg = null; return }
         if (stops && ui.assistantAppId != null) { stop(); return }
         // A phone assistant's session: stopped the same way; with the voice button asking again, it opens again.
@@ -86,7 +87,7 @@ internal class CarAssistant(
             conn.connect(Intent(Intent.ACTION_VOICE_COMMAND).setComponent(conn.info.service))
             return
         }
-        if (settings.assistantOnCarScreen && !ui.drivingRestricted && Privileged.now(context).appLauncher) {
+        if (settings.assistant.assistantOnCarScreen && !ui.drivingRestricted && Privileged.now(context).appLauncher) {
             phoneAssistant.notOpened()
             ui.assistantStandalonePkg = pkg
             return

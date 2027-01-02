@@ -176,7 +176,7 @@ private fun assistantBarPadding(ui: CarUiState): Modifier {
 
 /**
  * The assistant bars' stop: big and red unless the voice button itself is the stop button
- * (Settings.assistantStopStyle). The red circle is 64 dp; the tap area keeps the car screen's
+ * (Settings.assistant.assistantStopStyle). The red circle is 64 dp; the tap area keeps the car screen's
  * full touch target, and the knob reaches it.
  */
 @Composable

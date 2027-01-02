@@ -13,13 +13,13 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
 
     /** Answers the car's Bluetooth passkey or PIN while it pairs; null without a Bluetooth service. */
     @Volatile private var btPairing: BluetoothPairing? = null
-    /** Moves calls to the phone's speaker while connected (Settings.callsOnPhoneSpeaker); null when off. */
+    /** Moves calls to the phone's speaker while connected (Settings.calls.callsOnPhoneSpeaker); null when off. */
     private var callSpeaker: CallSpeaker? = null
-    /** Logs call-route timing and, with Settings.callsToCar, moves calls to the car's hands-free link (Android 12+). */
+    /** Logs call-route timing and, with Settings.calls.callsToCar, moves calls to the car's hands-free link (Android 12+). */
     private var callToCar: CallToCar? = null
     /** The Bluetooth address the car announced on its Bluetooth channel, to tell its hands-free device from another. */
     @Volatile private var carBtAddress: String? = null
-    /** Turns the phone's Bluetooth on for the drive (Settings.bluetoothOnInCar, main thread); null when off. */
+    /** Turns the phone's Bluetooth on for the drive (Settings.calls.bluetoothOnInCar, main thread); null when off. */
     private var bluetoothPower: PhoneBluetoothPower? = null
 
     /** Opt-in automatic pairing with this car's Bluetooth (main thread), see [maybeAutoPair]. */
@@ -38,8 +38,8 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
                 .any { it.address.equals(carAddress, ignoreCase = true) }
         }.getOrDefault(false)
         val shizuku = Privileged.now(context).bluetoothPairing
-        if (!AutoPairing.shouldStart(settings.autoPairCarBluetooth, shizuku, carAddress, alreadyPaired, bonded)) {
-            if (settings.autoPairCarBluetooth && !alreadyPaired && !bonded) {
+        if (!AutoPairing.shouldStart(settings.link.autoPairCarBluetooth, shizuku, carAddress, alreadyPaired, bonded)) {
+            if (settings.link.autoPairCarBluetooth && !alreadyPaired && !bonded) {
                 DiagLog.add("car bluetooth: not pairing automatically (${AutoPairing.whyNot(Build.VERSION.SDK_INT, shizuku)})")
             }
             return
@@ -90,7 +90,7 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
         carBtAddress = car.carAddress.trim().uppercase().takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
         bluetooth = car
         btPairing = BluetoothPairing(context, car, main).apply { start() }
-        main.post { if (!closed && settings.bluetoothOnInCar) bluetoothPower = PhoneBluetoothPower(context, settings) { announceAgain() }.also { it.start() } }
+        main.post { if (!closed && settings.calls.bluetoothOnInCar) bluetoothPower = PhoneBluetoothPower(context, settings) { announceAgain() }.also { it.start() } }
     }
 
     /** The session runs: some cars need to hear about the phone once more now (vehicles.json `pairAgainWhenRunning`). Reader thread. */
@@ -100,9 +100,9 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
     }
 
     fun startCalls() {
-        if (settings.callsOnPhoneSpeaker) callSpeaker = CallSpeaker(context).also { it.start() }
+        if (settings.calls.callsOnPhoneSpeaker) callSpeaker = CallSpeaker(context).also { it.start() }
         // Always on for the timing log; it only routes with the setting on and the speaker option off.
-        callToCar = CallToCar(context, route = settings.callsToCar && !settings.callsOnPhoneSpeaker) { carBtAddress }.also { it.start() }
+        callToCar = CallToCar(context, route = settings.calls.callsToCar && !settings.calls.callsOnPhoneSpeaker) { carBtAddress }.also { it.start() }
     }
 
     fun stop() {

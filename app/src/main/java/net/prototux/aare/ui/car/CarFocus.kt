@@ -239,7 +239,7 @@ object CarFocusVisibility {
 
     /**
      * Whether the car has sent a tilt (a D-pad direction), in this session or an earlier one (kept per
-     * head unit, KnownHeadUnits.tilts, and for the Bluetooth knob, Settings.bleKnobTilts). A knob that
+     * head unit, KnownHeadUnits.tilts, and for the Bluetooth knob, Settings.controls.bleKnobTilts). A knob that
      * only turns and presses has no other way out of an area, and can't move a cursor: its turns walk
      * the whole screen, as before, until the car tilts. Reset when the session ends.
      */

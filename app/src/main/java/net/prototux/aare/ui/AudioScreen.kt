@@ -84,10 +84,10 @@ import rikka.shizuku.Shizuku
 internal fun AudioSettings(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, openVisuals: () -> Unit) {
     val ctx = LocalContext.current
     val live by CaptureStatus.live.collectAsState()
-    var forced by remember { mutableStateOf(settings.forcedCaptureMethod) }
-    var voiceEnabled by remember { mutableStateOf(settings.carVoice) }
-    var mutePhone by remember { mutableStateOf(settings.mutePhoneWhileCapturing) }
-    var keepNotifications by remember { mutableStateOf(settings.keepNotificationsWhileCapturing) }
+    var forced by remember { mutableStateOf(settings.sound.forcedCaptureMethod) }
+    var voiceEnabled by remember { mutableStateOf(settings.sound.carVoice) }
+    var mutePhone by remember { mutableStateOf(settings.sound.mutePhoneWhileCapturing) }
+    var keepNotifications by remember { mutableStateOf(settings.sound.keepNotificationsWhileCapturing) }
     var captureDetails by remember { mutableStateOf(false) }
     if (captureDetails) PlaybackCaptureDetails { captureDetails = false }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -98,10 +98,10 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
     val privileged = rememberPrivileged()
     @Suppress("UNUSED_EXPRESSION") refresh
     val voiceDefault = VoiceEngines.aareIsDefault(ctx)
-    val voiceSpeaker = VoiceEngines.delegate(ctx, settings.voiceEngine)
+    val voiceSpeaker = VoiceEngines.delegate(ctx, settings.sound.voiceEngine)
     val voiceReady = voiceEnabled && voiceDefault && voiceSpeaker != null
     val setup = CaptureMethods.setup(ctx, state.audioCapture, privileged)
-    val report = CaptureStatus.report(setup, live, settings.captureRefusals, forced)
+    val report = CaptureStatus.report(setup, live, settings.sound.captureRefusals, forced)
     // The system app (Magisk module) is on its way out: shown only where it is installed.
     val shown = report.methods.filter { it.method != CaptureMethod.AUDIO_POLICY || setup.privileged }
     // Screen capture is offered only when nothing better can work, so nobody grants a right AARE won't use.
@@ -120,12 +120,12 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
         captureInfo = { captureDetails = true },
     )
     val known = remember { KnownHeadUnits(ctx) }
-    val car = remember { settings.lastHeadUnit?.takeIf { known.carName(it) != null } }
-    var output by remember { mutableStateOf(settings.soundOutput) }
+    val car = remember { settings.cars.lastHeadUnit?.takeIf { known.carName(it) != null } }
+    var output by remember { mutableStateOf(settings.sound.soundOutput) }
     var carOutput by remember { mutableStateOf(car?.let(known::soundOutput)) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SoundOutputSection(
-            output, { output = it; settings.soundOutput = it },
+            output, { output = it; settings.sound.soundOutput = it },
             car?.let { known.carName(it).orEmpty().ifBlank { it } }, carOutput, { carOutput = it; known.setSoundOutput(car.orEmpty(), it) },
             canHold = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && (privileged.shellAudioHelper || privileged.audioRoot),
         )
@@ -142,7 +142,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
                 Select(null, listOf(AUTOMATIC to stringResource(R.string.audio_force_automatic)) + shown.map { it.method.name to stringResource(it.method.title) },
                     forced?.name ?: AUTOMATIC) { v ->
                     forced = CaptureMethod.entries.firstOrNull { it.name == v }
-                    settings.forcedCaptureMethod = forced
+                    settings.sound.forcedCaptureMethod = forced
                 }
             }
             // Screen capture is (or would be) the method, and Android still asks for it after each restart.
@@ -168,14 +168,14 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
                     Text(stringResource(b), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            CarVoiceSection(voiceEnabled, { voiceEnabled = it; settings.carVoice = it }, voiceDefault, voiceSpeaker)
+            CarVoiceSection(voiceEnabled, { voiceEnabled = it; settings.sound.carVoice = it }, voiceDefault, voiceSpeaker)
             SoundSection(
                 settings = settings,
                 audioCapture = state.audioCapture,
                 mutePhone = mutePhone,
-                onMutePhone = { mutePhone = it; settings.mutePhoneWhileCapturing = it },
+                onMutePhone = { mutePhone = it; settings.sound.mutePhoneWhileCapturing = it },
                 keepNotifications = keepNotifications,
-                onKeepNotifications = { keepNotifications = it; settings.keepNotificationsWhileCapturing = it },
+                onKeepNotifications = { keepNotifications = it; settings.sound.keepNotificationsWhileCapturing = it },
                 allowCapture = act.allowCapture,
             )
         }
@@ -473,10 +473,10 @@ private fun Folded(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun CarMicSection(settings: Settings) {
-    var carMic by remember { mutableStateOf(settings.carMicForPhoneApps) }
+    var carMic by remember { mutableStateOf(settings.sound.carMicForPhoneApps) }
     Section(stringResource(R.string.audio_section_car_mic)) {
         Toggle(stringResource(R.string.audio_toggle_car_mic_title), stringResource(R.string.audio_toggle_car_mic_subtitle), carMic) {
-            carMic = it; settings.carMicForPhoneApps = it
+            carMic = it; settings.sound.carMicForPhoneApps = it
         }
         if (carMic) {
             val ready = rememberPrivileged().carMic
@@ -499,15 +499,15 @@ private fun SoundSection(
     onKeepNotifications: (Boolean) -> Unit,
     allowCapture: () -> Unit,
 ) {
-    var enabled by remember { mutableStateOf(settings.carAudio) }
+    var enabled by remember { mutableStateOf(settings.sound.carAudio) }
     Section(stringResource(R.string.audio_sound_title)) {
         Toggle(stringResource(R.string.audio_toggle_enable_title), stringResource(R.string.audio_toggle_enable_subtitle), enabled) {
-            enabled = it; settings.carAudio = it
+            enabled = it; settings.sound.carAudio = it
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            var fullVolume by remember { mutableStateOf(settings.carAudioFullVolume) }
+            var fullVolume by remember { mutableStateOf(settings.sound.carAudioFullVolume) }
             Toggle(stringResource(R.string.audio_toggle_full_volume_title), stringResource(R.string.audio_toggle_full_volume_subtitle), fullVolume) {
-                fullVolume = it; settings.carAudioFullVolume = it
+                fullVolume = it; settings.sound.carAudioFullVolume = it
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

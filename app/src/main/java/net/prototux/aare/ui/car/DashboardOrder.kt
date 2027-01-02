@@ -145,7 +145,7 @@ internal const val THIRD_WEIGHT = 0.9f
 
 
 /**
- * The cards taking turns in the last place of the automatic dashboard (Settings.dashboardTakeTurns),
+ * The cards taking turns in the last place of the automatic dashboard (Settings.dashboard.dashboardTakeTurns),
  * by id: the one that has the place ([leaves], the cards drawn, the last that isn't the map), then
  * those of [order] there was no room for that have something to show ([visible]). The map never
  * takes turns: its surface would be torn down and rebuilt on every change. Empty when there is

@@ -110,7 +110,7 @@ private fun FittedWeatherCard(weather: Weather) = BoxWithConstraints(Modifier.fi
 
 /**
  * The calendar card: one event looks as it always has ([CalendarCard], with its day when it isn't
- * today); more than one (Settings.calendarAgendaCount > 1) becomes an agenda, each row labelled
+ * today); more than one (Settings.dashboard.calendarAgendaCount > 1) becomes an agenda, each row labelled
  * with its day ("today", "tomorrow", or the weekday) and time, still with a shortcut to navigate
  * where it has a place. Only the rows the card's height holds are shown.
  */
@@ -242,7 +242,7 @@ val WALLPAPER_NAMES = WALLPAPERS.keys.toList()
 internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {
     val image = ui.wallpaperImage
     when {
-        ui.wallpaper == net.prototux.aare.Settings.WALLPAPER_CUSTOM && image != null ->
+        ui.wallpaper == net.prototux.aare.settings.LookPrefs.WALLPAPER_CUSTOM && image != null ->
             Image(image.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop)
         else -> WALLPAPERS[ui.wallpaper]?.let { colors -> Box(modifier.background(Brush.linearGradient(colors))) }
     }

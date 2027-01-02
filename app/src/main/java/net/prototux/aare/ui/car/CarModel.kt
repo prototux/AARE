@@ -20,6 +20,7 @@ import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FaceSpec
 import net.prototux.aare.link.CarChrome
 import net.prototux.aare.notify.PhoneGuidance
+import net.prototux.aare.settings.AssistantPrefs
 import net.prototux.aare.ui.theme.AareTheme
 
 /**
@@ -200,10 +201,10 @@ class CarUiState {
     /** A phone assistant without a car app, opened on the phone, running as a session (its bar), or null. */
     var phoneAssistant by mutableStateOf<PhoneAssistantShown?>(null)
     /** How the assistant is stopped (Settings.ASSISTANT_STOP_*). */
-    var assistantStopStyle by mutableStateOf(Settings.ASSISTANT_STOP_VOICE_BUTTON)
+    var assistantStopStyle by mutableStateOf(AssistantPrefs.ASSISTANT_STOP_VOICE_BUTTON)
     /** The voice button is a stop button now: the assistant is on, and that's the chosen way to stop it. */
     val voiceButtonIsStop: Boolean
-        get() = assistantStopStyle == Settings.ASSISTANT_STOP_VOICE_BUTTON &&
+        get() = assistantStopStyle == AssistantPrefs.ASSISTANT_STOP_VOICE_BUTTON &&
             (listening || assistantAppId != null || assistantStandalonePkg != null || phoneAssistant != null)
     /** Turn-by-turn from a navigation app running on the phone (Google Maps, Waze…). */
     var phoneGuidance by mutableStateOf<PhoneGuidance?>(null)
@@ -241,7 +242,7 @@ class CarUiState {
     internal var dashLayouts by mutableStateOf(DashLayoutStore())
     /** The dashboard uses this car's chosen layout ([dashLayouts]); false: always the automatic one. */
     var dashboardCustom by mutableStateOf(false)
-    /** The layout switch shows a shelf and tries each layout (Settings.dashboardLayoutPreview); false: straight to the next. */
+    /** The layout switch shows a shelf and tries each layout (Settings.dashboard.dashboardLayoutPreview); false: straight to the next. */
     var dashboardLayoutPreview by mutableStateOf(true)
 
     /**
@@ -390,7 +391,7 @@ interface CarActions {
     fun runHomeAction(id: String)
     /** Save the dashboard layouts (the layout editor, and the dashboard's size for the phone's editor). */
     fun saveDashLayouts(json: String) {}
-    /** The hidden bar's button was dragged here (fractions of the room it moves in, see Settings.barButtonPosition). */
+    /** The hidden bar's button was dragged here (fractions of the room it moves in, see Settings.bar.barButtonPosition). */
     fun moveBarButton(x: Float, y: Float) {}
     /** Shows saved layout [layoutId] on the dashboard, or the automatic one for null. */
     fun switchDashLayout(layoutId: String?) {}

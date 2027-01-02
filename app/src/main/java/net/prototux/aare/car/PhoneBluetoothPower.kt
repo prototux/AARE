@@ -31,8 +31,8 @@ import java.util.concurrent.Executors
 
 /**
  * Turns the phone's Bluetooth on when a car that takes calls through it (it lists a Bluetooth
- * service) connects, if the user chose so (`Settings.bluetoothOnInCar`), and off again after the
- * drive if AARE turned it on (`Settings.bluetoothOffAfterCar`). Without Bluetooth the car can't
+ * service) connects, if the user chose so (`Settings.calls.bluetoothOnInCar`), and off again after the
+ * drive if AARE turned it on (`Settings.calls.bluetoothOffAfterCar`). Without Bluetooth the car can't
  * connect hands-free, so calls stay on the phone, and nothing said why. Once it's on, [onTurnedOn]
  * (main thread) asks the car to connect.
  *
@@ -62,7 +62,7 @@ class PhoneBluetoothPower(private val context: Context, private val settings: Se
                     BluetoothAdapter.STATE_OFF -> {
                         DiagLog.add("car bluetooth: the phone's Bluetooth was turned off during the session")
                         // Turned on again after this, it's the user who did.
-                        settings.bluetoothTurnedOn = false
+                        settings.calls.bluetoothTurnedOn = false
                         showNotice()
                     }
                 }
@@ -92,18 +92,18 @@ class PhoneBluetoothPower(private val context: Context, private val settings: Se
             DiagLog.add("car bluetooth: airplane mode is on, so AARE leaves it off")
         } else {
             // Saved before it's done: if AARE ends right after, the next session still knows.
-            settings.bluetoothTurnedOn = true
+            settings.calls.bluetoothTurnedOn = true
             if (switch(true) && waitUntilOn()) return
-            settings.bluetoothTurnedOn = false
+            settings.calls.bluetoothTurnedOn = false
         }
         main.post { if (!stopped && adapter?.isEnabled != true) showNotice() }
     }
 
     /** Worker thread: off again after the drive, when AARE turned it on and the user chose so. */
     private fun afterSession() {
-        when (afterDrive(ours = settings.bluetoothTurnedOn, chosen = settings.bluetoothOffAfterCar, enabled = adapter?.isEnabled == true, inCall = inCall())) {
-            AfterDrive.TURN_OFF -> if (switch(false)) settings.bluetoothTurnedOn = false
-            AfterDrive.FORGET -> settings.bluetoothTurnedOn = false
+        when (afterDrive(ours = settings.calls.bluetoothTurnedOn, chosen = settings.calls.bluetoothOffAfterCar, enabled = adapter?.isEnabled == true, inCall = inCall())) {
+            AfterDrive.TURN_OFF -> if (switch(false)) settings.calls.bluetoothTurnedOn = false
+            AfterDrive.FORGET -> settings.calls.bluetoothTurnedOn = false
             AfterDrive.LEAVE -> {}
         }
     }

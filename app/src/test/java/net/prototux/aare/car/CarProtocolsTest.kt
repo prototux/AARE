@@ -45,7 +45,7 @@ class CarProtocolsTest {
 
     @Test
     fun forEveryCar() {
-        settings.protocol = CarProtocol.CARPLAY
+        settings.link.protocol = CarProtocol.CARPLAY
         known.setProtocol(one, CarProtocol.AAP)
         assertEquals(CarProtocol.AAP, cars.of(one)); assertEquals(CarProtocol.CARPLAY, cars.of(other))
         assertFalse("headphones are no car", cars.isCar(other, null))

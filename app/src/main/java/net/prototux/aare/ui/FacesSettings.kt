@@ -50,6 +50,7 @@ import net.prototux.aare.faces.Face
 import net.prototux.aare.faces.FaceException
 import net.prototux.aare.faces.FaceSpec
 import net.prototux.aare.faces.FaceStore
+import net.prototux.aare.settings.LookPrefs
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
 import net.prototux.aare.ui.car.FaceCard
@@ -72,7 +73,7 @@ internal fun FacesSettings(settings: Settings) {
     val bundled by produceState(emptyList<Face>()) { value = withContext(Dispatchers.IO) { FaceStore.bundled(ctx) } }
     LaunchedEffect(Unit) { FaceStore.load(ctx) }
     val own by FaceStore.own.collectAsState()
-    var clock by remember { mutableStateOf(settings.clockFace) }
+    var clock by remember { mutableStateOf(settings.dashboard.clockFace) }
     var opened by remember { mutableStateOf<Face?>(null) }
 
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -97,7 +98,7 @@ internal fun FacesSettings(settings: Settings) {
                 val id = face?.id ?: FaceStore.PLAIN_CLOCK
                 val pick = {
                     clock = id
-                    settings.clockFace = id
+                    settings.dashboard.clockFace = id
                     settings.showCard(DashCard.CLOCK)
                 }
                 if (face == null) Tile(settings, stringResource(R.string.face_plain), selected = id == clock, broken = false, onClick = pick) { PlainClock(Modifier.fillMaxSize()) }
@@ -128,7 +129,7 @@ internal fun FacesSettings(settings: Settings) {
             dismissButton = {
                 TextButton(onClick = {
                     opened = null
-                    settings.dashboardCards = (DashCard.parse(settings.dashboardCards) - FaceCard(face.id)).ifEmpty { listOf(DashCard.MAP) }.map(DashItem::id)
+                    settings.dashboard.dashboardCards = (DashCard.parse(settings.dashboard.dashboardCards) - FaceCard(face.id)).ifEmpty { listOf(DashCard.MAP) }.map(DashItem::id)
                     scope.launch { FaceStore.delete(ctx, face.id) }
                 }) { Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -138,8 +139,8 @@ internal fun FacesSettings(settings: Settings) {
 
 /** Adds [card] to the dashboard, after the others, unless it's there already. */
 private fun Settings.showCard(card: DashItem) {
-    val order = DashCard.parse(dashboardCards)
-    if (card !in order) dashboardCards = (order + card).map(DashItem::id)
+    val order = DashCard.parse(dashboard.dashboardCards)
+    if (card !in order) dashboard.dashboardCards = (order + card).map(DashItem::id)
 }
 
 /** A bundled design's name is a word to translate; a card of the user's is called what its file says. */
@@ -193,8 +194,8 @@ private fun Tile(settings: Settings, name: String, selected: Boolean, broken: Bo
 @Composable
 private fun CarCardPreview(settings: Settings, preview: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val theme = remember { CarThemes.byId(settings.carThemeId).forPhone(ctx).withAccent(settings.carAccent, ctx) }
-    CarTheme(night = settings.carTheme != Settings.THEME_LIGHT, theme = theme) {
+    val theme = remember { CarThemes.byId(settings.look.carThemeId).forPhone(ctx).withAccent(settings.look.carAccent, ctx) }
+    CarTheme(night = settings.look.carTheme != LookPrefs.THEME_LIGHT, theme = theme) {
         // Glass themes' cards are translucent: over the theme's background.
         Box(Modifier.fillMaxSize().background(Color.Black).background(MaterialTheme.colorScheme.background).background(MaterialTheme.colorScheme.surfaceContainer)) {
             preview()

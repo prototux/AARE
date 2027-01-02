@@ -43,15 +43,15 @@ import net.prototux.aare.transport.carplay.CarPlayStore
 internal fun ConnectAsSettings(settings: Settings, refresh: Int) {
     val ctx = LocalContext.current
     val known = remember { KnownHeadUnits(ctx) }
-    var all by remember { mutableStateOf(settings.protocol) }
+    var all by remember { mutableStateOf(settings.link.protocol) }
     val cars = remember(refresh) { pairedCars(ctx) }
     val own = remember(cars) { mutableStateMapOf<String, CarProtocol>().apply { for ((a, _) in cars) known.protocol(a)?.let { put(a, it) } } }
     // A car that is connected right now may be one that the new choice makes a car.
-    fun changed() { if (settings.wireless) ProjectionService.probeWireless(ctx) }
+    fun changed() { if (settings.link.wireless) ProjectionService.probeWireless(ctx) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Section(stringResource(R.string.connect_as_every_car)) {
-            for (p in CarProtocol.entries) Option(stringResource(p.title), stringResource(p.hint), p == all) { all = p; settings.protocol = p; changed() }
+            for (p in CarProtocol.entries) Option(stringResource(p.title), stringResource(p.hint), p == all) { all = p; settings.link.protocol = p; changed() }
             Spacer(Modifier.height(8.dp))
             Hint(R.string.connect_as_next)
         }
@@ -75,7 +75,7 @@ internal fun ConnectAsSettings(settings: Settings, refresh: Int) {
 @Composable
 private fun CarPlaySection(settings: Settings, refresh: Int) {
     val ctx = LocalContext.current
-    var typed by remember { mutableStateOf(settings.phoneBluetoothAddress) }
+    var typed by remember { mutableStateOf(settings.link.phoneBluetoothAddress) }
     // Null while it's being looked for.
     var found by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(typed, refresh) {
@@ -83,9 +83,9 @@ private fun CarPlaySection(settings: Settings, refresh: Int) {
         found = withContext(Dispatchers.IO) { CarPlayStore(ctx).phoneAddress(ctx, settings) } != null
     }
     Section(stringResource(R.string.connect_as_carplay)) {
-        if (!settings.wireless) { Hint(R.string.connect_as_wireless_off); Spacer(Modifier.height(8.dp)) }
+        if (!settings.link.wireless) { Hint(R.string.connect_as_wireless_off); Spacer(Modifier.height(8.dp)) }
         if (found == true) Hint(R.string.connect_as_address_found)
-        if (found == false || typed.isNotEmpty()) OutlinedTextField(typed, { typed = it; settings.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),
+        if (found == false || typed.isNotEmpty()) OutlinedTextField(typed, { typed = it; settings.link.phoneBluetoothAddress = it.trim() }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.connect_as_address)) },
             supportingText = { Text(stringResource(R.string.connect_as_address_hint)) },
             singleLine = true)
