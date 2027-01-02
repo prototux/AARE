@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">휴대전화가 잠겨 있는 동안에는 휴대전화 화면이 일시 중지돼요. 화면을 보려면 휴대전화의 잠금을 해제하세요.</string>
     <string name="mirror_driving_no_accessibility">운전 중에는 휴대전화 화면이 일시 중지돼요. 운전 중에 내비게이션 앱을 표시하려면 휴대전화의 접근성 설정에서 AARE를 켜세요. 그러면 AARE가 열려 있는 앱을 알 수 있어요.</string>
     <string name="mirror_driving_nav_only">운전 중에는 휴대전화 화면이 일시 중지돼요. 내비게이션 앱만 표시돼요.</string>
-    <string name="mirror_need_screen_capture">휴대전화 화면을 표시하려면 Android의 화면 캡처 권한이 필요해요. 휴대전화에서 AARE의 차량 오디오 설정을 열고 화면 캡처 권한을 탭한 다음 전체 화면을 선택하세요.</string>
-    <string name="mirror_capture_failed">Android가 휴대전화 화면 공유를 거부했어요. 휴대전화에서 AARE의 차량 오디오 설정으로 이동해 화면 캡처 권한을 다시 탭하고 전체 화면을 선택하세요.</string>
     <string name="mirror_need_accessibility">차량에서 휴대전화를 사용하려면 휴대전화의 접근성 설정에서 AARE를 켜세요.</string>
 
     <!-- common: shared across screens -->
@@ -28,17 +26,10 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">차량 화면</string>
-    <string name="setup_page_car_screen_subtitle">색상, 바 위치, 휴대전화 화면</string>
     <string name="setup_page_apps_title">앱</string>
-    <string name="setup_page_apps_subtitle">차량에 표시할 앱</string>
-    <string name="setup_page_connection_title">연결</string>
-    <string name="setup_page_connection_subtitle">무선, 영상 품질, 내 차량</string>
     <string name="setup_page_advanced_title">고급</string>
-    <string name="setup_page_advanced_subtitle">헤드 유닛 서버, 인증서, 로그</string>
     <string name="setup_page_car_data_title">차량 데이터</string>
     <string name="setup_page_car_data_subtitle">차량의 실시간 속도, 기어, 센서</string>
-    <string name="setup_page_about_title">정보</string>
-    <string name="setup_page_about_subtitle">AARE 소개, 프로젝트 링크, 도움을 준 사람들</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">차량에 연결하면 데이터를 볼 수 있어요.</string>
@@ -178,7 +169,6 @@
     <string name="ble_knob_connected">연결됨</string>
     <string name="ble_knob_not_connected">연결 안 됨: AARE는 프로젝션 중에 연결합니다</string>
     <string name="ble_knob_forget">노브 삭제</string>
-    <string name="ble_knob_buttons_hint">한 번 누르면 버튼이 고급 → 차량 버튼에 표시되며, 각 버튼의 동작을 정할 수 있습니다.</string>
     <string name="ble_knob_none_found">노브를 찾지 못했습니다. 켜져 있고 가까이 있나요?</string>
     <string name="ble_knob_scan_failed">노브를 찾을 수 없습니다: 블루투스 권한과 블루투스(Android 11 이하에서는 위치도)가 켜져 있는지 확인하세요.</string>
     <string name="ble_knob_pairing">페어링 중…</string>
@@ -195,27 +185,17 @@
     <string name="quirks_video_headers_once_subtitle">차량에서 소리는 나지만 화면이 나오지 않을 때 켜 보세요. 켜기: 영상의 SPS/PPS를 시작할 때만 보내요. 끄기: 평소처럼 모든 키 프레임 앞에 보내요. 일부 헤드 유닛은 이를 디코딩하지 못해요.</string>
     <string name="vehicles_malformed_at">vehicles.json의 %1$d행 %2$d열에 오류가 있어요 (%3$s). 규칙은 무시돼요.</string>
     <string name="vehicles_malformed">vehicles.json을 사용할 수 없어요 (%1$s). 규칙은 무시돼요.</string>
-    <string name="setup_tagline">오픈 소스 차량 프로젝션</string>
     <string name="setup_status_certificate">인증서: %1$s</string>
-    <string name="setup_status_disconnected_hint">휴대전화를 차량의 Android Auto USB 포트에 연결하거나, 페어링된 차량에 무선으로 연결하세요.</string>
     <string name="setup_status_last_error">마지막 오류: %1$s</string>
     <string name="setup_trust_new_cert">이 헤드 유닛의 새 인증서 신뢰</string>
     <string name="setup_trust_head_unit">이 헤드 유닛 신뢰</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">차량 화면 미리보기</string>
     <string name="setup_disconnect">연결 해제</string>
-    <string name="setup_finish_title">설정 마무리</string>
-    <string name="setup_check_permissions_title">권한</string>
-    <string name="setup_check_permissions_subtitle">마이크, 위치, Bluetooth, 근처 Wi-Fi, 알림, 통화, 연락처, 캘린더</string>
     <string name="setup_check_notification_access_title">알림 접근</string>
-    <string name="setup_check_notification_access_subtitle">메시지, Google 지도와 Waze의 길 안내, 현재 재생 중인 미디어</string>
-    <string name="setup_check_audio_subtitle">휴대전화의 소리를 차량으로 전달해요</string>
     <string name="setup_action_set_up">설정</string>
     <string name="setup_old_android_title">이전 버전의 Android에서 실행 중</string>
     <string name="setup_old_android_message">AARE는 Android 6과 7에서도 실행되지만 Android 8이 더 잘 지원되는 기준 버전이에요. Android 6과 7에서는 연결 알림을 별도의 채널에 둘 수 없어서 시스템 설정에서 AARE의 다른 알림과 따로 끌 수 없어요. 나머지는 모두 똑같이 동작하거나 자동으로 이전 방식으로 대체돼요.</string>
     <string name="setup_old_android_dont_show_again">다시 표시 안 함</string>
-    <string name="shizuku_setup_title">Shizuku로 AARE 권한 부여</string>
-    <string name="shizuku_setup_subtitle">한 번 탭하면 아직 없는 권한을 각 권한의 대화상자 없이 부여해요: 마이크, 위치, 연락처, 통화 기록, 캘린더, 전화 통화, 근처 기기(Bluetooth, Wi-Fi), 로컬 네트워크, 알림, 알림 접근</string>
     <string name="shizuku_setup_working">부여 중…</string>
     <string name="shizuku_setup_result_title">Shizuku로 부여됨</string>
     <string name="shizuku_setup_nothing_to_grant">모든 권한이 이미 부여되어 있어요.</string>
@@ -596,7 +576,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">메시지</string>
-    <string name="msg_page_subtitle">배너와 소리 내어 읽기</string>
     <string name="msg_check_notification_access_subtitle">차량에서 메시지를 보려면 필요해요</string>
     <string name="msg_toggle_banners_title">메시지 알림 표시</string>
     <string name="msg_toggle_banners_subtitle">새 메시지마다 차량 화면에 배너를 표시해요</string>
@@ -685,7 +664,6 @@
     <string name="audio_action_allow_capture">화면 캡처 허용</string>
     <string name="audio_notice_allow_capture">화면 캡처를 허용하려면 휴대전화에서 AARE를 여세요. Android는 그곳에서만 물어봐요.</string>
     <string name="audio_settings_title">차량 오디오</string>
-    <string name="audio_page_subtitle">휴대전화의 소리를 차량으로 전달하는 방법</string>
     <string name="audio_toggle_enable_title">차량에서 휴대전화 오디오</string>
     <string name="audio_toggle_enable_subtitle">음악, 팟캐스트, 어시스턴트와 방식에 따라 내비게이션 음성도 전달해요</string>
     <string name="audio_toggle_full_volume_title">차량에 최대 볼륨으로 전달</string>
@@ -722,7 +700,6 @@
     <string name="phone_toggle_enable_subtitle">AARE가 실행할 수 없는 앱(Google 지도, Waze)을 위해 휴대전화 자체 화면을 표시해요. 휴대전화가 잠겨 있거나 내비게이션 앱이 안내 중이 아닌 운전 중에는 일시 중지돼요. 헤드 유닛 서버에서 사용하도록 설정하지 않으면 제공하지 않아요</string>
     <string name="phone_check_touch_title">휴대전화 화면 터치</string>
     <string name="phone_check_touch_subtitle">접근성에서 AARE를 켜세요. 직접 설치한 앱은 먼저 AARE의 앱 정보에서 \"제한된 설정 허용\"이 필요할 수 있어요</string>
-    <string name="phone_hint_touch_capture">화면은 화면 캡처 권한을 사용해요 (차량 오디오 페이지에서 전체 화면 선택).</string>
     <string name="phone_app_row_subtitle">AARE가 실행할 수 없는 앱을 위한 휴대전화 자체 화면</string>
 
     <!-- standalone: launching ordinary phone apps on the car screen (root/Shizuku, parked only) -->
@@ -815,7 +792,6 @@
     <string name="assistant_stop_style_red_stop">빨간 중지 버튼, 음성 버튼도 중지</string>
     <string name="assistant_links_subtitle">선택한 어시스턴트의 답변에 있는 aare:// 링크로 음악을 제어하거나, 차량 화면에서 길 안내, 앱 열기, 전화 걸기를 제안할 수 있게 해요. 다른 앱이나 웹 페이지의 링크는 무시해요.</string>
     <string name="assistant_settings_title">음성 어시스턴트</string>
-    <string name="assistant_page_subtitle">음성 버튼으로 열리는 앱</string>
     <string name="assistant_same_as_phone">휴대전화와 동일</string>
     <string name="assistant_no_default">휴대전화에 기본 어시스턴트가 설정되어 있지 않아요</string>
     <string name="assistant_has_car_app_subtitle">차량 화면에서 차량 마이크로 사용해요</string>
@@ -1043,7 +1019,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">홈</string>
     <string name="home_page_title">홈 동작</string>
-    <string name="home_page_subtitle">MQTT 또는 HTTP로 차량에서 쓰는 스마트홈 버튼과 값</string>
     <string name="home_toggle_title">차량에 홈 동작 표시</string>
     <string name="home_toggle_subtitle">홈 앱과 대시보드 카드예요. AARE는 차량 화면이 켜져 있는 동안에만 서버에 연결해요.</string>
     <string name="home_intro">동작은 MQTT 메시지를 게시하거나 HTTP 요청을 보내는 버튼이에요 (차고 문 열기, 조명 켜기). 타일은 MQTT 토픽이나 HTTP 응답의 값을 표시해요. Home Assistant는 REST API, 웹훅 또는 MQTT로 사용할 수 있어요.</string>
@@ -1145,7 +1120,6 @@
     <string name="home_preset_http_webhook_subtitle">주소로 POST를 보내요</string>
     <string name="home_preset_http_json">HTTP JSON 값</string>
     <string name="home_preset_http_json_subtitle">JSON 응답의 값 하나를 주기적으로 가져와 표시하는 타일</string>
-    <string name="home_car_empty">휴대전화에서 홈 동작을 설정하세요: AARE &gt; 홈 동작.</string>
     <string name="home_confirm_question">지금 %1$s을(를) 실행할까요?</string>
     <string name="home_confirm_run">실행</string>
     <string name="home_action_done">완료</string>

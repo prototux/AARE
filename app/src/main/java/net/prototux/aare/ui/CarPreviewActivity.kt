@@ -1,5 +1,7 @@
 package net.prototux.aare.ui
 
+import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
@@ -76,10 +78,11 @@ class CarPreviewActivity : ComponentActivity() {
         runtime.ui.preview = true
         runtime.microphone = { sink, stopped -> mic.open(sink, stopped) }
         val cars = DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts).knownHeadUnits()
+        val asked = cars.firstOrNull { it.displayKey() == intent.getStringExtra(EXTRA_CAR) }
         // No car known: the phone's own size, as before. Else ask first (one car too: using the phone
         // as a screen of its own is the other choice), so nothing (a hosted map) starts at a size it
         // then has to leave.
-        if (cars.isEmpty()) begin(null)
+        if (cars.isEmpty() || asked != null) begin(asked)
         setContent {
             Box(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding(), contentAlignment = Alignment.Center) {
                 val target = car
@@ -135,6 +138,14 @@ class CarPreviewActivity : ComponentActivity() {
         mic.shutdown()
         if (started) runtime.stop()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val EXTRA_CAR = "car"
+
+        /** Opens the preview as [car] right away; null: it asks which one. */
+        internal fun intent(context: Context, car: HeadUnitKey?) =
+            Intent(context, CarPreviewActivity::class.java).putExtra(EXTRA_CAR, car?.displayKey())
     }
 }
 

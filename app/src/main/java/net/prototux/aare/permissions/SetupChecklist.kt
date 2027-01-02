@@ -3,7 +3,7 @@ package net.prototux.aare.permissions
 import net.prototux.aare.privileged.PrivilegedState
 
 /**
- * The "Finish setting up" card on AARE's main screen: which rows it shows, in order, and which are
+ * What AARE's home screen asks for, one at a time: the steps, in order, and which are
  * done. Pure, so it is tested on the JVM; the screen passes each [Capability]'s answer.
  *
  * Only what a drive needs: the runtime permissions, notification access and a way to send the car
@@ -28,19 +28,22 @@ object SetupChecklist {
     fun audio(granted: (Capability) -> Boolean, privileged: PrivilegedState): Boolean =
         granted(Capability.PRIVILEGED_AUDIO) || privileged.audioShizuku || privileged.audioRoot || granted(Capability.SCREEN_CAPTURE)
 
-    /** The card's rows; empty when everything is done (no card). Each capability is asked once. */
-    fun rows(privileged: PrivilegedState, granted: (Capability) -> Boolean): List<Row> {
+    /**
+     * The steps; empty when everything is done. Each capability is asked once. With [soundThroughCar] off the
+     * sound plays elsewhere (Settings.sound.soundOutput), and nothing is needed for it.
+     */
+    fun rows(privileged: PrivilegedState, soundThroughCar: Boolean = true, granted: (Capability) -> Boolean): List<Row> {
         val answers = HashMap<Capability, Boolean>()
         val has = { c: Capability -> answers.getOrPut(c) { granted(c) } }
         val checked = Item.entries.mapNotNull { it.capability }.filter { it.appliesOn(privileged.sdk) }
-        val audio = audio(has, privileged)
+        val audio = !soundThroughCar || audio(has, privileged)
         if (checked.all(has) && audio) return emptyList()
         val shizuku = privileged.setupGrants && checked.any { it.shizukuGrant != null && !has(it) }
         return Item.entries.mapNotNull { item ->
             val c = item.capability
             when {
                 item == Item.SHIZUKU_GRANT -> Row(item, false).takeIf { shizuku }
-                item == Item.AUDIO -> Row(item, audio)
+                item == Item.AUDIO -> Row(item, audio).takeIf { soundThroughCar }
                 c != null && c in checked -> Row(item, has(c))
                 else -> null
             }

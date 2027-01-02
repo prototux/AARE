@@ -1,5 +1,6 @@
 package net.prototux.aare.ui
 
+import android.app.Activity
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -46,8 +46,22 @@ import net.prototux.aare.setup.SetupPermissions
 import net.prototux.aare.setup.ShizukuSetupClient
 import rikka.shizuku.Shizuku
 
+/** What a drive still needs ([rows], empty once it's all there), and how each is asked for ([allow]). */
+internal class SetupSteps(val rows: List<SetupChecklist.Row>, private val ask: (SetupChecklist.Item) -> Unit) {
+    fun allow(item: SetupChecklist.Item) = ask(item)
+
+    /** Shizuku can grant what's missing in one go. */
+    val shizuku: Boolean get() = rows.any { it.item == SetupChecklist.Item.SHIZUKU_GRANT }
+}
+
+/**
+ * The setup checklist for the home screen. [soundThroughCar] false: the user has the sound play elsewhere, so nothing
+ * has to carry it to the car. [openSound]: where sound is set up on phones where one tap can't do it.
+ */
 @Composable
-internal fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> Unit, open: (Page) -> Unit) {
+internal fun rememberSetupSteps(
+    state: ProjectionService.State, refresh: Int, soundThroughCar: Boolean, recheck: () -> Unit, openSound: () -> Unit,
+): SetupSteps {
     val ctx = LocalContext.current
     val activity = ctx as? android.app.Activity
     val settings = remember { Settings(ctx) }
@@ -57,50 +71,60 @@ internal fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> 
     var askedBefore by remember { mutableStateOf(emptySet<String>()) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         recheck()
-        // Denied twice, a permission is no longer asked for: the request answers at once and the row
+        // Denied twice, a permission is no longer asked for: the request answers at once and the button
         // would seem dead, so open AARE's system settings to grant it there.
         val blocked = activity != null && result.filterValues { !it }.keys.any {
             permissionBlocked(it in rationaleBefore, rationale(it), it in askedBefore)
         }
         if (blocked) ctx.startSafely(appDetails(ctx))
     }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        if (r.resultCode == Activity.RESULT_OK && data != null) ProjectionService.giveAudioConsent(ctx, r.resultCode, data)
+        recheck()
+    }
     val runtimePerms = SetupPermissions.forSdk(Build.VERSION.SDK_INT)
     @Suppress("UNUSED_EXPRESSION") refresh
     val privileged = rememberPrivileged()
     // The consent from the collected service state, so the card follows it.
-    val rows = SetupChecklist.rows(privileged) { if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx) }
+    val rows = SetupChecklist.rows(privileged, soundThroughCar) { if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx) }
     // Shown even once everything is granted: the result is the confirmation.
     var granted by remember { mutableStateOf<List<ShizukuSetupClient.Item>?>(null) }
     granted?.let { ShizukuGrantResult(it) { granted = null } }
-    if (rows.isEmpty()) return
-
     val scope = rememberCoroutineScope()
     var granting by remember { mutableStateOf(false) }
-    Section(stringResource(R.string.setup_finish_title)) {
-        for (row in rows) when (row.item) {
-            SetupChecklist.Item.SHIZUKU_GRANT -> Check(stringResource(R.string.shizuku_setup_title),
-                stringResource(if (granting) R.string.shizuku_setup_working else R.string.shizuku_setup_subtitle), row.done) {
-                if (granting) return@Check
-                granting = true
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) { ShizukuSetupClient(ctx).grantAll() }
-                    granting = false
-                    if (result == null) Toast.makeText(ctx, R.string.shizuku_setup_helper_failed, Toast.LENGTH_LONG).show()
-                    else granted = result
-                    recheck()
-                }
+    fun grantWithShizuku() {
+        if (granting) return
+        granting = true
+        Toast.makeText(ctx, R.string.shizuku_setup_working, Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { ShizukuSetupClient(ctx).grantAll() }
+            granting = false
+            if (result == null) Toast.makeText(ctx, R.string.shizuku_setup_helper_failed, Toast.LENGTH_LONG).show()
+            else granted = result
+            recheck()
+        }
+    }
+    return SetupSteps(rows) { item ->
+        when (item) {
+            SetupChecklist.Item.SHIZUKU_GRANT -> grantWithShizuku()
+            SetupChecklist.Item.PERMISSIONS -> {
+                rationaleBefore = runtimePerms.filter(::rationale).toSet()
+                askedBefore = settings.app.requestedPermissions
+                settings.app.requestedPermissions = askedBefore + runtimePerms
+                permissions.launch(runtimePerms.toTypedArray())
             }
-            SetupChecklist.Item.PERMISSIONS ->
-                Check(stringResource(R.string.setup_check_permissions_title), stringResource(R.string.setup_check_permissions_subtitle), row.done) {
-                    rationaleBefore = runtimePerms.filter(::rationale).toSet()
-                    askedBefore = settings.app.requestedPermissions
-                    settings.app.requestedPermissions = askedBefore + runtimePerms
-                    permissions.launch(runtimePerms.toTypedArray())
+            SetupChecklist.Item.NOTIFICATION_ACCESS -> ctx.openFix(Capability.NOTIFICATION_LISTENER)
+            SetupChecklist.Item.AUDIO -> {
+                // Before Android 10 the consent alone carries no sound: the sound page says what does.
+                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Capability.SCREEN_CAPTURE.fixIntent(ctx) else null
+                if (intent == null) return@SetupSteps openSound()
+                if (Build.VERSION.SDK_INT >= 34 && settings.sound.keepNotificationsWhileCapturing) {
+                    // Android's own app list doesn't say any app will do: tell them over it.
+                    Toast.makeText(ctx, R.string.audio_capture_pick_any_app, Toast.LENGTH_LONG).show()
                 }
-            SetupChecklist.Item.NOTIFICATION_ACCESS -> Check(stringResource(R.string.setup_check_notification_access_title),
-                stringResource(R.string.setup_check_notification_access_subtitle), row.done) { ctx.openFix(Capability.NOTIFICATION_LISTENER) }
-            SetupChecklist.Item.AUDIO ->
-                Check(stringResource(R.string.audio_settings_title), stringResource(R.string.setup_check_audio_subtitle), row.done) { open(Page.AUDIO) }
+                consent.launch(intent)
+            }
         }
     }
 }

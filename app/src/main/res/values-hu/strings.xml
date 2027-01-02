@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">A telefon képernyője szünetel, amíg a telefon zárolva van. Oldd fel a telefont a megjelenítéséhez.</string>
     <string name="mirror_driving_no_accessibility">A telefon képernyője szünetel vezetés közben. Ahhoz, hogy navigációs alkalmazásokat vezetés közben is megjeleníthess, kapcsold be az AARE-t a telefon kezelési segítség beállításaiban: ez jelzi az AARE-nak, melyik alkalmazás van megnyitva.</string>
     <string name="mirror_driving_nav_only">A telefon képernyője szünetel vezetés közben. Csak navigációs alkalmazásokat jelenít meg.</string>
-    <string name="mirror_need_screen_capture">A telefon képernyőjéhez szükség van az Android képernyőrögzítési jogosultságára. A telefonon nyisd meg az AARE Autó hangja beállításait, koppints a Képernyőrögzítési jogosultság elemre, és válaszd a Teljes képernyőt.</string>
-    <string name="mirror_capture_failed">Az Android megtagadta a telefon képernyőjének megosztását. A telefonon koppints újra a Képernyőrögzítési jogosultság elemre az AARE Autó hangja beállításaiban, és válaszd a Teljes képernyőt.</string>
     <string name="mirror_need_accessibility">A telefon autóból történő használatához kapcsold be az AARE-t a telefon kezelési segítség beállításaiban.</string>
 
     <!-- common: shared across screens -->
@@ -25,28 +23,15 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Autó képernyő</string>
-    <string name="setup_page_car_screen_subtitle">Színek, sáv elhelyezése, telefon képernyője</string>
     <string name="setup_page_apps_title">Alkalmazások</string>
-    <string name="setup_page_apps_subtitle">Mely alkalmazások jelenjenek meg az autóban</string>
-    <string name="setup_page_connection_title">Kapcsolat</string>
-    <string name="setup_page_connection_subtitle">Vezeték nélküli kapcsolat, videóminőség, autóid</string>
     <string name="setup_page_advanced_title">Speciális</string>
-    <string name="setup_page_advanced_subtitle">Fejegység-szerver, tanúsítványok, napló</string>
-    <string name="setup_tagline">Nyílt forráskódú autós kijelzés</string>
     <string name="setup_status_certificate">tanúsítvány: %1$s</string>
-    <string name="setup_status_disconnected_hint">Csatlakoztasd a telefont az autó Android Auto USB-portjára, vagy kapcsolódj vezeték nélkül egy párosított autóhoz.</string>
     <string name="setup_status_last_error">Legutóbbi hiba: %1$s</string>
     <string name="setup_trust_new_cert">Megbízom e fejegység új tanúsítványában</string>
     <string name="setup_trust_head_unit">Megbízom ebben a fejegységben</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Autó képernyőjének előnézete</string>
     <string name="setup_disconnect">Kapcsolat bontása</string>
-    <string name="setup_finish_title">Beállítás befejezése</string>
-    <string name="setup_check_permissions_title">Engedélyek</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, helyadatok, Bluetooth, közeli Wi-Fi, értesítések, hívások, névjegyek és naptár</string>
     <string name="setup_check_notification_access_title">Értesítés-hozzáférés</string>
-    <string name="setup_check_notification_access_subtitle">Üzenetek, útirányok a Google Maps és a Waze alkalmazásból, épp lejátszott szám</string>
-    <string name="setup_check_audio_subtitle">Engedd, hogy a telefon hangja elérje az autót</string>
     <string name="setup_action_set_up">Beállítás</string>
     <string name="setup_old_android_title">Régebbi Androidon fut</string>
     <string name="setup_old_android_message">Az AARE az Android 6-on és 7-en is fut, de az Android 8 a jobban támogatott alap. Android 6-on és 7-en a kapcsolódási értesítések nem helyezhetők el saját csatornájukban, így nem némíthatók el külön az AARE többi értesítésétől a rendszerbeállításokban. Minden más ugyanúgy működik, vagy automatikusan egy régebbi módszerre esik vissza.</string>
@@ -349,7 +334,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Üzenetek</string>
-    <string name="msg_page_subtitle">Felugró értesítések és felolvasás</string>
     <string name="msg_check_notification_access_subtitle">Szükséges az üzenetek megjelenítéséhez az autóban</string>
     <string name="msg_toggle_banners_title">Üzenetértesítések megjelenítése</string>
     <string name="msg_toggle_banners_subtitle">Felugró értesítés az autó képernyőjén minden új üzenetnél</string>
@@ -369,7 +353,6 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Autó hangja</string>
-    <string name="audio_page_subtitle">Hogyan jut el a telefon hangja az autóba</string>
     <string name="audio_toggle_enable_title">Telefon hangja az autóban</string>
     <string name="audio_toggle_enable_subtitle">Zene, podcastok, az asszisztens, és a módtól függően a navigációs hang</string>
     <string name="audio_using_method">Használatban: %1$s</string>
@@ -402,12 +385,10 @@
     <string name="phone_toggle_enable_subtitle">A telefon saját képernyője, azoknak az alkalmazásoknak, amelyeket az AARE nem tud megjeleníteni (Google Maps, Waze). Szünetel, amíg a telefon zárolva van, és vezetés közben, kivéve ha egy navigációs alkalmazás útvonalat ad. A fejegység-szerveren nem elérhető, kivéve ha ott engedélyezve van</string>
     <string name="phone_check_touch_title">Érintés a telefon képernyőjén</string>
     <string name="phone_check_touch_subtitle">Kapcsold be az AARE-t a Kezelési segítségben. A nem a Play Store-ból telepített alkalmazásoknak előbb szükségük lehet a „Korlátozott beállítások engedélyezése” opcióra az AARE alkalmazásinfójában</string>
-    <string name="phone_hint_touch_capture">A kép a képernyőrögzítési jogosultságot használja (Autó hangja lap, válaszd a Teljes képernyőt).</string>
     <string name="phone_app_row_subtitle">A telefon saját képernyője, azoknak az alkalmazásoknak, amelyeket az AARE nem tud megjeleníteni</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Hangalapú asszisztens</string>
-    <string name="assistant_page_subtitle">Mit nyit meg a hanggomb</string>
     <string name="assistant_same_as_phone">Ugyanaz, mint a telefonon</string>
     <string name="assistant_no_default">Nincs alapértelmezett asszisztens beállítva a telefonon</string>
     <string name="assistant_has_car_app_subtitle">Az autó képernyőjén, az autó mikrofonjával</string>
@@ -609,8 +590,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Autó adatai</string>
     <string name="setup_page_car_data_subtitle">Élő sebesség, sebességfokozat és érzékelők az autóból</string>
-    <string name="setup_page_about_title">Névjegy</string>
-    <string name="setup_page_about_subtitle">Mi az AARE, a projekt linkjei, és kik segítettek megépíteni</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Csatlakozzon egy autóhoz az adatainak megtekintéséhez.</string>
@@ -747,7 +726,6 @@
     <string name="ble_knob_connected">Csatlakoztatva</string>
     <string name="ble_knob_not_connected">Nincs csatlakoztatva: az AARE kivetítés közben csatlakozik</string>
     <string name="ble_knob_forget">Forgatógomb elfelejtése</string>
-    <string name="ble_knob_buttons_hint">Miután egyszer megnyomtad őket, a gombjai megjelennek itt: Speciális → Autó gombjai, ahol mindegyikhez művelet választható.</string>
     <string name="ble_knob_none_found">Nem található forgatógomb. Be van kapcsolva és a közelben van?</string>
     <string name="ble_knob_scan_failed">Nem sikerült forgatógombokat keresni: ellenőrizd a Bluetooth-engedélyt, és hogy a Bluetooth (Android 11-en és korábbin a helymeghatározás is) be van-e kapcsolva.</string>
     <string name="ble_knob_pairing">Párosítás…</string>
@@ -851,7 +829,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Otthon</string>
     <string name="home_page_title">Otthoni műveletek</string>
-    <string name="home_page_subtitle">Okosotthon-gombok és értékek az autóban, MQTT-n vagy HTTP-n keresztül</string>
     <string name="home_toggle_title">Otthoni műveletek megjelenítése az autóban</string>
     <string name="home_toggle_subtitle">Egy Otthon alkalmazás és műszerfal-kártya. Az AARE csak akkor csatlakozik a szervereidhez, amíg az autó képernyője be van kapcsolva.</string>
     <string name="home_intro">A műveletek gombok, amelyek egy MQTT-üzenetet küldenek ki, vagy egy HTTP-kérést indítanak (garázs nyitása, lámpa felkapcsolása). A csempék egy MQTT-topic vagy egy HTTP-válasz értékét mutatják. A Home Assistant a REST API-ján, egy webhookon vagy MQTT-n keresztül működik.</string>
@@ -954,7 +931,6 @@
     <string name="home_preset_http_webhook_subtitle">POST-ot küld egy címre</string>
     <string name="home_preset_http_json">HTTP JSON érték</string>
     <string name="home_preset_http_json_subtitle">Egy csempe egy értékkel egy JSON-válaszból, időzítve lekérdezve</string>
-    <string name="home_car_empty">Állítsd be az otthoni műveleteket a telefonon: AARE > Otthoni műveletek.</string>
     <string name="home_confirm_question">%1$s most?</string>
     <string name="home_confirm_run">Futtatás</string>
     <string name="home_action_done">Kész</string>
@@ -969,8 +945,6 @@
     <string name="home_error_http_lan_off">a sima http:// ki van kapcsolva: kapcsold be a HTTP-szerver \"Sima http engedélyezése az otthoni hálózaton\" beállítását</string>
     <string name="home_error_tls">a szerver tanúsítványa nem megbízható</string>
     <string name="home_error_generic">valami hiba történt</string>
-    <string name="shizuku_setup_title">Az AARE engedélyeinek megadása Shizukuval</string>
-    <string name="shizuku_setup_subtitle">Egy koppintás megadja, amit még nem adtál meg, az egyes engedélyek saját párbeszédpanelje nélkül: mikrofon, helyadatok, névjegyek, híváselőzmények, naptár, telefonhívások, közeli eszközök (Bluetooth, Wi-Fi), helyi hálózat, értesítések és értesítés-hozzáférés</string>
     <string name="shizuku_setup_working">Megadás…</string>
     <string name="shizuku_setup_result_title">Megadva Shizukuval</string>
     <string name="shizuku_setup_nothing_to_grant">Minden már megadva volt.</string>

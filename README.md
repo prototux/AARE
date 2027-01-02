@@ -102,7 +102,7 @@ The long guides are on the [wiki](https://github.com/prototux/AARE/wiki/Home):
 
   Car audio by screen capture asks for Android's consent again after every restart or update.
   Optional: run `adb shell appops set net.prototux.aare PROJECT_MEDIA allow` once from a computer,
-  and Android gives it without asking; AARE then takes it back by itself. The Car audio page shows
+  and Android gives it without asking; AARE then takes it back by itself. The *Sound* page shows
   the same tip until it's set.
 
   On Android 17, wireless head units and the head unit server's network mode also need the
@@ -128,17 +128,17 @@ an uninstall first.
 
 ### Set up and connect
 
-1. Open AARE and go through *Finish setting up*: permissions, notification access (for
-   messages, directions from Google Maps and Waze, and what's playing) and
-   [car audio](https://github.com/prototux/AARE/wiki/Car-audio).
-2. Have a look at the settings pages (car screen, apps, voice assistant, messages, car audio,
-   connection). They mirror Android Auto's.
+1. Open AARE and tap *Continue* until it's ready: it asks for the permissions, notification access
+   (for messages, directions from Google Maps and Waze, and what's playing) and
+   [the sound](https://github.com/prototux/AARE/wiki/Car-audio), one at a time.
+2. Have a look at *All settings*. The search there finds a setting by its name, and *Fix a problem*
+   has what to try when something doesn't work in the car.
 3. Plug the phone into the car's Android Auto USB port. For wireless, pair it with the car over
    Bluetooth first. If Google's Android Auto is installed too, Android asks which app to use:
    choose AARE and *Always*.
 4. The first time, AARE asks you to **Trust** the car's certificate (a notification, or AARE's
    home screen). Tap it and connect again.
-5. To try it without a car, tap **Preview car screen**: it shows the car screen on the phone, with
+5. To try it without a car, tap **See the car screen**: it shows the car screen on the phone, with
    the same apps.
 
 ### AA key extraction

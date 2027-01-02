@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">スマートフォンがロックされている間、スマートフォンの画面は一時停止します。表示するにはロックを解除してください。</string>
     <string name="mirror_driving_no_accessibility">運転中はスマートフォンの画面を一時停止します。運転中にナビアプリを表示するには、スマートフォンのユーザー補助設定でAAREをオンにしてください。開いているアプリをAAREが把握できるようになります。</string>
     <string name="mirror_driving_nav_only">運転中はスマートフォンの画面を一時停止します。ナビアプリのみ表示されます。</string>
-    <string name="mirror_need_screen_capture">スマートフォンの画面には、Androidの画面キャプチャの許可が必要です。スマートフォンでAAREの「カーオーディオ」設定を開き、「画面キャプチャの許可」をタップして「画面全体」を選んでください。</string>
-    <string name="mirror_capture_failed">Androidがスマートフォンの画面の共有を拒否しました。スマートフォンでAAREの「カーオーディオ」設定にある「画面キャプチャの許可」をもう一度タップし、「画面全体」を選んでください。</string>
     <string name="mirror_need_accessibility">車からスマートフォンを操作するには、スマートフォンのユーザー補助設定でAAREをオンにしてください。</string>
 
     <!-- common: shared across screens -->
@@ -28,17 +26,10 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">車の画面</string>
-    <string name="setup_page_car_screen_subtitle">色、バーの位置、スマートフォンの画面</string>
     <string name="setup_page_apps_title">アプリ</string>
-    <string name="setup_page_apps_subtitle">車に表示するアプリ</string>
-    <string name="setup_page_connection_title">接続</string>
-    <string name="setup_page_connection_subtitle">ワイヤレス、映像品質、登録した車</string>
     <string name="setup_page_advanced_title">詳細設定</string>
-    <string name="setup_page_advanced_subtitle">ヘッドユニットのサーバー、証明書、ログ</string>
     <string name="setup_page_car_data_title">車両データ</string>
     <string name="setup_page_car_data_subtitle">車の速度、ギア、センサーのリアルタイム情報</string>
-    <string name="setup_page_about_title">このアプリについて</string>
-    <string name="setup_page_about_subtitle">AAREの概要、プロジェクトのリンク、協力してくれた方々</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">車に接続すると、データを確認できます。</string>
@@ -178,7 +169,6 @@
     <string name="ble_knob_connected">接続済み</string>
     <string name="ble_knob_not_connected">未接続：AAREは投影中に接続します</string>
     <string name="ble_knob_forget">ノブを削除</string>
-    <string name="ble_knob_buttons_hint">一度押すと、ボタンは 詳細設定 → 車のボタン に表示され、それぞれの動作を選べます。</string>
     <string name="ble_knob_none_found">ノブが見つかりません。電源が入っていて近くにありますか？</string>
     <string name="ble_knob_scan_failed">ノブを探せませんでした：Bluetoothの権限と、Bluetooth（Android 11以前では位置情報も）がオンになっているか確認してください。</string>
     <string name="ble_knob_pairing">ペアリング中…</string>
@@ -195,27 +185,17 @@
     <string name="quirks_video_headers_once_subtitle">車から音は出るのに映像が表示されない場合は、オンを試してください。オン：映像のSPS/PPSを開始時にだけ送ります。オフ：通常どおり、キーフレームごとに送ります。この方式をデコードできないヘッドユニットもあります。</string>
     <string name="vehicles_malformed_at">vehicles.jsonの%1$d行目、%2$d列目にエラーがあります（%3$s）。ルールは無視されます。</string>
     <string name="vehicles_malformed">vehicles.jsonを使用できません（%1$s）。ルールは無視されます。</string>
-    <string name="setup_tagline">オープンソースのカープロジェクション</string>
     <string name="setup_status_certificate">証明書：%1$s</string>
-    <string name="setup_status_disconnected_hint">スマートフォンを車のAndroid Auto用USBポートに接続するか、ペアリング済みの車にワイヤレスで接続してください。</string>
     <string name="setup_status_last_error">直前のエラー：%1$s</string>
     <string name="setup_trust_new_cert">このヘッドユニットの新しい証明書を信頼する</string>
     <string name="setup_trust_head_unit">このヘッドユニットを信頼する</string>
     <string name="setup_trust_fingerprint_suffix">%1$s（SHA-256 %2$s...）</string>
-    <string name="setup_preview_car_screen">車の画面をプレビュー</string>
     <string name="setup_disconnect">切断</string>
-    <string name="setup_finish_title">セットアップを完了する</string>
-    <string name="setup_check_permissions_title">権限</string>
-    <string name="setup_check_permissions_subtitle">マイク、位置情報、Bluetooth、付近のWi-Fi、通知、通話、連絡先、カレンダー</string>
     <string name="setup_check_notification_access_title">通知へのアクセス</string>
-    <string name="setup_check_notification_access_subtitle">メッセージ、Google マップとWazeの経路案内、再生中の曲</string>
-    <string name="setup_check_audio_subtitle">スマートフォンの音を車に届けます</string>
     <string name="setup_action_set_up">設定</string>
     <string name="setup_old_android_title">古いAndroidで実行中</string>
     <string name="setup_old_android_message">AAREはAndroid 6と7でも動作しますが、Android 8以降のほうが十分にサポートされています。Android 6と7では、接続の通知を専用のチャンネルにできないため、システム設定でAAREのほかの通知と別にミュートできません。そのほかは同じように動作するか、自動的に古い方式に切り替わります。</string>
     <string name="setup_old_android_dont_show_again">今後表示しない</string>
-    <string name="shizuku_setup_title">ShizukuでAAREの権限を付与</string>
-    <string name="shizuku_setup_subtitle">不足している権限を、個別のダイアログなしで1回のタップで付与します。マイク、位置情報、連絡先、通話履歴、カレンダー、電話、付近のデバイス（Bluetooth、Wi-Fi）、ローカルネットワーク、通知、通知へのアクセスが対象です</string>
     <string name="shizuku_setup_working">付与しています…</string>
     <string name="shizuku_setup_result_title">Shizukuで付与しました</string>
     <string name="shizuku_setup_nothing_to_grant">すべて付与済みでした。</string>
@@ -595,7 +575,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">メッセージ</string>
-    <string name="msg_page_subtitle">バナーと読み上げ</string>
     <string name="msg_check_notification_access_subtitle">車でメッセージを表示するために必要です</string>
     <string name="msg_toggle_banners_title">メッセージ通知を表示</string>
     <string name="msg_toggle_banners_subtitle">新しいメッセージごとに、車の画面にバナーを表示します</string>
@@ -685,7 +664,6 @@
     <string name="audio_action_allow_capture">画面キャプチャを許可</string>
     <string name="audio_notice_allow_capture">画面キャプチャを許可するには、スマートフォンでAAREを開いてください。Androidはそこでのみ確認します。</string>
     <string name="audio_settings_title">カーオーディオ</string>
-    <string name="audio_page_subtitle">スマートフォンの音を車に届ける方法</string>
     <string name="audio_toggle_enable_title">車でスマートフォンの音声を再生</string>
     <string name="audio_toggle_enable_subtitle">音楽、ポッドキャスト、アシスタント、そして方式によってはナビ音声</string>
     <string name="audio_toggle_full_volume_title">車へ最大音量で送信</string>
@@ -722,7 +700,6 @@
     <string name="phone_toggle_enable_subtitle">AAREでホストできないアプリ（Google マップ、Waze）向けに、スマートフォン自身の画面を表示します。スマートフォンのロック中と、ナビアプリが案内していない運転中は一時停止します。ヘッドユニットのサーバーでは、そちらで有効にしない限り提供されません</string>
     <string name="phone_check_touch_title">スマートフォンの画面のタッチ操作</string>
     <string name="phone_check_touch_subtitle">ユーザー補助でAAREをオンにしてください。サイドロードしたアプリでは、先にAAREのアプリ情報で「制限付き設定を許可」が必要な場合があります</string>
-    <string name="phone_hint_touch_capture">映像には画面キャプチャの権限を使用します（カーオーディオのページで「画面全体」を選択）。</string>
     <string name="phone_app_row_subtitle">AAREでホストできないアプリ向けの、スマートフォン自身の画面</string>
 
     <!-- standalone: launching ordinary phone apps on the car screen (root/Shizuku, parked only) -->
@@ -816,7 +793,6 @@
     <string name="assistant_stop_style_red_stop">赤い停止ボタン、音声ボタンでも停止</string>
     <string name="assistant_links_subtitle">選んだアシスタントの返信にあるaare://リンクで、音楽の操作や、ナビ、アプリの起動、車の画面での発信の提案を行えるようにします。ほかのアプリやウェブページのリンクは無視されます。</string>
     <string name="assistant_settings_title">音声アシスタント</string>
-    <string name="assistant_page_subtitle">音声ボタンで開くもの</string>
     <string name="assistant_same_as_phone">スマートフォンと同じ</string>
     <string name="assistant_no_default">スマートフォンに既定のアシスタントが設定されていません</string>
     <string name="assistant_has_car_app_subtitle">車の画面で、車のマイクを使用</string>
@@ -1047,7 +1023,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">ホーム</string>
     <string name="home_page_title">ホームのアクション</string>
-    <string name="home_page_subtitle">MQTTまたはHTTPで、車からスマートホームのボタンと値を操作</string>
     <string name="home_toggle_title">車にホームのアクションを表示</string>
     <string name="home_toggle_subtitle">ホームアプリとダッシュボードのカードを表示します。AAREは、車の画面がオンの間だけ、お使いのサーバーに接続します。</string>
     <string name="home_intro">アクションは、MQTTメッセージを送信したり、HTTPリクエストを送ったりするボタンです（ガレージを開ける、照明をつけるなど）。タイルは、MQTTトピックやHTTPの応答にある値を表示します。Home Assistantは、REST API、Webhook、またはMQTTで利用できます。</string>
@@ -1149,7 +1124,6 @@
     <string name="home_preset_http_webhook_subtitle">アドレスにPOSTを送信します</string>
     <string name="home_preset_http_json">HTTP JSONの値</string>
     <string name="home_preset_http_json_subtitle">JSONの応答にある値を定期的に取得して表示するタイル</string>
-    <string name="home_car_empty">スマートフォンでホームのアクションを設定してください：AARE > ホームのアクション。</string>
     <string name="home_confirm_question">今すぐ%1$sしますか？</string>
     <string name="home_confirm_run">実行</string>
     <string name="home_action_done">完了</string>

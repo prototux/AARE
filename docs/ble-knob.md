@@ -63,7 +63,7 @@ AARE drops other packets, and keys it doesn't take. These are the keys it takes:
 | 65540 | Tel (the car's) | opens the phone |
 | 188–203 | BUTTON_1 to BUTTON_16 | – |
 
-They act like the same keys from the car. Once pressed, each one is listed under *Advanced →
+They act like the same keys from the car. Once pressed, each one is listed under *My cars →
 Car buttons*, where it can be given another action: the generic BUTTON_1 to BUTTON_16 are for
 buttons with no key of their own (a car controller's OPTION or SETUP). A key held past the
 long-press timeout is a long press, so send the down when it is pressed and the up when it is

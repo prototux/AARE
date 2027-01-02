@@ -52,7 +52,7 @@ import net.prototux.aare.ui.car.Swatch
 @Composable
 internal fun Section(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, Modifier.spotlight(title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         content()
     }
@@ -74,7 +74,7 @@ internal fun Pill(label: String, icon: ImageVector?, onClick: () -> Unit) {
 
 @Composable
 internal fun Check(title: String, subtitle: String, done: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = !done, onClick = onClick).padding(vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().spotlight(title).clip(RoundedCornerShape(16.dp)).clickable(enabled = !done, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
             tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
@@ -101,7 +101,7 @@ internal fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
 
 @Composable
 internal fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().spotlight(title).clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -116,7 +116,7 @@ internal fun Toggle(title: String, subtitle: String, checked: Boolean, onChange:
 @Composable
 internal fun Select(title: String?, options: List<Pair<String, String>>, selected: String, swatch: (String) -> List<Color> = { emptyList() }, onSelect: (String) -> Unit) {
     if (title != null) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(title, Modifier.spotlight(title), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(6.dp))
     }
     SelectField(null, options, selected, swatch, onSelect)
@@ -155,7 +155,7 @@ internal fun SelectField(label: String?, options: List<Pair<String, String>>, se
 /** A labelled row of mutually exclusive options. */
 @Composable
 internal fun Choices(title: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    Text(title, style = MaterialTheme.typography.bodyLarge)
+    Text(title, Modifier.spotlight(title), style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.height(6.dp))
     // One height for the row, so a label that wraps doesn't leave its segment taller than the rest.
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {

@@ -2,7 +2,7 @@
 
 Buttons and values from a smart home on the car screen, over MQTT or HTTP. Not tied to one system:
 anything that takes an MQTT message or an HTTP request works; presets fill in the usual
-Home Assistant setups. Set up on the phone under **Home actions**; off until switched on there.
+Home Assistant setups. Set up on the phone under **All settings > Smart home**; off until switched on there.
 
 - **Actions** are buttons. One sends an MQTT publish (topic, payload, QoS 0 or 1, retain) or an
   HTTP request (method, URL, headers, body). An action marked *Ask first* asks on the car screen

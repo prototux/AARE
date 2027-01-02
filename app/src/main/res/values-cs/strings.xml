@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Obrazovka telefonu je pozastavena, když je telefon uzamčen. Odemkněte telefon, aby se zobrazila.</string>
     <string name="mirror_driving_no_accessibility">Obrazovka telefonu je při jízdě pozastavena. Chcete-li zobrazovat navigační aplikace při jízdě, zapněte AARE v nastavení přístupnosti telefonu: řekne AARE, která aplikace je otevřená.</string>
     <string name="mirror_driving_nav_only">Obrazovka telefonu je při jízdě pozastavena. Zobrazuje pouze navigační aplikace.</string>
-    <string name="mirror_need_screen_capture">Obrazovka telefonu potřebuje oprávnění Androidu ke snímání obrazovky. V telefonu otevřete nastavení Zvuk v autě v AARE, klepněte na Oprávnění ke snímání obrazovky a zvolte Celou obrazovku.</string>
-    <string name="mirror_capture_failed">Android odmítl sdílet obrazovku telefonu. V telefonu znovu klepněte na Oprávnění ke snímání obrazovky v nastavení Zvuk v autě v AARE a zvolte Celou obrazovku.</string>
     <string name="mirror_need_accessibility">Chcete-li používat telefon z auta, zapněte AARE v nastavení přístupnosti telefonu.</string>
 
     <!-- common: shared across screens -->
@@ -25,28 +23,15 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Obrazovka auta</string>
-    <string name="setup_page_car_screen_subtitle">Barvy, pozice lišty, obrazovka telefonu</string>
     <string name="setup_page_apps_title">Aplikace</string>
-    <string name="setup_page_apps_subtitle">Které aplikace se zobrazují v autě</string>
-    <string name="setup_page_connection_title">Připojení</string>
-    <string name="setup_page_connection_subtitle">Bezdrátové připojení, kvalita videa, vaše auta</string>
     <string name="setup_page_advanced_title">Pokročilé</string>
-    <string name="setup_page_advanced_subtitle">Server hlavní jednotky, certifikáty, protokol</string>
-    <string name="setup_tagline">Open-source projekce do auta</string>
     <string name="setup_status_certificate">certifikát: %1$s</string>
-    <string name="setup_status_disconnected_hint">Připojte telefon k portu USB Android Auto v autě, nebo se bezdrátově připojte k párovanému autu.</string>
     <string name="setup_status_last_error">Poslední chyba: %1$s</string>
     <string name="setup_trust_new_cert">Důvěřovat novému certifikátu této hlavní jednotky</string>
     <string name="setup_trust_head_unit">Důvěřovat této hlavní jednotce</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Náhled obrazovky auta</string>
     <string name="setup_disconnect">Odpojit</string>
-    <string name="setup_finish_title">Dokončit nastavení</string>
-    <string name="setup_check_permissions_title">Oprávnění</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, poloha, Bluetooth, Wi-Fi v okolí, oznámení, hovory, kontakty a kalendář</string>
     <string name="setup_check_notification_access_title">Přístup k oznámením</string>
-    <string name="setup_check_notification_access_subtitle">Zprávy, navigace z Google Maps a Waze, právě přehrávané</string>
-    <string name="setup_check_audio_subtitle">Umožnit, aby zvuk telefonu doputoval do auta</string>
     <string name="setup_action_set_up">Nastavit</string>
     <string name="setup_old_android_title">Běží na starším Androidu</string>
     <string name="setup_old_android_message">AARE běží také na Androidu 6 a 7, ale Android 8 je lépe podporovaným základem. Na Androidu 6 a 7 nelze oznámení o připojení umístit do vlastního kanálu, takže je nelze ztlumit samostatně od ostatních oznámení AARE v nastavení systému. Všechno ostatní funguje stejně, nebo se automaticky vrátí ke starší metodě.</string>
@@ -349,7 +334,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Zprávy</string>
-    <string name="msg_page_subtitle">Bannery a předčítání</string>
     <string name="msg_check_notification_access_subtitle">Nutné pro zobrazení zpráv v autě</string>
     <string name="msg_toggle_banners_title">Zobrazovat oznámení o zprávách</string>
     <string name="msg_toggle_banners_subtitle">Banner na obrazovce auta pro každou novou zprávu</string>
@@ -369,7 +353,6 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Zvuk v autě</string>
-    <string name="audio_page_subtitle">Jak zvuk telefonu doputuje do auta</string>
     <string name="audio_toggle_enable_title">Zvuk telefonu v autě</string>
     <string name="audio_toggle_enable_subtitle">Hudba, podcasty, asistent a, podle metody, hlas navigace</string>
     <string name="audio_using_method">Používá se: %1$s</string>
@@ -402,12 +385,10 @@
     <string name="phone_toggle_enable_subtitle">Vlastní obrazovka telefonu, pro aplikace, které AARE nemůže hostovat (Google Maps, Waze). Pozastavena, když je telefon uzamčen, a za jízdy, pokud nenavádí navigační aplikace. Nenabízena na serveru hlavní jednotky, pokud tam není povolena</string>
     <string name="phone_check_touch_title">Dotyk na obrazovce telefonu</string>
     <string name="phone_check_touch_subtitle">Zapněte AARE v Přístupnosti. Nahrané aplikace mohou nejprve potřebovat "Povolit omezená nastavení" v informacích o aplikaci AARE</string>
-    <string name="phone_hint_touch_capture">Obraz používá oprávnění ke snímání obrazovky (stránka Zvuk v autě, zvolte Celou obrazovku).</string>
     <string name="phone_app_row_subtitle">Vlastní obrazovka telefonu, pro aplikace, které AARE nemůže hostovat</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Hlasový asistent</string>
-    <string name="assistant_page_subtitle">Co otevírá tlačítko hlasu</string>
     <string name="assistant_same_as_phone">Stejně jako telefon</string>
     <string name="assistant_no_default">V telefonu není nastaven výchozí asistent</string>
     <string name="assistant_has_car_app_subtitle">Na obrazovce auta, s mikrofonem auta</string>
@@ -609,8 +590,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Data vozu</string>
     <string name="setup_page_car_data_subtitle">Rychlost, rychlostní stupeň a senzory z vozu naživo</string>
-    <string name="setup_page_about_title">O aplikaci</string>
-    <string name="setup_page_about_subtitle">Co je AARE, odkazy na projekt a kdo pomohl s jeho vývojem</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Připojte se k autu pro zobrazení jeho dat.</string>
@@ -747,7 +726,6 @@
     <string name="ble_knob_connected">Připojeno</string>
     <string name="ble_knob_not_connected">Nepřipojeno: AARE se k němu připojí během promítání</string>
     <string name="ble_knob_forget">Zapomenout ovladač</string>
-    <string name="ble_knob_buttons_hint">Jakmile je jednou stisknete, jeho tlačítka se objeví v Pokročilé → Tlačítka v autě, kde lze každému vybrat akci.</string>
     <string name="ble_knob_none_found">Žádný ovladač nenalezen. Je zapnutý a poblíž?</string>
     <string name="ble_knob_scan_failed">Nelze hledat ovladače: zkontrolujte oprávnění Bluetooth a že je zapnutý Bluetooth (a v Androidu 11 a starším poloha).</string>
     <string name="ble_knob_pairing">Párování…</string>
@@ -849,7 +827,6 @@
     <!-- home: akce a dlaždice chytré domácnosti (stránka v telefonu, karta v autě a aplikace) -->
     <string name="home_app_label">Domov</string>
     <string name="home_page_title">Akce domova</string>
-    <string name="home_page_subtitle">Tlačítka a hodnoty chytré domácnosti v autě, přes MQTT nebo HTTP</string>
     <string name="home_toggle_title">Zobrazit akce domova v autě</string>
     <string name="home_toggle_subtitle">Aplikace Domov a karta na nástěnce. AARE se připojuje k vašim serverům jen když je obrazovka auta zapnutá.</string>
     <string name="home_intro">Akce jsou tlačítka, která publikují zprávu MQTT nebo odešlou požadavek HTTP (otevřít garáž, zapnout světla). Dlaždice zobrazují hodnotu z tématu MQTT nebo odpovědi HTTP. Home Assistant funguje přes své REST API, webhook nebo MQTT.</string>
@@ -954,7 +931,6 @@
     <string name="home_preset_http_webhook_subtitle">Odešle POST na adresu</string>
     <string name="home_preset_http_json">Hodnota JSON z HTTP</string>
     <string name="home_preset_http_json_subtitle">Dlaždice s jednou hodnotou z odpovědi JSON, pravidelně dotazovaná</string>
-    <string name="home_car_empty">Nastavte akce domova v telefonu: AARE &gt; Akce domova.</string>
     <string name="home_confirm_question">%1$s teď?</string>
     <string name="home_confirm_run">Spustit</string>
     <string name="home_action_done">Hotovo</string>
@@ -969,8 +945,6 @@
     <string name="home_error_http_lan_off">prosté http:// je vypnuté: zapněte \"Povolit prosté http v mé domácí síti\" pro HTTP server</string>
     <string name="home_error_tls">certifikátu serveru se nedůvěřuje</string>
     <string name="home_error_generic">něco se nezdařilo</string>
-    <string name="shizuku_setup_title">Udělit oprávnění AARE přes Shizuku</string>
-    <string name="shizuku_setup_subtitle">Jedno klepnutí udělí vše, co ještě chybí, bez vlastního dialogu pro každé oprávnění: mikrofon, poloha, kontakty, seznam hovorů, kalendář, telefonní hovory, zařízení v okolí (Bluetooth, Wi-Fi), místní síť, oznámení a přístup k oznámením</string>
     <string name="shizuku_setup_working">Uděluje se…</string>
     <string name="shizuku_setup_result_title">Uděleno přes Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Vše už bylo uděleno.</string>

@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Puhelimen näyttö on keskeytetty, kun puhelin on lukittu. Avaa puhelimen lukitus näyttääksesi sen.</string>
     <string name="mirror_driving_no_accessibility">Puhelimen näyttö on keskeytetty ajon aikana. Jos haluat näyttää navigointisovelluksia ajon aikana, ota AARE käyttöön puhelimen esteettömyysasetuksissa: se kertoo AARElle, mikä sovellus on avoinna.</string>
     <string name="mirror_driving_nav_only">Puhelimen näyttö on keskeytetty ajon aikana. Se näyttää vain navigointisovelluksia.</string>
-    <string name="mirror_need_screen_capture">Puhelimen näyttö tarvitsee Androidin näytön kaappausluvan. Avaa puhelimessa AARE:n Auton äänet -asetukset, napauta Näytön kaappauslupa ja valitse Koko näyttö.</string>
-    <string name="mirror_capture_failed">Android kieltäytyi jakamasta puhelimen näyttöä. Napauta puhelimessa uudelleen Näytön kaappauslupa AARE:n Auton äänet -asetuksissa ja valitse Koko näyttö.</string>
     <string name="mirror_need_accessibility">Jos haluat käyttää puhelinta autosta, ota AARE käyttöön puhelimen esteettömyysasetuksissa.</string>
 
     <!-- common: shared across screens -->
@@ -25,28 +23,15 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Auton näyttö</string>
-    <string name="setup_page_car_screen_subtitle">Värit, palkin sijainti, puhelimen näyttö</string>
     <string name="setup_page_apps_title">Sovellukset</string>
-    <string name="setup_page_apps_subtitle">Mitkä sovellukset näkyvät autossa</string>
-    <string name="setup_page_connection_title">Yhteys</string>
-    <string name="setup_page_connection_subtitle">Langaton yhteys, videon laatu, autosi</string>
     <string name="setup_page_advanced_title">Lisäasetukset</string>
-    <string name="setup_page_advanced_subtitle">Soittolaitteen palvelin, varmenteet, loki</string>
-    <string name="setup_tagline">Avoimen lähdekoodin auton projisointi</string>
     <string name="setup_status_certificate">varmenne: %1$s</string>
-    <string name="setup_status_disconnected_hint">Liitä puhelin auton Android Auto -USB-porttiin tai yhdistä langattomasti laitepariksi liitettyyn autoon.</string>
     <string name="setup_status_last_error">Viimeisin virhe: %1$s</string>
     <string name="setup_trust_new_cert">Luota tämän soittolaitteen uuteen varmenteeseen</string>
     <string name="setup_trust_head_unit">Luota tähän soittolaitteeseen</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Esikatsele auton näyttöä</string>
     <string name="setup_disconnect">Katkaise yhteys</string>
-    <string name="setup_finish_title">Viimeistele käyttöönotto</string>
-    <string name="setup_check_permissions_title">Käyttöoikeudet</string>
-    <string name="setup_check_permissions_subtitle">Mikrofoni, sijainti, Bluetooth, lähellä olevat Wi-Fi-verkot, ilmoitukset, puhelut, yhteystiedot ja kalenteri</string>
     <string name="setup_check_notification_access_title">Ilmoitusten käyttöoikeus</string>
-    <string name="setup_check_notification_access_subtitle">Viestit, Google Mapsin ja Wazen reittiohjeet, nyt soi</string>
-    <string name="setup_check_audio_subtitle">Anna puhelimen äänen kuulua autossa</string>
     <string name="setup_action_set_up">Ota käyttöön</string>
     <string name="setup_old_android_title">Käytössä vanhempi Android</string>
     <string name="setup_old_android_message">AARE toimii myös Android 6:lla ja 7:llä, mutta Android 8 on paremmin tuettu perusta. Android 6:lla ja 7:llä yhteysilmoituksia ei voida sijoittaa omaan kanavaansa, jolloin niitä ei voi mykistää erikseen AAREn muista ilmoituksista järjestelmän asetuksissa. Kaikki muu toimii samalla tavalla, tai palautuu automaattisesti vanhempaan menetelmään.</string>
@@ -349,7 +334,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Viestit</string>
-    <string name="msg_page_subtitle">Ilmoitusbannerit ja ääneen lukeminen</string>
     <string name="msg_check_notification_access_subtitle">Tarvitaan viestien näkemiseen autossa</string>
     <string name="msg_toggle_banners_title">Näytä viesti-ilmoitukset</string>
     <string name="msg_toggle_banners_subtitle">Banneri auton näytölle kutakin uutta viestiä kohden</string>
@@ -369,7 +353,6 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Auton äänet</string>
-    <string name="audio_page_subtitle">Miten puhelimen ääni kuuluu autossa</string>
     <string name="audio_toggle_enable_title">Puhelimen äänet autossa</string>
     <string name="audio_toggle_enable_subtitle">Musiikki, podcastit, avustaja ja menetelmästä riippuen navigoinnin ääniohjaus</string>
     <string name="audio_using_method">Käytössä: %1$s</string>
@@ -402,12 +385,10 @@
     <string name="phone_toggle_enable_subtitle">Puhelimen oma näyttö, sovelluksille, joita AARE ei voi isännöidä (Google Maps, Waze). Keskeytetty, kun puhelin on lukittu, ja ajon aikana, ellei navigointisovellus ohjaa. Ei tarjolla soittolaitteen palvelimella, ellei sitä ole otettu käyttöön siellä</string>
     <string name="phone_check_touch_title">Kosketus puhelimen näytöllä</string>
     <string name="phone_check_touch_subtitle">Ota AARE käyttöön Esteettömyydessä. Sovelluksille, joita ei ole asennettu kaupasta, voidaan ensin tarvita "Salli rajoitetut asetukset" AARE:n sovellustiedoissa</string>
-    <string name="phone_hint_touch_capture">Kuva käyttää näytön kaappauslupaa (Auton äänet -sivu, valitse Koko näyttö).</string>
     <string name="phone_app_row_subtitle">Puhelimen oma näyttö, sovelluksille, joita AARE ei voi isännöidä</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Ääniavustaja</string>
-    <string name="assistant_page_subtitle">Mitä äänipainike avaa</string>
     <string name="assistant_same_as_phone">Samoin kuin puhelimessa</string>
     <string name="assistant_no_default">Puhelimeen ei ole asetettu oletusavustajaa</string>
     <string name="assistant_has_car_app_subtitle">Auton näytöllä, auton mikrofonilla</string>
@@ -609,8 +590,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Auton tiedot</string>
     <string name="setup_page_car_data_subtitle">Nopeus, vaihde ja anturit suoraan autosta</string>
-    <string name="setup_page_about_title">Tietoja</string>
-    <string name="setup_page_about_subtitle">Mitä AARE on, projektin linkit ja ketkä auttoivat sen rakentamisessa</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Yhdistä autoon nähdäksesi sen tiedot.</string>
@@ -747,7 +726,6 @@
     <string name="ble_knob_connected">Yhdistetty</string>
     <string name="ble_knob_not_connected">Ei yhdistetty: AARE yhdistää siihen projisoinnin aikana</string>
     <string name="ble_knob_forget">Unohda säädin</string>
-    <string name="ble_knob_buttons_hint">Kun olet painanut niitä kerran, sen painikkeet näkyvät kohdassa Lisäasetukset → Auton painikkeet, jossa kullekin voi valita toiminnon.</string>
     <string name="ble_knob_none_found">Säädintä ei löytynyt. Onko se päällä ja lähellä?</string>
     <string name="ble_knob_scan_failed">Säätimiä ei voitu etsiä: tarkista Bluetooth-lupa ja että Bluetooth (ja Android 11:ssä ja vanhemmissa sijainti) on päällä.</string>
     <string name="ble_knob_pairing">Muodostetaan pariliitosta…</string>
@@ -849,7 +827,6 @@
     <!-- home: älykodin toiminnot ja laatat (puhelinsivu, autokortti ja sovellus) -->
     <string name="home_app_label">Koti</string>
     <string name="home_page_title">Kotitoiminnot</string>
-    <string name="home_page_subtitle">Älykodin painikkeet ja arvot autossa, MQTT:n tai HTTP:n yli</string>
     <string name="home_toggle_title">Näytä kotitoiminnot autossa</string>
     <string name="home_toggle_subtitle">Koti-sovellus ja kojelaudan kortti. AARE yhdistää palvelimiisi vain, kun auton näyttö on päällä.</string>
     <string name="home_intro">Toiminnot ovat painikkeita, jotka julkaisevat MQTT-viestin tai lähettävät HTTP-pyynnön (avaavat autotallin, sytyttävät valot). Laatat näyttävät arvon MQTT-aiheesta tai HTTP-vastauksesta. Home Assistant toimii REST-rajapintansa, webhookin tai MQTT:n kautta.</string>
@@ -952,7 +929,6 @@
     <string name="home_preset_http_webhook_subtitle">Lähettää POST-pyynnön osoitteeseen</string>
     <string name="home_preset_http_json">HTTP JSON -arvo</string>
     <string name="home_preset_http_json_subtitle">Laatta, jossa yksi arvo JSON-vastauksesta, kyselty säännöllisesti</string>
-    <string name="home_car_empty">Määritä kotitoiminnot puhelimella: AARE &gt; Kotitoiminnot.</string>
     <string name="home_confirm_question">%1$s nyt?</string>
     <string name="home_confirm_run">Suorita</string>
     <string name="home_action_done">Valmis</string>
@@ -967,8 +943,6 @@
     <string name="home_error_http_lan_off">pelkkä http:// on pois päältä: ota käyttöön \"Salli pelkkä http kotiverkossani\" HTTP-palvelimelle</string>
     <string name="home_error_tls">palvelimen varmenteeseen ei luoteta</string>
     <string name="home_error_generic">jokin meni pieleen</string>
-    <string name="shizuku_setup_title">Myönnä AAREn käyttöoikeudet Shizukulla</string>
-    <string name="shizuku_setup_subtitle">Yksi napautus myöntää sen, mikä puuttuu vielä, ilman kunkin käyttöoikeuden omaa valintaikkunaa: mikrofoni, sijainti, yhteystiedot, puhelulokit, kalenteri, puhelut, lähellä olevat laitteet (Bluetooth, Wi-Fi), paikallinen verkko, ilmoitukset ja ilmoitusten käyttöoikeus</string>
     <string name="shizuku_setup_working">Myönnetään…</string>
     <string name="shizuku_setup_result_title">Myönnetty Shizukulla</string>
     <string name="shizuku_setup_nothing_to_grant">Kaikki oli jo myönnetty.</string>

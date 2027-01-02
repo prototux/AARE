@@ -49,7 +49,7 @@ fun TouchCalibrationCard() {
     val known = remember(context) { KnownHeadUnits(context) }
     val saved = remember(state, forgotten) { known.calibrated().entries.sortedBy { it.value } }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp)) {
-        Text(stringResource(R.string.calibration_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.calibration_title), Modifier.spotlight(stringResource(R.string.calibration_title)), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         when (val s = state) {
             CalState.Unavailable -> {
