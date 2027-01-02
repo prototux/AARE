@@ -111,7 +111,8 @@ private fun CarAppContent(conn: CarAppConnection, runtime: CarRuntime, modifier:
             else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer))
         }
         when {
-            conn.status == CarAppConnection.Status.FAILED -> AppMessage(conn, conn.error ?: stringResource(R.string.common_something_went_wrong), retry = { conn.connect() })
+            conn.status == CarAppConnection.Status.FAILED -> AppMessage(conn, conn.error ?: stringResource(R.string.common_something_went_wrong),
+                retry = if (conn.mayRetry) { { conn.connect() } } else null)
             template == null -> AppMessage(conn, null, retry = null)
             // A new screen (new template id) starts fresh; refreshes keep scroll position and input.
             // Over the app's map, a glass theme's cards are made solid (OverMap): readable on a day map.

@@ -447,7 +447,7 @@ class DashLayoutTest {
 
     @Test
     fun aStoreKnowsWhetherAnyCarHasAChosenLayout() {
-        // Settings.dashboard.dashboardCustom's default for users from before the Automatic / Custom switch.
+        // For settings from before the Automatic / Custom switch (see withOwnDashboards).
         val car = HeadUnitKey("Mazda", 1700, 640)
         val layout = NamedDashLayout("l", "L", DashNode.Leaf("map", "map"))
         assertFalse(DashLayoutStore().hasActiveLayout())
@@ -1280,11 +1280,11 @@ class DashLayoutTest {
     fun theLayoutsDensityAppliesOnlyWhileItShows() {
         val car = HeadUnitKey("Mazda Connect", 1700, 640)
         val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp }
-        state.dashLayouts = DashLayoutStore().saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), densityDpi = 200), activate = true)
-        assertNull(state.layoutDensityDpi) // the dashboard on Automatic: Auto
+        state.dashLayouts = DashLayoutStore().saveLayout(HeadUnitKey.SHARED, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), densityDpi = 200), activate = true)
+        assertNull(state.layoutDensityDpi) // the shared dashboard on Automatic: Auto
         state.dashboardCustom = true
         assertEquals(200, state.layoutDensityDpi)
-        state.dashLayouts = state.dashLayouts.selectLayout(car, null)
+        state.dashLayouts = state.dashLayouts.selectLayout(HeadUnitKey.SHARED, null)
         assertNull(state.layoutDensityDpi) // Automatic chosen
     }
 

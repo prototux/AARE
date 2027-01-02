@@ -40,11 +40,27 @@ internal class CurrentSession(
 
     val running: Boolean get() = session != null
     /** A session runs that a wireless link can't take the place of ([SessionInfo.givesWay]). */
-    val occupied: Boolean get() = session?.let { info?.givesWay(it.reachedHeadUnit) != true } ?: false
+    val occupied: Boolean get() = session?.let { info?.givesWay(it.reachedHeadUnit, it.onlyChecked) != true } ?: false
     /** When the running or last session started (elapsedRealtime); 0 before the first. */
     val startedAt: Long get() = info?.startedAt ?: 0L
     /** The running session came in over the head unit server's LAN listener, which turns off after it. */
     val lanOneShot: Boolean get() = info?.lanOneShot == true
+
+    /**
+     * All that the head unit on the cable did so far was check whether the phone can project ([CarSession.onlyChecked]):
+     * the links from then on are its real connection, or a wait for it.
+     */
+    var cableOnlyChecked = false
+        private set
+
+    private fun noteCheck(ended: CarSession) {
+        if (info?.kind == LinkKind.USB) cableOnlyChecked = ended.onlyChecked
+    }
+
+    /** Nothing waits for the head unit on the cable any more. */
+    fun forgetCheck() {
+        cableOnlyChecked = false
+    }
 
     /** What the running session's connection still has to hear: the car said what it has. Once, then null. */
     private var onIntroduced: (() -> Unit)? = null
@@ -72,7 +88,7 @@ internal class CurrentSession(
     ): Boolean {
         if (destroyed) return false
         session?.takeIf { kind == LinkKind.WIRELESS && !occupied }?.let { silent ->
-            log("USB: no word from the head unit on a link that may be gone; ${connector.name} takes over")
+            log("${if (silent.onlyChecked) "the head unit only checked the phone so far" else "USB: no word from the head unit on a link that may be gone"}; ${connector.name} takes over")
             dropSilent(silent)
         }
         if (running) {
@@ -108,6 +124,7 @@ internal class CurrentSession(
     /** Ends [old], which the head unit never answered, to make room for a new link; its end is ignored. */
     fun dropSilent(old: CarSession) {
         session = null
+        noteCheck(old)
         old.stop()
         awake.releaseSession()
         // The new link may still have to ask for the USB permission, or fail to open.
@@ -151,6 +168,7 @@ internal class CurrentSession(
         override fun onEnded(session: CarSession, end: LinkEnd) {
             if (destroyed || this@CurrentSession.session !== session) return
             this@CurrentSession.session = null
+            noteCheck(session)
             this@CurrentSession.onEnded(session, end)
         }
     }

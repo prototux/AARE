@@ -99,10 +99,7 @@ private fun LookSection(settings: Settings) {
         // Only matters with "Car's day/night": a fixed theme has no night mode to source.
         if (theme == LookPrefs.THEME_AUTO) {
             Spacer(Modifier.height(12.dp))
-            Choices(stringResource(R.string.setup_choice_night_source), listOf(
-                LookPrefs.NIGHT_SOURCE_CAR to stringResource(R.string.setup_choice_night_source_car),
-                LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR to stringResource(R.string.setup_choice_night_source_light_sensor),
-            ), nightSource) { nightSource = it; settings.look.nightSource = it }
+            Choices(stringResource(R.string.setup_choice_night_source), nightSources(), nightSource) { nightSource = it; settings.look.nightSource = it }
         }
         Spacer(Modifier.height(12.dp))
         val sizeOptions = listOf(
@@ -119,6 +116,14 @@ private fun LookSection(settings: Settings) {
         Select(stringResource(R.string.setup_choice_control_size), sizeOptions, controlSize) { controlSize = it; settings.look.carControlSize = it }
     }
 }
+
+/** Where night mode can come from, for every car here and for one on its page. */
+@Composable
+internal fun nightSources(): List<Pair<String, String>> = listOf(
+    LookPrefs.NIGHT_SOURCE_CAR to stringResource(R.string.setup_choice_night_source_car),
+    LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR to stringResource(R.string.setup_choice_night_source_light_sensor),
+    LookPrefs.NIGHT_SOURCE_SUNSET to stringResource(R.string.setup_choice_night_source_sunset),
+)
 
 /** What the bar, the app list and the split screen do: folded, since most never change it. */
 @Composable

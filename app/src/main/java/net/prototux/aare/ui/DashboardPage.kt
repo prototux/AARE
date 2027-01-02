@@ -46,10 +46,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.ui.layout.DashLayoutPhoneEditor
+import net.prototux.aare.ui.layout.rememberDashLayouts
 import net.prototux.aare.Settings
 import net.prototux.aare.settings.LookPrefs
 import net.prototux.aare.ui.car.DashCard
 import net.prototux.aare.ui.car.DashItem
+import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.rotateOptions
 import net.prototux.aare.ui.car.DashboardCardsEditor
 import net.prototux.aare.ui.car.WALLPAPER_NAMES
@@ -75,6 +77,7 @@ private fun LayoutSection(settings: Settings) {
     val own by net.prototux.aare.faces.FaceStore.own.collectAsState()
     val ownCards = remember(own) { own.mapNotNull { f -> f.spec?.let { net.prototux.aare.ui.car.FaceCard(f.id).id to it.name } }.toMap() }
     var dashCustom by remember { mutableStateOf(settings.dashboard.dashboardCustom) }
+    val layouts by rememberDashLayouts(settings)
     var layoutPreview by remember { mutableStateOf(settings.dashboard.dashboardLayoutPreview) }
     var layoutHold by remember { mutableStateOf(settings.dashboard.dashboardLayoutHold) }
     Section(stringResource(R.string.dash_page_layout)) {
@@ -83,6 +86,8 @@ private fun LayoutSection(settings: Settings) {
         Choices(stringResource(R.string.dash_mode_title), listOf("auto" to stringResource(R.string.dash_mode_auto), "custom" to stringResource(R.string.dash_mode_custom)),
             if (dashCustom) "custom" else "auto") { dashCustom = it == "custom"; settings.dashboard.dashboardCustom = dashCustom }
         Text(stringResource(if (dashCustom) R.string.dash_mode_custom_hint else R.string.dash_mode_auto_hint),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.dash_mode_own_hint),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         // How the car switches between saved layouts (see DashLayoutSwitch).
@@ -93,9 +98,12 @@ private fun LayoutSection(settings: Settings) {
             layoutHold = it; settings.dashboard.dashboardLayoutHold = it
         }
         Spacer(Modifier.height(8.dp))
-        if (dashCustom) {
-            DashLayoutPhoneEditor(settings)
-        } else {
+        val listed = settings.cars.knownCars.keys
+        if (dashCustom || layouts.withoutPage(listed).isNotEmpty()) {
+            DashLayoutPhoneEditor(settings) { store -> listOfNotNull(HeadUnitKey.SHARED.takeIf { dashCustom }) + store.withoutPage(listed) }
+            Spacer(Modifier.height(8.dp))
+        }
+        if (!dashCustom) {
             DashboardCardsEditor(cards, 48.dp, own = ownCards, mapBig = mapBig, takeTurns = takeTurns) { cards = it; settings.dashboard.dashboardCards = it.map(DashItem::id) }
             Spacer(Modifier.height(8.dp))
             Toggle(stringResource(R.string.dash_map_big_title), stringResource(R.string.dash_map_big_subtitle), mapBig) {

@@ -1,7 +1,9 @@
 package net.prototux.aare.ui.layout
 
 import net.prototux.aare.ui.car.DashGeometry
+import net.prototux.aare.ui.car.DashLayoutStore
 import net.prototux.aare.ui.car.DashNode
+import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.HeadUnitLayouts
 import net.prototux.aare.ui.car.leaves
 
@@ -15,6 +17,17 @@ internal data class CanvasFit(
     val canvasWidthDp: Float,
     val canvasHeightDp: Float,
 )
+
+/**
+ * What the phone's editor shows for [key]. The shared layouts have no screen of their own: they get the size of a car
+ * that shows them ([DashLayoutStore.sharedScreen]), only to be drawn at. Nothing of it is saved with them.
+ */
+internal fun DashLayoutStore.editorEntry(key: HeadUnitKey): HeadUnitLayouts {
+    val entry = forHeadUnit(key)
+    val screen = sharedScreen()?.takeIf { key == HeadUnitKey.SHARED } ?: return entry
+    val (w, h) = phoneEditorContentSize(screen)
+    return entry.copy(contentWidthDp = w.toInt(), contentHeightDp = h.toInt(), carDensityDpi = screen.carDensityDpi)
+}
 
 /**
  * Dashboard content area in dp for [entry]: uses the car's last measured dashboard size when

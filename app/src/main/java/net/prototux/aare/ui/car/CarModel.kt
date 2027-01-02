@@ -238,9 +238,9 @@ class CarUiState {
     var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
-    /** The layouts made in the layout editor, per head unit (a setting). */
+    /** The layouts made in the layout editor: the shared ones, and each head unit's own (a setting). */
     internal var dashLayouts by mutableStateOf(DashLayoutStore())
-    /** The dashboard uses this car's chosen layout ([dashLayouts]); false: always the automatic one. */
+    /** The dashboard every car shares uses its chosen layout ([dashLayouts]); false: the automatic one. Nothing to a car with its own. */
     var dashboardCustom by mutableStateOf(false)
     /** The layout switch shows a shelf and tries each layout (Settings.dashboard.dashboardLayoutPreview); false: straight to the next. */
     var dashboardLayoutPreview by mutableStateOf(true)
@@ -253,7 +253,7 @@ class CarUiState {
 
     /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
     fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
-        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { addAll(it.cards) } }
+        shownDashLayout?.root?.leaves()?.forEach { addAll(it.cards) }
     }
 
     /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
@@ -410,8 +410,7 @@ fun railGapDp(compact: Boolean, bottom: Boolean): Int = (if (compact) 6 else 8) 
 
 /** The dashboard shows a layout that hides the app rail ([NamedDashLayout.hideRail]); only the Taskbar shell has a rail, and it also needs a knob or non-touch screen. */
 internal val CarUiState.layoutHidesRail: Boolean
-    get() = layout == CarLayout.TASKBAR && dashboardCustom && !editingLayout && screen == CarScreen.Dashboard &&
-        headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.hideRail } == true
+    get() = layout == CarLayout.TASKBAR && !editingLayout && screen == CarScreen.Dashboard && shownDashLayout?.hideRail == true
 
 /**
  * Whether the bar may hide behind its button now: the setting is on and no driving restrictions
@@ -445,8 +444,16 @@ internal fun railHiddenForLayout(layoutHidesRail: Boolean, touchscreen: Boolean,
 /** The shown layout's own screen density, null for Auto (the Automatic layout, or one without). */
 internal val CarUiState.layoutDensityDpi: Int?
     // In the editor, the layout edited shows whatever the Automatic/Custom setting.
-    get() = if (!dashboardCustom && !editingLayout) null else headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.densityDpi }
+    get() = (if (editingLayout) layoutKey?.let { dashLayouts.forHeadUnit(it).activeLayout } else shownDashLayout)?.densityDpi
 
 /** The saved-layout key of the car connected now, or null before the car's name and screen size are known. */
 internal val CarUiState.headUnitKey: HeadUnitKey?
     get() = if (headUnitName.isNotBlank() && screenWidthDp > 0 && screenHeightDp > 0) HeadUnitKey(headUnitName, screenWidthDp, screenHeightDp) else null
+
+/** Whose layouts the connected car shows and its editor changes ([DashLayoutStore.layoutKey]), or null before the car is known. */
+internal val CarUiState.layoutKey: HeadUnitKey?
+    get() = headUnitKey?.let(dashLayouts::layoutKey)
+
+/** The saved layout the dashboard shows, its own or the shared one; null for the automatic one. */
+internal val CarUiState.shownDashLayout: NamedDashLayout?
+    get() = layoutKey?.takeIf { it != HeadUnitKey.SHARED || dashboardCustom }?.let { dashLayouts.forHeadUnit(it).activeLayout }

@@ -95,6 +95,18 @@ class LoopbackTest {
     }
 
     @Test
+    fun askFirst() {
+        val l = connect(Sim(askFirst = true))
+        l.awaitClosed()
+        assertNull("a check is no failure", l.closeError)
+        assertNull("nothing to open", l.discovery)
+        l.awaitTrue("goodbye") { l.huClosed != null }
+        assertEquals("the phone ended the session (PROBE_SUPPORTED)", l.huClosed)
+        assertTrue(l.hu.checkedOnly)
+        connect().awaitRunning()
+    }
+
+    @Test
     fun authFail() {
         val l = connect(Sim(faults = setOf(Sim.Fault.AUTH_FAIL)))
         l.awaitClosed()

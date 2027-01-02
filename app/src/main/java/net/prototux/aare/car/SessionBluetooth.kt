@@ -25,6 +25,8 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
     private var callToCar: CallToCar? = null
     /** The Bluetooth address the car announced on its Bluetooth channel, to tell its hands-free device from another. */
     @Volatile private var carBtAddress: String? = null
+    /** Whether the hands-free link to that address is up, for the connection log; null when the car gave none. */
+    @Volatile private var handsFree: CarHandsFree? = null
     /** Turns the phone's Bluetooth on for the drive (Settings.calls.bluetoothOnInCar, main thread); null when off. */
     private var bluetoothPower: PhoneBluetoothPower? = null
 
@@ -137,7 +139,7 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
         val address = phoneBtAddress()
         // Then the car isn't told which phone this is, and some cars keep a black screen.
         if (address == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
-            "AARE looks for it if the car's screen stays black. If calls don't reach the car, type it in AARE's settings: My cars, \"Phone Bluetooth address\"")
+            "AARE looks for it if the car's screen stays black. If calls don't reach the car, type it in AARE's settings: Connection, \"Phone Bluetooth address\"")
         return address
     }
 
@@ -146,7 +148,13 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
         carBtAddress = car.carAddress.trim().uppercase().takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
         bluetooth = car
         btPairing = BluetoothPairing(context, car, main).apply { start() }
+        carBtAddress?.let { address -> main.post { if (!closed) handsFree = CarHandsFree(context, address).also { it.start() } } }
         main.post { if (!closed && settings.calls.bluetoothOnInCar) bluetoothPower = PhoneBluetoothPower(context, settings) { announceAgain() }.also { it.start() } }
+    }
+
+    /** AARE asked the car for its screen, or got it ([given]). Any thread. */
+    fun onScreen(given: Boolean) {
+        handsFree?.note(if (given) HandsFreeNotes.Moment.GIVEN else HandsFreeNotes.Moment.ASKED)
     }
 
     /** The session runs: some cars need to hear about the phone once more now (vehicles.json `pairAgainWhenRunning`). Reader thread. */
@@ -169,6 +177,7 @@ internal class SessionBluetooth(shared: SessionShared, private val onAnswered: (
         callSpeaker?.stop(); callSpeaker = null
         callToCar?.stop(); callToCar = null
         bluetoothPower?.stop(); bluetoothPower = null
+        handsFree?.stop(); handsFree = null
     }
 }
 

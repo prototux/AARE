@@ -37,7 +37,12 @@ import net.prototux.aare.video.VideoEncoder
  * screen (video focus). [onPicture] hears once that the car shows the picture, or that it still
  * hasn't well after the video's start (main thread).
  */
-internal class SessionVideo(shared: SessionShared, private val onPicture: (shown: Boolean) -> Unit) : SessionPart(shared) {
+internal class SessionVideo(
+    shared: SessionShared,
+    private val onPicture: (shown: Boolean) -> Unit,
+    /** AARE asks the car again for its screen, or the car gives it; for the connection log. Any thread. */
+    private val onScreen: (given: Boolean) -> Unit,
+) : SessionPart(shared) {
 
     /** The main screen's channel, once the car listed it. */
     var channel: CarScreen? = null
@@ -114,6 +119,7 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
 
         override fun onVideoFocus(projected: Boolean) {
             DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
+            if (projected) onScreen(true)
             main.post {
                 if (projected) logNextKeyFrame = true
                 encoder?.setSuspended(!projected)
@@ -172,7 +178,7 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
 
     /** The offer the projection runs with (main thread), with the last area the car gave. */
     private var videoOffer: VideoOffer? = null
-    /** Every resolution the car offered: touch maps against its largest, not the one chosen (#269). */
+    /** Every resolution the car offered: a touch that is scaled maps against its largest, not the one chosen (#269). */
     @Volatile private var offeredVideo: List<VideoOffer> = emptyList()
 
     /** Where the UI goes in the frame (main thread). Compose state: a UI config update re-lays it out in place. */
@@ -219,13 +225,13 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
         runtime.showCarScreen(logicalWidth, logicalHeight, carDpi = dpi, vehicleDpi = vehicleOverride?.dpi)
         runtime.rightHandDrive = rightHandDrive
         projectionLayout.value = layout
-        // Pass the declared panel as-is (0 when the head unit declares none); the mapper resolves
-        // the source resolution, including 0x0, visible-pixel and under-declared panels.
+        // The declared panel as-is (0 when the head unit declares none): for the log, and for a head unit
+        // whose touches are scaled.
         val inputCh = touchSize
         val native = offeredVideo.map(::visibleSize).maxByOrNull { it.first.toLong() * it.second }
         touch = TouchMapper(inputCh?.first ?: 0, inputCh?.second ?: 0, layout,
-            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight, calibration = touchCalibration,
-            onVisibleArea = vehicleOverride?.touchOnVisibleArea == true)
+            native?.first ?: layout.visibleWidth, native?.second ?: layout.visibleHeight,
+            calibration = touchCalibration?.forPicture(layout.width, layout.height), scaled = vehicleOverride?.scalesTouches == true)
         // The calibration tool works on the frame with the car's own area (a run in progress ends).
         videoOffer?.let { calibration.onProjection(CalibrationController.Projection(layout.width, layout.height, carLayoutOf(it), touchCalibration)) }
     }
@@ -443,7 +449,7 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
                 return
             }
             DiagLog.add("video focus: the car shows its own screen, asking to be shown (${ask.secondsIn(now)} s of ${ask.windowSeconds} s)")
-            ch.requestProjectedFocus()
+            askForScreen(ch)
             main.postDelayed(this, ask.everyMs)
         }
     }
@@ -471,11 +477,16 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
                 }
                 is VideoWatch.FocusAction.AskFocus -> {
                     DiagLog.add(action.line)
-                    ch.requestProjectedFocus()
+                    askForScreen(ch)
                     main.postDelayed(this, videoWatch.focusRetryMs)
                 }
             }
         }
+    }
+
+    private fun askForScreen(ch: CarScreen) {
+        ch.requestProjectedFocus()
+        onScreen(false)
     }
 
     private fun pictureShown() {
@@ -492,7 +503,7 @@ internal class SessionVideo(shared: SessionShared, private val onPicture: (shown
         val ch = channel ?: return
         if (closed || !videoWatch.askAfterPairing(touches)) return
         DiagLog.add("video focus: not shown yet and the car knows the phone now, asking once more")
-        ch.requestProjectedFocus()
+        askForScreen(ch)
     }
 
     fun stop() {

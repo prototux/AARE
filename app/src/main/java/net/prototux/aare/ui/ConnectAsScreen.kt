@@ -1,7 +1,5 @@
 package net.prototux.aare.ui
 
-import android.bluetooth.BluetoothDevice
-import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,46 +31,28 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.CarProtocol
-import net.prototux.aare.car.CarProtocols
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.transport.carplay.CarPlayStore
 
-/**
- * What AARE is to the car, for every car. A car of *My cars* has its own choice on its page; a paired one that never
- * connected has no page yet, and may need another one to connect at all: those are chosen here.
- */
+/** What AARE is to the car, for every car. A car can have its own choice on its page ([CarConnectionCard]). */
 @Composable
 internal fun ConnectAsSettings(settings: Settings, refresh: Int) {
     val ctx = LocalContext.current
     val known = remember { KnownHeadUnits(ctx) }
     var all by remember { mutableStateOf(settings.link.protocol) }
-    val cars = remember(refresh) { pairedCars(ctx).filter { (address, _) -> known.carName(address) !in settings.cars.knownCars } }
-    val own = remember(cars) { mutableStateMapOf<String, CarProtocol>().apply { for ((a, _) in cars) known.protocol(a)?.let { put(a, it) } } }
-    // A car that is connected right now may be one that the new choice makes a car.
-    fun changed() { if (settings.link.wireless) ProjectionService.probeWireless(ctx) }
-
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Section(stringResource(R.string.connect_as_every_car)) {
-            for (p in CarProtocol.entries) Option(stringResource(p.title), stringResource(p.hint), p == all) { all = p; settings.link.protocol = p; changed() }
+            for (p in CarProtocol.entries) Option(stringResource(p.title), stringResource(p.hint), p == all) {
+                all = p; settings.link.protocol = p
+                // A car that is connected right now may be one that the new choice makes a car.
+                if (settings.link.wireless) ProjectionService.probeWireless(ctx)
+            }
             Spacer(Modifier.height(8.dp))
             Hint(R.string.connect_as_next)
+            Hint(R.string.connect_as_own_choice)
         }
-        if (cars.isNotEmpty()) Section(stringResource(R.string.connect_as_one_car)) {
-            Hint(R.string.connect_as_not_connected)
-            Spacer(Modifier.height(8.dp))
-            val options = listOf(SAME to stringResource(R.string.connect_as_same)) + CarProtocol.entries.map { it.id to stringResource(it.title) }
-            for ((address, name) in cars) {
-                Select(name, options, own[address]?.id ?: SAME) { id ->
-                    val p = CarProtocol.byId(id)
-                    if (p == null) own.remove(address) else own[address] = p
-                    known.setProtocol(address, p)
-                    changed()
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-        }
-        // Any car's own choice, the ones of My cars too. [own] is read so that a change above shows at once.
-        if (all == CarProtocol.CARPLAY || CarProtocol.CARPLAY in own.values || known.anySpeaks(CarProtocol.CARPLAY)) CarPlaySection(settings, refresh)
+        // Any car's own choice too.
+        if (all == CarProtocol.CARPLAY || known.anySpeaks(CarProtocol.CARPLAY)) CarPlaySection(settings, refresh)
     }
 }
 
@@ -121,15 +100,4 @@ internal val CarProtocol.title get() = when (this) {
 private val CarProtocol.hint get() = when (this) {
     CarProtocol.AAP -> R.string.connect_as_aap_hint
     CarProtocol.CARPLAY -> R.string.connect_as_carplay_hint
-}
-
-/** The choice for one car that leaves it to the one for every car. */
-private const val SAME = "same"
-
-/** Address and name of each paired device that is a car, or may be one. */
-private fun pairedCars(context: Context): List<Pair<String, String>> {
-    val known = KnownHeadUnits(context)
-    return CarProtocols(context).paired(context).map { d: BluetoothDevice ->
-        d.address to (known.carName(d.address)?.ifBlank { null } ?: runCatching { d.name }.getOrNull()?.ifBlank { null } ?: d.address)
-    }.sortedBy { it.second.lowercase() }
 }

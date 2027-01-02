@@ -79,7 +79,8 @@ internal class MediaConnection(
     sealed interface Status {
         data object Connecting : Status
         data class Ready(val root: MediaItem, val hints: StyleHints, val searchSupported: Boolean) : Status
-        data class Failed(val error: MediaError) : Status
+        /** [mayRetry] is false for an app that turned AARE away: it would again. Opening it anew still asks ([connect]). */
+        data class Failed(val error: MediaError, val mayRetry: Boolean = true) : Status
     }
 
     override val key = "browser:${app.packageName}"
@@ -178,7 +179,7 @@ internal class MediaConnection(
             Log.w(TAG, "connect ${app.packageName} failed: $e")
             MediaController.releaseFuture(future)
             refused = e is SecurityException
-            fail(context.getString(if (e is SecurityException) R.string.media_error_refused else R.string.media_error_connect, app.label))
+            fail(context.getString(if (e is SecurityException) R.string.media_error_refused else R.string.media_error_connect, app.label), mayRetry = !refused)
             return
         }
         if (released) {
@@ -264,7 +265,7 @@ internal class MediaConnection(
         if (browser !== b) return
         val root = result.value
         if (result.resultCode != LibraryResult.RESULT_SUCCESS || root == null) {
-            _status.value = Status.Failed(errorOf(result))
+            _status.value = Status.Failed(errorOf(result), mayRetry = result.resultCode != SessionError.ERROR_PERMISSION_DENIED)
             return
         }
         reconnects = 0
@@ -309,8 +310,8 @@ internal class MediaConnection(
         legacyController = null
     }
 
-    private fun fail(message: String) {
-        _status.value = Status.Failed(MediaError(message))
+    private fun fail(message: String, mayRetry: Boolean = true) {
+        _status.value = Status.Failed(MediaError(message), mayRetry)
     }
 
     /** The error for a list that failed without the app saying why. */

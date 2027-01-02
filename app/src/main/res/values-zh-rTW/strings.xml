@@ -155,9 +155,6 @@
     <string name="quirks_pause_on_guidance_only_title">僅導引時暫停音樂</string>
     <string name="quirks_pause_on_guidance_only_subtitle">開：車機主動給予僅導引的授權時，暫停手機音樂，並在車機下次授權時繼續播放。關：音樂持續播放。</string>
     <string name="quirks_wireless_title">此車輛的無線連線</string>
-    <string name="quirks_wireless_subtitle">自動：除非內建車輛修正或你的 vehicles.json 指出此車機無法無線連線，否則以無線方式連線。允許：即使如此仍以無線方式連線。封鎖：絕不以無線方式連線此車輛；不影響其他車輛與「無線」開關。</string>
-    <string name="quirks_wireless_allow">允許</string>
-    <string name="quirks_wireless_block">封鎖</string>
     <string name="ble_knob_title">藍牙旋鈕</string>
     <string name="ble_knob_hint">自製旋鈕，給沒有旋鈕的車機畫面使用：執行 AARE 旋鈕協定（docs/ble-knob.md）的 ESP32 或類似裝置。它的旋轉和按鍵就像車上的旋鈕一樣運作。AARE 在投影時連線到它。在 Android 11 及更早版本中，尋找它需要開啟定位。</string>
     <string name="ble_knob_scan">尋找旋鈕</string>
@@ -279,7 +276,6 @@
     <string name="setup_forget_car_body">AARE 記住的該車機相關資料也會一併刪除。下次連線時，這輛車會再次顯示在這裡。</string>
     <string name="setup_section_trusted_head_units">信任的車機</string>
     <string name="setup_trusted_head_units_hint">已配對的無線車輛會在首次連線時受到信任；新的 USB 或開發人員車機，則要在你點選「信任」之後才會受信任（在其通知中或主畫面上）。請只信任你目前正連線的車機。若車機之後出示不同的憑證，系統會再次詢問：只有在其軟體已更新時才應予以信任。</string>
-    <string name="setup_trusted_head_units_empty">目前沒有。</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">外觀</string>
     <string name="setup_choice_colors">顏色</string>

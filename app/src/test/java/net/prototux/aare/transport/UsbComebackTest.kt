@@ -15,6 +15,15 @@ class UsbComebackTest {
 
     private fun afterALostLink() = UsbComeback(end, leftover = true)
 
+    /** A car's goodbye can be the driver's doing: only some cars are come back to after it. */
+    @Test fun aGoodbyeEndsItUnlessTheCarIsOneToComeBackTo() {
+        assertTrue(UsbComeback.wanted(untrusted = false, goodbye = false, afterGoodbye = false))
+        assertFalse(UsbComeback.wanted(untrusted = false, goodbye = true, afterGoodbye = false))
+        assertTrue(UsbComeback.wanted(untrusted = false, goodbye = true, afterGoodbye = true))
+        assertFalse(UsbComeback.wanted(untrusted = true, goodbye = false, afterGoodbye = true))
+        assertFalse(UsbComeback.wanted(untrusted = true, goodbye = true, afterGoodbye = true))
+    }
+
     /** Android lists the accessory of a lost link for up to 3 s. */
     @Test fun whatIsStillListedAfterALostLinkIsLeftAlone() {
         val comeback = afterALostLink()

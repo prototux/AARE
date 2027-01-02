@@ -36,7 +36,7 @@ class ExpertPartTest {
 
     @Test
     fun `the search knows every expert setting`() {
-        val found = (SettingsIndex.titles.getValue(Page.ADVANCED) + SettingsIndex.titles.getValue(Page.CARS)).toSet()
+        val found = (SettingsIndex.titles.getValue(Page.ADVANCED) + SettingsIndex.titles.getValue(Page.CONNECTION)).toSet()
         assertEquals(emptyList<Int>(), ExpertPart.entries.flatMap { it.titles } - found)
     }
 }

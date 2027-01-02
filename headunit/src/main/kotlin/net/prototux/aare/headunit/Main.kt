@@ -101,6 +101,8 @@ Testing a phone app (all off by default; channels: 1 video, 2 media, 3 guidance,
   --unknown-service      also list a generic notification service
   --video-codec C        h264 (default), h265 or vp9: the only codec the video sink offers (the offer
                          only: the window still decodes H.264 only)
+  --ask-first            on the first connection only check whether the phone can project (no services, and the
+                         phone says goodbye); the next connection, 2 s later, is a normal one
   --wifi-projection SSID,BSSID   also list a Wi-Fi projection service with that BSSID; for phones that ask
                          for credentials, answer with the SSID and a fixed fake password
 
@@ -313,6 +315,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
     fun connectLoop() {
         val host = opts["host"] ?: "127.0.0.1"
         val port = opts["port"]?.toInt() ?: 5277
+        var car = config
         while (true) {
             // adb drops its port forward when the phone is unplugged: set it up again before each try.
             if (opts["host"] == null) adbForward(port)
@@ -323,7 +326,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
                 continue
             }
             val done = java.util.concurrent.CountDownLatch(1)
-            val unit = HeadUnit(SocketTransport(socket), identity, config, object : HeadUnit.Listener {
+            val unit = HeadUnit(SocketTransport(socket), identity, car, object : HeadUnit.Listener {
                 override fun status(text: String) {
                     println("status: $text")
                     ui { status.text = text; phone.text = hu?.phoneName ?: "" }
@@ -385,6 +388,7 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
             unit.setDriving(driving)
             unit.start()
             done.await()
+            if (unit.checkedOnly) car = car.copy(sim = car.sim.copy(askFirst = false))
             hu = null
             Thread.sleep(2000)
         }

@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Unohda</string>
     <string name="setup_section_trusted_head_units">Luotetut soittolaitteet</string>
     <string name="setup_trusted_head_units_hint">Laiteparina oleva langaton auto on luotettu ensimmäisen yhteyden jälkeen; uusi USB- tai kehittäjän soittolaite vasta sen jälkeen, kun olet napauttanut Luota (sen ilmoituksessa tai etusivulla). Luota vain soittolaitteeseen, johon olet yhteydessä juuri nyt. Jos soittolaite näyttää myöhemmin eri varmenteen, sinua kysytään uudelleen: luota siihen vain, jos sen ohjelmisto on päivitetty.</string>
-    <string name="setup_trusted_head_units_empty">Ei vielä yhtään.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Ulkoasu</string>
     <string name="setup_choice_colors">Värit</string>
@@ -698,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Taukoa musiikkiin vain opastuksella</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Päällä: auton pyytämätön vain opastusta koskeva myöntö keskeyttää puhelimen musiikin, joka jatkuu auton seuraavalla myönnöllä. Pois: musiikki jatkuu.</string>
     <string name="quirks_wireless_title">Langaton tämän auton kanssa</string>
-    <string name="quirks_wireless_subtitle">Automaattinen: yhdistää langattomasti, paitsi jos sisäänrakennetut autokorjaukset tai vehicles.json-tiedostosi sanovat, ettei tämä keskusyksikkö pysty siihen. Salli: yhdistää langattomasti silloinkin. Estä: ei koskaan yhdistä langattomasti tähän autoon; muut autot ja Langaton-kytkin eivät vaikutu.</string>
-    <string name="quirks_wireless_allow">Salli</string>
-    <string name="quirks_wireless_block">Estä</string>
     <string name="quirks_changing_wifi_title">Uusi Wi-Fi-nimi joka kerta</string>
     <string name="quirks_changing_wifi_subtitle">Jälkiasennusnäytöille, joiden Wi-Fi saa uuden nimen jokaisella yhteydellä (carplay_wifi_…). Päällä: odottaa, kunnes puhelin näkee verkon, ennen kuin pyytää Androidia liittymään siihen, ja yrittää uudelleen noin kolmen minuutin ajan, kun näyttö pysyy yhdistettynä Bluetoothilla. Pois: kuten minkä tahansa auton kanssa.</string>
     <string name="ble_knob_title">Bluetooth-kiertosäädin</string>

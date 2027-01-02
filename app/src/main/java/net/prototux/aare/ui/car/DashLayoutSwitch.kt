@@ -92,9 +92,9 @@ internal const val LAYOUT_NAME_MS = 3000L
 /** How long the dashboard's cards take to move into a new layout. */
 internal const val LAYOUT_MORPH_MS = 320
 
-/** This car's saved layouts, none before the editor has saved one. */
+/** The saved layouts this car can show, its own or the shared ones; none before the editor has saved one. */
 internal fun CarUiState.savedDashLayouts(): List<NamedDashLayout> =
-    headUnitKey?.let { dashLayouts.forHeadUnit(it).layouts }.orEmpty()
+    layoutKey?.let { dashLayouts.forHeadUnit(it).layouts }.orEmpty()
 
 /** The saved layouts the switch offers: the starred ones, or all of them while none is starred. */
 internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
@@ -103,8 +103,7 @@ internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
 }
 
 /** The layout the dashboard shows now: a saved one's id, or null for Automatic. */
-internal fun CarUiState.activeDashLayoutId(): String? =
-    if (!dashboardCustom) null else headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayoutId }
+internal fun CarUiState.activeDashLayoutId(): String? = shownDashLayout?.id
 
 /**
  * What the shelf and "Next layout" go through, in order: Automatic (null), always, so the way back

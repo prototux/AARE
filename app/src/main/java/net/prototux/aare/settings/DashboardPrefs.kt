@@ -46,19 +46,26 @@ class DashboardPrefs internal constructor(private val prefs: SharedPreferences) 
     var calendarAgendaCount: Int by prefs.int("calendar_agenda_count", 1, 1..5)
 
     /**
-     * The dashboard follows the layouts made in the layout editor (true) or always the automatic one (false).
-     * Unset (before this switch existed): custom when a car already has a chosen layout.
+     * The dashboard every car shares follows the layouts made for it in the layout editor (true) or is the automatic
+     * one (false). A car with a dashboard of its own doesn't ask.
      */
-    var dashboardCustom: Boolean
-        get() = if (prefs.contains("dashboard_custom")) prefs.getBoolean("dashboard_custom", false)
-            else DashLayoutStore.fromJson(dashboardLayouts).hasActiveLayout()
-        set(v) = prefs.edit { putBoolean("dashboard_custom", v) }
+    var dashboardCustom: Boolean by prefs.boolean(CUSTOM_KEY, false)
 
     /**
-     * The dashboard layouts made in the layout editor, per remembered head unit (`DashLayoutStore`
-     * as JSON). Without one, a head unit gets the automatic layout from [dashboardCards].
+     * The dashboard layouts made in the layout editor: the ones every car shares, and each remembered head unit's own
+     * (`DashLayoutStore` as JSON). Without one, a head unit gets the automatic layout from [dashboardCards].
      */
-    var dashboardLayouts: String? by prefs.textOrNull("dashboard_layouts")
+    var dashboardLayouts: String? by prefs.textOrNull(LAYOUTS_KEY)
+
+    /**
+     * Once after an update, and for a backup from before: gives each car with layouts a dashboard of its own, where
+     * [dashboardCustom] used to decide for all of them (`DashLayoutStore.withOwnDashboards`).
+     */
+    fun settleOwnDashboards() {
+        val custom = if (prefs.contains(CUSTOM_KEY)) dashboardCustom else null
+        val settled = DashLayoutStore.withOwnDashboards(dashboardLayouts, custom) ?: return
+        prefs.edit { putString(LAYOUTS_KEY, settled.toJson()); remove(CUSTOM_KEY) }
+    }
 
     /**
      * The layout switch shows a shelf of the layouts and tries each one on the dashboard (the default);
@@ -71,4 +78,9 @@ class DashboardPrefs internal constructor(private val prefs: SharedPreferences) 
      * short press then acts as the knob is let go, and no longer as it goes down.
      */
     var dashboardLayoutHold: Boolean by prefs.boolean("dashboard_layout_hold", false)
+
+    private companion object {
+        const val CUSTOM_KEY = "dashboard_custom"
+        const val LAYOUTS_KEY = "dashboard_layouts"
+    }
 }

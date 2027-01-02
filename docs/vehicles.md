@@ -21,12 +21,15 @@ shipped. See [Built-in rules](#built-in-rules).
 Some quirks also have a switch per car, on the car's own page (*My cars*, then the car) under
 *Car quirks*: pixel aspect correction, the video resolution limit, single-channel navigation voice, the
 Wi-Fi start silences, music during navigation prompts (GAIN_TRANSIENT answering a prompt's
-request), pausing it on guidance-only, wireless with this car (Allow, or Block: never wirelessly
-to this car, other cars unchanged), forcing electric, the "Exit to car" entry and the microphone
+request), pausing it on guidance-only, forcing electric, the "Exit to car" entry and the microphone
 SETUP message. Automatic there keeps what the rules below resolve for the car (as if the page
 didn't exist); On/Off force it for that car regardless of any rule. The choices are kept with the
 head unit's identity (by the Bluetooth address it announces), so *Forget* on the car or on its
 certificate clears them too.
+
+Under *Connecting* on the same page, *Wireless with this car* says when AARE connects to it: by
+itself, by itself even though a rule says `wireless: false` (offered for such a car), only when you
+tap *Connect*, or never.
 
 ## Format
 
@@ -96,6 +99,7 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `askAgainWhenRefused` | true/false | A plain LOSS answering the music's own request, while it's still wanted, is a refusal for now: AARE asks again 2 s later, at most 3 times per request (default: false, the LOSS ends the asking). For head units that refuse once right after the phone's microphone closed (voice typing). |
 | `wireless` | true/false | Connect to this head unit wirelessly (default: true). Known before the session from the car's last one: AARE keeps, on the phone, who each head unit said it was by the Bluetooth address it announces (the 32 seen most recently; *Forget* on the car or on its trusted certificate clears it). A Bluetooth device a wireless session ever worked with (a wireless adapter, say) is never left out. |
 | `changingWifi` | true/false | The head unit names its Wi-Fi anew on every connection and starts its setup over when the phone hasn't joined within ~16 s (aftermarket screens, `carplay_wifi_XXXX`). AARE then waits until the network shows up in a Wi-Fi scan before asking Android for it (Android 10+), and keeps retrying for about three minutes while the head unit stays connected over Bluetooth (default: false). Known before the session the same way as `wireless`; a screen that announces no Bluetooth address is kept by the address its wireless session came in on. |
+| `wirelessPings` | true/false | Ping the head unit over Bluetooth every second while connected wirelessly (default: true, but false for a head unit that announces version 1.0 of the wireless setup). Its own pings are answered either way. Try `false` on a car that connects wirelessly and hangs up after about ten seconds each time. With the wireless adapter handshake nothing is pinged. Also on the car's page as *Pings over Bluetooth*. |
 | `exitToCar` | true/false | The app list's "Exit to car" entry (default: true). |
 | `exitLabel` | text | What that entry is called: `"name"` (the car's display name, else its make), `"make"`, or `"default"` (the generic label). Default: the generic label, or `"name"` with the built-in car fixes on for the car. |
 | `builtInFixes` | true/false | In your file: apply the built-in car fixes to this car (`true`), or not even with the setting on (`false`). Default: the *Built-in car fixes* setting. |
@@ -105,10 +109,13 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `askAfterCallDelayMs` | ms | After a call on the phone, how long the car gets to hand the music's sound back by itself before AARE asks for it (default: 0, ask at once). For a car that answers an ask right after the call with LOSS and then never hands it back. The car handing the sound back or taking it meanwhile cancels the ask. |
 | `videoHeadersOnce` | true/false | Send the video's SPS/PPS only in the codec config, not again before every key frame (default: false). Try it on a car that plays the sound and acks every frame but shows no picture. |
 | `limitFrameRate` | true/false | Send no more video frames a second than the head unit's configuration says, 30 or 60 (default: true, Android 10+). With `false` the car gets a frame each time the phone's screen refreshes, up to 120 a second, and the phone draws them all. |
-| `touchOnVisibleArea` | true/false | Use touches as the head unit sends them: pixels of the visible area, inside the margins (default: false, they are counted in the touch panel the head unit declares). Try it where taps land beside the finger, by more towards one side. Also on the car's page as *Use touches as sent*. |
+| `scaleTouches` | true/false | Count touches in the touch panel the head unit declares, and scale them to the visible area. Default: false, they are used as the head unit sends them, as pixels of the visible area inside the margins; only a rule that sets `widthMargin` or `heightMargin` scales them unless it says `false` here. Try it where taps land beside the finger, by more the farther they are from the top left corner: the log line `first touch from the car` shows where a touch lands either way. Also on the car's page as *Fit touches to the picture*. (`touchOnVisibleArea`, its opposite, is still read.) |
+| `nightSource` | text | Where the car screen's night mode comes from: `"car"`, `"light_sensor"` (the phone's) or `"sunset"` (the sun at the last known position; by the clock, 19:00 to 7:00, without one). For a head unit that always reports day, or night. Default: the *Night mode from* setting. Also on the car's page, which wins. |
+| `reconnectAfterGoodbye` | true/false | Over USB, connect again by itself once the head unit said goodbye, as long as the cable stays in. Default: true for a car AARE knew before version 2.0, false for one it meets for the first time. Plugging the cable in again, or *Connect* on AARE's home screen, always connects. Also on the car's page as *Connect again after the car ends it*. |
 | `startVideoOnFocus` | true/false | Send the video's START only once the car gives the projection focus, not as soon as it sends its video Config (default: true). If the car never answers the focus request, even asked again, the video starts anyway after the last retry, 12 s in, and starts afresh if the car's focus comes later. Try `false` on a car whose picture comes only after those 12 s, or never. |
 | `focusOnMediaKey` | true/false | The car's media key (65537) also asks the car for its screen, besides opening the media app (default: false). For a car whose menu entry for the phone sends only this key while it keeps its own screen up. |
 | `keepAwakeSound` | true/false | Play a sound too quiet to hear on the phone while the car gets sound, so the phone doesn't pause AARE for about a second at an unlock or an app launch, which skips the car's sound (default: true on Samsung phones, false on others). It depends on the phone rather than the car. Try it on another make of phone whose connection log keeps saying `AARE stood still` when you unlock it or open an app. |
+| `playingBetweenSongs` | true/false | Tell the head unit that the music plays while the player loads the next song, or waits for the network (default: false, it is told "paused" until the sound is back). Try it on a car whose display flickers to "paused", or that switches away from the phone, at each song change. |
 | `sensorChannelFirst` | true/false | Open the sensor channel first and the other channels once the car has answered it, or after 1 s (default: false, all at once). |
 
 Services are named as the connection log writes them after `services:`: `video`, `mic`,
@@ -125,6 +132,7 @@ unit that hangs up or shows nothing because of one channel.
 Always applied (they refine what every car gets):
 
 - `micSetup: false` for the VW Play (MIB Regio, #162).
+- `scaleTouches: true` for the aftermarket units that report themselves as Google "GalReceiver", head unit "AHU" (#609).
 - Exceptions to the audio defaults: more start silence for some Uconnect, BMW and Hyundai units,
   music on GAIN_TRANSIENT for ZJ head units, no pause on GUIDANCE_ONLY for Ford SYNC, and a rest of 6 s between two
   music streams for a Ford's own head unit.
