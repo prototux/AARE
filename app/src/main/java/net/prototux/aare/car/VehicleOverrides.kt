@@ -113,6 +113,8 @@ data class VehicleOverride(
      * unlock (AARE's default: on Samsung phones, see [net.prototux.aare.audio.UnlockFreezeGuard]).
      */
     val keepAwakeSound: Boolean? = null,
+    /** Tell the car the music plays while the player loads the next song (AARE's default: it is told "paused", see [playsForCar]). */
+    val playingBetweenSongs: Boolean? = null,
 ) {
     /**
      * [scaleTouches]; where nothing says so, only with margins of its own: whoever set those did it with
@@ -159,6 +161,7 @@ data class VehicleOverride(
         focusOnMediaKey = focusOnMediaKey ?: base.focusOnMediaKey,
         askAfterCallDelayMs = askAfterCallDelayMs ?: base.askAfterCallDelayMs,
         keepAwakeSound = keepAwakeSound ?: base.keepAwakeSound,
+        playingBetweenSongs = playingBetweenSongs ?: base.playingBetweenSongs,
     )
 
     fun skips(kind: String): Boolean = skipServices.orEmpty().any { matchesKind(it, kind) }
@@ -178,6 +181,7 @@ data class VehicleOverride(
         "focusOnMediaKey" to focusOnMediaKey, "askProjectionSeconds" to askProjectionSeconds,
         "askAfterCallDelayMs" to askAfterCallDelayMs,
         "keepAwakeSound" to keepAwakeSound,
+        "playingBetweenSongs" to playingBetweenSongs,
         "nightSource" to nightSource,
         "scaleTouches" to scaleTouches,
         "reconnectAfterGoodbye" to reconnectAfterGoodbye,
@@ -297,7 +301,7 @@ enum class QuirkChoice(val pref: String) {
  * The "Car quirks" settings page, for one head unit (kept with it in KnownHeadUnits): one
  * [QuirkChoice] per vehicles.json quirk that has a clear on/off meaning, applied on top of that
  * car's vehicles.json resolution. See [VehicleOverrides.effective]. Fields [VehicleOverride] has
- * no setting for (dpi, margins, maxHeight, prefer60fps, skip/openServices, exitLabel, nightSource) are never
+ * no setting for (dpi, margins, maxHeight, prefer60fps, skip/openServices, exitLabel, nightSource, playingBetweenSongs) are never
  * touched: those stay vehicles.json only, or have their own setting elsewhere (prefer60fps,
  * maxHeight: Settings.video.prefer60fps / maxVideoHeight; nightSource: the car's page).
  */
@@ -560,6 +564,7 @@ object VehicleOverrides {
                 focusOnMediaKey = bool(a, "focusOnMediaKey"), askProjectionSeconds = int(a, "askProjectionSeconds"),
                 askAfterCallDelayMs = int(a, "askAfterCallDelayMs"),
                 keepAwakeSound = bool(a, "keepAwakeSound"),
+                playingBetweenSongs = bool(a, "playingBetweenSongs"),
                 nightSource = str(a, "nightSource")?.also { if (it !in LookPrefs.NIGHT_SOURCES) throw RuleProblem("nightSource isn't one of ${LookPrefs.NIGHT_SOURCES.joinToString()}") },
                 // touchOnVisibleArea: the same question asked the other way round, in files written before 2.0.
                 scaleTouches = bool(a, "scaleTouches") ?: bool(a, "touchOnVisibleArea")?.not(),

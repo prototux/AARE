@@ -398,6 +398,15 @@ class VehicleOverridesTest {
         assertEquals(false, VehicleOverrides.effective(null, QuirkSettings(reconnectAfterGoodbye = QuirkChoice.OFF))!!.reconnectAfterGoodbye)
     }
 
+    @Test fun playingBetweenSongsIsOnlyForTheFile() {
+        assertNull(VehicleOverride().playingBetweenSongs)
+        val rule = applied(""""playingBetweenSongs":true""")
+        assertEquals(true, rule.playingBetweenSongs)
+        assertEquals(true, VehicleOverride().over(rule).playingBetweenSongs)
+        assertEquals("the car's page has no say in it", true, VehicleOverrides.effective(rule, QuirkSettings(wireless = QuirkChoice.OFF))!!.playingBetweenSongs)
+        assertTrue("$rule", "playingBetweenSongs=true" in rule.toString())
+    }
+
     @Test fun nightModeCanComeFromElsewhereInOneCar() {
         val rule = applied(""""nightSource":"sunset"""")
         assertEquals("sunset", rule.nightSource)
