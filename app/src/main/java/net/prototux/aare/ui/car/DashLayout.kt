@@ -580,6 +580,12 @@ private fun replaceAtPath(node: DashNode, path: List<Int>, replacement: DashNode
 
 // ---------------------------------------------------------------- tree edits
 
+/** The tree with the card [leafId] replaced by what [change] makes of it. */
+private fun DashNode.replaceLeaf(leafId: String, change: (DashNode.Leaf) -> DashNode): DashNode = when (this) {
+    is DashNode.Leaf -> if (id == leafId) change(this) else this
+    is DashNode.Split -> copy(children = children.map { it.replaceLeaf(leafId, change) })
+}
+
 /**
  * Swaps two leaves by their stable ids. Each [DashNode.Leaf] moves with its own [DashNode.Leaf.id]
  * so Compose `key(leaf.id)` keeps the map surface alive across swaps.
@@ -632,16 +638,11 @@ internal fun addCard(
     val leafId = nextUniqueLeafId(cardId, usedIds, preferred = newLeafId)
     val newLeaf = DashNode.Leaf(id = leafId, cardId = cardId)
 
-    fun insert(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == targetLeafId) {
-            val pair = if (after) listOf(node, newLeaf) else listOf(newLeaf, node)
-            DashNode.Split(resolvedAxis, pair, listOf(0.5f, 0.5f))
-        } else {
-            node
-        }
-        is DashNode.Split -> node.copy(children = node.children.map(::insert))
+    val split = root.replaceLeaf(targetLeafId) { target ->
+        val pair = if (after) listOf(target, newLeaf) else listOf(newLeaf, target)
+        DashNode.Split(resolvedAxis, pair, listOf(0.5f, 0.5f))
     }
-    return normalizeTree(insert(root))
+    return normalizeTree(split)
 }
 
 /**
@@ -717,11 +718,7 @@ internal fun removeLeaf(root: DashNode, leafId: String): DashNode {
 internal fun changeCard(root: DashNode, leafId: String, newCardId: String): DashNode {
     if (newCardId.isBlank()) return root
     if (root.findLeaf(leafId) == null) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.withCards(listOf(newCardId) + node.more) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.withCards(listOf(newCardId) + it.more) }
 }
 
 /**
@@ -741,11 +738,7 @@ internal fun setLeafCards(root: DashNode, leafId: String, cards: List<String>, r
     val current = root.findLeaf(leafId) ?: return root
     val next = current.withCards(cards, rotateSeconds)
     if (next == current) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) next else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { next }
 }
 
 /** Whether this slot shrinks to a strip, rather than closing up, when empty ([MINIMIZING_CARDS]): not one that's shared. */
@@ -755,11 +748,7 @@ internal val DashNode.Leaf.shrinksWhenEmpty: Boolean get() = more.isEmpty() && c
 internal fun setHideWhenEmpty(root: DashNode, leafId: String, hideWhenEmpty: Boolean): DashNode {
     val current = root.findLeaf(leafId) ?: return root
     if (current.hideWhenEmpty == hideWhenEmpty) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(hideWhenEmpty = hideWhenEmpty) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(hideWhenEmpty = hideWhenEmpty) }
 }
 
 /** Sets [leafId]'s own corner radius (see [DashNode.Leaf.cornerDp]); null: its layout's. */
@@ -767,33 +756,21 @@ internal fun setLeafCorner(root: DashNode, leafId: String, cornerDp: Int?): Dash
     val current = root.findLeaf(leafId) ?: return root
     val corner = cornerDp?.let { clampCorner(it, round = true) }
     if (current.cornerDp == corner) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(cornerDp = corner) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(cornerDp = corner) }
 }
 
 /** Sets [leafId]'s own background (ARGB, see [DashNode.Leaf.colorArgb]); null: its layout's. */
 internal fun setLeafColor(root: DashNode, leafId: String, colorArgb: Int?): DashNode {
     val current = root.findLeaf(leafId) ?: return root
     if (current.colorArgb == colorArgb) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(colorArgb = colorArgb) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(colorArgb = colorArgb) }
 }
 
 /** Sets whether [leafId] shows the playing track's art behind it (see [DashNode.Leaf.showArt]). */
 internal fun setLeafShowArt(root: DashNode, leafId: String, show: Boolean): DashNode {
     val current = root.findLeaf(leafId) ?: return root
     if (current.showArt == show) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(showArt = show) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(showArt = show) }
 }
 
 /** Sets how strongly [leafId]'s album art shows (see [DashNode.Leaf.artOpacity]). */
@@ -801,11 +778,7 @@ internal fun setLeafArtOpacity(root: DashNode, leafId: String, percent: Int): Da
     val current = root.findLeaf(leafId) ?: return root
     val v = clampArtOpacity(percent)
     if (current.artOpacity == v) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(artOpacity = v) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(artOpacity = v) }
 }
 
 /** The album art's default strength: faint, so the bars stay the main thing. */
@@ -819,11 +792,7 @@ internal fun setLeafImage(root: DashNode, leafId: String, imageId: String?): Das
     val current = root.findLeaf(leafId) ?: return root
     if (imageId != null && !validCardImageId(imageId)) return root
     if (current.imageId == imageId) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(imageId = imageId) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(imageId = imageId) }
 }
 
 /** Sets [leafId]'s visualizer bar colours (see [DashNode.Leaf.barColors]); anything else is ignored. */
@@ -831,11 +800,7 @@ internal fun setLeafBarColors(root: DashNode, leafId: String, barColors: String?
     val current = root.findLeaf(leafId) ?: return root
     if (barColors != null && !validBarColors(barColors)) return root
     if (current.barColors == barColors) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(barColors = barColors) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(barColors = barColors) }
 }
 
 /** Bar colours from low to high notes, as the app's "Spectrum". */
@@ -871,33 +836,21 @@ internal fun setLeafBorder(root: DashNode, leafId: String, colorArgb: Int?, widt
     val w = if (colorArgb == null) 0 else clampCardBorder(widthDp)
     val c = colorArgb.takeIf { w > 0 }
     if (current.borderArgb == c && current.borderDp == w) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(borderArgb = c, borderDp = w) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(borderArgb = c, borderDp = w) }
 }
 
 internal fun setLeafPad(root: DashNode, leafId: String, padDp: Int): DashNode {
     val pad = clampCardPad(padDp)
     val current = root.findLeaf(leafId) ?: return root
     if (current.padDp == pad) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(padDp = pad) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(padDp = pad) }
 }
 
 /** Sets the channel [leafId]'s visualizer shows (see [DashNode.Leaf.channel]). */
 internal fun setLeafChannel(root: DashNode, leafId: String, channel: Mix): DashNode {
     val current = root.findLeaf(leafId) ?: return root
     if (current.channel == channel) return root
-    fun rewrite(node: DashNode): DashNode = when (node) {
-        is DashNode.Leaf -> if (node.id == leafId) node.copy(channel = channel) else node
-        is DashNode.Split -> node.copy(children = node.children.map(::rewrite))
-    }
-    return rewrite(root)
+    return root.replaceLeaf(leafId) { it.copy(channel = channel) }
 }
 
 /** The largest corner radius a slider offers, in dp: well rounded on any card. */
