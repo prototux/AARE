@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
+import net.prototux.aare.host.templates.titleText
+import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -51,6 +53,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
     LaunchedEffect(Unit) { ui.unseen = 0 }
     val driving = ui.drivingRestricted
+    val capitals = LocalCarSkin.current.capitals
     // After Clear all, the list can be brought back for a few seconds instead of asking first.
     var undo by remember { mutableStateOf(false) }
     LaunchedEffect(undo) { if (undo) { delay(UNDO_MS); undo = false; ui.discardCleared() } }
@@ -70,7 +73,7 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.notif_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(titleText(stringResource(R.string.notif_title), capitals), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 if (undo) UndoButton(restore)
                 else Pill(stringResource(R.string.notif_clear_all), selected = false, onClick = { ui.clearHistory(); undo = true })
             }
@@ -84,7 +87,7 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
                     else Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer))
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(titleText(n.title, capitals), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // While driving a message's text stays hidden: it can be read aloud.
                         Text(if (driving && n.message) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
