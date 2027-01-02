@@ -107,6 +107,8 @@ internal class CarPlaySession(
         // There it's the car that asks. Not every one answers what the phone says in between.
         events.overdue(now)?.let { listener.onNote("the car didn't answer $it among its own requests") }
         if (stage == LinkStage.ENDED) return NEVER
+        // Nothing comes after the goodbye, however long the car takes to answer it.
+        if (endsAt != NEVER) return minOf(endsAt, control.nextDue, events.nextDue)
         if (now >= askInfoAt) { askInfoAt = NEVER; askInfo() }
         if (now >= keyFrameAgainAt) { keyFrameAgainAt = NEVER; listener.onKeyFrameNeeded(cluster = false) }
         // Cars take a silent phone for one that left. The next one only after the answer to this.

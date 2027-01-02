@@ -355,6 +355,18 @@ class CarPlaySessionTest {
     // ------------------------------------------------------------------ the end
 
     @Test
+    fun theGoodbyeIsTheLastItSays() {
+        val drive = Drive(SessionCar().apply { ignores += "TEARDOWN /" })
+        // Just before the next sign of life is due.
+        drive.pass(990)
+        drive.session.close(drive.now); drive.pass(700)
+        assertNull("the car has time to answer", drive.end)
+        assertEquals("TEARDOWN /", drive.car.asked.last())
+        drive.pass(200)
+        assertEquals("closed", drive.end!!.why); assertEquals("TEARDOWN /", drive.car.asked.last())
+    }
+
+    @Test
     fun thePhoneEndsIt() {
         val drive = Drive()
         drive.session.close(drive.now); drive.talk()
