@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,7 +31,8 @@ import net.prototux.aare.Settings
 import net.prototux.aare.audio.SoundOutput
 import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.service.ProjectionService
-import net.prototux.aare.ui.car.DashLayoutStore
+import net.prototux.aare.ui.layout.DashLayoutPhoneEditor
+import net.prototux.aare.ui.layout.rememberDashLayouts
 
 /** The car a page is for when none was picked (a search, *Fix a problem*): the one connected last. Null before the first drive. */
 internal fun lastCar(settings: Settings, known: KnownHeadUnits): String? {
@@ -53,7 +52,7 @@ internal fun carCards(
     else listOf(
         { CarConnectionCard(settings, name, refresh, recheck) },
         { CarSoundCard(name, refresh) },
-        { CarScreenRows(settings, name, refresh, open) },
+        { CarDashboardCard(settings, name) },
         { CarCalibration(settings, name, refresh) },
         { CarFixesPart(name, refresh) },
         { ForgetCar(settings, name, onForgotten) },
@@ -144,16 +143,27 @@ private fun ForThisCar(title: Int, options: List<Pair<String, String>>, id: Stri
 
 private const val EVERY_CAR = "every_car"
 
-/** What is set for this car's screen on the *Dashboard* page. */
+/** The dashboard every car shares (*Display > Dashboard*), or layouts of this car's own, one list per screen size it had. */
 @Composable
-private fun CarScreenRows(settings: Settings, name: String, refresh: Int, open: (Page, String?) -> Unit) {
-    val headUnits = headUnitsOf(name, refresh)
-    val layout = remember(refresh) { DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts).let { s -> s.headUnitsByName(name).firstNotNullOfOrNull { s.forHeadUnit(it).activeLayout?.name } } }
-    Rows {
-        val layoutTitle = stringResource(R.string.dash_mode_title)
-        SettingsRow(Icons.Rounded.Dashboard, layoutTitle, layout ?: stringResource(R.string.quirks_automatic)) { open(Page.DASHBOARD, layoutTitle) }
+private fun CarDashboardCard(settings: Settings, name: String) {
+    val layouts by rememberDashLayouts(settings)
+    Section(stringResource(R.string.setup_section_dashboard)) {
+        if (layouts.headUnitsByName(name).isEmpty()) {
+            Text(stringResource(R.string.dash_layout_phone_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Section
+        }
+        val own = layouts.hasOwn(name)
+        ForThisCar(R.string.dash_mode_title, listOf(OWN to stringResource(R.string.dash_mode_own)), OWN.takeIf { own }) { picked ->
+            settings.dashboard.dashboardLayouts = layouts.setOwn(name, picked == OWN).toJson()
+        }
+        if (own) {
+            Spacer(Modifier.height(12.dp))
+            DashLayoutPhoneEditor(settings) { it.headUnitsByName(name) }
+        }
     }
 }
+
+private const val OWN = "own"
 
 @Composable
 private fun CarCalibration(settings: Settings, name: String, refresh: Int) {

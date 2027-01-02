@@ -543,7 +543,7 @@
     <string name="rail_buttons_hint">At the driver\'s end of the rail (or the taskbar), the first one in the corner. Apps/Home always stays; where there\'s room it\'s two buttons. The layout button shows once you\'ve saved a dashboard layout.</string>
     <string name="rail_button_layouts">Dashboard layout</string>
     <string name="dash_layout_personalize">Personalize layout</string>
-    <string name="dash_layout_personalize_hint">Resize, add, remove and swap the dashboard\'s cards, saved for this car</string>
+    <string name="dash_layout_personalize_hint">Resize, add, remove and swap the dashboard\'s cards</string>
     <string name="dash_layout_personalize_parked">Available while parked, or with Passenger mode on</string>
     <string name="dash_layout_automatic">Automatic</string>
     <string name="dash_layout_preview_title">Preview layouts when switching</string>
@@ -585,6 +585,8 @@
     <string name="dash_layout_copy">Copy</string>
     <string name="dash_layout_copy_name">%1$s copy</string>
     <string name="dash_layout_copy_to">Copy to which car?</string>
+    <string name="dash_layout_every_car">Every car</string>
+    <string name="dash_layout_every_car_hint">Except those with a dashboard of their own</string>
     <string name="dash_layout_move_up">Move up</string>
     <string name="dash_layout_move_down">Move down</string>
     <string name="dash_layout_rename_title">Rename layout</string>
@@ -603,7 +605,9 @@
     <string name="dash_mode_auto">Automatic</string>
     <string name="dash_mode_custom">Custom</string>
     <string name="dash_mode_auto_hint">The cards below, in this order, as many as the screen fits. New custom layouts start from them.</string>
-    <string name="dash_mode_custom_hint">Your own layouts, made here or on the car (Settings, Personalize layout). Each car shows the one picked for it.</string>
+    <string name="dash_mode_custom_hint">Your own layouts, made here or on the car (Settings, Personalize layout).</string>
+    <string name="dash_mode_own">Its own</string>
+    <string name="dash_mode_own_hint">Every car shows this, except one with a dashboard of its own. You choose that on the car\'s page, under My cars.</string>
     <string name="dash_media_buttons_sink_title">Hide the media card\'s buttons</string>
     <string name="dash_media_buttons_sink_subtitle">Parked, after a few seconds while music plays. A touch or the knob brings them back</string>
     <string name="dash_layout_tray_title">Cards</string>

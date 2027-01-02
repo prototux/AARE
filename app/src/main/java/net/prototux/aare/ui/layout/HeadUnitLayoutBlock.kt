@@ -78,7 +78,7 @@ internal fun HeadUnitLayoutBlock(
     onMove: (NamedDashLayout, Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        HeadUnitRow(entry.key, connected, onRemoveHeadUnit)
+        if (entry.key != HeadUnitKey.SHARED) HeadUnitRow(entry.key, connected, onRemoveHeadUnit)
         val (w, h) = phoneEditorContentSize(entry)
         LayoutRow(automatic, w / h, stringResource(R.string.dash_layout_automatic), stringResource(R.string.dash_layout_summary_automatic),
             inUse = entry.activeLayoutId == null, starred = false, onSelect = { onSelect(null) }, onEdit = { onEdit(null) })

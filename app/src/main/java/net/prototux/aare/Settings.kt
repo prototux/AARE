@@ -125,5 +125,6 @@ class Settings(context: Context) {
                 is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
             }
         }
+        dashboard.settleOwnDashboards()
     }
 }

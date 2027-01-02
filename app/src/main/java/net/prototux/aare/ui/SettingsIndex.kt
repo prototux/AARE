@@ -33,7 +33,9 @@ internal object SettingsIndex {
             R.string.setup_toggle_companion_shizuku_title, R.string.aa_section_title,
             R.string.setup_bt_address_label,
         ),
-        Page.CAR to listOf(R.string.quirks_wireless_title, R.string.quirks_section_title, R.string.calibration_title) + CAR_FIXES,
+        Page.CAR to listOf(
+            R.string.quirks_wireless_title, R.string.dash_mode_title, R.string.calibration_title, R.string.quirks_section_title,
+        ) + CAR_FIXES,
         Page.CONNECT_AS to listOf(
             R.string.connect_as_every_car, R.string.connect_as_one_car, R.string.connect_as_carplay,
         ),
