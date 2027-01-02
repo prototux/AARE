@@ -166,7 +166,7 @@
     <string name="car_wireless_by_itself_hint">AARE connects as soon as the car is near.</string>
     <string name="car_wireless_cant_hint">This car is known not to work wirelessly, so AARE leaves it to the cable.</string>
     <string name="car_wireless_anyway">Tries by itself anyway</string>
-    <string name="car_wireless_anyway_hint">This car is known not to work wirelessly. AARE tries it anyway.</string>
+    <string name="car_wireless_anyway_hint">AARE tries it even if this car is known not to work wirelessly.</string>
     <string name="car_wireless_when_asked">Only when I tap Connect</string>
     <string name="car_wireless_when_asked_hint">For someone else\'s car, say: AARE leaves it alone until you tap Connect. A cable still connects, because AARE only learns which car it is once it is plugged in.</string>
     <string name="car_wireless_never">Never</string>
