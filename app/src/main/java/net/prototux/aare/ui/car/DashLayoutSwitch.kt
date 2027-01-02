@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
+import net.prototux.aare.ui.theme.LayoutIconColors
 import net.prototux.aare.ui.theme.LocalCarTouchScale
 import net.prototux.aare.ui.theme.OverMap
 
@@ -426,7 +427,9 @@ internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions, rat
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                DashLayoutIcon(state, ratio, 24.dp, MaterialTheme.colorScheme.onPrimaryContainer, label = null)
+                // Not the theme's own colours: those are for the bar, not for this background.
+                val ink = MaterialTheme.colorScheme.onPrimaryContainer
+                DashLayoutIcon(state, ratio, 24.dp, ink, label = null, colors = LayoutIconColors.of(ink))
             }
             Spacer(Modifier.width(14.dp))
             Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -117,7 +117,18 @@ data class CarColors(
     val yellow: Color,
     /** Text on a light background an app supplied (white text goes on dark ones). */
     val inkOnLight: Color,
+    /** The picture on the button that switches dashboard layouts; null: in the colour of the bar's other icons. */
+    val layoutIcon: LayoutIconColors? = null,
 )
+
+/** The colours of a layout's outline: its [line], and what fills the [map]'s box and the other [card]s'. */
+@Immutable
+data class LayoutIconColors(val line: Color, val map: Color, val card: Color = Color.Transparent) {
+    companion object {
+        /** All in [tint], the map's box a lighter shade of it. */
+        fun of(tint: Color) = LayoutIconColors(line = tint, map = tint.copy(alpha = tint.alpha * 0.45f))
+    }
+}
 
 val LocalCarColors = staticCompositionLocalOf { AareTheme.nightColors }
 
