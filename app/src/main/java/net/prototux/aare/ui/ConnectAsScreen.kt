@@ -38,13 +38,16 @@ import net.prototux.aare.car.CarProtocols
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.transport.carplay.CarPlayStore
 
-/** What AARE is to the car: for every car, and for each paired one that needs something else. */
+/**
+ * What AARE is to the car, for every car. A car of *My cars* has its own choice on its page; a paired one that never
+ * connected has no page yet, and may need another one to connect at all: those are chosen here.
+ */
 @Composable
 internal fun ConnectAsSettings(settings: Settings, refresh: Int) {
     val ctx = LocalContext.current
     val known = remember { KnownHeadUnits(ctx) }
     var all by remember { mutableStateOf(settings.link.protocol) }
-    val cars = remember(refresh) { pairedCars(ctx) }
+    val cars = remember(refresh) { pairedCars(ctx).filter { (address, _) -> known.carName(address) !in settings.cars.knownCars } }
     val own = remember(cars) { mutableStateMapOf<String, CarProtocol>().apply { for ((a, _) in cars) known.protocol(a)?.let { put(a, it) } } }
     // A car that is connected right now may be one that the new choice makes a car.
     fun changed() { if (settings.link.wireless) ProjectionService.probeWireless(ctx) }
@@ -56,6 +59,8 @@ internal fun ConnectAsSettings(settings: Settings, refresh: Int) {
             Hint(R.string.connect_as_next)
         }
         if (cars.isNotEmpty()) Section(stringResource(R.string.connect_as_one_car)) {
+            Hint(R.string.connect_as_not_connected)
+            Spacer(Modifier.height(8.dp))
             val options = listOf(SAME to stringResource(R.string.connect_as_same)) + CarProtocol.entries.map { it.id to stringResource(it.title) }
             for ((address, name) in cars) {
                 Select(name, options, own[address]?.id ?: SAME) { id ->
@@ -67,7 +72,8 @@ internal fun ConnectAsSettings(settings: Settings, refresh: Int) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (all == CarProtocol.CARPLAY || CarProtocol.CARPLAY in own.values) CarPlaySection(settings, refresh)
+        // Any car's own choice, the ones of My cars too. [own] is read so that a change above shows at once.
+        if (all == CarProtocol.CARPLAY || CarProtocol.CARPLAY in own.values || known.anySpeaks(CarProtocol.CARPLAY)) CarPlaySection(settings, refresh)
     }
 }
 

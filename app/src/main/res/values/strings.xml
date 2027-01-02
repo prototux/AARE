@@ -1559,7 +1559,8 @@
     <string name="setup_switch_visualizer_full_screen">Full-screen visualizer (while moving, needs Passenger mode)</string>
     <string name="connect_as_title">Connect as</string>
     <string name="connect_as_every_car">For every car</string>
-    <string name="connect_as_one_car">For one car</string>
+    <string name="connect_as_one_car">For a car that never connected</string>
+    <string name="connect_as_not_connected">Paired cars that AARE hasn\'t connected to yet. The others have this choice on their page, under My cars.</string>
     <string name="connect_as_same">Same as above</string>
     <string name="connect_as_next">A change counts from the next connection.</string>
     <string name="connect_as_aap">Android Auto</string>
