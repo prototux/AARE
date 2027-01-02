@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Unohda</string>
     <string name="setup_section_trusted_head_units">Luotetut soittolaitteet</string>
     <string name="setup_trusted_head_units_hint">Laiteparina oleva langaton auto on luotettu ensimmäisen yhteyden jälkeen; uusi USB- tai kehittäjän soittolaite vasta sen jälkeen, kun olet napauttanut Luota (sen ilmoituksessa tai etusivulla). Luota vain soittolaitteeseen, johon olet yhteydessä juuri nyt. Jos soittolaite näyttää myöhemmin eri varmenteen, sinua kysytään uudelleen: luota siihen vain, jos sen ohjelmisto on päivitetty.</string>
-    <string name="setup_trusted_head_units_empty">Ei vielä yhtään.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Ulkoasu</string>
     <string name="setup_choice_colors">Värit</string>
@@ -276,7 +275,6 @@
     <string name="setup_car_key_tel">Puhelin</string>
     <string name="setup_car_key_button">Painike %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Ei liity Googleen. Android Auto on Google LLC:n tavaramerkki.</string>
-    <string name="setup_choice_style">Tyyli</string>
     <string name="setup_choice_theme">Teema</string>
     <string name="setup_choice_layout">Asettelu</string>
     <string name="setup_layout_taskbar">Tehtäväpalkki</string>
@@ -285,7 +283,6 @@
     <string name="setup_style_custom">Oma</string>
     <string name="theme_high_contrast">Korkea kontrasti</string>
     <string name="theme_night">Yö</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Korostusväri</string>
     <string name="accent_theme">Teeman</string>
     <string name="accent_phone">Puhelimen</string>
@@ -296,7 +293,6 @@
     <string name="accent_blue">Sininen</string>
     <string name="accent_white">Valkoinen</string>
     <string name="setup_switch_dark_bar">Tumma palkki, myös vaaleilla väreillä</string>
-    <string name="setup_switch_passenger">Matkustajatila: ei ajorajoituksia (kuljettaja ei saa käyttää näyttöä)</string>
     <string name="setup_switch_message_notifications">Viesti-ilmoitukset</string>
     <string name="setup_switch_audio_next_connection">Puhelimen äänet autossa (seuraava yhteys)</string>
 
@@ -355,22 +351,11 @@
     <string name="audio_settings_title">Auton äänet</string>
     <string name="audio_toggle_enable_title">Puhelimen äänet autossa</string>
     <string name="audio_toggle_enable_subtitle">Musiikki, podcastit, avustaja ja menetelmästä riippuen navigoinnin ääniohjaus</string>
-    <string name="audio_using_method">Käytössä: %1$s</string>
-    <string name="audio_no_method">Mitään menetelmää ei ole vielä otettu käyttöön: valitse jokin alla.</string>
-    <string name="audio_section_methods">Menetelmät, parhaat ensin</string>
-    <string name="audio_policy_ready">Valmis. Musiikki ja navigoinnin ääniohjaus kulkevat autoon erikseen, puhelin pysyy hiljaisena.</string>
     <string name="audio_method_policy">Järjestelmän äänen reititys (kuten Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, musiikki ja navigointi erikseen (kuten Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku tai root</string>
     <string name="audio_method_root_policy">Root, musiikki ja navigointi erikseen</string>
     <string name="audio_method_playback_capture">Näytön kaappauslupa</string>
-    <string name="audio_policy_not_ready">Kuten Android Auto: musiikki ja navigoinnin ääniohjaus erikseen, puhelimen kaiutin pois päältä. Vaatii juuritetun puhelimen: asenna AARE järjestelmäsovelluksena Magisk-moduulilla (katso README).</string>
-    <string name="audio_shizuku_ready">Valmis. Kaikki, mitä puhelin toistaa, kulkee autoon, navigoinnin ääniohjaus mukaan lukien; puhelin pysyy hiljaisena.</string>
-    <string name="audio_shizuku_needs_android12">Vaatii Android 12:n tai uudemman.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku on käynnissä: napauta sallimaan AARE.</string>
-    <string name="audio_shizuku_install_hint">Juurioikeuksia ei tarvita. Asenna Shizuku, käynnistä se (langaton virheenkorjaus, kerran uudelleenkäynnistyksen jälkeen), ja palaa tähän.</string>
-    <string name="audio_playback_ready">Valmis. Vain media: ei navigoinnin ääniohjausta, jotkin sovellukset kieltäytyvät, ja puhelin jatkaa toistoa myös itse.</string>
-    <string name="audio_playback_not_ready">Toimii kaikkialla, rajoituksin: vain media, ei navigoinnin ääniohjausta. Android pyytää näytön kaappausta: valitse Koko näyttö (sama kuin puhelimen näytössä).</string>
     <string name="audio_notice_setup_hint">Avaa AARE puhelimella ja ota auton äänet käyttöön kuullaksesi puhelimen autossa</string>
     <string name="audio_section_car_mic">Auton mikrofoni</string>
     <string name="audio_toggle_car_mic_title">Auton mikrofoni puhelimen sovelluksille</string>
@@ -654,7 +639,6 @@
     <string name="about_link_issues">Ongelmat</string>
     <string name="about_link_discussions">Keskustelut</string>
     <string name="about_section_thanks_title">Kiitokset</string>
-    <string name="about_thanks_security_review">Tietoturvakatselmus</string>
     <string name="about_thanks_code_and_docs">Koodi ja dokumentaatio</string>
     <string name="about_thanks_head_unit_reports">Soittolaiteraportit</string>
     <string name="about_thanks_reports">Raportit ja ideat</string>
@@ -691,9 +675,7 @@
     <string name="vehicles_builtin_fixes_title">Sisäänrakennetut autokorjaukset</string>
     <string name="vehicles_builtin_fixes_subtitle">AAREn mukana tulevat korjaukset tietyille keskusyksiköille: ei langatonta yhteyttä, jos se ei toimi, videon koko, navigoinnin ääni, sähköautot, näytön pikselien muoto, Poistu-kohdan nimi, Wi-Fi, jonka nimi vaihtuu joka kerta. Pois: jokainen auto toimii kuten ennen. vehicles.json-sääntö voi ottaa ne käyttöön yhdelle autolle (builtInFixes).</string>
     <string name="quirks_section_title">Auton kummallisuudet</string>
-    <string name="quirks_subtitle">Tämä, on kummallisuuksien lista.</string>
     <string name="quirks_hint">Korvaa vehicles.jsonin kummallisuudet yhdelle autolle: viimeksi yhdistetylle keskusyksikölle. Automaattinen säilyttää sen, mitä sisäänrakennetut autokorjaukset ja vehicles.json-tiedostosi siitä sanovat. Muut autot eivät vaikutu.</string>
-    <string name="quirks_for_car">Kohteelle %1$s</string>
     <string name="quirks_no_car">Yhdistä autoon kerran: sen kummallisuuksia voi silloin muuttaa tässä.</string>
     <string name="quirks_automatic">Automaattinen</string>
     <string name="quirks_on">Päällä</string>
@@ -713,9 +695,6 @@
     <string name="quirks_pause_on_guidance_only_title">Taukoa musiikkiin vain opastuksella</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Päällä: auton pyytämätön vain opastusta koskeva myöntö keskeyttää puhelimen musiikin, joka jatkuu auton seuraavalla myönnöllä. Pois: musiikki jatkuu.</string>
     <string name="quirks_wireless_title">Langaton tämän auton kanssa</string>
-    <string name="quirks_wireless_subtitle">Automaattinen: yhdistää langattomasti, paitsi jos sisäänrakennetut autokorjaukset tai vehicles.json-tiedostosi sanovat, ettei tämä keskusyksikkö pysty siihen. Salli: yhdistää langattomasti silloinkin. Estä: ei koskaan yhdistä langattomasti tähän autoon; muut autot ja Langaton-kytkin eivät vaikutu.</string>
-    <string name="quirks_wireless_allow">Salli</string>
-    <string name="quirks_wireless_block">Estä</string>
     <string name="quirks_changing_wifi_title">Uusi Wi-Fi-nimi joka kerta</string>
     <string name="quirks_changing_wifi_subtitle">Jälkiasennusnäytöille, joiden Wi-Fi saa uuden nimen jokaisella yhteydellä (carplay_wifi_…). Päällä: odottaa, kunnes puhelin näkee verkon, ennen kuin pyytää Androidia liittymään siihen, ja yrittää uudelleen noin kolmen minuutin ajan, kun näyttö pysyy yhdistettynä Bluetoothilla. Pois: kuten minkä tahansa auton kanssa.</string>
     <string name="ble_knob_title">Bluetooth-kiertosäädin</string>
@@ -782,8 +761,6 @@
     <string name="setup_nothing_to_open">Puhelimessa ei ole sovellusta, joka voisi avata tämän</string>
     <string name="setup_wallpaper_failed">Tätä kuvaa ei voitu käyttää taustakuvana</string>
     <string name="msg_autoreply_default">Ajan juuri nyt, vastaan myöhemmin.</string>
-    <string name="audio_root_ready">Valmis, juurioikeuksien kautta. Kaikki, mitä puhelin toistaa, kulkee autoon, navigoinnin ääniohjaus mukaan lukien; puhelin pysyy hiljaisena.</string>
-    <string name="audio_shizuku_or_root_hint">Rootatulla puhelimella (KernelSU, Magisk, APatch…) napauta salliaksesi juurioikeudet. Muuten asenna Shizuku ja käynnistä se (langaton virheenkorjaus, kerran uudelleenkäynnistyksen jälkeen).</string>
     <string name="dash_menu_exit_to_car">Poistu autoon</string>
     <string name="media_action_retry">Yritä uudelleen</string>
     <string name="media_error_fix">Korjaa</string>

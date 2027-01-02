@@ -13,6 +13,7 @@ val NightTheme: CarThemeSpec = CarThemeSpec(
     id = "night",
     name = "Night",
     nameRes = R.string.theme_night,
+    aboutRes = R.string.theme_about_night,
     // Stand-ins: tinted() below replaces them with the accent's.
     day = lightColorScheme(),
     night = darkColorScheme(),
@@ -21,5 +22,5 @@ val NightTheme: CarThemeSpec = CarThemeSpec(
     typography = CarTypography,
     shapes = CarShapes,
     singleColor = CarAccents.AMBER.id,
-    tintIcons = true,
+    skin = CarSkin(icons = IconLook(IconDrawing.TINTED)),
 ).tinted(CarAccents.AMBER)

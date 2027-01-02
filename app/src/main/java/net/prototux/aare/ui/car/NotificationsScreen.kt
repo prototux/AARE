@@ -39,8 +39,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
+import net.prototux.aare.host.templates.titleText
+import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.media.Pill
 import net.prototux.aare.media.Placeholder
 import net.prototux.aare.ui.theme.LocalCarDimens
@@ -50,6 +53,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
     LaunchedEffect(Unit) { ui.unseen = 0 }
     val driving = ui.drivingRestricted
+    val capitals = LocalCarSkin.current.capitals
     // After Clear all, the list can be brought back for a few seconds instead of asking first.
     var undo by remember { mutableStateOf(false) }
     LaunchedEffect(undo) { if (undo) { delay(UNDO_MS); undo = false; ui.discardCleared() } }
@@ -69,7 +73,7 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.notif_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(titleText(stringResource(R.string.notif_title), capitals), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 if (undo) UndoButton(restore)
                 else Pill(stringResource(R.string.notif_clear_all), selected = false, onClick = { ui.clearHistory(); undo = true })
             }
@@ -83,7 +87,7 @@ internal fun NotificationsScreen(ui: CarUiState, modifier: Modifier) {
                     else Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer))
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(titleText(n.title, capitals), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // While driving a message's text stays hidden: it can be read aloud.
                         Text(if (driving && n.message) stringResource(R.string.notif_new_message_placeholder) else n.text, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -118,15 +122,19 @@ private fun UndoButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** The bell next to the clock, with the number of unseen notifications. */
+/** The bell as a button of its own, where the clock isn't next to it. */
 @Composable
 internal fun NotificationBell(ui: CarUiState, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-        // The badge inside the bell's circle, not on its edge, where the circle cut it off.
-        BadgedBox(badge = {
-            if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
-        }) {
-            Icon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-        }
+    val d = LocalCarDimens.current
+    Box(Modifier.size(d.touchTarget).clip(CircleShape).carClickable(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) { Bell(ui, d.iconSize) }
+}
+
+/** The bell with the number of unseen notifications. */
+@Composable
+internal fun Bell(ui: CarUiState, size: Dp) {
+    BadgedBox(badge = {
+        if (ui.unseen > 0) Badge { Text(if (ui.unseen > 9) stringResource(R.string.notif_unseen_overflow) else "${ui.unseen}") }
+    }) {
+        Icon(Icons.Rounded.Notifications, stringResource(R.string.notif_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(size))
     }
 }

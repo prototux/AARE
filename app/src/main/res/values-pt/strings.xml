@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Esquecer</string>
     <string name="setup_section_trusted_head_units">Unidades principais de confiança</string>
     <string name="setup_trusted_head_units_hint">Um carro sem fios emparelhado passa a ser de confiança na primeira ligação; uma nova unidade principal USB ou de programador só depois de tocar em Confiar (na respetiva notificação ou no ecrã principal). Só confie numa unidade principal à qual esteja ligado neste momento. Se uma unidade principal mostrar mais tarde um certificado diferente, é pedido novamente: só confie nela se o respetivo software tiver sido atualizado.</string>
-    <string name="setup_trusted_head_units_empty">Ainda nenhuma.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Aspeto</string>
     <string name="setup_choice_colors">Cores</string>
@@ -276,7 +275,6 @@
     <string name="setup_car_key_tel">Telefone</string>
     <string name="setup_car_key_button">Botão %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Não afiliada com a Google. Android Auto é uma marca comercial da Google LLC.</string>
-    <string name="setup_choice_style">Estilo</string>
     <string name="setup_choice_theme">Tema</string>
     <string name="setup_choice_layout">Disposição</string>
     <string name="setup_layout_taskbar">Barra de tarefas</string>
@@ -285,7 +283,6 @@
     <string name="setup_style_custom">Personalizado</string>
     <string name="theme_high_contrast">Alto contraste</string>
     <string name="theme_night">Noite</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Cor de destaque</string>
     <string name="accent_theme">Do tema</string>
     <string name="accent_phone">Do telemóvel</string>
@@ -296,7 +293,6 @@
     <string name="accent_blue">Azul</string>
     <string name="accent_white">Branco</string>
     <string name="setup_switch_dark_bar">Barra escura, mesmo com as cores de dia</string>
-    <string name="setup_switch_passenger">Modo passageiro: sem restrições de condução (o condutor não deve utilizar o ecrã)</string>
     <string name="setup_switch_message_notifications">Notificações de mensagens</string>
     <string name="setup_switch_audio_next_connection">Áudio do telemóvel no carro (próxima ligação)</string>
 
@@ -355,22 +351,11 @@
     <string name="audio_settings_title">Áudio do carro</string>
     <string name="audio_toggle_enable_title">Áudio do telemóvel no carro</string>
     <string name="audio_toggle_enable_subtitle">Música, podcasts, o assistente e, dependendo do método, a voz de navegação</string>
-    <string name="audio_using_method">A utilizar: %1$s</string>
-    <string name="audio_no_method">Ainda nenhum método configurado: escolha um abaixo.</string>
-    <string name="audio_section_methods">Métodos, por ordem de preferência</string>
-    <string name="audio_policy_ready">Pronto. A música e a voz de navegação vão para o carro separadamente, o telemóvel fica em silêncio.</string>
     <string name="audio_method_policy">Encaminhamento de áudio do sistema (como no Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, música e navegação separadas (como no Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku ou root</string>
     <string name="audio_method_root_policy">Root, música e navegação separadas</string>
     <string name="audio_method_playback_capture">Permissão de captura de ecrã</string>
-    <string name="audio_policy_not_ready">Como no Android Auto: música e voz de navegação separadas, altifalante do telemóvel desligado. Requer um telemóvel com root: instale a AARE como aplicação do sistema com o módulo Magisk (consulte o README).</string>
-    <string name="audio_shizuku_ready">Pronto. Tudo o que o telemóvel reproduz vai para o carro, incluindo a voz de navegação; o telemóvel fica em silêncio.</string>
-    <string name="audio_shizuku_needs_android12">Requer Android 12 ou mais recente.</string>
-    <string name="audio_shizuku_tap_allow">O Shizuku está em execução: toque para permitir a AARE.</string>
-    <string name="audio_shizuku_install_hint">Não é necessário root. Instale o Shizuku, inicie-o (depuração sem fios, uma vez por reinício) e volte aqui depois.</string>
-    <string name="audio_playback_ready">Pronto. Apenas multimédia: sem voz de navegação, algumas aplicações optam por não participar, e o telemóvel continua também a reproduzir.</string>
-    <string name="audio_playback_not_ready">Funciona em qualquer lado, com limitações: apenas multimédia, sem voz de navegação. O Android pede para capturar o ecrã: escolha Ecrã inteiro (também utilizado pelo ecrã do telemóvel).</string>
     <string name="audio_notice_setup_hint">Abra a AARE no telemóvel e configure o áudio do carro para ouvir o telemóvel no carro</string>
     <string name="audio_section_car_mic">Microfone do carro</string>
     <string name="audio_toggle_car_mic_title">Microfone do carro para as apps do telemóvel</string>
@@ -654,7 +639,6 @@
     <string name="about_link_issues">Problemas</string>
     <string name="about_link_discussions">Discussões</string>
     <string name="about_section_thanks_title">Agradecimentos</string>
-    <string name="about_thanks_security_review">Revisão de segurança</string>
     <string name="about_thanks_code_and_docs">Código e documentação</string>
     <string name="about_thanks_head_unit_reports">Relatórios sobre unidades principais</string>
     <string name="about_thanks_reports">Relatórios e ideias</string>
@@ -693,9 +677,7 @@
     <string name="vehicles_builtin_fixes_title">Correções de carro integradas</string>
     <string name="vehicles_builtin_fixes_subtitle">Correções que o AARE traz para unidades principais específicas: sem ligação sem fios onde falha, tamanho do vídeo, voz de navegação, carros elétricos, forma dos píxeis do ecrã, nome da entrada Sair, Wi-Fi que muda de nome todas as vezes. Desligado: cada carro funciona como antes. Uma regra no vehicles.json pode ativá-las para um carro (builtInFixes).</string>
     <string name="quirks_section_title">Manias do carro</string>
-    <string name="quirks_subtitle">Isto, é a lista de manias.</string>
     <string name="quirks_hint">Substitui as manias do vehicles.json para um carro: a unidade principal ligada mais recentemente. Automático mantém o que as correções de carro integradas e o seu vehicles.json dizem para ele. Os outros carros não são afetados.</string>
-    <string name="quirks_for_car">Para %1$s</string>
     <string name="quirks_no_car">Ligue-se uma vez a um carro: as suas manias podem depois ser alteradas aqui.</string>
     <string name="quirks_automatic">Automático</string>
     <string name="quirks_on">Ligado</string>
@@ -715,9 +697,6 @@
     <string name="quirks_pause_on_guidance_only_title">Pausar música em apenas orientação</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Ligado: uma concessão de apenas-orientação não solicitada pelo carro pausa a música do telemóvel, que volta a tocar na próxima concessão do carro. Desligado: a música continua a tocar.</string>
     <string name="quirks_wireless_title">Sem fios com este carro</string>
-    <string name="quirks_wireless_subtitle">Automático: liga sem fios, a menos que as correções de carro integradas ou o seu vehicles.json digam que esta unidade principal não pode. Permitir: liga sem fios mesmo assim. Bloquear: nunca liga sem fios a este carro; os outros carros e o interruptor Sem fios não são afetados.</string>
-    <string name="quirks_wireless_allow">Permitir</string>
-    <string name="quirks_wireless_block">Bloquear</string>
     <string name="quirks_changing_wifi_title">Nome de Wi-Fi novo todas as vezes</string>
     <string name="quirks_changing_wifi_subtitle">Para ecrãs aftermarket cuja Wi-Fi tem um nome novo em cada ligação (carplay_wifi_…). Ligado: espera até o telemóvel ver essa rede antes de pedir ao Android para se ligar, e continua a tentar durante cerca de três minutos enquanto o ecrã estiver ligado por Bluetooth. Desligado: como em qualquer carro.</string>
     <string name="ble_knob_title">Comando rotativo Bluetooth</string>
@@ -784,8 +763,6 @@
     <string name="setup_nothing_to_open">Este telemóvel não tem nenhuma aplicação que possa abrir isto</string>
     <string name="setup_wallpaper_failed">Não foi possível utilizar esta fotografia como fundo</string>
     <string name="msg_autoreply_default">Estou a conduzir agora, responderei mais tarde.</string>
-    <string name="audio_root_ready">Pronto, através de root. Tudo o que o telemóvel reproduz vai para o carro, incluindo a voz de navegação; o telemóvel fica em silêncio.</string>
-    <string name="audio_shizuku_or_root_hint">Num telemóvel com root (KernelSU, Magisk, APatch…), toque para permitir o root. Caso contrário, instale o Shizuku e inicie-o (depuração sem fios, uma vez por reinício).</string>
     <string name="dash_menu_exit_to_car">Sair para o carro</string>
     <string name="media_action_retry">Repetir</string>
     <string name="media_error_fix">Corrigir</string>

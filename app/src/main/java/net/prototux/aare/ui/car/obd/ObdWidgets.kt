@@ -2,6 +2,17 @@ package net.prototux.aare.ui.car.obd
 
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.BlockGauge
+import net.prototux.aare.ui.car.GaugeDigits
+import net.prototux.aare.ui.car.GaugeScale
+import net.prototux.aare.ui.car.NeedleDial
+import net.prototux.aare.ui.car.blocksFit
+import net.prototux.aare.ui.car.dialFits
+import net.prototux.aare.ui.car.niceStep
+import net.prototux.aare.ui.car.steppedScale
+import net.prototux.aare.ui.theme.GaugeLook
+import net.prototux.aare.ui.theme.digits
+import net.prototux.aare.ui.theme.warning
 import net.prototux.aare.ui.theme.LocalCarDimens
 
 import androidx.compose.foundation.Canvas
@@ -18,6 +29,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,10 +54,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.ui.theme.LocalCarColors
-import net.prototux.aare.ui.theme.LocalCarTheme
 import net.prototux.aare.ui.theme.SegmentFont
 import kotlin.math.cos
 import kotlin.math.sin
+import net.prototux.aare.ui.theme.LocalCarSkin
+import net.prototux.aare.ui.theme.Numbers
 
 /** Red for the red zone, alerts and the shift light: the car theme's own red. */
 internal val ObdRed: Color @Composable get() = LocalCarColors.current.red
@@ -56,12 +69,12 @@ internal val ObdRed: Color @Composable get() = LocalCarColors.current.red
  */
 @Composable
 internal fun Modifier.themed(shape: Shape, color: Color): Modifier {
-    val border = LocalCarTheme.current.cardBorder
+    val border = LocalCarSkin.current.card.line
     return clip(shape).background(color).let { if (border > 0.dp) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
 }
 
 /** The font for a big number: the seven-segment one on themes with a digital-dash clock, else the theme's. */
-internal val numberFont: FontFamily? @Composable get() = if (LocalCarTheme.current.segmentClock) SegmentFont else null
+internal val numberFont: FontFamily? @Composable get() = if (LocalCarSkin.current.numbers == Numbers.SEGMENTS) SegmentFont else null
 
 /**
  * How much bigger or smaller than the reference screen (about 1000 × 600 dp of app area) this
@@ -97,7 +110,16 @@ internal fun Gauge(
     modifier: Modifier = Modifier,
     peak: Float? = null,
     subtext: String? = null,
+    /** The theme's gauge counts in the units shown: its scale, and the value and peak in them. */
+    scale: GaugeScale? = null,
+    shown: Float? = value,
+    shownPeak: Float? = peak,
 ) {
+    val look = LocalCarSkin.current.gauge
+    if (look != GaugeLook.PLAIN) {
+        SkinObdGauge(look, shown, scale ?: steppedScale(min, max, niceStep(max - min), redFrom = redFrom), text, label, subtext, shownPeak, modifier)
+        return
+    }
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val fill = MaterialTheme.colorScheme.primary
     val needle = MaterialTheme.colorScheme.onSurface
@@ -144,6 +166,25 @@ internal fun Gauge(
     }
 }
 
+/** [Gauge] as a dial or as blocks, and as it is where there is no room for either. */
+@Composable
+private fun SkinObdGauge(look: GaugeLook, value: Float?, scale: GaugeScale, text: String, label: String, subtext: String?, peak: Float?, modifier: Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        if (look == GaugeLook.NEEDLE && dialFits(maxWidth, maxHeight)) {
+            NeedleDial(value, scale, text, listOfNotNull(label, subtext).joinToString(" · "), Modifier.fillMaxSize(), peak)
+            return@BoxWithConstraints
+        }
+        val height = maxHeight
+        val width = maxWidth
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            GaugeDigits(text, minOf(height * 0.28f, width * 0.2f))
+            Text(listOfNotNull(label, subtext).joinToString(" · "), fontSize = dpText(minOf(height * 0.09f, sdp(18f))),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (look == GaugeLook.BLOCKS && blocksFit(width, height)) BlockGauge(value, scale, Modifier.fillMaxWidth().height(height * 0.4f))
+        }
+    }
+}
+
 /**
  * A tile with a label and a number, filling the space it's given: the number's size follows the
  * tile's height and width, so it fits whatever the screen.
@@ -163,7 +204,8 @@ internal fun Stat(label: String, value: String, modifier: Modifier = Modifier, u
         Column(verticalArrangement = Arrangement.Center) {
             Text(label, fontSize = dpText(small), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(value, fontSize = dpText(big), fontWeight = FontWeight.SemiBold, maxLines = 1,
+                if (LocalCarSkin.current.numbers == Numbers.SEGMENTS) GaugeDigits(value, big, color = if (alert) LocalCarColors.current.warning else LocalCarColors.current.digits)
+                else Text(value, fontSize = dpText(big), fontWeight = FontWeight.SemiBold, maxLines = 1,
                     color = when { alert -> ObdRed; value == DASH -> MaterialTheme.colorScheme.onSurfaceVariant; else -> MaterialTheme.colorScheme.onSurface })
                 if (unit.isNotEmpty() && value != DASH) Text(" $unit", fontSize = dpText(small), maxLines = 1,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = big * 0.12f))

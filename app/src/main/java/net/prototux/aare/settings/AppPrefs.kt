@@ -32,11 +32,17 @@ class AppPrefs internal constructor(private val prefs: SharedPreferences) {
      */
     var certAutoUpdate: Boolean by prefs.boolean("cert_auto_update", false)
 
+    /** The setup's certificate step was skipped: not asked again there (About still offers the download). */
+    var certStepSkipped: Boolean by prefs.boolean("cert_step_skipped", false)
+
     // Certificate-update state (see CertificateUpdates): when the repository was last asked, and
     // the expiry warning already notified and the one dismissed, as "name|expired" keys.
     var certUpdateLastCheckMs: Long by prefs.long("cert_update_last_check_ms", 0)
     var certExpiryNotified: String? by prefs.textOrNull("cert_expiry_notified")
     var certExpiryDismissed: String? by prefs.textOrNull("cert_expiry_dismissed")
+
+    /** Show the settings for testers and unusual cars too (`ExpertPart`). Off on a new install ([net.prototux.aare.Settings.settleDefaults]). */
+    var expertSettings: Boolean by prefs.boolean("expert_settings", true)
 
     /** Copy everything AARE logs to text files (see [net.prototux.aare.devlog.DevLog]); off deletes them. */
     var developerMode: Boolean by prefs.boolean("developer_mode", false)

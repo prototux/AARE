@@ -74,13 +74,20 @@ class Settings(context: Context) {
     /**
      * Settles, once, the defaults that differ between a new install and an update (AareApp). Full
      * volume to the car is on for a new install only: an update that suddenly played much louder at
-     * the next drive would be a hazard, so an existing install keeps what it had.
+     * the next drive would be a hazard, so an existing install keeps what it had. The expert settings
+     * are hidden on a new one only: nobody should miss a setting after an update.
      */
     fun settleDefaults() {
+        settleNewInstall()
+        cars.settleReconnects()
+    }
+
+    private fun settleNewInstall() {
         if (prefs.contains("defaults_settled")) return
         val fresh = prefs.all.isEmpty()
         prefs.edit {
             if (!prefs.contains("car_audio_full_volume")) putBoolean("car_audio_full_volume", fresh)
+            if (fresh) putBoolean("expert_settings", false)
             putBoolean("defaults_settled", true)
         }
     }
@@ -96,6 +103,8 @@ class Settings(context: Context) {
         }
         // The pictures only its layouts used go too (kept is a store this AARE reads whole).
         if (kept !== layouts) thread { CardImages.prune(appContext, kept.imageIds()) }
+        cars.forgetReconnect(name)
+        look.carThemes -= name.trim()
         KnownHeadUnits(appContext).forgetCar(name)
     }
 
@@ -120,8 +129,11 @@ class Settings(context: Context) {
                 is Int -> putInt(key, value)
                 is Long -> putLong(key, value)
                 is Float -> putFloat(key, value)
-                is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                is Set<*> -> value.filterIsInstance<String>().toSet().let { new ->
+                    putStringSet(key, if (key in CarsPrefs.BY_CAR) CarsPrefs.merged(prefs.getStringSet(key, null).orEmpty(), new) else new)
+                }
             }
         }
+        dashboard.settleOwnDashboards()
     }
 }

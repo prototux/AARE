@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -35,6 +34,7 @@ import kotlin.math.sqrt
 import net.prototux.aare.R
 import net.prototux.aare.ui.theme.CarAccents
 import net.prototux.aare.ui.theme.CarTheme
+import net.prototux.aare.ui.theme.isLightText
 
 /** Where the apps of the list go ([AppWheel]). */
 enum class AppListShape(val id: String) {
@@ -117,7 +117,7 @@ internal val LocalListColors = compositionLocalOf { ListColors(Color.White, Colo
 @Composable
 internal fun listColors(look: AppListLook): ListColors {
     val scheme = MaterialTheme.colorScheme
-    fun tones(id: String) = CarAccents.byId(id)?.let { if (scheme.onSurface.luminance() > 0.5f) it.dark else it.light }
+    fun tones(id: String) = CarAccents.byId(id)?.let { if (isLightText(scheme.onSurface)) it.dark else it.light }
     val mark = tones(look.markAccent)
     return ListColors(tones(look.backAccent)?.primary ?: scheme.primary, mark?.primary ?: scheme.primary, mark?.onPrimary ?: scheme.onPrimary)
 }

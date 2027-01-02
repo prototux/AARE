@@ -209,7 +209,7 @@ internal fun CarTextField(
     Row(
         modifier.height(d.touchTarget - 4.dp).clip(RoundedCornerShape(percent = 50)).background(border)
             .padding(2.dp).clip(RoundedCornerShape(percent = 50)).background(scheme.surfaceContainerHigh)
-            .carClickable(RoundedCornerShape(percent = 50), onClick = onFocus).padding(start = 22.dp, end = 8.dp),
+            .carClickable(RoundedCornerShape(percent = 50), onClick = onFocus).padding(start = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
@@ -238,7 +238,7 @@ internal fun CarTextField(
         }
         if (value.isNotEmpty()) {
             Box(
-                Modifier.size(56.dp).clip(RoundedCornerShape(percent = 50))
+                Modifier.size(d.touchTarget - 8.dp).clip(CircleShape)
                     .carClickable(CircleShape, onClick = onClear),
                 contentAlignment = Alignment.Center,
             ) {

@@ -1,6 +1,7 @@
 package net.prototux.aare.ui.home
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.DisplayMetrics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,8 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +50,7 @@ import net.prototux.aare.Settings
 import net.prototux.aare.host.CarAppCatalog
 import net.prototux.aare.host.CarRuntime
 import net.prototux.aare.host.applyLook
+import net.prototux.aare.host.behindDashboard
 import net.prototux.aare.host.customWallpaper
 import net.prototux.aare.link.CarChrome
 import net.prototux.aare.settings.LookPrefs
@@ -56,15 +60,18 @@ import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.CarPane
 import net.prototux.aare.ui.car.CarNotice
 import net.prototux.aare.ui.car.CarShell
+import net.prototux.aare.ui.car.CarStyle
 import net.prototux.aare.ui.car.CarUiState
 import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.drawnDensity
 import net.prototux.aare.ui.car.layoutDensityDpi
 import net.prototux.aare.ui.car.orderKey
+import net.prototux.aare.ui.car.styleIn
 import net.prototux.aare.ui.previewScale
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.LocalCarControlScale
 import net.prototux.aare.ui.theme.LocalCarTouchScale
+import net.prototux.aare.ui.theme.ThemeStore
 import net.prototux.aare.ui.theme.carTouchScale
 
 /**
@@ -72,12 +79,24 @@ import net.prototux.aare.ui.theme.carTouchScale
  * Only a picture: no app runs for it, the map is a drawing, and nothing in it can be touched, focused or read out.
  */
 @Composable
-internal fun CarPicture(car: HomeCar, settings: Settings, refresh: Int, height: Dp, modifier: Modifier = Modifier) {
+internal fun CarPicture(
+    car: HomeCar, settings: Settings, refresh: Int, height: Dp, modifier: Modifier = Modifier,
+    parts: PictureParts? = rememberPictureParts(settings, refresh),
+    /** In this theme instead of the one in use in this car, by [night] or by day. */
+    style: CarStyle? = null,
+    night: Boolean? = null,
+    /** Frames to wait first: a page full of pictures draws them one after the other. */
+    turn: Int = 0,
+) {
     val ctx = LocalContext.current
     val dark = isSystemInDarkTheme()
     val key = car.key ?: HeadUnitKey(car.name, DEFAULT_WIDTH_DP, DEFAULT_HEIGHT_DP)
     // Apps and icons are read off the main thread: the frame stands there first, then its screen.
-    val ui by produceState<CarUiState?>(null, key, dark, refresh) { value = pictureOf(key, settings, ctx, dark) }
+    val own by ThemeStore.own.collectAsState()
+    val ui by produceState<CarUiState?>(null, key, dark, refresh, parts, style, night, own) {
+        if (value == null) repeat(turn) { withFrameNanos { } }
+        value = parts?.let { pictureOf(key, settings, ctx, it, night ?: nightFor(settings, dark), style ?: settings.look.styleIn(car.name)) }
+    }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val fit = previewScale(maxWidth.value - FRAME.value * 2, height.value - FRAME.value * 2, key.widthDp, key.heightDp)
         val shape = RoundedCornerShape(12.dp)
@@ -111,32 +130,51 @@ private fun SmallCarScreen(ui: CarUiState, fit: Float) {
     }
 }
 
+/** What the pictures need from the phone: read once for all that are on a page. */
+internal class PictureParts(val apps: List<CarAppEntry>, val wallpaper: Bitmap?)
+
+/** Null until they are read. */
+@Composable
+internal fun rememberPictureParts(settings: Settings, refresh: Int): PictureParts? {
+    val ctx = LocalContext.current
+    val parts by produceState<PictureParts?>(null, refresh) {
+        value = withContext(Dispatchers.IO) { PictureParts(pictureApps(ctx, settings), customWallpaper(ctx, settings)) }
+    }
+    return parts
+}
+
+/** Whether the pictures are drawn by night, where the car's own day and night isn't known. */
+internal fun nightFor(settings: Settings, phoneDark: Boolean): Boolean = when (settings.look.carTheme) {
+    LookPrefs.THEME_DARK -> true
+    LookPrefs.THEME_LIGHT -> false
+    else -> phoneDark
+}
+
 /** The state of the car's screen at rest: the user's settings, the apps on its bar, nothing playing. */
-private suspend fun pictureOf(key: HeadUnitKey, settings: Settings, context: Context, phoneDark: Boolean): CarUiState {
-    val apps = withContext(Dispatchers.IO) { pictureApps(context, settings) }
-    val picture = withContext(Dispatchers.IO) { customWallpaper(context, settings) }
-    return CarUiState().apply {
+private suspend fun pictureOf(key: HeadUnitKey, settings: Settings, context: Context, parts: PictureParts, dark: Boolean, style: CarStyle): CarUiState {
+    val apps = parts.apps
+    val state = CarUiState().apply {
         preview = true
-        night = when (settings.look.carTheme) {
-            LookPrefs.THEME_DARK -> true
-            LookPrefs.THEME_LIGHT -> false
-            else -> phoneDark
-        }
+        night = dark
         headUnitName = key.headUnitName
         screenWidthDp = key.widthDp
         screenHeightDp = key.heightDp
-        applyLook(settings, context, rightHandDrive = false, headUnitChrome = CarChrome.NONE)
+        applyLook(settings, context, rightHandDrive = false, headUnitChrome = CarChrome.NONE, style)
         carDensityDpi = dashLayouts.forHeadUnit(key).carDensityDpi.takeIf { it > 0 } ?: DisplayMetrics.DENSITY_DEFAULT
         // It would wait behind a button that can't be pressed here.
         hideBar = false
-        wallpaper = settings.look.wallpaper
-        wallpaperImage = picture
         this.apps.addAll(apps)
         launcherHidden = CarRuntime.launcherHiddenIds(settings.apps.hiddenApps)
         val nav = apps.filter { it.isNavigation }
         activeNavAppId = (nav.firstOrNull { it.packageName == settings.apps.lastNavApp } ?: nav.firstOrNull())?.id
         activeMediaAppId = apps.firstOrNull { it.kind == CarAppKind.MEDIA }?.id
     }
+    val background = state.behindDashboard(settings, context)
+    state.wallpaper = background.wallpaper
+    // The user's own is the same in every picture; a theme's is read for its own.
+    state.wallpaperImage = if (settings.look.wallpaper == LookPrefs.WALLPAPER_CUSTOM) parts.wallpaper
+        else withContext(Dispatchers.IO) { background.read(smaller = 4) }
+    return state
 }
 
 /** The apps its bar and cards name: the car apps, the last music app, and AARE's own. The car itself has more. */

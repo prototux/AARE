@@ -91,7 +91,7 @@ internal fun DropSideDialog(
     )
 }
 
-/** Which remembered car a layout's copy goes to; [initial] (the layout's own) is picked first. */
+/** Which remembered car a layout's copy goes to, or to the layouts every car shares; [initial] (the layout's own) is picked first. */
 @Composable
 internal fun CopyLayoutDialog(
     headUnits: List<HeadUnitKey>,
@@ -112,9 +112,10 @@ internal fun CopyLayoutDialog(
                     ) {
                         RadioButton(selected = picked == hu, onClick = { picked = hu })
                         Column(Modifier.weight(1f)) {
-                            Text(hu.headUnitName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val shared = hu == HeadUnitKey.SHARED
+                            Text(if (shared) stringResource(R.string.dash_layout_every_car) else hu.headUnitName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                stringResource(R.string.dash_layout_hu_size, hu.widthDp, hu.heightDp),
+                                if (shared) stringResource(R.string.dash_layout_every_car_hint) else stringResource(R.string.dash_layout_hu_size, hu.widthDp, hu.heightDp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -212,26 +213,22 @@ internal fun CardPickerDialog(
     )
 }
 
-/** What a delete confirmation is for: layout [layoutId] named [name], or (layoutId null) all of [key], named [name] after its car. */
+/** The car's screen size a delete confirmation is for, named [name] after its car. */
 internal data class RemoveTarget(
     val key: HeadUnitKey,
-    val layoutId: String?,
     val name: String,
 )
 
-/** Asked before a layout, or a car's screen size with its layouts, is deleted. */
+/** Asked before a car's screen size is deleted with its layouts. */
 @Composable
-internal fun RemoveLayoutDialog(target: RemoveTarget, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemoveHeadUnitDialog(target: RemoveTarget, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                if (target.layoutId != null) stringResource(R.string.dash_layout_delete_title, target.name)
-                else stringResource(R.string.dash_layout_remove_hu_title, target.name, target.key.widthDp, target.key.heightDp),
-            )
+            Text(stringResource(R.string.dash_layout_remove_hu_title, target.name, target.key.widthDp, target.key.heightDp))
         },
         text = {
-            Text(stringResource(if (target.layoutId != null) R.string.dash_layout_delete_body else R.string.dash_layout_remove_hu_body))
+            Text(stringResource(R.string.dash_layout_remove_hu_body))
         },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(stringResource(R.string.dash_layout_delete)) }

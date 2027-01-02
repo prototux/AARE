@@ -46,6 +46,7 @@ import net.prototux.aare.SettingsBackup
 import net.prototux.aare.root.Root
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.ui.theme.ThemeStore
 import net.prototux.aare.video.CaptureFolder
 import net.prototux.aare.video.CarScreenshot
 
@@ -54,6 +55,17 @@ import net.prototux.aare.video.CarScreenshot
  * once. Before that AARE only looks for su, to say whether there is any. Allowed but refused by su
  * since (in this run) shows as off and refused, so turning it on asks again.
  */
+/** The switch for [ExpertPart]. [onChange]: they are on this page too. */
+@Composable
+internal fun ExpertCard(settings: Settings, onChange: () -> Unit) {
+    var expert by remember { mutableStateOf(settings.app.expertSettings) }
+    Section(null) {
+        Toggle(stringResource(R.string.expert_toggle_title), stringResource(R.string.expert_toggle_subtitle), expert) {
+            expert = it; settings.app.expertSettings = it; onChange()
+        }
+    }
+}
+
 @Composable
 internal fun RootCard(settings: Settings) {
     val ctx = LocalContext.current
@@ -112,17 +124,17 @@ internal fun HeadUnitServerSettings(settings: Settings) {
             // audio consent, and goes away by itself when it has nothing left.
             ProjectionService.startIdleIfEnabled(ctx)
         }
-        if (huServer) Toggle(stringResource(R.string.huserver_toggle_network_title), stringResource(R.string.huserver_toggle_network_subtitle), lan) {
+        if (huServer) Toggle(stringResource(R.string.huserver_toggle_network_title), stringResource(R.string.huserver_toggle_network_subtitle), lan, warns = true) {
             lan = it; settings.server.headUnitServerLan = it
             ProjectionService.startIdleIfEnabled(ctx)
         }
         if (huServer) Toggle(stringResource(R.string.huserver_toggle_lanonce_title), stringResource(R.string.huserver_toggle_lanonce_subtitle), lanOnce) {
             lanOnce = it; settings.server.headUnitServerLanOnce = it
         }
-        if (huServer) Toggle(stringResource(R.string.huserver_toggle_mirror_title), stringResource(R.string.huserver_toggle_mirror_subtitle), mirror) {
+        if (huServer) Toggle(stringResource(R.string.huserver_toggle_mirror_title), stringResource(R.string.huserver_toggle_mirror_subtitle), mirror, warns = true) {
             mirror = it; settings.server.headUnitServerMirror = it
         }
-        if (huServer) Toggle(stringResource(R.string.huserver_toggle_localhost_title), stringResource(R.string.huserver_toggle_localhost_subtitle), localhost) {
+        if (huServer) Toggle(stringResource(R.string.huserver_toggle_localhost_title), stringResource(R.string.huserver_toggle_localhost_subtitle), localhost, warns = true) {
             localhost = it; settings.server.headUnitServerLocalhost = it
             ProjectionService.startIdleIfEnabled(ctx)
         }
@@ -187,11 +199,12 @@ internal fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val json = SettingsBackup.export(settings.all).toString(2)
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) } }
-                    .onFailure { DiagLog.add("settings export failed: ${it.javaClass.simpleName}") }.isSuccess
+                runCatching {
+                    val json = SettingsBackup.export(settings.all, ThemeStore.forBackup(ctx)).toString(2)
+                    ctx.contentResolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) }
+                }.onFailure { DiagLog.add("settings export failed: ${it.javaClass.simpleName}") }.isSuccess
             }
             if (!ok) Toast.makeText(ctx, R.string.setup_backup_export_failed, Toast.LENGTH_LONG).show()
         }
@@ -200,7 +213,7 @@ internal fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
         if (uri != null) pendingImport = uri
     }
     Section(stringResource(R.string.setup_section_backup)) {
-        Text(stringResource(R.string.setup_backup_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.setup_backup_hint))
         Spacer(Modifier.height(8.dp))
         Row {
             TextButton(onClick = { export.launch("aare-settings.json") }) { Text(stringResource(R.string.setup_backup_export)) }
@@ -227,7 +240,7 @@ internal fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
                             Toast.makeText(ctx, R.string.setup_backup_import_failed, Toast.LENGTH_LONG).show()
                             return@launch
                         }
-                        settings.restore(imported.values)
+                        ThemeStore.restore(ctx, imported.themes) { settings.restore(imported.values) }
                         if (imported.skipped.isNotEmpty()) DiagLog.add("settings import skipped ${imported.skipped.size}: ${imported.skipped.joinToString(limit = 10)}")
                         if (imported.blocked.isNotEmpty()) DiagLog.add("settings import left blocked keys unchanged: ${imported.blocked.joinToString()}")
                         val done = (if (imported.skipped.isEmpty()) ctx.getString(R.string.setup_backup_import_done)

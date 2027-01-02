@@ -38,6 +38,8 @@ data class Sim(
     val unknownService: Boolean = false,
     val videoCodec: MediaCodecType = MediaCodecType.MEDIA_CODEC_VIDEO_H264_BP,
     val wifiProjection: WifiProjection? = null,
+    /** Only check whether the phone can project, without listing a service; the window does so on its first connection. */
+    val askFirst: Boolean = false,
 ) {
     enum class Fault(val arg: String) {
         CLOSE_AFTER_VERSION("close-after-version"),
@@ -125,6 +127,7 @@ data class Sim(
                 unknownService = "unknown-service" in o,
                 videoCodec = videoCodec,
                 wifiProjection = wifi,
+                askFirst = "ask-first" in o,
             )
         }
     }

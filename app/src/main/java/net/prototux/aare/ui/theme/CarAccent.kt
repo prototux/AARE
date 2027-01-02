@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import net.prototux.aare.R
 
 /** An accent's colours on dark surfaces or on light ones. */
@@ -76,7 +75,7 @@ fun CarThemeSpec.withAccent(accent: CarAccent?): CarThemeSpec {
     if (accent == null) return this
     fun ColorScheme.accented(): ColorScheme {
         // By the text, not the background: a glass theme's background is transparent.
-        val t = if (onSurface.luminance() > 0.5f) accent.dark else accent.light
+        val t = if (isLightText(onSurface)) accent.dark else accent.light
         return copy(primary = t.primary, onPrimary = t.onPrimary, primaryContainer = t.container, onPrimaryContainer = t.onContainer)
     }
     return copy(day = day.accented(), night = night.accented())

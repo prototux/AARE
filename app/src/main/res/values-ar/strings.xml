@@ -68,7 +68,6 @@
     <string name="setup_action_forget">نسيان</string>
     <string name="setup_section_trusted_head_units">وحدات التحكم الموثوقة</string>
     <string name="setup_trusted_head_units_hint">تصبح السيارة اللاسلكية المقترنة موثوقة عند أول اتصال؛ أما وحدة التحكم الجديدة عبر USB أو وحدة تحكم المطوّرين فلا تصبح موثوقة إلا بعد النقر على "وثوق" (في إشعارها أو في الشاشة الرئيسية). لا تثق إلا بوحدة تحكم متصل بها الآن فعلًا. إذا أظهرت وحدة التحكم شهادة مختلفة لاحقًا، سيُطلب منك التأكيد مرة أخرى: لا تثق بها إلا إذا كان برنامجها قد تم تحديثه.</string>
-    <string name="setup_trusted_head_units_empty">لا شيء حتى الآن.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">المظهر</string>
     <string name="setup_choice_colors">الألوان</string>
@@ -274,7 +273,6 @@
     <string name="setup_car_key_tel">الهاتف</string>
     <string name="setup_car_key_button">زر %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · غير مرتبط بشركة Google. Android Auto علامة تجارية مملوكة لشركة Google LLC.</string>
-    <string name="setup_choice_style">النمط</string>
     <string name="setup_choice_theme">السمة</string>
     <string name="setup_choice_layout">التخطيط</string>
     <string name="setup_layout_taskbar">شريط المهام</string>
@@ -283,7 +281,6 @@
     <string name="setup_style_custom">مخصص</string>
     <string name="theme_high_contrast">تباين عالٍ</string>
     <string name="theme_night">ليلي</string>
-    <string name="theme_retro">كلاسيكي</string>
     <string name="setup_choice_accent">لون التمييز</string>
     <string name="accent_theme">لون السمة</string>
     <string name="accent_phone">لون الهاتف</string>
@@ -294,7 +291,6 @@
     <string name="accent_blue">أزرق</string>
     <string name="accent_white">أبيض</string>
     <string name="setup_switch_dark_bar">شريط داكن، حتى مع ألوان النهار</string>
-    <string name="setup_switch_passenger">وضع الراكب: بلا قيود قيادة (يجب ألا يستخدم السائق الشاشة)</string>
     <string name="setup_switch_message_notifications">إشعارات الرسائل</string>
     <string name="setup_switch_audio_next_connection">صوت الهاتف في السيارة (الاتصال التالي)</string>
 
@@ -349,22 +345,11 @@
     <string name="audio_settings_title">صوت السيارة</string>
     <string name="audio_toggle_enable_title">صوت الهاتف في السيارة</string>
     <string name="audio_toggle_enable_subtitle">الموسيقى، البودكاست، المساعد الصوتي، وصوت التنقّل حسب الطريقة المستخدمة</string>
-    <string name="audio_using_method">الطريقة المستخدمة: %1$s</string>
-    <string name="audio_no_method">لم يتم إعداد طريقة حتى الآن: اختر واحدة أدناه.</string>
-    <string name="audio_section_methods">الطرق، الأفضل أولًا</string>
-    <string name="audio_policy_ready">جاهز. تُرسل الموسيقى وصوت التنقّل إلى السيارة بشكل منفصل، ويبقى الهاتف صامتًا.</string>
     <string name="audio_method_policy">توجيه صوت النظام (مثل Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku، مع فصل الموسيقى عن التنقّل (مثل Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku أو root</string>
     <string name="audio_method_root_policy">root، مع فصل الموسيقى عن التنقّل</string>
     <string name="audio_method_playback_capture">إذن تسجيل الشاشة</string>
-    <string name="audio_policy_not_ready">كما في Android Auto: الموسيقى وصوت التنقّل منفصلان، ومكبر صوت الهاتف موقوف. يتطلب هاتفًا بصلاحيات root: ثبّت AARE كتطبيق نظام باستخدام وحدة Magisk (راجع ملف README).</string>
-    <string name="audio_shizuku_ready">جاهز. كل ما يشغّله الهاتف يصل إلى السيارة، بما فيه صوت التنقّل؛ ويبقى الهاتف صامتًا.</string>
-    <string name="audio_shizuku_needs_android12">يتطلب Android 12 أو إصدارًا أحدث.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku قيد التشغيل: اضغط للسماح لـ AARE.</string>
-    <string name="audio_shizuku_install_hint">لا حاجة إلى root. ثبّت Shizuku، وشغّله (تصحيح الأخطاء اللاسلكي، مرة واحدة بعد كل إعادة تشغيل)، ثم عد إلى هنا.</string>
-    <string name="audio_playback_ready">جاهز. الوسائط فقط: بلا صوت تنقّل، وبعض التطبيقات تستثني نفسها، ويستمر الهاتف في التشغيل أيضًا.</string>
-    <string name="audio_playback_not_ready">يعمل في كل مكان، مع قيود: الوسائط فقط، بلا صوت تنقّل. يطلب نظام Android تسجيل الشاشة: اختر الشاشة بالكامل (تُستخدم أيضًا لشاشة الهاتف).</string>
     <string name="audio_notice_setup_hint">افتح AARE على الهاتف وأعدّ صوت السيارة لسماع الهاتف في السيارة</string>
     <string name="audio_section_car_mic">ميكروفون السيارة</string>
     <string name="audio_toggle_car_mic_title">ميكروفون السيارة لتطبيقات الهاتف</string>
@@ -638,7 +623,6 @@
     <string name="about_link_issues">المشكلات</string>
     <string name="about_link_discussions">المناقشات</string>
     <string name="about_section_thanks_title">شكر خاص</string>
-    <string name="about_thanks_security_review">مراجعة الأمان</string>
     <string name="about_thanks_code_and_docs">الكود والمستندات</string>
     <string name="about_thanks_head_unit_reports">تقارير وحدات التحكم</string>
     <string name="about_thanks_reports">تقارير وأفكار</string>
@@ -675,9 +659,7 @@
     <string name="vehicles_builtin_fixes_title">إصلاحات السيارات المدمجة</string>
     <string name="vehicles_builtin_fixes_subtitle">إصلاحات يوفرها AARE لوحدات رأسية محددة: بدون اتصال لاسلكي حيث يفشل، حجم الفيديو، صوت الملاحة، السيارات الكهربائية، شكل بكسلات الشاشة، اسم زر الخروج, شبكة Wi-Fi يتغيّر اسمها في كل مرة. عند الإيقاف: تعمل كل سيارة كما كانت من قبل. يمكن لقاعدة في vehicles.json تفعيلها لسيارة واحدة (builtInFixes).</string>
     <string name="quirks_section_title">خصوصيات السيارة</string>
-    <string name="quirks_subtitle">هذه، هي قائمة الخصوصيات.</string>
     <string name="quirks_hint">تجاوز خصوصيات vehicles.json لسيارة واحدة: الوحدة الرأسية المتصلة آخرًا. تلقائي يحافظ على ما تقوله إصلاحات السيارات المدمجة وملف vehicles.json لهذه السيارة. السيارات الأخرى لا تتأثر.</string>
-    <string name="quirks_for_car">لـ %1$s</string>
     <string name="quirks_no_car">اتصل بسيارة مرة واحدة: يمكن بعد ذلك تغيير خصوصياتها هنا.</string>
     <string name="quirks_automatic">تلقائي</string>
     <string name="quirks_on">مفعّل</string>
@@ -697,9 +679,6 @@
     <string name="quirks_pause_on_guidance_only_title">إيقاف الموسيقى عند التوجيه فقط</string>
     <string name="quirks_pause_on_guidance_only_subtitle">مفعّل: منح التوجيه فقط غير المطلوب من السيارة يوقف موسيقى الهاتف مؤقتًا، وتُشغَّل مجددًا عند منح السيارة التالي. معطّل: تستمر الموسيقى في التشغيل.</string>
     <string name="quirks_wireless_title">الاتصال اللاسلكي بهذه السيارة</string>
-    <string name="quirks_wireless_subtitle">تلقائي: الاتصال لاسلكيًا إلا إذا قالت إصلاحات السيارات المدمجة أو vehicles.json إن هذه الوحدة الرأسية لا تستطيع. سماح: الاتصال لاسلكيًا حتى في هذه الحالة. حظر: عدم الاتصال لاسلكيًا بهذه السيارة مطلقًا؛ لا يؤثر ذلك على السيارات الأخرى أو مفتاح الاتصال اللاسلكي.</string>
-    <string name="quirks_wireless_allow">سماح</string>
-    <string name="quirks_wireless_block">حظر</string>
     <string name="quirks_changing_wifi_title">اسم Wi-Fi جديد في كل مرة</string>
     <string name="quirks_changing_wifi_subtitle">للشاشات غير الأصلية التي تحمل شبكة Wi-Fi فيها اسمًا جديدًا في كل اتصال (carplay_wifi_…). عند التشغيل: ينتظر حتى يرى الهاتف تلك الشبكة قبل أن يطلب من Android الانضمام إليها، ويواصل إعادة المحاولة نحو ثلاث دقائق ما دامت الشاشة متصلة عبر البلوتوث. عند الإيقاف: كأي سيارة.</string>
     <string name="ble_knob_title">مقبض بلوتوث</string>
@@ -766,8 +745,6 @@
     <string name="setup_nothing_to_open">لا يوجد تطبيق على هذا الهاتف يمكنه فتح هذا</string>
     <string name="setup_wallpaper_failed">تعذّر استخدام هذه الصورة كخلفية</string>
     <string name="msg_autoreply_default">أنا أقود السيارة الآن، سأرد لاحقًا.</string>
-    <string name="audio_root_ready">جاهز، عبر صلاحيات root. كل ما يشغّله الهاتف يصل إلى السيارة، بما فيه صوت التنقّل؛ ويبقى الهاتف صامتًا.</string>
-    <string name="audio_shizuku_or_root_hint">على هاتف يملك صلاحيات root (KernelSU أو Magisk أو APatch…)، اضغط للسماح بصلاحيات root. وإلا، ثبِّت Shizuku وشغّله (تصحيح الأخطاء اللاسلكي، مرة واحدة بعد كل إعادة تشغيل).</string>
     <string name="dash_menu_exit_to_car">الخروج إلى السيارة</string>
     <string name="media_action_retry">إعادة المحاولة</string>
     <string name="media_error_fix">إصلاح</string>

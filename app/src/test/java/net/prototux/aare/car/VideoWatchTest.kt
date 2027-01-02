@@ -3,6 +3,7 @@ package net.prototux.aare.car
 import net.prototux.aare.car.VideoWatch.FocusAction
 import net.prototux.aare.car.VideoWatch.StallAction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,6 +100,43 @@ class VideoWatchTest {
         assertEquals("video focus: the car never answered", FocusAction.GaveUp.line(startedAnyway = false))
         // A car whose video waits for the focus: started anyway once the asks are over.
         assertEquals("video focus: the car never answered, starting the video anyway", FocusAction.GaveUp.line(startedAnyway = true))
+    }
+
+    /** Silent or on its own screen: the watch hears of neither, only of a picture that is shown. */
+    @Test fun aCarThatNeverSaidItShowsThePicture() {
+        val w = VideoWatch()
+        w.onVideoStart()
+        assertTrue(w.neverShown(touches = 0))
+        assertFalse("somebody touches it", w.neverShown(touches = 1))
+        assertTrue("only looked at after the last ask's answer", w.notShownMs > 12_000)
+    }
+
+    @Test fun aPictureShownOnceStaysShown() {
+        val w = VideoWatch()
+        w.onVideoStart()
+        assertTrue(w.onShown())
+        assertFalse("told once", w.onShown())
+        w.onVideoStart() // a restarted stream
+        assertFalse(w.neverShown(touches = 0))
+    }
+
+    @Test fun askedOnceMoreAfterTheCarsPairingAnswer() {
+        val w = VideoWatch()
+        assertFalse("the start asks by itself", w.askAfterPairing(touches = 0))
+        w.onVideoStart()
+        assertTrue(w.askAfterPairing(touches = 0))
+        // Some cars answer three times.
+        assertFalse(w.askAfterPairing(touches = 0))
+        w.onVideoStart()
+        assertFalse(w.askAfterPairing(touches = 0))
+    }
+
+    /** The driver may have left for the radio: their screen isn't taken back. */
+    @Test fun notAskedAfterThePairingAnswerOnceThePictureWasShown() {
+        val said = VideoWatch().apply { onVideoStart(); onShown() }
+        assertFalse(said.askAfterPairing(touches = 0))
+        val touched = VideoWatch().apply { onVideoStart() }
+        assertFalse(touched.askAfterPairing(touches = 3))
     }
 
     @Test fun aStallPastTheThresholdRedrawsAtEveryTick() {

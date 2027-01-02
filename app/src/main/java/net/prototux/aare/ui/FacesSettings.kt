@@ -58,8 +58,6 @@ import net.prototux.aare.ui.car.FacePreview
 import net.prototux.aare.ui.car.PlainClock
 import net.prototux.aare.ui.theme.CarTheme
 import net.prototux.aare.ui.theme.CarThemes
-import net.prototux.aare.ui.theme.forPhone
-import net.prototux.aare.ui.theme.withAccent
 
 /**
  * The phone's "Clock and custom cards" page: the clock card's style, the plain one or one of the
@@ -75,6 +73,7 @@ internal fun FacesSettings(settings: Settings) {
     val own by FaceStore.own.collectAsState()
     var clock by remember { mutableStateOf(settings.dashboard.clockFace) }
     var opened by remember { mutableStateOf<Face?>(null) }
+    val undo = LocalUndoOffer.current
 
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         scope.launch {
@@ -129,8 +128,14 @@ internal fun FacesSettings(settings: Settings) {
             dismissButton = {
                 TextButton(onClick = {
                     opened = null
-                    settings.dashboard.dashboardCards = (DashCard.parse(settings.dashboard.dashboardCards) - FaceCard(face.id)).ifEmpty { listOf(DashCard.MAP) }.map(DashItem::id)
+                    val before = DashCard.parse(settings.dashboard.dashboardCards)
+                    settings.dashboard.dashboardCards = (before - FaceCard(face.id)).ifEmpty { listOf(DashCard.MAP) }.map(DashItem::id)
                     scope.launch { FaceStore.delete(ctx, face.id) }
+                    undo?.show(ctx.getString(R.string.undo_deleted, face.name)) {
+                        scope.launch { FaceStore.restore(ctx, face) }
+                        val at = before.indexOf(FaceCard(face.id))
+                        if (at >= 0) settings.dashboard.dashboardCards = DashCard.parse(settings.dashboard.dashboardCards).withBack(FaceCard(face.id), at).map(DashItem::id)
+                    }
                 }) { Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error) }
             },
         )
@@ -194,7 +199,7 @@ private fun Tile(settings: Settings, name: String, selected: Boolean, broken: Bo
 @Composable
 private fun CarCardPreview(settings: Settings, preview: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val theme = remember { CarThemes.byId(settings.look.carThemeId).forPhone(ctx).withAccent(settings.look.carAccent, ctx) }
+    val theme = remember { CarThemes.drawn(settings.look.carThemeId, settings.look.carAccent, ctx) }
     CarTheme(night = settings.look.carTheme != LookPrefs.THEME_LIGHT, theme = theme) {
         // Glass themes' cards are translucent: over the theme's background.
         Box(Modifier.fillMaxSize().background(Color.Black).background(MaterialTheme.colorScheme.background).background(MaterialTheme.colorScheme.surfaceContainer)) {

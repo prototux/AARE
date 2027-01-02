@@ -24,12 +24,12 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,8 +44,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
@@ -80,11 +79,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -92,6 +87,11 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import net.prototux.aare.R
 import net.prototux.aare.car.CarData
 import net.prototux.aare.car.Weather
@@ -106,7 +106,7 @@ import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FacePaint
 import net.prototux.aare.faces.FaceSpec
 import net.prototux.aare.ui.theme.SegmentFont
-import java.util.TimeZone
+import net.prototux.aare.ui.theme.isLightText
 
 /** A card drawn from its file ([spec]), filling [modifier], with what the car screen knows now. */
 @Composable
@@ -171,7 +171,7 @@ private fun clockData(now: Long): FaceData {
     val long = remember(locale) { DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM") }
     val short = remember(locale) { DateFormat.getBestDateTimePattern(locale, "EEEdMMM") }
     return FaceData(now, hours24 = DateFormat.is24HourFormat(context), longDate = long, shortDate = short,
-        night = MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
+        night = isLightText(MaterialTheme.colorScheme.onSurface))
 }
 
 /** Rounded, so a card isn't redrawn for what it doesn't show. */

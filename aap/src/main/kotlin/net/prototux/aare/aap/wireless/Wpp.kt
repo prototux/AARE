@@ -8,7 +8,7 @@ import java.io.OutputStream
 /*
  * The Wi-Fi Projection Protocol ("WPP"): the small exchange over Bluetooth RFCOMM through which a
  * wireless head unit tells the phone which network to join and where its AAP server listens.
- * See docs/research/reference-projects.md sections 4 and 6, gearhead-notes.md 3.2.
+ * The wiki describes it: https://github.com/prototux/AARE/wiki/Head-unit-side-notes
  */
 
 /** RFCOMM service class the head unit publishes over SDP; the phone connects to it as client. */
@@ -68,6 +68,22 @@ object WppStatus {
     const val INSTRUCT_USER_TO_CHECK_THE_PHONE = -9
     const val PHONE_WIFI_DISABLED = -10
     const val WIFI_NETWORK_UNAVAILABLE = -11
+}
+
+/** WifiStartRequest.reason: who wants the projection to start. */
+object WppStartReason {
+    /** The person asked for it on the head unit. */
+    const val USER_REQUEST = 0
+    const val AUTO_LAUNCH = 1
+    const val AUTOMATIC_RESTART = 2
+
+    fun name(reason: Int?): String = when (reason) {
+        null -> "no reason given"
+        USER_REQUEST -> "USER_REQUEST"
+        AUTO_LAUNCH -> "AUTO_LAUNCH"
+        AUTOMATIC_RESTART -> "AUTOMATIC_RESTART"
+        else -> "reason $reason"
+    }
 }
 
 /** WifiConnectionRejection.reason. */

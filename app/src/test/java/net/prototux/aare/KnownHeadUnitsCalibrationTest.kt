@@ -3,6 +3,7 @@ package net.prototux.aare
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
 import net.prototux.aare.car.calibration.TouchCalibration
 import org.junit.Assert.assertEquals
@@ -57,6 +58,34 @@ class KnownHeadUnitsCalibrationTest {
         assertNull(known.quirks(car).askProjectionSeconds)
     }
 
+    /** "Use touches as sent" was asked the other way round: an answer is kept as what it meant. */
+    @Test fun theOldTouchChoiceIsTurnedRound() {
+        val car = "00:14:09:A6:C1:A7"
+        val old = "$car#quirk_touch_on_visible_area"
+        prefs.edit().putString(old, "off").apply()
+        assertEquals(QuirkChoice.ON, known.quirks(car).scaleTouches)
+        prefs.edit().putString(old, "on").apply()
+        assertEquals(QuirkChoice.OFF, known.quirks(car).scaleTouches)
+        known.setQuirks(car, known.quirks(car).copy(scaleTouches = QuirkChoice.AUTOMATIC))
+        assertEquals(QuirkChoice.AUTOMATIC, known.quirks(car).scaleTouches)
+        known.setQuirks(car, known.quirks(car).copy(scaleTouches = QuirkChoice.ON))
+        assertEquals(QuirkChoice.ON, known.quirks(car).scaleTouches)
+    }
+
+    @Test fun whereNightModeComesFromIsKeptForOneCar() {
+        val car = "00:14:09:A6:C1:A7"
+        known.name(car, "Mazda")
+        assertNull(known.nightSource(car))
+        known.setNightSource(car, "sunset")
+        assertEquals("sunset", known.nightSource(car))
+        assertNull(known.nightSource("AA:BB:CC:DD:EE:FF"))
+        known.setNightSource(car, null)
+        assertNull(known.nightSource(car))
+        known.setNightSource(car, "sunset")
+        known.forgetCar("Mazda")
+        assertNull(known.nightSource(car))
+    }
+
     @Test fun thatAKnobTiltsIsKeptPerHeadUnitAndForgottenWithTheCar() {
         val car = "00:14:09:A6:C1:A7"
         assertEquals(false, known.tilts(car))
@@ -75,5 +104,16 @@ class KnownHeadUnitsCalibrationTest {
         assertEquals(true, settings.controls.bleKnobTilts)
         settings.controls.bleKnobAddress = "AA:BB:CC:DD:EE:02"
         assertEquals(false, settings.controls.bleKnobTilts)
+    }
+
+    @Test fun aCarIsAllItsHeadUnitsTheLastOneSeenFirst() {
+        known.name("usb:Peugeot|3008", "Peugeot")
+        known.setCalibration("AA:BB:CC:DD:EE:FF", cal, "Citroen")
+        Thread.sleep(5) // the time each was seen, in ms, is the order
+        known.name("00:14:09:A6:C1:A7", "Peugeot")
+        assertEquals(listOf("00:14:09:A6:C1:A7", "USB:PEUGEOT|3008"), known.addressesOf("Peugeot"))
+        known.forgetCar("Peugeot")
+        assertEquals(emptyList<String>(), known.addressesOf("Peugeot"))
+        assertEquals(listOf("AA:BB:CC:DD:EE:FF"), known.addressesOf("Citroen"))
     }
 }

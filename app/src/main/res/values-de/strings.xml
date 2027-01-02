@@ -80,7 +80,6 @@
     <string name="setup_action_forget">Vergessen</string>
     <string name="setup_section_trusted_head_units">Vertraute Head Units</string>
     <string name="setup_trusted_head_units_hint">Ein gekoppeltes kabelloses Auto wird bei der ersten Verbindung vertraut; einer neuen USB- oder Entwickler-Head-Unit erst, nachdem Sie auf Vertrauen getippt haben (in ihrer Benachrichtigung oder auf dem Startbildschirm). Vertrauen Sie nur einer Head Unit, mit der Sie gerade jetzt verbunden sind. Zeigt eine Head Unit später ein anderes Zertifikat an, werden Sie erneut gefragt: Vertrauen Sie ihr nur, wenn ihre Software aktualisiert wurde.</string>
-    <string name="setup_trusted_head_units_empty">Noch keine.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Aussehen</string>
     <string name="setup_choice_colors">Farben</string>
@@ -289,7 +288,6 @@
     <string name="setup_car_key_tel">Telefon</string>
     <string name="setup_car_key_button">Taste %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Nicht mit Google verbunden. Android Auto ist eine Marke von Google LLC.</string>
-    <string name="setup_choice_style">Stil</string>
     <string name="setup_choice_theme">Design</string>
     <string name="setup_choice_layout">Layout</string>
     <string name="setup_layout_taskbar">Taskleiste</string>
@@ -300,7 +298,6 @@
     <string name="theme_night">Nacht</string>
     <string name="theme_frosted_glass">Milchglas</string>
     <string name="theme_dark_glass">Dunkelglas</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Akzentfarbe</string>
     <string name="accent_theme">Vom Design</string>
     <string name="accent_phone">Vom Telefon</string>
@@ -311,7 +308,6 @@
     <string name="accent_blue">Blau</string>
     <string name="accent_white">Weiß</string>
     <string name="setup_switch_dark_bar">Dunkle Leiste, auch bei Tagfarben</string>
-    <string name="setup_switch_passenger">Beifahrermodus: keine Fahreinschränkungen (der Fahrer darf den Bildschirm nicht benutzen)</string>
     <string name="setup_switch_message_notifications">Nachrichtenbenachrichtigungen</string>
     <string name="setup_switch_audio_next_connection">Telefonaudio im Auto (nächste Verbindung)</string>
 
@@ -374,22 +370,11 @@
     <string name="audio_toggle_enable_subtitle">Musik, Podcasts, der Assistent und, je nach Methode, die Navigationsstimme</string>
     <string name="audio_toggle_full_volume_title">Volle Lautstärke ans Auto</string>
     <string name="audio_toggle_full_volume_subtitle">Sendet den Ton mit voller Lautstärke, wie Android Auto, und das Auto regelt die Lautstärke. Vor der ersten Fahrt damit die Lautstärke im Auto herunterdrehen: Es spielt deutlich lauter als vorher. Aus: Die Medienlautstärke des Handys gilt. Mit Audio-Policy-Aufnahme (AARE als System-App, Shizuku oder Root), ab Android 12. Gilt ab der nächsten Verbindung.</string>
-    <string name="audio_using_method">Verwendet: %1$s</string>
-    <string name="audio_no_method">Noch keine Methode eingerichtet: Wählen Sie unten eine aus.</string>
-    <string name="audio_section_methods">Methoden, beste zuerst</string>
-    <string name="audio_policy_ready">Bereit. Musik und Navigationsstimme gehen getrennt ins Auto, das Telefon bleibt stumm.</string>
     <string name="audio_method_policy">Systemweite Audioweiterleitung (wie Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, Musik und Navigation getrennt (wie Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku oder root</string>
     <string name="audio_method_root_policy">Root, Musik und Navigation getrennt</string>
     <string name="audio_method_playback_capture">Bildschirmaufnahme-Berechtigung</string>
-    <string name="audio_policy_not_ready">Wie Android Auto: Musik und Navigationsstimme getrennt, Telefonlautsprecher aus. Erfordert ein gerootetes Telefon: Installieren Sie AARE als Systemapp mit dem Magisk-Modul (siehe die README).</string>
-    <string name="audio_shizuku_ready">Bereit. Alles, was das Telefon abspielt, geht ins Auto, einschließlich Navigationsstimme; das Telefon bleibt stumm.</string>
-    <string name="audio_shizuku_needs_android12">Erfordert Android 12 oder neuer.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku läuft: Tippen, um AARE zu erlauben.</string>
-    <string name="audio_shizuku_install_hint">Kein Root erforderlich. Installieren Sie Shizuku, starten Sie es (drahtloses Debugging, einmal pro Neustart), und kommen Sie dann hierher zurück.</string>
-    <string name="audio_playback_ready">Bereit. Nur Medien: keine Navigationsstimme, manche Apps nehmen nicht teil, und das Telefon spielt weiterhin mit.</string>
-    <string name="audio_playback_not_ready">Funktioniert überall, mit Einschränkungen: nur Medien, keine Navigationsstimme. Android fragt nach der Bildschirmaufnahme: Wählen Sie Gesamten Bildschirm (wird auch vom Telefonbildschirm verwendet).</string>
     <string name="audio_notice_setup_hint">Öffnen Sie AARE auf dem Telefon und richten Sie Autoaudio ein, um das Telefon im Auto zu hören</string>
     <string name="audio_section_car_mic">Mikrofon des Autos</string>
     <string name="audio_toggle_car_mic_title">Mikrofon des Autos für Telefon-Apps</string>
@@ -673,7 +658,6 @@
     <string name="about_link_issues">Probleme</string>
     <string name="about_link_discussions">Diskussionen</string>
     <string name="about_section_thanks_title">Danke</string>
-    <string name="about_thanks_security_review">Sicherheitsüberprüfung</string>
     <string name="about_thanks_code_and_docs">Code und Dokumentation</string>
     <string name="about_thanks_head_unit_reports">Berichte zu Head-Units</string>
     <string name="about_thanks_reports">Berichte und Ideen</string>
@@ -710,9 +694,7 @@
     <string name="vehicles_builtin_fixes_title">Mitgelieferte Fahrzeugkorrekturen</string>
     <string name="vehicles_builtin_fixes_subtitle">Korrekturen, die AARE für bestimmte Head Units mitbringt: kein Kabellos, wo es scheitert, Videogröße, Navigationsansagen, Elektroautos, Pixelform des Bildschirms, Name des Beenden-Eintrags, WLAN, das jedes Mal anders heißt. Aus: jedes Auto verhält sich wie bisher. Eine Regel in vehicles.json kann sie für ein Auto einschalten (builtInFixes).</string>
     <string name="quirks_section_title">Auto-Eigenheiten</string>
-    <string name="quirks_subtitle">Das, ist die Liste der Eigenheiten.</string>
     <string name="quirks_hint">Überschreibt die Eigenheiten aus vehicles.json für ein Auto: die zuletzt verbundene Head Unit. Automatisch behält, was die mitgelieferten Fahrzeugkorrekturen und deine vehicles.json dafür festlegen. Andere Autos sind nicht betroffen.</string>
-    <string name="quirks_for_car">Für %1$s</string>
     <string name="quirks_no_car">Verbinde dich einmal mit einem Auto: seine Eigenheiten lassen sich dann hier ändern.</string>
     <string name="quirks_automatic">Automatisch</string>
     <string name="quirks_on">Ein</string>
@@ -732,9 +714,6 @@
     <string name="quirks_pause_on_guidance_only_title">Musik bei reiner Navigation pausieren</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Ein: eine unaufgeforderte Freigabe nur für Navigation durch das Auto pausiert die Musik des Telefons, die bei der nächsten Freigabe des Autos wieder spielt. Aus: die Musik spielt weiter.</string>
     <string name="quirks_wireless_title">Kabellos mit diesem Auto</string>
-    <string name="quirks_wireless_subtitle">Automatisch: verbindet sich kabellos, außer die mitgelieferten Fahrzeugkorrekturen oder deine vehicles.json sagen, dass diese Head Unit es nicht kann. Erlauben: verbindet sich trotzdem kabellos. Blockieren: verbindet sich nie kabellos mit diesem Auto; andere Autos und der Schalter Kabellos sind nicht betroffen.</string>
-    <string name="quirks_wireless_allow">Erlauben</string>
-    <string name="quirks_wireless_block">Blockieren</string>
     <string name="quirks_changing_wifi_title">Jedes Mal ein neuer WLAN-Name</string>
     <string name="quirks_changing_wifi_subtitle">Für Nachrüst-Bildschirme, deren WLAN bei jeder Verbindung anders heißt (carplay_wifi_…). An: warten, bis das Handy dieses Netz sieht, bevor Android gebeten wird, sich zu verbinden, und etwa drei Minuten lang erneut versuchen, solange der Bildschirm per Bluetooth verbunden bleibt. Aus: wie bei jedem Auto.</string>
     <string name="ble_knob_title">Bluetooth-Drehregler</string>
@@ -805,8 +784,6 @@
     <string name="setup_nothing_to_open">Dieses Telefon hat keine App, die dies öffnen kann</string>
     <string name="setup_wallpaper_failed">Dieses Foto konnte nicht als Hintergrundbild verwendet werden</string>
     <string name="msg_autoreply_default">Ich fahre gerade und antworte später.</string>
-    <string name="audio_root_ready">Bereit, über Root. Alles, was das Telefon abspielt, geht ans Auto, einschließlich der Navigationsstimme; das Telefon bleibt stumm.</string>
-    <string name="audio_shizuku_or_root_hint">Auf einem gerooteten Telefon (KernelSU, Magisk, APatch …) tippen, um Root zu erlauben. Andernfalls Shizuku installieren und starten (drahtloses Debugging, einmal pro Neustart).</string>
     <string name="dash_menu_exit_to_car">Zurück zum Auto</string>
     <string name="media_action_retry">Wiederholen</string>
     <string name="media_error_fix">Beheben</string>

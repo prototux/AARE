@@ -10,6 +10,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.ui.theme.OverMap
 import kotlin.math.roundToInt
 
 /** The cards of [plan], each in its place, with the layout editor over them while it is open. */
@@ -23,6 +24,10 @@ internal fun DashGrid(
     navMap: @Composable (CarAppEntry, Modifier) -> Unit,
     hasContent: (String) -> Boolean,
     ownCards: Map<String, String>,
+    /** The map under the cards on the whole screen; null: it is one of them. */
+    under: (@Composable () -> Unit)? = null,
+    /** Only the map is shown: the app list lies where the cards would be half seen. */
+    cardsHidden: Boolean = false,
 ) {
     val editor = plan.editor
     val geometry = plan.geometry
@@ -34,11 +39,13 @@ internal fun DashGrid(
         // switching layouts doesn't re-create it, so the map card keeps the navigation app's
         // surface. A new layout moves each card from where it was (see morphFrom).
         val seen = HashMap<String, Int>()
+        under?.invoke()
         geometry.leaves.forEachIndexed { i, (leaf, rect) ->
             val n = (seen[leaf.cardId] ?: 0) + 1
             seen[leaf.cardId] = n
             val cardKey = "${leaf.cardId}#$n"
-            key(cardKey) {
+            val drawn = under == null || (!cardsHidden && leaf.id != plan.primaryMap)
+            if (drawn) key(cardKey) {
                 val slotFocus = knobFocus.slot(cardKey)
                 // The card's own padding shrinks it inside its slot (smaller with the shelf's preview).
                 val card = rect.padded((leaf.padDp * k).roundToInt())
@@ -47,9 +54,16 @@ internal fun DashGrid(
                     Modifier.snapTo(placed)
                         .focusRequester(slotFocus)
                         .onFocusChanged { if (it.hasFocus && !previewing) knobFocus.lastFocusedCard = cardKey }
-                        .morphFrom(placed, switching).editorDrag(editor, leaf.id),
+                        .morphFrom(placed, switching).editorDrag(editor, leaf.id)
+                        .let { if (under != null) it.holdsTouches() else it },
                 ) {
-                    SlotLook(plan, leaf, card, ownCards) { SlotCards(plan, leaf, card, state, actions, navMap, hasContent) }
+                    val slot: @Composable () -> Unit = {
+                        SlotLook(plan, leaf, card, ownCards) {
+                            if (leaf.cardId == MESSAGE_SLOT) MessageCard(state, actions, Modifier.fillMaxSize())
+                            else SlotCards(plan, leaf, card, state, actions, navMap, hasContent)
+                        }
+                    }
+                    if (under != null) OverMap(slot) else slot()
                     if (editor != null) EditorVeil(editor, leaf, i, card, geometry)
                 }
             }

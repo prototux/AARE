@@ -78,17 +78,32 @@ object FaceStore {
         val old = FaceSpec.parse(json).name.let { name -> _own.value.firstOrNull { it.spec?.name == name } }
         if (old == null && _own.value.size >= MAX_FACES) throw FaceException("there are already $MAX_FACES cards")
         val face = Face(old?.id ?: newId(), json)
+        write(context, face)
+        _own.value = if (old == null) _own.value + face else _own.value.map { if (it === old) face else it }
+        return face
+    }
+
+    /** Puts a card that was just [delete]d back, under its own id and in its place. */
+    suspend fun restore(context: Context, face: Face) = withContext(Dispatchers.IO) { restoreNow(context, face) }
+
+    @Synchronized
+    private fun restoreNow(context: Context, face: Face) {
+        loadNow(context)
+        if (_own.value.any { it.id == face.id }) return
+        write(context, face)
+        _own.value = (_own.value + face).sortedBy { it.id }
+    }
+
+    private fun write(context: Context, face: Face) {
         val file = File(dir(context), "${face.id}.json")
         // To a temporary file first: a full disk doesn't leave half a card.
         val tmp = File(dir(context), "${face.id}.tmp")
         try {
-            tmp.writeText(json)
+            tmp.writeText(face.json)
             check(tmp.renameTo(file)) { "can't write ${file.name}" }
         } finally {
             tmp.delete()
         }
-        _own.value = if (old == null) _own.value + face else _own.value.map { if (it === old) face else it }
-        return face
     }
 
     suspend fun delete(context: Context, id: String) = withContext(Dispatchers.IO) { deleteNow(context, id) }

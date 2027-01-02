@@ -117,27 +117,52 @@ data class CarColors(
     val yellow: Color,
     /** Text on a light background an app supplied (white text goes on dark ones). */
     val inkOnLight: Color,
+    /** A second accent for what is running ([running]); null: the accent. */
+    val run: Color? = null,
+    /** A third one for what warns ([warning]); null: [red]. */
+    val warn: Color? = null,
+    /** The digits of clocks and gauges ([digits]); null: the text's. */
+    val display: Color? = null,
+    /** A dial's face, and its ticks and numbers; null: the lowest surface, and the text's colour. */
+    val dial: Color? = null,
+    val dialInk: Color? = null,
+    /** App icons drawn as symbols; null: the accent inside a frame, else the text's colour. */
+    val icon: Color? = null,
+    /** The picture on the button that switches dashboard layouts; null: in the colour of the bar's other icons. */
+    val layoutIcon: LayoutIconColors? = null,
 )
+
+/** The colours of a layout's outline: its [line], and what fills the [map]'s box and the other [card]s'. */
+@Immutable
+data class LayoutIconColors(val line: Color, val map: Color, val card: Color = Color.Transparent) {
+    companion object {
+        /** All in [tint], the map's box a lighter shade of it. */
+        fun of(tint: Color) = LayoutIconColors(line = tint, map = tint.copy(alpha = tint.alpha * 0.45f))
+    }
+}
 
 val LocalCarColors = staticCompositionLocalOf { AareTheme.nightColors }
 
 /**
  * A car-screen theme: what things look like (colours, type, shapes, sizes), not where they go;
- * that is the layout's job (see `CarLayout`). Every value is plain data, so a theme could later be
- * read from a file; for now a new theme is a new entry in [CarThemes].
+ * that is the layout's job (see `CarLayout`). Every value is plain data.
  */
 @Immutable
 data class CarThemeSpec(
     /** Stored in the settings: never change it once released. */
     val id: String,
-    /** Shown in the settings: a name like "AARE" or "CarPlay", or [nameRes] if set (a word to translate). */
+    /** Shown in the settings: a name like "AARE" or "Playful", or [nameRes] if set (a word to translate). */
     val name: String,
     @StringRes val nameRes: Int = 0,
+    /** What it looks like, in a sentence. */
+    @StringRes val aboutRes: Int,
     val day: ColorScheme,
     val night: ColorScheme,
     val dayColors: CarColors,
     val nightColors: CarColors,
     val typography: Typography,
+    /** The letters [typography] is set in where the theme is drawn (`CarThemes.drawn`), if not its own. */
+    val font: CarFont = CarFont(),
     val shapes: Shapes,
     /** App icons: round on Android, rounded squares on iOS. */
     val appIcon: Shape = CircleShape,
@@ -152,29 +177,44 @@ data class CarThemeSpec(
      * (`CarAccents`), or the one the settings pick. [day] and [night] are then rebuilt by `tinted`.
      */
     val singleColor: String? = null,
-    /** An outline around the dashboard cards, in the outline colour (0: none). */
-    val cardBorder: Dp = 0.dp,
     /** A phosphor-like halo around text, in the accent colour (single-colour themes). */
     val glow: Boolean = false,
-    /** App icons drawn in the accent colour instead of their own (single-colour themes). */
-    val tintIcons: Boolean = false,
-    /** The clock on a seven-segment display ([SegmentFont]), its unlit segments faintly behind. */
-    val segmentClock: Boolean = false,
     /**
      * A gradient behind the whole screen, for themes whose surfaces are translucent (glass); empty:
      * the background color alone.
      */
     val dayBackdrop: List<Color> = emptyList(),
     val nightBackdrop: List<Color> = emptyList(),
+    /** How its parts are drawn, by night and, unless [daySkin] says otherwise, by day. */
+    val skin: CarSkin = CarSkin(),
+    val daySkin: CarSkin = skin,
+    /** Arrangements of the cards it brings, offered beside the user's own; the first shows by default. None: the automatic one. */
+    val layouts: List<ThemeLayout> = emptyList(),
 )
 
-/** The theme's backdrop gradient behind a whole screen, in the colors now applied; none when it has none. */
+/**
+ * What lies behind a whole screen: the theme's backdrop gradient, in the colours now applied, and the
+ * skin's background pattern; nothing when it has neither. What is drawn over this must then let it
+ * show: see [carSurfaceColor].
+ */
 @Composable
 fun Modifier.carBackdrop(): Modifier {
     val theme = LocalCarTheme.current
-    val stops = if (MaterialTheme.colorScheme == theme.night) theme.nightBackdrop else theme.dayBackdrop
-    return if (stops.size < 2) this else background(Brush.linearGradient(stops))
+    val scheme = MaterialTheme.colorScheme
+    val stops = if (scheme == theme.night) theme.nightBackdrop else theme.dayBackdrop
+    val gradient = if (stops.size < 2) this else background(Brush.linearGradient(stops))
+    val pattern = LocalCarSkin.current.background
+    if (pattern == Pattern.NONE) return gradient
+    return if (stops.size < 2) {
+        gradient.background(scheme.background).carPattern(pattern, scheme.background, listOf(scheme.background, scheme.primary, scheme.tertiary, scheme.secondary))
+    } else {
+        gradient.carPattern(pattern, stops.first(), stops, CURVES_BACKDROP)
+    }
 }
+
+/** The colour of a screen's own surface over [carBackdrop]: clear where the backdrop drew a pattern. */
+@Composable
+fun carSurfaceColor(): Color = if (LocalCarSkin.current.background == Pattern.NONE) MaterialTheme.colorScheme.background else Color.Transparent
 
 /**
  * DSEG7 Classic, a seven-segment display font (SIL Open Font License 1.1, bundled with its licence
@@ -197,12 +237,14 @@ val LocalCarTheme = staticCompositionLocalOf { AareTheme }
 fun CarTheme(night: Boolean, theme: CarThemeSpec = LocalCarTheme.current, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (night) theme.night else theme.day,
-        typography = theme.typography,
+        // A glow is light: there is none around dark text.
+        typography = if (theme.glow && !night && !isLightText(theme.day.onSurface)) remember(theme.typography) { theme.typography.unlit() } else theme.typography,
         shapes = theme.shapes,
     ) {
         CompositionLocalProvider(
             LocalCarTheme provides theme,
             LocalCarColors provides if (night) theme.nightColors else theme.dayColors,
+            LocalCarSkin provides if (night) theme.skin else theme.daySkin,
             LocalCarDimens provides theme.dimens.scaled(LocalCarControlScale.current, LocalCarTouchScale.current),
             content = content,
         )
@@ -255,7 +297,9 @@ internal val CarTypography = Typography(
     bodyLarge = TextStyle(fontSize = 24.sp, lineHeight = 32.sp),
     bodyMedium = TextStyle(fontSize = 22.sp, lineHeight = 30.sp),
     labelLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
+    bodySmall = TextStyle(fontSize = 18.sp, lineHeight = 24.sp),
     labelMedium = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
 )
 
 /**

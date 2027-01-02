@@ -23,6 +23,7 @@ import net.prototux.aare.link.CarKeyCodes.KEYCODE_TURN_CARD
 import net.prototux.aare.link.CarKeyReport
 import net.prototux.aare.link.CarTouch
 import net.prototux.aare.link.CarTouchpad
+import net.prototux.aare.link.TouchAction
 import net.prototux.aare.player.VideoFloatingPlace
 import net.prototux.aare.player.VideoSession
 import net.prototux.aare.ui.car.CarKnobCapture
@@ -101,8 +102,13 @@ internal class SessionInput(shared: SessionShared, private val video: SessionVid
         override fun onTouch(touch: CarTouch) {
             // The calibration tool takes the raw touches; the car UI gets none meanwhile.
             if (calibration.capturing) return calibration.onTouchFromReader(touch)
-            if (video.touches++ == 0) net.prototux.aare.SessionAapLog.i("first touch from the car")
-            display?.dispatchTouch(this@SessionInput.touch?.map(touch) ?: return)
+            val mapper = this@SessionInput.touch
+            if (video.touches++ == 0) {
+                val first = touch.points.firstOrNull()
+                net.prototux.aare.SessionAapLog.i("first touch from the car" + if (mapper != null && first != null) ": ${mapper.explain(first.x, first.y)}" else "")
+            }
+            if (touch.action == TouchAction.DOWN) touch.points.firstOrNull()?.let(video::noteReach)
+            display?.dispatchTouch(mapper?.map(touch) ?: return)
         }
 
         override fun onKeys(keys: List<CarKeyReport>) {

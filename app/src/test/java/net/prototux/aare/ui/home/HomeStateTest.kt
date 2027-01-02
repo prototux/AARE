@@ -39,6 +39,22 @@ class HomeStateTest {
         assertEquals(HomeState.InCar(noSound = true), homeState(true, 1, rows(true, true, false)))
     }
 
+    private fun withCertificate(certificate: Boolean, permissions: Boolean) =
+        listOf(Row(Item.CERTIFICATE, certificate)) + rows(permissions, false, false)
+
+    @Test fun `the certificate is the first step of a new phone`() {
+        assertEquals(HomeState.SetUp(Item.CERTIFICATE, 1, 4), homeState(false, 0, withCertificate(certificate = false, permissions = false)))
+        assertEquals(HomeState.SetUp(Item.PERMISSIONS, 2, 4), homeState(false, 0, withCertificate(certificate = true, permissions = false)))
+        // Still asked when what Android grants is mostly there already.
+        assertEquals(HomeState.SetUp(Item.CERTIFICATE, 3, 4), homeState(false, 0, listOf(Row(Item.CERTIFICATE, false)) + rows(true, true, false)))
+    }
+
+    @Test fun `with a known car the certificate step isn't brought up`() {
+        assertEquals(HomeState.Fix(Item.PERMISSIONS), homeState(false, 1, withCertificate(certificate = false, permissions = false)))
+        val allAllowed = listOf(Row(Item.CERTIFICATE, false)) + rows(true, true, true)
+        assertEquals(HomeState.Ready(2), homeState(false, 2, allAllowed))
+    }
+
     private val store = DashLayoutStore()
         .rememberHeadUnit(HeadUnitKey("Golf", 800, 480))
         .rememberHeadUnit(HeadUnitKey("Yaris", 1280, 720))

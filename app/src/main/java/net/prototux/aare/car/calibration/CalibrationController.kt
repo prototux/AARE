@@ -41,6 +41,7 @@ object CalibrationHub {
     fun cancel() = controller?.cancel()
     fun dismiss() = controller?.dismiss()
     fun resetSaved() = controller?.resetSaved()
+    fun undoReset() = controller?.undoReset()
 }
 
 /**
@@ -87,6 +88,7 @@ class CalibrationController(private val host: Host, private val main: Scheduler)
     private val taps = arrayOfNulls<Pair<Double, Double>>(4)
     private var retries = 0
     private var candidate: TouchCalibration? = null
+    private var removed: TouchCalibration? = null
     private var verifyLeft = 0
 
     private fun set(s: CalState) { state = s; CalibrationHub.publish(this, s) }
@@ -154,8 +156,19 @@ class CalibrationController(private val host: Host, private val main: Scheduler)
     fun resetSaved() {
         if (capturing || state is CalState.Area) return
         log("reset for ${host.car}: back to the car's own values")
+        removed = frame?.saved
         host.apply(null)
         set(CalState.Result(CalState.Outcome.RESET))
+    }
+
+    /** From the result of [resetSaved]: the calibration it removed is in use again. */
+    fun undoReset() {
+        val c = removed ?: return
+        if ((state as? CalState.Result)?.outcome != CalState.Outcome.RESET) return
+        removed = null
+        log("reset undone for ${host.car}")
+        host.apply(c)
+        set(ready())
     }
 
     /** Reader thread: the first finger's touch-down position, raw. */
@@ -202,7 +215,7 @@ class CalibrationController(private val host: Host, private val main: Scheduler)
                 val p = frame ?: return
                 val c = TouchCalibration(f.ax, f.bx, f.cx, f.ay, f.by, f.cy,
                     margins[0].toDouble() / p.width, margins[1].toDouble() / p.height,
-                    margins[2].toDouble() / p.width, margins[3].toDouble() / p.height)
+                    margins[2].toDouble() / p.width, margins[3].toDouble() / p.height, p.width, p.height)
                 log("fitted, max error %.4f of the frame: ${c.describe()}".format(f.maxError))
                 candidate = c
                 val centre = CalibrationMath.centre(p.width, p.height, margins.toIntArray())

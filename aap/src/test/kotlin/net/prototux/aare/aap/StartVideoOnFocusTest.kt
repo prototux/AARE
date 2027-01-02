@@ -13,32 +13,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * vehicles.json `startVideoOnFocus` (VideoChannel's startOnFocus): the stream starts once the car
- * hands over its screen, and anyway if it never answers the focus request (the fallback, from
- * filipeniquini's VW Play fix, #162). Off, the stream starts on the Config, as it always has.
+ * The stream starts once the car hands over its screen, and anyway if it never answers the focus
+ * request (the fallback, from filipeniquini's VW Play fix, #162). With vehicles.json
+ * `startVideoOnFocus: false` (VideoChannel's startOnFocus), it starts on the Config.
  */
 class StartVideoOnFocusTest {
     private var hu: HeadUnitSimulator? = null
     private val configChosen = CountDownLatch(1)
     private val focusGained = CountDownLatch(1)
     private val streaming = AtomicBoolean(true)
+    private val notes = CopyOnWriteArrayList<String>()
     @Volatile private var video: VideoChannel? = null
 
     private val sim get() = hu!!
     private val channel get() = video!!
     private val videoStarts get() = sim.starts[sim.video]?.size ?: 0
 
-    private fun connect(startOnFocus: Boolean, answerVideoFocus: Boolean) {
+    private fun connect(startOnFocus: Boolean, answerVideoFocus: Boolean, focusBeforeConfig: Boolean = false) {
         val server = ServerSocket(0)
         val huSocket = Socket("127.0.0.1", server.localPort)
         val phoneSocket = server.accept()
         server.close()
-        hu = HeadUnitSimulator(SocketTransport(huSocket), maxUnacked = 2, answerVideoFocus = answerVideoFocus)
+        hu = HeadUnitSimulator(SocketTransport(huSocket), maxUnacked = 2, answerVideoFocus = answerVideoFocus, focusBeforeConfig = focusBeforeConfig)
         val id = SelfSignedCertificate.generate("phone")
         AapSession(
             SocketTransport(phoneSocket),
@@ -91,10 +93,11 @@ class StartVideoOnFocusTest {
         }
         override fun onVideoFocus(projected: Boolean) { if (projected) focusGained.countDown() }
         override fun onKeyFrameNeeded() {}
+        override fun onNote(line: String) { notes += line }
     }
 
     @Test
-    fun byDefaultTheStreamStartsOnTheConfigWithoutFallback() {
+    fun turnedOffTheStreamStartsOnTheConfigWithoutFallback() {
         connect(startOnFocus = false, answerVideoFocus = false)
         assertTrue("START right after the config", eventually { videoStarts == 1 })
         assertFalse("the fallback is only for the cars that need it", channel.assumeProjectedIfUnanswered())
@@ -125,6 +128,20 @@ class StartVideoOnFocusTest {
         assertTrue("frames should reach the head unit", sim.firstVideoFrame.await(5, TimeUnit.SECONDS))
         assertFalse("applied once only", channel.assumeProjectedIfUnanswered())
         assertEquals(1, videoStarts)
+    }
+
+    /** #274: the focus came before the Config, and the stream was started on both. */
+    @Test
+    fun aFocusBeforeTheConfigGivesOneStart() {
+        for (onFocus in listOf(true, false)) {
+            connect(startOnFocus = onFocus, answerVideoFocus = false, focusBeforeConfig = true)
+            assertTrue("START with the config", eventually { videoStarts == 1 })
+            assertTrue("the car gave its screen: nobody asks again", channel.focusHeard)
+            assertFalse("nor assumes it", channel.assumeProjectedIfUnanswered())
+            Thread.sleep(200)
+            assertEquals(1, videoStarts)
+            hu?.stop()
+        }
     }
 
     @Test
@@ -179,7 +196,7 @@ class StartVideoOnFocusTest {
         assertEquals("every START but the running one was stopped", videoStarts - 1, sim.videoStops.get())
     }
 
-    /** The car's own screen (reverse camera) and back: a new session, as without the quirk. */
+    /** The car's own screen (reverse camera) and back: a new session, as when it starts on the Config. */
     @Test
     fun focusLossStopsTheStreamAndFocusGainStartsANewSession() {
         connect(startOnFocus = true, answerVideoFocus = true)
@@ -194,5 +211,32 @@ class StartVideoOnFocusTest {
         assertTrue("a new session", eventually { videoStarts == 2 })
         assertTrue("the decoder setup is sent again", eventually { sim.codecConfigs.get() > configsBefore })
         assertTrue("frames flow in the new session", eventually { sim.videoFrames.get() > stopped + 10 })
+    }
+
+    /** What a report of a black screen needs: each START, and how far it got when the car takes its screen back at once. */
+    @Test
+    fun theLogTellsOfEachStartAndOfAScreenTakenBack() {
+        connect(startOnFocus = true, answerVideoFocus = true)
+        assertTrue(sim.firstVideoFrame.await(5, TimeUnit.SECONDS))
+        assertTrue("one line for the first stream: $notes", eventually { notes.size == 1 })
+        assertTrue(notes[0], notes[0].startsWith("video: stream 0 starts with #0, ") && "after it gave its screen" in notes[0])
+
+        sim.requestFocusNative()
+        assertTrue("$notes", eventually { notes.size == 2 })
+        assertTrue(notes[1], Regex("video: the car took its screen back after \\d+ ms, with [1-9]\\d* pictures sent and \\d+ acknowledged").matches(notes[1]))
+
+        sim.requestFocusProjected()
+        assertTrue("$notes", eventually { notes.size == 3 })
+        assertTrue("the codec config was made by then: ${notes[2]}", notes[2].startsWith("video: stream 1 starts") && notes[2].endsWith("codec config 5 bytes"))
+    }
+
+    @Test
+    fun aScreenThePhoneGivesBackIsNoNews() {
+        connect(startOnFocus = true, answerVideoFocus = true)
+        assertTrue(sim.firstVideoFrame.await(5, TimeUnit.SECONDS))
+        channel.requestNativeFocus()
+        assertTrue("the car shows its own screen", eventually { sim.videoStops.get() == 1 })
+        Thread.sleep(200)
+        assertEquals("only the start: $notes", 1, notes.size)
     }
 }

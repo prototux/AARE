@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Quên</string>
     <string name="setup_section_trusted_head_units">Đầu đĩa được tin tưởng</string>
     <string name="setup_trusted_head_units_hint">Xe không dây đã ghép đôi được tin tưởng ngay từ lần kết nối đầu tiên; đầu đĩa USB hoặc đầu đĩa dành cho nhà phát triển mới chỉ được tin tưởng sau khi bạn nhấn Tin tưởng (trong thông báo hoặc trên màn hình chính). Chỉ nên tin tưởng đầu đĩa mà bạn đang kết nối ngay lúc này. Nếu sau đó đầu đĩa hiển thị chứng chỉ khác, bạn sẽ được hỏi lại: chỉ tin tưởng nếu phần mềm của nó đã được cập nhật.</string>
-    <string name="setup_trusted_head_units_empty">Chưa có.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Giao diện</string>
     <string name="setup_choice_colors">Màu sắc</string>
@@ -276,7 +275,6 @@
     <string name="setup_car_key_tel">Điện thoại</string>
     <string name="setup_car_key_button">Nút %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Không liên kết với Google. Android Auto là thương hiệu của Google LLC.</string>
-    <string name="setup_choice_style">Kiểu</string>
     <string name="setup_choice_theme">Giao diện</string>
     <string name="setup_choice_layout">Bố cục</string>
     <string name="setup_layout_taskbar">Thanh tác vụ</string>
@@ -285,7 +283,6 @@
     <string name="setup_style_custom">Tùy chỉnh</string>
     <string name="theme_high_contrast">Tương phản cao</string>
     <string name="theme_night">Ban đêm</string>
-    <string name="theme_retro">Cổ điển</string>
     <string name="setup_choice_accent">Màu nhấn</string>
     <string name="accent_theme">Của giao diện</string>
     <string name="accent_phone">Của điện thoại</string>
@@ -296,7 +293,6 @@
     <string name="accent_blue">Xanh dương</string>
     <string name="accent_white">Trắng</string>
     <string name="setup_switch_dark_bar">Thanh tối, ngay cả khi dùng màu ban ngày</string>
-    <string name="setup_switch_passenger">Chế độ hành khách: không có hạn chế khi lái xe (người lái không được dùng màn hình)</string>
     <string name="setup_switch_message_notifications">Thông báo tin nhắn</string>
     <string name="setup_switch_audio_next_connection">Âm thanh điện thoại trên xe (lần kết nối tiếp theo)</string>
 
@@ -355,22 +351,11 @@
     <string name="audio_settings_title">Âm thanh xe hơi</string>
     <string name="audio_toggle_enable_title">Âm thanh điện thoại trên xe</string>
     <string name="audio_toggle_enable_subtitle">Nhạc, podcast, trợ lý ảo và, tùy phương thức, giọng điều hướng</string>
-    <string name="audio_using_method">Đang dùng: %1$s</string>
-    <string name="audio_no_method">Chưa thiết lập phương thức nào: hãy chọn một phương thức dưới đây.</string>
-    <string name="audio_section_methods">Các phương thức, tốt nhất trước</string>
-    <string name="audio_policy_ready">Đã sẵn sàng. Nhạc và giọng điều hướng truyền riêng đến xe, điện thoại vẫn im lặng.</string>
     <string name="audio_method_policy">Định tuyến âm thanh hệ thống (giống Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, nhạc và điều hướng tách riêng (giống Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku hoặc root</string>
     <string name="audio_method_root_policy">Root, nhạc và điều hướng tách riêng</string>
     <string name="audio_method_playback_capture">Quyền ghi màn hình</string>
-    <string name="audio_policy_not_ready">Giống Android Auto: nhạc và giọng điều hướng tách riêng, loa điện thoại tắt. Cần điện thoại đã root: cài AARE như ứng dụng hệ thống bằng module Magisk (xem README).</string>
-    <string name="audio_shizuku_ready">Đã sẵn sàng. Mọi âm thanh điện thoại phát ra đều truyền đến xe, kể cả giọng điều hướng; điện thoại vẫn im lặng.</string>
-    <string name="audio_shizuku_needs_android12">Cần Android 12 hoặc mới hơn.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku đang chạy: nhấn để cho phép AARE.</string>
-    <string name="audio_shizuku_install_hint">Không cần root. Cài Shizuku, khởi động nó (gỡ lỗi không dây, một lần mỗi khi khởi động lại máy), rồi trở lại đây.</string>
-    <string name="audio_playback_ready">Đã sẵn sàng. Chỉ phương tiện: không có giọng điều hướng, một số ứng dụng không hỗ trợ, và điện thoại vẫn tiếp tục phát.</string>
-    <string name="audio_playback_not_ready">Hoạt động ở mọi nơi, nhưng có hạn chế: chỉ phương tiện, không có giọng điều hướng. Android sẽ hỏi quyền ghi màn hình: chọn Toàn bộ màn hình (cũng được dùng cho màn hình điện thoại).</string>
     <string name="audio_notice_setup_hint">Mở AARE trên điện thoại và thiết lập âm thanh xe hơi để nghe điện thoại trên xe</string>
     <string name="audio_section_car_mic">Micrô của xe</string>
     <string name="audio_toggle_car_mic_title">Micrô của xe cho ứng dụng điện thoại</string>
@@ -654,7 +639,6 @@
     <string name="about_link_issues">Vấn đề</string>
     <string name="about_link_discussions">Thảo luận</string>
     <string name="about_section_thanks_title">Lời cảm ơn</string>
-    <string name="about_thanks_security_review">Đánh giá an ninh</string>
     <string name="about_thanks_code_and_docs">Mã nguồn và tài liệu</string>
     <string name="about_thanks_head_unit_reports">Báo cáo về đầu đĩa</string>
     <string name="about_thanks_reports">Báo cáo và ý tưởng</string>
@@ -691,9 +675,7 @@
     <string name="vehicles_builtin_fixes_title">Bản sửa lỗi xe tích hợp</string>
     <string name="vehicles_builtin_fixes_subtitle">Các bản sửa lỗi AARE cung cấp cho một số đầu xe cụ thể: không kết nối không dây ở nơi nó lỗi, kích thước video, giọng dẫn đường, xe điện, hình dạng điểm ảnh màn hình, tên mục Thoát, Wi-Fi đổi tên mỗi lần. Tắt: mọi xe hoạt động như trước. Một quy tắc trong vehicles.json có thể bật chúng cho một xe (builtInFixes).</string>
     <string name="quirks_section_title">Điểm đặc thù của xe</string>
-    <string name="quirks_subtitle">Đây, là danh sách điểm đặc thù.</string>
     <string name="quirks_hint">Ghi đè điểm đặc thù trong vehicles.json cho một xe: đầu xe kết nối gần nhất. Tự động giữ nguyên những gì bản sửa lỗi xe tích hợp và vehicles.json của bạn quy định cho xe đó. Các xe khác không bị ảnh hưởng.</string>
-    <string name="quirks_for_car">Cho %1$s</string>
     <string name="quirks_no_car">Kết nối với một xe một lần: sau đó có thể thay đổi điểm đặc thù của xe đó tại đây.</string>
     <string name="quirks_automatic">Tự động</string>
     <string name="quirks_on">Bật</string>
@@ -713,9 +695,6 @@
     <string name="quirks_pause_on_guidance_only_title">Tạm dừng nhạc khi chỉ cấp quyền dẫn đường</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Bật: việc xe tự cấp quyền chỉ cho dẫn đường mà không được yêu cầu sẽ tạm dừng nhạc trên điện thoại, nhạc phát lại khi xe cấp quyền lần kế tiếp. Tắt: nhạc vẫn tiếp tục phát.</string>
     <string name="quirks_wireless_title">Không dây với xe này</string>
-    <string name="quirks_wireless_subtitle">Tự động: kết nối không dây trừ khi bản sửa lỗi xe tích hợp hoặc vehicles.json của bạn cho biết đầu xe này không thể. Cho phép: vẫn kết nối không dây trong trường hợp đó. Chặn: không bao giờ kết nối không dây với xe này; các xe khác và công tắc Không dây không bị ảnh hưởng.</string>
-    <string name="quirks_wireless_allow">Cho phép</string>
-    <string name="quirks_wireless_block">Chặn</string>
     <string name="quirks_changing_wifi_title">Tên Wi-Fi mới mỗi lần</string>
     <string name="quirks_changing_wifi_subtitle">Dành cho màn hình gắn thêm có Wi-Fi mang tên mới ở mỗi lần kết nối (carplay_wifi_…). Bật: đợi đến khi điện thoại thấy mạng đó rồi mới yêu cầu Android kết nối, và tiếp tục thử lại khoảng ba phút khi màn hình vẫn kết nối qua Bluetooth. Tắt: như với mọi xe.</string>
     <string name="ble_knob_title">Núm xoay Bluetooth</string>
@@ -782,8 +761,6 @@
     <string name="setup_nothing_to_open">Điện thoại này không có ứng dụng nào để mở nội dung này</string>
     <string name="setup_wallpaper_failed">Không thể dùng ảnh này làm hình nền</string>
     <string name="msg_autoreply_default">Tôi đang lái xe, tôi sẽ trả lời sau.</string>
-    <string name="audio_root_ready">Đã sẵn sàng, qua quyền root. Mọi âm thanh điện thoại phát ra đều chuyển sang xe, kể cả giọng điều hướng; điện thoại vẫn im lặng.</string>
-    <string name="audio_shizuku_or_root_hint">Trên điện thoại đã root (KernelSU, Magisk, APatch…), nhấn để cho phép root. Nếu không, hãy cài Shizuku và khởi động nó (gỡ lỗi không dây, mỗi lần khởi động lại một lần).</string>
     <string name="dash_menu_exit_to_car">Quay lại màn hình xe</string>
     <string name="media_action_retry">Thử lại</string>
     <string name="media_error_fix">Sửa</string>

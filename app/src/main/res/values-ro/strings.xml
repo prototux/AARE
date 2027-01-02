@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Elimină</string>
     <string name="setup_section_trusted_head_units">Unități centrale de încredere</string>
     <string name="setup_trusted_head_units_hint">O mașină wireless asociată este acceptată la prima conectare; o unitate centrală nouă prin USB sau pentru dezvoltatori doar după ce apeși Acceptă (în notificarea ei sau pe ecranul principal). Acceptă doar o unitate centrală la care ești conectat chiar acum. Dacă o unitate centrală afișează mai târziu un certificat diferit, vei fi întrebat din nou: acceptă-l doar dacă software-ul ei a fost actualizat.</string>
-    <string name="setup_trusted_head_units_empty">Niciuna încă.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Aspect</string>
     <string name="setup_choice_colors">Culori</string>
@@ -276,7 +275,6 @@
     <string name="setup_car_key_tel">Telefon</string>
     <string name="setup_car_key_button">Butonul %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Nu este afiliat cu Google. Android Auto este o marcă înregistrată a Google LLC.</string>
-    <string name="setup_choice_style">Stil</string>
     <string name="setup_choice_theme">Temă</string>
     <string name="setup_choice_layout">Aspect</string>
     <string name="setup_layout_taskbar">Bară de activități</string>
@@ -285,7 +283,6 @@
     <string name="setup_style_custom">Personalizat</string>
     <string name="theme_high_contrast">Contrast ridicat</string>
     <string name="theme_night">Noapte</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Culoare de accent</string>
     <string name="accent_theme">A temei</string>
     <string name="accent_phone">A telefonului</string>
@@ -296,7 +293,6 @@
     <string name="accent_blue">Albastru</string>
     <string name="accent_white">Alb</string>
     <string name="setup_switch_dark_bar">Bară întunecată, chiar și cu culori de zi</string>
-    <string name="setup_switch_passenger">Mod pasager: fără restricții de condus (șoferul nu trebuie să folosească ecranul)</string>
     <string name="setup_switch_message_notifications">Notificări de mesaje</string>
     <string name="setup_switch_audio_next_connection">Audio telefon în mașină (la următoarea conectare)</string>
 
@@ -355,22 +351,11 @@
     <string name="audio_settings_title">Audio mașină</string>
     <string name="audio_toggle_enable_title">Audio telefon în mașină</string>
     <string name="audio_toggle_enable_subtitle">Muzică, podcasturi, asistentul și, în funcție de metodă, vocea de navigație</string>
-    <string name="audio_using_method">Se folosește: %1$s</string>
-    <string name="audio_no_method">Nicio metodă nu este încă configurată: alege una mai jos.</string>
-    <string name="audio_section_methods">Metode, în ordinea recomandării</string>
-    <string name="audio_policy_ready">Pregătit. Muzica și vocea de navigație ajung separat în mașină, telefonul rămâne silențios.</string>
     <string name="audio_method_policy">Direcționarea audio a sistemului (ca Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, muzică și navigație separat (ca Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku sau root</string>
     <string name="audio_method_root_policy">Root, muzică și navigație separat</string>
     <string name="audio_method_playback_capture">Permisiunea de captură a ecranului</string>
-    <string name="audio_policy_not_ready">Ca Android Auto: muzica și vocea de navigație separat, difuzorul telefonului dezactivat. Necesită un telefon cu root: instalează AARE ca aplicație de sistem cu modulul Magisk (vezi README).</string>
-    <string name="audio_shizuku_ready">Pregătit. Tot ce redă telefonul ajunge în mașină, inclusiv vocea de navigație; telefonul rămâne silențios.</string>
-    <string name="audio_shizuku_needs_android12">Necesită Android 12 sau o versiune mai nouă.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku este activ: apasă pentru a permite AARE.</string>
-    <string name="audio_shizuku_install_hint">Nu necesită root. Instalează Shizuku, pornește-l (depanare wireless, o dată per repornire), apoi revino aici.</string>
-    <string name="audio_playback_ready">Pregătit. Doar media: fără vocea de navigație, unele aplicații pot renunța, iar telefonul continuă să redea și el.</string>
-    <string name="audio_playback_not_ready">Funcționează oriunde, cu limitări: doar media, fără vocea de navigație. Android cere să capturezi ecranul: alege Ecran întreg (folosit și de ecranul telefonului).</string>
     <string name="audio_notice_setup_hint">Deschide AARE pe telefon și configurează audio mașină pentru a auzi telefonul în mașină</string>
     <string name="audio_section_car_mic">Microfonul mașinii</string>
     <string name="audio_toggle_car_mic_title">Microfonul mașinii pentru aplicațiile telefonului</string>
@@ -654,7 +639,6 @@
     <string name="about_link_issues">Probleme</string>
     <string name="about_link_discussions">Discuții</string>
     <string name="about_section_thanks_title">Mulțumiri</string>
-    <string name="about_thanks_security_review">Revizuire de securitate</string>
     <string name="about_thanks_code_and_docs">Cod și documentație</string>
     <string name="about_thanks_head_unit_reports">Rapoarte despre unitățile centrale</string>
     <string name="about_thanks_reports">Rapoarte și idei</string>
@@ -691,9 +675,7 @@
     <string name="vehicles_builtin_fixes_title">Corecții auto integrate</string>
     <string name="vehicles_builtin_fixes_subtitle">Corecții livrate de AARE pentru anumite unități principale: fără wireless unde eșuează, dimensiunea video, vocea navigației, mașini electrice, forma pixelilor ecranului, numele intrării Ieșire, Wi-Fi care își schimbă numele de fiecare dată. Dezactivat: fiecare mașină funcționează ca înainte. O regulă din vehicles.json le poate activa pentru o mașină (builtInFixes).</string>
     <string name="quirks_section_title">Particularitățile mașinii</string>
-    <string name="quirks_subtitle">Asta, e lista particularităților.</string>
     <string name="quirks_hint">Suprascrie particularitățile din vehicles.json pentru o singură mașină: unitatea principală conectată ultima. Automat păstrează ce spun corecțiile auto integrate și vehicles.json pentru ea. Celelalte mașini nu sunt afectate.</string>
-    <string name="quirks_for_car">Pentru %1$s</string>
     <string name="quirks_no_car">Conectează-te o dată la o mașină: particularitățile ei pot fi apoi schimbate aici.</string>
     <string name="quirks_automatic">Automat</string>
     <string name="quirks_on">Pornit</string>
@@ -713,9 +695,6 @@
     <string name="quirks_pause_on_guidance_only_title">Pauză muzică doar la ghidare</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Pornit: o acordare nesolicitată doar pentru ghidare din partea mașinii pune pauză muzicii telefonului, care se redă din nou la următoarea acordare a mașinii. Oprit: muzica continuă să se redea.</string>
     <string name="quirks_wireless_title">Wireless cu această mașină</string>
-    <string name="quirks_wireless_subtitle">Automat: conectare wireless, cu excepția cazului în care corecțiile auto integrate sau vehicles.json spun că această unitate principală nu poate. Permite: conectare wireless chiar și atunci. Blochează: nu te conecta niciodată wireless la această mașină; celelalte mașini și comutatorul Wireless nu sunt afectate.</string>
-    <string name="quirks_wireless_allow">Permite</string>
-    <string name="quirks_wireless_block">Blochează</string>
     <string name="quirks_changing_wifi_title">Nume Wi-Fi nou de fiecare dată</string>
     <string name="quirks_changing_wifi_subtitle">Pentru ecranele aftermarket a căror rețea Wi-Fi are un nume nou la fiecare conectare (carplay_wifi_…). Activat: așteaptă până când telefonul vede rețeaua înainte de a cere Android să se conecteze și reîncearcă aproximativ trei minute cât timp ecranul rămâne conectat prin Bluetooth. Dezactivat: ca pentru orice mașină.</string>
     <string name="ble_knob_title">Buton rotativ Bluetooth</string>
@@ -782,8 +761,6 @@
     <string name="setup_nothing_to_open">Acest telefon nu are nicio aplicație care poate deschide asta</string>
     <string name="setup_wallpaper_failed">Nu s-a putut folosi această fotografie ca fundal</string>
     <string name="msg_autoreply_default">Conduc acum, voi răspunde mai târziu.</string>
-    <string name="audio_root_ready">Pregătit, prin root. Tot ce redă telefonul ajunge în mașină, inclusiv vocea de navigație; telefonul rămâne tăcut.</string>
-    <string name="audio_shizuku_or_root_hint">Pe un telefon cu root (KernelSU, Magisk, APatch…), apasă pentru a permite accesul root. Altfel, instalează Shizuku și pornește-l (depanare wireless, o dată la fiecare repornire).</string>
     <string name="dash_menu_exit_to_car">Ieșire către mașină</string>
     <string name="media_action_retry">Reîncearcă</string>
     <string name="media_error_fix">Remediază</string>

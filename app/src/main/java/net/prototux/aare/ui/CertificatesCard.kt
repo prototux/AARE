@@ -52,13 +52,15 @@ internal fun CertificatesCard(certs: CertificateStore, state: ProjectionService.
     val settings = remember { Settings(ctx) }
     var autoUpdate by remember { mutableStateOf(settings.app.certAutoUpdate) }
     val scope = rememberCoroutineScope()
+    // Next, if it is the kind every car takes: after a refusal the count may still point at the self-signed one.
+    fun offerNext(added: CertificateStore.Entry) { if (added.isGoogleIssued) settings.link.certificateIndex = certs.indexOf(added.name) }
     val keyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { keyUri ->
         val certUri = pickCert ?: return@rememberLauncherForActivityResult
         if (keyUri == null) return@rememberLauncherForActivityResult
         error = runCatching {
             val cert = ctx.contentResolver.openInputStream(certUri)!!.use { it.readBytes().decodeToString() }
             val key = ctx.contentResolver.openInputStream(keyUri)!!.use { it.readBytes().decodeToString() }
-            certs.importPem(displayName(ctx, certUri), cert, key)
+            offerNext(certs.importPem(displayName(ctx, certUri), cert, key))
             entries = certs.entries()
         }.exceptionOrNull()?.message
     }
@@ -71,8 +73,7 @@ internal fun CertificatesCard(certs: CertificateStore, state: ProjectionService.
         else { pickCert = uri; keyPicker.launch(arrayOf("*/*")) }
     }
     Section(stringResource(R.string.cert_section_title)) {
-        Text(stringResource(R.string.cert_hint),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.cert_hint))
         Spacer(Modifier.height(8.dp))
         entries.forEach { e ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +93,7 @@ internal fun CertificatesCard(certs: CertificateStore, state: ProjectionService.
                 scope.launch {
                     error = runCatching {
                         val d = withContext(Dispatchers.IO) { CertificateDownload.fetch() }
-                        certs.importDownloaded(d)
+                        offerNext(certs.importDownloaded(d))
                         entries = certs.entries()
                         CertificateUpdates.refresh(ctx)
                     }.exceptionOrNull()?.let { downloadError(ctx, it) }
@@ -113,7 +114,7 @@ internal fun CertificatesCard(certs: CertificateStore, state: ProjectionService.
             text = { OutlinedTextField(password, { password = it }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
-                    error = runCatching { certs.importPkcs12(displayName(ctx, uri), uri, password.toCharArray()); entries = certs.entries() }
+                    error = runCatching { offerNext(certs.importPkcs12(displayName(ctx, uri), uri, password.toCharArray())); entries = certs.entries() }
                         .exceptionOrNull()?.message
                     p12 = null
                 }) { Text(stringResource(R.string.cert_action_import_confirm)) }

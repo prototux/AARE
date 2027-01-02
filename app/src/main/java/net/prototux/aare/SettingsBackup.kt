@@ -4,6 +4,11 @@ import java.io.InputStream
 import org.json.JSONArray
 import org.json.JSONObject
 import net.prototux.aare.settings.LookPrefs
+import net.prototux.aare.ui.theme.CarThemes
+import net.prototux.aare.ui.theme.ReadTheme
+import net.prototux.aare.ui.theme.ThemeException
+import net.prototux.aare.ui.theme.ThemeFile
+import net.prototux.aare.ui.theme.ThemeFolder
 
 /**
  * AARE's settings ([Settings]' SharedPreferences) as JSON, for exporting to a file and
@@ -17,12 +22,14 @@ import net.prototux.aare.settings.LookPrefs
  * Each entry keeps its type tagged explicitly, because the exported JSON text has no
  * int/long/float distinction of its own: re-parsing `"180"` without a tag wouldn't say whether it
  * came from `putInt` or `putLong`.
+ *
+ * The user's own themes go with them, each as the theme file it is ([ThemeFile]), by its id.
  */
 object SettingsBackup {
     const val FORMAT_VERSION = 1
 
-    /** Larger than any real export by far; anything bigger isn't one, so it isn't read into memory. */
-    const val MAX_FILE_BYTES = 1024 * 1024
+    /** Larger than any real export, with the pictures of own themes; anything bigger isn't one, so it isn't read into memory. */
+    const val MAX_FILE_BYTES = 8 * 1024 * 1024
 
     enum class Type(val tag: String) { STRING("s"), BOOLEAN("b"), INT("i"), LONG("l"), FLOAT("f"), STRING_SET("set") }
 
@@ -39,6 +46,7 @@ object SettingsBackup {
         "max_video_height" to Type.INT,
         "prefer_60fps" to Type.BOOLEAN,
         "force_h264" to Type.BOOLEAN,
+        "expert_settings" to Type.BOOLEAN,
         "software_h264_encoder" to Type.BOOLEAN,
         "constant_bitrate_video" to Type.BOOLEAN,
         "calls_on_phone_speaker" to Type.BOOLEAN,
@@ -52,6 +60,7 @@ object SettingsBackup {
         "style_layout" to Type.STRING,
         "car_style" to Type.STRING, // before style_theme/style_layout, same
         "style_accent" to Type.STRING,
+        "car_themes" to Type.STRING_SET, // by the car's name, as in dashboard_layouts
         "show_weather" to Type.BOOLEAN,
         "wallpaper" to Type.STRING,
         "dark_bar" to Type.BOOLEAN,
@@ -136,6 +145,9 @@ object SettingsBackup {
         "builtin_car_fixes" to Type.BOOLEAN,
         "wireless_compatibility" to Type.STRING,
         "obd_adapter" to Type.BOOLEAN,
+        // Cars by the name they have in the car list, as in dashboard_layouts: no address.
+        "reconnect_after_goodbye" to Type.STRING_SET,
+        "reconnect_known_cars" to Type.STRING_SET,
         // The visualizer: where it shows and how it looks.
         "now_playing_visual" to Type.STRING,
         "visualizer_full_screen" to Type.BOOLEAN,
@@ -196,6 +208,7 @@ object SettingsBackup {
         "instance_id", // this install's identity
         "requested_permissions", // what this phone was already asked for
         "phone_bt_address", // this phone's own Bluetooth address
+        "phone_bt_address_read", // the same, as AARE read it
         "known_cars", // cars this phone connected to, with times
         "last_head_unit", // the last car connected
         "car_keys_seen", // the keys this phone's cars sent
@@ -212,31 +225,41 @@ object SettingsBackup {
         "live_tv_recent", // channels watched last: ids on that Jellyfin server, which stays out too
         "update_latest_version", "update_latest_url", "update_last_check_ms", "update_dismissed_version",
         "cert_index", "cert_update_last_check_ms", "cert_expiry_notified", "cert_expiry_dismissed",
+        "cert_step_skipped", // what this install's setup was told
         "old_android_notice_dismissed", "legacy_notice_dismissed",
+        "theme_edits", "theme_before", "theme_trying", "themes_tried", "theme_notice", // how this phone got on with its themes
     )
 
-    /** [all]: a `SharedPreferences.getAll()` map. The file to export: [ALLOWED] keys only. */
-    fun export(all: Map<String, Any?>): JSONObject {
+    /**
+     * [all]: a `SharedPreferences.getAll()` map. The file to export: [ALLOWED] keys only, and the user's own [themes]
+     * (`ThemeStore.forBackup`).
+     */
+    fun export(all: Map<String, Any?>, themes: Map<String, JSONObject> = emptyMap()): JSONObject {
         val settings = JSONObject()
         for ((key, value) in all) {
             val type = ALLOWED[key] ?: continue
             if (value == null) continue
             encode(type, value)?.let { settings.put(key, it) }
         }
-        return JSONObject().put(FORMAT_KEY, FORMAT_VERSION).put(SETTINGS_KEY, settings)
+        val file = JSONObject().put(FORMAT_KEY, FORMAT_VERSION).put(SETTINGS_KEY, settings)
+        if (themes.isNotEmpty()) file.put(THEMES_KEY, JSONObject(themes))
+        return file
     }
 
     /**
      * What a file gives: the [values] to write, by key; the keys [skipped] as unknown or of the
-     * wrong type; and the [BLOCKED] keys it carried, never applied ([blocked], told to the user).
+     * wrong type; the [BLOCKED] keys it carried, never applied ([blocked], told to the user); and the own [themes]
+     * to put back first, by their ids (`ThemeStore.restore`).
      */
-    data class Imported(val values: Map<String, Any>, val skipped: List<String>, val blocked: List<String> = emptyList())
+    internal data class Imported(
+        val values: Map<String, Any>, val skipped: List<String>, val blocked: List<String> = emptyList(), val themes: Map<String, ReadTheme> = emptyMap(),
+    )
 
     /**
      * The reverse of [export]. Throws [IllegalArgumentException] on a file this version can't
      * read; the caller should confirm the overwrite before calling this either way.
      */
-    fun import(json: JSONObject): Imported {
+    internal fun import(json: JSONObject): Imported {
         val version = json.optInt(FORMAT_KEY, -1)
         require(version in 1..FORMAT_VERSION) { "unsupported settings file ($FORMAT_KEY=$version)" }
         val settings = json.optJSONObject(SETTINGS_KEY) ?: JSONObject()
@@ -252,7 +275,23 @@ object SettingsBackup {
             if (value == null || (key == "wallpaper" && value == LookPrefs.WALLPAPER_CUSTOM)) skipped += key
             else values[key] = value
         }
-        return Imported(values, skipped, blocked)
+        val themes = themes(json, skipped)
+        // A theme only a later version has: the one in use stays, on its layout.
+        if ((values["style_theme"] as? String)?.let { it in themes || CarThemes.knows(it) } == false) {
+            for (key in listOf("style_theme", "style_layout")) if (values.remove(key) != null) skipped += key
+        }
+        return Imported(values, skipped, blocked, themes)
+    }
+
+    /** The own themes in the file; one that can't be read is left out. */
+    private fun themes(json: JSONObject, skipped: MutableList<String>): Map<String, ReadTheme> {
+        val all = json.optJSONObject(THEMES_KEY) ?: return emptyMap()
+        val read = LinkedHashMap<String, ReadTheme>()
+        for (id in all.keys()) {
+            val theme = all.optJSONObject(id)?.takeIf { ThemeFolder.isId(id) }
+            try { read[id] = ReadTheme.stored(theme ?: throw ThemeException("not a theme")).checked() } catch (_: ThemeException) { skipped += "theme ${id.take(40)}" }
+        }
+        return read
     }
 
     /** All of [input], or [IllegalArgumentException] as soon as it passes [limit] bytes (so a huge file is never read whole). */
@@ -270,6 +309,7 @@ object SettingsBackup {
 
     private const val FORMAT_KEY = "aareSettings"
     private const val SETTINGS_KEY = "settings"
+    private const val THEMES_KEY = "themes"
     private const val TYPE_KEY = "t"
     private const val VALUE_KEY = "v"
 

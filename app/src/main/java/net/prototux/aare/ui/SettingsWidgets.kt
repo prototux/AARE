@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,17 +47,44 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.Swatch
 
 @Composable
-internal fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String?, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp)) {
-        Text(title, Modifier.spotlight(title), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
+        if (title != null) {
+            Text(title, Modifier.spotlight(title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+        }
         content()
+    }
+}
+
+/** A section folded by default, with [line] on what's set in it. Opened with a tap, or for a search that leads to one of [settings]. */
+@Composable
+internal fun Folded(title: String, line: String, settings: List<Int>, content: @Composable () -> Unit) {
+    val light = LocalSpotlight.current
+    val wanted = light != null && settings.any { light.names(stringResource(it)) }
+    var open by rememberSaveable(title, wanted) { mutableStateOf(wanted) }
+    val state = stringResource(if (open) R.string.fix_open else R.string.fix_closed)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.semantics { stateDescription = state }.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).spotlight(title)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+        }
+        if (open) Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) { content() }
     }
 }
 
@@ -91,20 +121,22 @@ internal fun Check(title: String, subtitle: String, done: Boolean, onClick: () -
  * Opens a settings screen or a link. Some phones lack the screen (Go builds and OEM ROMs drop some)
  * or have no browser: then [fallback] opens instead, or a short message, rather than a crash. No
  * resolveActivity() check first: package visibility hides browsers from it without a <queries> entry.
+ * Whether something opened.
  */
-internal fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
+internal fun Context.startSafely(intent: Intent, fallback: Intent? = null): Boolean {
     val opened = listOfNotNull(intent, fallback).any { runCatching { startActivity(it) }.isSuccess }
     if (!opened) Toast.makeText(this, R.string.setup_nothing_to_open, Toast.LENGTH_SHORT).show()
+    return opened
 }
 
 // ---------------------------------------------------------------- settings
 
 @Composable
-internal fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, subtitle: String, checked: Boolean, chip: Int? = null, warns: Boolean = false, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().spotlight(title).clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingText(subtitle, chip = chip, warns = warns)
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange)

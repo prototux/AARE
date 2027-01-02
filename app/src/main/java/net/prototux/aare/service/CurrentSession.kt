@@ -39,10 +39,28 @@ internal class CurrentSession(
         private set
 
     val running: Boolean get() = session != null
+    /** A session runs that a wireless link can't take the place of ([SessionInfo.givesWay]). */
+    val occupied: Boolean get() = session?.let { info?.givesWay(it.reachedHeadUnit, it.onlyChecked) != true } ?: false
     /** When the running or last session started (elapsedRealtime); 0 before the first. */
     val startedAt: Long get() = info?.startedAt ?: 0L
     /** The running session came in over the head unit server's LAN listener, which turns off after it. */
     val lanOneShot: Boolean get() = info?.lanOneShot == true
+
+    /**
+     * All that the head unit on the cable did so far was check whether the phone can project ([CarSession.onlyChecked]):
+     * the links from then on are its real connection, or a wait for it.
+     */
+    var cableOnlyChecked = false
+        private set
+
+    private fun noteCheck(ended: CarSession) {
+        if (info?.kind == LinkKind.USB) cableOnlyChecked = ended.onlyChecked
+    }
+
+    /** Nothing waits for the head unit on the cable any more. */
+    fun forgetCheck() {
+        cableOnlyChecked = false
+    }
 
     /** What the running session's connection still has to hear: the car said what it has. Once, then null. */
     private var onIntroduced: (() -> Unit)? = null
@@ -50,6 +68,11 @@ internal class CurrentSession(
     /** What follows the LAN session is decided: nothing later (a session's end, the service's) decides it again. */
     fun lanSettled() {
         info = info?.settled()
+    }
+
+    /** Whether the running session's USB link may be a lost one that Android still lists: see [SessionInfo.maybeGone]. */
+    fun linkMaybeGone(maybe: Boolean) {
+        info = info?.copy(maybeGone = maybe)
     }
 
     /**
@@ -64,6 +87,10 @@ internal class CurrentSession(
         mirror: Boolean = true, lanOneShot: Boolean = false, onIntroduced: (() -> Unit)? = null,
     ): Boolean {
         if (destroyed) return false
+        session?.takeIf { kind == LinkKind.WIRELESS && !occupied }?.let { silent ->
+            log("${if (silent.onlyChecked) "the head unit only checked the phone so far" else "USB: no word from the head unit on a link that may be gone"}; ${connector.name} takes over")
+            dropSilent(silent)
+        }
         if (running) {
             log("already connected; refusing ${connector.name}")
             return false
@@ -78,7 +105,8 @@ internal class CurrentSession(
             wireless = kind.notUsb, peerKey = peerKey, listener = listener, mirror = mirror,
         )
         session = s
-        state.update { it.copy(connected = true, transport = connector.name, certificate = certificateName, lastError = null) }
+        state.update { it.copy(connected = true, transport = connector.name, certificate = certificateName, lastError = null, joinByHand = null) }
+        notifications.clearJoinByHand()
         s.start()
         startLocationBridge()
         // An update or a restart took the screen-capture consent with the service: take it back now if
@@ -96,6 +124,7 @@ internal class CurrentSession(
     /** Ends [old], which the head unit never answered, to make room for a new link; its end is ignored. */
     fun dropSilent(old: CarSession) {
         session = null
+        noteCheck(old)
         old.stop()
         awake.releaseSession()
         // The new link may still have to ask for the USB permission, or fail to open.
@@ -122,20 +151,24 @@ internal class CurrentSession(
     private val listener = object : CarSession.Listener {
         override fun onStatus(session: CarSession, status: String) {
             log(status)
-            onIntroduced?.takeIf { session.reachedServiceDiscovery && this@CurrentSession.session === session }?.let { tell ->
+            // One that made room for another, or that closes after the service: what it says isn't how things are any more.
+            if (destroyed || this@CurrentSession.session !== session) return
+            onIntroduced?.takeIf { session.reachedServiceDiscovery }?.let { tell ->
                 onIntroduced = null
                 tell()
             }
             // A head unit name comes with service discovery, after the phone accepted the head unit's
             // certificate: nothing is left to trust, but for a certificate refused before this session.
             state.update { it.copy(status = status, headUnit = session.headUnitName, video = session.videoDescription,
-                pendingTrust = it.pendingTrust.takeIf { p -> session.headUnitName.isBlank() || p?.refusedDuringSetup == true }) }
+                pendingTrust = it.pendingTrust.takeIf { p -> session.headUnitName.isBlank() || p?.refusedDuringSetup == true },
+                replug = it.replug.takeIf { !session.reachedServiceDiscovery }) }
             notifications.showOngoing(status)
         }
 
         override fun onEnded(session: CarSession, end: LinkEnd) {
             if (destroyed || this@CurrentSession.session !== session) return
             this@CurrentSession.session = null
+            noteCheck(session)
             this@CurrentSession.onEnded(session, end)
         }
     }

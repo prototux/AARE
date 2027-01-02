@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Elfelejtés</string>
     <string name="setup_section_trusted_head_units">Megbízható fejegységek</string>
     <string name="setup_trusted_head_units_hint">Egy párosított vezeték nélküli autó már az első csatlakozáskor megbízhatóvá válik; egy új USB-s vagy fejlesztői fejegység csak azután, hogy megérinted a Megbízom gombot (az értesítésében vagy a kezdőképernyőn). Csak olyan fejegységben bízz meg, amelyhez éppen most csatlakozol. Ha egy fejegység később más tanúsítványt mutat, újra rákérdezünk: csak akkor bízz meg benne, ha a szoftvere frissült.</string>
-    <string name="setup_trusted_head_units_empty">Még nincs.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Megjelenés</string>
     <string name="setup_choice_colors">Színek</string>
@@ -276,7 +275,6 @@
     <string name="setup_car_key_tel">Telefon</string>
     <string name="setup_car_key_button">%d. gomb</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Nem áll kapcsolatban a Google-lel. Az Android Auto a Google LLC védjegye.</string>
-    <string name="setup_choice_style">Stílus</string>
     <string name="setup_choice_theme">Téma</string>
     <string name="setup_choice_layout">Elrendezés</string>
     <string name="setup_layout_taskbar">Tálca</string>
@@ -285,7 +283,6 @@
     <string name="setup_style_custom">Egyéni</string>
     <string name="theme_high_contrast">Nagy kontraszt</string>
     <string name="theme_night">Éjszakai</string>
-    <string name="theme_retro">Retró</string>
     <string name="setup_choice_accent">Kiemelőszín</string>
     <string name="accent_theme">A témáé</string>
     <string name="accent_phone">A telefoné</string>
@@ -296,7 +293,6 @@
     <string name="accent_blue">Kék</string>
     <string name="accent_white">Fehér</string>
     <string name="setup_switch_dark_bar">Sötét sáv, nappali színeknél is</string>
-    <string name="setup_switch_passenger">Utas mód: nincs vezetési korlátozás (a vezető nem használhatja a képernyőt)</string>
     <string name="setup_switch_message_notifications">Üzenetértesítések</string>
     <string name="setup_switch_audio_next_connection">Telefon hangja az autóban (következő csatlakozásnál)</string>
 
@@ -355,22 +351,11 @@
     <string name="audio_settings_title">Autó hangja</string>
     <string name="audio_toggle_enable_title">Telefon hangja az autóban</string>
     <string name="audio_toggle_enable_subtitle">Zene, podcastok, az asszisztens, és a módtól függően a navigációs hang</string>
-    <string name="audio_using_method">Használatban: %1$s</string>
-    <string name="audio_no_method">Még nincs beállított mód: válassz egyet alább.</string>
-    <string name="audio_section_methods">Módok, a legjobbal kezdve</string>
-    <string name="audio_policy_ready">Kész. A zene és a navigációs hang külön jut el az autóba, a telefon néma marad.</string>
     <string name="audio_method_policy">Rendszerszintű hang-útválasztás (mint az Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, a zene és a navigáció különválasztva (mint az Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku vagy root</string>
     <string name="audio_method_root_policy">Root, a zene és a navigáció különválasztva</string>
     <string name="audio_method_playback_capture">Képernyőrögzítési jogosultság</string>
-    <string name="audio_policy_not_ready">Mint az Android Auto: a zene és a navigációs hang külön, a telefon hangszórója kikapcsolva. Rootolt telefon szükséges: telepítsd az AARE-t rendszeralkalmazásként a Magisk modullal (lásd a README-t).</string>
-    <string name="audio_shizuku_ready">Kész. Minden, amit a telefon lejátszik, eljut az autóba, a navigációs hangot is beleértve; a telefon néma marad.</string>
-    <string name="audio_shizuku_needs_android12">Android 12 vagy újabb szükséges.</string>
-    <string name="audio_shizuku_tap_allow">A Shizuku fut: koppints az AARE engedélyezéséhez.</string>
-    <string name="audio_shizuku_install_hint">Root nem szükséges. Telepítsd a Shizukut, indítsd el (vezeték nélküli hibakeresés, újraindításonként egyszer), majd gyere vissza ide.</string>
-    <string name="audio_playback_ready">Kész. Csak média: navigációs hang nélkül, néhány alkalmazás kimaradhat, és a telefon is tovább játssza a hangot.</string>
-    <string name="audio_playback_not_ready">Mindenhol működik, korlátokkal: csak média, navigációs hang nélkül. Az Android a képernyő rögzítését kéri: válaszd a Teljes képernyőt (ezt használja a telefon képernyője is).</string>
     <string name="audio_notice_setup_hint">Nyisd meg az AARE-t a telefonon, és állítsd be az autó hangját, hogy halld a telefont az autóban</string>
     <string name="audio_section_car_mic">Az autó mikrofonja</string>
     <string name="audio_toggle_car_mic_title">Az autó mikrofonja a telefon alkalmazásaihoz</string>
@@ -654,7 +639,6 @@
     <string name="about_link_issues">Problémák</string>
     <string name="about_link_discussions">Megbeszélések</string>
     <string name="about_section_thanks_title">Köszönet</string>
-    <string name="about_thanks_security_review">Biztonsági felülvizsgálat</string>
     <string name="about_thanks_code_and_docs">Kód és dokumentáció</string>
     <string name="about_thanks_head_unit_reports">Fejegység-jelentések</string>
     <string name="about_thanks_reports">Jelentések és ötletek</string>
@@ -691,9 +675,7 @@
     <string name="vehicles_builtin_fixes_title">Beépített autójavítások</string>
     <string name="vehicles_builtin_fixes_subtitle">Az AARE által adott javítások bizonyos fejegységekhez: nincs vezeték nélküli kapcsolat, ahol nem működik, videóméret, navigációs hang, elektromos autók, a képernyő pixeleinek alakja, a Kilépés elem neve, minden alkalommal más nevű Wi-Fi. Ki: minden autó úgy működik, mint eddig. Egy vehicles.json-szabály egy autóhoz bekapcsolhatja őket (builtInFixes).</string>
     <string name="quirks_section_title">Autós furcsaságok</string>
-    <string name="quirks_subtitle">Ez, a furcsaságok listája.</string>
     <string name="quirks_hint">A vehicles.json furcsaságait felülírja egy autóra: a legutóbb csatlakoztatott fejegységre. Az Automatikus megtartja, amit róla a beépített autójavítások és a vehicles.json mond. Más autókra nincs hatással.</string>
-    <string name="quirks_for_car">Ehhez: %1$s</string>
     <string name="quirks_no_car">Csatlakozz egyszer egy autóhoz: ekkor itt módosíthatók a furcsaságai.</string>
     <string name="quirks_automatic">Automatikus</string>
     <string name="quirks_on">Be</string>
@@ -713,9 +695,6 @@
     <string name="quirks_pause_on_guidance_only_title">Zene szüneteltetése csak navigációnál</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Be: az autó kéretlen, csak navigációra szóló engedélye szünetelteti a telefon zenéjét, amely az autó következő engedélyekor újraindul. Ki: a zene tovább szól.</string>
     <string name="quirks_wireless_title">Vezeték nélküli ezzel az autóval</string>
-    <string name="quirks_wireless_subtitle">Automatikus: vezeték nélkül csatlakozik, kivéve ha a beépített autójavítások vagy a vehicles.json szerint ez a fejegység nem képes rá. Engedélyezés: ekkor is csatlakozik vezeték nélkül. Letiltás: soha nem csatlakozik vezeték nélkül ehhez az autóhoz; más autókra és a Vezeték nélküli kapcsolóra nincs hatással.</string>
-    <string name="quirks_wireless_allow">Engedélyezés</string>
-    <string name="quirks_wireless_block">Letiltás</string>
     <string name="quirks_changing_wifi_title">Minden alkalommal új Wi-Fi-név</string>
     <string name="quirks_changing_wifi_subtitle">Utólag beszerelt kijelzőkhöz, amelyek Wi-Fi-je minden kapcsolódáskor új nevet kap (carplay_wifi_…). Be: megvárja, amíg a telefon látja a hálózatot, mielőtt kéri az Androidot, hogy csatlakozzon, és körülbelül három percig újrapróbálkozik, amíg a kijelző Bluetooth-on csatlakozva marad. Ki: mint bármely autónál.</string>
     <string name="ble_knob_title">Bluetooth forgatógomb</string>
@@ -783,8 +762,6 @@
     <string name="setup_nothing_to_open">Ezen a telefonon nincs olyan alkalmazás, amely meg tudná nyitni ezt</string>
     <string name="setup_wallpaper_failed">Nem sikerült ezt a fényképet háttérképként beállítani</string>
     <string name="msg_autoreply_default">Most vezetek, majd később válaszolok.</string>
-    <string name="audio_root_ready">Kész, root jogosultsággal. Minden, amit a telefon lejátszik, az autóba megy, a navigációs hangot is beleértve; a telefon néma marad.</string>
-    <string name="audio_shizuku_or_root_hint">Root jogosultságú telefonon (KernelSU, Magisk, APatch…) koppints a root engedélyezéséhez. Egyébként telepítsd a Shizukut, és indítsd el (vezeték nélküli hibakeresés, újraindításonként egyszer).</string>
     <string name="dash_menu_exit_to_car">Kilépés az autóhoz</string>
     <string name="media_action_retry">Újrapróbálás</string>
     <string name="media_error_fix">Javítás</string>

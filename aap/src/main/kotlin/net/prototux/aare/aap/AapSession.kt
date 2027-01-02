@@ -24,6 +24,7 @@ import aap_protobuf.shared.MessageStatusOuterClass.MessageStatus
 import com.google.protobuf.CodedInputStream
 import com.google.protobuf.InvalidProtocolBufferException
 import com.google.protobuf.MessageLite
+import java.io.IOException
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
@@ -33,6 +34,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.SSLException
 
 /** The phone's TLS identity. */
 class PhoneIdentity(val certificate: X509Certificate, val privateKey: PrivateKey, val chain: List<X509Certificate> = emptyList())
@@ -70,6 +72,13 @@ class SessionOptions(
     val echoHeadUnitVersion: Boolean = false,
     /** How long the head unit has to send its version request before the session gives up. */
     val versionRequestTimeoutMs: Long = VERSION_REQUEST_TIMEOUT_MS,
+    /**
+     * After a support check ([SupportCheck]) the link stays open, and the head unit may start over on it. For USB, where
+     * it may do that and nothing would tell the phone. A wireless link ends, or it would be in the way of the next one.
+     */
+    val staysAfterSupportCheck: Boolean = false,
+    /** The head unit's last session was only such a check: it may take any time to start this one. */
+    val afterSupportCheck: Boolean = false,
 ) {
     init {
         require(pins == null || peerKey != null) { "peerKey is required with pins" }
@@ -79,8 +88,8 @@ class SessionOptions(
         const val VERSION_REQUEST_TIMEOUT_MS = 15_000L
         /**
          * Over USB some head units open the accessory long before they talk on it (a Mazda 6 took
-         * up to 25 s). Waiting costs little there: an unplugged cable ends the read at once, and a
-         * head unit that attaches again replaces the silent session.
+         * up to 25 s). Waiting costs little there: unplugging ends the read of a link that was up, and
+         * a head unit that attaches again replaces the silent session.
          */
         const val USB_VERSION_REQUEST_TIMEOUT_MS = 45_000L
     }
@@ -148,6 +157,12 @@ class AapSession(
          */
         fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse): List<ServiceChannel>
 
+        /** The head unit only wanted to know whether the phone can project, and is told so ([SupportCheck]), instead of [onServiceDiscovery]. */
+        fun onSupportCheck(session: AapSession) {}
+
+        /** Something a report about this car needs, whether or not the protocol is logged. */
+        fun onNote(session: AapSession, line: String) {}
+
         /** The session is up: every requested channel has been answered. */
         fun onRunning(session: AapSession) {}
 
@@ -175,6 +190,19 @@ class AapSession(
      */
     @Volatile var certificateRefusal: CertificateRefusal? = null
         private set
+    /** A read or a write on the link failed: nothing reaches the head unit on it any more. */
+    @Volatile var linkLost = false
+        private set
+    /**
+     * All the head unit did so far was check whether the phone can project ([SupportCheck]). Until it connects for real
+     * the session waits without a limit, and its end is no failure.
+     */
+    @Volatile var onlyChecked = options.afterSupportCheck
+        private set
+    /** Counts the support checks, as each takes the session back to its start: the timers of the time before don't count then. */
+    @Volatile private var checks = 0
+    /** When the last one was (reader thread only). */
+    private var checkedMs = 0L
     @Volatile private var tlsStarted = false
     @Volatile var discovery: ServiceDiscoveryResponse? = null
         private set
@@ -183,7 +211,9 @@ class AapSession(
     @Volatile var headUnitVersion: Pair<Int, Int>? = null
         private set
 
-    private val cryptor = Cryptor(identity.certificate, identity.privateKey, identity.chain,
+    @Volatile private var cryptor = newCryptor()
+
+    private fun newCryptor() = Cryptor(identity.certificate, identity.privateKey, identity.chain,
         pins = options.pins, peerKey = options.peerKey, trustOnFirstUse = options.trustOnFirstUse)
 
     /** Set when the session ended because the head unit's certificate is not trusted (yet). */
@@ -193,7 +223,9 @@ class AapSession(
 
     @Volatile private var tlsUp = false
     private val reader = FrameReader(transport.input, log) { if (tlsUp) cryptor else null }
-    private val writer = FrameWriter(transport.output) { if (tlsUp) cryptor else null }
+    /** Only on wireless: that is where the phone pings, and where a send buffer lies in between. */
+    private val pace = if (options.sendPings) LinkPace() else null
+    private val writer = FrameWriter(transport.output, pace) { if (tlsUp) cryptor else null }
 
     private val queue = PriorityBlockingQueue<Outgoing>()
     private val seq = AtomicLong()
@@ -221,6 +253,8 @@ class AapSession(
     @Volatile var sensorChannelFirst = false
     /** The phone said bye-bye: only then is a bye-bye response expected. */
     @Volatile private var byeByeSent = false
+    /** Why the phone gave up on a link that still works ([giveUp]), while its goodbye is on the way. */
+    private val gaveUp = AtomicReference<GaveUp?>(null)
     /**
      * Set once the head unit said bye-bye: it may hang up before our response is written, and
      * that EOF or broken pipe is then the orderly end it announced, not a failure.
@@ -262,6 +296,8 @@ class AapSession(
     @Volatile var lastRttMs = -1L
         private set
 
+    private class GaveUp(val reason: String, val error: Throwable?)
+
     private class Outgoing(
         val priority: Int, val seq: Long, val channel: Int, val control: Boolean, val encrypted: Boolean,
         val plain: ByteArray, val length: Int, val onSent: (() -> Unit)?,
@@ -274,9 +310,7 @@ class AapSession(
         Thread(::readLoop, "aap-reader").apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1 }.start()
         Thread(::writeLoop, "aap-writer").apply { isDaemon = true; priority = Thread.MAX_PRIORITY - 1 }.start()
         // The head unit opens with a version request; if nothing comes at all, give up.
-        schedule({
-            if (state == State.VERSION) fail("no version request from head unit", null)
-        }, options.versionRequestTimeoutMs, TimeUnit.MILLISECONDS)
+        if (!onlyChecked) ifStuckIn(State.VERSION, options.versionRequestTimeoutMs) { fail("no version request from head unit", null) }
         log.i("session started on ${transport.name}")
     }
 
@@ -373,6 +407,7 @@ class AapSession(
                 m.onSent?.invoke()
             }
         } catch (e: Throwable) {
+            noteLinkError(e)
             fail("write failed", e)
         }
     }
@@ -387,8 +422,14 @@ class AapSession(
         } catch (e: FramingException) {
             onFramingError(e)
         } catch (e: Throwable) {
+            noteLinkError(e)
             fail(if (closed.get()) "closed" else "read failed", e)
         }
+    }
+
+    /** Sets [linkLost], but not for the error that the phone's own close causes. */
+    private fun noteLinkError(e: Throwable) {
+        if (!closed.get() && isLinkError(e)) linkLost = true
     }
 
     /**
@@ -404,6 +445,15 @@ class AapSession(
     }
 
     private fun dispatch(msg: AapMessage) {
+        gaveUp.get()?.let { over ->
+            // Too late for anything but the answer to the goodbye.
+            if (msg.channel == 0 && !msg.control && msg.id == ControlMsg.BYEBYE_RESPONSE) fail(over.reason, over.error)
+            return
+        }
+        if (onlyChecked && tlsUp) {
+            if (!SupportCheck.startsOver(msg)) return afterSupportCheck(msg)
+            startOver()
+        }
         // Once TLS is up the head unit has no legitimate reason to send anything in the clear; drop it, don't end the session.
         if (tlsUp && !msg.encrypted) {
             if (!acceptsPlaintextDiscovery(msg, state)) {
@@ -557,7 +607,8 @@ class AapSession(
             ControlMsg.SERVICE_DISCOVERY_UPDATE -> onServiceUpdate(ServiceDiscoveryUpdate.parseFrom(msg.bodyBytes()))
             ControlMsg.CHANNEL_OPEN_RESPONSE -> log.w("channel open response on control channel")
             // It doesn't say which: the last ones sent are the suspects (#100: a protocol 1.3 unit).
-            ControlMsg.UNEXPECTED_MESSAGE -> log.w("head unit refused a message (unexpected message); last sent: " +
+            ControlMsg.UNEXPECTED_MESSAGE -> log.w("head unit refused a message (unexpected message, protocol " +
+                "${headUnitVersion?.let { (major, minor) -> "$major.$minor" } ?: "unknown"}); last sent: " +
                 synchronized(recentlySent) { recentlySent.joinToString() }.ifEmpty { "nothing logged" })
             else -> log.d("unhandled control message $msg")
         }
@@ -590,10 +641,9 @@ class AapSession(
     /** Starts the TLS handshake, with its own timeout whichever way the head unit got here. */
     private fun enterHandshake() {
         state = State.HANDSHAKE
+        onlyChecked = false
         cryptor.beginHandshake()
-        schedule({
-            if (state == State.HANDSHAKE) fail("TLS handshake did not complete (head unit rejected our certificate?)", null)
-        }, 15, TimeUnit.SECONDS)
+        ifStuckIn(State.HANDSHAKE, 15_000) { fail("TLS handshake did not complete (head unit rejected our certificate?)", null) }
     }
 
     private fun onHandshakeBytes(bytes: ByteArray) {
@@ -612,7 +662,7 @@ class AapSession(
                 (cryptor.peerCertificates.firstOrNull()?.subjectX500Principal?.name ?: "none"))
             // A head unit that goes silent after TLS (no AUTH_COMPLETE) would otherwise hang the
             // reader forever: the version/handshake timers don't cover the AUTH state.
-            schedule({ if (state == State.AUTH) fail("no AUTH_COMPLETE after the TLS handshake", null) }, 10, TimeUnit.SECONDS)
+            ifStuckIn(State.AUTH, 10_000) { fail("no AUTH_COMPLETE after the TLS handshake", null) }
         }
     }
 
@@ -640,9 +690,7 @@ class AapSession(
             req.setPhoneInfo(aap_protobuf.shared.PhoneInfoOuterClass.PhoneInfo.newBuilder().setInstanceId(it))
         }
         sendControl(ControlMsg.SERVICE_DISCOVERY_REQUEST, req.build())
-        schedule({
-            if (state == State.DISCOVERY) fail("no service discovery response", null)
-        }, 10, TimeUnit.SECONDS)
+        ifStuckIn(State.DISCOVERY, 10_000) { giveUp("no service discovery response") }
     }
 
     /**
@@ -666,12 +714,14 @@ class AapSession(
             ServiceDiscoveryResponse.parseFrom(msg.bodyBytes())
         } catch (e: com.google.protobuf.InvalidProtocolBufferException) {
             // Say what broke instead of a bare "read failed" (a required field we can't read, usually).
-            fail("bad service discovery response", e)
+            giveUp("bad service discovery response", e)
             return
         }
-        discovery = resp
         log.i("head unit: ${describe(resp)}")
+        callbacks.onNote(this, "discovery: ${SupportCheck.describe(resp, msg.bodyLength)}")
         logUnknownDiscoveryFields(msg.bodyBytes(), resp.channelsCount)
+        if (SupportCheck.asked(resp)) return answerSupportCheck()
+        discovery = resp
         if (resp.sessionConfiguration != 0) log.i("head unit UI chrome: ${UiChrome(resp.sessionConfiguration)}")
         resp.connectionConfiguration?.pingConfiguration?.let { pc ->
             if (pc.hasIntervalMs() && pc.intervalMs > 0) pingIntervalMs = pc.intervalMs.toLong().coerceIn(250, 5_000)
@@ -696,13 +746,43 @@ class AapSession(
             enterRunning()
         } else {
             // A head unit that never answers one open request must not keep the session out of RUNNING.
-            schedule({
-                if (state != State.OPENING) return@schedule
+            ifStuckIn(State.OPENING, 10_000) {
                 log.w("channels not open after 10 s: ${channels.values.filter { !it.opened }.joinToString { "${it.id} (${it.name})" }}")
                 enterRunning()
-            }, 10, TimeUnit.SECONDS)
+            }
         }
         startKeepAlive()
+    }
+
+    /** Yes, the phone can project, and goodbye. The session is back at its start then: what comes next is a version request. */
+    private fun answerSupportCheck() {
+        log.i("head unit only checks whether the phone can project: saying yes, opening nothing")
+        checks++
+        checkedMs = now()
+        onlyChecked = true
+        state = State.VERSION
+        headUnitVersion = null
+        sendControl(ControlMsg.BYEBYE_REQUEST, ByeByeRequest.newBuilder().setReason(ByeByeReason.PROBE_SUPPORTED).build())
+        if (!options.staysAfterSupportCheck) ifStuckIn(State.VERSION, BYEBYE_TIMEOUT_MS) { close(SupportCheck.ENDED, null) }
+        callbacks.onSupportCheck(this)
+    }
+
+    /** What the head unit still says after its check: its answer to the goodbye, or a goodbye of its own. */
+    private fun afterSupportCheck(msg: AapMessage) {
+        if (msg.channel != 0 || msg.control) return
+        when (msg.id) {
+            ControlMsg.BYEBYE_REQUEST -> sendControl(ControlMsg.BYEBYE_RESPONSE, ByeByeResponse.getDefaultInstance())
+            ControlMsg.BYEBYE_RESPONSE -> if (!options.staysAfterSupportCheck) close(SupportCheck.ENDED, null)
+        }
+    }
+
+    /** The head unit connects for real on the link of its check, and in the clear again. */
+    private fun startOver() {
+        callbacks.onNote(this, "the car connects for real on the link of its check, ${now() - checkedMs} ms after it")
+        queue.clear()
+        tlsUp = false
+        tlsStarted = false
+        cryptor = newCryptor()
     }
 
     private fun requestOpen(ch: ServiceChannel) {
@@ -751,6 +831,15 @@ class AapSession(
             val silent = now() - lastInboundMs
             if (silent > (if (pingEvidence) deadAfterMs else 60_000L)) fail("head unit silent for $silent ms", null)
         }, pingIntervalMs, pingIntervalMs, TimeUnit.MILLISECONDS)
+        pace?.let { p ->
+            scheduler.scheduleWithFixedDelay({ p.line(unansweredPingMs())?.let(log::i) }, LinkPace.EVERY_MS, LinkPace.EVERY_MS, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    /** How long the oldest ping without an answer waits; 0 for a head unit that never answers them. */
+    private fun unansweredPingMs(): Long {
+        val sent = if (pingAnswered) synchronized(pingsInFlight) { pingsInFlight.firstOrNull() } else null
+        return sent?.let { (options.clockNanos() - it) / 1_000_000 } ?: 0
     }
 
     /**
@@ -782,18 +871,38 @@ class AapSession(
         }
         pingAnswered = true
         lastRttMs = (options.clockNanos() - timestamp) / 1_000_000
+        pace?.pingAnswered(lastRttMs)
     }
 
     // ------------------------------------------------------------------ teardown
 
+    /**
+     * Ends a session that didn't come up because of what the head unit does, or doesn't do, on a link that still works.
+     * It gets a goodbye first: one that isn't told goes on with the old session, and takes the next one for a part of it
+     * (#450). Before TLS is up and after a goodbye from either side the link is closed at once. Not for a head unit that
+     * goes silent in a running session: that is mostly a gap in its Wi-Fi, and one that is told the user ended it may not
+     * come back by itself.
+     */
+    private fun giveUp(reason: String, error: Throwable? = null) {
+        if (!tlsUp || byeByeSent || headUnitByeBye != null) { fail(reason, error); return }
+        if (!gaveUp.compareAndSet(null, GaveUp(reason, error))) return
+        log.i("giving up on the head unit, saying goodbye: $reason")
+        sendControl(ControlMsg.BYEBYE_REQUEST, ByeByeRequest.newBuilder().setReason(ByeByeReason.USER_SELECTION).build())
+        schedule({ fail(reason, error) }, GIVE_UP_GRACE_MS, TimeUnit.MILLISECONDS)
+    }
+
     private fun fail(reason: String, error: Throwable?) {
         if (closed.get()) return
         headUnitByeBye?.let { close(it, null); return }
+        // It was told that the phone can project, and may end the link for it or leave.
+        if (onlyChecked) { close(SupportCheck.ENDED, null); return }
         // After the phone's bye-bye, whatever the head unit does next (hang up, or answer before
         // TLS, which the pre-discovery check refuses) is the end the phone asked for.
         if (byeByeSent) { close("stopped by phone", null); return }
-        log.w("session failed: $reason (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", error)
-        close(reason, error ?: AapException(reason))
+        // The same after it gave up: a head unit that hangs up on the goodbye isn't the reason.
+        val end = gaveUp.get() ?: GaveUp(reason, error)
+        log.w("session failed: ${end.reason} (${linkStats(now(), lastInboundMs, lastOutboundMs, writingSinceMs, slowestWriteMs, queue.size, carPingMs, slowestPongMs)})", end.error)
+        close(end.reason, end.error ?: AapException(end.reason))
     }
 
     private fun close(reason: String, error: Throwable?) {
@@ -833,11 +942,19 @@ class AapSession(
         }
     }
 
+    /** Runs [then] if the session is still in [stuck] after [ms], and not because it went back there for a support check. */
+    private fun ifStuckIn(stuck: State, ms: Long, then: () -> Unit) {
+        val before = checks
+        schedule({ if (state == stuck && checks == before) then() }, ms, TimeUnit.MILLISECONDS)
+    }
+
     companion object {
         const val PROTOCOL_MAJOR = 1
         const val PROTOCOL_MINOR = 7
         /** How long the phone waits for the head unit's answer to its bye-bye. */
         private const val BYEBYE_TIMEOUT_MS = 1_000L
+        /** How long a goodbye gets to leave when the phone gives up on a link ([giveUp]). */
+        private const val GIVE_UP_GRACE_MS = 200L
         /** The phone's ping period on wireless when the head unit doesn't give one. */
         private const val DEFAULT_PING_INTERVAL_MS = 1_000L
         private const val MAX_PINGS_IN_FLIGHT = 10
@@ -845,6 +962,10 @@ class AapSession(
         private const val DEFERRED_OPEN_MS = 1_000L
 
         private fun now() = System.nanoTime() / 1_000_000
+
+        /** Whether [e] comes from the link rather than from what was read on it: TLS and protobuf errors are [IOException]s too. */
+        internal fun isLinkError(e: Throwable): Boolean =
+            e is IOException && e !is SSLException && e !is InvalidProtocolBufferException
 
         /** The protocol version the phone answers to a head unit asking for [major].[minor]. */
         internal fun versionReply(major: Int, minor: Int): Pair<Int, Int> =

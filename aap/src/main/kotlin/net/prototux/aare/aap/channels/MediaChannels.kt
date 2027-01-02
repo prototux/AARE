@@ -380,7 +380,7 @@ class VideoChannel(
     private val uiReplyWaitMs: Long = UI_REPLY_WAIT_MS,
     /**
      * START the stream only once the head unit gives the projection focus, not as soon as it sends
-     * its Config (vehicles.json `startVideoOnFocus`). Off by default.
+     * its Config (`AapRules.startVideoOnFocus`, on unless vehicles.json says otherwise).
      */
     private val startOnFocus: Boolean = false,
 ) : MediaSinkChannel(service, "video", codec), CarScreen {
@@ -406,7 +406,10 @@ class VideoChannel(
         fun onUiConfig(config: UiConfig, applied: () -> Unit) = applied()
 
         /** Every focus message from the head unit, before it's acted on: [asked] when it was a request, not an answer. For the log. */
-        fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {}
+        fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean, byItself: Boolean = false) {}
+
+        /** How a stream started or was cut short ([VideoNotes]), for the connection log. */
+        fun onNote(line: String) {}
     }
 
     val configs: List<VideoConfiguration> = service.mediaSinkService.videoConfigsList
@@ -470,11 +473,20 @@ class VideoChannel(
     private val startLock = Any()
     /** The configuration is chosen and [startIndex] holds it: a focus may start the stream. */
     private var indexChosen = false
+    /** When that was, for the connection log. */
+    private var configuredAtNs = 0L
     /**
      * With [startOnFocus], [assumeProjectedIfUnanswered] started the stream before the car said
      * anything: its first projected focus replaces that stream with a fresh one.
      */
     private var startedUnanswered = false
+    /** When the car gave its screen (System.nanoTime), null while it hasn't; for the connection log, as the next three. */
+    private var givenAtNs: Long? = null
+    /** What the running stream had sent, and the car acknowledged, by then. */
+    private var sentBefore = 0
+    private var takenBefore = 0
+    /** The phone asked for the car's own screen since. */
+    @Volatile private var askedNative = false
 
     override fun ignoresConfig() = configured
 
@@ -499,15 +511,18 @@ class VideoChannel(
         val index = listener.chooseConfiguration(configs, configIndices).coerceIn(0, configs.size - 1)
         chosen = configs[index]
         synchronized(lock) { sentAt.clear() }
-        synchronized(startLock) {
+        val note = synchronized(startLock) {
             startIndex = index
             indexChosen = true
-            focusHeard = false
-            // A Mazda Connect unit (Visteon) that got START before focus took every frame, acked it,
-            // and kept its own screen. With [startOnFocus], [setFocus] starts the stream once the car
-            // hands over its screen, the codec config and a key frame following.
-            if (!startOnFocus || (focused && !started)) startStream(index)
+            configuredAtNs = System.nanoTime()
+            // A screen handed over before the Config counts as the answer; its own screen doesn't, so it's asked again.
+            focusHeard = focused
+            // Several cars that got START before they gave focus took every frame, acked it, and kept
+            // their own screen. With [startOnFocus], [setFocus] starts the stream once the car hands
+            // over its screen, the codec config and a key frame following.
+            if (!startOnFocus || (focused && !started)) { startStream(index); startNote() } else null
         }
+        note?.let(listener::onNote)
         listener.onVideoStart(index, configs[index])
         earlyUiRequest?.let { earlyUiRequest = null; onUiConfigRequest(it) }
         // Ask to be shown; head units answer with a focus notification. At the data priority so
@@ -521,7 +536,7 @@ class VideoChannel(
         when (msg.id) {
             MediaMsg.VIDEO_FOCUS_NOTIFICATION -> {
                 val n = VideoFocusNotification.parseFrom(msg.bodyBytes())
-                listener.onVideoFocusMessage(n.focus, asked = false)
+                listener.onVideoFocusMessage(n.focus, asked = false, byItself = n.unsolicited)
                 setFocus(n.focus)
             }
             MediaMsg.VIDEO_FOCUS_REQUEST -> {
@@ -583,8 +598,12 @@ class VideoChannel(
     private fun setFocus(mode: VideoFocusMode, assumed: Boolean = false): Boolean {
         val projected = isProjected(mode)
         val changed: Boolean
+        var note: String? = null
         synchronized(startLock) {
             if (assumed && (focusHeard || !indexChosen || started)) return false
+            val given = projected && !assumed && givenAtNs == null
+            if (given) { givenAtNs = System.nanoTime(); askedNative = false }
+            if (!projected) note = takenBackNote()
             focusHeard = true
             changed = projected != focused
             focused = projected
@@ -599,11 +618,13 @@ class VideoChannel(
                 // Some head units throw their decoder away while they show their own screen (the
                 // reverse camera on LG GEN5, #109) and only build a new one on a START: if we stopped
                 // the stream for a full native focus, start a fresh session now so the picture returns.
-                // With [startOnFocus], a focus before the Config waits for it: [startFromConfig] starts then.
-                if (!started && (!startOnFocus || indexChosen)) {
+                // A focus before the Config waits for it: [startFromConfig] starts then.
+                if (!started && indexChosen) {
                     startStream(startIndex)
                     startedUnanswered = assumed
+                    note = startNote()
                 }
+                if (given) { sentBefore = streamSent; takenBefore = streamTaken }
                 synchronized(lock) { needKeyFrame = true; while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) } }
                 // Resend the codec config after the (re)start, the same as at connection.
                 codecConfig?.let { sendCodecConfigData(it, 0, it.size, Priority.VIDEO) }
@@ -616,7 +637,21 @@ class VideoChannel(
             }
         }
         if (changed || projected) listener.onVideoFocus(projected)
+        note?.let(listener::onNote)
         return true
+    }
+
+    /** With [startLock] held, right after the START. */
+    private fun startNote(): String {
+        val now = System.nanoTime()
+        return VideoNotes.started(mediaSession, startIndex, configs[startIndex], (now - configuredAtNs) / 1_000_000,
+            givenAtNs?.let { (now - it) / 1_000_000 }, codecConfig?.size)
+    }
+
+    /** With [startLock] held, as the car takes its screen back. */
+    private fun takenBackNote(): String? = givenAtNs?.let { at ->
+        givenAtNs = null
+        VideoNotes.takenBack((System.nanoTime() - at) / 1_000_000, streamSent - sentBefore, streamTaken - takenBefore, askedNative)
     }
 
     /**
@@ -634,6 +669,7 @@ class VideoChannel(
 
     /** Asks the head unit to show its own UI (e.g. the driver chose "exit" on the phone). */
     override fun requestNativeFocus() {
+        askedNative = true
         send(MediaMsg.VIDEO_FOCUS_REQUEST, VideoFocusRequestNotification.newBuilder()
             .setMode(VideoFocusMode.VIDEO_FOCUS_NATIVE).setReason(VideoFocusReason.LAUNCH_NATIVE).build())
     }
@@ -739,7 +775,7 @@ class VideoChannel(
     override fun onClosed() {
         closingReport = report()
         super.onClosed()
-        synchronized(startLock) { focused = false; indexChosen = false; startedUnanswered = false }
+        synchronized(startLock) { focused = false; indexChosen = false; startedUnanswered = false; givenAtNs = null }
         configured = false; waitTimer = false; generation++
         uiReplies.clear(); earlyUiRequest = null
         synchronized(lock) { while (pending.isNotEmpty()) pending.removeFirst().let { it.recycle(it.buf) }; sentAt.clear(); pendingFrames = 0 }

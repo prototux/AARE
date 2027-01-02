@@ -54,7 +54,7 @@ class AapRules(
     val speakers: Boolean = true,
     /** See [AudioChannel] and [VideoChannel]. */
     val dropOverflow: Boolean = false,
-    val startVideoOnFocus: Boolean = false,
+    val startVideoOnFocus: Boolean = true,
     /** See [MicrophoneChannel]. */
     val micSetup: Boolean = true,
     /** See [AapSession.sensorChannelFirst]. */
@@ -77,6 +77,7 @@ class AapLink(
     override val stage: LinkStage get() = session.state.toLinkStage()
     override val answered: Boolean get() = session.headUnitVersion != null
     override val introduced: Boolean get() = session.discovery != null
+    override val onlyChecked: Boolean get() = session.onlyChecked
     override val roundTripMs: Long get() = session.lastRttMs
     override val soundFocus = AapSoundFocus(session)
     override val notices = AapNotices(session)
@@ -96,12 +97,15 @@ class AapLink(
     private inner class Callbacks : AapSession.Callbacks {
         override fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse) = discover(response)
 
+        override fun onSupportCheck(session: AapSession) = listener.onSupportCheck()
+        override fun onNote(session: AapSession, line: String) = listener.onNote(line)
         override fun onRunning(session: AapSession) = listener.onRunning()
         override fun onAudioFocus(session: AapSession, notification: AudioFocusNotification) = listener.onSoundFocus(notification.toCarFocus())
 
         override fun onClosed(session: AapSession, reason: String, error: Throwable?) = listener.onEnded(LinkEnd(
             reason = reason, error = error, during = session.closedDuring.toLinkStage(), carSaidGoodbye = session.headUnitSaidGoodbye,
             carRefused = session.refusedHeadUnit, untrusted = session.pinRefusal, phoneRefused = session.certificateRefusal?.toPhoneRefused(),
+            linkLost = session.linkLost,
         ))
     }
 
@@ -173,10 +177,11 @@ class AapLink(
                 0 -> if (screen == null) {
                     mainDisplayId = s.mediaSinkService.displayId
                     val codec = parts.pickVideoCodec(s.mediaSinkService.videoConfigsList.toVideoOffers(session))
-                    screen = VideoChannel(s, AapScreenEvents(session, parts.screen), codec.toMediaCodecType(),
+                    screen = VideoChannel(s, AapScreenEvents(session, parts.screen, listener::onNote), codec.toMediaCodecType(),
                         allowDropOverflow = rules.dropOverflow, startOnFocus = rules.startVideoOnFocus).added()
                 }
                 1 -> if (cluster == null)
+                    // Nothing starts the instrument cluster's picture when it stays silent, so that one goes with its Config.
                     cluster = VideoChannel(s, AapScreenEvents(session, parts.cluster()), allowDropOverflow = rules.dropOverflow).added()
             }
         }
@@ -264,11 +269,13 @@ internal fun ServiceDiscoveryResponse.toIdentity(version: Pair<Int, Int>?): Head
 private class AapBluetooth(private val channel: BluetoothChannel) : CarBluetooth {
     override val carAddress: String get() = channel.carAddress
     override fun announceAgain(): Boolean = channel.announceAgain()
+    override fun announce(phoneAddress: String): Boolean = channel.announce(phoneAddress)
     override fun answerDigits(match: Boolean): Boolean = channel.sendAuthenticationResult(
         if (match) MessageStatus.STATUS_SUCCESS else MessageStatus.STATUS_BLUETOOTH_AUTH_DATA_MISMATCH)
 }
 
 private class AapBluetoothEvents(private val listener: CarBluetoothListener) : BluetoothChannel.Listener {
     override fun onPairingResponse(alreadyPaired: Boolean, ok: Boolean) = listener.onPairingAnswer(alreadyPaired, ok)
+    override fun onPairingDelayed() = listener.onPairingDelayed()
     override fun onAuthenticationData(authData: String) = listener.onDigits(authData)
 }

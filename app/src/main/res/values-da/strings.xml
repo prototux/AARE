@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Glem</string>
     <string name="setup_section_trusted_head_units">Betroede head units</string>
     <string name="setup_trusted_head_units_hint">En tilkoblet trådløs bil betros ved første forbindelse; en ny USB- eller udvikler-head unit kun efter du trykker på Stol på (i dens notifikation eller på startskærmen). Stol kun på en head unit, du er forbundet til lige nu. Hvis en head unit senere viser et andet certifikat, bliver du spurgt igen: stol kun på den, hvis dens software er blevet opdateret.</string>
-    <string name="setup_trusted_head_units_empty">Ingen endnu.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Udseende</string>
     <string name="setup_choice_colors">Farver</string>
@@ -276,7 +275,6 @@
     <string name="setup_car_key_tel">Telefon</string>
     <string name="setup_car_key_button">Knap %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Ikke tilknyttet Google. Android Auto er et varemærke tilhørende Google LLC.</string>
-    <string name="setup_choice_style">Stil</string>
     <string name="setup_choice_theme">Tema</string>
     <string name="setup_choice_layout">Layout</string>
     <string name="setup_layout_taskbar">Proceslinje</string>
@@ -285,7 +283,6 @@
     <string name="setup_style_custom">Tilpasset</string>
     <string name="theme_high_contrast">Høj kontrast</string>
     <string name="theme_night">Nat</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Accentfarve</string>
     <string name="accent_theme">Temaets</string>
     <string name="accent_phone">Telefonens</string>
@@ -296,7 +293,6 @@
     <string name="accent_blue">Blå</string>
     <string name="accent_white">Hvid</string>
     <string name="setup_switch_dark_bar">Mørk bar, selv med dagfarver</string>
-    <string name="setup_switch_passenger">Passagertilstand: ingen kørselsbegrænsninger (føreren må ikke bruge skærmen)</string>
     <string name="setup_switch_message_notifications">Beskednotifikationer</string>
     <string name="setup_switch_audio_next_connection">Telefonaudio i bilen (næste forbindelse)</string>
 
@@ -355,22 +351,11 @@
     <string name="audio_settings_title">Bilaudio</string>
     <string name="audio_toggle_enable_title">Telefonaudio i bilen</string>
     <string name="audio_toggle_enable_subtitle">Musik, podcasts, assistenten og, afhængigt af metoden, navigationsstemmen</string>
-    <string name="audio_using_method">Bruger: %1$s</string>
-    <string name="audio_no_method">Ingen metode er konfigureret endnu: vælg en nedenfor.</string>
-    <string name="audio_section_methods">Metoder, bedste først</string>
-    <string name="audio_policy_ready">Klar. Musik og navigationsstemme sendes separat til bilen, telefonen er tavs.</string>
     <string name="audio_method_policy">Systemlydstyring (som Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, musik og navigation separat (som Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku eller root</string>
     <string name="audio_method_root_policy">Root, musik og navigation separat</string>
     <string name="audio_method_playback_capture">Tilladelse til skærmoptagelse</string>
-    <string name="audio_policy_not_ready">Som Android Auto: musik og navigationsstemme separat, telefonhøjttaler fra. Kræver en rootet telefon: installer AARE som systemapp med Magisk-modulet (se README).</string>
-    <string name="audio_shizuku_ready">Klar. Alt, hvad telefonen afspiller, går til bilen, inklusive navigationsstemme; telefonen er tavs.</string>
-    <string name="audio_shizuku_needs_android12">Kræver Android 12 eller nyere.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku kører: tryk for at tillade AARE.</string>
-    <string name="audio_shizuku_install_hint">Ingen root nødvendig. Installer Shizuku, start det (trådløs fejlfinding, én gang pr. genstart), og kom så tilbage hertil.</string>
-    <string name="audio_playback_ready">Klar. Kun medier: ingen navigationsstemme, nogle apps deltager ikke, og telefonen fortsætter også med at afspille.</string>
-    <string name="audio_playback_not_ready">Virker alle steder, med begrænsninger: kun medier, ingen navigationsstemme. Android spørger om at optage skærmen: vælg Hele skærmen (bruges også af telefonskærmen).</string>
     <string name="audio_notice_setup_hint">Åbn AARE på telefonen, og konfigurer Bilaudio for at høre telefonen i bilen</string>
     <string name="audio_section_car_mic">Bilens mikrofon</string>
     <string name="audio_toggle_car_mic_title">Bilens mikrofon til telefonens apps</string>
@@ -654,7 +639,6 @@
     <string name="about_link_issues">Problemer</string>
     <string name="about_link_discussions">Diskussioner</string>
     <string name="about_section_thanks_title">Tak</string>
-    <string name="about_thanks_security_review">Sikkerhedsgennemgang</string>
     <string name="about_thanks_code_and_docs">Kode og dokumentation</string>
     <string name="about_thanks_head_unit_reports">Rapporter om head units</string>
     <string name="about_thanks_reports">Rapporter og idéer</string>
@@ -691,9 +675,7 @@
     <string name="vehicles_builtin_fixes_title">Indbyggede bilrettelser</string>
     <string name="vehicles_builtin_fixes_subtitle">Rettelser, som AARE leverer til bestemte head units: ingen trådløs forbindelse, hvor den fejler, videostørrelse, navigationsstemme, elbiler, skærmens pixelform, navnet på Afslut, Wi-Fi, der skifter navn hver gang. Fra: hver bil virker som før. En regel i vehicles.json kan slå dem til for én bil (builtInFixes).</string>
     <string name="quirks_section_title">Bilens finurligheder</string>
-    <string name="quirks_subtitle">Dette, er listen over finurligheder.</string>
     <string name="quirks_hint">Tilsidesæt vehicles.json\'s finurligheder for én bil: den head unit, der blev forbundet senest. Automatisk bevarer det, de indbyggede bilrettelser og din vehicles.json siger om den. Andre biler påvirkes ikke.</string>
-    <string name="quirks_for_car">For %1$s</string>
     <string name="quirks_no_car">Opret forbindelse til en bil én gang: dens finurligheder kan derefter ændres her.</string>
     <string name="quirks_automatic">Automatisk</string>
     <string name="quirks_on">Til</string>
@@ -713,9 +695,6 @@
     <string name="quirks_pause_on_guidance_only_title">Pause af musik ved kun vejledning</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Til: en uopfordret tildeling med kun vejledning fra bilen sætter telefonens musik på pause, som spiller igen ved bilens næste tildeling. Fra: musikken fortsætter med at spille.</string>
     <string name="quirks_wireless_title">Trådløst med denne bil</string>
-    <string name="quirks_wireless_subtitle">Automatisk: forbinder trådløst, med mindre de indbyggede bilrettelser eller din vehicles.json siger, at denne head unit ikke kan. Tillad: forbinder trådløst alligevel. Bloker: forbinder aldrig trådløst til denne bil; andre biler og kontakten Trådløst påvirkes ikke.</string>
-    <string name="quirks_wireless_allow">Tillad</string>
-    <string name="quirks_wireless_block">Bloker</string>
     <string name="quirks_changing_wifi_title">Nyt Wi-Fi-navn hver gang</string>
     <string name="quirks_changing_wifi_subtitle">Til eftermarkedsskærme, hvis Wi-Fi hedder noget nyt ved hver forbindelse (carplay_wifi_…). Til: vent, til telefonen ser netværket, før Android bedes om at tilslutte, og bliv ved med at prøve igen i omkring tre minutter, så længe skærmen er forbundet via Bluetooth. Fra: som for enhver bil.</string>
     <string name="ble_knob_title">Bluetooth-drejeknap</string>
@@ -783,8 +762,6 @@
     <string name="setup_nothing_to_open">Denne telefon har ingen app, der kan åbne dette</string>
     <string name="setup_wallpaper_failed">Kunne ikke bruge dette billede som baggrund</string>
     <string name="msg_autoreply_default">Jeg kører lige nu, jeg svarer senere.</string>
-    <string name="audio_root_ready">Klar, via root. Alt, hvad telefonen afspiller, sendes til bilen, inklusive navigationsstemmen; telefonen forbliver tavs.</string>
-    <string name="audio_shizuku_or_root_hint">På en rootet telefon (KernelSU, Magisk, APatch…) skal du trykke for at tillade root. Ellers skal du installere Shizuku og starte det (trådløs fejlfinding, én gang pr. genstart).</string>
     <string name="dash_menu_exit_to_car">Afslut til bilen</string>
     <string name="media_action_retry">Forsøg igen</string>
     <string name="media_error_fix">Ret</string>

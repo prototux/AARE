@@ -68,7 +68,6 @@
     <string name="setup_action_forget">忘记</string>
     <string name="setup_section_trusted_head_units">已信任的车机</string>
     <string name="setup_trusted_head_units_hint">已配对的无线车辆会在首次连接时自动被信任；新的 USB 或开发者车机则需要你点按“信任”（在其通知或主屏幕中）后才会被信任。请只信任当前正在连接的车机。若车机之后出现不同的证书，系统会再次询问：仅在其软件已更新的情况下才应信任。</string>
-    <string name="setup_trusted_head_units_empty">暂无。</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">外观</string>
     <string name="setup_choice_colors">颜色</string>
@@ -274,7 +273,6 @@
     <string name="setup_car_key_tel">电话</string>
     <string name="setup_car_key_button">按钮 %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · 与 Google 无关联。Android Auto 是 Google LLC 的商标。</string>
-    <string name="setup_choice_style">样式</string>
     <string name="setup_choice_theme">主题</string>
     <string name="setup_choice_layout">布局</string>
     <string name="setup_layout_taskbar">任务栏</string>
@@ -283,7 +281,6 @@
     <string name="setup_style_custom">自定义</string>
     <string name="theme_high_contrast">高对比度</string>
     <string name="theme_night">夜间</string>
-    <string name="theme_retro">复古</string>
     <string name="setup_choice_accent">强调色</string>
     <string name="accent_theme">主题自带</string>
     <string name="accent_phone">手机</string>
@@ -294,7 +291,6 @@
     <string name="accent_blue">蓝色</string>
     <string name="accent_white">白色</string>
     <string name="setup_switch_dark_bar">深色导航条（即使使用日间配色）</string>
-    <string name="setup_switch_passenger">乘客模式：不限制行驶中操作（驾驶员不得使用屏幕）</string>
     <string name="setup_switch_message_notifications">消息通知</string>
     <string name="setup_switch_audio_next_connection">车内手机音频（下次连接生效）</string>
 
@@ -349,22 +345,11 @@
     <string name="audio_settings_title">车载音频</string>
     <string name="audio_toggle_enable_title">车内手机音频</string>
     <string name="audio_toggle_enable_subtitle">音乐、播客、语音助手，以及视所用方式而定的导航语音</string>
-    <string name="audio_using_method">正在使用：%1$s</string>
-    <string name="audio_no_method">尚未设置任何方式：请从下方选择一种。</string>
-    <string name="audio_section_methods">可用方式（按推荐程度排序）</string>
-    <string name="audio_policy_ready">已就绪。音乐与导航语音会分别传到车机，手机保持静音。</string>
     <string name="audio_method_policy">系统音频路由（类似 Android Auto）</string>
     <string name="audio_method_shizuku_policy">Shizuku，音乐与导航分开（类似 Android Auto）</string>
     <string name="audio_method_shizuku">Shizuku 或 root</string>
     <string name="audio_method_root_policy">Root，音乐与导航分开</string>
     <string name="audio_method_playback_capture">屏幕录制权限</string>
-    <string name="audio_policy_not_ready">效果类似 Android Auto：音乐与导航语音分开，手机扬声器关闭。需要已获取 root 权限的手机：通过 Magisk 模块将 AARE 安装为系统应用（详见 README）。</string>
-    <string name="audio_shizuku_ready">已就绪。手机播放的所有声音（包括导航语音）都会传到车机，手机保持静音。</string>
-    <string name="audio_shizuku_needs_android12">需要 Android 12 或更高版本。</string>
-    <string name="audio_shizuku_tap_allow">Shizuku 正在运行：点按以允许 AARE。</string>
-    <string name="audio_shizuku_install_hint">无需 root。安装并启动 Shizuku（通过无线调试，每次重启后需重新启动一次），然后返回此处。</string>
-    <string name="audio_playback_ready">已就绪。仅支持媒体音频：没有导航语音，部分应用可能不支持，且手机本身也会继续播放。</string>
-    <string name="audio_playback_not_ready">适用于所有设备，但有限制：仅支持媒体音频，没有导航语音。Android 会请求屏幕录制权限：请选择“整个屏幕”（手机屏幕镜像也会使用此权限）。</string>
     <string name="audio_notice_setup_hint">在手机上打开 AARE 并设置车载音频，以便在车机中听到手机声音</string>
     <string name="audio_section_car_mic">车机麦克风</string>
     <string name="audio_toggle_car_mic_title">手机应用使用车机麦克风</string>
@@ -638,7 +623,6 @@
     <string name="about_link_issues">议题</string>
     <string name="about_link_discussions">讨论</string>
     <string name="about_section_thanks_title">致谢</string>
-    <string name="about_thanks_security_review">安全审查</string>
     <string name="about_thanks_code_and_docs">代码与文档</string>
     <string name="about_thanks_head_unit_reports">车机报告</string>
     <string name="about_thanks_reports">报告与想法</string>
@@ -675,9 +659,7 @@
     <string name="vehicles_builtin_fixes_title">内置车辆修复</string>
     <string name="vehicles_builtin_fixes_subtitle">AARE 为特定车机提供的修复：在无线连接失败的车机上不用无线、视频尺寸、导航语音、电动车、屏幕像素形状、退出项的名称、每次改名的 Wi-Fi。关闭时：每辆车的表现与之前相同。vehicles.json 规则可为单辆车开启（builtInFixes）。</string>
     <string name="quirks_section_title">车辆特性</string>
-    <string name="quirks_subtitle">这，就是特性列表。</string>
     <string name="quirks_hint">覆盖 vehicles.json 中一辆车的特性：最后连接的车机。自动会保留内置车辆修复和您的 vehicles.json 为该车设定的内容。其他车辆不受影响。</string>
-    <string name="quirks_for_car">针对 %1$s</string>
     <string name="quirks_no_car">连接一次车辆后，即可在此处更改其特性。</string>
     <string name="quirks_automatic">自动</string>
     <string name="quirks_on">开</string>
@@ -697,9 +679,6 @@
     <string name="quirks_pause_on_guidance_only_title">仅限引导时暂停音乐</string>
     <string name="quirks_pause_on_guidance_only_subtitle">开：车辆主动发出的仅限引导授权会暂停手机音乐，并在车辆下一次授权时重新播放。关：音乐继续播放。</string>
     <string name="quirks_wireless_title">与此车辆的无线连接</string>
-    <string name="quirks_wireless_subtitle">自动：除非内置车辆修复或您的 vehicles.json 表明此车机不支持，否则进行无线连接。允许：即便如此也进行无线连接。禁止：永不与此车辆建立无线连接；其他车辆及无线连接开关不受影响。</string>
-    <string name="quirks_wireless_allow">允许</string>
-    <string name="quirks_wireless_block">禁止</string>
     <string name="quirks_changing_wifi_title">每次都是新的 Wi-Fi 名称</string>
     <string name="quirks_changing_wifi_subtitle">适用于每次连接时 Wi-Fi 都换新名称的后装屏幕（carplay_wifi_…）。开启：等手机看到该网络后再请求 Android 连接，并在屏幕保持蓝牙连接期间持续重试约三分钟。关闭：与其他车辆相同。</string>
     <string name="ble_knob_title">蓝牙旋钮</string>
@@ -766,8 +745,6 @@
     <string name="setup_nothing_to_open">此手机没有可打开此内容的应用</string>
     <string name="setup_wallpaper_failed">无法将这张照片设为壁纸</string>
     <string name="msg_autoreply_default">我正在开车，稍后回复。</string>
-    <string name="audio_root_ready">已就绪，通过 root。手机播放的所有声音（包括导航语音）都会传到车机，手机保持静音。</string>
-    <string name="audio_shizuku_or_root_hint">在已 root 的手机上（KernelSU、Magisk、APatch 等），点按以允许 root。否则请安装 Shizuku 并启动它（无线调试，每次重启后需重新启动一次）。</string>
     <string name="dash_menu_exit_to_car">退出到车机</string>
     <string name="media_action_retry">重试</string>
     <string name="media_error_fix">修复</string>

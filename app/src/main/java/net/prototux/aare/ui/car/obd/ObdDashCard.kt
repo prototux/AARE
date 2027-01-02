@@ -50,6 +50,15 @@ import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.obdapp.CardValue
 import net.prototux.aare.obdapp.ObdApp
+import net.prototux.aare.ui.car.BlockGauge
+import net.prototux.aare.ui.car.GaugeDigits
+import net.prototux.aare.ui.car.NeedleDial
+import net.prototux.aare.ui.car.dialFits
+import net.prototux.aare.ui.car.revScale
+import net.prototux.aare.ui.car.speedScale
+import net.prototux.aare.ui.theme.GaugeLook
+import net.prototux.aare.ui.theme.LocalCarSkin
+import net.prototux.aare.ui.theme.Numbers
 
 /** One value of the card: its icon (named for screen readers), the number and its unit. */
 private class Reading(val icon: ImageVector, val label: String, val value: String, val unit: String)
@@ -97,32 +106,56 @@ internal fun ObdDashCard(snap: ObdApp.Snapshot, compact: Boolean) {
             val k = minOf(maxWidth.value / 330f, maxHeight.value / 420f).coerceIn(0.6f, 2f)
             val stripHeight = maxHeight
             val narrow = maxWidth < 320.dp
+            val skin = LocalCarSkin.current
+            val segments = skin.numbers == Numbers.SEGMENTS
             if (compact) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(speed, fontSize = text(minOf(stripHeight * 0.45f, 44.dp)), fontWeight = FontWeight.Bold, fontFamily = numberFont, maxLines = 1)
+                    if (segments) GaugeDigits(speed, minOf(stripHeight * 0.45f, 44.dp))
+                    else Text(speed, fontSize = text(minOf(stripHeight * 0.45f, 44.dp)), fontWeight = FontWeight.Bold, fontFamily = numberFont, maxLines = 1)
                     Spacer(Modifier.width(8.dp))
                     Text(speedUnit(u), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
-                        RevBar(r.rpm, rpmMax, redline, Modifier.fillMaxWidth().height(10.dp))
+                        if (skin.gauge == GaugeLook.BLOCKS) BlockGauge(r.rpm, revScale(rpmMax.toFloat(), redline.toFloat()), Modifier.fillMaxWidth().height(24.dp), numbers = false)
+                        else RevBar(r.rpm, rpmMax, redline, Modifier.fillMaxWidth().height(10.dp))
                         RevScale(rpmMax, text(11.dp))
                     }
                 }
                 return@BoxWithConstraints
             }
+            // A dial takes more height than the number and the bar: only on a card that has it.
+            val dial = skin.gauge == GaugeLook.NEEDLE && dialFits(maxWidth, maxHeight * DIAL_PART)
+            val dialHeight = maxHeight * DIAL_PART
             Column(Modifier.fillMaxSize().padding(horizontal = (22 * k).dp, vertical = (16 * k).dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(speed, fontSize = text((64 * k).dp), fontWeight = FontWeight.Bold, fontFamily = numberFont, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                    Spacer(Modifier.width((10 * k).dp))
-                    // The gear over the unit, so a wide font (the digital-dash one) still leaves room.
-                    Column(Modifier.padding(bottom = (8 * k).dp)) {
-                        if (gear != null) Text(gear, fontSize = text((18 * k).dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                        Text(speedUnit(u), fontSize = text((18 * k).dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (dial) {
+                    // The revs on the dial, the speed as its number; without revs, the speed on both.
+                    val revs = r.rpm != null
+                    val shownSpeed = r.speed?.let(u::speed)
+                    NeedleDial(
+                        if (revs) r.rpm else shownSpeed,
+                        if (revs) revScale(rpmMax.toFloat(), redline.toFloat()) else speedScale(u.miles, shownSpeed),
+                        speed, listOfNotNull(speedUnit(u), gear).joinToString(" · "), Modifier.fillMaxWidth().height(dialHeight),
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        if (segments) GaugeDigits(speed, (64 * k).dp)
+                        else Text(speed, fontSize = text((64 * k).dp), fontWeight = FontWeight.Bold, fontFamily = numberFont, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                        Spacer(Modifier.width((10 * k).dp))
+                        // The gear over the unit, so a wide font (the digital-dash one) still leaves room.
+                        Column(Modifier.padding(bottom = (8 * k).dp)) {
+                            if (gear != null) Text(gear, fontSize = text((18 * k).dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                            Text(speedUnit(u), fontSize = text((18 * k).dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                    Spacer(Modifier.height((8 * k).dp))
+                    if (skin.gauge == GaugeLook.BLOCKS) {
+                        // The blocks carry their own numbers.
+                        BlockGauge(r.rpm, revScale(rpmMax.toFloat(), redline.toFloat()), Modifier.fillMaxWidth().height(maxOf(56 * k, 48f).dp))
+                    } else {
+                        RevBar(r.rpm, rpmMax, redline, Modifier.fillMaxWidth().height((12 * k).dp))
+                        RevScale(rpmMax, text(maxOf(13 * k, 11f).dp), Modifier.padding(top = (3 * k).dp))
                     }
                 }
-                Spacer(Modifier.height((8 * k).dp))
-                RevBar(r.rpm, rpmMax, redline, Modifier.fillMaxWidth().height((12 * k).dp))
-                RevScale(rpmMax, text(maxOf(13 * k, 11f).dp), Modifier.padding(top = (3 * k).dp))
                 Spacer(Modifier.height((12 * k).dp))
                 // The tiles take the height left: three to a row, two on a narrow card (in three rows).
                 val perRow = if (narrow) 2 else 3
@@ -205,7 +238,8 @@ private fun Tile(r: Reading, modifier: Modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = (9 * k).dp, vertical = (7 * k).dp), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(r.icon, contentDescription = r.label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size((26 * k).dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(r.value, fontSize = text(valueSize.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                if (LocalCarSkin.current.numbers == Numbers.SEGMENTS) GaugeDigits(r.value, valueSize.dp)
+                else Text(r.value, fontSize = text(valueSize.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 Spacer(Modifier.width((3 * k).dp))
                 Text(r.unit, fontSize = text((12 * k).dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     modifier = Modifier.padding(bottom = (3 * k).dp))
@@ -213,6 +247,9 @@ private fun Tile(r: Reading, modifier: Modifier) {
         }
     }
 }
+
+/** How much of the card's height a dial takes; the tiles keep the rest. */
+private const val DIAL_PART = 0.55f
 
 @Composable
 private fun text(d: Dp): TextUnit = with(LocalDensity.current) { d.toSp() }

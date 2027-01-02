@@ -5,6 +5,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import net.prototux.aare.R
 
 /**
  * The look of Android Auto's current design (2023 on). Not affiliated with Google.
@@ -55,7 +56,8 @@ val AndroidAutoTheme: CarThemeSpec = run {
     )
     CarThemeSpec(
         id = "android_auto",
-        name = "Android Auto",
+        name = "AutoDroid Previous",
+        aboutRes = R.string.theme_about_previous,
         day = scheme(text = Color(0xFFE0E0E0)), // documented: white at 88 %
         night = scheme(text = Color(0xFFF5F5F5)), // documented: white at 96 %
         dayColors = colors,
@@ -69,5 +71,7 @@ val AndroidAutoTheme: CarThemeSpec = run {
             extraLarge = RoundedCornerShape(28.dp),
         ),
         dimens = CarDimens(cardRadius = 24.dp),
+        skin = PreviousSkin,
+        layouts = PreviousLayouts,
     )
 }

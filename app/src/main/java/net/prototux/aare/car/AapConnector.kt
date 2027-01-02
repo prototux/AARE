@@ -30,6 +30,8 @@ class AapConnector(
     private val trustOnFirstUse: Boolean,
     /** Answer the version request with the head unit's own version (SessionOptions.echoHeadUnitVersion), for wireless adapters. */
     private val echoHeadUnitVersion: Boolean = false,
+    /** See [SessionOptions.afterSupportCheck]. */
+    private val afterSupportCheck: Boolean = false,
 ) : CarConnector {
     override val name: String get() = transport.name
 
@@ -37,7 +39,8 @@ class AapConnector(
         transport, identity, phone(), SessionAapLog.also { it.verbose = settings.app.verboseProtocolLog },
         SessionOptions(sendPings = wireless, pins = PinnedHeadUnits(context), peerKey = peerKey, trustOnFirstUse = trustOnFirstUse,
             clockNanos = SystemClock::elapsedRealtimeNanos, echoHeadUnitVersion = echoHeadUnitVersion,
-            versionRequestTimeoutMs = if (wireless) SessionOptions.VERSION_REQUEST_TIMEOUT_MS else SessionOptions.USB_VERSION_REQUEST_TIMEOUT_MS),
+            versionRequestTimeoutMs = if (wireless) SessionOptions.VERSION_REQUEST_TIMEOUT_MS else SessionOptions.USB_VERSION_REQUEST_TIMEOUT_MS,
+            staysAfterSupportCheck = !wireless, afterSupportCheck = afterSupportCheck),
         listener,
     ) { rules().toAapRules() }
 
@@ -67,7 +70,7 @@ internal fun SessionRules.toAapRules() = AapRules(
     opens = { kind -> vehicle?.opens(kind) == true },
     speakers = soundThroughCar,
     dropOverflow = vehicle?.dropOverflow == true,
-    startVideoOnFocus = vehicle?.startVideoOnFocus == true,
+    startVideoOnFocus = vehicle?.startVideoOnFocus != false,
     micSetup = vehicle?.micSetup ?: true,
     sensorChannelFirst = vehicle?.sensorChannelFirst == true,
 )

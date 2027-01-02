@@ -35,8 +35,7 @@ android {
 
     // Two APKs from the same code, with the same id and signature, so one installs over the other:
     // modern, for everyone, and legacy, for Android 6, with the last libraries that still run there
-    // (see the dependencies). Legacy is best effort: it goes the day it needs code of its own. See
-    // docs/decisions.md.
+    // (see the dependencies). Legacy is best effort: it goes the day it needs code of its own.
     flavorDimensions += "android"
     productFlavors {
         create("modern") {
@@ -126,6 +125,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.car.app)
     implementation(libs.androidx.car.app.projected)
+    implementation(libs.androidx.media)
     implementation(libs.media3.session)
     // The car screen's own video player (local videos, Jellyfin).
     implementation(libs.media3.exoplayer)

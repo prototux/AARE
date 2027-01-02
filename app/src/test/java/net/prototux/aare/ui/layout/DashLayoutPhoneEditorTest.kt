@@ -65,6 +65,18 @@ class DashLayoutPhoneEditorTest {
     }
 
     @Test
+    fun theSharedLayoutsAreDrawnForACarsScreenThatIsNotSavedWithThem() {
+        val mazda = HeadUnitKey("Mazda Connect", 1700, 640)
+        val store = DashLayoutStore().saveLayout(HeadUnitKey.SHARED, NamedDashLayout("s", "S", mapLeaf)).rememberContentSize(mazda, 1580, 616, 160)
+        val entry = store.editorEntry(HeadUnitKey.SHARED)
+        assertEquals(1580f to 616f, phoneEditorContentSize(entry))
+        assertEquals(160, entry.carDensityDpi)
+        assertEquals("s", entry.activeLayout?.id)
+        assertEquals(0, store.forHeadUnit(HeadUnitKey.SHARED).contentWidthDp)
+        assertEquals(store.forHeadUnit(mazda), store.editorEntry(mazda))
+    }
+
+    @Test
     fun fitCanvasScalePreservesAspectRatioWithinPhoneBounds() {
         // Wide Mazda dashboard fits phone width 340 dp.
         val wide = fitCanvasScale(1580f, 616f, maxCanvasWidthDp = 340f, maxCanvasHeightDp = 360f)
@@ -131,12 +143,12 @@ class DashLayoutPhoneEditorTest {
         assertFalse(stack.canUndo)
         assertNull(stack.pop().first)
 
-        val t1 = mapLeaf
-        val t2 = mediaLeaf
-        val t3 = DashNode.Split(SplitAxis.HORIZONTAL, listOf(mapLeaf, mediaLeaf), listOf(0.5f, 0.5f))
+        val t1 = PhoneUndoStep("l1", before = null, activeBefore = null)
+        val t2 = PhoneUndoStep("l1", NamedDashLayout("l1", "Layout 1", mapLeaf), activeBefore = "l1")
+        val t3 = PhoneUndoStep("l1", NamedDashLayout("l1", "Layout 1", mediaLeaf), activeBefore = "l1")
         stack = stack.push(t1).push(t2).push(t3)
         assertTrue(stack.canUndo)
-        assertEquals(2, stack.states.size)
+        assertEquals(2, stack.steps.size)
 
         val (p1, s1) = stack.pop()
         assertEquals(t3, p1)
@@ -243,15 +255,14 @@ class DashLayoutPhoneEditorTest {
             .saveLayout(hu, NamedDashLayout("l1", "Layout 1", withPic, cardImageId = layoutPicId), activate = true)
         assertEquals(setOf(picId, layoutPicId), initial.imageIds())
 
-        // Removing the card's picture pushes the old tree on the undo stack and drops picId from live store.
-        val stack = PhoneUndoStack().push(withPic)
+        // Removing the card's picture keeps the old layout in the undo step and drops picId from live store.
+        val step = PhoneUndoStep("l1", initial.forHeadUnit(hu).activeLayout, activeBefore = "l1")
         val removedTree = setLeafImage(withPic, mediaLeaf.id, null)
         val afterRemove = commitPhoneEdit(initial, hu, "l1", removedTree) { "Layout $it" }.store
         assertEquals(setOf(layoutPicId), afterRemove.imageIds())
 
         // Undoing before the editor closes brings picId back into store.imageIds().
-        val (restoredTree, _) = stack.pop()
-        val afterUndo = commitPhoneEdit(afterRemove, hu, "l1", restoredTree!!) { "Layout $it" }.store
+        val afterUndo = undoPhoneEdit(afterRemove, hu, step)
         assertEquals(setOf(picId, layoutPicId), afterUndo.imageIds())
     }
 

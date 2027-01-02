@@ -2,7 +2,7 @@ package net.prototux.aare.ui.car
 
 import net.prototux.aare.ui.theme.CarThemes
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarStylesTest {
@@ -14,13 +14,18 @@ class CarStylesTest {
     }
 
     @Test
-    fun aStyleIsItsThemeWithItsLayout() {
-        CarStyles.all.forEach { assertEquals(it, CarStyles.matching(it.themeId, it.layout)) }
+    fun aThemeComesOnTheLayoutItWasDesignedFor() {
+        CarStyles.all.forEach { assertEquals(it, CarStyles.of(it.themeId)) }
+        assertEquals("a theme that isn't there", "aare", CarStyles.of("gone").themeId)
     }
 
     @Test
-    fun aThemeOnAnotherLayoutIsCustom() {
-        assertNull(CarStyles.matching("aare", CarLayout.DOCK))
+    fun everyThemeIsOnThePageOnce() {
+        val shown = CarStyles.shownFirst + CarStyles.shownLast
+        assertEquals(CarStyles.available.toSet(), shown.toSet())
+        assertEquals(shown.size, shown.toSet().size)
+        assertEquals("aare", shown.first().themeId)
+        assertTrue("an aid, not an old look", CarStyles.shownFirst.any { it.themeId == "high_contrast" })
     }
 
     @Test

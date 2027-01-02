@@ -5,6 +5,8 @@ package net.prototux.aare.transport
  * The head unit chooses them, so a new certificate under a known key still needs the user's Trust.
  */
 internal object UsbPeerKey {
+    private const val PREFIX = "usb:"
+
     /**
      * Some head units send a Java array reference as their serial (`[B@1a2b3c`): the address of a
      * byte array in the car's own software, new at each connection. Keyed on it, the car looked new
@@ -15,6 +17,26 @@ internal object UsbPeerKey {
 
     fun of(manufacturer: String?, model: String?, serial: String?): String {
         val stable = serial.orEmpty().takeUnless { ARRAY_REFERENCE.matches(it) }.orEmpty()
-        return "usb:$manufacturer|$model|$stable"
+        return "$PREFIX$manufacturer|$model|$stable"
+    }
+
+    /**
+     * Whether [peerKey] is a head unit on USB and the user trusts exactly the certificate [sha256] for one on USB,
+     * whatever strings that one reported: some report others at each connection, and asked for Trust again every time
+     * (#695). [pins]: every trusted certificate by key. Those on USB are only there by a tap on Trust, unlike a wireless
+     * head unit's first one, so only they count.
+     */
+    fun trustedOverUsb(pins: Map<String, Set<String>>, peerKey: String, sha256: String): Boolean =
+        peerKey.startsWith(PREFIX) && pins.any { (key, trusted) -> key.startsWith(PREFIX) && sha256 in trusted }
+
+    /**
+     * What stays trusted for the other head units on USB when the user takes back the trust in [peerKey], for those it
+     * changes: not its certificates, or it would still be accepted for having them ([trustedOverUsb]).
+     */
+    fun afterForgetting(pins: Map<String, Set<String>>, peerKey: String): Map<String, Set<String>> {
+        if (!peerKey.startsWith(PREFIX)) return emptyMap()
+        val gone = pins[peerKey].orEmpty()
+        return pins.filter { (key, trusted) -> key != peerKey && key.startsWith(PREFIX) && trusted.any { it in gone } }
+            .mapValues { (_, trusted) -> trusted - gone }
     }
 }

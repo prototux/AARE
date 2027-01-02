@@ -5,6 +5,8 @@ import net.prototux.aare.permissions.SetupChecklist.Item
 import net.prototux.aare.permissions.SetupChecklist.Row
 import net.prototux.aare.privileged.PrivilegedState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The "Finish setting up" card: the same rows, in the same order, as before the registry. */
@@ -54,6 +56,25 @@ class SetupChecklistTest {
         // Shizuku that doesn't allow AARE yet: no shortcut.
         val waiting = PrivilegedState.read(sdk, running = { true }, allows = { false }, rootAllowed = false, rootFound = false)
         assertEquals(listOf(Item.PERMISSIONS, Item.NOTIFICATION_ACCESS, Item.AUDIO), SetupChecklist.rows(waiting) { false }.map { it.item })
+    }
+
+    @Test
+    fun theCertificateComesBeforeEverythingAndroidGrants() {
+        val sdk = Build.VERSION_CODES.TIRAMISU
+        assertEquals(listOf(Item.CERTIFICATE, Item.PERMISSIONS, Item.NOTIFICATION_ACCESS, Item.AUDIO),
+            SetupChecklist.rows(privileged(sdk), certificate = false) { false }.map { it.item })
+        // It alone keeps the setup open; done too, nothing is left.
+        assertEquals(Row(Item.CERTIFICATE, false), SetupChecklist.rows(privileged(sdk), certificate = false) { it in all }.first())
+        assertEquals(emptyList<Row>(), SetupChecklist.rows(privileged(sdk), certificate = true) { it in all })
+    }
+
+    @Test
+    fun theCertificateStepIsDoneWhenKeptUpToDateOrSkipped() {
+        assertTrue(SetupChecklist.certificateDone(valid = true, autoUpdate = true, skipped = false))
+        assertTrue(SetupChecklist.certificateDone(valid = false, autoUpdate = false, skipped = true))
+        assertFalse(SetupChecklist.certificateDone(valid = true, autoUpdate = false, skipped = false))
+        // Expired or removed: asked again, unless skipped.
+        assertFalse(SetupChecklist.certificateDone(valid = false, autoUpdate = true, skipped = false))
     }
 
     @Test

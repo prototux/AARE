@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,12 +62,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import net.prototux.aare.R
+import net.prototux.aare.ui.theme.LayoutIconColors
 import net.prototux.aare.ui.theme.LocalCarTouchScale
 import net.prototux.aare.ui.theme.OverMap
 
@@ -84,6 +82,10 @@ import net.prototux.aare.ui.theme.OverMap
  *   tries each one on the dashboard itself, a press keeps it, Back or Home puts the old one back.
  * - Preview off: it switches straight to the next layout and names it for [LAYOUT_NAME_MS]; while
  *   the name shows, a turn switches on to the next or previous one.
+ *
+ * A theme can bring layouts of its own ([themeDashLayouts]). They come after the user's and take Automatic's place:
+ * with one in all there is nothing to switch, with two a press changes to the other, and from three on it is the shelf.
+ * They are the only ones in the classic layout, where the open app has the map's place and there is no shelf.
  */
 
 /** How long the layout's name shows after a switch with preview off (and the knob switches layouts). */
@@ -92,9 +94,9 @@ internal const val LAYOUT_NAME_MS = 3000L
 /** How long the dashboard's cards take to move into a new layout. */
 internal const val LAYOUT_MORPH_MS = 320
 
-/** This car's saved layouts, none before the editor has saved one. */
+/** The saved layouts this car can show, its own or the shared ones; none before the editor has saved one. */
 internal fun CarUiState.savedDashLayouts(): List<NamedDashLayout> =
-    headUnitKey?.let { dashLayouts.forHeadUnit(it).layouts }.orEmpty()
+    layoutKey?.let { dashLayouts.forHeadUnit(it).layouts }.orEmpty()
 
 /** The saved layouts the switch offers: the starred ones, or all of them while none is starred. */
 internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
@@ -102,24 +104,41 @@ internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
     return saved.filter { it.favorite }.ifEmpty { saved }
 }
 
-/** The layout the dashboard shows now: a saved one's id, or null for Automatic. */
-internal fun CarUiState.activeDashLayoutId(): String? =
-    if (!dashboardCustom) null else headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayoutId }
+/** The layout the dashboard shows now: a saved one's or a theme's id, or null for Automatic. */
+internal fun CarUiState.activeDashLayoutId(): String? = dashLayoutInUse()?.id
+
+/** The layout on the dashboard now, the one being tried while the shelf is open. Null: the automatic one, not worked out yet. */
+internal fun CarUiState.dashLayoutOnScreen(): DashNode? {
+    val id = if (layoutShelfOpen) layoutPreviewId else activeDashLayoutId()
+    return if (id == null) automaticDashLayout else dashLayoutById(id)?.root
+}
 
 /**
  * What the shelf and "Next layout" go through, in order: Automatic (null), always, so the way back
  * to it is in the car too, then the starred layouts, or all of them while none is starred. The one
- * shown now stays in it, starred or not, so it's marked and switching starts from it.
+ * shown now stays in it, starred or not, so it's marked and switching starts from it. A theme's own
+ * layouts take Automatic's place, after the user's.
  */
 internal fun CarUiState.dashLayoutChoices(): List<String?> {
     val active = activeDashLayoutId()
+    val ofTheme = themeDashLayouts.map { it.id }
+    if (layout == CarLayout.CLASSIC) return ofTheme
     val saved = pickableDashLayouts().map { it.id }
-    return listOf<String?>(null) + saved + listOfNotNull(active?.takeIf { it !in saved })
+    val shownToo = listOfNotNull(active?.takeIf { it !in saved && it !in ofTheme })
+    return if (ofTheme.isEmpty()) listOf<String?>(null) + saved + shownToo else saved + shownToo + ofTheme
 }
 
-/** Whether there's a layout to switch to: a saved one, and a dashboard (not Classic's app grid, not while editing). */
-internal fun CarUiState.canPickDashLayout(): Boolean =
-    layout != CarLayout.CLASSIC && !editingLayout && savedDashLayouts().isNotEmpty()
+/** Whether there's a layout to switch to: a second one, and somewhere to see it (not while editing, and in Classic only beside an open app). */
+internal fun CarUiState.canPickDashLayout(): Boolean = when {
+    editingLayout -> false
+    layout == CarLayout.CLASSIC -> screen is CarScreen.App && themeDashLayouts.size > 1
+    themeDashLayouts.isEmpty() -> savedDashLayouts().isNotEmpty()
+    else -> dashLayoutChoices().size > 1
+}
+
+/** A press goes straight to the other layout, or the next: preview off, two in all with a theme's, or no dashboard to try one on. */
+private fun CarUiState.switchesAtOnce(): Boolean =
+    !dashboardLayoutPreview || layout == CarLayout.CLASSIC || (themeDashLayouts.isNotEmpty() && dashLayoutChoices().size == 2)
 
 /** The shelf is open, over the dashboard: on another screen it has nothing to say, even before it's closed. */
 internal val CarUiState.layoutShelfOpen: Boolean get() = layoutPickerOpen && screen == CarScreen.Dashboard
@@ -174,8 +193,8 @@ internal fun CarUiState.toggleLayoutPicker(actions: CarActions) {
  */
 internal fun CarUiState.layoutSwitchPressed(actions: CarActions, now: Long = SystemClock.uptimeMillis()) {
     if (!canPickDashLayout() || ringing) return
-    if (screen != CarScreen.Dashboard) actions.goHome()
-    if (!dashboardLayoutPreview) { switchToNextDashLayout(actions, now); return }
+    if (screen != CarScreen.Dashboard && layout != CarLayout.CLASSIC) actions.goHome()
+    if (switchesAtOnce()) { switchToNextDashLayout(actions, now); return }
     if (!layoutPickerOpen) {
         layoutPreviewId = activeDashLayoutId()
         layoutPickerOpen = true
@@ -201,7 +220,7 @@ internal fun CarUiState.keepDashLayoutPreview(actions: CarActions) {
 
 /**
  * The next layout straight away, its name showing for a moment ("Next layout" on a wheel key, and
- * the switch with preview off). Nothing without a saved layout, or in the Classic look.
+ * the switch with preview off). Nothing without a second layout.
  */
 internal fun CarUiState.switchToNextDashLayout(actions: CarActions, now: Long = SystemClock.uptimeMillis()) =
     stepDashLayout(actions, 1, wrap = true, now)
@@ -315,12 +334,10 @@ internal fun BoxScope.DashLayoutShelf(state: CarUiState, actions: CarActions, wi
 @Composable
 private fun ShelfContent(state: CarUiState, actions: CarActions, widthDp: Float, heightDp: Float, automatic: DashNode, side: Boolean, size: Dp, open: Boolean) {
     val active = state.activeDashLayoutId()
-    val saved = state.savedDashLayouts()
     class Choice(val id: String?, val name: String, val root: DashNode, val starred: Boolean, val cornerDp: Int? = null)
-    val automaticName = stringResource(R.string.dash_layout_automatic)
     val choices = state.dashLayoutChoices().mapNotNull { id ->
-        if (id == null) Choice(null, automaticName, automatic, false)
-        else saved.firstOrNull { it.id == id }?.let { Choice(it.id, it.name, it.root, it.favorite, it.cornerDp) }
+        if (id == null) Choice(null, dashLayoutTitle(state, null), automatic, false)
+        else state.dashLayoutById(id)?.let { Choice(it.id, dashLayoutTitle(state, it), it.root, it.favorite, it.cornerDp) }
     }
     val cursor = choices.indexOfFirst { it.id == state.layoutPreviewId }.coerceAtLeast(0)
     // Hold rotary focus inside the shelf while open so shrinking/swapping preview cards can't drop
@@ -388,7 +405,7 @@ private fun ShelfContent(state: CarUiState, actions: CarActions, widthDp: Float,
  * with a dot per layout. While it shows, a turn switches on and a press or Back hides it.
  */
 @Composable
-internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
+internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions, ratio: Float) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(state.layoutNameUntil) {
         val left = state.layoutNameUntil - SystemClock.uptimeMillis()
@@ -412,7 +429,7 @@ internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
     }
     val choices = state.dashLayoutChoices()
     val active = state.activeDashLayoutId()
-    val name = active?.let { id -> state.savedDashLayouts().firstOrNull { it.id == id }?.name } ?: stringResource(R.string.dash_layout_automatic)
+    val name = dashLayoutTitle(state, state.dashLayoutById(active))
     AnimatedVisibility(
         shown, Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
         enter = slideInVertically(tween(260)) { -it * 2 } + fadeIn(), exit = slideOutVertically(tween(220)) { -it * 2 } + fadeOut(),
@@ -422,7 +439,9 @@ internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Dashboard, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                // Not the theme's own colours: those are for the bar, not for this background.
+                val ink = MaterialTheme.colorScheme.onPrimaryContainer
+                DashLayoutIcon(state, ratio, 24.dp, ink, label = null, colors = LayoutIconColors.of(ink))
             }
             Spacer(Modifier.width(14.dp))
             Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

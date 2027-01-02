@@ -70,7 +70,6 @@
     <string name="setup_action_forget">Забыть</string>
     <string name="setup_section_trusted_head_units">Доверенные головные устройства</string>
     <string name="setup_trusted_head_units_hint">Парный беспроводной автомобиль становится доверенным после первого соединения; новое USB-устройство или устройство разработчика — только после нажатия Доверять (в его уведомлении или на главном экране). Доверяйте только тому головному устройству, к которому вы подключены прямо сейчас. Если головное устройство позже показывает другой сертификат, вас спросят снова: доверяйте ему только если его программное обеспечение было обновлено.</string>
-    <string name="setup_trusted_head_units_empty">Пока нет.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Внешний вид</string>
     <string name="setup_choice_colors">Цвета</string>
@@ -276,7 +275,6 @@
     <string name="setup_car_key_tel">Телефон</string>
     <string name="setup_car_key_button">Кнопка %d</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Не связано с Google. Android Auto является товарным знаком Google LLC.</string>
-    <string name="setup_choice_style">Стиль</string>
     <string name="setup_choice_theme">Тема</string>
     <string name="setup_choice_layout">Макет</string>
     <string name="setup_layout_taskbar">Панель задач</string>
@@ -285,7 +283,6 @@
     <string name="setup_style_custom">Своя</string>
     <string name="theme_high_contrast">Высокая контрастность</string>
     <string name="theme_night">Ночь</string>
-    <string name="theme_retro">Ретро</string>
     <string name="setup_choice_accent">Акцентный цвет</string>
     <string name="accent_theme">Из темы</string>
     <string name="accent_phone">Из телефона</string>
@@ -296,7 +293,6 @@
     <string name="accent_blue">Синий</string>
     <string name="accent_white">Белый</string>
     <string name="setup_switch_dark_bar">Тёмная панель, даже со светлыми цветами</string>
-    <string name="setup_switch_passenger">Режим пассажира: без ограничений вождения (водитель не должен использовать экран)</string>
     <string name="setup_switch_message_notifications">Уведомления о сообщениях</string>
     <string name="setup_switch_audio_next_connection">Звук телефона в автомобиле (следующее соединение)</string>
 
@@ -355,22 +351,11 @@
     <string name="audio_settings_title">Звук в автомобиле</string>
     <string name="audio_toggle_enable_title">Звук телефона в автомобиле</string>
     <string name="audio_toggle_enable_subtitle">Музыка, подкасты, ассистент и, в зависимости от метода, голос навигации</string>
-    <string name="audio_using_method">Используется: %1$s</string>
-    <string name="audio_no_method">Пока не настроен ни один метод: выберите один ниже.</string>
-    <string name="audio_section_methods">Методы, лучшие сначала</string>
-    <string name="audio_policy_ready">Готово. Музыка и голос навигации идут в автомобиль отдельно, телефон остаётся тихим.</string>
     <string name="audio_method_policy">Системная маршрутизация звука (как Android Auto)</string>
     <string name="audio_method_shizuku_policy">Shizuku, музыка и навигация отдельно (как Android Auto)</string>
     <string name="audio_method_shizuku">Shizuku или root</string>
     <string name="audio_method_root_policy">Root, музыка и навигация отдельно</string>
     <string name="audio_method_playback_capture">Разрешение на захват экрана</string>
-    <string name="audio_policy_not_ready">Как Android Auto: музыка и голос навигации отдельно, динамик телефона выключен. Требуется телефон с root-правами: установите AARE как системное приложение с помощью модуля Magisk (см. README).</string>
-    <string name="audio_shizuku_ready">Готово. Всё, что воспроизводит телефон, идёт в автомобиль, включая голос навигации; телефон остаётся тихим.</string>
-    <string name="audio_shizuku_needs_android12">Требуется Android 12 или новее.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku работает: нажмите, чтобы разрешить AARE.</string>
-    <string name="audio_shizuku_install_hint">Root-права не нужны. Установите Shizuku, запустите его (беспроводная отладка, один раз после перезагрузки), а затем вернитесь сюда.</string>
-    <string name="audio_playback_ready">Готово. Только медиа: без голоса навигации, некоторые приложения отключаются, а телефон тоже продолжает воспроизведение.</string>
-    <string name="audio_playback_not_ready">Работает везде, с ограничениями: только медиа, без голоса навигации. Android спросит о захвате экрана: выберите Весь экран (также используется экраном телефона).</string>
     <string name="audio_notice_setup_hint">Откройте AARE на телефоне и настройте звук в автомобиле, чтобы слышать телефон в автомобиле</string>
     <string name="audio_section_car_mic">Микрофон машины</string>
     <string name="audio_toggle_car_mic_title">Микрофон машины для приложений телефона</string>
@@ -654,7 +639,6 @@
     <string name="about_link_issues">Проблемы</string>
     <string name="about_link_discussions">Обсуждения</string>
     <string name="about_section_thanks_title">Благодарности</string>
-    <string name="about_thanks_security_review">Проверка безопасности</string>
     <string name="about_thanks_code_and_docs">Код и документация</string>
     <string name="about_thanks_head_unit_reports">Отчёты о головных устройствах</string>
     <string name="about_thanks_reports">Отчёты и идеи</string>
@@ -691,9 +675,7 @@
     <string name="vehicles_builtin_fixes_title">Встроенные исправления для автомобилей</string>
     <string name="vehicles_builtin_fixes_subtitle">Исправления, которые AARE поставляет для отдельных головных устройств: без беспроводной связи там, где она не работает, размер видео, голос навигации, электромобили, форма пикселей экрана, название пункта выхода, Wi-Fi, который каждый раз называется по-новому. Выключено: каждый автомобиль работает как раньше. Правило в vehicles.json может включить их для одного автомобиля (builtInFixes).</string>
     <string name="quirks_section_title">Особенности автомобиля</string>
-    <string name="quirks_subtitle">Это, список особенностей.</string>
     <string name="quirks_hint">Переопределяет особенности из vehicles.json для одного автомобиля: головного устройства, подключённого последним. Автоматически сохраняет то, что для него говорят встроенные исправления для автомобилей и ваш vehicles.json. Другие автомобили не затрагиваются.</string>
-    <string name="quirks_for_car">Для %1$s</string>
     <string name="quirks_no_car">Подключитесь к автомобилю хотя бы раз: тогда его особенности можно будет изменить здесь.</string>
     <string name="quirks_automatic">Автоматически</string>
     <string name="quirks_on">Вкл</string>
@@ -713,9 +695,6 @@
     <string name="quirks_pause_on_guidance_only_title">Пауза музыки при доступе только для навигации</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Вкл: незапрошенное предоставление доступа только для навигации от автомобиля ставит музыку телефона на паузу, и она снова начинает играть при следующем предоставлении доступа автомобилем. Выкл: музыка продолжает играть.</string>
     <string name="quirks_wireless_title">По беспроводной сети с этим автомобилем</string>
-    <string name="quirks_wireless_subtitle">Автоматически: подключаться по беспроводной сети, если встроенные исправления для автомобилей или ваш vehicles.json не говорят, что это головное устройство не может. Разрешить: подключаться по беспроводной сети даже в этом случае. Блокировать: никогда не подключаться по беспроводной сети к этому автомобилю; другие автомобили и переключатель По беспроводной сети не затрагиваются.</string>
-    <string name="quirks_wireless_allow">Разрешить</string>
-    <string name="quirks_wireless_block">Блокировать</string>
     <string name="quirks_changing_wifi_title">Новое имя Wi-Fi каждый раз</string>
     <string name="quirks_changing_wifi_subtitle">Для неоригинальных экранов, у которых Wi-Fi при каждом подключении называется по-новому (carplay_wifi_…). Включено: ждать, пока телефон увидит эту сеть, прежде чем просить Android подключиться, и повторять попытки около трёх минут, пока экран остаётся подключённым по Bluetooth. Выключено: как для любого автомобиля.</string>
     <string name="ble_knob_title">Bluetooth-контроллер</string>
@@ -782,8 +761,6 @@
     <string name="setup_nothing_to_open">На этом телефоне нет приложения, которое может это открыть</string>
     <string name="setup_wallpaper_failed">Не удалось использовать это фото в качестве обоев</string>
     <string name="msg_autoreply_default">Я сейчас за рулём, отвечу позже.</string>
-    <string name="audio_root_ready">Готово, через root. Всё, что воспроизводит телефон, идёт в автомобиль, включая голос навигации; сам телефон остаётся без звука.</string>
-    <string name="audio_shizuku_or_root_hint">На телефоне с root (KernelSU, Magisk, APatch…) нажмите, чтобы разрешить root. Иначе установите Shizuku и запустите его (беспроводная отладка, один раз после каждой перезагрузки).</string>
     <string name="dash_menu_exit_to_car">Выйти в автомобиль</string>
     <string name="media_action_retry">Повторить</string>
     <string name="media_error_fix">Исправить</string>

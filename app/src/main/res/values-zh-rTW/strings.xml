@@ -116,7 +116,6 @@
     <string name="about_link_issues">問題</string>
     <string name="about_link_discussions">討論</string>
     <string name="about_section_thanks_title">感謝</string>
-    <string name="about_thanks_security_review">安全性審查</string>
     <string name="about_thanks_code_and_docs">程式碼與文件</string>
     <string name="about_thanks_head_unit_reports">車機回報</string>
     <string name="about_thanks_reports">回報與構想</string>
@@ -136,9 +135,7 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">車輛特殊處理</string>
-    <string name="quirks_subtitle">針對最後連線車輛的修正</string>
     <string name="quirks_hint">為單一車輛（最後連線的車機）覆寫 vehicles.json 的特殊處理。「自動」會沿用內建車輛修正與你的 vehicles.json 對該車的設定。不影響其他車輛。</string>
-    <string name="quirks_for_car">適用於 %1$s</string>
     <string name="quirks_no_car">請先連線到車輛一次，之後即可在此變更其特殊處理。</string>
     <string name="quirks_automatic">自動</string>
     <string name="quirks_on">開</string>
@@ -158,9 +155,6 @@
     <string name="quirks_pause_on_guidance_only_title">僅導引時暫停音樂</string>
     <string name="quirks_pause_on_guidance_only_subtitle">開：車機主動給予僅導引的授權時，暫停手機音樂，並在車機下次授權時繼續播放。關：音樂持續播放。</string>
     <string name="quirks_wireless_title">此車輛的無線連線</string>
-    <string name="quirks_wireless_subtitle">自動：除非內建車輛修正或你的 vehicles.json 指出此車機無法無線連線，否則以無線方式連線。允許：即使如此仍以無線方式連線。封鎖：絕不以無線方式連線此車輛；不影響其他車輛與「無線」開關。</string>
-    <string name="quirks_wireless_allow">允許</string>
-    <string name="quirks_wireless_block">封鎖</string>
     <string name="ble_knob_title">藍牙旋鈕</string>
     <string name="ble_knob_hint">自製旋鈕，給沒有旋鈕的車機畫面使用：執行 AARE 旋鈕協定（docs/ble-knob.md）的 ESP32 或類似裝置。它的旋轉和按鍵就像車上的旋鈕一樣運作。AARE 在投影時連線到它。在 Android 11 及更早版本中，尋找它需要開啟定位。</string>
     <string name="ble_knob_scan">尋找旋鈕</string>
@@ -282,7 +276,6 @@
     <string name="setup_forget_car_body">AARE 記住的該車機相關資料也會一併刪除。下次連線時，這輛車會再次顯示在這裡。</string>
     <string name="setup_section_trusted_head_units">信任的車機</string>
     <string name="setup_trusted_head_units_hint">已配對的無線車輛會在首次連線時受到信任；新的 USB 或開發人員車機，則要在你點選「信任」之後才會受信任（在其通知中或主畫面上）。請只信任你目前正連線的車機。若車機之後出示不同的憑證，系統會再次詢問：只有在其軟體已更新時才應予以信任。</string>
-    <string name="setup_trusted_head_units_empty">目前沒有。</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">外觀</string>
     <string name="setup_choice_colors">顏色</string>
@@ -514,7 +507,6 @@
     <string name="setup_backup_import_failed">無法匯入此檔案：它不是 AARE 設定檔，或檔案過大。</string>
     <string name="setup_backup_export_failed">無法儲存設定檔。</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · 與 Google 無關。Android Auto 是 Google LLC 的商標。</string>
-    <string name="setup_choice_style">樣式</string>
     <string name="setup_choice_theme">主題</string>
     <string name="setup_choice_layout">版面配置</string>
     <string name="setup_layout_taskbar">工作列</string>
@@ -525,7 +517,6 @@
     <string name="theme_night">夜間</string>
     <string name="theme_frosted_glass">霧面玻璃</string>
     <string name="theme_dark_glass">深色玻璃</string>
-    <string name="theme_retro">復古</string>
     <string name="setup_choice_accent">強調色</string>
     <string name="accent_theme">主題色</string>
     <string name="accent_phone">手機色</string>
@@ -536,7 +527,6 @@
     <string name="accent_blue">藍色</string>
     <string name="accent_white">白色</string>
     <string name="setup_switch_dark_bar">深色列，即使使用日間顏色</string>
-    <string name="setup_switch_passenger">乘客模式：無行駛限制（駕駛不得使用螢幕）</string>
     <string name="setup_switch_message_notifications">訊息通知</string>
     <string name="setup_switch_audio_next_connection">車上播放手機音訊（下次連線）</string>
     <string name="setup_nothing_to_open">這支手機沒有可開啟此內容的軟體</string>
@@ -629,7 +619,6 @@
     <string name="audio_about_recording">透過 root 或 Shizuku，將手機播放的所有聲音錄成單一串流。供封鎖音訊路由的手機作為備援。導航指示會疊在音樂上播放，通知音效也會傳過去。</string>
     <string name="audio_about_capture_title">螢幕擷取</string>
     <string name="audio_about_capture">允許後即可在任何手機上運作。僅有音樂：沒有導航指示，手機也會繼續播放。</string>
-    <string name="audio_sound_title">聲音</string>
     <string name="audio_state_in_use">使用中</string>
     <string name="audio_state_expected">預期使用</string>
     <string name="audio_state_backup">備援</string>
@@ -668,24 +657,11 @@
     <string name="audio_toggle_enable_subtitle">音樂、Podcast、語音助理，以及視方式而定的導航語音</string>
     <string name="audio_toggle_full_volume_title">以最大音量傳送到車上</string>
     <string name="audio_toggle_full_volume_subtitle">以最大音量傳送聲音，與 Android Auto 的做法相同，音量由車輛調整。首次使用前請先調低車輛音量：聲音會比以前大聲許多。關閉：套用手機的媒體音量。音訊政策擷取（AARE 作為系統軟體、Shizuku 或 root），需要 Android 12 以上。下次連線時生效。</string>
-    <string name="audio_using_method">使用：%1$s</string>
-    <string name="audio_no_method">尚未設定任何方式：請在下方選擇一種。</string>
-    <string name="audio_section_methods">方式，由佳至次</string>
-    <string name="audio_policy_ready">已就緒。音樂與導航語音分別傳到車上，手機保持安靜。</string>
     <string name="audio_method_policy">作為系統軟體</string>
     <string name="audio_method_shizuku_policy">音訊路由（Shizuku）</string>
     <string name="audio_method_shizuku">輸出錄製</string>
     <string name="audio_method_root_policy">音訊路由（root）</string>
     <string name="audio_method_playback_capture">螢幕擷取</string>
-    <string name="audio_policy_not_ready">與 Android Auto 相同：音樂與導航語音分開，手機喇叭關閉。需要已 root 的手機：用 Magisk 模組將 AARE 安裝為系統軟體（見 README）。</string>
-    <string name="audio_shizuku_ready">已就緒。手機播放的所有聲音都會傳到車上，包括導航語音；手機保持安靜。</string>
-    <string name="audio_shizuku_needs_android12">需要 Android 12 或更新版本。</string>
-    <string name="audio_shizuku_tap_allow">Shizuku 正在執行：點一下以允許 AARE。</string>
-    <string name="audio_shizuku_install_hint">不需要 root。請安裝 Shizuku 並啟動它（無線偵錯，每次重新開機一次），然後回到這裡。</string>
-    <string name="audio_root_ready">已就緒，透過 root。手機播放的所有聲音都會傳到車上，包括導航語音；手機保持安靜。</string>
-    <string name="audio_shizuku_or_root_hint">若手機已 root（KernelSU、Magisk、APatch…），點一下以允許 root。否則請安裝 Shizuku 並啟動它（無線偵錯，每次重新開機一次）。</string>
-    <string name="audio_playback_ready">已就緒。僅限媒體：沒有導航語音，部分軟體會選擇不參與，手機也會繼續播放。</string>
-    <string name="audio_playback_not_ready">到處都能用，但有限制：僅限媒體，沒有導航語音。Android 會詢問是否擷取螢幕：請選擇「整個螢幕」（手機畫面也會使用）。</string>
     <string name="audio_notice_setup_hint">請在手機上開啟 AARE 並設定車用音訊，才能在車上聽到手機的聲音</string>
     <string name="audio_section_car_mic">車用麥克風</string>
     <string name="audio_toggle_car_mic_title">手機軟體使用車用麥克風</string>

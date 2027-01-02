@@ -3,13 +3,19 @@ package net.prototux.aare.car
 import android.bluetooth.BluetoothAdapter
 import android.os.Build
 import net.prototux.aare.DiagLog
+import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.Settings
 import net.prototux.aare.link.CarBluetooth
 import net.prototux.aare.link.CarBluetoothListener
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.service.ServiceNotifications
+import kotlin.concurrent.thread
 
-/** The car's Bluetooth in a [CarSession]: pairing with it, telling it who the phone is, and where calls are heard. */
-internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
+/**
+ * The car's Bluetooth in a [CarSession]: pairing with it, telling it who the phone is ([onAnswered] when it answered,
+ * main thread), and where calls are heard.
+ */
+internal class SessionBluetooth(shared: SessionShared, private val onAnswered: () -> Unit) : SessionPart(shared) {
 
     /** Answers the car's Bluetooth passkey or PIN while it pairs; null without a Bluetooth service. */
     @Volatile private var btPairing: BluetoothPairing? = null
@@ -19,6 +25,8 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
     private var callToCar: CallToCar? = null
     /** The Bluetooth address the car announced on its Bluetooth channel, to tell its hands-free device from another. */
     @Volatile private var carBtAddress: String? = null
+    /** Whether the hands-free link to that address is up, for the connection log; null when the car gave none. */
+    @Volatile private var handsFree: CarHandsFree? = null
     /** Turns the phone's Bluetooth on for the drive (Settings.calls.bluetoothOnInCar, main thread); null when off. */
     private var bluetoothPower: PhoneBluetoothPower? = null
 
@@ -57,6 +65,7 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
 
     /** For the car's pairing handshake: without it we skip that rather than send junk. */
     private fun phoneBtAddress(): String? = PhoneBluetoothAddress.find(context, settings)
+        ?: settings.link.phoneBluetoothAddressRead.takeIf { PhoneBluetoothAddress.isReal(it) && KnownHeadUnits(context).tellsPhoneAddress(carKey) }
 
     /**
      * Bluetooth came on during the session (it was off when the car connected, or was switched off
@@ -66,14 +75,63 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
         if (!closed && bluetooth?.announceAgain() == true) DiagLog.add("car bluetooth: announcing the phone again, Bluetooth is on")
     }
 
+    /** Asks a car that put the pairing off again (main thread). */
+    private val delayed = DelayedPairing({ again, ms -> main.postDelayed(again, ms) }, { main.removeCallbacks(it) }) {
+        if (!closed && bluetooth?.announceAgain() == true) DiagLog.add("car bluetooth: announcing the phone again, the car had put it off")
+    }
+
     /** What the car says while it pairs (reader thread). */
     val listener = object : CarBluetoothListener {
         override fun onPairingAnswer(alreadyPaired: Boolean, ok: Boolean) {
             DiagLog.add("car bluetooth: pairing ${if (ok) "accepted" else "refused"}${if (alreadyPaired) " (already paired)" else ""}")
+            main.post {
+                delayed.stop()
+                onAnswered()
+            }
+            pairUnasked(alreadyPaired)
+        }
+        override fun onPairingDelayed() {
+            DiagLog.add("car bluetooth: the car puts the pairing off, asking again in ${DelayedPairing.AGAIN_MS / 60_000} minutes")
+            main.post { if (!closed) delayed.onDelayed() }
+            pairUnasked(alreadyPaired = false)
+        }
+        override fun onDigits(digits: String) { btPairing?.onAuthenticationData(digits) }
+
+        private fun pairUnasked(alreadyPaired: Boolean) {
             val carAddress = bluetooth?.carAddress?.trim()?.uppercase() ?: return
             main.post { maybeAutoPair(carAddress, alreadyPaired) }
         }
-        override fun onDigits(digits: String) { btPairing?.onAuthenticationData(digits) }
+    }
+
+    /**
+     * The car shows the picture, or still doesn't well after it was asked to ([SessionVideo]): then it may be waiting to
+     * hear which phone this is (#476, #656). AARE reads the address itself if it can and tells the car at once; only
+     * the user can help otherwise. Main thread.
+     */
+    fun onPicture(shown: Boolean) {
+        if (shown) return ServiceNotifications.phoneAddressNotNeeded(context)
+        if (carBtAddress == null || phoneBtAddress() != null) return
+        // Shizuku's helper takes a moment to start, and a root manager may ask the user first.
+        thread(isDaemon = true, name = "aare-phone-address") {
+            val address = PhoneBluetoothAddress.own(context, settings)
+            main.post { if (!closed) if (address != null) tell(address) else askUser() }
+        }
+    }
+
+    /** The car is told from the start of its next sessions, too. */
+    private fun tell(address: String) {
+        KnownHeadUnits(context).markTellsPhoneAddress(carKey, carName)
+        val told = bluetooth?.announce(address) == true
+        DiagLog.add("car bluetooth: the car doesn't show the picture; AARE read the phone's Bluetooth address itself and " +
+            if (told) "told the car" else "tells the car at the next connection")
+    }
+
+    private fun askUser() {
+        val cars = KnownHeadUnits(context)
+        if (!needsPhoneAddress(carHasBluetooth = carBtAddress != null, known = phoneBtAddress() != null, asked = cars.askedPhoneAddress(carKey))) return
+        DiagLog.add("car bluetooth: the car doesn't show the picture and wasn't told which phone this is; asking for the phone's Bluetooth address")
+        cars.markAskedPhoneAddress(carKey, carName)
+        ServiceNotifications.askPhoneAddress(context)
     }
 
     /** The phone's address for a car with Bluetooth, null when it isn't known (reader thread). */
@@ -81,7 +139,7 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
         val address = phoneBtAddress()
         // Then the car isn't told which phone this is, and some cars keep a black screen.
         if (address == null) DiagLog.add("car bluetooth: not announcing the phone to the car, its Bluetooth address isn't known. " +
-            "If the car's screen stays black or calls don't reach it, type the address in AARE's settings: Connection, \"Phone Bluetooth address\"")
+            "AARE looks for it if the car's screen stays black. If calls don't reach the car, type it in AARE's settings: Connection, \"Phone Bluetooth address\"")
         return address
     }
 
@@ -90,7 +148,13 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
         carBtAddress = car.carAddress.trim().uppercase().takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
         bluetooth = car
         btPairing = BluetoothPairing(context, car, main).apply { start() }
+        carBtAddress?.let { address -> main.post { if (!closed) handsFree = CarHandsFree(context, address).also { it.start() } } }
         main.post { if (!closed && settings.calls.bluetoothOnInCar) bluetoothPower = PhoneBluetoothPower(context, settings) { announceAgain() }.also { it.start() } }
+    }
+
+    /** AARE asked the car for its screen, or got it ([given]). Any thread. */
+    fun onScreen(given: Boolean) {
+        handsFree?.note(if (given) HandsFreeNotes.Moment.GIVEN else HandsFreeNotes.Moment.ASKED)
     }
 
     /** The session runs: some cars need to hear about the phone once more now (vehicles.json `pairAgainWhenRunning`). Reader thread. */
@@ -106,11 +170,16 @@ internal class SessionBluetooth(shared: SessionShared) : SessionPart(shared) {
     }
 
     fun stop() {
+        delayed.stop()
         btPairing?.privileged = null
         autoPair?.stop(); autoPair = null
         btPairing?.stop(); btPairing = null
         callSpeaker?.stop(); callSpeaker = null
         callToCar?.stop(); callToCar = null
         bluetoothPower?.stop(); bluetoothPower = null
+        handsFree?.stop(); handsFree = null
     }
 }
+
+/** Whether to ask the user for the phone's Bluetooth address, for a car that doesn't show the picture: once for each car. */
+internal fun needsPhoneAddress(carHasBluetooth: Boolean, known: Boolean, asked: Boolean): Boolean = carHasBluetooth && !known && !asked

@@ -32,14 +32,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.host.templates.CarFormat
 import net.prototux.aare.ui.theme.LocalCarColors
 import net.prototux.aare.ui.theme.LocalCarDimens
+import net.prototux.aare.ui.theme.LocalCarSkin
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.ui.theme.carBackdrop
+import net.prototux.aare.ui.theme.carSurfaceColor
 
 /**
  * The classic layout, like Android Auto's from 2019 to 2022: the clock and the phone's status along
@@ -57,8 +61,11 @@ internal fun ClassicShell(
     /** Insets the UI into the head unit's visible area (the codec frame minus its margins). */
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
+    Surface(color = carSurfaceColor(), contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize().carBackdrop()) {
         BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
+            val width = maxWidth
+            // What the theme's layouts share: all between the status and the bar.
+            val ratio = width / (maxHeight - 40.dp - if (state.barHideable) 0.dp else classicBarHeight()).coerceAtLeast(1.dp)
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (state.chrome.clock) Clock()
@@ -66,37 +73,51 @@ internal fun ClassicShell(
                     PhoneStatusIcons(state.chrome)
                 }
                 ContentArea(state, actions, appContent, navMap, Modifier.weight(1f).fillMaxWidth(), launcherHome = true)
-                if (!state.barHideable) BottomBar(state, actions)
+                if (!state.barHideable) BottomBar(state, actions, width, ratio)
             }
             // The bar hidden behind its button (a setting): the content reaches the bottom of the screen.
             if (state.barHideable) {
                 HiddenBar(state, actions, DpSize(maxWidth, maxHeight), barButtonDefaultX(bottom = true, onRight = false), Alignment.BottomCenter) {
-                    BottomBar(state, actions)
+                    BottomBar(state, actions, width, ratio)
                 }
             }
             overlay(Modifier.align(Alignment.BottomCenter))
-            OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
-            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
+            val bar = if (state.barHideable) 0.dp else classicBarHeight()
+            OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar) }
+            CallOverlay(state, actions, Modifier.align(Alignment.TopCenter), bottomBar = bar)
         }
     }
 }
 
+/** As high as its buttons and a little more. */
 @Composable
-private fun BottomBar(state: CarUiState, actions: CarActions) {
-    val d = LocalCarDimens.current
+private fun classicBarHeight(): Dp = LocalCarDimens.current.touchTarget + 8.dp
+
+/** The bar, [width] long. */
+@Composable
+private fun BottomBar(state: CarUiState, actions: CarActions, width: Dp, ratio: Float) {
+    val touch = LocalCarDimens.current.touchTarget
+    val thickness = classicBarHeight()
+    val look = LocalCarSkin.current.bar
+    // Buttons at both ends here, the status is at the top of the screen.
+    val shape = barShape(look.form, BarEdge.BOTTOM, width, thickness, touch, strip = 12.dp).let { it.copy(insets = it.insets.copy(status = it.insets.buttons)) }
+    val strip = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    // Home, the layout switch, the bell and the voice button, each with the gap before the next.
+    val buttons = if (state.canPickDashLayout()) 4 else 3
+    val field = fieldFit(look.field, width, rest = shape.insets.length + (touch + FIELD_GAP) * buttons, touch)
     Row(
-        Modifier.fillMaxWidth().height(d.touchTarget + 8.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp).rotaryArea(),
+        Modifier.bar(shape, thickness, statusFirst = false, overContent = barOverContent(state), strip).rotaryArea(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(FIELD_GAP),
     ) {
-        // Home: the app grid; on the app grid, back to the app used last.
-        val last = state.recentAppIds.firstNotNullOfOrNull(state::app)
-        RoundIcon(Icons.Rounded.RadioButtonChecked, stringResource(R.string.dash_menu_home), filled = false) {
-            if (state.screen is CarScreen.App || last == null) actions.goHome() else actions.openApp(last)
+        RoundIcon(Icons.Rounded.RadioButtonChecked, stringResource(R.string.dash_menu_home), filled = false) { actions.goHome() }
+        Box(Modifier.weight(1f)) {
+            // The home screen here is the app grid, without a map.
+            if (field != null) BarFieldUi(state, actions, look.field, field.width, dashboardMap = false) else ActivityPill(state, actions)
         }
-        Box(Modifier.weight(1f)) { ActivityPill(state, actions) }
+        LayoutSwitchButton(state, actions, ratio)
         NotificationBell(state) { state.apps.firstOrNull { it.kind == CarAppKind.NOTIFICATIONS }?.let(actions::openApp) }
-        MicButton(state.listening, stop = state.voiceButtonIsStop) { actions.assistant() }
+        MicButton(state.listening, stop = state.voiceButtonIsStop, form = shape.form) { actions.assistant() }
     }
 }
 
@@ -123,8 +144,9 @@ private fun ActivityPill(state: CarUiState, actions: CarActions) {
             Spacer(Modifier.width(12.dp))
             Text(turnText(state), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        media != null && screen != media.id -> Row(pill.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clip(CircleShape).carClickable(CircleShape) { actions.openApp(media) }) { AppIcon(media, 52) }
+        media != null && screen != media.id -> Row(pill.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(LocalCarDimens.current.touchTarget).clip(CircleShape).carClickable(CircleShape) { actions.openApp(media) },
+                contentAlignment = Alignment.Center) { AppIcon(media, 52) }
             RoundIcon(Icons.Rounded.SkipPrevious, stringResource(R.string.media_action_previous), filled = false) { actions.mediaPrevious() }
             RoundIcon(if (np?.playing == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(R.string.media_action_play_pause), filled = false) { actions.mediaPlayPause() }
@@ -133,29 +155,32 @@ private fun ActivityPill(state: CarUiState, actions: CarActions) {
     }
 }
 
-/** The turn arrow in Android Auto's green circle: the phone app's own arrow, or a plain one. */
+/** The turn arrow in a green circle: the phone app's own [arrow], or a plain one. */
 @Composable
-private fun TurnBadge(state: CarUiState) {
+internal fun TurnBadge(state: CarUiState, size: Dp = 52.dp, arrow: Dp = 32.dp) {
     val colors = LocalCarColors.current
-    Box(Modifier.size(52.dp).clip(CircleShape).background(colors.accept), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(colors.accept), contentAlignment = Alignment.Center) {
         val phone = state.phoneGuidance
         if (state.trip == null && phone?.arrow != null) {
-            PhoneArrow(phone, colors.onCall, Modifier.size(32.dp))
+            PhoneArrow(phone, colors.onCall, Modifier.size(arrow))
         } else {
-            Icon(Icons.Rounded.Navigation, null, tint = colors.onCall, modifier = Modifier.size(32.dp))
+            Icon(Icons.Rounded.Navigation, null, tint = colors.onCall, modifier = Modifier.size(arrow))
         }
     }
 }
 
 /** "1000 ft • Charleston Rd.": the distance to the next turn and its road. */
-private fun turnText(state: CarUiState): String {
+internal fun turnText(state: CarUiState): String = turnLines(state).joinToString(" • ")
+
+/** The distance to the next turn and its road, those of them that are known. */
+internal fun turnLines(state: CarUiState): List<String> {
     val trip = state.trip
     if (trip != null) {
         val distance = trip.stepTravelEstimates.firstOrNull()?.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) }
         val step = trip.steps.firstOrNull()
         val road = (step?.road ?: step?.cue ?: trip.currentRoad)?.toString()
-        return listOfNotNull(distance, road?.takeIf { it.isNotBlank() }).joinToString(" • ")
+        return listOfNotNull(distance, road?.takeIf { it.isNotBlank() })
     }
-    val g = state.phoneGuidance ?: return ""
-    return listOf(g.primary, g.secondary).filter { it.isNotBlank() }.joinToString(" • ")
+    val g = state.phoneGuidance ?: return emptyList()
+    return listOf(g.primary, g.secondary).filter { it.isNotBlank() }
 }

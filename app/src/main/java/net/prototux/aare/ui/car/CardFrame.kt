@@ -30,7 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.prototux.aare.ui.theme.LocalCarDimens
-import net.prototux.aare.ui.theme.LocalCarTheme
+import net.prototux.aare.ui.theme.LocalCarSkin
 
 /** True inside the layout editor: the cards are shown but not used, so they aren't knob panes. */
 internal val LocalDashEditing = staticCompositionLocalOf { false }
@@ -51,13 +51,16 @@ internal val LocalDashPreviewing = staticCompositionLocalOf { false }
  * [CARD_GLOW_MS] (or until the next turn or tilt), then the focus ring on the focused item—or on
  * the card itself when it's a single clickable item—stays visible. Cards with nothing focusable
  * stay non-focusable, and touch or D-pad-only head units keep the plain focus ring with no glow.
+ *
+ * The theme's [net.prototux.aare.ui.theme.CardLook] says how it looks; [title] is the card's name, for
+ * themes that show one.
  */
 @Composable
-internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, title: String? = null, content: @Composable () -> Unit) {
     val r = LocalCarDimens.current.cardRadius
     // On the dashboard, the card's corners as set in its layout (the theme's unless changed).
     val shape = LocalCardShape.current ?: RoundedCornerShape(r)
-    val border = LocalCarTheme.current.cardBorder
+    val border = LocalCarSkin.current.card.line
     // A background of its own (the layout editor's): the theme's surfaces and text follow it (cardScheme).
     val own = LocalCardColor.current
     val image = LocalCardImage.current
@@ -91,6 +94,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
     }
     val glow by animateFloatAsState(if (glowing) 1f else 0f, tween(if (glowing) 120 else 350), label = "cardGlow")
     val color = MaterialTheme.colorScheme.primary
+    val fill = cardFill(own)
     CompositionLocalProvider(LocalCardGlowing provides (glowing || previewing)) {
         Box(
             modifier
@@ -108,9 +112,11 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                 .let { if (previewing) it else it.rotaryArea() }
                 .clip(shape)
                 .let { if (picture != null) it.paint(picture, sizeToIntrinsics = false, contentScale = ContentScale.Crop) else it }
-                .background(own ?: MaterialTheme.colorScheme.surfaceContainer)
+                .background(fill)
+                .cardTexture(fill, patterned = picture == null)
                 .let { if (border > 0.dp && ownBorder == null) it.border(border, MaterialTheme.colorScheme.outline, shape) else it }
                 .carClickable(shape, card = true, onClick = onClick)
+                .cardEdge(shape, marked = ownBorder == null)
                 .drawWithContent {
                     drawContent()
                     // Its own line, over the content and under the focus ring (half the stroke is clipped off).
@@ -128,7 +134,7 @@ internal fun Card(modifier: Modifier, onClick: (() -> Unit)? = null, content: @C
                 val scheme = MaterialTheme.colorScheme
                 val cardScheme = remember(scheme, own) { own?.let { cardScheme(scheme, it) } ?: scheme }
                 MaterialTheme(colorScheme = cardScheme) {
-                    CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { content() }
+                    CompositionLocalProvider(LocalContentColor provides cardScheme.onSurface) { TitledContent(title, content) }
                 }
             }
         }

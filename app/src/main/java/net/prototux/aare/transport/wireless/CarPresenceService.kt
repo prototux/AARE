@@ -11,7 +11,7 @@ import net.prototux.aare.service.ProjectionService
 
 /**
  * Android binds this when the Bluetooth of a car associated through [CarCompanion] connects:
- * start the wireless connection, as a tap on Connect would. Enabled from Android 13 only
+ * start the wireless connection, unless the car is one to connect to only when asked. Enabled from Android 13 only
  * (res/values-v33/bools.xml). Android 16 reports presence through [onDevicePresenceEvent]; older
  * versions through [onDeviceAppeared]. A second start for the same car is ignored by the service.
  */

@@ -33,6 +33,9 @@ import net.prototux.aare.host.templates.CarKeyboard
 import net.prototux.aare.host.templates.CarTextField
 import net.prototux.aare.host.templates.KeyboardMode
 import net.prototux.aare.host.templates.KeyboardSink
+import net.prototux.aare.host.templates.titleText
+import net.prototux.aare.ui.theme.AppsForm
+import net.prototux.aare.ui.theme.LocalCarSkin
 
 /** The launcher's search box: apps matching [query] by label, case-insensitive; all of them when blank. */
 internal fun filterLauncherApps(apps: List<CarAppEntry>, query: String): List<CarAppEntry> =
@@ -85,6 +88,16 @@ private fun LauncherContent(state: CarUiState, actions: CarActions, modifier: Mo
             AppList(apps, state.appListLook, actions::openApp, Modifier.weight(1f))
             return@Column
         }
+        val look = LocalCarSkin.current.apps
+        if (look.form == AppsForm.PAGES) {
+            AppPages(apps, actions::openApp, Modifier.weight(1f).fillMaxWidth())
+            return@Column
+        }
+        if (customGrid(look)) {
+            ThemedAppGrid(apps, state.driverOnRight, actions::openApp, Modifier.weight(1f).fillMaxWidth())
+            return@Column
+        }
+        val capitals = LocalCarSkin.current.capitals
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             modifier = Modifier.weight(1f),
@@ -103,7 +116,7 @@ private fun LauncherContent(state: CarUiState, actions: CarActions, modifier: Mo
                 ) {
                     AppIcon(app, 80)
                     Spacer(Modifier.height(10.dp))
-                    Text(app.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(titleText(app.label, capitals), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

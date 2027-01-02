@@ -116,7 +116,6 @@
     <string name="about_link_issues">Ζητήματα</string>
     <string name="about_link_discussions">Συζητήσεις</string>
     <string name="about_section_thanks_title">Ευχαριστίες</string>
-    <string name="about_thanks_security_review">Έλεγχος ασφαλείας</string>
     <string name="about_thanks_code_and_docs">Κώδικας και τεκμηρίωση</string>
     <string name="about_thanks_head_unit_reports">Αναφορές head unit</string>
     <string name="about_thanks_reports">Αναφορές και ιδέες</string>
@@ -136,9 +135,7 @@
 
     <!-- quirks: per-car Automatic/On/Off overrides for vehicles.json quirks, for the head unit last connected -->
     <string name="quirks_section_title">Ιδιαιτερότητες αυτοκινήτου</string>
-    <string name="quirks_subtitle">Διορθώσεις για το αυτοκίνητο που συνδέθηκε τελευταίο</string>
     <string name="quirks_hint">Παράκαμψη των ιδιαιτεροτήτων του vehicles.json για ένα αυτοκίνητο: το head unit που συνδέθηκε τελευταίο. Το Αυτόματο κρατά ό,τι ορίζουν γι\' αυτό οι ενσωματωμένες διορθώσεις και το vehicles.json σας. Τα άλλα αυτοκίνητα δεν επηρεάζονται.</string>
-    <string name="quirks_for_car">Για %1$s</string>
     <string name="quirks_no_car">Συνδεθείτε μία φορά σε αυτοκίνητο: οι ιδιαιτερότητές του μπορούν τότε να αλλάξουν εδώ.</string>
     <string name="quirks_automatic">Αυτόματο</string>
     <string name="quirks_on">Ενεργό</string>
@@ -158,9 +155,6 @@
     <string name="quirks_pause_on_guidance_only_title">Παύση μουσικής σε αποκλειστική καθοδήγηση</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Ενεργό: μια αυτόκλητη παραχώρηση μόνο για καθοδήγηση από το αυτοκίνητο θέτει σε παύση τη μουσική του τηλεφώνου, η οποία συνεχίζει στην επόμενη παραχώρηση του αυτοκινήτου. Ανενεργό: η μουσική συνεχίζει να παίζει.</string>
     <string name="quirks_wireless_title">Ασύρματη σύνδεση με αυτό το αυτοκίνητο</string>
-    <string name="quirks_wireless_subtitle">Αυτόματο: ασύρματη σύνδεση εκτός αν οι ενσωματωμένες διορθώσεις ή το vehicles.json σας ορίζουν ότι αυτό το head unit δεν μπορεί. Να επιτρέπεται: ασύρματη σύνδεση ακόμη και τότε. Αποκλεισμός: καμία ασύρματη σύνδεση με αυτό το αυτοκίνητο· τα άλλα αυτοκίνητα και ο διακόπτης Ασύρματη σύνδεση δεν επηρεάζονται.</string>
-    <string name="quirks_wireless_allow">Να επιτρέπεται</string>
-    <string name="quirks_wireless_block">Αποκλεισμός</string>
     <string name="ble_knob_title">Περιστροφικό χειριστήριο Bluetooth</string>
     <string name="ble_knob_hint">Ένα δικό σας περιστροφικό χειριστήριο, για οθόνη αυτοκινήτου που δεν έχει: ένα ESP32 ή κάτι παρόμοιο με το πρωτόκολλο χειριστηρίου του AARE (docs/ble-knob.md). Οι περιστροφές και τα κουμπιά του λειτουργούν όπως το χειριστήριο ενός αυτοκινήτου. Το AARE συνδέεται σε αυτό όσο προβάλλει. Σε Android 11 και παλαιότερα, για να βρεθεί χρειάζεται ενεργή τοποθεσία.</string>
     <string name="ble_knob_scan">Εύρεση χειριστηρίου</string>
@@ -282,7 +276,6 @@
     <string name="setup_forget_car_body">Διαγράφεται επίσης ό,τι θυμάται το AARE για το head unit του. Το αυτοκίνητο εμφανίζεται ξανά εδώ την επόμενη φορά που θα συνδεθεί.</string>
     <string name="setup_section_trusted_head_units">Αξιόπιστα head unit</string>
     <string name="setup_trusted_head_units_hint">Ένα ζευγαρωμένο ασύρματο αυτοκίνητο θεωρείται αξιόπιστο στην πρώτη σύνδεση· ένα νέο head unit USB ή προγραμματιστή μόνο αφού πατήσετε Εμπιστοσύνη (στην ειδοποίησή του ή στην αρχική οθόνη). Εμπιστευτείτε μόνο ένα head unit στο οποίο είστε συνδεδεμένοι αυτή τη στιγμή. Αν ένα head unit εμφανίσει αργότερα διαφορετικό πιστοποιητικό, θα ερωτηθείτε ξανά: εμπιστευτείτε το μόνο αν το λογισμικό του ενημερώθηκε.</string>
-    <string name="setup_trusted_head_units_empty">Κανένα ακόμη.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Εμφάνιση</string>
     <string name="setup_choice_colors">Χρώματα</string>
@@ -514,7 +507,6 @@
     <string name="setup_backup_import_failed">Αυτό το αρχείο δεν μπορεί να εισαχθεί: δεν είναι αρχείο ρυθμίσεων του AARE ή είναι πολύ μεγάλο.</string>
     <string name="setup_backup_export_failed">Δεν ήταν δυνατή η αποθήκευση του αρχείου ρυθμίσεων.</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Δεν συνδέεται με τη Google. Το Android Auto είναι εμπορικό σήμα της Google LLC.</string>
-    <string name="setup_choice_style">Στυλ</string>
     <string name="setup_choice_theme">Θέμα</string>
     <string name="setup_choice_layout">Διάταξη</string>
     <string name="setup_layout_taskbar">Γραμμή εργασιών</string>
@@ -525,7 +517,6 @@
     <string name="theme_night">Νύχτα</string>
     <string name="theme_frosted_glass">Αμμοβολημένο γυαλί</string>
     <string name="theme_dark_glass">Σκούρο γυαλί</string>
-    <string name="theme_retro">Ρετρό</string>
     <string name="setup_choice_accent">Χρώμα έμφασης</string>
     <string name="accent_theme">Του θέματος</string>
     <string name="accent_phone">Του τηλεφώνου</string>
@@ -536,7 +527,6 @@
     <string name="accent_blue">Μπλε</string>
     <string name="accent_white">Λευκό</string>
     <string name="setup_switch_dark_bar">Σκούρα γραμμή, ακόμη και με χρώματα ημέρας</string>
-    <string name="setup_switch_passenger">Λειτουργία συνοδηγού: χωρίς περιορισμούς οδήγησης (ο οδηγός δεν πρέπει να χρησιμοποιεί την οθόνη)</string>
     <string name="setup_switch_message_notifications">Ειδοποιήσεις μηνυμάτων</string>
     <string name="setup_switch_audio_next_connection">Ήχος τηλεφώνου στο αυτοκίνητο (επόμενη σύνδεση)</string>
     <string name="setup_nothing_to_open">Αυτό το τηλέφωνο δεν έχει εφαρμογή που να μπορεί να το ανοίξει</string>
@@ -629,7 +619,6 @@
     <string name="audio_about_recording">Εγγράφει ό,τι παίζει το τηλέφωνο, ως μία ροή, μέσω root ή Shizuku. Εφεδρική λύση για τηλέφωνα που μπλοκάρουν τη δρομολόγηση ήχου. Οι οδηγίες παίζουν πάνω από τη μουσική και φτάνουν και οι ήχοι ειδοποιήσεων.</string>
     <string name="audio_about_capture_title">Καταγραφή οθόνης</string>
     <string name="audio_about_capture">Λειτουργεί σε οποιοδήποτε τηλέφωνο αφού την επιτρέψετε. Μόνο μουσική: χωρίς οδηγίες και το τηλέφωνο συνεχίζει να παίζει κι αυτό.</string>
-    <string name="audio_sound_title">Ήχος</string>
     <string name="audio_state_in_use">Σε χρήση</string>
     <string name="audio_state_expected">Αναμενόμενη</string>
     <string name="audio_state_backup">Εφεδρική</string>
@@ -668,24 +657,11 @@
     <string name="audio_toggle_enable_subtitle">Μουσική, podcast, ο βοηθός και, ανάλογα με τη μέθοδο, η φωνή πλοήγησης</string>
     <string name="audio_toggle_full_volume_title">Πλήρης ένταση προς το αυτοκίνητο</string>
     <string name="audio_toggle_full_volume_subtitle">Στέλνει τον ήχο σε πλήρη ένταση, όπως το Android Auto, και το αυτοκίνητο ορίζει το επίπεδο. Χαμηλώστε την ένταση του αυτοκινήτου πριν την πρώτη διαδρομή με αυτό: ακούγεται πολύ πιο δυνατά από πριν. Ανενεργό: ισχύει η ένταση πολυμέσων του τηλεφώνου. Καταγραφή πολιτικής ήχου (το AARE ως εφαρμογή συστήματος, Shizuku ή root), Android 12 και νεότερο. Ισχύει από την επόμενη σύνδεση.</string>
-    <string name="audio_using_method">Σε χρήση: %1$s</string>
-    <string name="audio_no_method">Δεν έχει ρυθμιστεί ακόμη καμία μέθοδος: επιλέξτε μία παρακάτω.</string>
-    <string name="audio_section_methods">Μέθοδοι, η καλύτερη πρώτη</string>
-    <string name="audio_policy_ready">Έτοιμο. Η μουσική και η φωνή πλοήγησης πηγαίνουν χωριστά στο αυτοκίνητο, το τηλέφωνο μένει σιωπηλό.</string>
     <string name="audio_method_policy">Ως εφαρμογή συστήματος</string>
     <string name="audio_method_shizuku_policy">Δρομολόγηση ήχου (Shizuku)</string>
     <string name="audio_method_shizuku">Εγγραφή εξόδου</string>
     <string name="audio_method_root_policy">Δρομολόγηση ήχου (root)</string>
     <string name="audio_method_playback_capture">Καταγραφή οθόνης</string>
-    <string name="audio_policy_not_ready">Όπως το Android Auto: μουσική και φωνή πλοήγησης χωριστά, ηχείο τηλεφώνου κλειστό. Απαιτεί τηλέφωνο με root: εγκαταστήστε το AARE ως εφαρμογή συστήματος με το module Magisk (δείτε το README).</string>
-    <string name="audio_shizuku_ready">Έτοιμο. Ό,τι παίζει το τηλέφωνο πηγαίνει στο αυτοκίνητο, μαζί με τη φωνή πλοήγησης· το τηλέφωνο μένει σιωπηλό.</string>
-    <string name="audio_shizuku_needs_android12">Απαιτεί Android 12 ή νεότερο.</string>
-    <string name="audio_shizuku_tap_allow">Το Shizuku εκτελείται: πατήστε για να επιτρέψετε το AARE.</string>
-    <string name="audio_shizuku_install_hint">Δεν χρειάζεται root. Εγκαταστήστε το Shizuku, ξεκινήστε το (ασύρματος εντοπισμός σφαλμάτων, μία φορά ανά επανεκκίνηση) και επιστρέψτε εδώ.</string>
-    <string name="audio_root_ready">Έτοιμο, μέσω root. Ό,τι παίζει το τηλέφωνο πηγαίνει στο αυτοκίνητο, μαζί με τη φωνή πλοήγησης· το τηλέφωνο μένει σιωπηλό.</string>
-    <string name="audio_shizuku_or_root_hint">Σε τηλέφωνο με root (KernelSU, Magisk, APatch…), πατήστε για να επιτρέψετε το root. Διαφορετικά, εγκαταστήστε το Shizuku και ξεκινήστε το (ασύρματος εντοπισμός σφαλμάτων, μία φορά ανά επανεκκίνηση).</string>
-    <string name="audio_playback_ready">Έτοιμο. Μόνο πολυμέσα: χωρίς φωνή πλοήγησης, ορισμένες εφαρμογές αρνούνται και το τηλέφωνο συνεχίζει να παίζει κι αυτό.</string>
-    <string name="audio_playback_not_ready">Λειτουργεί παντού, με περιορισμούς: μόνο πολυμέσα, χωρίς φωνή πλοήγησης. Το Android ζητά καταγραφή της οθόνης: επιλέξτε Ολόκληρη η οθόνη (χρησιμοποιείται και για την οθόνη του τηλεφώνου).</string>
     <string name="audio_notice_setup_hint">Ανοίξτε το AARE στο τηλέφωνο και ρυθμίστε τον ήχο αυτοκινήτου για να ακούτε το τηλέφωνο στο αυτοκίνητο</string>
     <string name="audio_section_car_mic">Μικρόφωνο αυτοκινήτου</string>
     <string name="audio_toggle_car_mic_title">Μικρόφωνο αυτοκινήτου για εφαρμογές τηλεφώνου</string>

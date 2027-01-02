@@ -447,7 +447,7 @@ class DashLayoutTest {
 
     @Test
     fun aStoreKnowsWhetherAnyCarHasAChosenLayout() {
-        // Settings.dashboard.dashboardCustom's default for users from before the Automatic / Custom switch.
+        // For settings from before the Automatic / Custom switch (see withOwnDashboards).
         val car = HeadUnitKey("Mazda", 1700, 640)
         val layout = NamedDashLayout("l", "L", DashNode.Leaf("map", "map"))
         assertFalse(DashLayoutStore().hasActiveLayout())
@@ -1280,11 +1280,11 @@ class DashLayoutTest {
     fun theLayoutsDensityAppliesOnlyWhileItShows() {
         val car = HeadUnitKey("Mazda Connect", 1700, 640)
         val state = CarUiState().apply { headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp }
-        state.dashLayouts = DashLayoutStore().saveLayout(car, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), densityDpi = 200), activate = true)
-        assertNull(state.layoutDensityDpi) // the dashboard on Automatic: Auto
+        state.dashLayouts = DashLayoutStore().saveLayout(HeadUnitKey.SHARED, NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id), densityDpi = 200), activate = true)
+        assertNull(state.layoutDensityDpi) // the shared dashboard on Automatic: Auto
         state.dashboardCustom = true
         assertEquals(200, state.layoutDensityDpi)
-        state.dashLayouts = state.dashLayouts.selectLayout(car, null)
+        state.dashLayouts = state.dashLayouts.selectLayout(HeadUnitKey.SHARED, null)
         assertNull(state.layoutDensityDpi) // Automatic chosen
     }
 
@@ -1322,6 +1322,23 @@ class DashLayoutTest {
             headUnitName = car.headUnitName; screenWidthDp = car.widthDp; screenHeightDp = car.heightDp
             dashLayouts = layouts.fold(DashLayoutStore().rememberHeadUnit(car)) { s, l -> s.saveLayout(car, l, activate = false) }
         }
+    }
+
+    @Test
+    fun theLayoutsButtonShowsTheLayoutOnScreenOrTheOneTried() {
+        val saved = DashNode.Leaf("map", DashCard.MAP.id)
+        val state = carWithLayouts(NamedDashLayout("a", "A", saved))
+        // Before the first dashboard nothing is known of the automatic layout.
+        assertNull(state.dashLayoutOnScreen())
+        val automatic = DashNode.Leaf("music", DashCard.MEDIA.id)
+        state.automaticDashLayout = automatic
+        assertEquals(automatic, state.dashLayoutOnScreen())
+        state.layoutPickerOpen = true
+        state.layoutPreviewId = "a"
+        assertEquals(saved, state.dashLayoutOnScreen())
+        // On another screen nothing is being tried.
+        state.screen = CarScreen.Launcher
+        assertEquals(automatic, state.dashLayoutOnScreen())
     }
 
     @Test
@@ -1422,6 +1439,24 @@ class DashLayoutTest {
         assertEquals("b", state.activeDashLayoutId())
         state.layoutSwitchPressed(fake.actions, now = 3_000) // pressed again: round to Automatic
         assertNull(state.activeDashLayoutId())
+    }
+
+    @Test
+    fun aDeletedLayoutComesBackWhereItWas() {
+        val car = HeadUnitKey("Mazda Connect", 1700, 640)
+        val (a, b, c) = listOf("a", "b", "c").map { NamedDashLayout(it, it.uppercase(), DashNode.Leaf("l$it", "map")) }
+        val before = listOf(a, b, c).fold(DashLayoutStore().rememberHeadUnit(car)) { s, l -> s.saveLayout(car, l, activate = l == b) }
+        val deleted = before.deleteLayout(car, "b")
+        assertNull(deleted.forHeadUnit(car).activeLayoutId)
+        assertEquals(before, deleted.restoreLayout(car, b, 1, wasActive = true))
+        // Another layout was picked since: it stays the one the car shows.
+        assertEquals("c", deleted.selectLayout(car, "c").restoreLayout(car, b, 1, wasActive = true).forHeadUnit(car).activeLayoutId)
+        // One made since took its id: both stay.
+        val reused = deleted.saveLayout(car, c.copy(id = "b", name = "New"), activate = false).restoreLayout(car, b, 1, wasActive = false)
+        assertEquals(listOf("A", "B", "C", "New"), reused.forHeadUnit(car).layouts.map { it.name })
+        assertEquals(4, reused.forHeadUnit(car).layouts.map { it.id }.toSet().size)
+        // The car was forgotten since: nothing to put it back into.
+        assertEquals(DashLayoutStore(), deleted.forgetHeadUnit(car).restoreLayout(car, b, 1, wasActive = true))
     }
 
     @Test

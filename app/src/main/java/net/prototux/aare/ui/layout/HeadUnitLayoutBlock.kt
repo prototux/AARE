@@ -1,7 +1,6 @@
 package net.prototux.aare.ui.layout
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -44,10 +45,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.DASH_CORNER_ROUND
+import net.prototux.aare.ui.car.DashNode
 import net.prototux.aare.ui.car.HeadUnitKey
 import net.prototux.aare.ui.car.HeadUnitLayouts
 import net.prototux.aare.ui.car.NamedDashLayout
@@ -59,6 +62,8 @@ import net.prototux.aare.ui.car.starterDashLayouts
 @Composable
 internal fun HeadUnitLayoutBlock(
     entry: HeadUnitLayouts,
+    /** What Automatic shows on it, for its small picture. */
+    automatic: DashNode,
     connected: Boolean,
     onSelect: (String?) -> Unit,
     onEdit: (String?) -> Unit,
@@ -73,12 +78,14 @@ internal fun HeadUnitLayoutBlock(
     onMove: (NamedDashLayout, Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        HeadUnitRow(entry.key, connected, onRemoveHeadUnit)
-        AutomaticRow(entry.activeLayoutId == null, onSelect, onEdit)
-        // Saved named layouts: radio selects; tapping the row opens the editor; ☆ stars; ⋮ holds Move up / Move down / Rename / Delete.
+        if (entry.key != HeadUnitKey.SHARED) HeadUnitRow(entry.key, connected, onRemoveHeadUnit)
+        val (w, h) = phoneEditorContentSize(entry)
+        LayoutRow(automatic, w / h, stringResource(R.string.dash_layout_automatic), stringResource(R.string.dash_layout_summary_automatic),
+            inUse = entry.activeLayout == null, starred = false, onSelect = { onSelect(null) }, onEdit = { onEdit(null) })
         entry.layouts.forEachIndexed { index, layout ->
             SavedLayoutRow(
                 layout = layout,
+                ratio = w / h,
                 selected = entry.activeLayoutId == layout.id,
                 first = index == 0,
                 last = index == entry.layouts.lastIndex,
@@ -124,36 +131,37 @@ private fun HeadUnitRow(key: HeadUnitKey, connected: Boolean, onRemove: () -> Un
     }
 }
 
-/** Automatic: the radio selects it; tapping the row opens the editor. */
+/** One layout to pick: tapped, the car shows it; the pencil edits it. [root] and [ratio] are its small picture. */
 @Composable
-private fun AutomaticRow(selected: Boolean, onSelect: (String?) -> Unit, onEdit: (String?) -> Unit) {
+private fun LayoutRow(
+    root: DashNode, ratio: Float, name: String, summary: String, inUse: Boolean, starred: Boolean,
+    onSelect: () -> Unit, onEdit: () -> Unit, menu: @Composable () -> Unit = {},
+) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onEdit(null) }.padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).selectable(selected = inUse, role = Role.RadioButton, onClick = onSelect).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = { onSelect(null) })
+        LayoutThumb(root, ratio, inUse)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.dash_layout_automatic),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                stringResource(R.string.dash_layout_summary_automatic),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Starred: offered by the car's layout switch (all of them while none is).
+                if (starred) Icon(Icons.Rounded.Star, stringResource(R.string.dash_layout_unfavorite), Modifier.padding(start = 6.dp).size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+            }
+            if (inUse) Text(stringResource(R.string.dash_layout_in_use), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(R.string.dash_layout_edit_named, name), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        menu()
     }
 }
 
-/** One saved layout: selected, opened, starred, copied, and the rest in its menu. */
+/** One saved layout; its menu stars, moves, copies, renames and deletes it. */
 @Composable
 private fun SavedLayoutRow(
     layout: NamedDashLayout,
+    ratio: Float,
     selected: Boolean,
     first: Boolean,
     last: Boolean,
@@ -166,42 +174,17 @@ private fun SavedLayoutRow(
     onMove: (by: Int) -> Unit,
 ) {
     var menuOpen by remember(layout.id) { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onEdit).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = onSelect)
-        Column(Modifier.weight(1f)) {
-            Text(
-                layout.name,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                layoutSummary(layout),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // Starred: offered by the car's layout switch (all of them while none is).
-        IconButton(onClick = onStar) {
-            Icon(
-                if (layout.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                stringResource(if (layout.favorite) R.string.dash_layout_unfavorite else R.string.dash_layout_favorite),
-                tint = if (layout.favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onCopy) {
-            Icon(Icons.Rounded.ContentCopy, stringResource(R.string.dash_layout_copy), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    LayoutRow(layout.root, ratio, layout.name, layoutSummary(layout), selected, layout.favorite, onSelect, onEdit) {
         Box {
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Rounded.MoreVert, stringResource(R.string.dash_layout_more_actions))
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (layout.favorite) R.string.dash_layout_unstar else R.string.dash_layout_favorite)) },
+                    leadingIcon = { Icon(if (layout.favorite) Icons.Rounded.StarBorder else Icons.Rounded.Star, null) },
+                    onClick = { menuOpen = false; onStar() },
+                )
                 if (!first) DropdownMenuItem(
                     text = { Text(stringResource(R.string.dash_layout_move_up)) },
                     leadingIcon = { Icon(Icons.Rounded.ArrowUpward, null) },
@@ -211,6 +194,11 @@ private fun SavedLayoutRow(
                     text = { Text(stringResource(R.string.dash_layout_move_down)) },
                     leadingIcon = { Icon(Icons.Rounded.ArrowDownward, null) },
                     onClick = { menuOpen = false; onMove(1) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.dash_layout_copy)) },
+                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                    onClick = { menuOpen = false; onCopy() },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.dash_layout_rename)) },

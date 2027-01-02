@@ -43,15 +43,13 @@ internal class PhoneLayoutEdit(
 ) {
     val ui get() = state.ui
     val entry = store.forHeadUnit(key)
-    val canUndo: Boolean get() = state.undoStack.canUndo && state.editingLayoutId != null
+    val canUndo: Boolean get() = state.undoStack.canUndo
 
     fun applyTree(nextTree: DashNode, selectLeaf: String? = selectedId) {
         if (nextTree == tree) return
         ui.feedbackMessage = null
-        state.undoStack = state.undoStack.push(tree)
         val commit = commitPhoneEdit(store, key, state.editingLayoutId, nextTree, formatName)
-        state.editingLayoutId = commit.layoutId
-        onStoreChange(commit.store)
+        save(commit.store, commit.layoutId)
         if (selectLeaf != null && nextTree.findLeaf(selectLeaf) != null) {
             state.selectedLeafId = selectLeaf
         }
@@ -60,25 +58,32 @@ internal class PhoneLayoutEdit(
     /** Updates a layout-level setting; on Automatic, forks a new named layout first. */
     fun editLayoutSetting(update: (DashLayoutStore, String) -> DashLayoutStore) {
         ui.feedbackMessage = null
-        val (baseStore, layoutId) = if (activeSaved != null) {
-            store to activeSaved.id
+        if (activeSaved != null) {
+            save(update(store, activeSaved.id), activeSaved.id)
         } else {
             val commit = commitPhoneEdit(store, key, null, tree, formatName)
-            state.editingLayoutId = commit.layoutId
-            commit.store to commit.layoutId
+            save(update(commit.store, commit.layoutId), commit.layoutId)
         }
-        onStoreChange(update(baseStore, layoutId))
+    }
+
+    /** Stores an edit of the layout [layoutId], with its undo step. */
+    private fun save(next: DashLayoutStore, layoutId: String) {
+        if (next != store) {
+            val before = entry.layouts.firstOrNull { it.id == layoutId }
+            state.undoStack = state.undoStack.push(PhoneUndoStep(layoutId, before, entry.activeLayoutId))
+        }
+        state.editingLayoutId = layoutId
+        onStoreChange(next)
     }
 
     fun undo() {
-        val (prev, nextStack) = state.undoStack.pop()
-        if (prev == null) return
-        state.undoStack = nextStack
+        val (step, rest) = state.undoStack.pop()
+        if (step == null) return
+        state.undoStack = rest
         ui.feedbackMessage = null
-        val id = state.editingLayoutId ?: return
-        val existing = entry.layouts.firstOrNull { it.id == id } ?: return
-        val activate = entry.activeLayoutId == id
-        onStoreChange(store.saveLayout(key, existing.copy(root = prev), activate = activate))
+        onStoreChange(undoPhoneEdit(store, key, step))
+        // The first edit on Automatic made the layout: without it, the editor is on Automatic again.
+        if (step.before == null) state.editingLayoutId = null
     }
 
     /** Splits [targetId] for a [cardId] on [side] and selects it; says [tooSmall] when the cards wouldn't fit. */
@@ -130,7 +135,7 @@ internal fun rememberPhoneLayoutEdit(
     formatName: (Int) -> String,
     onStoreChange: (DashLayoutStore) -> Unit,
 ): PhoneLayoutEdit {
-    val entry = store.forHeadUnit(key)
+    val entry = store.editorEntry(key)
     val ui = remember { PhoneEditorUi() }
     val state = remember(key, initialLayoutId) { PhoneEditorState(ui, initialLayoutId, initialTab) }
     val activeSaved = state.editingLayoutId?.let { id -> entry.layouts.firstOrNull { it.id == id } }

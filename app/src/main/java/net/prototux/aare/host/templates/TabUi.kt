@@ -86,7 +86,7 @@ private fun TabChip(tab: Tab, selected: Boolean, onClick: () -> Unit) {
     val bg = if (selected) scheme.secondaryContainer else Color.Transparent
     val fg = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     Row(
-        Modifier.height(64.dp).clip(MaterialTheme.shapes.extraLarge).background(bg)
+        Modifier.height(LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.extraLarge).background(bg)
             .carClickable(MaterialTheme.shapes.extraLarge, onClick = onClick)
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,

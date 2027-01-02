@@ -108,7 +108,6 @@
     <string name="about_link_issues">Isu</string>
     <string name="about_link_discussions">Diskusi</string>
     <string name="about_section_thanks_title">Terima kasih</string>
-    <string name="about_thanks_security_review">Tinjauan keamanan</string>
     <string name="about_thanks_code_and_docs">Kode dan dokumentasi</string>
     <string name="about_thanks_head_unit_reports">Laporan head unit</string>
     <string name="about_thanks_reports">Laporan dan ide</string>
@@ -124,9 +123,7 @@
     <string name="vehicles_builtin_fixes_title">Perbaikan mobil bawaan</string>
     <string name="vehicles_builtin_fixes_subtitle">Perbaikan yang disertakan AARE untuk head unit tertentu: tanpa nirkabel jika gagal, ukuran video, suara navigasi, mobil listrik, bentuk piksel layar, label Keluar. Mati: semua mobil bekerja seperti sebelumnya. Aturan vehicles.json dapat mengaktifkannya untuk satu mobil (builtInFixes).</string>
     <string name="quirks_section_title">Keunikan mobil</string>
-    <string name="quirks_subtitle">Perbaikan untuk mobil yang terakhir terhubung</string>
     <string name="quirks_hint">Timpa keunikan vehicles.json untuk satu mobil: head unit yang terakhir terhubung. Otomatis mengikuti perbaikan mobil bawaan dan vehicles.json Anda. Mobil lain tidak terpengaruh.</string>
-    <string name="quirks_for_car">Untuk %1$s</string>
     <string name="quirks_no_car">Hubungkan ke mobil sekali: keunikannya lalu dapat diubah di sini.</string>
     <string name="quirks_automatic">Otomatis</string>
     <string name="quirks_on">Nyala</string>
@@ -146,9 +143,6 @@
     <string name="quirks_pause_on_guidance_only_title">Jeda musik saat hanya panduan</string>
     <string name="quirks_pause_on_guidance_only_subtitle">Nyala: pemberian hanya-panduan tanpa diminta dari mobil menjeda musik ponsel, yang diputar lagi pada pemberian fokus berikutnya dari mobil. Mati: musik tetap diputar.</string>
     <string name="quirks_wireless_title">Nirkabel dengan mobil ini</string>
-    <string name="quirks_wireless_subtitle">Otomatis: hubungkan secara nirkabel kecuali perbaikan mobil bawaan atau vehicles.json Anda menyatakan head unit ini tidak bisa. Izinkan: tetap hubungkan secara nirkabel. Blokir: jangan pernah terhubung nirkabel ke mobil ini; mobil lain dan sakelar Nirkabel tidak terpengaruh.</string>
-    <string name="quirks_wireless_allow">Izinkan</string>
-    <string name="quirks_wireless_block">Blokir</string>
     <string name="ble_knob_title">Kenop Bluetooth</string>
     <string name="ble_knob_hint">Kenop buatan sendiri, untuk layar mobil yang tidak memilikinya: ESP32 atau sejenisnya yang menjalankan protokol kenop AARE (docs/ble-knob.md). Putaran dan tombolnya bekerja seperti kenop mobil. AARE terhubung ke kenop saat memproyeksikan. Di Android 11 dan sebelumnya, untuk menemukannya lokasi harus aktif.</string>
     <string name="ble_knob_scan">Cari kenop</string>
@@ -269,7 +263,6 @@
     <string name="setup_forget_car_body">Apa yang diingat AARE tentang head unit-nya juga dihapus. Mobil muncul lagi di sini saat terhubung berikutnya.</string>
     <string name="setup_section_trusted_head_units">Head unit tepercaya</string>
     <string name="setup_trusted_head_units_hint">Mobil nirkabel yang dipasangkan dipercaya pada koneksi pertamanya; head unit USB atau pengembang baru hanya setelah Anda mengetuk Percayai (di notifikasinya atau di layar utama). Hanya percayai head unit yang sedang terhubung dengan Anda sekarang. Jika head unit menampilkan sertifikat berbeda nanti, Anda ditanya lagi: percayai hanya jika perangkat lunaknya diperbarui.</string>
-    <string name="setup_trusted_head_units_empty">Belum ada.</string>
     <string name="setup_sha256_fingerprint">SHA-256 %1$s...</string>
     <string name="setup_section_look">Tampilan</string>
     <string name="setup_choice_colors">Warna</string>
@@ -501,7 +494,6 @@
     <string name="setup_backup_import_failed">Berkas ini tidak dapat diimpor: bukan berkas pengaturan AARE, atau terlalu besar.</string>
     <string name="setup_backup_export_failed">Tidak dapat menyimpan berkas pengaturan.</string>
     <string name="setup_about_text">AARE %1$s · GPL-3.0-or-later · Tidak berafiliasi dengan Google. Android Auto adalah merek dagang Google LLC.</string>
-    <string name="setup_choice_style">Gaya</string>
     <string name="setup_choice_theme">Tema</string>
     <string name="setup_choice_layout">Tata letak</string>
     <string name="setup_layout_taskbar">Bilah tugas</string>
@@ -512,7 +504,6 @@
     <string name="theme_night">Malam</string>
     <string name="theme_frosted_glass">Kaca buram</string>
     <string name="theme_dark_glass">Kaca gelap</string>
-    <string name="theme_retro">Retro</string>
     <string name="setup_choice_accent">Warna aksen</string>
     <string name="accent_theme">Tema</string>
     <string name="accent_phone">Ponsel</string>
@@ -523,7 +514,6 @@
     <string name="accent_blue">Biru</string>
     <string name="accent_white">Putih</string>
     <string name="setup_switch_dark_bar">Bilah gelap, bahkan dengan warna siang</string>
-    <string name="setup_switch_passenger">Mode penumpang: tanpa batasan berkendara (pengemudi tidak boleh memakai layar)</string>
     <string name="setup_switch_message_notifications">Notifikasi pesan</string>
     <string name="setup_switch_audio_next_connection">Audio ponsel di mobil (koneksi berikutnya)</string>
     <string name="setup_nothing_to_open">Ponsel ini tidak memiliki aplikasi yang dapat membukanya</string>
@@ -607,7 +597,6 @@
     <string name="audio_about_recording">Merekam semua yang diputar ponsel, sebagai satu aliran, lewat root atau Shizuku. Cadangan untuk ponsel yang memblokir perutean audio. Petunjuk arah diputar di atas musik, dan suara notifikasi ikut masuk.</string>
     <string name="audio_about_capture_title">Perekaman layar</string>
     <string name="audio_about_capture">Berfungsi di ponsel mana pun setelah Anda mengizinkannya. Hanya musik: tanpa petunjuk arah, dan ponsel tetap ikut memutar.</string>
-    <string name="audio_sound_title">Suara</string>
     <string name="audio_state_in_use">Dipakai</string>
     <string name="audio_state_expected">Diperkirakan</string>
     <string name="audio_state_backup">Cadangan</string>
@@ -646,24 +635,11 @@
     <string name="audio_toggle_enable_subtitle">Musik, podcast, asisten, dan, tergantung metode, suara navigasi</string>
     <string name="audio_toggle_full_volume_title">Volume penuh ke mobil</string>
     <string name="audio_toggle_full_volume_subtitle">Mengirim suara pada volume penuh, seperti Android Auto, dan mobil mengatur levelnya. Kecilkan volume mobil sebelum perjalanan pertama dengan ini: suaranya jauh lebih keras dari sebelumnya. Mati: volume media ponsel berlaku. Penangkapan kebijakan audio (AARE sebagai aplikasi sistem, Shizuku, atau root), Android 12 ke atas. Berlaku pada koneksi berikutnya.</string>
-    <string name="audio_using_method">Memakai: %1$s</string>
-    <string name="audio_no_method">Belum ada metode yang disiapkan: pilih satu di bawah.</string>
-    <string name="audio_section_methods">Metode, terbaik dulu</string>
-    <string name="audio_policy_ready">Siap. Musik dan suara navigasi masuk ke mobil secara terpisah, ponsel tetap senyap.</string>
     <string name="audio_method_policy">Sebagai aplikasi sistem</string>
     <string name="audio_method_shizuku_policy">Perutean audio (Shizuku)</string>
     <string name="audio_method_shizuku">Perekaman keluaran</string>
     <string name="audio_method_root_policy">Perutean audio (root)</string>
     <string name="audio_method_playback_capture">Perekaman layar</string>
-    <string name="audio_policy_not_ready">Seperti Android Auto: musik dan suara navigasi terpisah, speaker ponsel mati. Memerlukan ponsel yang di-root: pasang AARE sebagai aplikasi sistem dengan modul Magisk (lihat README).</string>
-    <string name="audio_shizuku_ready">Siap. Semua yang diputar ponsel masuk ke mobil, termasuk suara navigasi; ponsel tetap senyap.</string>
-    <string name="audio_shizuku_needs_android12">Memerlukan Android 12 atau lebih baru.</string>
-    <string name="audio_shizuku_tap_allow">Shizuku berjalan: ketuk untuk mengizinkan AARE.</string>
-    <string name="audio_shizuku_install_hint">Tidak perlu root. Pasang Shizuku, jalankan (debugging nirkabel, sekali setiap reboot), lalu kembali ke sini.</string>
-    <string name="audio_root_ready">Siap, lewat root. Semua yang diputar ponsel masuk ke mobil, termasuk suara navigasi; ponsel tetap senyap.</string>
-    <string name="audio_shizuku_or_root_hint">Di ponsel yang di-root (KernelSU, Magisk, APatch…), ketuk untuk mengizinkan root. Jika tidak, pasang Shizuku dan jalankan (debugging nirkabel, sekali setiap reboot).</string>
-    <string name="audio_playback_ready">Siap. Hanya media: tanpa suara navigasi, beberapa aplikasi menolak, dan ponsel tetap ikut memutar.</string>
-    <string name="audio_playback_not_ready">Berfungsi di mana saja, dengan batasan: hanya media, tanpa suara navigasi. Android meminta merekam layar: pilih Seluruh layar (juga dipakai oleh layar ponsel).</string>
     <string name="audio_notice_setup_hint">Buka AARE di ponsel dan siapkan audio mobil untuk mendengar ponsel di mobil</string>
     <string name="audio_section_car_mic">Mikrofon mobil</string>
     <string name="audio_toggle_car_mic_title">Mikrofon mobil untuk aplikasi ponsel</string>

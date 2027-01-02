@@ -43,6 +43,7 @@ class ModuleMain : XposedModule() {
 
     override fun onSystemServerStarting(param: SystemServerStartingParam) {
         SystemHooks.install(this, param.classLoader)
+        report("system_server", "OomAdjuster.setIntermediateAdjLSP (kill protection)", KillProtection.install(this, param.classLoader))
     }
 
     companion object {

@@ -65,14 +65,13 @@ internal fun AssistantCard(settings: Settings) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.assistant_hint),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SettingText(stringResource(R.string.assistant_hint))
         if (launcherAvailable) {
             Spacer(Modifier.height(8.dp))
             Toggle(
                 stringResource(R.string.assistant_car_screen_toggle_title),
                 stringResource(R.string.assistant_car_screen_toggle_subtitle),
-                onCarScreen,
+                onCarScreen, chip = R.string.chip_root_or_shizuku,
             ) { onCarScreen = it; settings.assistant.assistantOnCarScreen = it }
         }
         var stopStyle by remember { mutableStateOf(settings.assistant.assistantStopStyle) }

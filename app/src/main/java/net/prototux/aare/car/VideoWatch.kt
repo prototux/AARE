@@ -2,9 +2,9 @@ package net.prototux.aare.car
 
 /**
  * What the session does about a car screen that may be black, decided apart from the session so
- * it can be tested: asking again for the video focus the car didn't answer, and redrawing a
- * projected screen whose encoder went quiet. The session keeps the timers and does what is
- * returned.
+ * it can be tested: asking again for the video focus the car didn't answer, telling a car that
+ * never showed the picture, and redrawing a projected screen whose encoder went quiet. The session
+ * keeps the timers and does what is returned.
  *
  * The ticks are for one thread (main); [frameAt] is for any thread. Times are from one monotonic
  * clock (ms).
@@ -17,6 +17,8 @@ class VideoWatch(
     private val stallMs: Long = 1_000L,
     /** How often to look for a stall, while there is a projection. */
     val stallCheckMs: Long = 500L,
+    /** From the video's start to [neverShown]: after every ask, and time for the car to answer a start without its word. */
+    val notShownMs: Long = 20_000L,
 ) {
     sealed interface FocusAction {
         /** Nothing to do, and nothing more to wait for. */
@@ -47,11 +49,13 @@ class VideoWatch(
 
     private var focusAsks = 0
     private var gaveUp = false
+    private var started = false
 
     /** The video started (again): the asks count from zero. */
     fun onVideoStart() {
         focusAsks = 0
         gaveUp = false
+        started = true
     }
 
     /** [focusRetryMs] after the video's start or the last ask. [focusHeard]: the car said anything about the focus. */
@@ -63,6 +67,27 @@ class VideoWatch(
         }
         focusAsks++
         return FocusAction.AskFocus(focusAsks, focusRetries)
+    }
+
+    /** The car said it shows the picture, or the driver used it: for the whole session. */
+    private var shown = false
+    private var askedForThePhone = false
+
+    /** True the first time. */
+    fun onShown(): Boolean = !shown.also { shown = true }
+
+    /** [notShownMs] after the video's start. A car that sends [touches] shows the picture, whatever it said. */
+    fun neverShown(touches: Int): Boolean = !shown && touches == 0
+
+    /**
+     * The car answered who the phone is: whether to ask for its screen once more, as some refuse it until then. Once in
+     * a session (some cars answer three times), not before the video's start, which asks by itself, and never to take
+     * the screen back from a driver who left the picture.
+     */
+    fun askAfterPairing(touches: Int): Boolean {
+        if (!started || askedForThePhone || !neverShown(touches)) return false
+        askedForThePhone = true
+        return true
     }
 
     /** When the encoder last produced a frame, or when its silence started to count. */

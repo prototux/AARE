@@ -1,9 +1,7 @@
 package net.prototux.aare.ui.car
 
-import net.prototux.aare.Settings
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -13,14 +11,17 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import net.prototux.aare.Settings
 import net.prototux.aare.car.NextEvent
 import net.prototux.aare.car.Weather
-import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.faces.FaceNeed
 import net.prototux.aare.faces.FaceSpec
+import net.prototux.aare.host.PhoneAssistantShown
 import net.prototux.aare.link.CarChrome
 import net.prototux.aare.notify.PhoneGuidance
 import net.prototux.aare.settings.AssistantPrefs
+import net.prototux.aare.settings.BarPrefs
 import net.prototux.aare.ui.theme.AareTheme
 
 /**
@@ -42,6 +43,8 @@ class CarAppEntry(
      * a phone navigation app launched on the car screen ([CarAppKind.STANDALONE]).
      */
     val isNavigation: Boolean = kind == CarAppKind.NAVIGATION,
+    /** Its map works on the dashboard; some old versions of an app start only when opened. */
+    val onDashboard: Boolean = true,
 )
 
 @Stable
@@ -152,6 +155,8 @@ class CarUiState {
     var activeMediaAppId by mutableStateOf<String?>(null)
     val notices = mutableStateListOf<CarNotice>()
     var drivingRestricted by mutableStateOf(false)
+    /** The open part of the car's settings. Here, because a theme on another layout draws the whole screen anew. */
+    internal var settingsSection by mutableStateOf(CarSettingsSection.DRIVING)
     var headUnitName by mutableStateOf("")
     /** The phone's car-screen preview, not a car: it doesn't record the car's dashboard size. */
     var preview by mutableStateOf(false)
@@ -238,9 +243,9 @@ class CarUiState {
     var dashboardCards by mutableStateOf<List<DashItem>>(DashCard.DEFAULT)
     /** The map keeps the big space wherever it is in [dashboardCards] (a setting). */
     var dashboardMapBig by mutableStateOf(false)
-    /** The layouts made in the layout editor, per head unit (a setting). */
+    /** The layouts made in the layout editor: the shared ones, and each head unit's own (a setting). */
     internal var dashLayouts by mutableStateOf(DashLayoutStore())
-    /** The dashboard uses this car's chosen layout ([dashLayouts]); false: always the automatic one. */
+    /** The dashboard every car shares uses its chosen layout ([dashLayouts]); false: the automatic one. Nothing to a car with its own. */
     var dashboardCustom by mutableStateOf(false)
     /** The layout switch shows a shelf and tries each layout (Settings.dashboard.dashboardLayoutPreview); false: straight to the next. */
     var dashboardLayoutPreview by mutableStateOf(true)
@@ -253,7 +258,7 @@ class CarUiState {
 
     /** The ids of the cards the dashboard can show: the automatic card list's, and this car's chosen layout's. */
     fun dashboardCardIds(): Set<String> = dashboardCards.mapTo(HashSet()) { it.id }.apply {
-        if (dashboardCustom) headUnitKey?.let { key -> dashLayouts.forHeadUnit(key).activeLayout?.root?.leaves()?.forEach { addAll(it.cards) } }
+        dashLayoutInUse()?.root?.leaves()?.forEach { addAll(it.cards) }
     }
 
     /** What the clock's style and the user's cards on the dashboard read (the weather, the calendar…). */
@@ -308,6 +313,8 @@ class CarUiState {
     var layoutPickerOpen by mutableStateOf(false)
     /** While the shelf is open: the layout tried on the dashboard (null: Automatic). */
     var layoutPreviewId by mutableStateOf<String?>(null)
+    /** The automatic layout as last worked out for this screen, for the outline on the layouts button ([DashLayoutIcon]); null before the first dashboard. */
+    internal var automaticDashLayout by mutableStateOf<DashNode?>(null)
     /** Preview off: the name of the layout just switched to shows (and the knob switches layouts) until this time (uptime ms). */
     var layoutNameUntil by mutableLongStateOf(0L)
     /** Set by the layout editor while it's open: Back first closes what's open in it (true if it did). */
@@ -321,7 +328,8 @@ class CarUiState {
     /** Where things go: a taskbar and dashboard, or a dock and app pages (a setting). */
     var layout by mutableStateOf(CarLayout.TASKBAR)
     /** The rail runs along the bottom instead of a side. */
-    var railBottom by mutableStateOf(false)
+    var railPosition by mutableStateOf(BarPrefs.RAIL_AUTO)
+    val railBottom: Boolean get() = barAlongBottom(railPosition, if (night) theme.skin else theme.daySkin, screenWidthDp, screenHeightDp)
     /** Split screen is on (a setting): an app can be opened beside the current one. */
     var splitScreenSetting by mutableStateOf(false)
     /** The app sharing the screen with the current one, when split; null for one pane. */
@@ -410,8 +418,7 @@ fun railGapDp(compact: Boolean, bottom: Boolean): Int = (if (compact) 6 else 8) 
 
 /** The dashboard shows a layout that hides the app rail ([NamedDashLayout.hideRail]); only the Taskbar shell has a rail, and it also needs a knob or non-touch screen. */
 internal val CarUiState.layoutHidesRail: Boolean
-    get() = layout == CarLayout.TASKBAR && dashboardCustom && !editingLayout && screen == CarScreen.Dashboard &&
-        headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.hideRail } == true
+    get() = layout == CarLayout.TASKBAR && !editingLayout && screen == CarScreen.Dashboard && shownDashLayout?.hideRail == true
 
 /**
  * Whether the bar may hide behind its button now: the setting is on and no driving restrictions
@@ -445,8 +452,16 @@ internal fun railHiddenForLayout(layoutHidesRail: Boolean, touchscreen: Boolean,
 /** The shown layout's own screen density, null for Auto (the Automatic layout, or one without). */
 internal val CarUiState.layoutDensityDpi: Int?
     // In the editor, the layout edited shows whatever the Automatic/Custom setting.
-    get() = if (!dashboardCustom && !editingLayout) null else headUnitKey?.let { dashLayouts.forHeadUnit(it).activeLayout?.densityDpi }
+    get() = (if (editingLayout) layoutKey?.let { dashLayouts.forHeadUnit(it).activeLayout } else shownDashLayout)?.densityDpi
 
 /** The saved-layout key of the car connected now, or null before the car's name and screen size are known. */
 internal val CarUiState.headUnitKey: HeadUnitKey?
     get() = if (headUnitName.isNotBlank() && screenWidthDp > 0 && screenHeightDp > 0) HeadUnitKey(headUnitName, screenWidthDp, screenHeightDp) else null
+
+/** Whose layouts the connected car shows and its editor changes ([DashLayoutStore.layoutKey]), or null before the car is known. */
+internal val CarUiState.layoutKey: HeadUnitKey?
+    get() = headUnitKey?.let(dashLayouts::layoutKey)
+
+/** The saved layout the dashboard shows, its own or the shared one; null for the automatic one. */
+internal val CarUiState.shownDashLayout: NamedDashLayout?
+    get() = layoutKey?.takeIf { it != HeadUnitKey.SHARED || dashboardCustom }?.let { dashLayouts.forHeadUnit(it).activeLayout }

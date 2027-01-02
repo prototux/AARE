@@ -18,15 +18,20 @@ import net.prototux.aare.link.Sides
 import net.prototux.aare.link.VideoCodecKind
 import net.prototux.aare.link.VideoOffer
 
-/** Passes what a video channel says on to the app. */
-class AapScreenEvents(private val session: AapSession, private val listener: CarScreenListener) : VideoChannel.Listener {
+/** Passes what a video channel says on to the app. [note]: takes its lines for the connection log. */
+class AapScreenEvents(
+    private val session: AapSession,
+    private val listener: CarScreenListener,
+    private val note: (String) -> Unit = {},
+) : VideoChannel.Listener {
     override fun chooseConfiguration(configs: List<VideoConfiguration>, preferred: List<Int>): Int =
         listener.chooseOffer(configs.toVideoOffers(session), preferred)
     override fun onVideoStart(index: Int, config: VideoConfiguration) = listener.onVideoStart(config.toVideoOffer(session.screenRules()))
     override fun onVideoFocus(projected: Boolean) = listener.onVideoFocus(projected)
     override fun onKeyFrameNeeded() = listener.onKeyFrameNeeded()
     override fun onUiConfig(config: UiConfig, applied: () -> Unit) = listener.onArea(config.toScreenArea(session.screenRules()), applied)
-    override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) = listener.onFocusMessage(mode.toScreenFocus(), asked)
+    override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean, byItself: Boolean) = listener.onFocusMessage(mode.toScreenFocus(), asked, byItself)
+    override fun onNote(line: String) = note(line)
 }
 
 fun List<VideoConfiguration>.toVideoOffers(session: AapSession): List<VideoOffer> = session.screenRules().let { rules -> map { it.toVideoOffer(rules) } }

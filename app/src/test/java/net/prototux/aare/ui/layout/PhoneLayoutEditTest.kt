@@ -32,7 +32,8 @@ class PhoneLayoutEditTest {
         }
     }
 
-    private val empty = DashLayoutStore().rememberContentSize(car, 1580, 616)
+    // The editor for one car only opens once it has a dashboard of its own.
+    private val empty = DashLayoutStore().rememberContentSize(car, 1580, 616).setOwn(car.headUnitName, true)
     private fun saved(root: DashNode) = empty.saveLayout(car, NamedDashLayout("l1", "Main", root), activate = true)
 
     @Test
@@ -61,6 +62,71 @@ class PhoneLayoutEditTest {
         expected = expected.saveLayout(car, expected.forHeadUnit(car).activeLayout!!.copy(root = root), activate = true)
         same()
         assertEquals(4, editor.saves)
+    }
+
+    @Test
+    fun `undo takes back a layout's own settings too, each in its turn`() {
+        val editor = Editor(saved(tree), "l1")
+        editor.frame().editLayoutSetting { s, id -> s.setLayoutGap(car, id, 4) }
+        editor.frame().applyTree(removeLeaf(tree, "media"))
+        editor.frame().editLayoutSetting { s, id -> s.setLayoutHideRail(car, id, true) }
+        fun layout() = editor.store.forHeadUnit(car).activeLayout!!
+
+        editor.frame().undo()
+        assertFalse(layout().hideRail)
+        assertEquals(removeLeaf(tree, "media"), layout().root)
+        editor.frame().undo()
+        assertEquals(tree, layout().root)
+        assertEquals(4, layout().gapDp)
+        editor.frame().undo()
+        assertEquals(saved(tree).toJson(), editor.store.toJson())
+        assertFalse(editor.frame().canUndo)
+    }
+
+    @Test
+    fun `undoing the first edit on Automatic leaves no layout behind`() {
+        val editor = Editor(empty, layoutId = null)
+        editor.frame().applyTree(removeLeaf(tree, "media"))
+        editor.frame().undo()
+        assertEquals(empty.toJson(), editor.store.toJson())
+        assertNull(editor.state.editingLayoutId)
+
+        // The next edit makes one again.
+        editor.frame().editLayoutSetting { s, id -> s.setLayoutGap(car, id, 4) }
+        assertEquals("l1", editor.state.editingLayoutId)
+        assertEquals(4, editor.store.forHeadUnit(car).activeLayout!!.gapDp)
+    }
+
+    @Test
+    fun `undo puts the layout back on the car that the edit took off it`() {
+        val two = saved(tree).saveLayout(car, NamedDashLayout("l2", "Other", tree), activate = false)
+        val editor = Editor(two, "l2")
+        editor.frame().applyTree(removeLeaf(tree, "media"))
+        assertEquals("l2", editor.store.forHeadUnit(car).activeLayoutId)
+        editor.frame().undo()
+        assertEquals(two.toJson(), editor.store.toJson())
+        assertEquals("l2", editor.state.editingLayoutId)
+    }
+
+    @Test
+    fun `undo keeps a name and a pick made since`() {
+        val editor = Editor(saved(tree).saveLayout(car, NamedDashLayout("l2", "Other", tree), activate = false), "l1")
+        editor.frame().editLayoutSetting { s, id -> s.setLayoutGap(car, id, 4) }
+        editor.store = editor.store.renameLayout(car, "l1", "Trips").selectLayout(car, "l2")
+        editor.frame().undo()
+        val now = editor.store.forHeadUnit(car)
+        assertEquals("Trips", now.layouts.first { it.id == "l1" }.name)
+        assertNull(now.layouts.first { it.id == "l1" }.gapDp)
+        assertEquals("l2", now.activeLayoutId)
+    }
+
+    @Test
+    fun `a layout deleted meanwhile stays deleted`() {
+        val editor = Editor(saved(tree), "l1")
+        editor.frame().editLayoutSetting { s, id -> s.setLayoutGap(car, id, 4) }
+        editor.store = editor.store.deleteLayout(car, "l1")
+        editor.frame().undo()
+        assertTrue(editor.store.forHeadUnit(car).layouts.isEmpty())
     }
 
     @Test

@@ -12,16 +12,27 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import net.prototux.aare.car.CarSession
+import net.prototux.aare.link.LinkEnd
 import net.prototux.aare.transport.UsbAccessoryTransport
+import net.prototux.aare.transport.UsbComeback
 import net.prototux.aare.transport.UsbPeerKey
 import net.prototux.aare.transport.UsbReattach
 
 /** Connects to a head unit plugged in over USB: its permission, opening it, and waiting for it to come back after a drop. */
-internal class UsbConnection(shared: ServiceShared, private val current: CurrentSession, private val aap: AapStarter) : ServicePart(shared) {
+internal class UsbConnection(
+    shared: ServiceShared,
+    private val current: CurrentSession,
+    private val aap: AapStarter,
+    /** Android took the accessory away. */
+    private val onUnplugged: () -> Unit,
+) : ServicePart(shared) {
     private var accessory: UsbAccessory? = null
     private var retries = 0
-    /** Waiting for the head unit of a dropped USB link to come back ([awaitHeadUnit]). */
-    private var wait: Runnable? = null
+    private val cable = UsbCable(shared, ::unplugged)
+    /** When Android last announced a head unit (elapsedRealtime). */
+    private var announcedAt: Long? = null
+    /** Waiting for the head unit of a dropped USB link to come back. */
+    private var wait: Wait? = null
     /** The accessory whose USB permission dialog is showing; keeps the service alive until answered. */
     private var permissionPending: UsbAccessory? = null
     private var permissionReceiver: BroadcastReceiver? = null
@@ -29,12 +40,27 @@ internal class UsbConnection(shared: ServiceShared, private val current: Current
     val waiting: Boolean get() = wait != null
     val askingPermission: Boolean get() = permissionPending != null
 
-    fun open(accessory: UsbAccessory, retryOpen: Boolean = true) {
+    /** Android announced [accessory]: a head unit has just attached, or attached again. */
+    fun onAttached(accessory: UsbAccessory) {
+        announcedAt = SystemClock.elapsedRealtime()
+        // A link opened a moment before, on a guess, is a live one after all.
+        current.linkMaybeGone(false)
+        open(accessory)
+    }
+
+    /** AARE was opened while Android lists [accessory]. That is no news of the head unit: a wait for it goes on. */
+    fun probe(accessory: UsbAccessory) {
+        if (wait?.comeback?.leftover != true) open(accessory)
+    }
+
+    /** [maybeGone]: see [SessionInfo.maybeGone]. */
+    private fun open(accessory: UsbAccessory, maybeGone: Boolean = false, retryOpen: Boolean = true) {
+        cable.watch()
         // A head unit back after a drop is announced twice (its re-attach, and our wait for it).
         current.session?.let { running ->
             if (replaces(running)) {
                 // Before the open, not after: Android lets only one holder open the accessory.
-                log("replacing a USB link that never reached the head unit")
+                log(if (running.onlyChecked) "USB: the head unit attached again after it checked the phone" else "replacing a USB link that never reached the head unit")
                 current.dropSilent(running)
             } else if (UsbReattach.same(this.accessory, accessory)) {
                 log("USB: already connected to this head unit")
@@ -49,30 +75,46 @@ internal class UsbConnection(shared: ServiceShared, private val current: Current
             requestPermission(usb, accessory)
             return
         }
-        val transport = runCatching { UsbAccessoryTransport(usb, accessory) }.getOrElse { e ->
+        val transport = runCatching { UsbAccessoryTransport(usb, accessory, announcedAt) }.getOrElse { e ->
             // Opening right after the attach can fail; one more try after 500 ms works.
             if (retryOpen) {
                 log("USB: ${e.message}; trying again in 500 ms")
                 main.postDelayed({
-                    if (!current.running && UsbReattach.same(this.accessory, accessory)) open(accessory, retryOpen = false)
+                    if (!current.running && UsbReattach.same(this.accessory, accessory)) open(accessory, maybeGone, retryOpen = false)
                 }, 500)
             } else {
                 log("USB: ${e.message}")
                 // Nothing opens this accessory again: forget it and let the service go.
-                if (UsbReattach.same(this.accessory, accessory)) {
-                    this.accessory = null
-                    retries = 0
-                }
+                if (UsbReattach.same(this.accessory, accessory)) letGo()
                 scheduleIdleStop()
             }
             return
         }
-        aap.start(transport, LinkKind.USB, peerKey = peerKey(accessory))
+        aap.start(transport, LinkKind.USB, peerKey = peerKey(accessory), afterSupportCheck = current.cableOnlyChecked)
+        if (maybeGone) current.linkMaybeGone(true)
     }
 
-    /** Whether a new USB link takes over from [running], the current session ([replacesSession]). */
-    private fun replaces(running: CarSession): Boolean =
-        replacesSession(LinkKind.USB, current.info?.kind, running.reachedHeadUnit, SystemClock.elapsedRealtime() - current.startedAt)
+    private fun unplugged() {
+        wait?.comeback?.unplugged()
+        onUnplugged()
+        // A link that was opened after the head unit went away doesn't end by itself. This can come
+        // late: not when Android lists a head unit again, the session may be on that one.
+        val silent = current.session?.takeIf { current.info?.kind == LinkKind.USB && !it.reachedHeadUnit } ?: return
+        if (ProjectionService.attachedHeadUnit(context) != null) return
+        log("USB: unplugged before the head unit said anything")
+        silent.stop()
+    }
+
+    /**
+     * Whether a new USB link takes over from [running], the current session ([replacesSession]). However young it is, if
+     * the head unit checked the phone on it: attaching again is how it goes on. Not so a link opened after that check,
+     * as Android may announce one attach twice.
+     */
+    private fun replaces(running: CarSession): Boolean {
+        val checkedHere = running.onlyChecked && !current.cableOnlyChecked
+        val age = if (checkedHere) REPLACE_AFTER_MS else SystemClock.elapsedRealtime() - current.startedAt
+        return replacesSession(LinkKind.USB, current.info?.kind, running.reachedHeadUnit, age)
+    }
 
     /**
      * Shows the system USB permission dialog for [accessory]; [open] runs again when granted.
@@ -116,8 +158,7 @@ internal class UsbConnection(shared: ServiceShared, private val current: Current
                 if (!current.running) open(acc)
             } else {
                 log("USB: permission denied")
-                accessory = null
-                retries = 0
+                letGo()
                 scheduleIdleStop()
             }
         }
@@ -129,67 +170,91 @@ internal class UsbConnection(shared: ServiceShared, private val current: Current
 
     /**
      * After [session], over USB or not. A USB link that dropped while still plugged in usually comes
-     * back: retry a few times. Not one whose certificate was refused ([untrusted]): it would be
-     * refused again until the user trusts it.
+     * back: retry a few times, if it is [UsbComeback.wanted]. A wireless link that dropped can go on over
+     * USB when the head unit is plugged in too: that is tried before the first wireless try. If it can't
+     * be opened right away, only wireless goes on ([reconnectingWirelessly]), not a wait for USB next to it.
+     * Nor is USB tried then for a head unit that only ever checked the phone over the cable: it may never start there.
+     * [linkLost]: see [net.prototux.aare.link.LinkEnd.linkLost].
      */
-    fun onSessionEnded(session: CarSession, untrusted: Boolean) {
+    fun onSessionEnded(session: CarSession, end: LinkEnd, reconnectingWirelessly: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        val usbLost = end.linkLost && current.info?.kind == LinkKind.USB
+        if (usbLost) cable.linkLost()
         // The budget counts drops in a row, not per plug-in: a head unit that drops each link at once is not retried forever.
         // Nor does a long wait for a silent head unit count as a session that worked.
-        if (session.reachedServiceDiscovery && SystemClock.elapsedRealtime() - current.startedAt > RETRY_RESET_MS) retries = 0
+        if (session.reachedServiceDiscovery && now - current.startedAt > RETRY_RESET_MS) retries = 0
+        val wanted = UsbComeback.wanted(end.untrusted != null, end.carSaidGoodbye, session.reconnectAfterGoodbye)
         val acc = accessory
-        if (acc != null && !untrusted && retries++ < RETRIES) {
-            awaitHeadUnit(UsbReattach.id(acc))
+        if (acc != null && end.carSaidGoodbye && !wanted) {
+            log("USB: the car ended the connection, so AARE doesn't connect again by itself: plug the cable in again, or tap Connect in AARE")
+        }
+        if (acc != null && wanted && (!reconnectingWirelessly || !current.cableOnlyChecked && canOpen(acc)) && retries++ < RETRIES) {
+            // A head unit that checked the phone did answer, though the session is back at its start since.
+            val leftover = UsbComeback.mayBeLeftover(usbLost, answered = session.reachedHeadUnit || current.cableOnlyChecked, announcedAt?.let { now - it })
+            awaitHeadUnit(Wait(UsbReattach.id(acc), UsbComeback(now, leftover)))
         } else {
-            accessory = null
-            retries = 0
+            letGo()
             scheduleIdleStop()
         }
     }
 
-    /** Waits for the head unit of a dropped USB link to come back, then reconnects (see [UsbReattach.next]). */
-    private fun awaitHeadUnit(wanted: UsbReattach.Id) {
+    /** Whether the head unit of [accessory] is plugged in now and can be opened without asking. */
+    private fun canOpen(accessory: UsbAccessory): Boolean = runCatching {
+        val usb = context.getSystemService(UsbManager::class.java)
+        usb.accessoryList?.firstOrNull { UsbReattach.same(it, accessory) }?.let(usb::hasPermission) == true
+    }.getOrDefault(false)
+
+    private fun awaitHeadUnit(next: Wait) {
         wait?.let(main::removeCallbacks)
-        val since = SystemClock.elapsedRealtime()
-        val look = object : Runnable {
-            override fun run() {
-                if (wait !== this) return
-                if (destroyed || current.running) { wait = null; return }
-                val usb = context.getSystemService(UsbManager::class.java)
-                val back = runCatching { usb.accessoryList?.firstOrNull { UsbReattach.id(it) == wanted } }.getOrNull()
-                val permitted = back != null && runCatching { usb.hasPermission(back) }.getOrDefault(false)
-                val waited = SystemClock.elapsedRealtime() - since
-                when (UsbReattach.next(back != null, permitted, waited)) {
-                    UsbReattach.Step.WAIT -> main.postDelayed(this, UsbReattach.LOOK_EVERY_MS)
-                    UsbReattach.Step.OPEN, UsbReattach.Step.ASK -> {
-                        wait = null
-                        log("USB: head unit back after $waited ms${if (permitted) "" else ", without the USB permission"}")
-                        open(back!!) // asks for the permission when it's missing
-                    }
-                    UsbReattach.Step.GIVE_UP -> {
-                        wait = null
-                        log("USB: head unit not back after $waited ms")
-                        accessory = null
-                        retries = 0
-                        scheduleIdleStop()
-                    }
+        wait = next
+        main.postDelayed(next, UsbReattach.FIRST_LOOK_MS)
+    }
+
+    /** Looks for the head unit [wanted] until it is back, then reconnects ([comeback] says when). */
+    private inner class Wait(private val wanted: UsbReattach.Id, val comeback: UsbComeback) : Runnable {
+        override fun run() {
+            if (wait !== this) return
+            if (destroyed || current.running) { wait = null; return }
+            val usb = context.getSystemService(UsbManager::class.java)
+            val back = runCatching { usb.accessoryList?.firstOrNull { UsbReattach.id(it) == wanted } }.getOrNull()
+            val permitted = back != null && runCatching { usb.hasPermission(back) }.getOrDefault(false)
+            val now = SystemClock.elapsedRealtime()
+            val waited = now - comeback.since
+            when (comeback.look(back != null, permitted, now)) {
+                UsbReattach.Step.WAIT -> main.postDelayed(this, UsbReattach.LOOK_EVERY_MS)
+                UsbReattach.Step.OPEN, UsbReattach.Step.ASK -> {
+                    wait = null
+                    log("USB: head unit ${if (comeback.leftover) "still listed" else "back"} after $waited ms${if (permitted) "" else ", without the USB permission"}")
+                    open(back!!, maybeGone = comeback.leftover) // asks for the permission when it's missing
+                }
+                UsbReattach.Step.GIVE_UP -> {
+                    wait = null
+                    log("USB: head unit not back after $waited ms")
+                    letGo()
+                    scheduleIdleStop()
                 }
             }
         }
-        wait = look
-        main.postDelayed(look, UsbReattach.FIRST_LOOK_MS)
     }
 
     /** No reconnect after this: the user ended it. */
     fun forget() {
         wait?.let(main::removeCallbacks); wait = null
+        letGo()
+    }
+
+    /** Nothing opens the accessory again by itself. */
+    private fun letGo() {
         accessory = null
         retries = 0
+        current.forgetCheck()
     }
 
     fun close() {
         permissionReceiver?.let { runCatching { context.unregisterReceiver(it) } }
         permissionReceiver = null
         permissionPending = null
+        cable.close()
     }
 
     private companion object {

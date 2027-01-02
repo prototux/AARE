@@ -25,6 +25,11 @@ interface CarLink {
     val answered: Boolean
     /** The car has said what it has: the connection itself works, whatever happens next. */
     val introduced: Boolean
+    /**
+     * So far the car only checked whether this phone can project, and was told that it can: it connects for real later,
+     * maybe on this very link. Until then the connection waits for it, or ends.
+     */
+    val onlyChecked: Boolean get() = false
     /** The last round trip, in ms; -1 before the first one. */
     val roundTripMs: Long
     val soundFocus: CarSoundFocus
@@ -45,6 +50,8 @@ interface CarLinkListener {
     fun onNote(line: String)
     /** The car said who it is. What it has comes next, to the parts returned. */
     fun onCar(car: CarIntroduction): CarParts
+    /** Instead of [onCar]: the car only wanted to know whether this phone can project ([CarLink.onlyChecked]). */
+    fun onSupportCheck() {}
     /** Everything the phone asked for has been answered. */
     fun onRunning()
     fun onSoundFocus(focus: CarFocus)
@@ -101,4 +108,6 @@ class LinkEnd(
     /** ...and the user can trust it. */
     val untrusted: UntrustedCar? = null,
     val phoneRefused: PhoneRefused? = null,
+    /** The link itself failed: a read or a write on it did. Not when either side ended it, nor when what the car sent made no sense. */
+    val linkLost: Boolean = false,
 )

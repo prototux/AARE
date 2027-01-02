@@ -38,8 +38,9 @@ Services, no account.
 
 **Looks the way you want**
 
-- **Ten themes:** AARE, AutoDroid Previous, AutoDroid Legacy, Playful, High contrast, Back to the Retro and four
-  older looks, with an accent colour of your choice ([see them below](https://github.com/prototux/AARE/wiki/Using-AARE#styles)).
+- **Fifteen themes:** from AARE's own to glass, high contrast and looks of the 80s, 90s and 2000s, each by day and by
+  night ([see them](https://github.com/prototux/AARE/wiki/Using-AARE#styles)). Change one and you get your own copy, which
+  you can [share as a file](docs/themes.md).
 - **Your dashboard:** map, music, next calendar event, latest notification and weather, shown,
   hidden and ordered as you like, over a wallpaper or your own photo.
 - **Your own cards:** clocks and gauges drawn like smartwatch faces, from
@@ -249,7 +250,8 @@ private storage), which *Save developer log* exports. *Hide personal data* (on b
 addresses, network and device names it recognises, but read the file before attaching it. Turning
 developer mode off deletes the files.
 
-Before sending a pull request, run `./build.sh :aap:test` and build the app.
+Before sending a pull request, read [Design decisions](https://github.com/prototux/AARE/wiki/Design-decisions):
+what's settled, why, and what would change our mind. Then run `./build.sh :aap:test` and build the app.
 
 Every car-screen control must be reachable, highlighted and usable by a knob or D-pad, not just by
 touch (`Modifier.carClickable` in `ui/car/CarFocus.kt`); a gesture (drag, swipe) needs a key path
@@ -337,8 +339,10 @@ Thank you for trying AARE in your car. The cars are listed on the wiki: [Tested 
 
 GPL-3.0-or-later (see [LICENSE](LICENSE)). The protobuf definitions come from aasdk
 (GPL-3.0-or-later, see [aap/src/main/proto/NOTICE.md](aap/src/main/proto/NOTICE.md)).
-The clock of the Back to the Retro theme uses the DSEG7 Classic font by keshikan (SIL Open Font License 1.1, see
-[app/src/main/assets/licenses/DSEG-LICENSE.txt](app/src/main/assets/licenses/DSEG-LICENSE.txt)).
+The fonts are under the SIL Open Font License 1.1: DSEG7 Classic by keshikan for seven-segment digits
+([licence](app/src/main/assets/licenses/DSEG-LICENSE.txt)), and for themes Figtree
+([licence](app/src/main/assets/licenses/Figtree-LICENSE.txt)) and Inter
+([licence](app/src/main/assets/licenses/Inter-LICENSE.txt)), both cut down to Latin, Greek and Cyrillic.
 
 The music in the screenshots is *Tokyomatrix 3000*, from [Robot Wars](https://archive.org/details/Jamendo0006833ogg) by Binärpilot;
 its cover is under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/), not the GPL. The map data is from

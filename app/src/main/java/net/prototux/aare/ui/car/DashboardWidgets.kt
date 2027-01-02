@@ -147,7 +147,7 @@ private fun AgendaRows(items: List<AgendaItem>, rowHeight: Dp, width: Dp, contex
             Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(agendaWhen(item, context), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text(item.event.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(skinCase(item.event.title), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val hasPlace = item.event.location.isNotBlank()
                 if (hasPlace) {
@@ -208,7 +208,7 @@ internal fun CalendarCard(event: NextEvent, onNavigate: (String) -> Unit, onDism
             }
             Spacer(Modifier.height(6.dp))
             Box(Modifier.padding(end = clearDismiss)) {
-                CardText(event.title, MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
+                CardText(skinCase(event.title), MaterialTheme.typography.titleMedium, maxLines = 2, minSize = 12.sp)
             }
             if (event.location.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
@@ -237,6 +237,12 @@ private val WALLPAPERS = mapOf(
 )
 val WALLPAPER_NAMES = WALLPAPERS.keys.toList()
 
+internal fun wallpaperLabel(name: String): Int = when (name) {
+    "dusk" -> R.string.setup_wallpaper_dusk
+    "forest" -> R.string.setup_wallpaper_forest
+    else -> R.string.setup_wallpaper_ocean
+}
+
 /** The dashboard's wallpaper, filling [modifier]; nothing for "none". */
 @Composable
 internal fun Wallpaper(ui: CarUiState, modifier: Modifier) {
@@ -261,7 +267,7 @@ internal fun LatestNotification(n: CarNotice, driving: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.dash_latest_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    Text(skinCase(stringResource(R.string.dash_latest_label)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(NOTIFICATION_HEADER_GAP))

@@ -201,7 +201,7 @@ internal class DashEditor(
     val entry: HeadUnitLayouts get() = state.dashLayouts.forHeadUnit(key)
     val active: NamedDashLayout? get() = entry.activeLayout
     /** The tree being edited. Automatic: what the dashboard shows now, so editing starts from what's on the screen. */
-    val tree: DashNode get() = active?.root ?: defaultDashLayout(widthDp, heightDp, gutterDp, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
+    val tree: DashNode get() = active?.root ?: state.themeLayoutInUse()?.root ?: defaultDashLayout(widthDp, heightDp, gutterDp, state.dashboardCards.map { it.id }, hasContent, mapBig = state.dashboardMapBig)
 
     private fun save(next: DashLayoutStore) {
         val current = state.dashLayouts
@@ -850,7 +850,7 @@ private fun ToolbarButton(
     val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
     Row(
         modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = LocalCarDimens.current.touchTarget)
             .clip(shape)
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer)
             .carClickable(shape, onClick = onClick)

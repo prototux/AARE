@@ -5,10 +5,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import net.prototux.aare.DiagLog
 import net.prototux.aare.Settings
+import net.prototux.aare.car.DashboardInfo
 import net.prototux.aare.car.LightSensorFeed
+import net.prototux.aare.car.SunNight
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.link.CarChrome
 import net.prototux.aare.settings.LookPrefs
@@ -82,10 +89,23 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
     /** The car's own day/night signal, if it sent one. */
     private var carNight: Boolean? = null
 
-    /** The phone's light sensor's night/day reading, while Settings.look.nightSource asks for it. */
+    /** Where night mode comes from in this car, null for what every car has ([LookPrefs.nightSource]). */
+    var carNightSource: String? = null
+        set(v) { if (field != v) { field = v; apply() } }
+
+    /** Where it comes from now; null with colours that don't follow day and night. */
+    private val nightSource: String?
+        get() = if (settings.look.carTheme == LookPrefs.THEME_AUTO) carNightSource ?: settings.look.nightSource else null
+
+    /** The phone's light sensor's night/day reading, while [nightSource] asks for it. */
     private var lightNight: Boolean? = null
 
     private var lightSensor: LightSensorFeed? = null
+
+    /** Whether the sun is down, while [nightSource] asks for it. */
+    private var sunNight: Boolean? = null
+
+    private var sunWatch: Job? = null
 
     /** The head unit's driver position. */
     var rightHandDrive = false
@@ -124,13 +144,12 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
     /** Applies the theme and bar position settings (also when they change during a drive). */
     fun apply() {
         updateLightSensor()
+        updateSun()
         ui.assistantStopStyle = settings.assistant.assistantStopStyle
         val night = when (settings.look.carTheme) {
             LookPrefs.THEME_DARK -> true
             LookPrefs.THEME_LIGHT -> false
-            // The light sensor hasn't reported yet (just switched on, or unavailable): fall back
-            // to the car's own signal rather than guessing, so the screen doesn't start wrong.
-            else -> if (settings.look.nightSource == LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR) lightNight ?: carNight ?: true else carNight ?: true
+            else -> nightFrom(nightSource, carNight, lightNight, sunNight)
         }
         if (ui.night != night) {
             ui.night = night
@@ -152,18 +171,28 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
         // Driving without Passenger mode: no layout editing.
         // The classic style has no dashboard to edit.
         if (ui.drivingRestricted || ui.layout == CarLayout.CLASSIC) ui.editingLayout = false
-        val wallpaper = settings.look.wallpaper
-        if (wallpaper != ui.wallpaper || (wallpaper == LookPrefs.WALLPAPER_CUSTOM && ui.wallpaperImage == null)) {
-            ui.wallpaper = wallpaper
-            ui.wallpaperImage = null
-            if (wallpaper == LookPrefs.WALLPAPER_CUSTOM) scope.launch {
-                ui.wallpaperImage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { customWallpaper(context, settings) }
-            }
-        }
+        applyBackground()
         ui.splitScreenSetting = settings.look.splitScreen
         // Turned off (or switched to a layout split doesn't support): close an active split rather
         // than leave a pane the setting no longer allows opening another one into.
         if (!ui.splitScreenSetting || ui.layout != CarLayout.TASKBAR) ui.secondaryAppId = null
+    }
+
+    /** What [applyBackground] loaded last. */
+    private var background: CarBackground? = null
+
+    /** The picture behind the dashboard: the user's own, or the theme's, which may have another one by night. */
+    private fun applyBackground() {
+        val wanted = ui.behindDashboard(settings, context)
+        if (wanted == background && wanted.wallpaper == ui.wallpaper && (wanted.picture == null || ui.wallpaperImage != null)) return
+        background = wanted
+        ui.wallpaper = wanted.wallpaper
+        ui.wallpaperImage = null
+        if (wanted.picture != null) scope.launch {
+            val image = withContext(Dispatchers.IO) { wanted.read() }
+            // Another one may have been chosen meanwhile.
+            if (wanted == background) ui.wallpaperImage = image
+        }
     }
 
     private var clockFaceId: String? = null
@@ -180,11 +209,11 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
 
     /**
      * Starts or stops the phone's light sensor: on only while the colours follow day/night
-     * ([LookPrefs.THEME_AUTO]) and [Settings.look.nightSource] is the light sensor, so a fixed dark or
+     * ([LookPrefs.THEME_AUTO]) and [nightSource] is the light sensor, so a fixed dark or
      * light theme never keeps the sensor awake.
      */
     private fun updateLightSensor() {
-        val wanted = !stopped && settings.look.carTheme == LookPrefs.THEME_AUTO && settings.look.nightSource == LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR
+        val wanted = !stopped && nightSource == LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR
         if (wanted && lightSensor == null) {
             // Called on the main thread, and never after the feed's stop() (it drops queued callbacks).
             val feed = LightSensorFeed(context) { night -> lightNight = night; apply() }
@@ -197,9 +226,55 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
         }
     }
 
+    /** Looks at the sun now and every minute while [nightSource] asks for it. */
+    private fun updateSun() {
+        if (stopped || nightSource != LookPrefs.NIGHT_SOURCE_SUNSET) {
+            sunWatch?.cancel()
+            sunWatch = null
+            sunNight = null
+        } else if (sunWatch == null) {
+            sunNight = sunIsDown()
+            sunWatch = scope.launch {
+                while (true) {
+                    delay(SUN_EVERY_MS)
+                    val night = sunIsDown()
+                    if (night != sunNight) { sunNight = night; apply() }
+                }
+            }
+        }
+    }
+
+    /** By the last position known, the car's or the phone's; without one by the clock. The position stays out of the log. */
+    private fun sunIsDown(): Boolean {
+        val here = car.carLocation ?: DashboardInfo.phoneLocation(context)
+        if (sunByClock != (here == null)) {
+            sunByClock = here == null
+            DiagLog.add("night mode: by sunset" + if (here == null) ", but no position is known: night from 19:00 to 7:00" else "")
+        }
+        return if (here != null) SunNight.isNight(here.latitude, here.longitude, System.currentTimeMillis())
+            else SunNight.isNight(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+    }
+
+    /** What [sunIsDown] last went by, for the log: null before the first time. */
+    private var sunByClock: Boolean? = null
+
     /** The end of the runtime: the light sensor is let go. */
     fun stop() {
         lightSensor?.stop()
         lightSensor = null
+        sunWatch?.cancel()
+        sunWatch = null
     }
 }
+
+private const val SUN_EVERY_MS = 60_000L
+
+/**
+ * Whether the car screen shows its night colours, by its [source] of night mode. What that source doesn't say (a light
+ * sensor that hasn't reported yet, or isn't there) is the car's own signal, and night for a car that sends none.
+ */
+internal fun nightFrom(source: String?, car: Boolean?, light: Boolean?, sun: Boolean?): Boolean = when (source) {
+    LookPrefs.NIGHT_SOURCE_LIGHT_SENSOR -> light
+    LookPrefs.NIGHT_SOURCE_SUNSET -> sun
+    else -> null
+} ?: car ?: true
