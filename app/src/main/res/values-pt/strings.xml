@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">O ecrã do telemóvel está em pausa enquanto o telemóvel estiver bloqueado. Desbloqueie o telemóvel para o mostrar.</string>
     <string name="mirror_driving_no_accessibility">O ecrã do telemóvel está em pausa durante a condução. Para mostrar aplicações de navegação durante a condução, ative a AARE nas definições de acessibilidade do telemóvel: isso indica à AARE qual a aplicação aberta.</string>
     <string name="mirror_driving_nav_only">O ecrã do telemóvel está em pausa durante a condução. Mostra apenas aplicações de navegação.</string>
-    <string name="mirror_need_screen_capture">O ecrã do telemóvel precisa da permissão de captura de ecrã do Android. No telemóvel, abra a página Áudio do carro da AARE, toque em Permissão de captura de ecrã e escolha Ecrã inteiro.</string>
-    <string name="mirror_capture_failed">O Android recusou partilhar o ecrã do telemóvel. No telemóvel, toque novamente em Permissão de captura de ecrã na página Áudio do carro da AARE e escolha Ecrã inteiro.</string>
     <string name="mirror_need_accessibility">Para utilizar o telemóvel a partir do carro, ative a AARE nas definições de acessibilidade do telemóvel.</string>
 
     <!-- common: shared across screens -->
@@ -25,28 +23,15 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Ecrã do carro</string>
-    <string name="setup_page_car_screen_subtitle">Cores, posição da barra, ecrã do telemóvel</string>
     <string name="setup_page_apps_title">Aplicações</string>
-    <string name="setup_page_apps_subtitle">Quais as aplicações mostradas no carro</string>
-    <string name="setup_page_connection_title">Ligação</string>
-    <string name="setup_page_connection_subtitle">Sem fios, qualidade de vídeo, os seus carros</string>
     <string name="setup_page_advanced_title">Avançado</string>
-    <string name="setup_page_advanced_subtitle">Servidor da unidade principal, certificados, registo</string>
-    <string name="setup_tagline">Projeção automóvel de código aberto</string>
     <string name="setup_status_certificate">certificado: %1$s</string>
-    <string name="setup_status_disconnected_hint">Ligue o telemóvel à porta USB Android Auto do carro, ou ligue-se sem fios a um carro emparelhado.</string>
     <string name="setup_status_last_error">Último erro: %1$s</string>
     <string name="setup_trust_new_cert">Confiar no novo certificado desta unidade principal</string>
     <string name="setup_trust_head_unit">Confiar nesta unidade principal</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Pré-visualizar o ecrã do carro</string>
     <string name="setup_disconnect">Desligar</string>
-    <string name="setup_finish_title">Concluir a configuração</string>
-    <string name="setup_check_permissions_title">Permissões</string>
-    <string name="setup_check_permissions_subtitle">Microfone, localização, Bluetooth, Wi-Fi próximo, notificações, chamadas, contactos e calendário</string>
     <string name="setup_check_notification_access_title">Acesso às notificações</string>
-    <string name="setup_check_notification_access_subtitle">Mensagens, indicações do Google Maps e do Waze, a reproduzir agora</string>
-    <string name="setup_check_audio_subtitle">Permitir que o som do telemóvel chegue ao carro</string>
     <string name="setup_action_set_up">Configurar</string>
     <string name="setup_old_android_title">A funcionar num Android mais antigo</string>
     <string name="setup_old_android_message">A AARE também funciona no Android 6 e 7, mas o Android 8 é a base com melhor suporte. No Android 6 e 7, as notificações de ligação não podem ser colocadas no seu próprio canal, por isso não podem ser silenciadas separadamente das outras notificações da AARE nas definições do sistema. Tudo o resto funciona da mesma forma, ou recorre automaticamente a um método mais antigo.</string>
@@ -349,7 +334,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Mensagens</string>
-    <string name="msg_page_subtitle">Avisos e leitura em voz alta</string>
     <string name="msg_check_notification_access_subtitle">Necessário para ver mensagens no carro</string>
     <string name="msg_toggle_banners_title">Mostrar notificações de mensagens</string>
     <string name="msg_toggle_banners_subtitle">Um aviso no ecrã do carro para cada mensagem nova</string>
@@ -369,7 +353,6 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Áudio do carro</string>
-    <string name="audio_page_subtitle">Como o som do telemóvel chega ao carro</string>
     <string name="audio_toggle_enable_title">Áudio do telemóvel no carro</string>
     <string name="audio_toggle_enable_subtitle">Música, podcasts, o assistente e, dependendo do método, a voz de navegação</string>
     <string name="audio_using_method">A utilizar: %1$s</string>
@@ -402,12 +385,10 @@
     <string name="phone_toggle_enable_subtitle">O próprio ecrã do telemóvel, para aplicações que a AARE não consegue alojar (Google Maps, Waze). Em pausa enquanto o telemóvel está bloqueado, e durante a condução a menos que uma aplicação de navegação esteja a guiar. Não é oferecido no servidor da unidade principal a menos que seja ativado aí</string>
     <string name="phone_check_touch_title">Toque no ecrã do telemóvel</string>
     <string name="phone_check_touch_subtitle">Ative a AARE em Acessibilidade. As aplicações instaladas fora da loja podem precisar primeiro de "Permitir definições restritas" nas informações da aplicação AARE</string>
-    <string name="phone_hint_touch_capture">A imagem utiliza a permissão de captura de ecrã (página Áudio do carro, escolha Ecrã inteiro).</string>
     <string name="phone_app_row_subtitle">O próprio ecrã do telemóvel, para aplicações que a AARE não consegue alojar</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Assistente de voz</string>
-    <string name="assistant_page_subtitle">O que o botão de voz abre</string>
     <string name="assistant_same_as_phone">O mesmo que no telemóvel</string>
     <string name="assistant_no_default">Nenhum assistente predefinido no telemóvel</string>
     <string name="assistant_has_car_app_subtitle">No ecrã do carro, com o microfone do carro</string>
@@ -609,8 +590,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Dados do carro</string>
     <string name="setup_page_car_data_subtitle">Velocidade, mudança e sensores em tempo real do carro</string>
-    <string name="setup_page_about_title">Acerca</string>
-    <string name="setup_page_about_subtitle">O que é a AARE, as ligações do projeto e quem ajudou a construí-la</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Ligue-se a um carro para ver os seus dados.</string>
@@ -749,7 +728,6 @@
     <string name="ble_knob_connected">Ligado</string>
     <string name="ble_knob_not_connected">Não ligado: o AARE liga-se a ele durante a projeção</string>
     <string name="ble_knob_forget">Esquecer comando</string>
-    <string name="ble_knob_buttons_hint">Depois de premidos uma vez, os botões aparecem em Avançado → Botões do carro, onde se pode escolher uma ação para cada um.</string>
     <string name="ble_knob_none_found">Nenhum comando encontrado. Está ligado e por perto?</string>
     <string name="ble_knob_scan_failed">Não foi possível procurar comandos: verifique a permissão de Bluetooth e se o Bluetooth (e no Android 11 e anteriores a localização) está ativado.</string>
     <string name="ble_knob_pairing">A emparelhar…</string>
@@ -852,7 +830,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Casa</string>
     <string name="home_page_title">Ações da casa</string>
-    <string name="home_page_subtitle">Botões e valores da casa inteligente no carro, através de MQTT ou HTTP</string>
     <string name="home_toggle_title">Mostrar ações da casa no carro</string>
     <string name="home_toggle_subtitle">Uma aplicação Casa e um cartão do painel. A AARE liga-se aos seus servidores apenas enquanto o ecrã do carro está ligado.</string>
     <string name="home_intro">As ações são botões que publicam uma mensagem MQTT ou enviam um pedido HTTP (abrir a garagem, ligar as luzes). Os blocos mostram um valor de um tópico MQTT ou de uma resposta HTTP. O Home Assistant funciona através da sua API REST, de um webhook ou de MQTT.</string>
@@ -955,7 +932,6 @@
     <string name="home_preset_http_webhook_subtitle">Envia um POST para um endereço</string>
     <string name="home_preset_http_json">Valor JSON HTTP</string>
     <string name="home_preset_http_json_subtitle">Um bloco com um valor de uma resposta JSON, consultado periodicamente</string>
-    <string name="home_car_empty">Configure as ações da casa no telemóvel: AARE > Ações da casa.</string>
     <string name="home_confirm_question">%1$s agora?</string>
     <string name="home_confirm_run">Executar</string>
     <string name="home_action_done">Concluído</string>
@@ -970,8 +946,6 @@
     <string name="home_error_http_lan_off">o http:// simples está desativado: ative \"Permitir http simples na minha rede doméstica\" para o servidor HTTP</string>
     <string name="home_error_tls">o certificado do servidor não é de confiança</string>
     <string name="home_error_generic">algo correu mal</string>
-    <string name="shizuku_setup_title">Conceder as permissões da AARE com Shizuku</string>
-    <string name="shizuku_setup_subtitle">Um toque concede o que ainda falta, sem o diálogo próprio de cada permissão: microfone, localização, contactos, histórico de chamadas, calendário, chamadas telefónicas, dispositivos próximos (Bluetooth, Wi-Fi), rede local, notificações e acesso às notificações</string>
     <string name="shizuku_setup_working">A conceder…</string>
     <string name="shizuku_setup_result_title">Concedido com Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Já estava tudo concedido.</string>

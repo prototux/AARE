@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">تتوقف شاشة الهاتف مؤقتًا أثناء قفل الهاتف. افتح قفل الهاتف لعرضها.</string>
     <string name="mirror_driving_no_accessibility">تتوقف شاشة الهاتف مؤقتًا أثناء القيادة. لعرض تطبيقات التنقّل أثناء القيادة، فعِّل AARE في إعدادات إمكانية الوصول في الهاتف: فهذا يُعلم AARE بالتطبيق المفتوح حاليًا.</string>
     <string name="mirror_driving_nav_only">تتوقف شاشة الهاتف مؤقتًا أثناء القيادة. وتعرض تطبيقات التنقّل فقط.</string>
-    <string name="mirror_need_screen_capture">تحتاج شاشة الهاتف إلى إذن Android لتسجيل الشاشة. على الهاتف، افتح إعدادات صوت السيارة في AARE، ثم اضغط على إذن تسجيل الشاشة واختر الشاشة بالكامل.</string>
-    <string name="mirror_capture_failed">رفض Android مشاركة شاشة الهاتف. على الهاتف، اضغط مرة أخرى على إذن تسجيل الشاشة في إعدادات صوت السيارة في AARE واختر الشاشة بالكامل.</string>
     <string name="mirror_need_accessibility">لاستخدام الهاتف من السيارة، فعِّل AARE في إعدادات إمكانية الوصول في الهاتف.</string>
 
     <string name="common_back">رجوع</string>
@@ -23,28 +21,15 @@
     <string name="common_loading">جارٍ التحميل</string>
 
     <string name="setup_page_car_screen_title">شاشة السيارة</string>
-    <string name="setup_page_car_screen_subtitle">الألوان، موضع الشريط، شاشة الهاتف</string>
     <string name="setup_page_apps_title">التطبيقات</string>
-    <string name="setup_page_apps_subtitle">التطبيقات التي تظهر في السيارة</string>
-    <string name="setup_page_connection_title">الاتصال</string>
-    <string name="setup_page_connection_subtitle">الاتصال اللاسلكي، جودة الفيديو، سياراتك</string>
     <string name="setup_page_advanced_title">متقدم</string>
-    <string name="setup_page_advanced_subtitle">خادم وحدة التحكم، الشهادات، السجل</string>
-    <string name="setup_tagline">عرض شاشة السيارة مفتوح المصدر</string>
     <string name="setup_status_certificate">الشهادة: %1$s</string>
-    <string name="setup_status_disconnected_hint">وصّل الهاتف بمنفذ USB الخاص بـ Android Auto في السيارة، أو اتصل بسيارة مقترنة لاسلكيًا.</string>
     <string name="setup_status_last_error">آخر خطأ: %1$s</string>
     <string name="setup_trust_new_cert">الوثوق بالشهادة الجديدة لوحدة التحكم هذه</string>
     <string name="setup_trust_head_unit">الوثوق بوحدة التحكم هذه</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">معاينة شاشة السيارة</string>
     <string name="setup_disconnect">قطع الاتصال</string>
-    <string name="setup_finish_title">إنهاء الإعداد</string>
-    <string name="setup_check_permissions_title">الأذونات</string>
-    <string name="setup_check_permissions_subtitle">الميكروفون، الموقع، Bluetooth، شبكات Wi-Fi القريبة، الإشعارات، المكالمات، جهات الاتصال والتقويم</string>
     <string name="setup_check_notification_access_title">الوصول إلى الإشعارات</string>
-    <string name="setup_check_notification_access_subtitle">الرسائل، الاتجاهات من Google Maps و Waze، التشغيل الحالي</string>
-    <string name="setup_check_audio_subtitle">السماح لصوت الهاتف بالوصول إلى السيارة</string>
     <string name="setup_action_set_up">إعداد</string>
     <string name="setup_old_android_title">التشغيل على إصدار أقدم من Android</string>
     <string name="setup_old_android_message">يعمل AARE أيضًا على Android 6 و7، لكن Android 8 هو الأساس الأفضل دعمًا. على Android 6 و7، لا يمكن وضع إشعارات الاتصال في قناة خاصة بها، ولذلك لا يمكن كتمها بشكل منفصل عن إشعارات AARE الأخرى في إعدادات النظام. كل شيء آخر يعمل بنفس الطريقة، أو يعود تلقائيًا إلى طريقة أقدم.</string>
@@ -344,7 +329,6 @@
     <string name="huserver_toggle_localhost_subtitle">قبول اتصال من تطبيق Android Auto في المتصفح على هذا الهاتف، للسيارات التي لا تدعم Android Auto (مثل Tesla). يمكن لأي تطبيق على الهاتف الاتصال، فاتركه موقوفًا إلا إذا كنت تستخدم أحدها.</string>
 
     <string name="msg_settings_title">الرسائل</string>
-    <string name="msg_page_subtitle">الإشعارات المنبثقة والقراءة بصوت عالٍ</string>
     <string name="msg_check_notification_access_subtitle">مطلوب لرؤية الرسائل في السيارة</string>
     <string name="msg_toggle_banners_title">إظهار إشعارات الرسائل</string>
     <string name="msg_toggle_banners_subtitle">إشعار منبثق على شاشة السيارة لكل رسالة جديدة</string>
@@ -363,7 +347,6 @@
     <string name="msg_autoreply_field_label">الرد</string>
 
     <string name="audio_settings_title">صوت السيارة</string>
-    <string name="audio_page_subtitle">كيف يصل صوت الهاتف إلى السيارة</string>
     <string name="audio_toggle_enable_title">صوت الهاتف في السيارة</string>
     <string name="audio_toggle_enable_subtitle">الموسيقى، البودكاست، المساعد الصوتي، وصوت التنقّل حسب الطريقة المستخدمة</string>
     <string name="audio_using_method">الطريقة المستخدمة: %1$s</string>
@@ -395,11 +378,9 @@
     <string name="phone_toggle_enable_subtitle">شاشة الهاتف نفسها، للتطبيقات التي لا يمكن لـ AARE استضافتها (Google Maps، Waze). تتوقف مؤقتًا أثناء قفل الهاتف، وأثناء القيادة إلا إذا كان تطبيق تنقّل يرشدك. لا تُعرض على خادم وحدة التحكم إلا إذا فُعِّلت هناك</string>
     <string name="phone_check_touch_title">اللمس على شاشة الهاتف</string>
     <string name="phone_check_touch_subtitle">فعِّل AARE في إمكانية الوصول. قد تحتاج التطبيقات المثبَّتة يدويًا أولًا إلى "السماح بالإعدادات المقيَّدة" في معلومات تطبيق AARE</string>
-    <string name="phone_hint_touch_capture">تستخدم الصورة إذن تسجيل الشاشة (صفحة صوت السيارة، اختر الشاشة بالكامل).</string>
     <string name="phone_app_row_subtitle">شاشة الهاتف نفسها، للتطبيقات التي لا يمكن لـ AARE استضافتها</string>
 
     <string name="assistant_settings_title">المساعد الصوتي</string>
-    <string name="assistant_page_subtitle">ما يفتحه زر الصوت</string>
     <string name="assistant_same_as_phone">نفس إعداد الهاتف</string>
     <string name="assistant_no_default">لا يوجد مساعد صوتي افتراضي مضبوط على الهاتف</string>
     <string name="assistant_has_car_app_subtitle">على شاشة السيارة، باستخدام ميكروفون السيارة</string>
@@ -593,8 +574,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">بيانات السيارة</string>
     <string name="setup_page_car_data_subtitle">السرعة والترس والحساسات المباشرة من السيارة</string>
-    <string name="setup_page_about_title">حول</string>
-    <string name="setup_page_about_subtitle">ما هو AARE، روابط المشروع، ومَن ساعد في بنائه</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">اتصل بسيارة لرؤية بياناتها.</string>
@@ -731,7 +710,6 @@
     <string name="ble_knob_connected">متصل</string>
     <string name="ble_knob_not_connected">غير متصل: يتصل به AARE أثناء العرض</string>
     <string name="ble_knob_forget">نسيان المقبض</string>
-    <string name="ble_knob_buttons_hint">بعد الضغط عليها مرة، تظهر أزراره في متقدم ← أزرار السيارة، حيث يمكن اختيار إجراء لكل منها.</string>
     <string name="ble_knob_none_found">لم يُعثر على مقبض. هل هو قيد التشغيل وقريب؟</string>
     <string name="ble_knob_scan_failed">تعذّر البحث عن مقابض: تحقّق من إذن البلوتوث، ومن تشغيل البلوتوث (والموقع في Android 11 والإصدارات الأقدم).</string>
     <string name="ble_knob_pairing">جارٍ الإقران…</string>
@@ -833,7 +811,6 @@
     <!-- home: إجراءات وبطاقات المنزل الذكي (صفحة الهاتف، بطاقة السيارة والتطبيق) -->
     <string name="home_app_label">المنزل</string>
     <string name="home_page_title">إجراءات المنزل</string>
-    <string name="home_page_subtitle">أزرار وقيم المنزل الذكي في السيارة، عبر MQTT أو HTTP</string>
     <string name="home_toggle_title">إظهار إجراءات المنزل في السيارة</string>
     <string name="home_toggle_subtitle">تطبيق المنزل وبطاقة في لوحة المعلومات. يتصل AARE بخوادمك فقط بينما شاشة السيارة قيد التشغيل.</string>
     <string name="home_intro">الإجراءات هي أزرار تنشر رسالة MQTT أو ترسل طلب HTTP (فتح المرآب، تشغيل الأنوار). تعرض البطاقات قيمة من موضوع MQTT أو رد HTTP. يعمل Home Assistant عبر REST API الخاص به، أو webhook، أو MQTT.</string>
@@ -940,7 +917,6 @@
     <string name="home_preset_http_webhook_subtitle">يرسل POST إلى عنوان</string>
     <string name="home_preset_http_json">قيمة JSON عبر HTTP</string>
     <string name="home_preset_http_json_subtitle">بطاقة بقيمة واحدة من رد JSON، تُستقصى بشكل دوري</string>
-    <string name="home_car_empty">قم بإعداد إجراءات المنزل على الهاتف: AARE &gt; إجراءات المنزل.</string>
     <string name="home_confirm_question">%1$s الآن؟</string>
     <string name="home_confirm_run">تشغيل</string>
     <string name="home_action_done">تم</string>
@@ -955,8 +931,6 @@
     <string name="home_error_http_lan_off">http:// البسيط معطّل: فعّل \"السماح بـ http البسيط على شبكتي المنزلية\" لخادم HTTP</string>
     <string name="home_error_tls">شهادة الخادم غير موثوقة</string>
     <string name="home_error_generic">حدث خطأ ما</string>
-    <string name="shizuku_setup_title">منح أذونات AARE عبر Shizuku</string>
-    <string name="shizuku_setup_subtitle">ضغطة واحدة تمنح ما تبقى ناقصًا، دون نافذة كل إذن على حدة: الميكروفون، الموقع، جهات الاتصال، سجل المكالمات، التقويم، المكالمات الهاتفية، الأجهزة القريبة (Bluetooth و Wi-Fi)، الشبكة المحلية، الإشعارات والوصول إلى الإشعارات</string>
     <string name="shizuku_setup_working">جارٍ المنح…</string>
     <string name="shizuku_setup_result_title">تم المنح عبر Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">كان كل شيء ممنوحًا بالفعل.</string>

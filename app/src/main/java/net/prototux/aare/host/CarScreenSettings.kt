@@ -9,26 +9,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import net.prototux.aare.Settings
 import net.prototux.aare.car.LightSensorFeed
-import net.prototux.aare.car.shown
 import net.prototux.aare.faces.FaceStore
 import net.prototux.aare.link.CarChrome
-import net.prototux.aare.settings.BarPrefs
 import net.prototux.aare.settings.LookPrefs
-import net.prototux.aare.ui.car.AppListLook
-import net.prototux.aare.ui.car.AppListStyle
 import net.prototux.aare.ui.car.CarLayout
-import net.prototux.aare.ui.car.DashCard
-import net.prototux.aare.ui.car.DashLayoutStore
-import net.prototux.aare.ui.car.RailEndButton
-import net.prototux.aare.ui.car.RailWidget
 import net.prototux.aare.ui.car.barHideable
 import net.prototux.aare.ui.car.layoutDensityDpi
 import net.prototux.aare.ui.car.resolveCarDensity
-import net.prototux.aare.ui.theme.CarControlSize
-import net.prototux.aare.ui.theme.CarTextSize
-import net.prototux.aare.ui.theme.CarThemes
-import net.prototux.aare.ui.theme.forPhone
-import net.prototux.aare.ui.theme.withAccent
 
 /** How the car screen looks and behaves: the user's settings, the car's signals (day or night, driving) and its density. */
 internal class CarScreenSettings(shared: RuntimeShared, private val hosted: HostedApps) : RuntimePart(shared) {
@@ -149,7 +136,6 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
             ui.night = night
             hosted.configurationChanged()
         }
-        val position = settings.bar.railPosition
         // Passenger mode lifts the driving restrictions (keyboard, list lengths, phone screen).
         val restricted = (carDriving || carMoving) && !settings.driving.ignoreDriving
         val changed = ui.drivingRestricted != restricted
@@ -159,52 +145,20 @@ internal class CarScreenSettings(shared: RuntimeShared, private val hosted: Host
         // The Cockpit's track pages (timed runs, lap timer, dyno) are parked only too.
         net.prototux.aare.obdapp.ObdApp.trackAllowed = !ui.drivingRestricted
         if (changed) onDrivingRestricted?.invoke()
-        ui.theme = CarThemes.byId(settings.look.carThemeId).forPhone(context).withAccent(settings.look.carAccent, context)
-        ui.layout = CarLayout.byId(settings.look.carLayoutId)
-        ui.textScale = CarTextSize.byId(settings.look.carTextSize).fontScale
-        ui.controlScale = CarControlSize.byId(settings.look.carControlSize).scale
-        ui.darkBar = settings.bar.darkBar
-        ui.hideBar = settings.bar.hideBar
-        ui.barButtonPosition = settings.bar.barButtonPosition
+        ui.applyLook(settings, context, rightHandDrive, headUnitChrome)
         // Shown again for good (setting off, or driving): the next time it hides, it starts hidden.
         if (!ui.barHideable) ui.barRevealed = false
-        ui.dashboardCards = DashCard.parse(settings.dashboard.dashboardCards)
-        ui.dashboardMapBig = settings.dashboard.dashboardMapBig
-        ui.appListStyle = AppListStyle.byId(settings.apps.appListStyle)
-        ui.appListLook = AppListLook.parse(settings.apps.appListLook)
-        ui.dashLayouts = DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)
-        ui.dashboardCustom = settings.dashboard.dashboardCustom
-        ui.dashboardLayoutPreview = settings.dashboard.dashboardLayoutPreview
-        ui.dashTakeTurns = settings.dashboard.dashboardTakeTurns
-        ui.dashRotateSeconds = settings.dashboard.dashboardRotateSeconds
-        ui.mediaCardButtonsSink = settings.dashboard.mediaCardButtonsSink
         applyClockFace(settings.dashboard.clockFace)
         // Driving without Passenger mode: no layout editing.
         // The classic style has no dashboard to edit.
         if (ui.drivingRestricted || ui.layout == CarLayout.CLASSIC) ui.editingLayout = false
-        ui.weatherInBar = settings.look.showWeather
-        ui.chrome = CarChrome.shown(settings.look.carChrome, headUnitChrome)
-        ui.railWidgets = RailWidget.parse(settings.bar.railWidgets)
-        ui.railButtons = RailEndButton.parse(settings.bar.railButtons)
-        ui.railApps = settings.bar.railApps
-        ui.compactRail = settings.bar.compactRail
-        ui.railSpacing = settings.bar.railSpacing
         val wallpaper = settings.look.wallpaper
         if (wallpaper != ui.wallpaper || (wallpaper == LookPrefs.WALLPAPER_CUSTOM && ui.wallpaperImage == null)) {
             ui.wallpaper = wallpaper
             ui.wallpaperImage = null
             if (wallpaper == LookPrefs.WALLPAPER_CUSTOM) scope.launch {
-                ui.wallpaperImage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { android.graphics.BitmapFactory.decodeFile(java.io.File(context.filesDir, LookPrefs.WALLPAPER_FILE).path) }.getOrNull()
-                }
+                ui.wallpaperImage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { customWallpaper(context, settings) }
             }
-        }
-        ui.railBottom = position == BarPrefs.RAIL_BOTTOM
-        ui.driverOnRight = rightHandDrive
-        ui.railOnRight = when (position) {
-            BarPrefs.RAIL_LEFT -> false
-            BarPrefs.RAIL_RIGHT -> true
-            else -> rightHandDrive
         }
         ui.splitScreenSetting = settings.look.splitScreen
         // Turned off (or switched to a layout split doesn't support): close an active split rather

@@ -107,7 +107,7 @@ private fun Option(title: String, hint: String, selected: Boolean, onSelect: () 
 @Composable
 private fun Hint(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-private val CarProtocol.title get() = when (this) {
+internal val CarProtocol.title get() = when (this) {
     CarProtocol.AAP -> R.string.connect_as_aap
     CarProtocol.CARPLAY -> R.string.connect_as_carplay_experimental
 }

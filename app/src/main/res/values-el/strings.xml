@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Η οθόνη του τηλεφώνου είναι σε παύση όσο το τηλέφωνο είναι κλειδωμένο. Ξεκλειδώστε το τηλέφωνο για να εμφανιστεί.</string>
     <string name="mirror_driving_no_accessibility">Η οθόνη του τηλεφώνου είναι σε παύση κατά την οδήγηση. Για να εμφανίζονται εφαρμογές πλοήγησης κατά την οδήγηση, ενεργοποιήστε το AARE στις ρυθμίσεις προσβασιμότητας του τηλεφώνου: έτσι το AARE μαθαίνει ποια εφαρμογή είναι ανοιχτή.</string>
     <string name="mirror_driving_nav_only">Η οθόνη του τηλεφώνου είναι σε παύση κατά την οδήγηση. Εμφανίζει μόνο εφαρμογές πλοήγησης.</string>
-    <string name="mirror_need_screen_capture">Η οθόνη του τηλεφώνου χρειάζεται την άδεια καταγραφής οθόνης του Android. Στο τηλέφωνο, ανοίξτε τις ρυθμίσεις Ήχου αυτοκινήτου του AARE, πατήστε Άδεια καταγραφής οθόνης και επιλέξτε Ολόκληρη η οθόνη.</string>
-    <string name="mirror_capture_failed">Το Android αρνήθηκε την κοινοποίηση της οθόνης του τηλεφώνου. Στο τηλέφωνο, πατήστε ξανά Άδεια καταγραφής οθόνης στις ρυθμίσεις Ήχου αυτοκινήτου του AARE και επιλέξτε Ολόκληρη η οθόνη.</string>
     <string name="mirror_need_accessibility">Για να χρησιμοποιήσετε το τηλέφωνο από το αυτοκίνητο, ενεργοποιήστε το AARE στις ρυθμίσεις προσβασιμότητας του τηλεφώνου.</string>
 
     <!-- common: shared across screens -->
@@ -28,17 +26,10 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Οθόνη αυτοκινήτου</string>
-    <string name="setup_page_car_screen_subtitle">Χρώματα, θέση γραμμής, οθόνη τηλεφώνου</string>
     <string name="setup_page_apps_title">Εφαρμογές</string>
-    <string name="setup_page_apps_subtitle">Ποιες εφαρμογές εμφανίζονται στο αυτοκίνητο</string>
-    <string name="setup_page_connection_title">Σύνδεση</string>
-    <string name="setup_page_connection_subtitle">Ασύρματη, ποιότητα βίντεο, τα αυτοκίνητά σας</string>
     <string name="setup_page_advanced_title">Σύνθετα</string>
-    <string name="setup_page_advanced_subtitle">Διακομιστής head unit, πιστοποιητικά, αρχείο καταγραφής</string>
     <string name="setup_page_car_data_title">Δεδομένα αυτοκινήτου</string>
     <string name="setup_page_car_data_subtitle">Ζωντανά δεδομένα ταχύτητας, ταχύτητας κιβωτίου και αισθητήρων</string>
-    <string name="setup_page_about_title">Πληροφορίες</string>
-    <string name="setup_page_about_subtitle">Τι είναι το AARE, οι σύνδεσμοι του έργου και ποιος βοήθησε στη δημιουργία του</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Συνδεθείτε σε αυτοκίνητο για να δείτε τα δεδομένα του.</string>
@@ -178,7 +169,6 @@
     <string name="ble_knob_connected">Συνδεδεμένο</string>
     <string name="ble_knob_not_connected">Μη συνδεδεμένο: το AARE συνδέεται σε αυτό όσο προβάλλει</string>
     <string name="ble_knob_forget">Διαγραφή χειριστηρίου</string>
-    <string name="ble_knob_buttons_hint">Αφού τα πατήσετε μία φορά, τα κουμπιά του εμφανίζονται στα Σύνθετα → Κουμπιά αυτοκινήτου, όπου μπορείτε να ορίσετε τι κάνει το καθένα.</string>
     <string name="ble_knob_none_found">Δεν βρέθηκε χειριστήριο. Είναι αναμμένο και κοντά;</string>
     <string name="ble_knob_scan_failed">Δεν ήταν δυνατή η αναζήτηση χειριστηρίων: ελέγξτε την άδεια Bluetooth και ότι το Bluetooth (και σε Android 11 και παλαιότερα, η τοποθεσία) είναι ενεργό.</string>
     <string name="ble_knob_pairing">Σύζευξη…</string>
@@ -195,27 +185,17 @@
     <string name="quirks_video_headers_once_subtitle">Δοκιμάστε το Ενεργό όταν το αυτοκίνητο παίζει τον ήχο αλλά δεν δείχνει εικόνα. Ενεργό: τα SPS/PPS του βίντεο αποστέλλονται μόνο στην αρχή. Ανενεργό: πριν από κάθε βασικό καρέ, όπως συνήθως. Ορισμένα head unit δεν μπορούν να το αποκωδικοποιήσουν.</string>
     <string name="vehicles_malformed_at">Το vehicles.json έχει σφάλμα στη γραμμή %1$d, στήλη %2$d (%3$s): οι κανόνες του αγνοούνται.</string>
     <string name="vehicles_malformed">Το vehicles.json δεν μπορεί να χρησιμοποιηθεί (%1$s): οι κανόνες του αγνοούνται.</string>
-    <string name="setup_tagline">Προβολή αυτοκινήτου ανοιχτού κώδικα</string>
     <string name="setup_status_certificate">πιστοποιητικό: %1$s</string>
-    <string name="setup_status_disconnected_hint">Συνδέστε το τηλέφωνο στη θύρα USB Android Auto του αυτοκινήτου ή συνδεθείτε ασύρματα σε ζευγαρωμένο αυτοκίνητο.</string>
     <string name="setup_status_last_error">Τελευταίο σφάλμα: %1$s</string>
     <string name="setup_trust_new_cert">Εμπιστοσύνη στο νέο πιστοποιητικό αυτού του head unit</string>
     <string name="setup_trust_head_unit">Εμπιστοσύνη σε αυτό το head unit</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Προεπισκόπηση οθόνης αυτοκινήτου</string>
     <string name="setup_disconnect">Αποσύνδεση</string>
-    <string name="setup_finish_title">Ολοκλήρωση ρύθμισης</string>
-    <string name="setup_check_permissions_title">Άδειες</string>
-    <string name="setup_check_permissions_subtitle">Μικρόφωνο, τοποθεσία, Bluetooth, κοντινό Wi-Fi, ειδοποιήσεις, κλήσεις, επαφές και ημερολόγιο</string>
     <string name="setup_check_notification_access_title">Πρόσβαση στις ειδοποιήσεις</string>
-    <string name="setup_check_notification_access_subtitle">Μηνύματα, οδηγίες από Google Maps και Waze, τρέχουσα αναπαραγωγή</string>
-    <string name="setup_check_audio_subtitle">Ο ήχος του τηλεφώνου να φτάνει στο αυτοκίνητο</string>
     <string name="setup_action_set_up">Ρύθμιση</string>
     <string name="setup_old_android_title">Εκτέλεση σε παλαιότερο Android</string>
     <string name="setup_old_android_message">Το AARE λειτουργεί και σε Android 6 και 7, αλλά το Android 8 είναι η καλύτερα υποστηριζόμενη βάση. Σε Android 6 και 7, οι ειδοποιήσεις σύνδεσης δεν μπορούν να μπουν σε δικό τους κανάλι, οπότε δεν μπορούν να σιγαστούν ξεχωριστά από τις άλλες ειδοποιήσεις του AARE στις ρυθμίσεις του συστήματος. Όλα τα υπόλοιπα λειτουργούν το ίδιο ή επιστρέφουν αυτόματα σε παλαιότερη μέθοδο.</string>
     <string name="setup_old_android_dont_show_again">Να μην εμφανιστεί ξανά</string>
-    <string name="shizuku_setup_title">Παραχώρηση αδειών του AARE με το Shizuku</string>
-    <string name="shizuku_setup_subtitle">Ένα πάτημα παραχωρεί ό,τι λείπει ακόμη, χωρίς το δικό της παράθυρο για κάθε άδεια: μικρόφωνο, τοποθεσία, επαφές, αρχείο κλήσεων, ημερολόγιο, τηλεφωνικές κλήσεις, κοντινές συσκευές (Bluetooth, Wi-Fi), τοπικό δίκτυο, ειδοποιήσεις και πρόσβαση στις ειδοποιήσεις</string>
     <string name="shizuku_setup_working">Παραχώρηση…</string>
     <string name="shizuku_setup_result_title">Παραχωρήθηκαν με το Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Όλα είχαν ήδη παραχωρηθεί.</string>
@@ -596,7 +576,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Μηνύματα</string>
-    <string name="msg_page_subtitle">Banner και ανάγνωση φωναχτά</string>
     <string name="msg_check_notification_access_subtitle">Απαραίτητο για να βλέπετε μηνύματα στο αυτοκίνητο</string>
     <string name="msg_toggle_banners_title">Εμφάνιση ειδοποιήσεων μηνυμάτων</string>
     <string name="msg_toggle_banners_subtitle">Ένα banner στην οθόνη του αυτοκινήτου για κάθε νέο μήνυμα</string>
@@ -685,7 +664,6 @@
     <string name="audio_action_allow_capture">Να επιτρέπεται η καταγραφή οθόνης</string>
     <string name="audio_notice_allow_capture">Ανοίξτε το AARE στο τηλέφωνο για να επιτρέψετε την καταγραφή οθόνης: το Android ρωτά μόνο εκεί.</string>
     <string name="audio_settings_title">Ήχος αυτοκινήτου</string>
-    <string name="audio_page_subtitle">Πώς φτάνει ο ήχος του τηλεφώνου στο αυτοκίνητο</string>
     <string name="audio_toggle_enable_title">Ήχος τηλεφώνου στο αυτοκίνητο</string>
     <string name="audio_toggle_enable_subtitle">Μουσική, podcast, ο βοηθός και, ανάλογα με τη μέθοδο, η φωνή πλοήγησης</string>
     <string name="audio_toggle_full_volume_title">Πλήρης ένταση προς το αυτοκίνητο</string>
@@ -722,7 +700,6 @@
     <string name="phone_toggle_enable_subtitle">Η ίδια η οθόνη του τηλεφώνου, για εφαρμογές που το AARE δεν μπορεί να φιλοξενήσει (Google Maps, Waze). Σε παύση όσο το τηλέφωνο είναι κλειδωμένο και κατά την οδήγηση, εκτός αν καθοδηγεί εφαρμογή πλοήγησης. Δεν προσφέρεται στον διακομιστή head unit εκτός αν ενεργοποιηθεί εκεί</string>
     <string name="phone_check_touch_title">Αφή στην οθόνη του τηλεφώνου</string>
     <string name="phone_check_touch_subtitle">Ενεργοποιήστε το AARE στην Προσβασιμότητα. Στις εφαρμογές που εγκαταστάθηκαν εκτός καταστήματος, ίσως χρειαστεί πρώτα το «Να επιτρέπονται οι περιορισμένες ρυθμίσεις» στις πληροφορίες εφαρμογής του AARE</string>
-    <string name="phone_hint_touch_capture">Η εικόνα χρησιμοποιεί την άδεια καταγραφής οθόνης (σελίδα Ήχος αυτοκινήτου, επιλέξτε Ολόκληρη η οθόνη).</string>
     <string name="phone_app_row_subtitle">Η ίδια η οθόνη του τηλεφώνου, για εφαρμογές που το AARE δεν μπορεί να φιλοξενήσει</string>
 
     <!-- standalone: launching ordinary phone apps on the car screen (root/Shizuku, parked only) -->
@@ -816,7 +793,6 @@
     <string name="assistant_stop_style_red_stop">Κόκκινο κουμπί διακοπής, το κουμπί φωνής διακόπτει κι αυτό</string>
     <string name="assistant_links_subtitle">Οι σύνδεσμοι aare:// στις απαντήσεις του επιλεγμένου βοηθού ελέγχουν τη μουσική ή προσφέρουν πλοήγηση, άνοιγμα εφαρμογής ή κλήση στην οθόνη του αυτοκινήτου. Οι σύνδεσμοι από άλλες εφαρμογές και από ιστοσελίδες αγνοούνται.</string>
     <string name="assistant_settings_title">Φωνητικός βοηθός</string>
-    <string name="assistant_page_subtitle">Τι ανοίγει το κουμπί φωνής</string>
     <string name="assistant_same_as_phone">Όπως στο τηλέφωνο</string>
     <string name="assistant_no_default">Δεν έχει οριστεί προεπιλεγμένος βοηθός στο τηλέφωνο</string>
     <string name="assistant_has_car_app_subtitle">Στην οθόνη του αυτοκινήτου, με το μικρόφωνο του αυτοκινήτου</string>
@@ -1044,7 +1020,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Αρχική</string>
     <string name="home_page_title">Ενέργειες σπιτιού</string>
-    <string name="home_page_subtitle">Κουμπιά και τιμές έξυπνου σπιτιού στο αυτοκίνητο, μέσω MQTT ή HTTP</string>
     <string name="home_toggle_title">Εμφάνιση ενεργειών σπιτιού στο αυτοκίνητο</string>
     <string name="home_toggle_subtitle">Μια εφαρμογή Αρχική και μια κάρτα πίνακα ελέγχου. Το AARE συνδέεται στους διακομιστές σας μόνο όσο η οθόνη του αυτοκινήτου είναι ενεργή.</string>
     <string name="home_intro">Οι ενέργειες είναι κουμπιά που δημοσιεύουν μήνυμα MQTT ή στέλνουν αίτημα HTTP (άνοιγμα γκαράζ, άναμμα φώτων). Τα πλακίδια δείχνουν μια τιμή από θέμα MQTT ή απάντηση HTTP. Το Home Assistant λειτουργεί μέσω του REST API του, ενός webhook ή MQTT.</string>
@@ -1147,7 +1122,6 @@
     <string name="home_preset_http_webhook_subtitle">Στέλνει ένα POST σε μια διεύθυνση</string>
     <string name="home_preset_http_json">Τιμή JSON μέσω HTTP</string>
     <string name="home_preset_http_json_subtitle">Ένα πλακίδιο με μία τιμή από απάντηση JSON, με περιοδική ανάγνωση</string>
-    <string name="home_car_empty">Ρυθμίστε τις ενέργειες σπιτιού στο τηλέφωνο: AARE &gt; Ενέργειες σπιτιού.</string>
     <string name="home_confirm_question">%1$s τώρα;</string>
     <string name="home_confirm_run">Εκτέλεση</string>
     <string name="home_action_done">Ολοκληρώθηκε</string>

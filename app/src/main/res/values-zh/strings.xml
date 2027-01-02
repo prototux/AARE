@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">手机锁屏时屏幕镜像会暂停。解锁手机即可显示。</string>
     <string name="mirror_driving_no_accessibility">行驶中手机屏幕会暂停。若要在行驶中显示导航应用，请在手机的无障碍设置中开启 AARE：它会告诉 AARE 当前打开的是哪个应用。</string>
     <string name="mirror_driving_nav_only">行驶中手机屏幕会暂停，仅显示导航应用。</string>
-    <string name="mirror_need_screen_capture">手机屏幕需要 Android 的屏幕录制权限。请在手机上打开 AARE 的车载音频设置，点按“屏幕录制权限”，然后选择“整个屏幕”。</string>
-    <string name="mirror_capture_failed">Android 拒绝共享手机屏幕。请在手机上的 AARE 车载音频设置中再次点按“屏幕录制权限”，然后选择“整个屏幕”。</string>
     <string name="mirror_need_accessibility">要在车机上操作手机，请在手机的无障碍设置中开启 AARE。</string>
 
     <string name="common_back">返回</string>
@@ -23,28 +21,15 @@
     <string name="common_loading">加载中</string>
 
     <string name="setup_page_car_screen_title">车机屏幕</string>
-    <string name="setup_page_car_screen_subtitle">颜色、导航条位置、手机屏幕</string>
     <string name="setup_page_apps_title">应用</string>
-    <string name="setup_page_apps_subtitle">车机中显示哪些应用</string>
-    <string name="setup_page_connection_title">连接</string>
-    <string name="setup_page_connection_subtitle">无线连接、视频质量、你的车辆</string>
     <string name="setup_page_advanced_title">高级</string>
-    <string name="setup_page_advanced_subtitle">车机服务器、证书、日志</string>
-    <string name="setup_tagline">开源车载投屏</string>
     <string name="setup_status_certificate">证书：%1$s</string>
-    <string name="setup_status_disconnected_hint">将手机插入车辆的 Android Auto USB 端口，或与已配对的车辆进行无线连接。</string>
     <string name="setup_status_last_error">上次错误：%1$s</string>
     <string name="setup_trust_new_cert">信任此车机的新证书</string>
     <string name="setup_trust_head_unit">信任此车机</string>
     <string name="setup_trust_fingerprint_suffix">%1$s（SHA-256 %2$s...）</string>
-    <string name="setup_preview_car_screen">预览车机屏幕</string>
     <string name="setup_disconnect">断开连接</string>
-    <string name="setup_finish_title">完成设置</string>
-    <string name="setup_check_permissions_title">权限</string>
-    <string name="setup_check_permissions_subtitle">麦克风、位置、蓝牙、附近的 Wi-Fi、通知、通话、联系人和日历</string>
     <string name="setup_check_notification_access_title">通知访问权限</string>
-    <string name="setup_check_notification_access_subtitle">消息、Google Maps 与 Waze 的导航提示、正在播放信息</string>
-    <string name="setup_check_audio_subtitle">让手机的声音传到车机</string>
     <string name="setup_action_set_up">设置</string>
     <string name="setup_old_android_title">运行在较旧版本的 Android 上</string>
     <string name="setup_old_android_message">AARE 在 Android 6 和 7 上也能运行，但 Android 8 是支持更完善的基准版本。在 Android 6 和 7 上，连接通知无法放入专属通道，因此无法在系统设置中与 AARE 的其他通知分开静音。其余功能均照常工作，或自动回退到较旧的方式。</string>
@@ -344,7 +329,6 @@
     <string name="huserver_toggle_localhost_subtitle">允许来自手机上某个浏览器版 Android Auto 应用的连接，适用于没有 Android Auto 的车辆（例如 Tesla）。手机上的任何应用都有可能发起连接，因此除非你会用到此类应用，否则请保持关闭。</string>
 
     <string name="msg_settings_title">消息</string>
-    <string name="msg_page_subtitle">横幅通知与朗读</string>
     <string name="msg_check_notification_access_subtitle">在车机中查看消息需要此权限</string>
     <string name="msg_toggle_banners_title">显示消息通知</string>
     <string name="msg_toggle_banners_subtitle">每条新消息都会在车机屏幕上显示横幅通知</string>
@@ -363,7 +347,6 @@
     <string name="msg_autoreply_field_label">回复内容</string>
 
     <string name="audio_settings_title">车载音频</string>
-    <string name="audio_page_subtitle">手机声音传到车机的方式</string>
     <string name="audio_toggle_enable_title">车内手机音频</string>
     <string name="audio_toggle_enable_subtitle">音乐、播客、语音助手，以及视所用方式而定的导航语音</string>
     <string name="audio_using_method">正在使用：%1$s</string>
@@ -395,11 +378,9 @@
     <string name="phone_toggle_enable_subtitle">手机自身的屏幕，用于 AARE 无法承载的应用（如 Google Maps、Waze）。手机锁屏时会暂停，行驶中除非有导航应用正在引导也会暂停。除非在车机服务器中启用，否则该服务器不提供此功能</string>
     <string name="phone_check_touch_title">手机屏幕触控</string>
     <string name="phone_check_touch_subtitle">在无障碍设置中开启 AARE。通过非官方渠道安装的应用可能需要先在 AARE 的应用信息中开启“允许限制设置”</string>
-    <string name="phone_hint_touch_capture">画面使用屏幕录制权限（在车载音频页面选择“整个屏幕”）。</string>
     <string name="phone_app_row_subtitle">手机自身的屏幕，用于 AARE 无法承载的应用</string>
 
     <string name="assistant_settings_title">语音助手</string>
-    <string name="assistant_page_subtitle">语音按钮打开的内容</string>
     <string name="assistant_same_as_phone">与手机相同</string>
     <string name="assistant_no_default">手机上未设置默认语音助手</string>
     <string name="assistant_has_car_app_subtitle">在车机屏幕上显示，使用车辆麦克风</string>
@@ -593,8 +574,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">车辆数据</string>
     <string name="setup_page_car_data_subtitle">车辆的实时速度、挡位和传感器数据</string>
-    <string name="setup_page_about_title">关于</string>
-    <string name="setup_page_about_subtitle">AARE 是什么、项目链接，以及是谁帮助开发了它</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">连接到车辆以查看其数据。</string>
@@ -731,7 +710,6 @@
     <string name="ble_knob_connected">已连接</string>
     <string name="ble_knob_not_connected">未连接：AARE 会在投屏时连接它</string>
     <string name="ble_knob_forget">忘记旋钮</string>
-    <string name="ble_knob_buttons_hint">按下一次后，它的按键会出现在 高级 → 车辆按键 中，可在那里为每个按键选择操作。</string>
     <string name="ble_knob_none_found">未找到旋钮。它是否已开启并在附近？</string>
     <string name="ble_knob_scan_failed">无法查找旋钮：请检查蓝牙权限，以及蓝牙（Android 11 及更早版本还需位置信息）是否已开启。</string>
     <string name="ble_knob_pairing">正在配对…</string>
@@ -834,7 +812,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">家庭</string>
     <string name="home_page_title">家庭操作</string>
-    <string name="home_page_subtitle">通过 MQTT 或 HTTP，在车内使用智能家居按钮和数值</string>
     <string name="home_toggle_title">在车内显示家庭操作</string>
     <string name="home_toggle_subtitle">一个“家庭”应用和一个仪表盘卡片。AARE 仅在车机屏幕开启时连接你的服务器。</string>
     <string name="home_intro">操作是发布 MQTT 消息或发送 HTTP 请求的按钮（打开车库门、开灯）。磁贴显示来自 MQTT 主题或 HTTP 回复的数值。Home Assistant 可通过其 REST API、webhook 或 MQTT 工作。</string>
@@ -936,7 +913,6 @@
     <string name="home_preset_http_webhook_subtitle">向某个地址发送 POST 请求</string>
     <string name="home_preset_http_json">HTTP JSON 值</string>
     <string name="home_preset_http_json_subtitle">从 JSON 回复中轮询获取一个值的磁贴</string>
-    <string name="home_car_empty">请在手机上设置家庭操作：AARE &gt; 家庭操作。</string>
     <string name="home_confirm_question">现在%1$s？</string>
     <string name="home_confirm_run">运行</string>
     <string name="home_action_done">完成</string>
@@ -951,8 +927,6 @@
     <string name="home_error_http_lan_off">普通 http:// 已关闭：请为该 HTTP 服务器开启\"在我的家庭网络中允许使用普通 http\"</string>
     <string name="home_error_tls">服务器证书不受信任</string>
     <string name="home_error_generic">出了点问题</string>
-    <string name="shizuku_setup_title">通过 Shizuku 授予 AARE 权限</string>
-    <string name="shizuku_setup_subtitle">一次点按即可授予仍缺失的权限，无需逐个弹窗确认：麦克风、位置、联系人、通话记录、日历、电话通话、附近设备（蓝牙、Wi-Fi）、本地网络、通知以及通知访问权限</string>
     <string name="shizuku_setup_working">正在授予…</string>
     <string name="shizuku_setup_result_title">已通过 Shizuku 授予</string>
     <string name="shizuku_setup_nothing_to_grant">所有权限均已授予。</string>

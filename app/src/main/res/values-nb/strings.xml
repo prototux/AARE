@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Telefonskjermen er pauset mens telefonen er låst. Lås opp telefonen for å vise den.</string>
     <string name="mirror_driving_no_accessibility">Telefonskjermen er pauset under kjøring. For å vise navigasjonsapper under kjøring, slå på AARE i telefonens tilgjengelighetsinnstillinger: det forteller AARE hvilken app som er åpen.</string>
     <string name="mirror_driving_nav_only">Telefonskjermen er pauset under kjøring. Den viser bare navigasjonsapper.</string>
-    <string name="mirror_need_screen_capture">Telefonskjermen trenger Androids tillatelse for skjermopptak. Åpne AAREs innstillinger for Bilaudio på telefonen, trykk på Tillatelse for skjermopptak og velg Hele skjermen.</string>
-    <string name="mirror_capture_failed">Android avslo å dele telefonskjermen. Trykk på nytt på Tillatelse for skjermopptak i AAREs innstillinger for Bilaudio på telefonen og velg Hele skjermen.</string>
     <string name="mirror_need_accessibility">For å bruke telefonen fra bilen, slå på AARE i telefonens tilgjengelighetsinnstillinger.</string>
 
     <!-- common: shared across screens -->
@@ -25,28 +23,15 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Bilskjerm</string>
-    <string name="setup_page_car_screen_subtitle">Farger, plassering av stolpen, telefonskjerm</string>
     <string name="setup_page_apps_title">Apper</string>
-    <string name="setup_page_apps_subtitle">Hvilke apper som vises i bilen</string>
-    <string name="setup_page_connection_title">Tilkobling</string>
-    <string name="setup_page_connection_subtitle">Trådløst, videokvalitet, dine biler</string>
     <string name="setup_page_advanced_title">Avansert</string>
-    <string name="setup_page_advanced_subtitle">Head unit-server, sertifikater, logg</string>
-    <string name="setup_tagline">Åpen kildekode bilprojisering</string>
     <string name="setup_status_certificate">sertifikat: %1$s</string>
-    <string name="setup_status_disconnected_hint">Koble telefonen til bilens Android Auto USB-port, eller koble trådløst til en tilkoblet bil.</string>
     <string name="setup_status_last_error">Siste feil: %1$s</string>
     <string name="setup_trust_new_cert">Stol på denne head units nye sertifikat</string>
     <string name="setup_trust_head_unit">Stol på denne head unit</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Forhåndsvis bilskjerm</string>
     <string name="setup_disconnect">Koble fra</string>
-    <string name="setup_finish_title">Fullfør oppsettet</string>
-    <string name="setup_check_permissions_title">Tillatelser</string>
-    <string name="setup_check_permissions_subtitle">Mikrofon, posisjon, Bluetooth, Wi-Fi i nærheten, varsler, samtaler, kontakter og kalender</string>
     <string name="setup_check_notification_access_title">Varseltilgang</string>
-    <string name="setup_check_notification_access_subtitle">Meldinger, veibeskrivelser fra Google Maps og Waze, spilles nå</string>
-    <string name="setup_check_audio_subtitle">Lar telefonens lyd nå bilen</string>
     <string name="setup_action_set_up">Sett opp</string>
     <string name="setup_old_android_title">Kjører på en eldre Android</string>
     <string name="setup_old_android_message">AARE kjører også på Android 6 og 7, men Android 8 er den bedre støttede basen. På Android 6 og 7 kan ikke tilkoblingsvarsler plasseres i sin egen kanal, så de kan ikke dempes separat fra AAREs andre varsler i systeminnstillingene. Alt annet fungerer på samme måte, eller faller automatisk tilbake til en eldre metode.</string>
@@ -349,7 +334,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Meldinger</string>
-    <string name="msg_page_subtitle">Bannere og opplesing</string>
     <string name="msg_check_notification_access_subtitle">Nødvendig for å se meldinger i bilen</string>
     <string name="msg_toggle_banners_title">Vis meldingsvarsler</string>
     <string name="msg_toggle_banners_subtitle">Et banner på bilskjermen for hver ny melding</string>
@@ -369,7 +353,6 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Bilaudio</string>
-    <string name="audio_page_subtitle">Hvordan telefonens lyd når bilen</string>
     <string name="audio_toggle_enable_title">Telefonaudio i bilen</string>
     <string name="audio_toggle_enable_subtitle">Musikk, podkaster, assistenten og, avhengig av metoden, navigasjonsstemmen</string>
     <string name="audio_using_method">Bruker: %1$s</string>
@@ -402,12 +385,10 @@
     <string name="phone_toggle_enable_subtitle">Telefonens egen skjerm, for apper AARE ikke kan være vert for (Google Maps, Waze). Pauset mens telefonen er låst, og under kjøring med mindre en navigasjonsapp veileder. Tilbys ikke på head unit-serveren med mindre aktivert der</string>
     <string name="phone_check_touch_title">Berøring på telefonskjermen</string>
     <string name="phone_check_touch_subtitle">Slå på AARE i Tilgjengelighet. Sideinnlastede apper kan først trenge "Tillat begrensede innstillinger" i AAREs appinfo</string>
-    <string name="phone_hint_touch_capture">Bildet bruker skjermopptak-tillatelsen (siden Bilaudio, velg Hele skjermen).</string>
     <string name="phone_app_row_subtitle">Telefonens egen skjerm, for apper AARE ikke kan være vert for</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Taleassistent</string>
-    <string name="assistant_page_subtitle">Hva taleknappen åpner</string>
     <string name="assistant_same_as_phone">Samme som telefonen</string>
     <string name="assistant_no_default">Ingen standardassistent angitt på telefonen</string>
     <string name="assistant_has_car_app_subtitle">På bilskjermen, med bilens mikrofon</string>
@@ -609,8 +590,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Bildata</string>
     <string name="setup_page_car_data_subtitle">Hastighet, gir og sensorer direkte fra bilen</string>
-    <string name="setup_page_about_title">Om</string>
-    <string name="setup_page_about_subtitle">Hva AARE er, prosjektlenkene, og hvem som har bidratt til å bygge det</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Koble til en bil for å se dataene.</string>
@@ -747,7 +726,6 @@
     <string name="ble_knob_connected">Tilkoblet</string>
     <string name="ble_knob_not_connected">Ikke tilkoblet: AARE kobler til den under projisering</string>
     <string name="ble_knob_forget">Glem dreiebryter</string>
-    <string name="ble_knob_buttons_hint">Når du har trykket på dem én gang, vises knappene under Avansert → Bilens knapper, der hver kan få en handling.</string>
     <string name="ble_knob_none_found">Fant ingen dreiebryter. Er den på og i nærheten?</string>
     <string name="ble_knob_scan_failed">Kunne ikke søke etter dreiebrytere: sjekk Bluetooth-tillatelsen, og at Bluetooth (og på Android 11 og eldre posisjon) er på.</string>
     <string name="ble_knob_pairing">Parer…</string>
@@ -850,7 +828,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Hjem</string>
     <string name="home_page_title">Hjemmehandlinger</string>
-    <string name="home_page_subtitle">Smarthus-knapper og -verdier i bilen, over MQTT eller HTTP</string>
     <string name="home_toggle_title">Vis hjemmehandlinger i bilen</string>
     <string name="home_toggle_subtitle">En Hjem-app og dashbord-kort. AARE kobler til serverne dine bare mens bilskjermen er på.</string>
     <string name="home_intro">Handlinger er knapper som publiserer en MQTT-melding eller sender en HTTP-forespørsel (åpne garasjen, slå på lysene). Fliser viser en verdi fra et MQTT-emne eller et HTTP-svar. Home Assistant fungerer via sitt REST-API, en webhook eller MQTT.</string>
@@ -953,7 +930,6 @@
     <string name="home_preset_http_webhook_subtitle">Sender en POST til en adresse</string>
     <string name="home_preset_http_json">HTTP JSON-verdi</string>
     <string name="home_preset_http_json_subtitle">En flis med én verdi fra et JSON-svar, som avleses periodisk</string>
-    <string name="home_car_empty">Sett opp hjemmehandlinger på telefonen: AARE > Hjemmehandlinger.</string>
     <string name="home_confirm_question">%1$s nå?</string>
     <string name="home_confirm_run">Kjør</string>
     <string name="home_action_done">Utført</string>
@@ -968,8 +944,6 @@
     <string name="home_error_http_lan_off">vanlig http:// er av: slå på \"Tillat vanlig http på hjemmenettverket mitt\" for HTTP-serveren</string>
     <string name="home_error_tls">serverens sertifikat er ikke pålitelig</string>
     <string name="home_error_generic">noe gikk feil</string>
-    <string name="shizuku_setup_title">Gi AARE tillatelser med Shizuku</string>
-    <string name="shizuku_setup_subtitle">Ett trykk gir det som fortsatt mangler, uten hver tillatelses egen dialog: mikrofon, posisjon, kontakter, samtalelogg, kalender, telefonsamtaler, enheter i nærheten (Bluetooth, Wi-Fi), lokalt nettverk, varsler og varseltilgang</string>
     <string name="shizuku_setup_working">Gir tilgang…</string>
     <string name="shizuku_setup_result_title">Gitt med Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Alt var allerede gitt.</string>

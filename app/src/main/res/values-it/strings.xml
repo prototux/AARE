@@ -5,8 +5,6 @@
     <string name="mirror_locked_placeholder">Lo schermo del telefono è in pausa mentre il telefono è bloccato. Sbloccalo per mostrarlo.</string>
     <string name="mirror_driving_no_accessibility">Lo schermo del telefono è in pausa durante la guida. Per mostrare le app di navigazione durante la guida, attiva AARE nelle impostazioni di accessibilità del telefono: questo indica ad AARE quale app è aperta.</string>
     <string name="mirror_driving_nav_only">Lo schermo del telefono è in pausa durante la guida. Mostra solo le app di navigazione.</string>
-    <string name="mirror_need_screen_capture">Lo schermo del telefono richiede il permesso di registrazione dello schermo di Android. Sul telefono, apri le impostazioni Audio auto di AARE, tocca Permesso di registrazione dello schermo e scegli Schermo intero.</string>
-    <string name="mirror_capture_failed">Android ha rifiutato di condividere lo schermo del telefono. Sul telefono, tocca di nuovo Permesso di registrazione dello schermo nelle impostazioni Audio auto di AARE e scegli Schermo intero.</string>
     <string name="mirror_need_accessibility">Per usare il telefono dall\'auto, attiva AARE nelle impostazioni di accessibilità del telefono.</string>
 
     <!-- common: shared across screens -->
@@ -25,28 +23,15 @@
 
     <!-- setup: MainActivity home/settings screens -->
     <string name="setup_page_car_screen_title">Schermo auto</string>
-    <string name="setup_page_car_screen_subtitle">Colori, posizione della barra, schermo del telefono</string>
     <string name="setup_page_apps_title">App</string>
-    <string name="setup_page_apps_subtitle">Quali app mostrare in auto</string>
-    <string name="setup_page_connection_title">Connessione</string>
-    <string name="setup_page_connection_subtitle">Wireless, qualità video, le tue auto</string>
     <string name="setup_page_advanced_title">Avanzate</string>
-    <string name="setup_page_advanced_subtitle">Server head unit, certificati, log</string>
-    <string name="setup_tagline">Proiezione auto open source</string>
     <string name="setup_status_certificate">certificato: %1$s</string>
-    <string name="setup_status_disconnected_hint">Collega il telefono alla porta USB Android Auto dell\'auto, oppure connettiti via wireless a un\'auto associata.</string>
     <string name="setup_status_last_error">Ultimo errore: %1$s</string>
     <string name="setup_trust_new_cert">Autorizza il nuovo certificato di questa head unit</string>
     <string name="setup_trust_head_unit">Autorizza questa head unit</string>
     <string name="setup_trust_fingerprint_suffix">%1$s (SHA-256 %2$s...)</string>
-    <string name="setup_preview_car_screen">Anteprima schermo auto</string>
     <string name="setup_disconnect">Disconnetti</string>
-    <string name="setup_finish_title">Completa la configurazione</string>
-    <string name="setup_check_permissions_title">Permessi</string>
-    <string name="setup_check_permissions_subtitle">Microfono, posizione, Bluetooth, dispositivi Wi-Fi vicini, notifiche, chiamate, contatti e calendario</string>
     <string name="setup_check_notification_access_title">Accesso alle notifiche</string>
-    <string name="setup_check_notification_access_subtitle">Messaggi, indicazioni da Google Maps e Waze, brano in riproduzione</string>
-    <string name="setup_check_audio_subtitle">Fai arrivare l\'audio del telefono in auto</string>
     <string name="setup_action_set_up">Configura</string>
     <string name="setup_old_android_title">In esecuzione su un Android più vecchio</string>
     <string name="setup_old_android_message">AARE funziona anche su Android 6 e 7, ma Android 8 è la base meglio supportata. Su Android 6 e 7, le notifiche di connessione non possono essere inserite in un proprio canale, quindi non possono essere disattivate separatamente dalle altre notifiche di AARE nelle impostazioni di sistema. Tutto il resto funziona allo stesso modo, oppure torna automaticamente a un metodo più vecchio.</string>
@@ -349,7 +334,6 @@
 
     <!-- msg: messaging settings -->
     <string name="msg_settings_title">Messaggi</string>
-    <string name="msg_page_subtitle">Banner e lettura ad alta voce</string>
     <string name="msg_check_notification_access_subtitle">Necessario per vedere i messaggi in auto</string>
     <string name="msg_toggle_banners_title">Mostra le notifiche dei messaggi</string>
     <string name="msg_toggle_banners_subtitle">Un banner sullo schermo dell\'auto per ogni nuovo messaggio</string>
@@ -369,7 +353,6 @@
 
     <!-- audio: car audio settings -->
     <string name="audio_settings_title">Audio auto</string>
-    <string name="audio_page_subtitle">Come l\'audio del telefono arriva in auto</string>
     <string name="audio_toggle_enable_title">Audio del telefono in auto</string>
     <string name="audio_toggle_enable_subtitle">Musica, podcast, l\'assistente e, in base al metodo, la voce di navigazione</string>
     <string name="audio_using_method">In uso: %1$s</string>
@@ -402,12 +385,10 @@
     <string name="phone_toggle_enable_subtitle">Lo schermo del telefono stesso, per le app che AARE non può ospitare (Google Maps, Waze). In pausa mentre il telefono è bloccato e durante la guida, a meno che un\'app di navigazione non stia guidando. Non offerto sul server head unit a meno che non sia attivato lì</string>
     <string name="phone_check_touch_title">Tocco sullo schermo del telefono</string>
     <string name="phone_check_touch_subtitle">Attiva AARE in Accessibilità. Le app installate manualmente potrebbero richiedere prima "Consenti impostazioni con restrizioni" nelle informazioni app di AARE</string>
-    <string name="phone_hint_touch_capture">L\'immagine usa il permesso di registrazione dello schermo (pagina Audio auto, scegli Schermo intero).</string>
     <string name="phone_app_row_subtitle">Lo schermo del telefono stesso, per le app che AARE non può ospitare</string>
 
     <!-- assistant: voice assistant settings and bar -->
     <string name="assistant_settings_title">Assistente vocale</string>
-    <string name="assistant_page_subtitle">Cosa apre il pulsante vocale</string>
     <string name="assistant_same_as_phone">Come sul telefono</string>
     <string name="assistant_no_default">Nessun assistente predefinito impostato sul telefono</string>
     <string name="assistant_has_car_app_subtitle">Sullo schermo dell\'auto, con il microfono dell\'auto</string>
@@ -609,8 +590,6 @@
     <!-- setup_page: car data entry -->
     <string name="setup_page_car_data_title">Dati dell\'auto</string>
     <string name="setup_page_car_data_subtitle">Velocità, marcia e sensori in diretta dall\'auto</string>
-    <string name="setup_page_about_title">Informazioni</string>
-    <string name="setup_page_about_subtitle">Cos\'è AARE, i link del progetto e chi ha contribuito a crearlo</string>
 
     <!-- car_data: the read-only car sensor viewer -->
     <string name="car_data_not_connected">Connettiti a un\'auto per vedere i suoi dati.</string>
@@ -747,7 +726,6 @@
     <string name="ble_knob_connected">Connessa</string>
     <string name="ble_knob_not_connected">Non connessa: AARE vi si collega durante la proiezione</string>
     <string name="ble_knob_forget">Dimentica manopola</string>
-    <string name="ble_knob_buttons_hint">Dopo averli premuti una volta, i suoi pulsanti compaiono in Avanzate → Pulsanti dell\'auto, dove a ciascuno si può assegnare un\'azione.</string>
     <string name="ble_knob_none_found">Nessuna manopola trovata. È accesa e vicina?</string>
     <string name="ble_knob_scan_failed">Impossibile cercare manopole: controlla il permesso Bluetooth e che il Bluetooth (e su Android 11 e precedenti la posizione) sia attivo.</string>
     <string name="ble_knob_pairing">Associazione…</string>
@@ -850,7 +828,6 @@
     <!-- home: smart-home actions and tiles (phone page, car card and app) -->
     <string name="home_app_label">Home</string>
     <string name="home_page_title">Azioni Home</string>
-    <string name="home_page_subtitle">Pulsanti e valori smart home in auto, via MQTT o HTTP</string>
     <string name="home_toggle_title">Mostra le azioni Home in auto</string>
     <string name="home_toggle_subtitle">Un\'app Home e una scheda dashboard. AARE si connette ai tuoi server solo mentre lo schermo dell\'auto è acceso.</string>
     <string name="home_intro">Le azioni sono pulsanti che pubblicano un messaggio MQTT o inviano una richiesta HTTP (apri il garage, accendi le luci). I riquadri mostrano un valore da un topic MQTT o da una risposta HTTP. Home Assistant funziona tramite la sua API REST, un webhook o MQTT.</string>
@@ -953,7 +930,6 @@
     <string name="home_preset_http_webhook_subtitle">Invia un POST a un indirizzo</string>
     <string name="home_preset_http_json">Valore JSON HTTP</string>
     <string name="home_preset_http_json_subtitle">Un riquadro con un valore da una risposta JSON, interrogato periodicamente</string>
-    <string name="home_car_empty">Configura le azioni Home sul telefono: AARE > Azioni Home.</string>
     <string name="home_confirm_question">%1$s ora?</string>
     <string name="home_confirm_run">Esegui</string>
     <string name="home_action_done">Fatto</string>
@@ -968,8 +944,6 @@
     <string name="home_error_http_lan_off">http:// semplice è disattivato: attiva \"Consenti http semplice sulla mia rete di casa\" per il server HTTP</string>
     <string name="home_error_tls">il certificato del server non è attendibile</string>
     <string name="home_error_generic">qualcosa è andato storto</string>
-    <string name="shizuku_setup_title">Concedi i permessi di AARE con Shizuku</string>
-    <string name="shizuku_setup_subtitle">Un tocco concede ciò che ancora manca, senza la finestra di dialogo propria di ogni permesso: microfono, posizione, contatti, registro chiamate, calendario, chiamate telefoniche, dispositivi vicini (Bluetooth, Wi-Fi), rete locale, notifiche e accesso alle notifiche</string>
     <string name="shizuku_setup_working">Concessione in corso…</string>
     <string name="shizuku_setup_result_title">Concesso con Shizuku</string>
     <string name="shizuku_setup_nothing_to_grant">Tutto era già stato concesso.</string>

@@ -1,0 +1,193 @@
+package net.prototux.aare.ui.home
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import net.prototux.aare.KnownHeadUnits
+import net.prototux.aare.R
+import net.prototux.aare.Settings
+import net.prototux.aare.audio.SoundOutput
+import net.prototux.aare.permissions.SetupChecklist
+import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.ui.CarPreviewActivity
+import net.prototux.aare.ui.Page
+import net.prototux.aare.ui.Pill
+import net.prototux.aare.ui.car.DashLayoutStore
+import net.prototux.aare.ui.rememberSetupSteps
+import net.prototux.aare.ui.startSafely
+
+/**
+ * The phone's first screen: AARE's name, one big card that says where things stand with one button for what's next,
+ * and the four places people look for. Everything else is under All settings.
+ */
+@Composable
+internal fun HomeScreen(settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, open: (Page) -> Unit) {
+    val ctx = LocalContext.current
+    val cars = remember(refresh, state.connected) { homeCars(settings.cars.knownCars, DashLayoutStore.fromJson(settings.dashboard.dashboardLayouts)) }
+    // The last car's own choice, else the one for every car.
+    val output = remember(refresh, state.connected) {
+        settings.cars.lastHeadUnit?.let { KnownHeadUnits(ctx).soundOutput(it) } ?: settings.sound.soundOutput
+    }
+    val setup = rememberSetupSteps(state, refresh, output.throughCar, recheck) { open(Page.SOUND) }
+    val now = homeState(state.connected, cars.size, setup.rows)
+    // By the name the car list has for it; the service's is longer (make, model and the head unit's).
+    val inCar = remember(refresh, state.connected, state.headUnit) {
+        if (!state.connected || state.headUnit.isBlank()) null
+        else connectedCar(settings.cars.lastHeadUnit?.let { KnownHeadUnits(ctx).carName(it) } ?: state.headUnit, cars)
+    }
+
+    HomeHero(
+        words = heroWords(now, state, cars, inCar, settings.link.wireless, output),
+        cars = if (inCar != null) listOf(inCar) else cars,
+        settings = settings,
+        refresh = refresh,
+        steps = (now as? HomeState.SetUp)?.let { it.step to it.steps },
+        onOpenCar = { ctx.startSafely(CarPreviewActivity.intent(ctx, it?.key)) },
+    ) {
+        when (now) {
+            is HomeState.SetUp -> HeroButton(R.string.home_continue) { setup.allow(now.next) }
+            is HomeState.Fix -> HeroButton(fixButton(now.missing)) { setup.allow(now.missing) }
+            is HomeState.Ready -> HeroButton(R.string.home_see_car_screen) { ctx.startSafely(Intent(ctx, CarPreviewActivity::class.java)) }
+            is HomeState.InCar -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (now.noSound) HeroButton(R.string.home_allow_sound) { setup.allow(SetupChecklist.Item.AUDIO) }
+                HeroButton(R.string.setup_disconnect, quiet = now.noSound) { ProjectionService.disconnect(ctx) }
+            }
+        }
+        if (setup.shizuku && !state.connected) HeroButton(R.string.home_allow_with_shizuku, quiet = true) { setup.allow(SetupChecklist.Item.SHIZUKU_GRANT) }
+    }
+}
+
+/** AARE's name and the way to all settings. */
+@Composable
+internal fun HomeTop(onSettings: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        AareName(isSystemInDarkTheme(), Modifier.height(25.dp).semantics { heading() })
+        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings_all_title)) }
+    }
+}
+
+/** The four pages people look for, and the way to the rest. */
+@Composable
+internal fun HomeTiles(open: (Page?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (pair in listOf(Page.CAR_SCREEN to Page.APPS, Page.SOUND to Page.CARS)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (p in pair.toList()) Tile(p, Modifier.weight(1f)) { open(p) }
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                .clickable { open(null) }.padding(horizontal = 18.dp, vertical = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.settings_all_title), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+@Composable
+private fun Tile(page: Page, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick)
+            .heightIn(min = 96.dp).padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Icon(page.icon, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(page.titleRes), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/**
+ * What the card can't say in two lines and was on the home screen before it: a car that isn't trusted yet, and the
+ * last error.
+ */
+@Composable
+internal fun ConnectionNotes(state: ProjectionService.State) {
+    val ctx = LocalContext.current
+    val trust = state.pendingTrust
+    if (trust == null && state.lastError == null) return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        state.lastError?.let {
+            Text(stringResource(R.string.setup_status_last_error, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
+        // The same Trust as the notification's, for when notifications are off.
+        if (trust != null) {
+            Text(stringResource(R.string.notif_trust_reconnect_suffix, stringResource(R.string.notif_trust_warning)), style = MaterialTheme.typography.bodyMedium)
+            val label = stringResource(if (trust.changed) R.string.setup_trust_new_cert else R.string.setup_trust_head_unit)
+            Pill(stringResource(R.string.setup_trust_fingerprint_suffix, label, trust.fingerprint.take(16)), null) {
+                ProjectionService.trust(ctx, trust.peerKey, trust.fingerprint)
+            }
+        }
+    }
+}
+
+/** The big card's title and the line under it. */
+internal class HeroWords(val title: String, val text: String)
+
+@Composable
+private fun heroWords(now: HomeState, state: ProjectionService.State, cars: List<HomeCar>, inCar: HomeCar?, wireless: Boolean, output: SoundOutput): HeroWords = when (now) {
+    is HomeState.SetUp -> HeroWords(stringResource(R.string.home_set_up), stringResource(when (now.next) {
+        SetupChecklist.Item.NOTIFICATION_ACCESS -> R.string.home_next_notifications
+        SetupChecklist.Item.AUDIO -> R.string.home_next_sound
+        else -> R.string.home_next_permissions
+    }))
+    is HomeState.Fix -> when (now.missing) {
+        SetupChecklist.Item.AUDIO -> HeroWords(stringResource(R.string.home_fix_sound), stringResource(R.string.home_fix_sound_text))
+        SetupChecklist.Item.NOTIFICATION_ACCESS -> HeroWords(stringResource(R.string.home_fix_notifications), stringResource(R.string.home_fix_notifications_text))
+        else -> HeroWords(stringResource(R.string.home_fix_permissions), stringResource(R.string.home_fix_permissions_text))
+    }
+    is HomeState.Ready -> {
+        val busy = state.status.takeIf { state.running && it != stringResource(R.string.notif_status_not_connected) && it != ProjectionService.State().status }
+        when (now.cars) {
+            0 -> HeroWords(stringResource(R.string.home_ready_first), busy ?: stringResource(R.string.home_plug_in_first))
+            1 -> HeroWords(stringResource(R.string.home_ready_one, cars.first().name),
+                busy ?: stringResource(if (wireless) R.string.home_plug_in_or_start_one else R.string.home_plug_in))
+            else -> HeroWords(stringResource(R.string.home_ready_several),
+                busy ?: stringResource(if (wireless) R.string.home_plug_in_or_start_several else R.string.home_plug_in))
+        }
+    }
+    is HomeState.InCar -> {
+        val how = stringResource(if (isCable(state.transport)) R.string.home_by_cable else R.string.home_wireless)
+        val sound = stringResource(when {
+            now.noSound -> R.string.home_sound_missing
+            output == SoundOutput.CAR -> R.string.home_sound_in_car
+            output == SoundOutput.BLUETOOTH -> R.string.home_sound_bluetooth
+            else -> R.string.home_sound_phone
+        })
+        HeroWords(if (inCar == null) state.status else stringResource(R.string.home_connected_to, inCar.name), "$how $sound")
+    }
+}
+
+private fun fixButton(missing: SetupChecklist.Item): Int = when (missing) {
+    SetupChecklist.Item.AUDIO -> R.string.home_allow_sound
+    SetupChecklist.Item.NOTIFICATION_ACCESS -> R.string.home_allow_notifications
+    else -> R.string.home_allow
+}
