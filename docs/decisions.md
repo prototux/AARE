@@ -3054,6 +3054,33 @@ block on wireless made after a USB drive was kept for the USB one and did nothin
 
 Two cars with the same name are one in the list, so they share a page too.
 
+## The Display and Dashboard pages
+
+*Display* was one page of three screens' length, and what a choice does was only to be seen in the car. Now the small
+picture of the home screen stays above it and changes with each choice, drawn by the car screen's own code. What decides
+the look comes first; the bar, the app list and the split screen are folded under *Customize*.
+
+The dashboard has a page of its own. Each layout has a small picture of where its cards are: the map and the music in
+their own colors, since those two say most about a layout. Tapped, the car shows it; the pencil edits it. Before, a tap
+opened the editor and a small radio button picked the layout: the bigger target did the rarer thing.
+
+A deleted layout comes back with *Undo* instead of a question before each delete. Its pictures are kept until the page
+is opened the next time, so that it comes back whole. Deleting a car's screen with all its layouts still asks.
+
+## Expert settings, and a page for the knob and the car's buttons
+
+Somebody who opens the settings for the first time met video formats, a head unit server and a file of car rules next to
+what everybody needs. These parts now show only with *Expert settings* on, a switch on *Advanced*.
+
+- **On for everybody who had AARE before**, off only on a new install: nobody should miss a setting after an update.
+- **A part in use stays**, and so does the one the search led to: a setting that does something is never hidden, and one
+  an answer on GitHub names can always be found.
+- **Certificates and the connection log aren't expert settings**: many cars need the first, and every report the second.
+
+The Bluetooth knob was on *Display* and the car's buttons on *My cars*, though the knob's own buttons are given their
+actions with the car's. They have one page, *Knob and car buttons*. Its choices are for every car, as before; the text
+said "this car".
+
 ## Touches as the car sends them
 
 AARE counted a touch in the touch panel the car declares, and scaled it to the picture. That was a guess from the first

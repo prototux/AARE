@@ -60,7 +60,7 @@ import net.prototux.aare.transport.wireless.HandshakeChoice
 import rikka.shizuku.Shizuku
 
 @Composable
-internal fun ConnectionSettings(settings: Settings, refresh: Int, openCar: (String) -> Unit) {
+internal fun ConnectionSettings(settings: Settings, refresh: Int, expert: Boolean, openCar: (String) -> Unit) {
     var wireless by remember { mutableStateOf(settings.link.wireless) }
     val ctx = LocalContext.current
     val pinned = remember { net.prototux.aare.PinnedHeadUnits(ctx) }
@@ -73,7 +73,7 @@ internal fun ConnectionSettings(settings: Settings, refresh: Int, openCar: (Stri
         if (wireless && CarCompanion.supported(ctx)) CompanionCars(settings, pins.keys)
         TrustedHeadUnitsSection(pins) { pinned.forget(it); pins = pinned.all }
         LocationSection(settings, refresh)
-        VideoSection(settings)
+        VideoSection(settings, expert)
         AndroidAutoCard(refresh)
     }
 }
@@ -202,7 +202,7 @@ private fun LocationSection(settings: Settings, refresh: Int) {
 }
 
 @Composable
-private fun VideoSection(settings: Settings) {
+private fun VideoSection(settings: Settings, expert: Boolean) {
     var fps60 by remember { mutableStateOf(settings.video.prefer60fps) }
     var maxH by remember { mutableIntStateOf(settings.video.maxVideoHeight) }
     var forceH264 by remember { mutableStateOf(settings.video.forceH264) }
@@ -214,6 +214,7 @@ private fun VideoSection(settings: Settings) {
             maxH = it.toInt(); settings.video.maxVideoHeight = maxH
         }
         Text(stringResource(R.string.setup_hint_lower_resolution), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!expert) return@Section
         Toggle(stringResource(R.string.setup_toggle_force_h264_title), stringResource(R.string.setup_toggle_force_h264_subtitle), forceH264) { forceH264 = it; settings.video.forceH264 = it }
         if (forceH264) {
             Toggle(stringResource(R.string.setup_toggle_software_h264_title), stringResource(R.string.setup_toggle_software_h264_subtitle), softwareH264, chip = R.string.chip_next_connection) {

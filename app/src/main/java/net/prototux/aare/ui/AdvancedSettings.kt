@@ -54,6 +54,17 @@ import net.prototux.aare.video.CarScreenshot
  * once. Before that AARE only looks for su, to say whether there is any. Allowed but refused by su
  * since (in this run) shows as off and refused, so turning it on asks again.
  */
+/** The switch for [ExpertPart]. [onChange]: they are on this page too. */
+@Composable
+internal fun ExpertCard(settings: Settings, onChange: () -> Unit) {
+    var expert by remember { mutableStateOf(settings.app.expertSettings) }
+    Section(null) {
+        Toggle(stringResource(R.string.expert_toggle_title), stringResource(R.string.expert_toggle_subtitle), expert) {
+            expert = it; settings.app.expertSettings = it; onChange()
+        }
+    }
+}
+
 @Composable
 internal fun RootCard(settings: Settings) {
     val ctx = LocalContext.current

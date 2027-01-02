@@ -152,7 +152,7 @@ private fun CarScreenRows(settings: Settings, name: String, refresh: Int, open: 
     val calibrated = remember(headUnits) { headUnits.any { KnownHeadUnits(ctx).calibration(it) != null } }
     Rows {
         val layoutTitle = stringResource(R.string.dash_mode_title)
-        SettingsRow(Icons.Rounded.Dashboard, layoutTitle, layout ?: stringResource(R.string.quirks_automatic)) { open(Page.CAR_SCREEN, layoutTitle) }
+        SettingsRow(Icons.Rounded.Dashboard, layoutTitle, layout ?: stringResource(R.string.quirks_automatic)) { open(Page.DASHBOARD, layoutTitle) }
         val calibrationTitle = stringResource(R.string.calibration_title)
         SettingsRow(Icons.Rounded.TouchApp, calibrationTitle, if (calibrated) stringResource(R.string.calibration_using_saved) else null) {
             open(Page.CAR_SCREEN, calibrationTitle)

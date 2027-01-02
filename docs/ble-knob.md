@@ -5,7 +5,7 @@ a small Bluetooth LE device that speaks the protocol below, for example an ESP32
 keys go where a car's rotary controller's would: a turn moves the focus to the next or previous
 item, and the D-pad and select keys work as they do on a car with a knob.
 
-AARE connects to the knob picked under *Display → Bluetooth knob*, by its address, while it
+AARE connects to the knob picked under *Knob and car buttons → Bluetooth knob*, by its address, while it
 projects. The knob can be switched on before or after the car connects, and picked while
 projecting. If it goes away, AARE connects again when it is back, and releases any key that was
 still down.

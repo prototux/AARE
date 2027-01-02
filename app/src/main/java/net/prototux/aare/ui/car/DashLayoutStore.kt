@@ -190,6 +190,18 @@ internal data class DashLayoutStore(
     }
 
     /**
+     * Puts back a deleted [layout] at [index], under a new id if its own was given to another since. [wasActive]: the
+     * car showed it, and does again unless another one was picked meanwhile.
+     */
+    fun restoreLayout(key: HeadUnitKey, layout: NamedDashLayout, index: Int, wasActive: Boolean): DashLayoutStore {
+        val current = entries[key] ?: return this
+        val ids = current.layouts.map { it.id }
+        val back = if (layout.id in ids) layout.copy(id = nextLayoutId(ids)) else layout
+        val layouts = current.layouts.toMutableList().apply { add(index.coerceIn(0, size), back) }
+        return copy(entries = entries + (key to current.copy(activeLayoutId = current.activeLayoutId ?: back.id.takeIf { wasActive }, layouts = layouts)))
+    }
+
+    /**
      * Deletes [layoutId] from [key]. If it was active, falls back to automatic (`null`). Keeps the
      * remembered head unit and its screen size even when the last custom layout is deleted.
      */

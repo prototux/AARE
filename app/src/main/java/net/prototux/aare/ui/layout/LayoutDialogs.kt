@@ -212,26 +212,22 @@ internal fun CardPickerDialog(
     )
 }
 
-/** What a delete confirmation is for: layout [layoutId] named [name], or (layoutId null) all of [key], named [name] after its car. */
+/** The car's screen size a delete confirmation is for, named [name] after its car. */
 internal data class RemoveTarget(
     val key: HeadUnitKey,
-    val layoutId: String?,
     val name: String,
 )
 
-/** Asked before a layout, or a car's screen size with its layouts, is deleted. */
+/** Asked before a car's screen size is deleted with its layouts. */
 @Composable
-internal fun RemoveLayoutDialog(target: RemoveTarget, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemoveHeadUnitDialog(target: RemoveTarget, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                if (target.layoutId != null) stringResource(R.string.dash_layout_delete_title, target.name)
-                else stringResource(R.string.dash_layout_remove_hu_title, target.name, target.key.widthDp, target.key.heightDp),
-            )
+            Text(stringResource(R.string.dash_layout_remove_hu_title, target.name, target.key.widthDp, target.key.heightDp))
         },
         text = {
-            Text(stringResource(if (target.layoutId != null) R.string.dash_layout_delete_body else R.string.dash_layout_remove_hu_body))
+            Text(stringResource(R.string.dash_layout_remove_hu_body))
         },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(stringResource(R.string.dash_layout_delete)) }

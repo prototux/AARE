@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -153,7 +154,10 @@ private fun PhoneScreens() {
             }
             page != null -> PageFrame(stringResource(page.titleRes), back, here.setting?.let { rememberSpotlight(page, it) },
                 cards(page, settings, state, refresh, { refresh++ }, { pages.removeState(here.toString()); settingsGeneration++ },
-                    openCar = { at = at.to(Page.CAR, null).copy(car = it) }) { p, setting -> at = at.to(p, setting) })
+                    // Not read again while the page is open: a part that is switched off there doesn't vanish under the finger.
+                    expert = remember(here, settings.app.expertSettings) { ExpertPart.shown(settings, here.setting, ctx::getString) },
+                    openCar = { at = at.to(Page.CAR, null).copy(car = it) }) { p, setting -> at = at.to(p, setting) },
+                above = if (page == Page.CAR_SCREEN) ({ DisplayPicture(settings) }) else null)
             here.list -> PageFrame(stringResource(R.string.settings_all_title), back, null,
                 listOf { AllSettings(settings, query, { query = it }) { p, setting -> at = at.to(p, setting) } })
             else -> HomeColumn { tight ->
@@ -200,14 +204,20 @@ private fun rememberSpotlight(page: Page, setting: String): Spotlight {
     }
 }
 
-/** A page: its title with the way back, then its [cards]. With a [light] it scrolls to that setting, so all of it is laid out at once. */
+/**
+ * A page: its title with the way back, then its [cards]. What is [above] them stays there while they scroll, or comes
+ * first among them on a screen too low for that. With a [light] it scrolls to that setting, so all of it is laid out at once.
+ */
 @Composable
-private fun PageFrame(title: String, onBack: () -> Unit, light: Spotlight?, cards: List<@Composable () -> Unit>) {
+private fun PageFrame(title: String, onBack: () -> Unit, light: Spotlight?, cards: List<@Composable () -> Unit>, above: (@Composable () -> Unit)? = null) {
+    val pinned = above != null && LocalConfiguration.current.screenHeightDp >= 600
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val undoLabel = stringResource(R.string.notif_undo)
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-        CompositionLocalProvider(LocalUndoOffer provides remember(undoLabel) { UndoOffer(messages, scope, undoLabel) }) { PageContent(title, onBack, light, cards) }
+        CompositionLocalProvider(LocalUndoOffer provides remember(undoLabel) { UndoOffer(messages, scope, undoLabel) }) {
+            PageContent(title, onBack, light, if (above == null || pinned) cards else listOf(above) + cards, above.takeIf { pinned })
+        }
         SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).padding(horizontal = 6.dp)) {
             val scheme = MaterialTheme.colorScheme
             Snackbar(it, shape = RoundedCornerShape(16.dp), containerColor = scheme.surfaceContainerHighest, contentColor = scheme.onSurface, actionColor = scheme.primary)
@@ -216,13 +226,14 @@ private fun PageFrame(title: String, onBack: () -> Unit, light: Spotlight?, card
 }
 
 @Composable
-private fun PageContent(title: String, onBack: () -> Unit, light: Spotlight?, cards: List<@Composable () -> Unit>) {
+private fun PageContent(title: String, onBack: () -> Unit, light: Spotlight?, cards: List<@Composable () -> Unit>, above: (@Composable () -> Unit)?) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) }
             Spacer(Modifier.width(8.dp))
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
+        above?.invoke()
         val padding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 24.dp)
         if (light == null) LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             for (card in cards) item { card() }
@@ -247,16 +258,17 @@ private fun PageContent(title: String, onBack: () -> Unit, light: Spotlight?, ca
 /** What is on each page, top to bottom. */
 private fun cards(
     page: Page, settings: Settings, state: ProjectionService.State, refresh: Int, recheck: () -> Unit, onImported: () -> Unit,
+    expert: Set<ExpertPart>,
     openCar: (String) -> Unit,
     open: (Page, String?) -> Unit,
 ): List<@Composable () -> Unit> = when (page) {
     Page.CARS -> listOf(
-        { ConnectionSettings(settings, refresh, openCar) },
-        { CarButtonsCard(settings) },
+        { ConnectionSettings(settings, refresh, ExpertPart.VIDEO_FORMAT in expert, openCar) },
         { Rows { SettingsRow(Page.CAR_DATA.icon, stringResource(Page.CAR_DATA.titleRes), stringResource(R.string.setup_page_car_data_subtitle)) { open(Page.CAR_DATA, null) } } },
     )
     Page.CONNECT_AS -> listOf { ConnectAsSettings(settings, refresh) }
-    Page.CAR_SCREEN -> listOf({ CarScreenSettings(settings, refresh) { open(Page.FACES, null) } }, { TouchCalibrationCard() }, { BleKnobCard(settings) })
+    Page.CAR_SCREEN -> listOf({ CarScreenSettings(settings, refresh) { open(Page.DASHBOARD, null) } }, { TouchCalibrationCard() })
+    Page.KNOB -> listOf({ BleKnobCard(settings) }, { CarButtonsCard(settings) })
     Page.APPS -> listOf { AppsCard(settings) }
     Page.SOUND -> listOf { AudioSettings(settings, state, refresh, recheck) { open(Page.VISUALS, null) } }
     Page.ASSISTANT -> listOf { AssistantCard(settings) }
@@ -265,16 +277,18 @@ private fun cards(
     Page.FIX -> listOf { FixProblem(open) }
     Page.ADVANCED -> listOfNotNull(
         if (state.connected) ({ ConnectionNowCard(state) }) else null,
+        { ExpertCard(settings, recheck) },
         { RootCard(settings) },
-        { HeadUnitServerSettings(settings) },
+        if (ExpertPart.SERVER in expert) ({ HeadUnitServerSettings(settings) }) else null,
         { val ctx = LocalContext.current; CertificatesCard(remember { CertificateStore(ctx) }, state) },
-        { VehicleOverridesCard() },
-        { CarCaptureCard(settings) },
+        if (ExpertPart.VEHICLES in expert) ({ VehicleOverridesCard() }) else null,
+        if (ExpertPart.RECORDING in expert) ({ CarCaptureCard(settings) }) else null,
         { LogCard() },
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ({ DeveloperLogCard() }) else null,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ExpertPart.DEVELOPER_LOG in expert) ({ DeveloperLogCard() }) else null,
         { SettingsBackupCard(settings, onImported) },
     )
     Page.ABOUT -> listOf({ UpdatesSection(settings) }, { AboutScreen() })
+    Page.DASHBOARD -> listOf { DashboardPage(settings) { open(Page.FACES, null) } }
     Page.FACES -> listOf { FacesSettings(settings) }
     Page.VISUALS -> listOf { VisualizerSection(settings) }
     Page.CAR -> emptyList() // carCards: it needs to know which car

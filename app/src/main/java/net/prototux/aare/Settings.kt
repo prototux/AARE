@@ -74,13 +74,15 @@ class Settings(context: Context) {
     /**
      * Settles, once, the defaults that differ between a new install and an update (AareApp). Full
      * volume to the car is on for a new install only: an update that suddenly played much louder at
-     * the next drive would be a hazard, so an existing install keeps what it had.
+     * the next drive would be a hazard, so an existing install keeps what it had. The expert settings
+     * are hidden on a new one only: nobody should miss a setting after an update.
      */
     fun settleDefaults() {
         if (prefs.contains("defaults_settled")) return
         val fresh = prefs.all.isEmpty()
         prefs.edit {
             if (!prefs.contains("car_audio_full_volume")) putBoolean("car_audio_full_volume", fresh)
+            if (fresh) putBoolean("expert_settings", false)
             putBoolean("defaults_settled", true)
         }
     }
