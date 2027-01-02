@@ -123,6 +123,7 @@ internal class SessionVideo(
             main.post {
                 if (projected) logNextKeyFrame = true
                 encoder?.setSuspended(!projected)
+                display?.setInView(projected)
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
                 videoWatch.frameAt(SystemClock.elapsedRealtime())
                 if (projected) {

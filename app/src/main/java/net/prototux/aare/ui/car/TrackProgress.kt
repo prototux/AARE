@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -40,6 +42,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -92,27 +97,37 @@ private const val REST = 0.3f
 
 // ---------------------------------------------------------------- wave
 
-private const val WAVE_FRAME_MS = 250L
-/** How many of its lengths the wave moves on per frame: an eighth still reads as moving, not as jumping. */
-private const val WAVE_STEP = 0.125f
+/** How long the wave takes for one of its lengths: calm, as it's beside a map. */
+private const val WAVE_PERIOD_NS = 2_000_000_000f
+/** More than from beat to beat at 60 Hz and than two at 90, less than two at 60: 30 pictures a second on any screen. */
+private const val WAVE_APART_NS = 25_000_000L
+/** Sleeps this long after a picture, so the beats that are left out don't wake the screen's clock either. */
+private const val WAVE_REST_MS = 20L
 private val WAVE_LENGTH = 32.dp
 private val WAVE_LINE = 6.dp
 
 /**
- * The played part is a wave, the rest a line. It redraws only on its own slow beat while [moving], for the position too,
- * as each redraw is a new picture for the car's video.
+ * The played part is a wave, the rest a line. While [moving] it's drawn 30 times a second, which is enough to glide:
+ * each redraw is a new picture for the car's video. It rests while the car shows its own screen.
  */
 @Composable
 private fun WaveProgress(fraction: () -> Float, moving: Boolean, color: Color, modifier: Modifier) {
     val latest by rememberUpdatedState(fraction)
     var played by remember { mutableFloatStateOf(Snapshot.withoutReadObservation { fraction() }) }
     var phase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(moving) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(moving, lifecycle) {
         if (!moving) snapshotFlow { latest() }.collect { played = it }
-        while (true) {
-            played = latest()
-            phase = nextWavePhase(phase)
-            delay(WAVE_FRAME_MS)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val pace = WavePace()
+            while (true) {
+                val step = withFrameNanos(pace::step)
+                if (step > 0f) {
+                    phase = (phase + step) % 1f
+                    played = latest()
+                    delay(WAVE_REST_MS)
+                }
+            }
         }
     }
     val drawing = remember(color) {
@@ -143,10 +158,22 @@ private fun WaveProgress(fraction: () -> Float, moving: Boolean, color: Color, m
             }
         }
     }
-    Spacer(modifier.then(drawing))
+    // A layer of its own: the card around it isn't drawn again each time.
+    Spacer(modifier.graphicsLayer().then(drawing))
 }
 
-internal fun nextWavePhase(phase: Float): Float = (phase + WAVE_STEP) % 1f
+/** Moves the wave by the time that went by, so a picture that comes late doesn't slow it down. */
+internal class WavePace {
+    private var drawnAt: Long? = null
+
+    /** How many of its lengths the wave moves on with the screen's [beat] (in nanoseconds); 0 when this one is left out. */
+    fun step(beat: Long): Float {
+        val last = drawnAt
+        if (last != null && beat - last < WAVE_APART_NS) return 0f
+        drawnAt = beat
+        return if (last == null) 0f else (beat - last) / WAVE_PERIOD_NS
+    }
+}
 
 /** The wave at [x], -1..1. */
 internal fun waveHeight(x: Float, length: Float): Float = sin(x / length * 2 * PI).toFloat()
