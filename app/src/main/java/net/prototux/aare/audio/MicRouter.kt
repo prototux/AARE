@@ -23,6 +23,11 @@ import net.prototux.aare.link.CarMic
 class MicRouter(
     private val carMic: () -> CarMic?,
     private val voiceSession: (Boolean) -> Unit,
+    /**
+     * The phone's apps start and stop listening to the car's mic: true ahead of the request for it,
+     * false after its end. Not while a car app listens, whose own [voiceSession] covers them.
+     */
+    private val phoneAppsSession: (Boolean) -> Unit = {},
     /** Runs a task after so many ms. */
     private val later: (Long, () -> Unit) -> Unit = { ms, task -> Handler(Looper.getMainLooper()).postDelayed(task, ms) },
 ) {
@@ -42,6 +47,17 @@ class MicRouter(
     /** The phone's apps hear the car's mic: its PCM as the car sends it, and the car's answer. */
     private class Tap(val sink: (ByteArray, Int, Int) -> Unit, val onAnswer: (Boolean) -> Unit)
     @Volatile private var tap: Tap? = null
+    private val meter = MicMeter()
+
+    private fun openCarMic(mic: CarMic) {
+        meter.start()
+        mic.openMic()
+    }
+
+    private fun closeCarMic() {
+        carMic()?.closeMic()
+        meter.stop()?.let(DiagLog::add)
+    }
 
     // Synchronized: the car answers on the reader thread while clients open and close on main.
     @Synchronized
@@ -55,7 +71,7 @@ class MicRouter(
             mic.format?.let { carRate = it.sampleRate; carChannels = it.channels }
             carRequested = true
             // Already asked for (or open) for the phone's apps: its answer or its data comes anyway.
-            if (tap == null) mic.openMic()
+            if (tap == null) openCarMic(mic)
             if (!mic.open) expectAnswer(mic, c)
         } else {
             carRequested = false
@@ -70,9 +86,15 @@ class MicRouter(
         if (client !== c) return
         client = null
         // Even before the car answered: otherwise its mic stays open once the answer comes.
-        if (carRequested) { carRequested = false; if (tap == null) carMic()?.closeMic() }
+        if (carRequested) { carRequested = false; if (tap == null) closeCarMic() }
         stopPhoneMic()
+        endVoiceSession()
+    }
+
+    /** The car app is done. Where the phone's apps still listen, their session goes on. With the lock held. */
+    private fun endVoiceSession() {
         voiceSession(false)
+        if (tap != null) phoneAppsSession(true)
     }
 
     /**
@@ -103,9 +125,10 @@ class MicRouter(
         val mic = carMic()?.takeIf { it.opened } ?: return false
         val was = tap
         tap = Tap(sink, onAnswer)
+        if (was == null && client == null) phoneAppsSession(true)
         when {
             was != null -> Unit
-            !carRequested -> mic.openMic()
+            !carRequested -> openCarMic(mic)
             // A car app has it open already: no new request, so no new answer either.
             mic.open -> onAnswer(true)
         }
@@ -116,11 +139,13 @@ class MicRouter(
     fun closeForPhoneApps() {
         if (tap == null) return
         tap = null
-        if (!carRequested) carMic()?.closeMic()
+        if (!carRequested) closeCarMic()
+        if (client == null) phoneAppsSession(false)
     }
 
     /** PCM from the car (reader thread). */
     fun onCarMic(data: ByteArray, offset: Int, length: Int) {
+        meter.take(data, offset, length)
         tap?.sink?.invoke(data, offset, length)
         val c = client ?: return
         if (carRate == 16_000 && carChannels == 1) {
@@ -134,8 +159,15 @@ class MicRouter(
     /** The car answered our request (reader thread); if it refused, the phone's mic takes over. */
     @Synchronized
     fun onCarMicOpened(ok: Boolean) {
-        tap?.let { t -> if (!ok) tap = null; t.onAnswer(ok) }
         val c = client
+        if (!ok) meter.refused()?.let(DiagLog::add)
+        tap?.let { t ->
+            if (!ok) {
+                tap = null
+                if (c == null) phoneAppsSession(false)
+            }
+            t.onAnswer(ok)
+        }
         if (ok && standIn) {
             DiagLog.add("car microphone: the car's came after all, leaving the phone's")
             endStandIn()
@@ -152,6 +184,7 @@ class MicRouter(
     fun shutdown() {
         carRequested = false
         tap = null
+        meter.stop()?.let(DiagLog::add)
         client?.let { it.onStopped(); client = null }
         stopPhoneMic()
     }
@@ -215,7 +248,7 @@ class MicRouter(
         phoneThread = null
         if (client !== c) return
         client = null
-        voiceSession(false)
+        endVoiceSession()
         c.onStopped()
     }
 
