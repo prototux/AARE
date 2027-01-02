@@ -46,7 +46,11 @@ class CarAudioOutTest {
         private val slow get() = startedAt.size - 1 in slowStreams
         private var sentNow = 0
         override val format = SoundFormat(16_000, 1)
-        @Volatile override var started = false
+        /** How long the car takes to open a stream. */
+        @Volatile var opensAfterMs = 0L
+        private var askedAt = 0L
+        private var asked = false
+        override val started get() = asked && (opensAfterMs == 0L || clock!!.get() - askedAt >= opensAfterMs)
         /** A stalled link: the car's ack window stays full, and what's sent meanwhile is lost. */
         @Volatile var stalled = false
         override val hasRoom: Boolean get() {
@@ -59,8 +63,11 @@ class CarAudioOutTest {
         /** Each chunk's first sample, as sent. */
         val levels: MutableList<Int> = java.util.Collections.synchronizedList(mutableListOf())
         private val takenSlowly get() = ((clock!!.get() - startedAt.last()) / (6 * 64)).toInt()
-        override fun startPlayback() { started = true; sentNow = 0; events += "start"; clock?.let { startedAt += it.get() } }
-        override fun stopPlayback() { started = false; events += "stop"; clock?.let { stoppedAt += it.get() } }
+        override fun startPlayback() {
+            if (asked) return
+            askedAt = clock?.get() ?: 0; asked = true; sentNow = 0; events += "start"; clock?.let { startedAt += it.get() }
+        }
+        override fun stopPlayback() { asked = false; events += "stop"; clock?.let { stoppedAt += it.get() } }
         override fun sendPcm(buf: ByteArray, offset: Int, length: Int, timestampUs: Long): Boolean {
             if (stalled) return false
             events +=  if (buf[offset] == 0.toByte()) "-" else (buf[offset + 2].toInt() and 0xff).toString()
@@ -178,6 +185,16 @@ class CarAudioOutTest {
         // The car grants focus at message 10: music keeps the live backlog (4), not 10 messages behind.
         val (r, _) = run(sounds(0..19), granted = false) { f, i -> if (i == 10) f.granted = true }
         assertEquals((6..19).toList(), r.sink.sent)
+    }
+
+    @Test fun aStreamThatOpensLaterStartsThen() {
+        // Asked for at message 0, open at message 10: as with the focus, music doesn't stay 10 messages behind.
+        fun late() = FakeSink(SoundStream.MEDIA).apply { opensAfterMs = 10 * chunkMs }
+        val (r, _) = run(sounds(0..19), sink = late())
+        assertEquals((6..19).toList(), r.sink.sent)
+        assertEquals("asked for once", 1, r.sink.events.count { it == "start" })
+        val (faded, _) = run(sounds(0..19), sink = late(), fadeIn = true)
+        assertTrue("starts quiet", faded.sink.levels[0] < 0x100)
     }
 
     @Test fun aPromptWaitingForFocusKeepsItsWholeStart() {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import net.prototux.aare.audio.SoundOutput
+import net.prototux.aare.car.CarProtocol
 import net.prototux.aare.link.HeadUnitIdentity
 import net.prototux.aare.car.QuirkChoice
 import net.prototux.aare.car.QuirkSettings
@@ -55,6 +56,17 @@ class KnownHeadUnits(context: Context) {
             quirks.askProjectionSeconds?.let { putString(ask, it.toString()) } ?: remove(ask)
         }
     }
+
+    /** What AARE speaks with [address], or null for the choice made for every car (Settings.protocol). */
+    fun protocol(address: String): CarProtocol? = CarProtocol.byId(prefs.getString(key(address) + PROTOCOL, null))
+
+    fun setProtocol(address: String, protocol: CarProtocol?) {
+        if (address.isBlank()) return
+        prefs.edit { if (protocol == null) remove(key(address) + PROTOCOL) else { putString(key(address) + PROTOCOL, protocol.id); seen(address) } }
+        trim()
+    }
+
+    fun anySpeaks(protocol: CarProtocol): Boolean = prefs.all.any { (k, v) -> k.endsWith(PROTOCOL) && v == protocol.id }
 
     /** Where the sound plays in [address], or null for the choice made for every car (Settings.soundOutput). */
     fun soundOutput(address: String): SoundOutput? = SoundOutput.byId(prefs.getString(key(address) + SOUND_OUTPUT, null))
@@ -142,6 +154,7 @@ class KnownHeadUnits(context: Context) {
         private const val CALIBRATION = "#touch_calibration"
         private const val TILTS = "#tilts"
         private const val SOUND_OUTPUT = "#sound_output"
+        private const val PROTOCOL = "#protocol"
         /** Head units kept: more than a phone meets, few enough to stay a small file. */
         const val MAX = 32
 

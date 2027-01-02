@@ -25,6 +25,8 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
     var screenPort = 7110
     var soundPort = 7100
     var syncPort = 7200
+    /** The number of each stream the phone set up, by its type: its key is made with it. */
+    val streams = HashMap<Int, Long>()
     /** The phone's answers to what the car asked. */
     val answers = ArrayList<TextMessage>()
 
@@ -85,6 +87,7 @@ internal class SessionCar(val pairing: PairingCar = PairingCar()) {
         "SETUP /setup" -> PropertyList.encode(mapOf("eventPort" to eventPort, "keepAlivePort" to keepAlivePort, "enabledFeatures" to listOf("viewAreas")))
         "GET /info" -> PropertyList.encode(if (shy-- > 0) mapOf("name" to "Car") else info)
         "SETUP /" -> body!!.dicts("streams").single().let { s ->
+            streams[s.int("type")!!] = s.long("streamConnectionID")!!
             PropertyList.encode(mapOf("streams" to listOf(mapOf("type" to s.int("type")!!, "dataPort" to if (s.int("type") == 110) screenPort else soundPort, "controlPort" to syncPort))))
         }
         else -> ByteArray(0)

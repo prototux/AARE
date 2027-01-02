@@ -15,9 +15,9 @@ import kotlin.concurrent.thread
 import net.prototux.aare.carplay.session.SessionCar
 
 /** The made-up car on real connections, on this computer only. */
-internal class CarServer(val car: SessionCar = SessionCar()) : Closeable {
-    val address: InetAddress = InetAddress.getLoopbackAddress()
-    private val controls = ServerSocket(0, 5, address)
+internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** Each message of the screen: its head and the rest. */ private val onScreen: (ByteArray, ByteArray) -> Unit = { _, _ -> }) : Closeable {
+    val address: InetAddress = InetAddress.getByName("127.0.0.1")
+    private val controls = ServerSocket(port, 5, address)
     private val events = ServerSocket(0, 5, address)
     private val screens = ServerSocket(0, 5, address)
     val port get() = controls.localPort
@@ -47,7 +47,7 @@ internal class CarServer(val car: SessionCar = SessionCar()) : Closeable {
             val input = DataInputStream(s.getInputStream())
             while (true) {
                 val head = ByteArray(128).also(input::readFully)
-                input.readFully(ByteArray(ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(0)))
+                onScreen(head, ByteArray(ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(0)).also(input::readFully))
                 screen += head[4].toInt()
             }
         }

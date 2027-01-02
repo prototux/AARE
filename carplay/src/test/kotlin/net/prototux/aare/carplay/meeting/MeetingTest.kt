@@ -25,7 +25,7 @@ class MeetingTest {
 
     @Test
     fun theCarInvites() {
-        meeting.begin(told, 42, 0)
+        meeting.begin(0); meeting.told(told, 42, 0)
         assertEquals(4000, meeting.tick(0))
         meeting.invited(42, 500); heard("connect 7000")
         meeting.connected()
@@ -35,7 +35,7 @@ class MeetingTest {
 
     @Test
     fun itNeverInvites() {
-        meeting.begin(told, 42, 0)
+        meeting.begin(0); meeting.told(told, 42, 0)
         meeting.tick(3999); heard()
         meeting.tick(4000); heard("connect 7000")
         meeting.failed(5000)
@@ -48,7 +48,7 @@ class MeetingTest {
 
     @Test
     fun itRefusesTheFirstOnPurpose() {
-        meeting.begin(told, 42, 0)
+        meeting.begin(0); meeting.told(told, 42, 0)
         meeting.invited(42, 1000); heard("connect 7000")
         meeting.failed(1100); meeting.tick(1100); heard()
         meeting.invited(42, 20_500); heard("connect 7000")
@@ -56,7 +56,7 @@ class MeetingTest {
 
     @Test
     fun invitedWhileOneFails() {
-        meeting.begin(told, 42, 0)
+        meeting.begin(0); meeting.told(told, 42, 0)
         meeting.invited(42, 1000); meeting.invited(42, 2000); heard("connect 7000")
         meeting.failed(3000); heard("connect 7000")
         meeting.invited(42, 4000)
@@ -66,15 +66,40 @@ class MeetingTest {
 
     @Test
     fun onlyItsRecordTellsWhere() {
-        meeting.begin(null, null, 0)
+        meeting.begin(0)
         assertEquals(30_000, meeting.tick(0))
         meeting.invited(null, 1000); heard()
         meeting.seen(record(7001), 1500); heard("connect 7001")
     }
 
     @Test
+    fun itTellsBeforeThePhoneIsThere() {
+        meeting.told(told, 42, 0)
+        meeting.begin(10_000)
+        assertEquals("time for its invitation", 14_000, meeting.tick(10_000)); heard()
+    }
+
+    @Test
+    fun itTellsLate() {
+        meeting.begin(0)
+        meeting.invited(42, 1000); heard()
+        meeting.told(told, 42, 25_000); heard("connect 7000")
+        meeting.failed(26_000)
+        meeting.told(receiver(7005), 42, 27_000); meeting.invited(42, 28_000)
+        heard("connect 7000")
+    }
+
+    @Test
+    fun itTellsLateAndNeverInvites() {
+        meeting.begin(0)
+        meeting.told(told, 42, 25_000)
+        assertEquals(29_000, meeting.tick(25_000))
+        meeting.tick(29_000); heard("connect 7000")
+    }
+
+    @Test
     fun itsRecord() {
-        meeting.begin(null, null, 0)
+        meeting.begin(0)
         meeting.seen(record(7001), 1000); assertEquals(4000, meeting.tick(1000)); heard()
         // The same one again doesn't put it off.
         meeting.seen(record(7001), 2000); assertEquals(4000, meeting.tick(2000))
@@ -83,7 +108,7 @@ class MeetingTest {
 
     @Test
     fun aCarThatWaitsForThePhone() {
-        meeting.begin(told, 42, 0)
+        meeting.begin(0); meeting.told(told, 42, 0)
         meeting.seen(record(7001, "0x0,0x1"), 100); heard("connect 7001")
         meeting.failed(200)
         meeting.seen(record(7001, "0x0,0x1"), 300); heard()
@@ -91,14 +116,14 @@ class MeetingTest {
 
     @Test
     fun someoneElse() {
-        meeting.begin(told, 42, 0)
+        meeting.begin(0); meeting.told(told, 42, 0)
         meeting.seen(record(5000, id = "00:00:00:00:00:2B"), 100); meeting.invited(43, 200); heard()
         meeting.tick(4000); heard("connect 7000")
     }
 
     @Test
     fun nobody() {
-        meeting.begin(null, null, 0)
+        meeting.begin(0)
         meeting.seen(record(5000, "0x0,0x0"), 100)
         meeting.tick(30_000); heard("the car didn't show up on its network")
     }

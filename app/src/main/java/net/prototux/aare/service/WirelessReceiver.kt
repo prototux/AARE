@@ -42,7 +42,7 @@ class WirelessReceiver : BroadcastReceiver() {
                     DiagLog.add("wireless: ACL_CONNECTED $label bonded=false uuids=$uuidsText sdp=no -> ignored")
                     return
                 }
-                val headUnit = WirelessAutoStarter.headUnitIn(intent)
+                val headUnit = WirelessAutoStarter.headUnitIn(context, intent)
                 if (headUnit != null) {
                     DiagLog.add("wireless: ACL_CONNECTED $label uuids=$uuidsText sdp=no -> offers Android Auto wireless, connecting")
                     ProjectionService.startWireless(context, headUnit.address)
@@ -57,7 +57,7 @@ class WirelessReceiver : BroadcastReceiver() {
                 val pending = WirelessAutoStarter.isSdpPending(context, device.address)
                 WirelessAutoStarter.clearSdpPending(context, device.address)
                 val connected = WirelessConnector.isConnected(device)
-                val headUnit = WirelessAutoStarter.headUnitIn(intent)
+                val headUnit = WirelessAutoStarter.headUnitIn(context, intent)
                 if (headUnit != null && (connected || pending)) {
                     DiagLog.add("wireless: ACTION_UUID $label acl=$connected pendingSdp=$pending uuids=$uuidsText -> offers Android Auto wireless, connecting")
                     ProjectionService.startWireless(context, headUnit.address)

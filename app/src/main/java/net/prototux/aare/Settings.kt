@@ -12,6 +12,7 @@ import net.prototux.aare.aap.wireless.WirelessHandshake
 import net.prototux.aare.transport.wireless.HandshakeChoice
 import java.util.UUID
 import net.prototux.aare.car.CarKeyMapCodec
+import net.prototux.aare.car.CarProtocol
 
 /** User settings, in one SharedPreferences file. */
 class Settings(context: Context) {
@@ -468,6 +469,11 @@ class Settings(context: Context) {
     var voiceEngine: String?
         get() = prefs.getString("voice_engine", null)
         set(v) = prefs.edit { if (v == null) remove("voice_engine") else putString("voice_engine", v) }
+
+    /** What AARE speaks with cars, unless the car has its own choice (KnownHeadUnits.protocol). */
+    var protocol: CarProtocol
+        get() = CarProtocol.byId(prefs.getString("protocol", null)) ?: CarProtocol.AAP
+        set(v) = prefs.edit { putString("protocol", v.id) }
 
     /** Where the phone's sound plays during a drive, unless the car has its own choice (KnownHeadUnits.soundOutput). */
     var soundOutput: SoundOutput

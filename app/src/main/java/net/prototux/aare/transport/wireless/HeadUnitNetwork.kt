@@ -49,6 +49,8 @@ internal class HeadUnitNetwork(
     private val preApprove: ((WifiCredentials) -> AutoCloseable?)? = null,
     /** Android 10+: wait for the network to show up in a scan before the request ([awaitVisible]). */
     private val awaitScan: Boolean = false,
+    /** An address of the network's own kind is enough: some cars give out no others. */
+    private val linkLocalWillDo: Boolean = false,
 ) {
     private val context = context.applicationContext
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -130,12 +132,12 @@ internal class HeadUnitNetwork(
                 log.i("wireless: the car's Wi-Fi available as $n")
                 network = n
                 loss.undone()
-                connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
+                connectivity.getLinkProperties(n)?.let { if (usable(it)) result.complete(joined(it)) }
             }
 
             // onAvailable can come before DHCP results are visible; wait for an IPv4 address.
             override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
-                if (n == network && ipv4(lp) != null) result.complete(joined(lp))
+                if (n == network && usable(lp)) result.complete(joined(lp))
             }
 
             // Not found within the timeout. Before it, the network was found but didn't let the phone
@@ -233,12 +235,12 @@ internal class HeadUnitNetwork(
                 if (!ours()) return
                 network = n
                 loss.undone()
-                connectivity.getLinkProperties(n)?.let { if (ipv4(it) != null) result.complete(joined(it)) }
+                connectivity.getLinkProperties(n)?.let { if (usable(it)) result.complete(joined(it)) }
             }
 
             override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
                 if (network == null && ours()) network = n
-                if (n == network && ipv4(lp) != null) result.complete(joined(lp))
+                if (n == network && usable(lp)) result.complete(joined(lp))
             }
 
             override fun onLost(n: Network) {
@@ -358,7 +360,7 @@ internal class HeadUnitNetwork(
         // Callbacks for networks that are already up arrive right after registration.
         val n = runCatching { found.get(EXISTING_LOOKUP_MS, TimeUnit.MILLISECONDS) }.getOrNull()
         val lp = n?.let { connectivity.getLinkProperties(it) }
-        if (n == null || lp == null || ipv4(lp) == null || released) {
+        if (n == null || lp == null || !usable(lp) || released) {
             runCatching { connectivity.unregisterNetworkCallback(cb) }
             return null
         }
@@ -381,6 +383,8 @@ internal class HeadUnitNetwork(
         val gateway = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway ?: dhcpServer
         return JoinResult.Joined(localAddress = ipv4(lp)?.hostAddress, gateway = gateway?.hostAddress, dhcpServer = dhcpServer?.hostAddress)
     }
+
+    private fun usable(lp: LinkProperties) = ipv4(lp) != null || linkLocalWillDo && lp.linkAddresses.isNotEmpty()
 
     private fun ipv4(lp: LinkProperties) = lp.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address }
 

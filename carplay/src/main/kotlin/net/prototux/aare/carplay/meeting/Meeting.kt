@@ -28,12 +28,23 @@ internal class Meeting(private val listener: Listener) {
     private var uninvitedAt: Long? = null
     private var givesUpAt = Long.MAX_VALUE
 
-    /** The phone is on the car's network. [told] and [deviceId]: what the car said of itself over Bluetooth. */
-    fun begin(told: Receiver?, deviceId: Long?, now: Long) {
-        receiver = told
-        this.deviceId = deviceId
+    /** The phone is on the car's network. */
+    fun begin(now: Long) {
         givesUpAt = now + PATIENCE_MS
-        if (told != null) uninvitedAt = now + UNINVITED_AFTER_MS
+        if (uninvitedAt != null) uninvitedAt = now + UNINVITED_AFTER_MS
+    }
+
+    /** What the car said of itself over Bluetooth, which can be before the phone is on its network or much later. */
+    fun told(where: Receiver?, deviceId: Long?, now: Long) {
+        if (state == State.OVER) return
+        if (deviceId != null) this.deviceId = deviceId
+        // Its announcement is newer, if there was one.
+        if (receiver != null || where == null) return
+        receiver = where
+        if (state != State.WAITING) return
+        if (invitedAt != null) return follow(now)
+        if (tries == 0) uninvitedAt = now + UNINVITED_AFTER_MS
+        givesUpAt = now + PATIENCE_MS
     }
 
     /** A receiver announced itself. */

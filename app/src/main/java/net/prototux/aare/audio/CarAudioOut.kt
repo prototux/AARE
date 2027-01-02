@@ -196,6 +196,8 @@ class CarAudioOut(
         var died = false
         // Build up a lead before feeding the car (again): see PRIME_MS.
         var priming = true
+        // Asked for a stream that wasn't open at once: some cars answer later, and its start is then.
+        var opening = false
         // Gain of the hush fade (see [hushed]): 1 plays the sound as it is.
         var gain = 1f
         val fadeStep = 1f / (rate * FADE_MS / 1000f)
@@ -247,11 +249,12 @@ class CarAudioOut(
                     if (!guidance) PcmTap.ring?.clear()
                 }
                 if (!playing) continue
-                if (!channel.started) {
+                if (!channel.started || opening && focus.granted) {
                     // Keep the sound until the car grants focus, then open the stream.
                     if (!focus.granted || resting()) { queue(ts); continue }
                     channel.startPlayback()
-                    if (!channel.started) { queue(ts); continue }
+                    opening = !channel.started
+                    if (opening) { queue(ts); continue }
                     take.started(now)
                     startedAtMs = now; maxQueued = queued.size; focusDropped = 0; underflowsAtStart = channel.underflows
                     if (!guidance && fadeIn) startGain = 0f

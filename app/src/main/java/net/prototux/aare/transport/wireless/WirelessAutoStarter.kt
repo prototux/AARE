@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import net.prototux.aare.aap.AapLog
 import net.prototux.aare.aap.wireless.SdpThrottle
+import net.prototux.aare.car.CarProtocols
 
 /**
  * Notices a wireless head unit coming into Bluetooth range: when a bonded device connects (the
@@ -32,7 +33,7 @@ class WirelessAutoStarter(
     context: Context,
     private val log: AapLog,
     /** Which devices count as head units; e.g. narrow it to the ones the user enabled. */
-    private val isHeadUnit: (BluetoothDevice) -> Boolean = WirelessConnector::isHeadUnit,
+    private val isHeadUnit: (BluetoothDevice) -> Boolean = CarProtocols(context)::isCar,
     private val onHeadUnit: (BluetoothDevice) -> Unit,
 ) {
     private val context = context.applicationContext
@@ -95,11 +96,12 @@ class WirelessAutoStarter(
          * null. Uses the services Android has cached, or those carried by ACTION_UUID.
          */
         @SuppressLint("MissingPermission")
-        fun headUnitIn(intent: Intent): BluetoothDevice? {
+        fun headUnitIn(context: Context, intent: Intent): BluetoothDevice? {
             val device = deviceOf(intent) ?: return null
+            val cars = CarProtocols(context)
             return when (intent.action) {
                 BluetoothDevice.ACTION_ACL_CONNECTED ->
-                    device.takeIf { it.bondState == BluetoothDevice.BOND_BONDED && WirelessConnector.isHeadUnit(it) }
+                    device.takeIf { it.bondState == BluetoothDevice.BOND_BONDED && cars.isCar(it) }
                 BluetoothDevice.ACTION_UUID -> {
                     val uuids = IntentCompat.getParcelableArrayExtra(intent, BluetoothDevice.EXTRA_UUID, ParcelUuid::class.java)
                         ?.filterIsInstance<ParcelUuid>()?.toTypedArray()
@@ -107,7 +109,7 @@ class WirelessAutoStarter(
                     // first pairing the UUIDs arrive before Android reports the bond, and nothing else fires then.
                     device.takeIf {
                         it.bondState != BluetoothDevice.BOND_NONE &&
-                            (WirelessConnector.hasAaUuid(uuids) || WirelessConnector.isHeadUnit(it))
+                            (cars.isCar(it.address, uuids) || cars.isCar(it))
                     }
                 }
                 else -> null
@@ -133,7 +135,7 @@ class WirelessAutoStarter(
             val lastMs = lastSdpQueryMs(context, device.address)
             if (!throttle.shouldQuery(
                     bonded = bonded,
-                    hasAaUuid = WirelessConnector.hasAaUuid(cached),
+                    hasAaUuid = CarProtocols(context).isCar(device.address, cached),
                     cachedUuidsEmpty = cached.isNullOrEmpty(),
                     lastQueriedAtMs = lastMs,
                     nowMs = nowMs,

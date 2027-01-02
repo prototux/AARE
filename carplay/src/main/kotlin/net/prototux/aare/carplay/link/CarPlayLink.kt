@@ -49,6 +49,10 @@ class CarPlayLink(
     private val listener: CarLinkListener,
     /** Keep this car, to be recognized next time. */
     private val remember: (PairedCar) -> Unit,
+    /** The phone's sound goes through the car. Asked once the car is known. */
+    private val soundThroughCar: () -> Boolean = { true },
+    /** For a car that doesn't tell its name: what it's called over Bluetooth. */
+    private val knownAs: String = "",
 ) : CarLink {
     private val connection = CarPlayConnection(network, receiver.addresses, receiver.port, settings, Events())
 
@@ -109,7 +113,7 @@ class CarPlayLink(
             val display = car.screen ?: return
             val its = listener.onCar(introduction(car))
             screen = PlayScreen(display, takeIt = { connection.tell { takeScreen(it) } }, leaveIt = { connection.tell { showCar(it) } })
-            speakers = listOf(SoundUse.MUSIC, SoundUse.PROMPT).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it) } }.toMap()
+            speakers = (if (soundThroughCar()) listOf(SoundUse.MUSIC, SoundUse.PROMPT) else emptyList()).mapNotNull { use -> car.sound.output(use)?.let { use to speaker(use, it) } }.toMap()
             parts = its
             val input = Controls(controls, display)
             its.onOffered(CarOffer(screen = screen, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null))
@@ -182,11 +186,11 @@ class CarPlayLink(
 
     private fun introduction(car: CarInfo): CarIntroduction {
         val sensors = setOfNotNull(CarSensor.NIGHT_MODE.takeIf { car.night != null }, CarSensor.DRIVING_STATUS.takeIf { car.limited != null })
-        val name = listOf(car.manufacturer, car.model).filter { it.isNotBlank() }.joinToString(" ").ifEmpty { car.name }
+        val name = listOf(car.manufacturer, car.model).filter { it.isNotBlank() }.joinToString(" ").ifEmpty { car.name.ifBlank { knownAs } }
         return CarIntroduction(
             HeadUnitIdentity(make = car.manufacturer, model = car.model, name = name, headUnitBuild = car.firmware, headUnitModel = car.receiver),
             CarAbout(car.manufacturer, car.model, sensors = sensors),
-            displayName = car.name, bluetoothAddress = bluetoothAddress, rightHandDrive = car.rightHandDrive,
+            displayName = car.name.ifBlank { knownAs }, bluetoothAddress = bluetoothAddress, rightHandDrive = car.rightHandDrive,
         )
     }
 

@@ -35,6 +35,9 @@ sealed class PrivilegedCommand(
     /** Reads the active voice interaction service ("package/class", or "null"): see [voicePackage]. */
     data object ActiveVoiceService : PrivilegedCommand(listOf("cmd", "settings", "get", "secure", "voice_interaction_service"), 5_000)
 
+    /** Reads the phone's own Bluetooth address, which Android keeps from apps. */
+    data object BluetoothAddress : PrivilegedCommand(listOf("cmd", "settings", "get", "secure", "bluetooth_address"), 5_000)
+
     /** Shows the active voice interaction service's session, as its assistant gesture would. */
     data object ShowVoiceSession : PrivilegedCommand(listOf("cmd", "voiceinteraction", "show"), 10_000) {
         // It may print its failure (a callback that failed or never came) rather than exit with it.
