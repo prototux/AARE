@@ -85,11 +85,11 @@ internal object ThemeStore {
             val name = freeName(context.getString(R.string.theme_my_look), names())
             keptLook(name, theme, layout, look.carAccent)?.let { file ->
                 // Without room on the phone it stays a mix, which still works.
-                val kept = runCatching { add(context, file) }.onFailure { DiagLog.add("the look isn't kept as a theme: ${it.javaClass.simpleName}") }.getOrNull() ?: return
+                val kept = own.value.alike(file) ?: runCatching { add(context, file) }.onFailure { DiagLog.add("the look isn't kept as a theme: ${it.javaClass.simpleName}") }.getOrNull() ?: return
                 // It was on the car's screen all along.
                 look.themesTried += ThemeTrial.key(kept.id, inCar = true)
                 look.store(kept.style)
-                look.themeNotice = ThemeNotice.Kept(file.name).stored
+                look.themeNotice = ThemeNotice.Kept(kept.file.name).stored
             }
         }
         if (look.carAccent != CarAccents.THEME) look.carAccent = CarAccents.THEME

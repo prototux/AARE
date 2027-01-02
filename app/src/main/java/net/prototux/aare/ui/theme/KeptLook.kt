@@ -18,3 +18,10 @@ internal fun keptLook(name: String, themeId: String, layout: CarLayout, accentId
 
 /** The themes that were drawn in one color, the accent, when that was a choice of its own. */
 private val ONE_COLOR = setOf("retro", "night")
+
+/**
+ * The one of these themes that looks like [file], whatever its name. Settings from before themes can come back with a
+ * backup, and the same look isn't kept twice.
+ */
+internal fun List<OwnTheme>.alike(file: ThemeFile): OwnTheme? =
+    firstOrNull { it.original == null && !it.hasPicture && it.file.copy(name = file.name) == file }
